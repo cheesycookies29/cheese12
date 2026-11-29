@@ -8,6 +8,8 @@ import { html, mount, toast, modal, option, formData, fmtDate, confirmDialog } f
 import { DOCUMENT_TYPES, yearLabel, studentTypeLabel } from '/shared/academic.js';
 import { ac, requestBadge } from '../state.js';
 import { evaluationSummary, evaluationTable, recordTerms, currentTerm } from './parts.js';
+import { assessmentTable, ordersTable, registrationBadge } from './fees.js';
+import { peso } from '/shared/fees.js';
 
 const sub = (rec) => `${rec.student.studentNo || ''}${rec.student.program ? ` · ${rec.student.program.code}` : ''} · ${yearLabel(rec.student.yearLevel)} · ${studentTypeLabel(rec.profile.studentType)}`;
 
@@ -40,9 +42,11 @@ export async function myGradesView(el) {
 export async function myRegistrationView(el) {
   const rec = await api.get('/api/academic/my/record');
   const enrolled = rec.current.classes.some((c) => c.status !== 'pending');
+  const reg = rec.current.registration;
   mount(el, html`
-    ${pageHead('My registration', rec.current.termName || '', enrolled ? html`<button class="btn primary" id="cor">${icon('file', 16)} Print my COR</button>` : '')}
-    ${enrolled ? html`<div class="notice info">${icon('checkCircle')}<p>Your Certificate of Registration (COR) lists the subjects you are officially enrolled in, with a code anyone can check online.</p></div>`
+    ${pageHead('My registration', html`${rec.current.termName || ''}${reg && reg !== 'none' ? html` · ${registrationBadge(reg)}` : ''}`, enrolled ? html`<button class="btn primary" id="cor">${icon('file', 16)} Print my COR</button>` : '')}
+    ${enrolled && reg === 'enrolled' ? html`<div class="notice info">${icon('checkCircle')}<p>You are officially enrolled. Your Certificate of Registration (COR) lists your subjects and your assessment, with a code anyone can check online.</p></div>`
+      : enrolled ? html`<div class="notice">${icon('coins')}<p>${reg === 'assessed' ? 'You are assessed, not yet officially enrolled: pay your order of payment at the cashier (see My assessment).' : 'Your subjects are enlisted; the registrar assesses your fees next.'} Your COR shows your subjects and assessment meanwhile.</p></div>`
       : html`<div class="notice">${icon('flag')}<p>You are not officially enrolled in ${rec.current.termName || 'the current term'} yet. Request your sections under Enrollment in Learn; your COR is ready once the registrar enrolls you.</p></div>`}
     <section class="card"><div class="card-head"><h2>${icon('calendar')} Subjects</h2><span class="muted">${rec.current.units} units</span></div>${currentTerm(rec.current)}</section>`);
   el.querySelector('#cor')?.addEventListener('click', async () => {
@@ -86,4 +90,40 @@ export async function myRequestsView(el) {
     await api.post(`/api/academic/my/requests/${id}/cancel`);
     reload();
   };
+}
+
+// My assessment: the fees for a term, free higher education, scholarships, what is left to pay,
+// the order of payment to bring to the cashier, and the payments made.
+export async function myAssessmentView(el, _params, query) {
+  const f = await api.get(`/api/academic/my/assessment${query.termId ? `?termId=${encodeURIComponent(query.termId)}` : ''}`);
+  const a = f.assessment;
+  const open = (f.orders || []).find((o) => ['open', 'partial'].includes(o.status));
+  const payments = (f.orders || []).flatMap((o) => o.payments.filter((p) => p.status === 'issued').map((p) => ({ ...p, order: o.no })));
+  mount(el, html`
+    ${pageHead('My assessment', html`${f.termName || ''}${f.status && f.status !== 'none' ? html` · ${registrationBadge(f.status)}` : ''}`, a ? html`<button class="btn" id="print">${icon('file', 16)} Print</button>` : '')}
+    ${(f.terms || []).length > 1 ? html`<div class="toolbar no-print"><label class="inline">Term <select id="term">${f.terms.map((t) => option(t.id, t.name, t.id === f.termId))}</select></label></div>` : ''}
+    ${!a ? html`<div class="card empty">${icon('coins', 40)}<h2>Not assessed yet</h2><p>${f.status === 'enlisted' ? 'Your subjects are enlisted. The registrar assesses your fees next; they appear here.' : 'Enlist in your subjects first (Enrollment in Learn). Your fees appear here once the registrar assesses them.'}</p></div>` : html`
+      ${f.status === 'enrolled' ? html`<div class="notice ok">${icon('checkCircle')}<p><strong>You are officially enrolled.</strong> ${a.net > 0 ? (f.balance > 0 ? `Balance: ${peso(f.balance)}.` : 'Paid in full.') : `Nothing to pay: free higher education${a.grantsTotal ? ' and your scholarships cover' : ' covers'} your fees.`}</p></div>`
+        : open ? html`<div class="notice">${icon('receipt')}<p><strong>Pay ${peso(open.balance)} at the cashier</strong> with order of payment <strong>${open.no}</strong>. You are officially enrolled once it is paid${f.rule.enrollRule === 'downpayment' ? ` (or ${f.rule.downPaymentPercent}% of it)` : ''}.</p></div>`
+        : html`<div class="notice">${icon('coins')}<p>The registrar gives you an order of payment for ${peso(f.balance)}; you pay it at the cashier.</p></div>`}
+      <div class="stats small">
+        <div><small>Total assessment</small><strong>${peso(a.gross)}</strong></div>
+        <div><small>Free higher education</small><strong>${peso(a.fhe.amount)}</strong><span class="muted small">${f.fhe.basisLabel}</span></div>
+        <div><small>Scholarships</small><strong>${peso(a.grantsTotal)}</strong></div>
+        <div><small>Net payable</small><strong>${peso(a.net)}</strong></div>
+        <div><small>Paid</small><strong>${peso(f.paid)}</strong>${f.balance ? html`<span class="muted small">balance ${peso(f.balance)}</span>` : ''}</div>
+      </div>
+      <div class="cols">
+        <section class="card"><div class="card-head"><h2>${icon('coins')} Assessment</h2><span class="muted small">${fmtDate(a.createdAt.slice(0, 10))}</span></div>${assessmentTable(a, { paid: f.paid, balance: f.balance })}
+          <p class="muted small">${a.load.units} units: ${a.load.lecUnits} lecture, ${a.load.labUnits} laboratory. Free Higher Education (RA 10931) covers the fees marked FHE.</p></section>
+        <div class="stack">
+          <section class="card"><div class="card-head"><h2>${icon('receipt')} Order of payment</h2></div>${ordersTable(f.orders.filter((o) => o.status !== 'cancelled'))}</section>
+          <section class="card"><div class="card-head"><h2>${icon('wallet')} Payments</h2></div>
+            ${payments.length ? html`<table class="table compact"><thead><tr><th>Official receipt</th><th>Date</th><th class="num">Amount</th></tr></thead><tbody>${payments.map((p) => html`<tr><td>O.R. ${p.no}<small>for ${p.order}</small></td><td>${fmtDate(p.date)}</td><td class="num">${peso(p.amount)}</td></tr>`)}</tbody></table>` : html`<p class="muted">None yet.</p>`}
+            <p class="muted small">Your receipts are also in Finance → My payments.</p></section>
+          ${f.grants.length ? html`<section class="card"><div class="card-head"><h2>${icon('sparkle')} Scholarships and grants</h2></div><div class="list">${f.grants.map((g) => html`<div class="list-item"><span class="grow"><strong>${g.typeLabel}</strong><small>${g.sponsor || ''}${g.unifast ? ` · UniFAST: ${g.unifast.result === 'validated' ? 'validated' : g.unifast.result === 'not-validated' ? 'not validated' : 'not found'}` : ''}</small></span></div>`)}</div></section>` : ''}
+        </div>
+      </div>`}`);
+  el.querySelector('#term')?.addEventListener('change', (e) => (location.hash = `#/me/assessment?termId=${e.target.value}`));
+  el.querySelector('#print')?.addEventListener('click', () => window.print());
 }

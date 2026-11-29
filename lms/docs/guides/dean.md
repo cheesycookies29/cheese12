@@ -123,7 +123,10 @@ To stop a curriculum from being assigned to new students, choose **Retire**. Stu
 | **Grade changes** | Rectifications and INC completions to approve or reject |
 | **Document requests** | Students' document requests and their status (view only) |
 | **Curricula** | Build, post, copy and retire each program's curriculum |
-| **Reports** | Enrollment list, summary, failing and INC, dean's list, graduation |
+| **Assessments** | Each student's registration and assessment for a term (view only) |
+| **Scholarships** | Scholarships and grants of a term, with UniFAST's results (view only) |
+| **Fee schedules** | The fees per term, program and year level, and the rules (view only; the registrar prepares them) |
+| **Reports** | Enrollment list, summary, failing and INC, dean's list, graduation, and the fee reports |
 | **Settings** | The academic rules (view only) and the colleges, which you manage |
 
 ## Questions

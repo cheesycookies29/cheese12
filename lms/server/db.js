@@ -13,6 +13,7 @@ import { TITLES } from '../shared/registration.js';
 import { mergeHrSettings } from './hris.js';
 import { migrateLeaveTypes } from './hris-leave.js';
 import { mergeAcademicSettings } from './academic.js';
+import { mergeFeeSettings } from '../shared/fees.js';
 import { mergeSso } from './sso.js';
 import { mergeCloudflare } from './cloudflare.js';
 import { mergeFinanceSettings, mergeChart } from './finance.js';
@@ -150,6 +151,14 @@ export function emptyData() {
     documentRequests: [], // TOR, certificates…: requested → paid → processing → ready → released
     issuedDocuments: [], // printed documents with a verification code and what they said
     auditLog: [], // who changed what in Academic
+    // ----- Fees and free higher education (server/fees.js) -----
+    feeSettings: mergeFeeSettings(), // the rules, each to confirm with CBSUA: laboratory fee basis, officially enrolled when, FHE rules, grant types
+    feeSchedules: [], // per term, campus, program and year level: draft → submitted → approved (locked); lines linked to Finance's revenue items
+    registrations: [], // a student's registration for a term: officially enrolled (when, how), the FHE decision, history
+    assessments: [], // frozen assessments: lines, FHE, grants, net payable, the schedule version; re-assessing supersedes
+    grants: [], // scholarships and grants per student and term, with UniFAST's validation result
+    ordersOfPayment: [], // orders of payment from an assessment, paid with official receipts at the cashier
+    unifastImports: [], // UniFAST validation files imported: who was matched and the result (not the file's rows)
     // ----- Finance (server/finance*.js) -----
     finSettings: mergeFinanceSettings(), // entity, funds, offices, PAPs, banks, signatories, numbering, taxes, thresholds, period lock
     finCounters: {}, // document number series
@@ -206,7 +215,7 @@ function normalize(data) {
   for (const k of Object.keys(base)) if (Array.isArray(base[k]) && !Array.isArray(out[k])) out[k] = [];
   out.settings = mergeSettings(data.settings);
   out.modules = { ...defaultModuleConfig(), ...(data.modules || {}) };
-  out.counters = { studentNo: {}, employeeNo: {}, documentRequest: {}, appointment: {}, ...(data.counters || {}) };
+  out.counters = { studentNo: {}, employeeNo: {}, documentRequest: {}, appointment: {}, orderOfPayment: {}, ...(data.counters || {}) };
   if (!out.dueAlertsSent || typeof out.dueAlertsSent !== 'object' || Array.isArray(out.dueAlertsSent)) out.dueAlertsSent = {}; // records from before due dates: nothing sent yet
   if (!Array.isArray(data.activityTypes)) out.activityTypes = structuredClone(DEFAULT_ACTIVITY_TYPES);
   out.hrSettings = mergeHrSettings(data.hrSettings);
@@ -214,6 +223,7 @@ function normalize(data) {
   // until someone switches it in Payroll setup.
   if (!data.hrSettings?.payrollSystem && (data.payrollRuns || []).some((r) => !r.system)) out.hrSettings.payrollSystem = 'private';
   out.academicSettings = mergeAcademicSettings(data.academicSettings);
+  out.feeSettings = mergeFeeSettings(data.feeSettings);
   out.finSettings = mergeFinanceSettings(data.finSettings);
   out.finAccounts = mergeChart(data.finAccounts);
   out.finCounters = { ...(data.finCounters || {}) };

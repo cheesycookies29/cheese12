@@ -31,7 +31,7 @@ export function systemOf(pathname) {
   if (p.startsWith('/api/admin/')) return 'admin';
   if (p.startsWith('/api/hris/')) return 'people';
   if (p.startsWith('/api/finance/')) return 'finance';
-  if (p.startsWith('/api/academic/')) return 'academic';
+  if (p.startsWith('/api/academic/') || p.startsWith('/api/fees/')) return 'academic';
   if (p.startsWith('/api/hub/') || p.startsWith('/api/sso/')) return 'home';
   if (p.startsWith('/api/guides')) return 'help';
   if (p.startsWith('/api/tools/')) return 'tools';

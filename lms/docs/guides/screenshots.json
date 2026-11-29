@@ -1678,5 +1678,55 @@
   "user": "staff.demo",
   "url": "/hris/#/me/profile",
   "wait": 1200
+ },
+ {
+  "file": "registrar-fee-schedules.jpg",
+  "user": "registrar.demo",
+  "url": "/academic/#/fees",
+  "wait": 1200
+ },
+ {
+  "file": "accountant-fee-schedule.jpg",
+  "user": "accountant.demo",
+  "url": "/finance/#/fee-schedules?status=submitted",
+  "click": [
+   "tr[data-href] >> text=BSA"
+  ],
+  "wait": 1200
+ },
+ {
+  "file": "registrar-student-fees.jpg",
+  "user": "registrar.demo",
+  "url": "/academic/#/assessments?status=enlisted",
+  "viewport": {
+   "width": 1280,
+   "height": 1560
+  },
+  "click": [
+   "tr[data-href] >> text=Kevin Navarro",
+   "#assess",
+   "#fhe-confirm",
+   "#grant",
+   "select:.modal select[name=type]|tes",
+   "fill:.modal input[name=value]|200",
+   ".modal input[name=cover-subject]",
+   ".modal button[type=submit]",
+   "#assess",
+   "#order",
+   ".modal button[type=submit]"
+  ],
+  "wait": 1200
+ },
+ {
+  "file": "cashier-orders.jpg",
+  "user": "cashier.demo",
+  "url": "/finance/#/orders",
+  "wait": 1200
+ },
+ {
+  "file": "student-my-assessment.jpg",
+  "user": "student.demo",
+  "url": "/academic/#/me/assessment",
+  "wait": 1200
  }
 ]

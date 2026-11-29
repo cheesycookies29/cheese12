@@ -138,3 +138,6 @@ Yes. Students have a **Parents & guardians** page that lists everyone linked to 
 
 **What is the running grade?**
 It is the grade so far, from the work the teacher has scored. Each kind of activity (assignments, quizzes, exams) counts by the weight the school sets, and kinds with nothing scored yet are left out. The final grade is given by the teacher at the end of the term; 75 or higher passes unless your school set a different passing grade.
+
+**Can I see my student's fees or assessment?**
+Not in Learn. The assessment, free higher education and the order of payment are part of the student's records in ATLAS Academic, which parents and guardians do not see. Your student sees them under **Academic → My assessment**; ask them, or the registrar's office.

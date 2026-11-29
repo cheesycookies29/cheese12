@@ -14,6 +14,11 @@ const SERIES = {
   employeeNo: (data) => ({ used: new Set(data.employees.map((e) => e.employeeNo).filter(Boolean)), seed: () => data.employees.reduce((m, e) => Math.max(m, trailing(e.employeeNo)), 0) }),
   // Continues after this year's requests.
   documentRequest: (data, date) => ({ used: new Set(data.documentRequests.map((r) => r.refNo)), seed: () => data.documentRequests.filter((r) => String(r.refNo || '').includes(date.slice(0, 4))).length }),
+  // Orders of payment (server/fees.js): continue after this year's.
+  orderOfPayment: (data, date) => {
+    const refs = (data.ordersOfPayment || []).map((o) => o.no).filter(Boolean);
+    return { used: new Set(refs), seed: () => refs.filter((r) => String(r).includes(date.slice(0, 4))).length };
+  },
   // Appointment papers (People, server/appointment.js): each issued paper has its own number.
   appointment: (data, date) => {
     const refs = (data.appointments || []).flatMap((a) => (a.papers || []).map((p) => p.refNo)).filter(Boolean);

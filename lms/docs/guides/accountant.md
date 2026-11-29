@@ -12,7 +12,7 @@ order: 60
 This guide is for the Chief Accountant and the accounting staff who keep the school's books in **ATLAS Finance**. Finance follows the COA Government Accounting Manual (GAM) and the Revised Chart of Accounts, with one set of books per fund cluster (01 Regular Agency Fund, 05 Internally Generated Funds, 07 Trust Receipts, and any others switched on).
 
 - **Signing in.** Sign in on the ATLAS home page with the Finance account an administrator made for you, then open **Finance**. Only an administrator creates or changes Finance accounts.
-- **What you do here.** You are the only office that posts journal entries, certifies vouchers (Box C), liquidates cash advances, voids check payments, reconciles the bank and closes periods. You also keep the Control panel.
+- **What you do here.** You are the only office that posts journal entries, certifies vouchers (Box C), liquidates cash advances, voids check payments, reconciles the bank and closes periods. You also keep the Control panel, and approve the fee schedules the registrar prepares (**Fee schedules**).
 - **What the other offices do.** The budget office obligates (Box B of the ORS/BURS), the cashier prepares and pays vouchers and collects, the supply office buys and keeps stock and property, and the approving officer signs Box D. Each office has its own guide: [Budget Officer](budget-officer), [Cashier](cashier), [Supply Officer](supply-officer), [Approving Officer](approver).
 - **How the books are kept.** Every module (vouchers, receipts, deliveries, depreciation…) posts its own journal entry voucher (JEV). Balances, ledgers and reports are all computed from posted entries. A posted entry is never edited; it is reversed.
 
@@ -46,6 +46,10 @@ Try this with the demo school: sign in as `accountant.demo` (password `demo1234`
 8. Open **Control panel → Periods & closing** to see how the books are closed. (In the demo you can close a past month and then choose **Reopen all**.)
 
 ![Closing the books in the Control panel](accountant-control-periods.jpg)
+
+9. Open **Fee schedules** (under **Revenue**). The schedule for first-year BSA is *Waiting for approval*: open it and read each line, its amount and its revenue item. Choose **Approve**, then **Approve** again. It is locked, and the registrar's assessments use it from now on.
+
+![A fee schedule waiting for the accountant's approval](accountant-fee-schedule.jpg)
 
 ## How to…
 
@@ -141,6 +145,22 @@ The payment entry is reversed and the voucher goes back to *to pay*. Payments on
 
 A fund cluster, office, PAP, bank account or ATC that documents already use cannot be removed, and the semi-expendable threshold must stay below the capitalization threshold.
 
+### Approve a fee schedule
+
+The registrar prepares the fees for each term (tuition per lecture unit, laboratory, miscellaneous and other school fees, subject fees) as fee schedules and submits them; you approve them. Only an approved schedule is used to assess students, and it is locked once approved.
+
+1. Open **Finance → Fee schedules**. A schedule *Waiting for approval* is counted on the sidebar; pick **Waiting for approval** in the list to see only those.
+2. Open it. Check each line: the **Amount**, what it is charged per, the **Revenue item** it is collected under (and so its account and fund), and whether free higher education covers it (**FHE**).
+3. Choose **Approve** and confirm. Or choose **Return**, write what to fix, and choose **Return**: the registrar is told.
+
+The result: on approval the schedule keeps each line's account and fund and the laboratory fee basis, so later changes to the fee list do not change it. A change is a **New version**, approved again; the old version stays on record. You cannot approve a schedule you submitted yourself: someone else does. Every step is in the schedule's **History** and in Academic's log.
+
+### Keep the revenue items students' fees are collected under
+
+Each line of a fee schedule is collected under a fee of Finance's fee list (**Control panel → Banks & fees**): for example *Tuition fee*, *Laboratory fee*, *Miscellaneous fees*, each with its revenue account (School Fees, 40202010) and fund. Add the fees there before the registrar prepares the schedules. When the cashier receives a payment on an order of payment, the official receipt's lines are those fees, so the collections post to their accounts at the RCD.
+
+The rules for assessments, free higher education and scholarships (the **Rules** tab of **Fee schedules**) can be changed by you or the registrar; each is a default to confirm against RA 10931 and the school's policy.
+
 ### Handle payroll from ATLAS People
 
 When the payroll office sends a finalized government payroll to Finance, its voucher arrives already submitted, in **For certification (Box C)**: gross is the obligation, the deductions go to Due to BIR, GSIS, Pag-IBIG, PhilHealth and Other Payables, and the net is the General Payroll's take-home pay. Certify it like any voucher. After it is paid, the remittance vouchers to GSIS, PhilHealth, Pag-IBIG and BIR come the same way, without an obligation request.
@@ -188,10 +208,12 @@ Employees and students find the published forms under **Finance → Forms & down
 | LDDAP-ADA | Lists of approved ADA payments |
 | Cash advances | Outstanding advances; liquidate here |
 | Taxes withheld | Monthly summary and remittances, quarterly alphalist and BIR 2307 |
+| Orders of payment | Students' orders of payment from their assessments, by campus, and what was paid on each (the cashier receives the payments) |
 | Official receipts | Receipts issued by the collectors |
 | Collections & deposits | Reports of Collections and Deposits (RCD) and deposits |
 | Accountable forms | O.R. booklets issued to collectors (RAAF) |
 | Revenue monitoring | The school's own income by month against targets |
+| Fee schedules | Students' fees per term, program and year level, prepared by the registrar: approve or return them |
 | Control panel | Entity, funds and offices, banks and fees, signatories and numbering, taxes and rules, periods and closing, users |
 | Audit trail | Who did what in Finance, newest first |
 | My accountabilities | Property in your own custody and your own cash advances |
@@ -212,3 +234,4 @@ Employees and students find the published forms under **Finance → Forms & down
 
 **Year-end closing says the year is not over.** Closing is allowed from January of the next year, once per fund.
 
+**Why can't I approve this fee schedule?** You submitted it yourself (someone else approves it), it is not *Waiting for approval*, a line has no revenue item, or there is already an approved schedule for the same term, program and year level: the registrar makes a **New version** of that one instead.

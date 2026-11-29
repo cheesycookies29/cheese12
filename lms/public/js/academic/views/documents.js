@@ -8,6 +8,7 @@ import { html, raw, mount, toast, modal, option, formData, fmtDate, timeAgo, con
 import { REQUEST_STATUS, docType, fmtGrade, yearLabel } from '/shared/academic.js';
 import { ac, can, requestBadge, gradeText, gwaText, isStudent } from '../state.js';
 import qrcode from '../../vendor/qrcode.js';
+import { peso } from '/shared/fees.js';
 
 const NEXT = {
   requested: [['pay', 'Record payment', 'primary']],
@@ -90,6 +91,23 @@ export async function requestsView(el, _params, query) {
   };
 }
 
+// The COR's assessment part (server/fees.js): the fees, free higher education, grants and the net payable.
+function corAssessment(r) {
+  if (!r) return '';
+  const a = r.assessment;
+  return html`<div class="doc-assessment">
+    <p><strong>Registration status:</strong> ${r.statusLabel}${r.order ? ` · Order of payment ${r.order.no}` : ''}</p>
+    ${a ? html`<table class="table compact doc-table"><thead><tr><th>Assessment of fees</th><th>Basis</th><th class="num">Amount</th></tr></thead>
+      <tbody>${a.lines.map((l) => html`<tr><td>${l.label}${l.fhe ? ' *' : ''}</td><td>${l.basis}</td><td class="num">${peso(l.amount)}</td></tr>`)}</tbody>
+      <tfoot><tr><td colspan="2">Total assessment</td><td class="num">${peso(a.gross)}</td></tr>
+        <tr><td colspan="2">Less: Free Higher Education (RA 10931)</td><td class="num">${a.fhe ? `(${peso(a.fhe)})` : peso(0)}</td></tr>
+        ${a.grants.map((g) => html`<tr><td colspan="2">Less: ${g.label}</td><td class="num">(${peso(g.amount)})</td></tr>`)}
+        <tr><td colspan="2"><strong>Net payable</strong></td><td class="num"><strong>${peso(a.net)}</strong></td></tr>
+        ${a.net > 0 ? html`<tr><td colspan="2">Paid</td><td class="num">${peso(r.paid)}</td></tr>` : ''}</tfoot></table>
+      <p class="doc-note small">* Covered by Free Higher Education (RA 10931) for an eligible student.</p>` : html`<p class="doc-note small">Not yet assessed.</p>`}
+  </div>`;
+}
+
 // ----- Printing a document -----
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const when = (m) => (m || []).map((x) => `${DAYS[x.day]} ${x.start}–${x.end}`).join(', ');
@@ -135,7 +153,8 @@ function docBody(p, doc) {
       <table class="table compact doc-table"><thead><tr><th>Code</th><th>Descriptive title</th><th>Section</th><th>Schedule</th><th>Room</th><th class="num">Units</th></tr></thead>
       <tbody>${p.classes.map((c) => html`<tr><td>${c.code}</td><td>${c.title}<small>${c.teacher}</small></td><td>${c.section}</td><td>${when(c.meetings) || 'TBA'}</td><td>${c.room}</td><td class="num">${c.units}</td></tr>`)}</tbody>
       <tfoot><tr><td colspan="5">Total units</td><td class="num"><strong>${p.units}</strong></td></tr></tfoot></table>
-      <p class="doc-note small">The student is officially enrolled in the subjects above. Changes after printing (adding or dropping) need a new certificate.</p>`;
+      ${corAssessment(p.registration)}
+      <p class="doc-note small">${!p.registration || p.registration.status === 'enrolled' ? 'The student is officially enrolled in the subjects above.' : `Registration status: ${p.registration.statusLabel}. The student is officially enrolled once the assessment is settled as the school requires.`} Changes after printing (adding or dropping) need a new certificate.</p>`;
   }
   if (p.type === 'coe') {
     return html`<p class="doc-letter">This is to certify that <strong>${full}</strong>${s.studentNo ? `, with student number ${s.studentNo},` : ''} is officially enrolled as a <strong>${yearLabel(s.yearLevel).toLowerCase()}</strong> student in the <strong>${s.program?.name || 'school'}</strong> program of ${p.school.name}${p.school.campus ? `, ${p.school.campus}` : ''}, for <strong>${p.termName}</strong>, with a load of <strong>${p.units} units</strong>.</p>

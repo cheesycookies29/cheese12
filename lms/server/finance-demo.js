@@ -96,6 +96,10 @@ export function addFinanceDemo(data, ctx) {
       { name: 'Transcript of records', code: '40201040', amount: 150, fund: '05' }, { name: 'Entrance examination fee', code: '40202030', amount: 200, fund: '05' },
       { name: 'Dormitory fee', code: '40202130', amount: 1500, fund: '05' }, { name: 'Canteen rental', code: '40202050', amount: 20000, fund: '05' },
       { name: 'Sale of farm produce', code: '40202160', amount: 0, fund: '05' },
+      // Students' fees, collected on orders of payment (server/fees-demo.js): example items.
+      { name: 'Tuition fee', code: '40202010', amount: 0, fund: '05' }, { name: 'Laboratory fee', code: '40202010', amount: 0, fund: '05' },
+      { name: 'Miscellaneous fees', code: '40202010', amount: 0, fund: '05' }, { name: 'Other school fees', code: '40202010', amount: 0, fund: '05' },
+      { name: 'Uniforms and kits', code: '40202160', amount: 0, fund: '05' },
     ],
     signatories: {
       head: { name: 'Dr. Alicia M. Bautista', title: 'University President' }, accountant: { name: 'Teresita D. Lopez, CPA', title: 'Chief Accountant' },

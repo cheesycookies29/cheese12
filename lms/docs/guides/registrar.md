@@ -1,7 +1,7 @@
 ---
 id: registrar
 title: The registrar's office in ATLAS
-summary: Run enrollment, applicants and the catalog in the Admin panel, and keep student records, grades and documents in ATLAS Academic.
+summary: Run enrollment, applicants and the catalog in the Admin panel, and keep student records, grades, documents, fees and free higher education in ATLAS Academic.
 roles: registrar
 apps: admin, academic
 order: 40
@@ -12,7 +12,7 @@ order: 40
 This guide is for registrars and their staff. Your work happens in two places:
 
 - **The Admin panel of ATLAS Learn**: enrollment requests and waitlists, applicants, student accounts, and the catalog (sections, courses, terms, programs).
-- **ATLAS Academic**: student records, curricula, grade sheets, grade changes, document requests, reports and the academic settings.
+- **ATLAS Academic**: student records, curricula, grade sheets, grade changes, document requests, reports and the academic settings; and the fees: fee schedules, assessments, free higher education, scholarships and orders of payment.
 
 To sign in, open the ATLAS home page and sign in with your username (or email) and password. On the home page, **Administration** (below your systems) has the **Admin panel**, with shortcuts to **Enrollment requests** and **Applicants**; the **Learn** tile says *Manage Learn* and also opens the Admin panel, and the **Academic** tile says *Open Academic*. You can also sign in to the Admin panel directly at `/admin`.
 
@@ -81,8 +81,22 @@ Use the demo school to try the whole job once. Sign in as `registrar.demo` (pass
 
 ### 9. Download a report
 
-1. Open **Reports**. The **Enrollment list** shows everyone officially enrolled this term.
+1. Open **Reports**. The **Enrollment list** shows everyone enlisted this term, with each one's registration status.
 2. Choose **CHED list CSV** or **FHE billing CSV** to download the file.
+
+### 10. Assess a student and give the order of payment
+
+1. Open **Fee schedules**. The demo term has three: one for all programs and year levels and one for BSCS (both *Approved*), and one for first-year BSA *Waiting for approval* by the accountant.
+
+![Fee schedules for the term](registrar-fee-schedules.jpg)
+
+2. Open **Assessments** and pick **Not assessed** in the list that says **All**. Open **Kevin Navarro**: his record opens on the **Fees** tab.
+3. Choose **Assess**. ATLAS works out his fees from his subjects (PE101) and the approved schedule: tuition, the miscellaneous and other school fees, and the PE uniform. Free higher education covers every line marked **FHE**; the PE uniform is left to pay.
+4. Under **Free higher education**, each rule says *Met*. Choose **Confirm**.
+5. Under **Scholarships and grants**, choose **Add**, pick *Tertiary Education Subsidy (TES)*, type `200` under **Amount or percentage**, tick **Subject fees** and choose **Add**. The assessment now says it is out of date: choose **Re-assess**.
+6. Choose **Order of payment**, then **Make it**. Kevin's order of payment is in the cashier's queue; once he pays, he is *Officially enrolled*.
+
+![A student's Fees tab: the assessment, free higher education, the TES grant and the order of payment](registrar-student-fees.jpg)
 
 ## How to…
 
@@ -225,9 +239,11 @@ Deans do the same work; see [the dean's guide](dean).
 
 ### Run a report
 
-1. Open **Academic → Reports** and choose a tab: **Enrollment list**, **Summary**, **Failing & INC**, **Dean's list** or **Graduation**.
+1. Open **Academic → Reports** and choose a tab: **Enrollment list**, **Summary**, **Failing & INC**, **Dean's list**, **Graduation**, **Assessment summary** (by program and year: total, free higher education, scholarships, net, collected, balance), **FHE beneficiaries** or **Unpaid orders**.
 2. Pick the **Term** and any filters.
 3. Choose **Print** (A4), or the CSV button: **CHED list CSV** and **FHE billing CSV** on the enrollment list, **CSV** on the others.
+
+The **FHE billing CSV** (UniFAST Form 2) has lecture and laboratory units and, from each student's assessment, the tuition, the other school fees and what free higher education covers. The exact current UniFAST template is to confirm with a sample.
 
 ### Change the academic settings
 
@@ -240,6 +256,81 @@ Open **Academic → Settings**:
 - **Colleges**: **Add college** with its code, name, dean and programs.
 
 An administrator decides who may change these settings (Admin panel → **Roles & permissions**), and sees every change you make in the Settings center's history.
+
+### Prepare a fee schedule and submit it
+
+A fee schedule lists the fees for one term at your campus, for all programs and year levels or for one program, one year level, or both. The most specific approved schedule applies to a student: program and year level, then program, then year level, then all programs and year levels. Make one for all programs and year levels first, and more specific ones only where the fees differ.
+
+1. Open **Academic → Fee schedules** and choose **New schedule**.
+2. Pick the **Term**, the **Program** and **Year level** (or *All programs*, *All year levels*), a **Name** if you like, and under **Start from** an empty schedule or a copy of another. Choose **Create**.
+3. Under **Fee lines**, each line has a **Kind**: *Tuition* (per lecture unit), *Laboratory* (per laboratory unit, or per subject with a laboratory: see the rules), *Miscellaneous* and *Other school fees* (once per student), or *Subject fees* (once per student taking the subject you pick). Type the **Fee**, the **Amount (₱)** (at most 2 decimals), and pick the **Revenue item (Finance)** it is collected under, from Finance's fee list.
+4. **FHE** is ticked when free higher education covers the line: by default tuition, laboratory fees and the fees RA 10931 names (library, computer, school ID, athletic, admission, development, guidance, handbook, entrance, registration, medical and dental, cultural). Change it where your school's rule differs; which fees are covered is to confirm against RA 10931 and the school's policy.
+5. Choose **Add a line** for more, **×** to remove one, then **Save lines**.
+6. Choose **Submit for approval**.
+
+The result: the schedule is *Waiting for approval* and cannot be changed. The accountant approves it, which locks it, or returns it with a note (*Returned*): fix it and submit again. Only approved schedules are used for assessments. **CSV** downloads the lines.
+
+### Change an approved fee schedule, or copy it to the next term
+
+1. Open the schedule and choose **New version**. A draft copy opens; the approved one stays in use until the new version is approved.
+2. Change the lines, **Save lines** and **Submit for approval**. When the accountant approves it, the old version shows *Replaced by a newer version*; assessments made with it keep it.
+3. To prepare the next term, choose **Copy to another term**, pick the term and choose **Copy**: a draft with the same lines.
+
+### Assess a student
+
+A student is *Enlisted* once enrolled in sections, *Assessed* once you assess them, and *Officially enrolled* when the assessment is paid as the rules require (or nothing is left to pay).
+
+1. Open **Academic → Students**, open the student and the **Fees** tab (or open them from **Assessments**). Pick the **Term**.
+2. Choose **Assess**. The assessment lists each fee with its basis (*7 lecture units × ₱200.00*), the **Total assessment**, **Less: Free Higher Education (RA 10931)**, less each scholarship, and the **Net payable**.
+
+The result: the assessment is kept as it is, with the schedule version it used. When the subjects, the schedule, free higher education or the scholarships change, it says *out of date*: choose **Re-assess**. The earlier one is kept under **History** as *Superseded*. To assess many students at once, open **Assessments** and choose **Assess all not yet assessed**.
+
+### Decide free higher education
+
+ATLAS checks each rule from the record: **Filipino citizen** (the **Citizenship** on the **Profile** tab), **first undergraduate degree** (the **Earlier bachelor's degree** field), **within the maximum residency** (semesters taken against the program length plus a year) and **not disqualified**. Each says *Met*, *Not met* or *Not known*.
+
+1. On the student's **Fees** tab, under **Free higher education**, read the rules.
+2. To agree with ATLAS, choose **Confirm**.
+3. To decide otherwise, or when a rule is *Not known*, choose **Decide…**, pick *Eligible* or *Not eligible*, write the **Reason**, and choose **Save the decision**.
+4. To mark a disqualification (for example the school's retention policy), choose **Disqualification…** and tick it.
+5. **Re-assess** so the assessment follows.
+
+Every decision is kept with your name and reason, on the **History** tab too. **Back to the rules** lets ATLAS decide again.
+
+### Add a scholarship or grant
+
+1. On the student's **Fees** tab, under **Scholarships and grants**, choose **Add**.
+2. Pick the **Kind** (TES, TDP, CHED, local government, private sponsor), the **Sponsor** and **Reference no.** if any, whether **It gives** an amount or a percentage, and the **Amount or percentage**.
+3. Tick the **Fee lines it covers** (none ticked: every line), and choose **Add**. Then **Re-assess**.
+
+A scholarship applies after free higher education, in the order added, and never takes the net payable below zero. **Remove** asks for a reason. **Academic → Scholarships** lists them all for a term.
+
+### Give an order of payment, or cancel one
+
+1. On the assessed student's **Fees** tab, choose **Order of payment**, then **Make it**. It gets the next number (*OP2026-00001*; the format is under Admin panel → Settings → Numbering) and lists the fees still to pay, net of free higher education and scholarships.
+2. The student pays at the cashier, who issues the official receipt in Finance. The payment shows under **Orders of payment** (*Partly paid*, *Paid*) and on the student's **Paid** and **Balance**.
+3. To cancel an unpaid one, choose **Cancel** and give the reason. An order of payment with an official receipt cannot be cancelled. Re-assessing cancels an unpaid one by itself.
+
+You see the payments but do not take them: that is the cashier's.
+
+### Mark a registration officially enrolled
+
+By default a student is officially enrolled when the net payable is paid in full, or is zero. Under **Fee schedules → Rules** this can be a down payment instead. As an exception (a promissory note, for example), choose **Officially enroll…** on the **Fees** tab, write the **Reason** and confirm. The reason is kept on the record.
+
+The status shows on the record, in the **Students** list (filter *Officially enrolled*), on the enrollment list and on the Certificate of Registration, which also shows the assessment, the free higher education line and the net payable.
+
+### Import UniFAST's validation file
+
+1. Open **Academic → Scholarships** and choose **Import UniFAST file**.
+2. Choose the CSV file, what **UniFAST validated** (*Free higher education* or a kind of grant) and, if needed, the **Values that mean "validated"**. Choose **Preview**.
+3. Check **The file's columns**: ATLAS guesses the student number, names and result columns from the header; pick another column if it guessed wrong, and choose **Preview** again.
+4. Read the preview: each row is *Validated*, *Not validated* or *Not matched* (no such student at this campus), and the students on record but missing from the file are *Not found*. Choose **Import**.
+
+The result: each student's grant (or free higher education) shows the UniFAST result; **Report** lists them. Nothing is saved before **Import**, and only who was matched and the result are kept, not the file. A file is at most 2 MB and 5,000 rows.
+
+### Change the fee and free higher education rules
+
+Open **Academic → Fee schedules → Rules**: the **Laboratory fee** basis, **Officially enrolled when** (paid in full, or a down payment and its percentage), the values UniFAST's file uses for "validated", the free higher education rules (each can be switched off), the years allowed beyond the program length, the reasons for disqualification, and the scholarship and grant types. Each is a default, marked *To confirm*: to confirm against RA 10931 and the school's policy. Choose **Save the rules**. The accountant can change them too; the Settings center keeps the history.
 
 ### Keep Academic's and Learn's forms
 
@@ -285,12 +376,15 @@ Each row shows who uploaded the current version and when. See [Keep the school's
 | Screen | What it is for |
 |---|---|
 | **Dashboard** | What is waiting for you, this term's grade sheets by status, students by program, recent activity |
-| **Students** | Student records: overview, evaluation, grades, documents, profile, history; export to CSV |
+| **Students** | Student records: overview, evaluation, grades, fees, documents, profile, history; the registration status; export to CSV |
 | **Grade sheets** | Every class's grade sheet from submission to posting; post approved sheets |
 | **Grade changes** | Rectifications and INC completions and whether each was approved |
 | **Document requests** | Requests from students and the window, from requested to released |
+| **Assessments** | Each student's registration for a term: not assessed, assessed, officially enrolled, out of date, FHE to review; assess all; CSV |
+| **Scholarships** | Scholarships and grants of a term, and UniFAST's validation files |
+| **Fee schedules** | The fees per term, program and year level: prepare, submit, new versions, copy to the next term; **Rules** |
 | **Curricula** | Each program's prospectus by series: draft, posted, retired |
-| **Reports** | Enrollment list (CHED and FHE CSV), summary, failing and INC, dean's list, graduation |
+| **Reports** | Enrollment list (CHED and FHE CSV), summary, failing and INC, dean's list, graduation, assessment summary, FHE beneficiaries, unpaid orders |
 | **Settings** | Grading scale, INC and dean's list rules, document fees and signatory, admission requirements, colleges |
 | **Forms & downloads** | The published forms of Academic for your account type, to download |
 
@@ -327,3 +421,16 @@ A free seat gives *Pending approval* (or *Enrolled* when approval is off); no se
 **How does someone check a document I issued?** They scan the QR code, or open `/verify/` followed by the code printed on the document. The page shows whether the document is genuine.
 
 **Last term's grade sheets are missing from the list.** The list shows the current term. Choose the term (or *All terms*) in **Term**. The *Waiting for approval*, *Approved* and *Returned* filters show every term.
+
+**Which fees does free higher education cover?** Those marked **FHE** on the fee schedule: by default tuition, laboratory fees, and the miscellaneous and other school fees RA 10931 names. Which of your school's fees these are, and the eligibility rules, are to confirm against RA 10931 and the school's policy; change a line's **FHE** tick or the **Rules** when they are confirmed.
+
+**Why does the assessment say it is out of date?** Something it was worked out from changed: the student's subjects, a new version of the fee schedule, free higher education or a scholarship. Choose **Re-assess**. The old assessment is kept.
+
+**ATLAS says "No approved fee schedule fits".** No approved schedule covers the student's term, campus, program and year level. Make one, or ask the accountant to approve the one waiting.
+
+**Can I change an approved fee schedule?** No: it is locked so every assessment can be traced to it. Choose **New version**; it replaces the old one once approved.
+
+**A student paid but is still *Assessed*.** The payment is less than the rule requires (paid in full, or the down payment), or it was paid on another order of payment that was replaced. The **Fees** tab shows what was paid and the balance. If an official receipt was cancelled, the payment no longer counts.
+
+**Is the order of payment printed?** No, it is on screen: the student sees its number under **My assessment** and the cashier finds it under **Orders of payment**. **Print** on the student's page prints it plainly if someone needs paper.
+

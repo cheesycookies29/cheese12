@@ -12,7 +12,7 @@ order: 62
 This guide is for the Cashier: the school's disbursing and collecting officer in **ATLAS Finance**. You do two jobs.
 
 - **Disbursing.** You prepare disbursement vouchers (DV) against obligations, pay them once approved (MDS or agency check, or LDDAP-ADA), grant cash advances, record Box E, and remit the taxes withheld to BIR.
-- **Collecting.** You issue official receipts (O.R.) from your booklet, report them on the Report of Collections and Deposits (RCD) and record the deposit.
+- **Collecting.** You issue official receipts (O.R.) from your booklet, including for students' orders of payment, report them on the Report of Collections and Deposits (RCD) and record the deposit.
 
 **Signing in.** Sign in on the ATLAS home page with your Finance account and open **Finance**. Only an administrator creates or changes Finance accounts.
 
@@ -24,7 +24,7 @@ This guide is for the Cashier: the school's disbursing and collecting officer in
 
 Try this with the demo school: sign in as `cashier.demo` (password `demo1234`).
 
-1. Open **Finance**. The **Waiting for you** box on the **Dashboard** lists *1 official receipt not yet reported*, *1 collection report not deposited* and *1 cash advance past due for liquidation*. Approved vouchers show here as *vouchers to pay*.
+1. Open **Finance**. The **Waiting for you** box on the **Dashboard** lists *2 official receipts not yet reported*, *1 collection report not deposited* and *1 cash advance past due for liquidation*. Approved vouchers show here as *vouchers to pay*.
 
 ![The cashier's dashboard](cashier-dashboard.jpg)
 
@@ -32,16 +32,20 @@ Try this with the demo school: sign in as `cashier.demo` (password `demo1234`).
 
 ![Issuing an official receipt](cashier-issue-or.jpg)
 
-3. Open **Collections & deposits** and choose **Prepare RCD**. The button counts your receipts not yet reported. Pick fund 05, keep today's date under **Through** and choose **Prepare and post**. The collections are posted to the Cash Receipts Journal.
-4. On the report, choose **Record deposit**. Pick the bank account, enter the date and the validated deposit slip number, and choose **Record deposit**. The report now shows *Deposited*. Do the same for the older report still marked *Undeposited*.
+3. Open **Orders of payment**. Joshua Manalo's order of payment is *Unpaid*. Choose **Receive payment**, keep the amount, mode *Cash* and today's date, and choose **Issue O.R.**. The receipt opens ready to print, and in Academic Joshua is now *Officially enrolled*.
+
+![Orders of payment waiting for the cashier](cashier-orders.jpg)
+
+4. Open **Collections & deposits** and choose **Prepare RCD**. The button counts your receipts not yet reported. Pick fund 05, keep today's date under **Through** and choose **Prepare and post**. The collections are posted to the Cash Receipts Journal.
+5. On the report, choose **Record deposit**. Pick the bank account, enter the date and the validated deposit slip number, and choose **Record deposit**. The report now shows *Deposited*. Do the same for the older report still marked *Undeposited*.
 
 ![A Report of Collections and Deposits waiting for its deposit](cashier-rcd.jpg)
 
-5. Open **Disbursement vouchers** and look at the tabs: **Open**, **Drafts**, **For certification (Box C)**, **For approval (Box D)**, **To pay**, **Paid**, **Cancelled**, **All**. In the demo, the Agri-Pinoy Farm Supply voucher is waiting for Box D. To pay it, sign in as `head.demo` and approve it first (see [the approving officer's guide](approver)), then come back: it is under **To pay**. Open it, choose **Pay**, enter a check number and choose **Record payment**.
+6. Open **Disbursement vouchers** and look at the tabs: **Open**, **Drafts**, **For certification (Box C)**, **For approval (Box D)**, **To pay**, **Paid**, **Cancelled**, **All**. In the demo, the Agri-Pinoy Farm Supply voucher is waiting for Box D. To pay it, sign in as `head.demo` and approve it first (see [the approving officer's guide](approver)), then come back: it is under **To pay**. Open it, choose **Pay**, enter a check number and choose **Record payment**.
 
 ![All disbursement vouchers](cashier-dv-list.jpg)
 
-6. Open **Taxes withheld** to see last month's summary by fund and ATC and what is still to remit.
+7. Open **Taxes withheld** to see last month's summary by fund and ATC and what is still to remit.
 
 ## How to…
 
@@ -114,6 +118,17 @@ For the 1601-EQ, use the **Quarterly alphalist and 2307** tab; the **2307** butt
 
 To cancel a receipt you issued that is not yet on an RCD, choose **Cancel** on its row and give the reason. Write "Cancelled" on all copies and keep them in the booklet.
 
+### Receive a payment on an order of payment
+
+A student's order of payment comes from their assessment in Academic: the registrar makes it, with a number (*OP2026-00001*) and the fees still to pay after free higher education and scholarships. The student brings the number.
+
+1. Open **Orders of payment**. The **To be paid** tab lists the unpaid and partly paid ones at your campus, oldest first; type the number or the student's name and choose **Find**.
+2. Choose **Receive payment** on the row (or open it and choose **Receive payment**).
+3. Check the **Amount received** (the balance; a smaller amount pays the fees in order), the **Date** and the **Mode** (with the check number and bank for a check). If the fees are in more than one fund, pick the **Fund cluster**: one receipt per fund.
+4. Choose **Issue O.R.**. The receipt comes from your booklet for that fund and opens ready to print.
+
+The result: the receipt's lines are the order's fees, credited to their revenue items, and are reported on your next RCD like any receipt. The payment goes back to Academic: the order is *Partly paid* or *Paid*, and the student becomes *Officially enrolled* when paid as the school's rule requires. If you cancel the receipt (under **Official receipts**), the payment no longer counts and the order is unpaid again. Only the registrar cancels an order of payment, and not once it has a receipt.
+
 ### Report and deposit collections
 
 1. **Collections & deposits → Prepare RCD**, pick the fund and the **Through** date, and choose **Prepare and post**.
@@ -156,6 +171,7 @@ The list is the Report of Accountability for Accountable Forms (RAAF): used, can
 | LDDAP-ADA | Lists of approved ADA vouchers for the bank |
 | Cash advances | Outstanding and settled advances; new advance |
 | Taxes withheld | Monthly summary, remittances, quarterly alphalist, BIR 2307 |
+| Orders of payment | Students' orders of payment at your campus: receive the payment and issue the O.R.; paid, cancelled and all |
 | Official receipts | Issue, print and cancel receipts |
 | Collections & deposits | Prepare RCDs and record deposits |
 | Accountable forms | O.R. booklets and the RAAF |
@@ -178,3 +194,7 @@ The list is the Report of Accountability for Accountable Forms (RAAF): used, can
 **How soon must collections be deposited?** Intact, by the deadline set in the Control panel (the next banking day by default).
 
 **Fund 01 or another fund for taxes?** Fund 01 taxes are remitted through a Tax Remittance Advice (TRA); other funds pay from their bank account.
+
+**A student has no order of payment number.** The registrar makes it from the student's assessment in Academic; send the student to the registrar. Fees not on an order of payment (a certification, a transcript) are issued as before under **Official receipts → Issue O.R.**.
+
+**ATLAS says "You have no Official Receipt booklet for fund 05".** Issue yourself a booklet for that fund under **Accountable forms** first.

@@ -1894,3 +1894,19 @@ form#sec .grid + h2 { margin-top: 24px; padding-top: 18px; border-top: 1px solid
 .auth-card .check-row input { margin-top: 3px; }
 /* Settings & branding opened at one part (#/settings?section=registration): clear of the top bar. */
 #settings > section[id] { scroll-margin-top: calc(var(--topbar) + 16px); }
+
+/* ----- Fees and free higher education (public/js/fees/schedules.js, academic/views/fees.js) ----- */
+.table.assessment td small { display: block; color: var(--muted); font-size: 12px; }
+.table.assessment tfoot tr.total td { border-top: 2px solid var(--border); }
+.table.assessment tfoot tr.less td { color: var(--muted); }
+.table.assessment tfoot tr.net td { border-top: 2px solid var(--border); font-size: 15px; }
+.fee-lines input[data-k=amount] { width: 120px; text-align: right; }
+.fee-lines td small[data-per] { display: block; color: var(--muted); font-size: 11px; text-align: right; }
+.fee-lines select[data-k=courseId] { margin-top: 6px; }
+@media (min-width: 761px) {
+  .fee-lines { min-width: 900px; }
+  .fee-lines select[data-k=kind] { min-width: 150px; }
+  .fee-lines input[data-k=label], .fee-lines select[data-k=courseId] { min-width: 190px; width: 100%; }
+  .fee-lines select[data-k=itemId] { min-width: 230px; max-width: 300px; }
+}
+.doc-assessment { margin-top: 14px; }

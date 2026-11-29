@@ -12,6 +12,9 @@ export async function dashboardView(el) {
     can('academic.records') && d.queue.approved && ['check', `${d.queue.approved} approved grade sheet${d.queue.approved === 1 ? '' : 's'} to post`, 'Posting puts the grades on each student\'s permanent record.', '#/grade-sheets?status=approved'],
     can('grades.approve') && d.changesPending && ['edit', `${d.changesPending} grade change${d.changesPending === 1 ? '' : 's'} to decide`, 'Rectifications and INC completions need a second person to approve.', '#/changes'],
     can('academic.records') && d.requestsOpen && ['file', `${d.requestsOpen} document request${d.requestsOpen === 1 ? '' : 's'} open`, `${d.requestsUnpaid} waiting for payment.`, '#/requests'],
+    can('academic.records') && d.fees?.enlisted && ['coins', `${d.fees.enlisted} enlisted student${d.fees.enlisted === 1 ? '' : 's'} to assess`, 'Assess computes their fees from the approved fee schedule.', '#/assessments?status=enlisted'],
+    can('academic.records') && d.fees?.stale && ['coins', `${d.fees.stale} assessment${d.fees.stale === 1 ? ' is' : 's are'} out of date`, 'Subjects, free higher education or scholarships changed since: re-assess.', '#/assessments?status=stale'],
+    can('academic.records') && d.fees?.review && ['cap', `${d.fees.review} student${d.fees.review === 1 ? '' : 's'} to review for free higher education`, 'ATLAS cannot decide from the record (e.g. no citizenship): decide, with the reason.', '#/assessments?status=fhe-review'],
     d.noCurriculum && ['layers', `${d.noCurriculum} student${d.noCurriculum === 1 ? ' has' : 's have'} no curriculum`, 'Assign one so their evaluation and graduation check work.', '#/students?filter=no-curriculum'],
     d.requirementsMissing && ['inbox', `${d.requirementsMissing} student${d.requirementsMissing === 1 ? ' is' : 's are'} missing requirements`, 'PSA, Form 138, good moral and the rest, by student type.', '#/students?filter=requirements'],
     d.inc && ['flag', `${d.inc} student${d.inc === 1 ? ' has' : 's have'} an INC`, 'Each INC must be completed before its deadline.', '#/students?filter=inc'],
@@ -21,7 +24,7 @@ export async function dashboardView(el) {
     ${pageHead('Academic dashboard', `${ctx.info.campusName || ''}${d.termName ? ` · ${d.termName}` : ''}`)}
     <div class="stats">
       <a class="card" href="#/students"><small>Students</small><strong>${d.students}</strong><span class="muted small">active at this campus</span></a>
-      <a class="card accent" href="#/reports"><small>Enrolled this term</small><strong>${d.enrolled}</strong><span class="muted small">officially enrolled</span></a>
+      <a class="card accent" href="#/reports"><small>Enlisted this term</small><strong>${d.enrolled}</strong><span class="muted small">${d.fees ? `${d.fees.enrolled} officially enrolled` : 'in sections'}</span></a>
       <a class="card" href="#/grade-sheets"><small>Grade sheets posted</small><strong>${d.sheets.posted} / ${d.sheets.total}</strong><span class="muted small">${pct(d.sheets.posted)}% of this term's classes</span></a>
       <a class="card" href="#/curricula"><small>Curricula</small><strong>${d.curricula.posted}</strong><span class="muted small">posted${d.curricula.draft ? ` · ${d.curricula.draft} draft` : ''}</span></a>
     </div>

@@ -8,7 +8,9 @@ ATLAS Academic is the student information system in the ATLAS family: admissions
 
 **Release 1 is built** (November 2026): the app at `/academic/` with student records and evaluation, curricula, colleges, grade sheets (teacher → dean → registrar), grade changes with a second approver, credited subjects, documents with QR verification, document requests, the CHED list, FHE billing details, the enrollment summary, failing/INC, dean's list and graduation candidates, and settings. It covers phases 0, 1, 6 and 7 below, most of 2 and 8, and the student self-service parts of 4 and 5 that need no fees.
 
-Next: admissions with entrance exams (phase 2), schedule codes, block sections and rooms in Academic (3), curriculum-guided enlistment and add/drop transactions (4), fee schedules, assessment and cashiering (5), scholarships and guidance records (8), and the import tool for moving data off the UIS (0).
+**Fees and free higher education are built** (November 2026, `server/fees.js`): fee schedules by term, campus, program and year level, approved by the accountant; assessments with the registration status (enlisted → assessed → officially enrolled); FHE eligibility under RA 10931 with the registrar's confirmation or override; scholarships and grants, and UniFAST's validation file; orders of payment paid at Finance's cashier with an official receipt; the COR's assessment; students' **My assessment**; and the fee reports. This covers phase 5 (with Finance's official receipts as the cashier) and the scholarships of phase 8. Every legal rule is a setting to confirm with CBSUA.
+
+Next: admissions with entrance exams (phase 2), schedule codes, block sections and rooms in Academic (3), curriculum-guided enlistment and add/drop transactions (4), guidance records (8), and the import tool for moving data off the UIS (0).
 
 ## 1. What the UIS has
 

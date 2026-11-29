@@ -12,7 +12,7 @@ order: 30
 This guide is for students. You use four ATLAS systems:
 
 - **Learn** for your classes: lessons, resources, activities, quizzes, attendance, grades, enrollment and your weekly schedule.
-- **Academic** for your official record: your evaluation against your curriculum, posted grades, your Certificate of Registration (COR) and document requests.
+- **Academic** for your official record: your evaluation against your curriculum, posted grades, your Certificate of Registration (COR), your assessment of fees (free higher education, scholarships, the order of payment) and document requests.
 - **Finance** for the official receipts the cashier issued in your name.
 - **Documents** for your own files, and the files your teachers and the school share with you: see [the Documents guide](documents).
 
@@ -57,7 +57,11 @@ Try this with the demo school: sign in as `student.demo` (password `demo1234`). 
 
 ![Your evaluation in Academic](student-evaluation.jpg)
 
-10. Open **Finance**. **My payments** lists the official receipts issued to you.
+10. Open **My assessment**. Your fees this term are listed one by one, then **Less: Free Higher Education (RA 10931)** and the **Net payable**. Carlo's is ₱0.00, so he is *Officially enrolled*.
+
+![My assessment in Academic](student-my-assessment.jpg)
+
+11. Open **Finance**. **My payments** lists the official receipts issued to you.
 
 ![My payments in Finance](student-payments.jpg)
 
@@ -171,11 +175,19 @@ Open **Parents & guardians**. It lists each parent or guardian the registrar's o
 
 ### Print your Certificate of Registration (COR)
 
-1. Open **Academic → Registration (COR)**. It lists this term's subjects and units.
+1. Open **Academic → Registration (COR)**. It lists this term's subjects and units, and your registration status: *Enlisted*, *Assessed* or *Officially enrolled*.
 2. Choose **Print my COR**. The button appears once the registrar has enrolled you in at least one subject.
 3. On the certificate, choose **Print**.
 
-The COR carries a code and a QR code; anyone can scan it to check that it is genuine.
+The COR also shows your assessment: the fees, **Less: Free Higher Education (RA 10931)**, any scholarship, and the net payable. It carries a code and a QR code; anyone can scan it to check that it is genuine.
+
+### See your assessment and pay it
+
+1. Open **Academic → My assessment**. Once the registrar assesses you, it shows each fee and its basis (for example *7 lecture units × ₱200.00*), the **Total assessment**, **Less: Free Higher Education (RA 10931)** (the fees marked **FHE**, when you are eligible), less any scholarship or grant, and the **Net payable**.
+2. If there is something to pay, the registrar gives you an **Order of payment** with a number (for example *OP2026-00012*). Bring the number to the cashier and pay.
+3. Your payment shows under **Payments** with the O.R. number, and the order of payment says *Paid*.
+
+The result: you are *Officially enrolled* once your net payable is paid as the school requires, or at once when there is nothing to pay. Your status also shows under **Registration (COR)**, and your COR prints the assessment. **Print** prints this page; your receipts are also in **Finance → My payments**. If a term is listed above, pick it to see that term's assessment.
 
 ### Request an official document
 
@@ -205,7 +217,8 @@ Open **Finance → My payments** and choose **View** next to the O.R. number to 
 | Learn | Forms & downloads | Forms for students, such as the excuse letter template, to download (see [Get a form](getting-started#get-a-form)) |
 | Academic | Evaluation | Your curriculum, units earned, GWA, what you can take next and back subjects; **Print** |
 | Academic | Grades | Your posted grades by term and your general weighted average |
-| Academic | Registration (COR) | This term's subjects; **Print my COR** |
+| Academic | Registration (COR) | This term's subjects and your registration status; **Print my COR** |
+| Academic | My assessment | Your fees, free higher education, scholarships, the net payable, your order of payment and the payments made |
 | Academic | Document requests | Request official documents and follow them until release |
 | Academic | Curricula | The posted curriculum (prospectus) of each program |
 | Academic | Forms & downloads | The registrar's forms for students, such as a request for a document |
@@ -242,3 +255,9 @@ Your teacher chooses when they appear: right after you submit, after the quiz cl
 
 **A payment I made is not under My payments.**
 Only official receipts issued in your name appear. Ask the cashier.
+
+**Am I covered by free higher education?**
+**My assessment** says so under **Free higher education**, and the fees it covers are marked **FHE**. The registrar decides it from the rules of RA 10931 and your record (citizenship, no earlier bachelor's degree, within the years allowed for your program). If you think it is wrong, ask the registrar.
+
+**I paid but I am still *Assessed*.**
+Your payment may be less than the net payable, or the registrar has not yet re-assessed you after a change of subjects. **My assessment** shows what you paid and your balance; ask the registrar.

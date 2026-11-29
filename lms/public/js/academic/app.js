@@ -14,13 +14,16 @@ import { sheetListView, sheetView, changesView } from './views/grades.js';
 import { requestsView, printView } from './views/documents.js';
 import { reportsView } from './views/reports.js';
 import { settingsView } from './views/settings.js';
-import { myEvaluationView, myGradesView, myRegistrationView, myRequestsView } from './views/self.js';
+import { myEvaluationView, myGradesView, myRegistrationView, myRequestsView, myAssessmentView } from './views/self.js';
+import { assessmentsView, scholarshipsView } from './views/fees.js';
+import { feeSchedulesView, feeScheduleView } from '../fees/schedules.js';
 import { brandHome } from '../brand.js';
 import { formsView } from '../forms.js';
 
 const perm = (p) => () => can(p);
 const student = () => isStudent();
 const sheets = () => isTeacher() || can('academic.view');
+const fees = () => can('academic.fees') || can('academic.fees.approve') || can('academic.view');
 
 const routes = [
   ['/dashboard', dashboardView, perm('academic.view')],
@@ -34,11 +37,16 @@ const routes = [
   ['/requests', requestsView, perm('academic.view')],
   ['/reports', reportsView, perm('academic.view')],
   ['/settings', settingsView, () => can('academic.settings') || can('academic.curricula')],
+  ['/fees', feeSchedulesView, () => fees()],
+  ['/fees/:id', feeScheduleView, () => fees()],
+  ['/assessments', assessmentsView, perm('academic.view')],
+  ['/scholarships', scholarshipsView, perm('academic.view')],
   ['/print/:code', printView, () => isStaff() || isStudent()],
   ['/me', myEvaluationView, student],
   ['/me/grades', myGradesView, student],
   ['/me/registration', myRegistrationView, student],
   ['/me/requests', myRequestsView, student],
+  ['/me/assessment', myAssessmentView, student],
   ['/forms', (el) => formsView(el, 'uis')], // Forms & downloads (Document circulation)
   ...systemRoutes(),
 ];
@@ -50,6 +58,7 @@ function nav() {
       { href: '/me', label: 'Evaluation', icon: 'chart', exact: true },
       { href: '/me/grades', label: 'Grades', icon: 'clipboard' },
       { href: '/me/registration', label: 'Registration (COR)', icon: 'calendar' },
+      { href: '/me/assessment', label: 'My assessment', icon: 'coins' },
       { href: '/me/requests', label: 'Document requests', icon: 'file' },
       { heading: 'Programs' },
       { href: '/curricula', label: 'Curricula', icon: 'layers' },
@@ -64,6 +73,10 @@ function nav() {
     { href: '/grade-sheets', label: 'Grade sheets', icon: 'clipboard', badge: 'sheets' },
     { href: '/changes', label: 'Grade changes', icon: 'edit', badge: 'changes' },
     { href: '/requests', label: 'Document requests', icon: 'file', badge: 'requests' },
+    fees() && { heading: 'Fees' },
+    can('academic.view') && { href: '/assessments', label: 'Assessments', icon: 'coins' },
+    can('academic.view') && { href: '/scholarships', label: 'Scholarships', icon: 'sparkle' },
+    fees() && { href: '/fees', label: 'Fee schedules', icon: 'table', badge: 'feeSchedules' },
     { heading: 'Programs' },
     { href: '/curricula', label: 'Curricula', icon: 'layers' },
     { href: '/reports', label: 'Reports', icon: 'download' },
@@ -108,5 +121,7 @@ startApp({
     sheets: async () => (can('grades.approve') ? (await dashboard()).queue.submitted : can('academic.records') ? (await dashboard()).queue.approved : 0),
     changes: async () => (can('grades.approve') ? (await dashboard()).changesPending : 0),
     requests: async () => (can('academic.records') ? (await dashboard()).requestsOpen : 0),
+    // Returned to the registrar, or waiting for an approver.
+    feeSchedules: async () => (can('academic.fees.approve') ? (await api.get('/api/fees/schedules?status=submitted')).length : can('academic.fees') ? (await api.get('/api/fees/schedules?termId=all&status=returned')).length : 0),
   },
 });

@@ -8,6 +8,7 @@ import { scoreAttempt, quizPoints } from './quiz.js';
 import { meetingsClash } from '../shared/schedule.js';
 import { addHrisDemo, removeHrisDemo } from './hris-demo.js';
 import { addAcademicDemo, removeAcademicDemo } from './academic-demo.js';
+import { removeFeesDemo } from './fees.js';
 import { addRecruitmentDemo, removeRecruitmentDemo, realRecordsOnDemo } from './recruitment.js';
 import { addPlantillaDemo, removePlantillaDemo } from './plantilla.js';
 import { addDueDatesDemo } from './due-dates.js';
@@ -35,6 +36,7 @@ export function removeDemo(data, files = null) {
   removeRecruitmentDemo(data); // before the demo accounts go (it finds their applications by them)
   removePlantillaDemo(data);
   removeHrisDemo(data, files);
+  removeFeesDemo(data); // before the demo students and terms go (it finds their records by them)
   removeAcademicDemo(data);
   const ids = (k) => new Set(data[k].filter((x) => x.demo).map((x) => x.id));
   const users = ids('users');

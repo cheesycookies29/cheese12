@@ -17,6 +17,7 @@ import {
 } from '../shared/academic.js';
 import { campusesFor, activeCampusId, canReach } from './campus.js';
 import { decidersFor } from './notifications.js';
+import { FEES_PERMISSION_LABELS } from '../shared/fees.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -445,6 +446,10 @@ export function registerAcademicRoutes(route, ctx) {
     if (query.yearLevel) list = list.filter((u) => String(u.yearLevel || 1) === String(query.yearLevel));
     if (q) list = list.filter((u) => [u.name, u.studentNo, u.email].some((v) => String(v || '').toLowerCase().includes(q)));
     let rows = list.map(studentRow);
+    // The registration status in the current term (server/fees.js): enlisted, assessed, officially enrolled.
+    const reg = ctx.fees?.statusMap(data().settings.currentTermId);
+    if (reg) for (const r of rows) r.registration = reg.get(r.id) || 'none';
+    if (query.registration) rows = rows.filter((r) => r.registration === query.registration);
     if (query.filter === 'no-curriculum') rows = rows.filter((r) => !r.curriculumId);
     if (query.filter === 'requirements') rows = rows.filter((r) => r.requirements.done < r.requirements.total);
     if (query.filter === 'inc') rows = rows.filter((r) => r.inc > 0);
@@ -471,7 +476,7 @@ export function registerAcademicRoutes(route, ctx) {
       requirements: requirementsFor(p),
       evaluation: evaluation(st),
       terms,
-      current: { termId: d.settings.currentTermId, termName: termName(d.settings.currentTermId), classes: current, units: current.reduce((a, c) => a + c.units, 0) },
+      current: { termId: d.settings.currentTermId, termName: termName(d.settings.currentTermId), classes: current, units: current.reduce((a, c) => a + c.units, 0), registration: ctx.fees && d.settings.currentTermId ? ctx.fees.statusOf(st, d.settings.currentTermId) : null },
       requests: d.documentRequests.filter((r) => r.studentId === st.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       changes: d.gradeChanges.filter((g) => g.studentId === st.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     };
@@ -483,8 +488,14 @@ export function registerAcademicRoutes(route, ctx) {
   route('PUT', '/api/academic/students/:id', 'academic:academic.records', ({ user, params, body }) => {
     const st = reachStudent(user, params.id);
     const p = ensureProfile(st);
-    const fields = ['lastName', 'firstName', 'middleName', 'suffix', 'lrn', 'sex', 'civilStatus', 'citizenship', 'religion', 'address', 'contactNo', 'guardianName', 'guardianContact', 'previousSchool'];
-    for (const f of fields) if (f in body) p[f] = text(body[f], 160);
+    const fields = ['lastName', 'firstName', 'middleName', 'suffix', 'lrn', 'sex', 'civilStatus', 'citizenship', 'religion', 'address', 'contactNo', 'guardianName', 'guardianContact', 'previousSchool', 'priorDegree'];
+    for (const f of fields) {
+      if (!(f in body)) continue;
+      const v = text(body[f], 160);
+      // Free higher education looks at these two (server/fees.js): a change is kept in the history.
+      if (['citizenship', 'priorDegree'].includes(f) && v !== (p[f] || '')) audit(user, `Changed ${f === 'citizenship' ? 'citizenship' : 'earlier bachelor\'s degree'} from "${p[f] || 'none'}" to "${v || 'none'}"`, { studentId: st.id });
+      p[f] = v;
+    }
     if ('birthDate' in body) {
       if (body.birthDate && !DATE_RE.test(body.birthDate)) fail('Birth date must be a date.');
       p.birthDate = body.birthDate || '';
@@ -799,7 +810,10 @@ export function registerAcademicRoutes(route, ctx) {
         return { code: c?.code, title: c?.title, units: Number(c?.units) || 0, labUnits: Number(c?.labUnits) || 0, section: s?.name, room: s?.room || '', meetings: s?.meetings || [], teacher: byId(d.users, s?.teacherId)?.name || '' };
       });
       if (!classes.length) fail(`${st.name} is not enrolled in ${tname || 'the current term'}.`);
-      return { ...base, termName: tname, classes, units: classes.reduce((a, c) => a + c.units, 0) };
+      const out = { ...base, termName: tname, classes, units: classes.reduce((a, c) => a + c.units, 0) };
+      // The COR's assessment part and the registration status (server/fees.js); the COE states enrollment only.
+      if (type === 'cor' && ctx.fees) out.registration = ctx.fees.corPart(st, tid);
+      return out;
     }
     if (type === 'gmc' || type === 'hd') return { ...base, termName: tname };
     fail('Unknown document.');
@@ -875,7 +889,7 @@ export function registerAcademicRoutes(route, ctx) {
     const termId = data().settings.currentTermId;
     const existing = data().issuedDocuments.filter((x) => x.studentId === user.id && x.type === 'cor' && x.payload.termName === termName(termId)).at(-1);
     const fresh = documentPayload('cor', user, termId);
-    if (existing && JSON.stringify(existing.payload.classes) === JSON.stringify(fresh.classes)) return existing;
+    if (existing && JSON.stringify(existing.payload.classes) === JSON.stringify(fresh.classes) && JSON.stringify(existing.payload.registration || null) === JSON.stringify(fresh.registration || null)) return existing;
     return issue(user, 'cor', user, { termId });
   });
 
@@ -905,6 +919,7 @@ export function registerAcademicRoutes(route, ctx) {
       curricula: { draft: d.curricula.filter((c) => c.status === 'draft').length, posted: d.curricula.filter((c) => c.status === 'posted').length },
       byProgram: d.programs.map((p) => ({ code: p.code, students: students.filter((s) => s.programId === p.id).length, enrolled: students.filter((s) => s.programId === p.id && enrolled.has(s.id)).length })).filter((p) => p.students),
       recent: d.auditLog.filter((a) => !a.studentId || students.some((s) => s.id === a.studentId)).slice(-8).reverse(),
+      fees: termId && ctx.fees ? ctx.fees.counts(campusId, termId) : null, // registrations to assess (server/fees.js)
     };
   });
 
@@ -935,6 +950,9 @@ export function registerAcademicRoutes(route, ctx) {
   const termOf = (query) => query.termId || data().settings.currentTermId;
   route('GET', '/api/academic/reports/enrollment-list', 'academic:academic.view', ({ query, campusId }) => {
     let rows = enrolledIn(campusId, termOf(query));
+    // The registration status and the assessment's amounts (server/fees.js), for the list and the FHE billing CSV.
+    const fees = ctx.fees?.billing(campusId, termOf(query));
+    if (fees) for (const r of rows) Object.assign(r, fees.get(r.studentId) || { registration: 'enlisted', assessment: null });
     if (query.programId) rows = rows.filter((r) => r.programId === query.programId);
     if (query.yearLevel) rows = rows.filter((r) => String(r.yearLevel) === String(query.yearLevel));
     if (query.sex) rows = rows.filter((r) => r.sex === query.sex);
@@ -993,5 +1011,5 @@ export function registerAcademicRoutes(route, ctx) {
     return data().auditLog.filter((a) => (!query.studentId || a.studentId === query.studentId) && (!a.studentId || ids.has(a.studentId))).slice(-300).reverse();
   });
 
-  return { evaluation, permissionsFor: (user) => ACADEMIC_PERMISSION_LABELS.map(([p]) => p).filter((p) => userCan(user, p)) };
+  return { evaluation, permissionsFor: (user) => [...ACADEMIC_PERMISSION_LABELS, ...FEES_PERMISSION_LABELS].map(([p]) => p).filter((p) => userCan(user, p)) };
 }

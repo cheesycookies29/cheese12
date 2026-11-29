@@ -546,6 +546,7 @@ export function registerCashRoutes(route, fx) {
     if (D().finLiquidations.some((l) => l.receiptId === r.id)) fail('This receipt is a refund on a liquidation.');
     Object.assign(r, { status: 'cancelled', cancelReason: text(body.reason, 300) || fail('Give the reason (all copies are kept).'), cancelledAt: iso() });
     fx.audit(user, `Cancelled O.R. ${r.no}: ${r.cancelReason}`, { kind: 'receipt', ref: r.id });
+    fx.ctx.fees?.receiptCancelled(r, user); // an order of payment it paid (server/fees.js)
     save();
     return receiptView(r);
   });

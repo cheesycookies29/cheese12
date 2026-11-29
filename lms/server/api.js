@@ -15,6 +15,9 @@
 //   'tool:<id>'                   whoever is signed in and may use that ATLAS tool (shared/systems.js TOOLS)
 //   'academic' | 'academic:<permission>'  ATLAS Academic: administrators, registrars and deans (admin-panel
 //                                    session), teachers and students (portal session); optionally with that permission
+//   'fees' | 'fees:<permission>'  fee schedules and their rules (server/fees.js): reached from Academic (the
+//                                    registrar) and Finance (the accountant), with whichever session the browser
+//                                    has (not parents and guardians), optionally with that permission
 //   'documents' | 'documents:<permission>'  ATLAS Documents: any signed-in employee or student (whichever session
 //                                    the browser has; not parents and guardians), optionally with that permission
 // Portal routes may also name a module; the call is refused when an administrator
@@ -67,6 +70,9 @@ import { registerHrisRoutes } from './hris.js';
 import { registerGuardianRoutes, guardianChildren } from './guardian.js';
 import { HRIS_PERMISSION_LABELS } from '../shared/roles.js';
 import { registerAcademicRoutes, ACADEMIC_ROLES } from './academic.js';
+import { registerFeeRoutes, removeFeesDemo } from './fees.js';
+import { addFeesDemo } from './fees-demo.js';
+import { FEES_PERMISSION_LABELS } from '../shared/fees.js';
 import { registerSsoRoutes } from './sso.js';
 import { registerCloudflareRoutes } from './cloudflare.js';
 import { registerFinanceRoutes } from './finance.js';
@@ -703,6 +709,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     recruitment.docs.removeDemo();
     addDemo(db.data, ctx.today(), ctx.files);
     addFinanceDemo(db.data, ctx);
+    addFeesDemo(db.data, ctx); // fee schedules, assessments and orders of payment: after Finance's (its fee list, the cashier's booklet)
     documents.addDemo({ pdf: demoPdf, docx: demoDocx });
     recruitment.addDocsDemo(demoPdf); // applicants' demo documents (generated PDFs), encrypted like the rest
     forms.addDemo(demoPdf); // Document circulation: a few made-up forms per module (generated PDFs)
@@ -718,6 +725,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     const kept = keptFromDemo(db.data);
     documents.removeDemo();
     forms.removeDemo();
+    removeFeesDemo(db.data);
     removeFinanceDemo(db.data);
     removeDemo(db.data, ctx.files);
     recruitment.docs.removeDemo(); // after the demo accounts and openings are gone
@@ -795,12 +803,15 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
       deniedUser: user && !allowed ? { name: user.name, role: user.role } : null,
       side: allowed ? ROLES[user.role].side : null,
       authBase: '/api/finance/auth',
-      permissions: allowed ? finance.permissionsFor(user) : [],
+      // Finance's own, and the fee schedules' (the accountant approves them in Finance).
+      permissions: allowed ? [...finance.permissionsFor(user), ...FEES_PERMISSION_LABELS.map(([p]) => p).filter((p) => userCan(user, p))] : [],
     };
   }, { duringPasswordChange: true });
   route('POST', '/api/finance/auth/change-password', 'finance', (a) => changePassword(ROLES[a.user.role].side, a), { duringPasswordChange: true, limit: 'password', audit: false, body: PASSWORD_BODY });
   route('POST', '/api/finance/auth/campus', 'finance', ({ user, body }) => switchCampus(user, body), { audit: false });
   const finance = registerFinanceRoutes(route, ctx);
+  // Fees and free higher education: fee schedules, assessments, orders of payment (server/fees.js).
+  registerFeeRoutes(route, ctx);
 
   // ----- Documents (/documents/): any employee and students, with whichever session the browser has -----
   route('GET', '/api/docs/auth/status', 'public', ({ adminUser, portalUser, hrisUser }) => {
@@ -1173,6 +1184,13 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
           [user, token] = hrisUser ? [hrisUser, hrisToken] : adminUser ? [adminUser, adminToken] : [portalUser, portalToken];
           if (!user) fail('Please sign in.', 401);
           if (user.role === 'guardian' || user.role === 'applicant') fail('Finance is for the school\'s employees and students.', 403);
+          const permission = r.access.split(':')[1];
+          if (permission && !userCan(user, permission)) fail('Your account does not have access to this.', 403);
+        } else if (r.access === 'fees' || r.access.startsWith('fees:')) {
+          // Fee schedules (server/fees.js): the registrar from Academic, the accountant from Finance.
+          [user, token] = hrisUser ? [hrisUser, hrisToken] : adminUser ? [adminUser, adminToken] : [portalUser, portalToken];
+          if (!user) fail('Please sign in.', 401);
+          if (['guardian', 'applicant', 'student'].includes(user.role)) fail('Fee schedules are for the registrar\'s and the accounting office.', 403);
           const permission = r.access.split(':')[1];
           if (permission && !userCan(user, permission)) fail('Your account does not have access to this.', 403);
         } else if (r.access === 'documents' || r.access.startsWith('documents:')) {

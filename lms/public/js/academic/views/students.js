@@ -7,8 +7,10 @@ import { html, mount, badge, toast, modal, option, initials, fmtDate, timeAgo, d
 import { STUDENT_TYPES, studentTypeLabel, yearLabel, DOCUMENT_TYPES, docType, fmtGrade } from '/shared/academic.js';
 import { ac, can, clickableRows, gwaText, requestBadge } from '../state.js';
 import { evaluationSummary, evaluationTable, recordTerms, currentTerm } from './parts.js';
+import { feesTab, registrationBadge } from './fees.js';
+import { REGISTRATION_STATUS } from '/shared/fees.js';
 
-const FILTERS = [['', 'All students'], ['no-curriculum', 'No curriculum'], ['requirements', 'Missing requirements'], ['inc', 'With an INC']];
+const FILTERS = [['', 'All students'], ['no-curriculum', 'No curriculum'], ['requirements', 'Missing requirements'], ['inc', 'With an INC'], ['reg:enlisted', 'Enlisted, not assessed'], ['reg:assessed', 'Assessed, not officially enrolled'], ['reg:enrolled', 'Officially enrolled']];
 
 export async function studentListView(el, _params, query) {
   const programs = await api.get('/api/academic/programs');
@@ -24,16 +26,17 @@ export async function studentListView(el, _params, query) {
     <div class="card" id="list"></div>`);
   let rows = [];
   async function load() {
-    const qs = new URLSearchParams(Object.entries(state).filter(([, v]) => v));
+    const qs = new URLSearchParams(Object.entries(state).filter(([, v]) => v).map(([k, v]) => (k === 'filter' && v.startsWith('reg:') ? ['registration', v.slice(4)] : [k, v])));
     rows = await api.get(`/api/academic/students?${qs}`);
     el.querySelector('#count').textContent = `${rows.length} at ${ctx.info.campusName || 'this campus'}`;
     mount(el.querySelector('#list'), rows.length ? html`<table class="table clickable">
-      <thead><tr><th>Student</th><th>Program</th><th>Curriculum</th><th>Type</th><th>Requirements</th><th class="num">GWA</th></tr></thead>
+      <thead><tr><th>Student</th><th>Program</th><th>Curriculum</th><th>Type</th><th>Registration</th><th>Requirements</th><th class="num">GWA</th></tr></thead>
       <tbody>${rows.map((r) => html`<tr data-href="#/students/${r.id}">
         <td><div class="person"><span class="avatar">${initials(r.name)}</span><div><strong>${r.name}</strong><small>${r.studentNo || 'No student no.'}${r.inc ? html` · <span class="badge amber">${r.inc} INC</span>` : ''}</small></div></div></td>
         <td>${r.program || html`<span class="muted">—</span>`}<small>${yearLabel(r.yearLevel)}</small></td>
         <td>${r.curriculum || badge('None', 'amber')}</td>
         <td>${studentTypeLabel(r.studentType)}</td>
+        <td>${r.registration && r.registration !== 'none' ? registrationBadge(r.registration) : html`<span class="muted">—</span>`}</td>
         <td>${r.requirements.total ? (r.requirements.done === r.requirements.total ? badge('Complete', 'green') : badge(`${r.requirements.done} of ${r.requirements.total}`, 'amber')) : html`<span class="muted">—</span>`}</td>
         <td class="num">${gwaText(r.gwa)}</td>
       </tr>`)}</tbody></table>` : html`<p class="muted">No students match.</p>`);
@@ -45,13 +48,13 @@ export async function studentListView(el, _params, query) {
   el.querySelector('#year').addEventListener('change', (e) => { state.yearLevel = e.target.value; load(); });
   el.querySelector('#filter').addEventListener('change', (e) => { state.filter = e.target.value; load(); });
   el.querySelector('#export').addEventListener('click', () => downloadFile('students.csv', toCsv([
-    ['Student No', 'Name', 'Program', 'Year', 'Curriculum', 'Student type', 'Requirements', 'GWA', 'Email'],
-    ...rows.map((r) => [r.studentNo, r.name, r.program, r.yearLevel, r.curriculum, studentTypeLabel(r.studentType), `${r.requirements.done}/${r.requirements.total}`, r.gwa ?? '', r.email]),
+    ['Student No', 'Name', 'Program', 'Year', 'Curriculum', 'Student type', 'Registration', 'Requirements', 'GWA', 'Email'],
+    ...rows.map((r) => [r.studentNo, r.name, r.program, r.yearLevel, r.curriculum, studentTypeLabel(r.studentType), REGISTRATION_STATUS[r.registration] || '', `${r.requirements.done}/${r.requirements.total}`, r.gwa ?? '', r.email]),
   ])));
   await load();
 }
 
-const TABS = [['overview', 'Overview', 'user'], ['evaluation', 'Evaluation', 'chart'], ['grades', 'Grades', 'clipboard'], ['documents', 'Documents', 'file'], ['profile', 'Profile', 'edit'], ['history', 'History', 'clock']];
+const TABS = [['overview', 'Overview', 'user'], ['evaluation', 'Evaluation', 'chart'], ['grades', 'Grades', 'clipboard'], ['fees', 'Fees', 'coins'], ['documents', 'Documents', 'file'], ['profile', 'Profile', 'edit'], ['history', 'History', 'clock']];
 
 export async function studentRecordView(el, params, query) {
   const tab = TABS.some(([t]) => t === query.tab) ? query.tab : 'overview';
@@ -73,7 +76,7 @@ export async function studentRecordView(el, params, query) {
       ${evaluationSummary(rec.evaluation)}
       <div class="cols wide-left">
         <section class="card">
-          <div class="card-head"><h2>${icon('calendar')} ${rec.current.termName || 'Current term'}</h2><span class="muted">${rec.current.units} units</span></div>
+          <div class="card-head"><h2>${icon('calendar')} ${rec.current.termName || 'Current term'}</h2><span class="muted">${rec.current.registration && rec.current.registration !== 'none' ? html`<a href="#/students/${s.id}?tab=fees">${registrationBadge(rec.current.registration)}</a> · ` : ''}${rec.current.units} units</span></div>
           ${currentTerm(rec.current)}
         </section>
         <section class="card">
@@ -92,6 +95,8 @@ export async function studentRecordView(el, params, query) {
       }
     });
   }
+
+  if (tab === 'fees') await feesTab(body, s.id, query, reload);
 
   if (tab === 'evaluation') {
     mount(body, html`${evaluationSummary(rec.evaluation)}
@@ -209,6 +214,7 @@ export async function studentRecordView(el, params, query) {
         <label class="field"><span>LRN</span><input name="lrn" value="${p.lrn || ''}" inputmode="numeric" ${dis} /></label>
         <label class="field"><span>Civil status</span><input name="civilStatus" value="${p.civilStatus || ''}" ${dis} /></label>
         <label class="field"><span>Citizenship</span><input name="citizenship" value="${p.citizenship || ''}" placeholder="Filipino" ${dis} /></label>
+        <label class="field"><span>Earlier bachelor's degree</span><input name="priorDegree" value="${p.priorDegree || ''}" placeholder="None" ${dis} /><span class="hint">Degree and year, if the student already has one (free higher education).</span></label>
         <label class="field"><span>Contact no.</span><input name="contactNo" value="${p.contactNo || ''}" inputmode="tel" ${dis} /></label>
         <label class="field span-3"><span>Home address</span><input name="address" value="${p.address || ''}" ${dis} /></label>
         <label class="field"><span>Parent / guardian</span><input name="guardianName" value="${p.guardianName || ''}" ${dis} /></label>

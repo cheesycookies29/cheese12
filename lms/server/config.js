@@ -26,6 +26,7 @@ import { DOCUMENTS_PERMISSION_LABELS, NON_STAFF_ROLES } from '../shared/roles.js
 import { cleanSettings as cleanDocSettings, DEFAULT_SETTINGS as DOC_DEFAULTS } from './dms/policy.js';
 import { FORMS_PERMISSION_LABELS } from '../shared/roles.js';
 import { mergeFormSettings, DEFAULT_FORM_SETTINGS } from '../shared/forms.js';
+import { DEFAULT_FEE_SETTINGS, mergeFeeSettings, FEES_PERMISSION_LABELS } from '../shared/fees.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -200,6 +201,12 @@ const DEFS = {
     save: (v) => ['PUT', '/api/docs/settings', { settings: v }],
     watch: [['PUT', /^\/api\/docs\/settings$/]],
   },
+  fees: {
+    get: (d) => mergeFeeSettings(d.feeSettings),
+    defaults: () => clone(DEFAULT_FEE_SETTINGS),
+    save: (v) => ['PUT', '/api/fees/settings', v],
+    watch: [['PUT', /^\/api\/fees\/settings$/]],
+  },
   forms: {
     get: (d) => mergeFormSettings(d.formSettings),
     defaults: () => clone(DEFAULT_FORM_SETTINGS),
@@ -211,7 +218,7 @@ const AREA_IDS = AREAS.map(([id]) => id);
 const def = (id) => DEFS[id] || fail('Unknown group of settings.', 404);
 
 // The data each settings area lives in (restored together if an import fails partway).
-const SNAPSHOT_KEYS = ['settings', 'activityTypes', 'modules', 'roleOverrides', 'academicSettings', 'hrSettings', 'leaveTypes', 'finSettings', 'docSettings', 'formSettings'];
+const SNAPSHOT_KEYS = ['settings', 'activityTypes', 'modules', 'roleOverrides', 'academicSettings', 'feeSettings', 'hrSettings', 'leaveTypes', 'finSettings', 'docSettings', 'formSettings'];
 
 // What changed between two values of an area: [{ path, from, to }]. Objects are compared key by key;
 // a list counts as one setting (its whole value before and after).
@@ -242,6 +249,8 @@ export const PERMISSION_GROUPS = [
   { id: 'academic', label: 'ATLAS Academic', permissions: ACADEMIC_PERMISSION_LABELS, roles: ['registrar', 'dean', 'teacher'] },
   { id: 'people', label: 'ATLAS People', permissions: HRIS_PERMISSION_LABELS, roles: EMPLOYEE_ROLES },
   { id: 'finance', label: 'ATLAS Finance', permissions: FINANCE_PERMISSION_LABELS, roles: EMPLOYEE_ROLES },
+  // Fee schedules: the registrar's office (in Academic) and Finance's offices (the accountant approves).
+  { id: 'fees', label: 'Fees and free higher education', permissions: FEES_PERMISSION_LABELS, roles: ['registrar', 'dean', 'accountant', 'budget', 'cashier', 'approver'] },
   { id: 'documents', label: 'ATLAS Documents', permissions: DOCUMENTS_PERMISSION_LABELS, roles: EMPLOYEE_ROLES },
   { id: 'forms', label: 'Document circulation', permissions: FORMS_PERMISSION_LABELS, roles: EMPLOYEE_ROLES },
 ];

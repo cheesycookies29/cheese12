@@ -15,6 +15,8 @@ import { itemListView, stockCardView, prListView, prView, poListView, poFormView
 import { propertyListView, propertyView, depreciationView, propertyReportsView } from './views/property.js';
 import { dvListView, dvFormView, dvView, lddapView, advancesView, taxesView } from './views/disbursement.js';
 import { receiptListView, rcdListView, rcdView, bookletsView, revenueView } from './views/revenue.js';
+import { ordersView, orderView } from './views/orders.js';
+import { feeSchedulesView, feeScheduleView } from '../fees/schedules.js';
 import { controlView, auditView } from './views/control.js';
 import { myView, myRequestsView } from './views/self.js';
 import { printView } from './views/print.js';
@@ -24,6 +26,7 @@ import { brandHome, brandProduct } from '../brand.js';
 const perm = (p) => () => can(p);
 const staff = () => isStaff();
 const employee = () => !isStudent();
+const feeStaff = () => can('academic.fees') || can('academic.fees.approve');
 
 const routes = [
   ['/dashboard', dashboardView, staff],
@@ -69,6 +72,10 @@ const routes = [
   ['/rcds/:id', rcdView, staff],
   ['/booklets', bookletsView, staff],
   ['/revenue', revenueView, staff],
+  ['/orders', ordersView, staff],
+  ['/orders/:id', orderView, staff],
+  ['/fee-schedules', feeSchedulesView, () => feeStaff()],
+  ['/fee-schedules/:id', feeScheduleView, () => feeStaff()],
   ['/control', controlView, () => can('finance.settings') || can('finance.accounts')],
   ['/audit', auditView, staff],
   ['/me', myView],
@@ -122,10 +129,12 @@ function nav() {
     { href: '/advances', label: 'Cash advances', icon: 'coins', badge: 'advances' },
     { href: '/taxes', label: 'Taxes withheld', icon: 'percent' },
     { heading: 'Revenue' },
+    { href: '/orders', label: 'Orders of payment', icon: 'clipboard', badge: 'orders' },
     { href: '/receipts', label: 'Official receipts', icon: 'receipt' },
     { href: '/rcds', label: 'Collections & deposits', icon: 'bank', badge: 'rcds' },
     { href: '/booklets', label: 'Accountable forms', icon: 'book' },
     { href: '/revenue', label: 'Revenue monitoring', icon: 'chart' },
+    feeStaff() && { href: '/fee-schedules', label: 'Fee schedules', icon: 'table', badge: 'feeSchedules' },
     { heading: 'Control panel' },
     (can('finance.settings') || can('finance.accounts')) && { href: '/control', label: 'Control panel', icon: 'settings' },
     { href: '/audit', label: 'Audit trail', icon: 'shield' },
@@ -175,6 +184,8 @@ startApp({
     dvs: async () => (can('finance.accounts') ? await q('dvToCertify') : 0) + (can('finance.approve') ? await q('dvToApprove') : 0) + (can('finance.disburse') ? await q('dvToPay') : 0),
     advances: async () => q('advancesOverdue'),
     rcds: async () => (can('finance.collect') ? q('undeposited') : 0),
+    orders: async () => (can('finance.collect') ? (await api.get('/api/finance/orders-of-payment?status=open')).rows.length : 0),
+    feeSchedules: async () => (can('academic.fees.approve') ? (await api.get('/api/fees/schedules?status=submitted')).length : 0),
   },
 });
 

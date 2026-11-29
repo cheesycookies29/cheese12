@@ -30,7 +30,7 @@ export const ROLES = {
     label: 'Registrar',
     side: 'admin',
     description: 'Runs enrollment at their campuses: applicants, student records, the course catalog, terms, sections and enrollment requests.',
-    permissions: ['dashboard', 'enrollment.manage', 'students.manage', 'guardians.manage', 'catalog.manage', 'teachers.view', 'news.manage', 'academic.view', 'academic.records', 'academic.curricula', 'academic.settings'],
+    permissions: ['dashboard', 'enrollment.manage', 'students.manage', 'guardians.manage', 'catalog.manage', 'teachers.view', 'news.manage', 'academic.view', 'academic.records', 'academic.curricula', 'academic.settings', 'academic.fees'],
   },
   dean: {
     label: 'Dean / Program chair',
@@ -72,7 +72,8 @@ export const ROLES = {
     label: 'Chief Accountant',
     side: 'hris',
     description: 'Keeps the books in ATLAS Finance: journal entries, certifying vouchers (Box C), liquidations, bank reconciliation, statements, closing, and the Control panel.',
-    permissions: ['finance.view', 'finance.cardfile', 'finance.accounts', 'finance.settings'],
+    // academic.fees and academic.fees.approve: the fee schedules (server/fees.js), approved in Finance.
+    permissions: ['finance.view', 'finance.cardfile', 'finance.accounts', 'finance.settings', 'academic.fees', 'academic.fees.approve'],
   },
   budget: {
     label: 'Budget Officer',
@@ -169,6 +170,8 @@ export const HRIS_PERMISSION_LABELS = [
 ];
 
 export { FINANCE_PERMISSION_LABELS } from './finance.js';
+// Fees and free higher education (server/fees.js): fee schedules, kept by the registrar and approved by the accountant.
+export { FEES_PERMISSION_LABELS } from './fees.js';
 
 // ATLAS Documents (/documents/): everyone but parents uses it without a permission; this one opens
 // Document control (Admin panel → Document control) and manages every document and folder.
