@@ -8,7 +8,15 @@ which come from another vendor. IDs are as in that tab. (The cross-system tab ha
 `finance-budget.js`, `finance-supply.js`, `finance-cash.js` and `hris-finance.js`; `shared/finance.js`,
 `numbering.js`, `settings-catalog.js` and `roles.js`; `server/config.js`; the screens in
 `public/js/finance/` (forms in `views/print.js`); `docs/FINANCE-PLAN.md`, `docs/finance/*`, the five
-Finance guides and the README. Paths below are relative to `lms/`.
+Finance guides and the README. Checked again on 2026-11-29, after the November builds: the fees and free
+higher education build (`server/fees.js`, `public/js/fees/schedules.js`, `public/js/finance/views/orders.js`)
+and Document circulation (`server/forms.js`). Paths below are relative to `lms/`.
+
+**Forms (owner decision 2026-11-29):** as in the ERP, every form people fill is uploaded by the CBSUA
+admin (or the Chief Accountant, who keeps Finance's forms) under Finance → System → Document circulation,
+and users download it under Finance → Forms & downloads. ATLAS builds no document templates for now; the
+rows that asked only for a form (PL-34, PL-35, PL-112) are Configurable on that basis. The forms ATLAS
+already prints from its records (ORS/BURS, DV, JEV, PR, PO, IAR and the rest) keep printing from ATLAS.
 
 **How to read it:**
 - *Has*: ATLAS does what is asked today.
@@ -18,11 +26,13 @@ Finance guides and the README. Paths below are relative to `lms/`.
 - *Not ATLAS*: a bug or bad data in the other vendor's system; the row says whether ATLAS has the
   matching safeguard.
 
-**Effort** includes tests and the guide updates the repository requires:
+**Effort** includes tests and the guide updates the repository requires (the same scale in the three
+matrix files and the workbook):
 - **S**: up to 3 days.
-- **M**: 1–2 weeks.
-- **L**: more than 2 weeks.
-- A dash means nothing needs to be built.
+- **M**: 1–3 weeks.
+- **L**: more than 3 weeks.
+- A dash means nothing needs to be built; an estimate in brackets ("— (later: S)") is for a later build
+  the owner deferred.
 
 **What this does not change:** the earlier council's verdict on Finance stands
 (`../../2026-11-cbsua-modules/README.md`). Finance is "not yet" until three things are done:
@@ -69,8 +79,8 @@ Then it starts as a Fund 05 pilot. Nothing in this matrix should be built before
 | PL-31 | Check register | Check number and net amount generated automatically | Partly | Net is computed (gross − taxes − deductions). The check number is typed at payment and checked for duplicates (`/dvs/:id/pay`) | Check booklets per bank account as accountable forms, like O.R. booklets: the next number offered automatically, spoiled numbers kept | M |
 | PL-32 | Releasing | Do not require an ID attachment for releasing | Has | Box E records who received, the date and the O.R. no.; no ID asked (`/dvs/:id/receipt`) | Nothing to build | — |
 | PL-33 | Check register | Statuses: Preparation, Approval, Releasing, Cancelled | Partly | DV statuses are Draft, Certified, Approved, Paid, Cancelled (`DV_STATUS`); release is Box E | A check record with its own status list: labels the school sets, mapped to fixed internal states (theme 5) | M |
-| PL-34 | Cancelled checks | Revise the format to the sample | Configurable (2026-11-29, Document circulation) | Voided checks are kept on the DV (`d.voided`), but there is no report | Owner decision 2026-11-29: as in the ERP, the CBSUA admin uploads this form in Document circulation (the document catalog) and users download and print it there; ATLAS builds no template for it for now. Earlier plan, kept for later: Cancelled checks report built to CBSUA's sample (theme 3) | S |
-| PL-35 | Cancelled checks | Add "Request for Check Cancellation" and "Notice of Check Cancellation" | Configurable (2026-11-29, Document circulation) | Voiding is one step by the accountant (`/dvs/:id/void-payment`) | Owner decision 2026-11-29: as in the ERP, the CBSUA admin uploads this form in Document circulation (the document catalog) and users download and print it there; ATLAS builds no template for it for now. Earlier plan, kept for later: Two steps: the cashier requests, the accountant approves and the notice prints; both are statuses on the check | M |
+| PL-34 | Cancelled checks | Revise the format to the sample | Configurable (2026-11-29, Document circulation) | Finance → System → Document circulation: the Chief Accountant (Finance's forms) or an administrator uploads CBSUA's cancelled-checks form (**Upload a form**, module Finance, form code CBSUA-T-22); users download it under Finance → **Forms & downloads** (`server/forms.js`, `public/js/system/forms.js`, `public/js/forms.js`). Voided checks stay on the DV (`d.voided`); there is no cancelled checks report. | Owner decision 2026-11-29: as in the ERP, the CBSUA admin uploads this form in Document circulation (the document catalog) and users download it from Forms & downloads and print it; ATLAS builds no template for it for now. Later, if wanted: a Cancelled checks report to CBSUA's sample (theme 3). | — (later: S) |
+| PL-35 | Cancelled checks | Add "Request for Check Cancellation" and "Notice of Check Cancellation" | Configurable (2026-11-29, Document circulation) | Finance → System → Document circulation (upload) and Finance → Forms & downloads (download) for the Request and the Notice of Check Cancellation (CBSUA-T-22). Voiding a check is one step by the accountant, with a required reason (`POST /api/finance/dvs/:id/void-payment`). | Owner decision 2026-11-29: as in the ERP, the CBSUA admin uploads this form in Document circulation (the document catalog) and users download it from Forms & downloads and print it; ATLAS builds no template for it for now. Later, if wanted: two steps on the check (the cashier requests, the accountant approves, the notice prints) as statuses (themes 5 and 7). | — (later: M) |
 | PL-36 | Issued checks | Report daily, monthly and yearly | Missing | No Report of Checks Issued (GAM App. 35) | RCI per bank account and fund, with a period picker (day, month, year) and Excel export (theme 3) | M |
 | PL-37 | Issued checks | Signatory is the immediate head of office | Missing | Reports print fixed keys (accountant, head of agency) | A signatory rule "head of the preparer's office", taken from the office's Head (Control panel → offices already has a Head column) (theme 2) | S |
 | PL-38 | Issued checks | Report numbers as Year/Month/Series, starting at 001 and reset each year | Partly | The tokens exist, but any {MM} makes a series restart every month (the `fx.nextNo` key); reports have no numbers | A reset period separate from the format (never, yearly, monthly), so `{YYYY}-{MM}-{N3}` can run all year; numbering for reports as well as documents (theme 1) | S |
@@ -95,7 +105,7 @@ Then it starts as a Fund 05 pilot. Nothing in this matrix should be built before
 | PL-57 | Authority to Debit/Credit | Authority to Debit/Credit Account for Funds 163 and 164 (two campuses) | Partly | ADA payments from the bank accounts of funds other than 01; only the LDDAP-ADA prints; no campus books (FINANCE-PLAN §4) | Funds per campus (PL-42), and a printed Authority to Debit/Credit Account for commercial bank accounts in the bank's format | M |
 | PL-58 | List pages | Load records with a default status, and fetch again when the filter changes | Partly | Lists open on a default tab (DVs "For certification", JEVs "Posted and drafts"); the filter dropdowns still need **Find** or **Show** | Submit the filter form when a dropdown changes (`public/js/finance/views/*`) | S |
 | PL-59 | Home page | The home page is blank after sign-in; add a dashboard | Has | Finance dashboard (`views/dashboard.js`): cash by fund, budget use, collections, "Waiting for you" | Nothing to build | — |
-| PL-60 | Control panel > Employee | Duplicate employee records; no check for an existing email or name | Not ATLAS | Safeguards: usernames are unique (`validateUserFields`), so are employee numbers (`server/hris.js`); one account per employee; cards are unique by name and TIN. There is no duplicate email or name check | Warn on the same email, or the same name and birth date, when creating an employee or account; a duplicates report for the import | S |
+| PL-60 | Control panel > Employee | Duplicate employee records; no check for an existing email or name | Not ATLAS | Safeguards: usernames are unique (`validateUserFields`), so are employee numbers (`server/hris.js`); one account per employee; cards are unique by name and TIN; applicant sign-up and student registration refuse an email that is already in use (`server/recruitment.js` `emailInUse`, `server/api.js` registration). Accounts made by an administrator or HR, and employee records, are not checked for the same email or name | Warn on the same email, or the same name and birth date, when creating an employee or account; a duplicates report for the import | S |
 | PL-61 | Control panel > User accounts | Test accounts with disposable emails, one an admin, in production | Not ATLAS | Demo records are flagged (`demo: true`, `example.edu`) and removed in one step (`DELETE /api/admin/demo`); only administrators create Finance accounts | A configurable list of blocked email domains, and a list of accounts that have never signed in | S |
 | PL-62 | Accounts > Setup | Purpose of the setup screen unclear; cannot add or delete | Not ATLAS | Each Control panel tab is explained in `docs/guides/accountant.md` | Nothing to build | — |
 | PL-63 | Accounts > Transaction No. | JEV series per journal type within each fund | Partly | The JEV format has {F} but no journal token | A {J} token (GJ, CRJ, CDJ, CKDJ, ADA), so the series runs per fund and journal (theme 1) | S |
@@ -138,24 +148,32 @@ Then it starts as a Fund 05 pilot. Nothing in this matrix should be built before
 | PL-100 | BUS / DV | One BUS/ORS, many DVs for staggered payment, never above the obligation | Has | Charges per ORS line; vouchers not yet paid are counted (`pendingByLine`) | Nothing to build | — |
 | PL-101 | BUS / DV | Expense accounts debited from the BUS are only suggestions the preparer can replace | Partly | Debits come from the ORS lines (Accounts Payable for a PO) and cannot be changed | The DV preparer may change the debit within the same allotment class, with the ORS line still charged and the change shown at Box C | S |
 | PL-102 | JEV integration | Link the depreciation schedule, NOD summary and RSMI summary to JEV creation | Partly | The depreciation run and the RSMI post their JEVs (`finance-supply.js`); the IAR posts the delivery; there is no NOD | A NOD document before the IAR (PL-114) | M |
-| PL-103 | JEV integration | UIS assessment and collection of student fees into JEVs | Partly | Collections: O.R.s → RCD → CRJ entry. Assessments (billing, receivables) are not built (FINANCE-PLAN §4) | Academic assessments post Dr Accounts Receivable / Cr School Fees, per fee type and fund | L |
+| PL-103 | JEV integration | UIS assessment and collection of student fees into JEVs | Partly | Collections: O.R.s → RCD → CRJ entry. Since 2026-11-29 Academic assesses each student from an approved fee schedule whose lines are Finance revenue items (Control panel → Banks & fees); the registrar issues an order of payment; the cashier's O.R. on it (Finance → Revenue → Orders of payment) credits each line's revenue account, and the RCD posts the CRJ. Assessments post nothing to the books: no receivable from students, and the free higher education share billed to UniFAST is not recorded as due from CHED | Optionally post each assessment (or the term's assessment summary) as Dr Accounts Receivable / Cr the revenue items per fund, with the O.R. then crediting the receivable; and a receivable from CHED/UniFAST for the FHE billing, settled when UniFAST pays. Confirm the accrual basis with the Chief Accountant and COA first | M |
 | PL-104 | JEV integration | View the payroll details behind the automated entry and adjust it | Partly | Payroll ORS and DVs carry the General Payroll id in their particulars; a draft DV can be edited | A link from the voucher to the payroll register in People, and a review step before it is submitted | S |
 | PL-105 | Disbursement > BIR 1600 | Retitle as "Alphalist of Taxes Withheld", listing every tax to remit | Partly | Taxes withheld: monthly summary by fund and ATC, quarterly alphalist of payees, BIR 2307 (`/api/finance/taxes*`). Payroll tax is a voucher deduction, so it is not on these lists | A monthly Alphalist of Taxes Withheld per payee and ATC, including compensation tax from payroll | M |
-| PL-106 | All reports | All signatories in uppercase | Has | Printed forms show signatory names in capitals (`.f-sign .f-line` in `public/css/finance.css`); the signature rows on report screens do not | Same style on report signature rows, as a template setting | S |
+| PL-106 | All reports | All signatories in uppercase | Partly | Printed forms show signatory names in capitals (`.f-sign .f-line` in `public/css/finance.css`); the signature rows on report screens do not | Same style on report signature rows, as a template setting | S |
 | PL-107 | Control panel > setup screens | Setup screens accept duplicate active records and invalid values | Not ATLAS | ATLAS refuses duplicate codes for offices, PAPs, ATCs and stock numbers (`codeList`, `itemFields`); units of measure are free text | Lookup lists (units, delivery terms) with unique active values and checked numbers (theme 5) | S |
 | PL-108 | Employee data from HRIS | Names in inconsistent capitalization | Not ATLAS | Names are stored as typed (`validateUserFields`); nothing standardizes them | Optional name normalization on entry and import, keeping particles such as "de la" | S |
 | PL-109 | Semi-expendable property | IIRUSP missing | Missing | Disposal (with an IIRUP number) works for PPE and semi-expendable items, but nothing prints (`/property/:id/dispose`) | IIRUSP print (COA Circular 2022-004) from the disposal data, several items per report | S |
 | PL-110 | Semi-expendable property | RegSPI missing | Missing | ICS issues are only in each item's history | Register from the ICS issues, per fund and period | S |
 | PL-111 | Semi-expendable property | RSPI missing | Missing | Same data as PL-110, no report | RSPI per month from the ICS issues | S |
-| PL-112 | Equipment / semi-expendable | Return slip missing | Configurable (2026-11-29, Document circulation) | A return is recorded with its condition (`action === 'return'`); there is no form | Owner decision 2026-11-29: as in the ERP, the CBSUA admin uploads this form in Document circulation (the document catalog) and users download and print it there; ATLAS builds no template for it for now. Earlier plan, kept for later: Printed return slip with its own number series | S |
+| PL-112 | Equipment / semi-expendable | Return slip missing | Configurable (2026-11-29, Document circulation) | Finance → System → Document circulation (upload) and Finance → Forms & downloads (download) for the return slip (CBSUA-T-33). A return is recorded with its condition (`POST /api/finance/property/:id/return`); nothing prints. | Owner decision 2026-11-29: as in the ERP, the CBSUA admin uploads this form in Document circulation (the document catalog) and users download it from Forms & downloads and print it; ATLAS builds no template for it for now. Later, if wanted: a printed return slip with its own number series. | — (later: S) |
 | PL-113 | Procurement records | SMO access to the approved PPMP, PR, FRA, PO and Job Order | Partly | The Supply & Property Officer sees PRs and POs; PPMP, FRA and JO do not exist | Add those documents (a JO as a PO for services) and give access through the Roles & permissions editor | M |
 | PL-114 | IAR | NOD first, then the IAR by the Inspection Committee and/or SMO | Partly | The supply officer makes the IAR and types the inspector's name (`POST /api/finance/iars`) | A NOD record; an inspection permission so the committee signs the inspection part while the SMO accepts; who does which is a setting | M |
 | PL-115 | PO/JO → NOD → IAR | The PO/JO is the main reference; its details flow into the NOD and IAR | Partly | IAR lines come from the PO | The NOD carries the PO lines too | S |
 | PL-116 | Project coordination | The provider assigns a representative to work with each office | Not ATLAS | About the provider, not the software. ATLAS can support it: a settings export/import with preview, change history with undo (`server/config.js`), and the in-app guides | Working method: a focal person per office, sign-off on each configured form, the configuration exported and versioned | — |
 | PL-117 | Attachments / routing | Uploaded attachments do not follow the document to the next office | Missing | Finance documents take no attachments; uploads exist elsewhere in ATLAS (`server/files.js`, ATLAS Documents) | Attachments on PR, PO, IAR, ORS, DV and liquidations, kept on the document and seen at every step; a configurable checklist of required attachments per transaction type at Box C | M |
-| PL-118 | Collections and receipts | Not presented at the rollout | Has | Revenue: O.R. booklets, receipts, RCD and deposit, RAAF (`finance-cash.js`) | Demo it to the Accounting Office and the Cashier's Office | — |
+| PL-118 | Collections and receipts | Not presented at the rollout | Has | Revenue: O.R. booklets, receipts, RCD and deposit, RAAF (`finance-cash.js`); since 2026-11-29 also **Orders of payment** from students' assessments, received by the cashier, who issues the O.R. from them (Finance → Revenue → Orders of payment, `views/orders.js`), and the **Fee schedules** the accountant approves (Finance → Revenue → Fee schedules) | Demo it to the Accounting Office and the Cashier's Office, including the order-of-payment queue | — |
 | PL-119 | PPMP > PR | No control stopping a PR from going over the office's PPMP | Missing | No PPMP | Check each PR line against the PPMP balance per item; block or warn, as a setting | M |
 | PL-120 | JEV | Daily consolidation of JEVs not demonstrated | Partly | One JEV per RCD (collections), per paid DV, per RSMI and per depreciation run | An optional daily summary JEV per fund and journal (e.g. one day's checks), keeping the detail per document. Confirm with COA first | M |
+
+### Counts
+
+| Tab | Has | Configurable | Partly | Missing | Not ATLAS | Total |
+|---|---|---|---|---|---|---|
+| Finance (FMIS) | 24 | 6 | 49 | 31 | 10 | 120 |
+
+Updated 2026-11-29: PL-106 moved from Has to Partly (signature rows on report screens are not in capitals yet).
 
 ## Configurability themes
 
@@ -181,6 +199,12 @@ Then it starts as a Fund 05 pilot. Nothing in this matrix should be built before
 
 It refuses to remove a fund, office, PAP, bank account or ATC that a document already uses.
 
+**Since 2026-11-29 also:**
+- fee schedules, prepared by the registrar in Academic and approved by the accountant under Finance →
+  Revenue → Fee schedules, each line tied to a revenue item from Banks & fees;
+- Document circulation (Finance → System → Document circulation): CBSUA's own Finance forms, with versions,
+  kept by the Chief Accountant.
+
 **Roles & permissions** (`shared/roles.js`):
 - changes per account type (`roleOverrides`);
 - grants per account (`user.access`);
@@ -197,7 +221,7 @@ It refuses to remove a fund, office, PAP, bank account or ATC that a document al
 The themes below are mostly about moving these into the center without breaking the rules they enforce.
 
 ### 1. Number series (per fund, journal, document or report; reset period; format)
-**Items:** PL-10, PL-18, PL-20, PL-38, PL-40, PL-63, PL-64, PL-112, PL-120.
+**Items:** PL-10, PL-18, PL-20, PL-38, PL-40, PL-63, PL-64, PL-120 (and PL-112 later, if a printed return slip is built; the form is in Document circulation now).
 
 **Today:** `formatNo` and `fx.nextNo` support {F}, {YYYY}, {YY}, {MM} and {N}. A series restarts for each value of the tokens it contains. Admin numbering (`shared/numbering.js`) also validates formats (`formatProblem`) and skips numbers already used.
 
@@ -228,7 +252,7 @@ The rule is resolved at print time and frozen once the document is signed. A cas
 ### 3. Report periods and report templates
 **Items:**
 - periods: PL-36, PL-39, PL-45, PL-53, PL-54;
-- templates: PL-34, PL-44, PL-47–PL-50, PL-95, PL-105, PL-13.
+- templates: PL-34 (form through Document circulation for now), PL-44, PL-47–PL-50, PL-95, PL-105, PL-13.
 
 **Today:** each report has its own selector: month (RSMI, taxes), quarter (alphalist), as-of date (TB, aging), range (ledger, statements) or year (SAAODB). Some reports export CSV. There is no template layer.
 
@@ -262,7 +286,7 @@ The books and reports stay per cluster, with sub-fund filters.
 - one LDDAP-ADA per cluster.
 
 ### 5. Lookup lists without duplicates
-**Items:** PL-11 (fee categories), PL-33, PL-35, PL-43, PL-74, PL-96, PL-107.
+**Items:** PL-11 (fee categories), PL-33, PL-35 (later; the forms are in Document circulation now), PL-43, PL-74, PL-96, PL-107.
 
 **Today:** journals, statuses, modes and natures are constant arrays. Offices, PAPs and ATCs refuse duplicate codes. Units of measure and delivery terms are free text.
 
@@ -282,7 +306,7 @@ The books and reports stay per cluster, with sub-fund filters.
 This is the largest single gap in the list.
 
 ### 7. Workflow stages, routing and attachments
-**Items:** PL-05, PL-09, PL-33, PL-35, PL-55, PL-114, PL-117.
+**Items:** PL-05, PL-09, PL-33, PL-35 (later; the forms are in Document circulation now), PL-55, PL-114, PL-117.
 
 **Today:**
 - fixed state machines: PR → PO → ORS → IAR → DV Boxes A–E;
@@ -320,7 +344,7 @@ This is the largest single gap in the list.
 | Inventory and Inspection Report of Unserviceable Semi-Expendable Property (IIRUSP) | PL-109 | Disposal with an IIRUP number; no printed IIRUP or IIRUSP |
 | Registry of Semi-Expendable Property Issued (RegSPI) | PL-110 | ICS issues in each item's history |
 | Report of Semi-Expendable Property Issued (RSPI) | PL-111 | Same data, no report |
-| Return slip for equipment and semi-expendable items | PL-112 | Return recorded, no form |
+| Return slip for equipment and semi-expendable items | PL-112 | Return recorded; the form is in Document circulation (owner decision 2026-11-29) |
 | RAAF covering checks (monthly) | PL-44, PL-45 | RAAF for O.R. booklets only, with no period |
 | FAR No. 1-A, FAR No. 2, FAR No. 2-A | PL-14 | FAR No. 1 (SAAODB), FAR No. 3, RAOD, SCBAA |
 | Monthly Report of Disbursements (FAR No. 4) / Report of Disbursement for Fund 101 | PL-54 | Journal lists only |
@@ -332,7 +356,7 @@ This is the largest single gap in the list.
 | Report of Checks Issued (RCI, App. 35) | PL-36, PL-38 | None |
 | Report of ADA Issued (App. 13) | PL-39, PL-40 | LDDAP-ADA lists |
 | Advice of Checks Issued and Cancelled (ACIC, App. 39) | PL-47–PL-51 | None |
-| Cancelled checks report; Request and Notice of Check Cancellation | PL-34, PL-35 | Voids recorded on the DV |
+| Cancelled checks report; Request and Notice of Check Cancellation | PL-34, PL-35 | Voids recorded on the DV; the forms are uploaded to Document circulation (owner decision 2026-11-29) |
 | Unreleased checks report | PL-52, PL-53 | None |
 | Authority to Debit/Credit Account (commercial bank funds) | PL-57 | LDDAP-ADA print only |
 | Printed books of accounts, including an ADA journal (App. 1–4) | PL-83, PL-96 | On-screen journal list |
