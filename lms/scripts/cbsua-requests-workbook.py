@@ -91,6 +91,7 @@ def plan(tab, iid, status, full=''):
     return 'Configuration / build', ''
 
 CHANGES = [
+    ('2026-11-29', 'Owner decision: forms through the document catalog', "As in the ERP, every form to be printed is uploaded by the CBSUA admin in Document circulation and downloaded there; ATLAS builds no document templates for now. Form-only requests moved to Configurable: HRIS PL-001, 026, 031, 035, 036, 044; FMIS PL-34, 35, 112. The 'CBSUA form templates' sheet now lists every form as uploaded by the CBSUA admin."),
     ('2026-11-27', 'QA and security pass (PL-003 to PL-053, Document circulation, registration)', "Security review and QA of everything built this month, all findings fixed: Confirm the appointment needs the right to manage accounts to set an account type; work experience campus-scoped; selection-board members cannot apply to openings they judge; stricter file checks for every upload (macros, programs inside ZIP and Office files, encrypted or scripted PDFs); capped downloads and uploads; due dates marked done stay in the history with Reopen; 'Upload the new file' replaces the file HR sent back; warnings before issuing appointment papers; readable buttons in dark mode with the school's colour."),
     ('2026-11-27', 'All (owner request): CBSUA form templates', "New sheet 'CBSUA form templates' and a 'CBSUA form template (tag)' column: the forms specific to CBSUA that the requests depend on (CBSUA-T-01 to CBSUA-T-48), what each is for, the items it answers, and where it will be tagged and uploaded in ATLAS Document circulation once the office sends its template."),
     ('2026-11-26', 'HRIS PL-053', 'Due dates and alerts: renewal, probation evaluation, step increment and retirement dates from the appointment data; rules with lead days and recipients (HR settings -> Alerts and due dates); Due dates page with mark done, snooze, CSV and print; bell alerts once per lead day; HR dashboard card. PL-053 Has.'),
@@ -114,22 +115,22 @@ UPDATES = {('UIS', 'PL-16'): BRAND_NOTE + ' Several logos on one document still 
 # CBSUA's own forms: templates to collect and tag in Document circulation (owner's request, 2026-11-27).
 # (tag, form, tab, items, kind, Document circulation module, suggested category, office that provides it)
 FORM_TEMPLATES = [
-    ('CBSUA-T-01', 'Personal Data Sheet (CSC Form 212, current revision)', 'HRIS', ['PL-017', 'PL-030', 'PL-031'], 'Both: ATLAS prints it; the blank form is also offered for download', 'People', 'Personnel records', 'HR office'),
-    ('CBSUA-T-02', 'Work Experience Sheet', 'HRIS', ['PL-023'], 'Both: ATLAS prints it; the blank form is also offered for download', 'People', 'Personnel records', 'HR office'),
+    ('CBSUA-T-01', 'Personal Data Sheet (CSC Form 212, current revision)', 'HRIS', ['PL-017', 'PL-030', 'PL-031'], 'Uploaded by the CBSUA admin in Document circulation; users download and print it (no ATLAS template for now)', 'People', 'Personnel records', 'HR office'),
+    ('CBSUA-T-02', 'Work Experience Sheet', 'HRIS', ['PL-023'], 'Uploaded by the CBSUA admin in Document circulation; users download and print it (no ATLAS template for now)', 'People', 'Personnel records', 'HR office'),
     ('CBSUA-T-03', 'Appointment form (CSC)', 'HRIS', ['PL-025'], "ATLAS prints it: layout to match CBSUA's template", 'People', 'Appointment', 'HR office'),
     ('CBSUA-T-04', 'Panunumpa sa Katungkulan / Oath of Office', 'HRIS', ['PL-025'], "ATLAS prints it: layout to match CBSUA's template", 'People', 'Appointment', 'HR office'),
     ('CBSUA-T-05', 'Certificate of Assumption to Duty', 'HRIS', ['PL-025'], "ATLAS prints it: layout to match CBSUA's template", 'People', 'Appointment', 'HR office'),
     ('CBSUA-T-06', 'Certificate (employment / service) with the updated header', 'HRIS', ['PL-024', 'PL-026'], "ATLAS prints it: layout to match CBSUA's template", 'People', 'Certificates', 'HR office'),
     ('CBSUA-T-07', 'Plantilla of Personnel (PSIPOP)', 'HRIS', ['PL-014'], "ATLAS prints it: layout to match CBSUA's template", 'People', 'Plantilla', 'HR office'),
     ('CBSUA-T-08', 'Job vacancy publication (CSC format)', 'HRIS', ['PL-027'], "ATLAS prints it: layout to match CBSUA's template", 'People', 'Recruitment', 'HR office'),
-    ('CBSUA-T-09', 'Statement of Assets, Liabilities and Net Worth (SALN, current version)', 'HRIS', ['PL-035'], 'Blank form: upload as is for users to download', 'People', 'Personnel records', 'HR office'),
-    ('CBSUA-T-10', 'Application for Leave (CSC Form 6) with the updated header', 'HRIS', ['PL-036'], 'Both: ATLAS prints it; the blank form is also offered for download', 'People', 'Leave', 'HR office'),
-    ('CBSUA-T-11', 'MERF (request for missing time entries)', 'HRIS', ['PL-040', 'PL-041'], 'Blank form: upload as is for users to download', 'People', 'Attendance', 'HR office'),
-    ('CBSUA-T-12', 'Work-from-home monitoring form (targets and accomplishments)', 'HRIS', ['PL-044'], 'Blank form: upload as is for users to download', 'People', 'Attendance', 'HR office'),
-    ('CBSUA-T-13', 'Individual Performance Commitment and Review (IPCR), legal landscape', 'HRIS', ['PL-001', 'PL-056'], 'Blank form: upload as is for users to download', 'People', 'Performance', 'HR office / PMT'),
-    ('CBSUA-T-14', 'Individual Development Plan (IDP)', 'HRIS', ['PL-054'], 'Blank form: upload as is for users to download', 'People', 'Learning and development', 'HR office'),
+    ('CBSUA-T-09', 'Statement of Assets, Liabilities and Net Worth (SALN, current version)', 'HRIS', ['PL-035'], 'Uploaded by the CBSUA admin in Document circulation; users download and print it (no ATLAS template for now)', 'People', 'Personnel records', 'HR office'),
+    ('CBSUA-T-10', 'Application for Leave (CSC Form 6) with the updated header', 'HRIS', ['PL-036'], 'Uploaded by the CBSUA admin in Document circulation; users download and print it (no ATLAS template for now)', 'People', 'Leave', 'HR office'),
+    ('CBSUA-T-11', 'MERF (request for missing time entries)', 'HRIS', ['PL-040', 'PL-041'], 'Uploaded by the CBSUA admin in Document circulation; users download and print it (no ATLAS template for now)', 'People', 'Attendance', 'HR office'),
+    ('CBSUA-T-12', 'Work-from-home monitoring form (targets and accomplishments)', 'HRIS', ['PL-044'], 'Uploaded by the CBSUA admin in Document circulation; users download and print it (no ATLAS template for now)', 'People', 'Attendance', 'HR office'),
+    ('CBSUA-T-13', 'Individual Performance Commitment and Review (IPCR), legal landscape', 'HRIS', ['PL-001', 'PL-056'], 'Uploaded by the CBSUA admin in Document circulation; users download and print it (no ATLAS template for now)', 'People', 'Performance', 'HR office / PMT'),
+    ('CBSUA-T-14', 'Individual Development Plan (IDP)', 'HRIS', ['PL-054'], 'Uploaded by the CBSUA admin in Document circulation; users download and print it (no ATLAS template for now)', 'People', 'Learning and development', 'HR office'),
     ('CBSUA-T-15', 'Payslip (CBSUA format with signatories)', 'HRIS', ['PL-008', 'PL-050', 'PL-051'], "ATLAS prints it: layout to match CBSUA's template", 'People', 'Payroll', 'HR office / Accounting'),
-    ('CBSUA-T-16', 'Clearance', 'HRIS', ['PL-060'], 'Blank form: upload as is for users to download', 'People', 'Separation', 'HR office'),
+    ('CBSUA-T-16', 'Clearance', 'HRIS', ['PL-060'], 'Uploaded by the CBSUA admin in Document circulation; users download and print it (no ATLAS template for now)', 'People', 'Separation', 'HR office'),
     ('CBSUA-T-20', 'Obligation Request and Status (ORS) / Budget Utilization Request and Status (BURS)', 'FMIS', ['PL-10', 'PL-15', 'PL-99'], "ATLAS prints it: layout to match CBSUA's template", 'Finance', 'Budget', 'Budget office'),
     ('CBSUA-T-21', 'Disbursement Voucher (DV)', 'FMIS', ['PL-06', 'PL-100', 'PL-101'], "ATLAS prints it: layout to match CBSUA's template", 'Finance', 'Disbursement', 'Accounting office'),
     ('CBSUA-T-22', 'Request for Check Cancellation and Notice of Check Cancellation', 'FMIS', ['PL-34', 'PL-35'], "ATLAS prints it: layout to match CBSUA's template", 'Finance', 'Cash', 'Cashier'),
@@ -142,8 +143,8 @@ FORM_TEMPLATES = [
     ('CBSUA-T-29', "Financial statements and trial balance (the office's existing formats)", 'FMIS', ['PL-95'], "ATLAS prints it: layout to match CBSUA's template", 'Finance', 'Reports', 'Accounting office'),
     ('CBSUA-T-30', 'Budget reports: FRA and BFARs (FAR No. 1, 1-A, 2, 2-A)', 'FMIS', ['PL-13', 'PL-14'], "ATLAS prints it: layout to match CBSUA's template", 'Finance', 'Budget', 'Budget office'),
     ('CBSUA-T-31', 'Alphalist of Taxes Withheld', 'FMIS', ['PL-105'], "ATLAS prints it: layout to match CBSUA's template", 'Finance', 'Tax', 'Accounting office'),
-    ('CBSUA-T-32', 'Procurement forms: PPMP, PR, RFQ, Abstract of Quotations, BAC Resolution, PO / JO, NOD, IAR', 'FMIS', ['PL-05', 'PL-23', 'PL-29', 'PL-30', 'PL-114', 'PL-115'], 'Both: ATLAS prints it; the blank form is also offered for download', 'Finance', 'Procurement', 'BAC secretariat / Supply office'),
-    ('CBSUA-T-33', 'Property Return Slip (semi-expendable and equipment)', 'FMIS', ['PL-112'], 'Both: ATLAS prints it; the blank form is also offered for download', 'Finance', 'Property', 'Supply office'),
+    ('CBSUA-T-32', 'Procurement forms: PPMP, PR, RFQ, Abstract of Quotations, BAC Resolution, PO / JO, NOD, IAR', 'FMIS', ['PL-05', 'PL-23', 'PL-29', 'PL-30', 'PL-114', 'PL-115'], 'Uploaded by the CBSUA admin in Document circulation; users download and print it (no ATLAS template for now)', 'Finance', 'Procurement', 'BAC secretariat / Supply office'),
+    ('CBSUA-T-33', 'Property Return Slip (semi-expendable and equipment)', 'FMIS', ['PL-112'], 'Uploaded by the CBSUA admin in Document circulation; users download and print it (no ATLAS template for now)', 'Finance', 'Property', 'Supply office'),
     ('CBSUA-T-40', 'Transcript of Records: regular, transferee, graduate school, shifted, old records', 'UIS', ['PL-02', 'PL-03', 'PL-15', 'PL-18', 'PL-24', 'PL-53', 'PL-60'], "ATLAS prints it: layout to match CBSUA's template", 'Academic', 'Records', 'Registrar'),
     ('CBSUA-T-41', 'Certificate of Grades (chosen term)', 'UIS', ['PL-32', 'PL-43'], "ATLAS prints it: layout to match CBSUA's template", 'Academic', 'Certifications', 'Registrar'),
     ('CBSUA-T-42', 'Certification of Enrollment (chosen term)', 'UIS', ['PL-34', 'PL-45'], "ATLAS prints it: layout to match CBSUA's template", 'Academic', 'Certifications', 'Registrar'),
@@ -475,7 +476,7 @@ ws.auto_filter.ref = f'A1:H{i - 1}'
 OWNER_DECISIONS = [
     ('ATLAS today', 'Fix the problems found in ATLAS (council F1-F9): legal pay rates editable by admins; flexi time never charged undertime; grace period; SPL leave clash, Forced/Wellness leave, monthly accrual; Finance reprints show today\'s signatories; two numbering engines; ADA journal and App. 80 missing; DTR printout; public check shows the GWA.'),
     ('CBSUA', 'Send CBSUA the answer sheet and the request for samples and decisions (drafted by Claude for review)?'),
-    ('CBSUA', 'Accept the council\'s order of work: AWS move, then the storage move to node:sqlite, then the configuration features (templates, number series, lookup lists, routes, grading, imports, reports)?'),
+    ('CBSUA', 'Accept the council\'s order of work: AWS move, then the storage move to node:sqlite, then the configuration features (number series, lookup lists, routes, grading, imports, reports)? Document templates dropped for now (owner decision 2026-11-29: forms through Document circulation).'),
     ('CBSUA', 'Agree to decline the six requests, each offered with an alternative: separate LMS accounts, lockdown browser, MERF auto-approval, deleting posted entries, admin inside the grade route, hiding grades for unmet requirements.'),
     ('AWS move', 'D9: who owns the new AWS account (council recommends the university, with LTDC access through IAM Identity Center)?'),
     ('AWS move', 'D1: the new domain (e.g. atlas.cbsua.edu.ph) and who runs its DNS.'),
@@ -515,11 +516,11 @@ for tab_, iid_, desc_, status_, flow_ in EXTRA_HOWTO:
 ws.freeze_panes = 'C2'
 
 ws = wb.create_sheet('CBSUA form templates')
-ws['A1'] = "CBSUA's own forms: templates to collect, then tag in ATLAS Document circulation"
+ws['A1'] = "CBSUA's own forms: uploaded by the CBSUA admin in ATLAS Document circulation"
 ws['A1'].font = TITLE
 ws['A2'] = ("Forms specific to CBSUA that the end-user requests depend on. For each: get the office's current template (blank and one filled sample), "
-            "then upload it in ATLAS -> System -> Document circulation under the module shown, with the tag in Form code / revision and the category shown "
-            "(not Public unless the office says so). 'ATLAS prints it' means the template is the layout ATLAS's printout must match; 'Blank form' means users download it as is.")
+            "then the CBSUA admin uploads it in ATLAS -> System -> Document circulation under the module shown, with the tag in Form code / revision and the category shown "
+            "(not Public unless the office says so). Owner decision 2026-11-29: as in the ERP, the document catalog handles every form to be printed; ATLAS builds no templates for now.")
 ws['A2'].font = SUB; ws.merge_cells('A2:L2'); ws['A2'].alignment = WRAP; ws.row_dimensions[2].height = 48
 fh = [('Tag', 13), ('Form', 44), ('Tab', 8), ('Items', 22), ('ATLAS covers the items?', 22), ('Kind', 30), ('Document circulation module', 16), ('Suggested category', 18), ('Office that provides it', 20), ('Template received (date)', 14), ('Tagged in ATLAS (date)', 14), ('Notes', 30)]
 for j, (h, w) in enumerate(fh, 1):
@@ -527,11 +528,12 @@ for j, (h, w) in enumerate(fh, 1):
     ws.column_dimensions[get_column_letter(j)].width = w
 byid = {(x['tab'], x['id']): x for x in records}
 for i, (tag, form, tab, items, kind, mod, cat, office) in enumerate(FORM_TEMPLATES, 5):
+    kind = 'Uploaded by the CBSUA admin in Document circulation; users download and print it (no ATLAS template for now)'  # owner decision 2026-11-29
     sts = ', '.join(f"{it} {byid[(tab, it)]['status']}" for it in items if (tab, it) in byid)
     for j, v in enumerate([tag, form, tab, ', '.join(items), sts, kind, mod, cat, office, '', '', ''], 1):
         c = ws.cell(i, j, v); c.alignment = WRAP; c.border = BORDER
     ws.cell(i, 1).font = Font(bold=True)
-    ws.cell(i, 6).fill = PatternFill('solid', fgColor={'A': 'FFF2CC', 'B': 'E2EFDA'}.get(kind[0], 'DDEBF7'))
+    ws.cell(i, 6).fill = PatternFill('solid', fgColor='E2EFDA')
 ws.freeze_panes = 'C5'
 missing = [(t, it) for f in FORM_TEMPLATES for t, it in [(f[2], i) for i in f[3]] if (t, it) not in byid]
 if missing: print('FORM TAG NO ITEM', missing)
