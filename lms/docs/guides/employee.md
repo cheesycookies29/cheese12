@@ -90,6 +90,8 @@ Some offices have a shared **Time clock** computer instead: pick your name and c
 5. Attach a medical certificate if the leave needs one (see below).
 6. Choose **Submit for approval**.
 
+Your school's paper form is beside the dates: **Get the form** downloads the leave application for a leave, or the work-from-home monitoring form for remote work. If it says *Form not uploaded yet*, ask the HR office.
+
 The request shows *Pending* under **Leave & requests**. When HR approves it, the days appear in **My attendance**: leave days come off your balance, and a remote-work day counts as a full day. You cannot file more days than you have left, or dates that overlap another pending or approved request. You only see the leave types you are entitled to.
 
 On an approved remote-work day you can still clock in and out to record your hours.
@@ -124,6 +126,8 @@ Payslips appear once payroll for the period is finalized. Your latest one is als
 
 1. Open **My HR record** to see your personal details, employment, schedule, government IDs and bank account.
 2. Choose **Change password** to choose a new password.
+
+Under your details, **Get the form** downloads the Personal Data Sheet for your 201 file.
 
 To change any of your details, contact HR. HR managers and payroll officers cannot change their own record, leave or payslip: another officer or an administrator does it.
 
@@ -173,7 +177,7 @@ You see the papers HR issued for your appointment, each with its number and date
 1. Open the **Finance** tile on the ATLAS home page.
 2. **My accountabilities** shows the property in your custody (with its PAR or ICS), your unliquidated cash advances with the date to liquidate by, and official receipts issued to you.
 
-You are accountable for the property until it is returned to the supply office or transferred on a PTR/ITR. If nothing appears and you expect it, your account may not be linked to a card in Finance's card file yet: ask the accounting office.
+Under your cash advances, **Get the form** downloads the cash advance request and the Liquidation Report. You are accountable for the property until it is returned to the supply office or transferred on a PTR/ITR. If nothing appears and you expect it, your account may not be linked to a card in Finance's card file yet: ask the accounting office.
 
 ### Apply for a job opening
 
@@ -216,6 +220,8 @@ If an application of yours ends *Not selected* or *Not qualified*, you enter the
 2. For supplies in stock, choose **Request supplies**. Choose your **Office**, write the **Purpose**, pick each item and quantity, and choose **Request**. The requisition (RIS) goes to the supply office.
 3. For something to be bought, choose **Purchase request**. Fill in the office, fund cluster, purpose, your position and the items with their estimated cost, and choose **Submit**. The purchase request (PR) goes to the approving officer.
 4. Your requisitions and purchase requests are listed with their status. Choose one to open it, print it, or **Cancel** it while it is still open.
+
+In the **Purchase request** form, **Get the form** downloads the procurement forms the supply office uses.
 
 ## Screens at a glance
 

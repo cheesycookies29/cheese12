@@ -20,6 +20,7 @@ import { checkFile, cleanName, contentDisposition, entryExts, ZIP_MAX_DEPTH, FAM
 import { createDownloadGate } from '../server/download-gate.js';
 import { clientIp } from '../server/ratelimit.js';
 import { FORM_MODULES, FORM_MODULE_IDS, FORMS_PERMISSION_LABELS, managedModules } from '../shared/forms.js';
+import { FORM_CATALOG } from '../shared/form-catalog.js';
 import { ROLES, can } from '../shared/roles.js';
 import { SYSTEMS } from '../shared/systems.js';
 
@@ -138,7 +139,9 @@ test('managers see and change only their modules; everyone else is refused', asy
   assert.deepEqual(all.modules.map((m) => m.id), FORM_MODULE_IDS);
   assert.equal(all.canSettings, true);
   // Counts per module at the top.
-  assert.deepEqual(all.modules.find((m) => m.id === 'hris').counts, { total: 1, published: 0, draft: 1, retired: 0 });
+  // (the forms of the built-in catalog wait there as Awaiting file: test/form-catalog.test.js)
+  const hrisCatalog = FORM_CATALOG.filter((e) => e.module === 'hris').length;
+  assert.deepEqual(all.modules.find((m) => m.id === 'hris').counts, { total: 1 + hrisCatalog, published: 0, draft: 1, retired: 0, awaiting: hrisCatalog, notused: 0 });
   // Not a manager: refused; another office's form: as if it were not there.
   for (const who of ['tess', 'sam', 'gina', 'lito']) await fails(P[who].get('/api/forms/manage'), 403, /keep the school's forms/);
   await fails(env.client().get('/api/forms/manage'), 401);
@@ -329,8 +332,9 @@ test('demo forms: generated PDFs, one with three versions by different demo uplo
   const a = env2.client();
   await a.post('/api/admin/auth/setup', { name: 'Ada Admin', username: 'admin', password: PW });
   await a.post('/api/admin/demo', {});
-  const demo = env2.db.data.forms;
-  assert.ok(demo.length >= 8 && demo.every((f) => f.demo));
+  // The demo's own forms, and the catalog forms it filled (Awaiting file until then: test/form-catalog.test.js).
+  const demo = env2.db.data.forms.filter((f) => f.demo || f.demoFill);
+  assert.ok(demo.length >= 8);
   for (const id of ['home', 'uis', 'lms', 'hris', 'fmis']) assert.ok(demo.some((f) => f.module === id), id);
   const three = demo.find((f) => f.versions.length === 3 && new Set(f.versions.map((v) => v.by)).size === 3);
   assert.ok(three, 'a form with three versions by three demo uploaders');
@@ -342,7 +346,7 @@ test('demo forms: generated PDFs, one with three versions by different demo uplo
   assert.ok(!demo.some((f) => f.module === 'dms'));
   const blob = demo[0].versions[0].blobId;
   await a.del('/api/admin/demo');
-  assert.deepEqual(env2.db.data.forms, []);
+  assert.ok(env2.db.data.forms.every((f) => f.origin === 'catalog' && f.status === 'awaiting' && !f.versions.length), 'only the catalog\'s forms stay, awaiting their file');
   assert.ok(!env2.api.forms.blobs.exists(blob));
   fs.rmSync(env2.api.forms.dir, { recursive: true, force: true });
   fs.rmSync(env2.api.documents.dir, { recursive: true, force: true });

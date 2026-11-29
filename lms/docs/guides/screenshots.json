@@ -1436,7 +1436,7 @@
   "click": [
    "text=See its progress >> nth=0"
   ],
-  "scroll": "#docs-card",
+  "scroll": "[data-item=pds]",
   "wait": 1200
  },
  {
@@ -1617,6 +1617,12 @@
   "file": "admin-document-circulation.jpg",
   "user": "admin",
   "url": "/admin#/system/forms",
+  "wait": 1200
+ },
+ {
+  "file": "admin-document-circulation-awaiting.jpg",
+  "user": "admin",
+  "url": "/admin#/system/forms?status=awaiting",
   "wait": 1200
  },
  {

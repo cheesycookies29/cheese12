@@ -8,6 +8,7 @@ import { icon } from '../../icons.js';
 import { html, mount, toast, modal, option, confirmDialog, formData, timeAgo, badge, fmtDateTime } from '../../ui.js';
 import { fmtGrade } from '/shared/academic.js';
 import { can, isTeacher, clickableRows, sheetBadge, remarkBadge } from '../state.js';
+import { formLink } from '../../forms.js';
 
 const STATUS_FILTERS = [['', 'All'], ['none', 'Not started'], ['submitted', 'Waiting for approval'], ['approved', 'Approved'], ['returned', 'Returned'], ['posted', 'Posted']];
 
@@ -63,6 +64,7 @@ export async function sheetView(el, params) {
       ${canSubmit ? html`<button class="btn primary" id="submit" ${missing ? 'disabled' : ''}>${icon('upload', 16)} Submit grade sheet</button>` : ''}
       ${s.status === 'submitted' && can('grades.approve') ? html`<button class="btn" id="return">Return</button><button class="btn primary" id="approve">${icon('check', 16)} Approve</button>` : ''}
       ${s.status === 'approved' && can('academic.records') ? html`${can('grades.approve') ? html`<button class="btn" id="return">Return</button>` : ''}<button class="btn primary" id="post">${icon('check', 16)} Post to records</button>` : ''}`, ['/grade-sheets', isTeacher() ? 'My grade sheets' : 'Grade sheets'])}
+    ${formLink('T-63', { lead: 'The grade sheet\'s paper layout:', block: true })}
     ${s.status === 'returned' ? html`<div class="notice bad">${icon('flag')}<p><strong>Returned:</strong> ${s.note}</p></div>` : ''}
     ${open && missing ? html`<div class="notice">${icon('flag')}<p><strong>${missing} student${missing === 1 ? ' has' : 's have'} no final grade.</strong> Give final grades in Learn (${isTeacher() ? html`<a href="/lms/#/classes/${s.sectionId}/grades">open the class's Grades</a>` : 'the class\'s Grades page'}), or mark them INC below.</p></div>` : ''}
     ${s.status === 'posted' ? html`<div class="notice ok">${icon('checkCircle')}<p>Posted to the students' permanent records${s.postedBy ? ` by ${s.postedBy}` : ''}. Corrections are grade changes on each student's record.</p></div>` : ''}
@@ -118,7 +120,7 @@ export async function changesView(el, _params, query) {
   const status = query.status ?? 'pending';
   const list = await api.get(`/api/academic/changes${status ? `?status=${status}` : ''}`);
   mount(el, html`
-    ${pageHead('Grade changes', 'Rectifications and INC completions. Each needs a reason, and someone other than the person who asked approves it.')}
+    ${pageHead('Grade changes', html`Rectifications and INC completions. Each needs a reason, and someone other than the person who asked approves it. ${formLink('T-62', { lead: 'Change of grade / INC form:' })}`)}
     <nav class="tabs">${[['pending', 'Waiting'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['', 'All']].map(([v, l]) => html`<a href="#/changes?status=${v}" class="${v === status ? 'active' : ''}">${l}</a>`)}</nav>
     ${list.length ? html`<div class="card"><table class="table">
       <thead><tr><th>Student</th><th>Subject</th><th>From → to</th><th>Reason</th><th>Status</th>${can('grades.approve') ? html`<th></th>` : ''}</tr></thead>

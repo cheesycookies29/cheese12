@@ -10,6 +10,7 @@ import { ac, requestBadge } from '../state.js';
 import { evaluationSummary, evaluationTable, recordTerms, currentTerm } from './parts.js';
 import { assessmentTable, ordersTable, registrationBadge } from './fees.js';
 import { peso } from '/shared/fees.js';
+import { formLink } from '../../forms.js';
 
 const sub = (rec) => `${rec.student.studentNo || ''}${rec.student.program ? ` · ${rec.student.program.code}` : ''} · ${yearLabel(rec.student.yearLevel)} · ${studentTypeLabel(rec.profile.studentType)}`;
 
@@ -19,7 +20,7 @@ export async function myEvaluationView(el) {
   const missing = rec.requirements.filter((r) => !r.submitted);
   mount(el, html`
     ${pageHead(`Hello, ${ctx.user.name.split(' ')[0]}`, sub(rec), ev.curriculum ? html`<button class="btn" id="print">${icon('file', 16)} Print</button>` : '')}
-    ${missing.length ? html`<div class="notice">${icon('inbox')}<p><strong>The registrar is still waiting for:</strong> ${missing.map((r) => r.name).join('; ')}.</p></div>` : ''}
+    ${missing.length ? html`<div class="notice">${icon('inbox')}<p><strong>The registrar is still waiting for:</strong> ${missing.map((r) => r.name).join('; ')}. ${formLink('T-49', { lead: 'Enrollment form:' })}</p></div>` : ''}
     ${evaluationSummary(ev)}
     ${ev.curriculum ? html`<section class="card">
       <div class="card-head"><h2>${icon('flag')} What you can take next</h2></div>
@@ -77,7 +78,8 @@ export async function myRequestsView(el) {
       <label class="field span-2"><span>Document</span><select name="type">${official.map((d) => option(d.id, `${d.label} · ₱${ac.settings.fees[d.id]} a copy`))}</select></label>
       <label class="field"><span>Copies</span><input type="number" name="copies" min="1" max="10" value="1" /></label>
       <label class="field"><span>Purpose</span><input name="purpose" required placeholder="e.g. Employment, scholarship" /></label>
-    </div><p class="muted small">Pay at the cashier with your reference number. Your Certificate of Registration you print yourself, under My registration.</p>`,
+    </div><p class="muted small">Pay at the cashier with your reference number. Your Certificate of Registration you print yourself, under My registration.</p>
+    ${formLink('T-60', { lead: 'Asking at the window instead? The paper request:', block: true })}`,
     async onSubmit(form) {
       const r = await api.post('/api/academic/my/requests', formData(form));
       toast(`Request ${r.refNo} sent.`);

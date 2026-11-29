@@ -6,6 +6,7 @@ import { icon } from '../../icons.js';
 import { html, mount, fmtDate, badge } from '../../ui.js';
 import { money, isStudent, amt, prBadge, risBadge, clickableRows } from '../state.js';
 import { risForm, prForm } from './inventory.js';
+import { formLink } from '../../forms.js';
 
 export async function myView(el) {
   const d = await api.get('/api/finance/my');
@@ -30,7 +31,8 @@ export async function myView(el) {
       <p class="muted small">You are accountable for these until they are returned to the supply office or transferred on a PTR/ITR.</p>` : html`<p class="muted">None.</p>`}</section>
     <section class="card"><h2>${icon('coins')} Cash advances</h2>
       ${d.advances.length ? html`<table class="table"><thead><tr><th>DV</th><th>Purpose</th><th>Granted</th><th>Liquidate by</th><th class="num">Outstanding</th></tr></thead>
-      <tbody>${d.advances.map((a) => html`<tr><td>${a.no}</td><td>${a.particulars}</td><td class="nowrap">${fmtDate(a.paidDate)}</td><td class="nowrap">${fmtDate(a.due)} ${a.overdue ? badge('Overdue', 'red') : ''}</td>${amt(a.outstanding)}</tr>`)}</tbody></table>` : html`<p class="muted">None outstanding.</p>`}</section>
+      <tbody>${d.advances.map((a) => html`<tr><td>${a.no}</td><td>${a.particulars}</td><td class="nowrap">${fmtDate(a.paidDate)}</td><td class="nowrap">${fmtDate(a.due)} ${a.overdue ? badge('Overdue', 'red') : ''}</td>${amt(a.outstanding)}</tr>`)}</tbody></table>` : html`<p class="muted">None outstanding.</p>`}
+      <div class="form-get-row">${formLink('T-34', { lead: 'Cash advance request:' })}${formLink('T-35', { lead: 'Liquidation Report:' })}</div></section>
     ${receipts}`);
 }
 

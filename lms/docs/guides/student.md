@@ -75,7 +75,7 @@ If you do not have an account yet and your school lets new students register, th
 2. Fill in **Create Student Account**: your **Preferred Campus**, **Title**, **First Name**, **Middle Name** (if you have one), **Last Name**, **Email Address** and **Mobile Number** (`09XXXXXXXXX` or `+639XXXXXXXXX`), and a **Password** typed twice.
 3. Choose **Register student account**.
 
-*Registration received* says what happens next: the registrar reviews your registration and admits you, and you then sign in with your email. Until then, signing in says your application is still being reviewed. The full steps, with pictures, are in [Getting started](getting-started#register-as-a-new-student).
+At the top of **Create Student Account**, **Get the form** downloads the enrollment form to bring to the registrar with your requirements (it is also on **Evaluation** in Academic while the registrar still waits for a requirement). *Registration received* says what happens next: the registrar reviews your registration and admits you, and you then sign in with your email. Until then, signing in says your application is still being reviewed. The full steps, with pictures, are in [Getting started](getting-started#register-as-a-new-student).
 
 ### Hand in an assignment
 
@@ -110,7 +110,7 @@ The highest score of your attempts counts (**Counts toward your grade**). Depend
 1. Open the class and choose **Attendance**.
 2. You see your **Attendance rate**, the number of days *Present*, *Late*, *Absent* and *Excused*, and every day your teacher took attendance.
 
-Late counts as attended; excused days are left out of the rate.
+Late counts as attended; excused days are left out of the rate. For an absence, **Get the form** below downloads the excuse letter: your parent or guardian fills it in and you give it to your adviser.
 
 ### Check your grades
 
@@ -196,7 +196,7 @@ The result: you are *Officially enrolled* once your net payable is paid as the s
 3. Choose **Send request**. Note its reference number.
 4. Pay at the cashier with that reference number.
 
-The status then moves from *Requested* to *Paid*, *Processing* and *Ready for release*: bring your ID to the registrar to pick it up. While a request is still *Requested*, you can **Withdraw** it.
+Asking at the registrar's window instead? **Get the form** in the same window downloads the paper request. The status then moves from *Requested* to *Paid*, *Processing* and *Ready for release*: bring your ID to the registrar to pick it up. While a request is still *Requested*, you can **Withdraw** it.
 
 ### Find a receipt
 

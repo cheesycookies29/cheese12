@@ -171,12 +171,13 @@ You keep the forms Finance gives its people to download (a request for quotation
 
 ![Document circulation for the Chief Accountant: Finance's forms](accountant-document-circulation.jpg)
 
-1. To add a form, choose **Upload a form**, choose the file, type the **Title**, a **Category** (for example *Procurement*) and the **Form code / revision**, tick the account types that use it, and choose **Publish now**. Choose **Upload**.
-2. When a form changes, choose **New version** on its row, choose the file, type a **Change note** and choose **Upload version**.
-3. Pick an earlier version under **Versions** and choose **Download** beside it; **More → Restore a version** makes it current again as a new version.
-4. **More → Retire** hides a form from users and keeps it.
+1. Finance's forms are listed already, as **Awaiting file**: the cash advance request (**T-34**), the Liquidation Report (**T-35**), the procurement forms (**T-32**), the Property Return Slip (**T-33**), the check cancellation (**T-22**), and the layouts of the DV, ORS, RIS, RCD and reports. Choose **Show them** on the *awaiting a file* card, then **Upload the file** on a form's row, choose your office's file and choose **Upload and publish**. Mark one your school does not use **More → Not used here**.
+2. To add another form, choose **Upload a form**, choose the file, type the **Title**, a **Category** (for example *Procurement*) and the **Form code / revision**, tick the account types that use it, and choose **Publish now**. Choose **Upload**.
+3. When a form changes, choose **New version** on its row, choose the file, type a **Change note** and choose **Upload version**.
+4. Pick an earlier version under **Versions** and choose **Download** beside it; **More → Restore a version** makes it current again as a new version.
+5. **More → Retire** hides a form from users and keeps it.
 
-Employees and students find the published forms under **Finance → Forms & downloads**. Everything you do here is in the audit log.
+Employees and students find the published forms under **Finance → Forms & downloads**, and through **Get the form** where a screen asks for one (**Cash advances**, **Liquidate**, **Request supplies**, **Purchase request**, **Certify (Box C)**, **Void payment**). Everything you do here is in the audit log.
 
 ## Screens at a glance
 

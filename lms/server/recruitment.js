@@ -77,7 +77,7 @@ export const OPENING_BODY = {
   education: t.str(2000), training: t.str(2000), experience: t.str(2000), eligibility: t.str(2000),
   vacancies: t.any(), description: t.str(8000), closingDate: t.str(20), audience: t.str(20), status: t.str(20),
   categoryId: t.str(100), templateId: t.str(100),
-  requirements: t.arr(t.obj({ id: t.str(100), name: t.str(400), note: t.str(1000), required: t.any() }), 60), requireDocsBeforeApply: t.bool(),
+  requirements: t.arr(t.obj({ id: t.str(100), name: t.str(400), note: t.str(1000), required: t.any(), formTag: t.str(40) }), 60), requireDocsBeforeApply: t.bool(),
 };
 
 export function registerRecruitmentRoutes(route, ctx) {

@@ -9,6 +9,7 @@ import { ac, can, clickableRows, gwaText, requestBadge } from '../state.js';
 import { evaluationSummary, evaluationTable, recordTerms, currentTerm } from './parts.js';
 import { feesTab, registrationBadge } from './fees.js';
 import { REGISTRATION_STATUS } from '/shared/fees.js';
+import { formLink } from '../../forms.js';
 
 const FILTERS = [['', 'All students'], ['no-curriculum', 'No curriculum'], ['requirements', 'Missing requirements'], ['inc', 'With an INC'], ['reg:enlisted', 'Enlisted, not assessed'], ['reg:assessed', 'Assessed, not officially enrolled'], ['reg:enrolled', 'Officially enrolled']];
 
@@ -81,6 +82,7 @@ export async function studentRecordView(el, params, query) {
         </section>
         <section class="card">
           <div class="card-head"><h2>${icon('inbox')} Requirements</h2><span class="muted">${reqDone} of ${rec.requirements.length}</span></div>
+          ${formLink('T-49', { lead: 'Enrollment form:', block: true })}
           ${rec.requirements.length ? html`<form id="reqs" class="req-list">${rec.requirements.map((r) => html`<label class="check-row"><input type="checkbox" name="${r.id}" ${r.submitted ? 'checked' : ''} ${edit ? '' : 'disabled'} /><span>${r.name}${r.submitted ? html`<small>Received ${fmtDate(r.at.slice(0, 10))} · ${r.by}</small>` : ''}</span></label>`)}</form>` : html`<p class="muted">None for a ${studentTypeLabel(rec.profile.studentType).toLowerCase()}.</p>`}
         </section>
       </div>`);
@@ -123,6 +125,7 @@ export async function studentRecordView(el, params, query) {
           <label class="field"><span>Corrected final grade (%)</span><input name="percent" type="number" min="0" max="100" step="0.01" required /></label>
           <label class="field"><span>Or mark</span><select name="remark">${option('', '— a grade —')}${option('dropped', 'Dropped')}</select></label>
           <label class="field span-2"><span>Reason</span><textarea name="reason" rows="3" required placeholder="e.g. Completed the final requirement; computation error in the grade sheet"></textarea><span class="hint">Kept on the record. Someone other than you approves the change.</span></label>
+          <div class="span-2">${formLink('T-62', { lead: 'The paper form the teacher signs:' })}</div>
         </div>`,
         async onSubmit(form) {
           const v = formData(form);

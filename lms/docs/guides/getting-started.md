@@ -268,6 +268,15 @@ School-wide forms are on the ATLAS home page itself, under **Forms & downloads**
 
 ![Forms & downloads in Learn: the forms for teachers, by category, with Download](forms-downloads.jpg)
 
+### Get the form a screen asks for
+
+Where a screen asks you for a form (a leave application when you file leave, the Personal Data Sheet on a job opening, the enrollment form when you register, the paper request for a document), **Get the form** sits beside it.
+
+1. Choose **Get the form**. The latest version the school published downloads.
+2. Fill it in and hand it in (or upload it) where the screen says.
+
+If it says *Form not uploaded yet (ask the HR office)*, the school has not put that form in ATLAS yet: ask the office named. **Get the form** shows only the forms meant for you.
+
 Fill the form in and hand it in where it says. A form you cannot find may not be for your account type, or not out yet: ask the office it comes from (the registrar, HR or the accounting office).
 
 ## Screens at a glance
@@ -299,7 +308,9 @@ Fill the form in and hand it in where it says. A form you cannot find may not be
 
 ## Questions
 
-**Where do I download a form, such as a leave application or a clearance?** In the system it belongs to, under **Forms & downloads** in the side menu; school-wide forms are on the ATLAS home page. See [Get a form](#get-a-form).
+**Where do I download a form, such as a leave application or a clearance?** In the system it belongs to, under **Forms & downloads** in the side menu; school-wide forms are on the ATLAS home page. Where a screen asks for a form, **Get the form** is beside it. See [Get a form](#get-a-form).
+
+**It says "Form not uploaded yet".** The school has not uploaded that form to ATLAS yet. Ask the office named in brackets for a copy. See [Get the form a screen asks for](#get-the-form-a-screen-asks-for).
 
 **I forgot my password.** Ask the registrar or your administrator to reset it; employees can also ask HR. They give you a temporary password, and ATLAS asks you to choose your own the next time you sign in. If your school signs in with Keycloak, reset your password in Keycloak.
 

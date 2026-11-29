@@ -26,7 +26,7 @@ export function formGroups(categories, href) {
     <h2 class="form-group-title">${c.name}</h2>
     <ul class="form-list">${c.forms.map((f) => {
       const [, ic, kind] = kindOf(f.ext);
-      return html`<li class="form-item" data-form="${f.id}" data-text="${`${f.title} ${f.code} ${f.description} ${c.name}`.toLowerCase()}">
+      return html`<li class="form-item" data-form="${f.id}" data-text="${`${f.title} ${f.code} ${f.tag || ""} ${f.description} ${c.name}`.toLowerCase()}">
         <span class="form-ic" aria-hidden="true">${icon(ic, 20)}</span>
         <span class="grow"><strong class="form-title">${f.title}</strong>${f.code ? html` <span class="form-code">${f.code}</span>` : ''}
           ${f.description ? html`<small class="form-desc">${f.description}</small>` : ''}
@@ -56,6 +56,54 @@ export function wireSearch(root) {
     if (none) none.hidden = Boolean(shown);
   });
 }
+
+// ----- "Get the form": a form a screen asks for, by its tag (shared/form-catalog.js) -----
+// formLink('T-10') gives a small placeholder; once it is on the page it asks the server for the form
+// (GET /api/forms/by-tag/:tag) and becomes "Get the form" (the current published version, downloaded),
+// or "Form not uploaded yet (ask the … office)" while the school has not uploaded it, or nothing at all
+// when the form is not for this person. Screens name forms by tag, never by title.
+const tagCache = new Map(); // tag → Promise of the answer (or null), for a minute
+const CACHE_MS = 60000;
+function lookUp(tag) {
+  const hit = tagCache.get(tag);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.p;
+  const p = api.get(`/api/forms/by-tag/${encodeURIComponent(tag)}`).catch(() => null);
+  tagCache.set(tag, { at: Date.now(), p });
+  return p;
+}
+async function resolveLink(el) {
+  el.dataset.resolved = '1';
+  const f = await lookUp(el.dataset.formTag);
+  if (!el.isConnected) return;
+  if (!f) {
+    el.hidden = true;
+    return;
+  }
+  const label = el.dataset.formLabel || 'Get the form';
+  const lead = el.dataset.formLead ? html`<span class="form-get-lead">${el.dataset.formLead}</span> ` : '';
+  mount(el, f.available
+    ? html`${lead}<a class="form-get-link" href="${f.url}" download title="${f.title}${f.code ? ` · ${f.code}` : ''} · version ${f.version}" aria-label="${label}: ${f.title}">${icon('download', 14)} ${label}</a>`
+    : html`${lead}<span class="form-get-none" title="${f.title}">${icon('file', 14)} ${f.message}</span>`);
+  el.dataset.state = f.available ? 'available' : 'waiting';
+}
+let watching = false;
+function watchFormLinks() {
+  if (watching || typeof MutationObserver === 'undefined') return;
+  watching = true;
+  const scan = () => document.querySelectorAll('[data-form-tag]:not([data-resolved])').forEach(resolveLink);
+  new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+  queueMicrotask(scan);
+}
+// tag: the form's tag; label: the link's words (default "Get the form"); lead: words before it
+// ("Enrollment form:"), shown only with it; block: on a line of its own.
+export function formLink(tag, { label = '', lead = '', block = false } = {}) {
+  if (!tag) return '';
+  formsCss();
+  watchFormLinks();
+  return html`<span class="form-get${block ? ' form-get-block' : ''}" data-form-tag="${tag}" ${label ? html`data-form-label="${label}"` : ''} ${lead ? html`data-form-lead="${lead}"` : ''} aria-live="polite"></span>`;
+}
+// After uploading a form, the links show it at once.
+export const forgetFormLinks = () => tagCache.clear();
 
 // The page: /forms in Learn, Academic, People, Finance and Tools. moduleId: shared/forms.js FORM_MODULES.
 export async function formsView(el, moduleId) {

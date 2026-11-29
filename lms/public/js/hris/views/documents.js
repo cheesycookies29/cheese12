@@ -12,8 +12,10 @@ import { pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { html, mount, fmtDate, fmtDateTime, badge, toast, modal, confirmDialog, today } from '../../ui.js';
 import {
-  sizeText, sizeMessage, countMessage, docStatusKind, completenessText, allowedExts, typeMessage, POLICY_LIMITS, CHECKLIST_NOTE, MB,
+  sizeText, sizeMessage, countMessage, docStatusKind, completenessText, allowedExts, typeMessage, POLICY_LIMITS, CHECKLIST_NOTE, MB, SUGGESTED_ITEMS,
 } from '/shared/recruitment-docs.js';
+import { FORM_CATALOG } from '/shared/form-catalog.js';
+import { formLink } from '../../forms.js';
 
 const localDay = (iso) => today(new Date(iso));
 const statusBadge = (it) => badge(it.statusLabel, docStatusKind(it.status));
@@ -61,7 +63,7 @@ export async function documentsCard(el, openingId, { onChange = () => {}, compac
     <p class="small muted">${v.policy.line}${v.requireBeforeApply && !v.applied ? ' The required documents must be uploaded before you can apply.' : v.applied ? '' : ' You can apply before every required document is uploaded, and add them until the opening closes.'}</p>
     ${!v.canChange && v.closedWhy ? html`<div class="notice">${icon('lock', 16)}<p>${v.closedWhy}${v.requirements.some((it) => it.canUpload) ? ' You can still upload the new file HR asked for.' : ''}</p></div>` : ''}
     <ul class="docs-list">${v.requirements.map((it) => html`<li class="doc-item status-${it.status}" data-item="${it.id}">
-      <div class="doc-head"><span class="grow"><strong>${it.name}</strong> ${it.required ? badge('Required', 'brand') : badge('Optional', 'gray')}${it.note ? html`<small class="block muted">${it.note}</small>` : ''}</span>${statusBadge(it)}</div>
+      <div class="doc-head"><span class="grow"><strong>${it.name}</strong> ${it.required ? badge('Required', 'brand') : badge('Optional', 'gray')}${it.note ? html`<small class="block muted">${it.note}</small>` : ''}${it.formTag ? formLink(it.formTag, { block: true }) : ''}</span>${statusBadge(it)}</div>
       ${it.status === 'needs-new' && it.review?.note ? html`<p class="doc-hr-note">${icon('comment', 14)} <strong>Note from ${it.review.from || 'HR office'}</strong> (${fmtDate(localDay(it.review.at))}): ${it.review.note}</p>` : ''}
       ${it.files.length ? html`<ul class="doc-files">${it.files.map((f) => fileRow(it, f))}</ul>` : ''}
       ${it.canUpload ? (it.status === 'needs-new'
@@ -173,11 +175,16 @@ export function requirementsEditor(box, initial, { onEdit = () => {} } = {}) {
   let list = (initial || []).map((x) => ({ ...x }));
   const read = () => box.querySelectorAll('[data-r]').forEach((li) => Object.assign(list[Number(li.dataset.r)], {
     name: li.querySelector('[name=r-name]').value, note: li.querySelector('[name=r-note]').value, required: li.querySelector('[name=r-required]').checked,
+    formTag: li.querySelector('[name=r-form]').value.trim().toUpperCase(),
   }));
+  // The forms people fill, by tag (shared/form-catalog.js), to pick one from.
+  const listId = `req-forms-${Math.random().toString(36).slice(2, 8)}`;
+  const tags = FORM_CATALOG.filter((e) => e.kind === 'fill');
   const draw = () => {
     mount(box, html`<ol class="req-list">${list.map((x, i) => html`<li class="req-row" data-r="${i}">
       <label class="field"><span>Document</span><input name="r-name" value="${x.name}" maxlength="${POLICY_LIMITS.name}" placeholder="e.g. Transcript of records" required /></label>
       <label class="field"><span>Short note for the applicant</span><input name="r-note" value="${x.note}" maxlength="${POLICY_LIMITS.note}" placeholder="e.g. For every degree you list." /></label>
+      <label class="field req-form"><span>Form to download <span class="muted field-optional">(tag)</span></span><input name="r-form" value="${x.formTag || ''}" maxlength="16" list="${listId}" placeholder="e.g. T-01" autocapitalize="characters" /></label>
       <label class="check-inline req-required"><input type="checkbox" name="r-required" ${x.required ? 'checked' : ''} /> Required</label>
       <span class="req-tools">
         <button type="button" class="icon-btn" data-rup aria-label="Move ${x.name || 'this document'} up" ${i === 0 ? 'disabled' : ''}>${icon('up', 16)}</button>
@@ -186,7 +193,10 @@ export function requirementsEditor(box, initial, { onEdit = () => {} } = {}) {
       </span>
     </li>`)}</ol>
     ${list.length ? '' : html`<p class="muted small">No documents asked for.</p>`}
-    <p><button type="button" class="btn sm" data-radd>${icon('plus', 14)} Add a document</button></p>`);
+    <datalist id="${listId}">${tags.map((e) => html`<option value="${e.tag}">${e.title}</option>`)}</datalist>
+    <p class="req-add"><button type="button" class="btn sm" data-radd>${icon('plus', 14)} Add a document</button>
+      ${SUGGESTED_ITEMS.filter((sug) => !list.some((x) => x.formTag === sug.formTag || x.name.toLowerCase() === sug.name.toLowerCase())).map((sug) => html`<button type="button" class="btn sm ghost" data-rsuggest="${sug.id}">${icon('plus', 14)} ${sug.name}</button>`)}</p>
+    <p class="muted small">A <strong>form to download</strong> is the tag of a form in Document circulation (e.g. T-01, the Personal Data Sheet): applicants get <strong>Get the form</strong> beside the document.</p>`);
     const act = (sel, fn) => box.querySelectorAll(sel).forEach((b) => b.addEventListener('click', () => {
       read();
       fn(Number(b.closest('[data-r]')?.dataset.r));
@@ -196,14 +206,21 @@ export function requirementsEditor(box, initial, { onEdit = () => {} } = {}) {
     act('[data-rup]', (i) => ([list[i - 1], list[i]] = [list[i], list[i - 1]]));
     act('[data-rdown]', (i) => ([list[i + 1], list[i]] = [list[i], list[i + 1]]));
     act('[data-rremove]', (i) => list.splice(i, 1));
-    act('[data-radd]', () => list.push({ id: '', name: '', note: '', required: true }));
+    act('[data-radd]', () => list.push({ id: '', name: '', note: '', required: true, formTag: '' }));
+    box.querySelectorAll('[data-rsuggest]').forEach((b) => b.addEventListener('click', () => {
+      read();
+      const sug = SUGGESTED_ITEMS.find((x) => x.id === b.dataset.rsuggest);
+      list.push({ ...sug, id: '' });
+      draw();
+      onEdit();
+    }));
     box.querySelectorAll('input').forEach((inp) => inp.addEventListener('input', onEdit));
   };
   draw();
   return {
     get: () => {
       read();
-      return list.map(({ id, name, note, required }) => ({ ...(id ? { id } : {}), name, note, required: Boolean(required) }));
+      return list.map(({ id, name, note, required, formTag }) => ({ ...(id ? { id } : {}), name, note, required: Boolean(required), formTag: formTag || '' }));
     },
     set: (next) => {
       list = (next || []).map((x) => ({ ...x }));

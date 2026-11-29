@@ -694,6 +694,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     restoreNotifications(db.data, clock().getTime()); // valid rows of accounts in the backup only
     db.save();
     setRoleOverrides(db.data.roleOverrides);
+    forms.ensureCatalog(); // a backup from before the forms catalog: its forms listed as Awaiting file
     const { unreadable } = sealPasswords();
     return { ok: true, unreadablePasswords: unreadable, droppedTwoFactor };
   });

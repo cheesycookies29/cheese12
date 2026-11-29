@@ -91,6 +91,7 @@ def plan(tab, iid, status, full=''):
     return 'Configuration / build', ''
 
 CHANGES = [
+    ('2026-11-29', 'All (owner request): forms catalog in ATLAS', "Forms catalog built into ATLAS Document circulation: the 59 forms of the 'CBSUA form templates' sheet are already listed there, each under the tag T-NN (the same number as CBSUA-T-NN, without the school prefix) with the status Awaiting file, its module, category, office and who it is for (forms to fill: the account types that hand them in, Public for the PDS, job application, enrollment form and request for a document; reference layouts: the module's offices only). The CBSUA admin (or the module's keeper) chooses Upload the file on each row: it is published at once. Forms CBSUA does not use: More -> Not used here (can be undone). Every screen that asks for a form shows Get the form (or 'Form not uploaded yet (ask the ... office)'): File a request (T-10, T-12), My HR record (T-01), applicant checklists (PDS T-01, performance rating T-13, job application T-17; HR sets a form tag per checklist item), Request a document (T-60), student requirements and Create Student Account (T-49), grade changes (T-62), grade sheets (T-63), attendance (T-50), cash advances and liquidation (T-34, T-35), Request supplies (T-36), purchase request (T-32), Certify Box C (T-21), Void payment (T-22), property Return (T-33). Forms gain a Tag field (unique, kept across versions) and an Office field. Statuses unchanged."),
     ('2026-11-29', 'All (owner request): forms to submit', "Forms to submit, rechecked across every module: 59 forms tagged (20 new), with where each is submitted in ATLAS. The 'CBSUA form templates' sheet has a new column 'Submitted at / required by (ATLAS screen)'. New tags: People CBSUA-T-17 to T-19 and T-70 (job application form, request for a certificate, application for training, comparative assessment of applicants); Finance T-34 to T-39 (cash advance request, liquidation report, RIS, PAR/ICS/PTR, RCD, semi-expendable property reports); Academic T-49 and T-60 to T-64 (enrollment form, request for a document, shifting form, change of grade / INC completion, grade sheet, UniFAST billing forms); Learn T-50 and T-51 (excuse letter, class observation form); school-wide T-52 and T-53 (ID replacement, travel order). Corrected: the clearance (T-16) is school-wide; MERF (T-11) also covers PL-042, IPCR (T-13) PL-021, DV (T-21) PL-117."),
     ('2026-11-29', 'All 269 (matrix review)', 'Matrix review: statuses and texts brought up to date with the November builds; 3 status changes (HRIS PL-029 Has, FMIS PL-106 Partly, LMS PL-09 Configurable); how-to steps checked in the app and corrected; the duplicate PL-021 how-to removed.'),
     ('2026-11-29', 'UIS PL-11, 26, 28, 29, 38, 39, 51', "Fees and free higher education: fee schedules per term, campus, program and year level (registrar prepares, accountant approves); registration status and assessments from the student's load; FHE eligibility rules confirmed by the registrar, with the RA 10931 line on the assessment and the COR; scholarships and grants with UniFAST validation import and billing amounts; orders of payment in the cashier's queue with the official receipt posting to the revenue items; students see My assessment; reports. All seven Has (rules and templates to confirm)."),
@@ -257,11 +258,12 @@ EXTRA_HOWTO = [
 FORM_KEEPER = {'People': ('HR Manager', 'HR guide -> "Keep People\'s forms"'), 'Finance': ('Chief Accountant', 'Accountant guide -> "Keep Finance\'s forms"')}
 def form_flow(module, tag):
     keeper, guide = FORM_KEEPER[module]
-    return (f'The CBSUA admin uploads it in Document circulation; users download it in Forms & downloads.\n'
-            f'CBSUA admin or {keeper} ({module}):\n1. System -> Document circulation -> Upload a form.\n'
-            f'2. The office\'s file, Title, Module {module}, Category (see the CBSUA form templates sheet), Form code / revision ({tag}); tick who may see it.\n'
-            f'3. Publish now -> Upload.\n4. A new revision later: New version on its row -> file and Change note -> Upload version.\n'
-            f'Users: {module} -> Forms & downloads -> Search -> Download, then print and fill it.\n'
+    short = tag.replace('CBSUA-', '')
+    return (f'The CBSUA admin uploads it in Document circulation, where it is already listed as {short} (Awaiting file); users download it in Forms & downloads.\n'
+            f'CBSUA admin or {keeper} ({module}):\n1. System -> Document circulation -> Show them (forms awaiting a file), or search {short}.\n'
+            f'2. Upload the file on its row -> the office\'s file -> Upload and publish (module, category, office and who may see it are already set; More -> Edit details to change them).\n'
+            f'3. A new revision later: New version on its row -> file and Change note -> Upload version. Not used at CBSUA: More -> Not used here.\n'
+            f'Users: {module} -> Forms & downloads -> Search -> Download, or Get the form on the screen that asks for it; then print and fill it.\n'
             f'Help: Administrator guide -> "Upload a form"; {guide}.')
 HOW_TO = {
     ('UIS', 'PL-11'): 'Registrar (Academic):\n1. Fee schedules -> New schedule -> Term, Program, Year level (Start from: an empty schedule or a copy) -> Create.\n2. Add a line for each fee (Kind, Fee, Amount, Revenue item (Finance), FHE tick) -> Save lines -> Submit for approval -> Submit.\nAccountant (Finance):\n1. Revenue -> Fee schedules -> pick Waiting for approval -> open the schedule.\n2. Check each line -> Approve -> Approve (or Return -> What to fix -> Return).\nTo change an approved schedule: open it -> New version (approved again).\nNext term: open the schedule -> Copy to another term -> the term -> Copy (a draft to submit).\nRules: Fee schedules -> Rules tab.\nHelp: Registrar guide -> "Prepare a fee schedule and submit it"; Accountant guide -> "Approve a fee schedule".',
@@ -303,7 +305,7 @@ HOW_TO = {
     ('FMIS', 'PL-34'): form_flow('Finance', 'CBSUA-T-22'),
     ('FMIS', 'PL-35'): form_flow('Finance', 'CBSUA-T-22'),
     ('FMIS', 'PL-112'): form_flow('Finance', 'CBSUA-T-33'),
-    ('HRIS', 'PL-026'): BRANDING_FLOW + '\nHR Manager (People): System -> Document circulation -> Upload a form -> the form with CBSUA\'s letterhead, Title, Module People, Category, Form code / revision (e.g. the CBSUA-T tag) -> Publish now -> Upload. Appointment papers: HR settings -> Appointment papers -> Agency on the papers, Place, Form number to print -> Save appointment papers.',
+    ('HRIS', 'PL-026'): BRANDING_FLOW + '\nHR Manager (People): System -> Document circulation -> Show them (forms awaiting a file) -> Upload the file on the row of the form (e.g. T-06, the certificate) -> the form with CBSUA\'s letterhead -> Upload and publish. Appointment papers: HR settings -> Appointment papers -> Agency on the papers, Place, Form number to print -> Save appointment papers.',
     ('UIS', 'PL-16'): BRANDING_FLOW,
     ('UIS', 'PL-37'): BRANDING_FLOW,
     ('UIS', 'PL-49'): BRANDING_FLOW,
@@ -638,13 +640,14 @@ ws.freeze_panes = 'C2'
 ws = wb.create_sheet('CBSUA form templates')
 ws['A1'] = "CBSUA's own forms and ATLAS Document circulation"
 ws['A1'].font = TITLE
-ws['A2'] = ("Forms specific to CBSUA that the end-user requests depend on. For each: get the office's current template (blank and one filled sample), "
-            "then the CBSUA admin uploads it in ATLAS -> System -> Document circulation under the module shown, with the tag in Form code / revision and the category shown "
+ws['A2'] = ("In ATLAS each form is already listed in Document circulation under the tag T-NN (the same number), awaiting the admin's upload. "
+            "Forms specific to CBSUA that the end-user requests depend on. For each: get the office's current template (blank and one filled sample), "
+            "then the CBSUA admin uploads it in ATLAS -> System -> Document circulation -> Show them (forms awaiting a file) -> Upload the file on the row with its tag (published at once; module, category and office are already set) "
             "(not Public unless the office says so). Owner decision 2026-11-29: as in the ERP, forms people fill are uploaded there and users download them under Forms & downloads; ATLAS builds no templates for now. "
             "Two kinds (column Kind): blank forms people fill (green), and documents ATLAS prints from its own records (blue), for which the uploaded form is the reference layout. "
             "Rechecked across every module on 2026-11-29: column 'Submitted at / required by' says who hands each form to whom and the ATLAS screen where it is submitted, typed or asked for. "
             "Tags: People T-01 to T-19, Finance T-20 to T-39, Academic T-40 to T-49 and T-60 to T-69, Learn and school-wide (General) T-50 to T-59, People overflow T-70 to T-79.")
-ws['A2'].font = SUB; ws.merge_cells('A2:M2'); ws['A2'].alignment = WRAP; ws.row_dimensions[2].height = 78
+ws['A2'].font = SUB; ws.merge_cells('A2:M2'); ws['A2'].alignment = WRAP; ws.row_dimensions[2].height = 92
 fh = [('Tag', 13), ('Form', 44), ('Tab', 8), ('Items', 22), ('ATLAS covers the items?', 22), ('Kind', 30), ('Document circulation module', 16), ('Suggested category', 18), ('Office that provides it', 20), ('Submitted at / required by (ATLAS screen)', 48), ('Template received (date)', 14), ('Tagged in ATLAS (date)', 14), ('Notes', 30)]
 for j, (h, w) in enumerate(fh, 1):
     c = ws.cell(4, j, h); c.font = HEAD; c.fill = HEAD_FILL; c.alignment = CENTER; c.border = BORDER

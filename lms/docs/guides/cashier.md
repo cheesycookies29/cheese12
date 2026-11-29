@@ -143,6 +143,15 @@ A report not deposited by the deadline in the Control panel is marked *Undeposit
 
 The list is the Report of Accountability for Accountable Forms (RAAF): used, cancelled and remaining receipts per booklet.
 
+### Get the cash office's forms
+
+The Chief Accountant (or an administrator) keeps Finance's forms in Document circulation. Yours are there too: the Request for Check Cancellation, and your office's layouts of the reports ATLAS prints (the RCD, the RAAF, the LDDAP-ADA).
+
+1. Open **Finance → Forms & downloads**.
+2. Find the form, then choose **Download**.
+
+Where a screen asks for a form, **Get the form** sits beside it: on **Cash advances** (the cash advance request and the Liquidation Report). If it says *Form not uploaded yet*, send your office's copy to the Chief Accountant or an administrator to upload under **Document circulation → Upload the file**.
+
 ## Screens at a glance
 
 | Screen | What it is for |

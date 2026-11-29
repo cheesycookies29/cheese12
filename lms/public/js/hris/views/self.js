@@ -14,6 +14,7 @@ import { readClockLocation, LOCATION_NOTICE } from '../geo.js';
 import { workExperienceCard } from '../work-experience.js';
 import { myAppointmentPapersCard } from './appointment.js';
 import { myDueDatesCard } from './due-dates.js';
+import { formLink } from '../../forms.js';
 
 function greeting() {
   const h = new Date().getHours();
@@ -237,7 +238,7 @@ export async function meProfileView(el) {
         ${info('Bank', emp.bankName)}${info('Account no.', emp.bankAccount)}
       </dl></section>
     </div>
-    <p class="muted small">Need to update your details? Contact HR.</p>
+    <p class="muted small">Need to update your details? Contact HR. ${formLink('T-01', { lead: 'Your Personal Data Sheet (for your 201 file):' })}</p>
     <section class="card" id="wx"></section>
     <section class="card" id="my-papers"></section>`);
   // Coming up (PL-053): only when HR set a rule to tell the employee; shown first.
@@ -332,6 +333,7 @@ export async function meRequestsView(el, _params, query) {
         <label class="field"><span>From</span><input type="date" name="startDate" value="${tomorrow}" required /></label>
         <label class="field"><span>To</span><input type="date" name="endDate" value="${tomorrow}" required /></label>
         <p class="span-2 request-preview muted small"></p>
+        <div class="span-2 form-get-row request-paper"><span data-paper="leave">${formLink('T-10', { lead: 'The paper leave form:' })}</span><span data-paper="remote" hidden>${formLink('T-12', { lead: 'Work-from-home monitoring form:' })}</span></div>
         <label class="field span-2"><span>Reason</span><textarea name="reason" rows="3" maxlength="500" placeholder="Optional, but helps your approver"></textarea></label>
         <label class="field span-2 cert-field"><span class="cert-label">Medical certificate (optional)</span>
           <input type="file" name="certificate" accept="${ACCEPT}" />
@@ -367,6 +369,8 @@ export async function meRequestsView(el, _params, query) {
       const rule = certificateRule();
       const field = form.querySelector('.cert-field');
       field.hidden = !rule.leave;
+      // The paper form for it: the leave application, or the work-from-home monitoring form.
+      form.querySelectorAll('[data-paper]').forEach((x) => (x.hidden = x.dataset.paper !== (rule.leave ? 'leave' : 'remote')));
       field.classList.toggle('required', rule.required);
       form.querySelector('.cert-label').textContent = rule.required ? 'Medical certificate (required)' : 'Medical certificate (optional)';
       form.querySelector('.cert-hint').textContent = rule.required

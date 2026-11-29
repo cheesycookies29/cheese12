@@ -37,7 +37,7 @@ import { checkFile, cleanName, extOf, contentDisposition, BLOCKED_EXTS, FAMILIES
 import { openingAccepts, DECIDED } from '../shared/recruitment.js';
 import {
   mergeApplicantDocs, DEFAULT_APPLICANT_DOCS, UPLOAD_TYPES, TYPE_OF_EXT, POLICY_LIMITS, MB, sizeMessage, countMessage, typeMessage, typesInWords,
-  acceptAttr, policyLine, itemStatus, completeness, docStatusLabel, mergeItem, DEFAULT_CHECKLISTS,
+  acceptAttr, policyLine, itemStatus, completeness, docStatusLabel, mergeItem, DEFAULT_CHECKLISTS, cleanFormTag,
 } from '../shared/recruitment-docs.js';
 
 export const ATTACH_CHUNK_BYTES = 1024 * 1024; // a piece of an upload: 1 MB (about 1.4 MB as base64)
@@ -98,7 +98,11 @@ export function registerApplicantDocs(route, ctx, h) {
         for (let n = 2; ids.has(id) || before.some((b) => b.id === id && b.name !== name); n++) id = `${base}-${n}`;
       }
       ids.add(id);
-      return { id, name, note, required: x?.required === true || x?.required === 'true' };
+      // The form to download for it, by its Document circulation tag (optional).
+      const raw = text(x?.formTag, 40);
+      const formTag = cleanFormTag(raw);
+      if (raw && !formTag) fail(`${name}: a form tag is a short code of letters, digits and dashes, e.g. T-01.`);
+      return { id, name, note, required: x?.required === true || x?.required === 'true', ...(formTag ? { formTag } : {}) };
     });
     // A document someone has uploaded files for stays on the list (rename it instead).
     if (existing) {
@@ -120,7 +124,7 @@ export function registerApplicantDocs(route, ctx, h) {
       const rev = reviewOf(a, r.id);
       const status = itemStatus(mine, rev);
       return {
-        id: r.id, name: r.name, note: r.note, required: r.required, status, statusLabel: docStatusLabel(status),
+        id: r.id, name: r.name, note: r.note, required: r.required, formTag: r.formTag || '', status, statusLabel: docStatusLabel(status),
         review: rev ? { status: rev.status, note: rev.note || '', at: rev.at, ...(forHr ? { by: rev.by || '' } : { from: 'HR office' }) } : null,
         files: mine.map(fileOut),
       };

@@ -13,7 +13,7 @@ import { schoolBrand, brand, brandHome, brandText } from '../brand.js';
 import { SEXES, EDUCATION_LEVELS, ADDRESS_MAX, EARLIEST_BIRTH_DATE, listInWords } from '/shared/recruitment.js';
 import { poolTickText, poolPrivacyText } from '/shared/recruitment-assess.js';
 import { NAME_MAX, EMAIL_MAX, PASSWORDS_DIFFER, formatMobile } from '/shared/registration.js';
-import { formsCss, formGroups, wireSearch } from '../forms.js';
+import { formsCss, formGroups, wireSearch, formLink } from '../forms.js';
 
 const authEl = document.getElementById('auth');
 const appEl = document.getElementById('app');
@@ -251,6 +251,7 @@ async function registerView(status) {
     <form class="auth-card reg-card" novalidate>
       <h2 class="sr-only">${REG_LINE}</h2>
       <p class="muted">For new students. The registrar reviews your registration; once you are admitted, you sign in with your email.</p>
+      ${formLink('T-49', { lead: 'The enrollment form, to bring to the registrar with your requirements:', block: true })}
       ${one
         ? html`<label class="field"><span>Preferred Campus</span><input value="${one.name}" readonly required aria-describedby="campus-hint" /><input type="hidden" name="campusId" value="${one.id}" /><span class="hint" id="campus-hint">The school's only campus.</span></label>`
         : html`<label class="field"><span>Preferred Campus</span><select name="campusId" required>${option('', 'Select Option')}${f.campuses.map((c) => option(c.id, c.name))}</select></label>`}

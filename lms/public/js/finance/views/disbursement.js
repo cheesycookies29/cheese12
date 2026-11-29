@@ -6,6 +6,7 @@ import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { html, mount, modal, toast, formData, option, fmtDate, badge, downloadFile, toCsv } from '../../ui.js';
 import { today as localDate } from '../../ui.js';
+import { formLink } from '../../forms.js';
 import { fin, can, money, num, monthName, fundOptions, officeOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, dvBadge, amt, infoGrid, printLink , trackChanges, busy } from '../state.js';
 
 const today = () => localDate(); // the browser's own date, not UTC
@@ -172,7 +173,8 @@ export async function dvView(el, params) {
   });
   el.querySelector('#certify')?.addEventListener('click', () => modal({
     title: `Box C: certify DV`, submitLabel: 'Certify',
-    body: html`<label class="field check"><input type="checkbox" name="docsComplete" required /> <span>Cash available; subject to Authority to Debit Account (when applicable); supporting documents complete and amount claimed proper.</span></label>`,
+    body: html`<label class="field check"><input type="checkbox" name="docsComplete" required /> <span>Cash available; subject to Authority to Debit Account (when applicable); supporting documents complete and amount claimed proper.</span></label>
+      ${formLink('T-21', { lead: 'The voucher\'s paper layout:', block: true })}`,
     onSubmit: (f) => post('certify', { docsComplete: Boolean(formData(f).docsComplete) }, 'Certified (Box C).'),
   }));
   el.querySelector('#approve')?.addEventListener('click', () => modal({ title: `Box D: approve DV ${d.no}`, submitLabel: 'Approve for payment', body: html`<p>Approved for payment: <strong>${money(d.net)}</strong> to ${d.payee.name}.</p>`, onSubmit: () => post('approve', {}, 'Approved for payment.') }));
@@ -182,7 +184,7 @@ export async function dvView(el, params) {
     onSubmit: (f) => post('pay', formData(f), 'Paid.'),
   }));
   el.querySelector('#receipt')?.addEventListener('click', () => modal({ title: 'Box E: receipt of payment', submitLabel: 'Save', body: html`<label class="field"><span>Received by</span><input name="receivedBy" value="${d.payee.name}" /></label><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label><label class="field"><span>Payee's O.R. / invoice no.</span><input name="orNo" /></label>`, onSubmit: (f) => post('receipt', formData(f), 'Saved.') }));
-  el.querySelector('#void')?.addEventListener('click', () => modal({ title: `Void the payment of DV ${d.no}`, submitLabel: 'Void payment', body: html`<p class="muted small">The payment entry is reversed and the voucher goes back to "to pay".</p><label class="field"><span>Reason</span><select name="reason">${['spoiled', 'stale (over six months)', 'cancelled', 'lost'].map((r) => option(r, r))}</select></label><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label>`, onSubmit: (f) => post('void-payment', formData(f), 'Payment voided.') }));
+  el.querySelector('#void')?.addEventListener('click', () => modal({ title: `Void the payment of DV ${d.no}`, submitLabel: 'Void payment', body: html`<p class="muted small">The payment entry is reversed and the voucher goes back to "to pay".</p><label class="field"><span>Reason</span><select name="reason">${['spoiled', 'stale (over six months)', 'cancelled', 'lost'].map((r) => option(r, r))}</select></label><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label>${formLink('T-22', { lead: 'Request and notice of check cancellation:', block: true })}`, onSubmit: (f) => post('void-payment', formData(f), 'Payment voided.') }));
   el.querySelector('#cancel')?.addEventListener('click', () => modal({ title: 'Cancel voucher', submitLabel: 'Cancel voucher', cancelLabel: 'Keep it', body: html`<p class="muted small">The voucher is kept, marked cancelled, and its charges are released back to the obligation.</p><label class="field"><span>Reason</span><input name="reason" required /></label>`, onSubmit: (f) => (formData(f).reason.trim() ? post('cancel', formData(f), 'Voucher cancelled.') : Promise.reject(new Error('Give the reason for cancelling.'))) }));
 }
 
@@ -226,7 +228,7 @@ export async function advancesView(el, _p, query) {
   const list = await api.get(`/api/finance/advances${all ? '?all=1' : ''}`);
   const chart = await fin.chart();
   mount(el, html`
-    ${pageHead('Cash advances', 'Advances to officers and employees (COA Circular 97-002): liquidate on time; no new advance while one is unsettled.', html`${can('finance.disburse') ? html`<a class="btn primary" href="#/dvs/new?kind=advance">${icon('plus', 16)} New advance (DV)</a>` : ''}`)}
+    ${pageHead('Cash advances', html`Advances to officers and employees (COA Circular 97-002): liquidate on time; no new advance while one is unsettled. <span class="form-get-row">${formLink('T-34', { lead: 'Cash advance request:' })}${formLink('T-35', { lead: 'Liquidation Report:' })}</span>`, html`${can('finance.disburse') ? html`<a class="btn primary" href="#/dvs/new?kind=advance">${icon('plus', 16)} New advance (DV)</a>` : ''}`)}
     <nav class="tabs"><a href="#/advances" class="${all ? '' : 'active'}">Outstanding</a><a href="#/advances?all=1" class="${all ? 'active' : ''}">All, including settled</a></nav>
     ${list.length ? html`<div class="card"><div class="table-scroll"><table class="table"><thead><tr><th>DV</th><th>Officer</th><th>Purpose</th><th>Granted</th><th>Liquidate by</th><th class="num">Amount</th><th class="num">Liquidated</th><th class="num">Refunded</th><th class="num">Outstanding</th>${can('finance.accounts') ? html`<th></th>` : ''}</tr></thead>
       <tbody>${list.map((a) => html`<tr><td><a href="#/dvs/${a.id}">${a.no}</a></td><td><a href="#/cards/${a.payeeId}">${a.payee}</a><small>${a.typeLabel}</small></td><td>${a.particulars}</td><td class="nowrap">${fmtDate(a.paidDate)}<small>${a.daysOut} days ago</small></td><td class="nowrap">${fmtDate(a.due)} ${a.overdue ? badge('Overdue', 'red') : ''}</td>${amt(a.amount)}${amt(a.liquidated, { blankZero: true })}${amt(a.refunded, { blankZero: true })}${amt(a.outstanding, { strong: true })}
@@ -243,6 +245,7 @@ export async function advancesView(el, _p, query) {
     const m = modal({
       title: `Liquidation of ${a.no}`, subtitle: `${a.payee} · outstanding ${money(a.outstanding)}`, wide: true, submitLabel: 'Post liquidation',
       body: html`<label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label>
+        ${formLink('T-35', { lead: 'The officer\'s Liquidation Report:', block: true })}
         <h3 class="sub-h">Expenses (Liquidation Report, Appendix 44)</h3>
         ${linesTable('liq', [{ key: 'code', label: 'Expense account', type: 'select', options: (v) => accountOptions(chart, v, (x) => !codes.size || codes.has(x.code)) }, { key: 'particulars', label: 'Particulars', type: 'text' }, { key: 'amount', label: 'Amount', type: 'number' }], [], { total: true })}
         <label class="field"><span>Refund of the unused balance: official receipt</span><select name="receiptId"><option value="">No refund</option>${receipts.map((r) => option(r.id, `O.R. ${r.no} · ${fmtDate(r.date)} · ${num(r.total)}`))}</select><span class="hint">Issue the O.R. first (Revenue → Official receipts), crediting ${a.typeLabel.toLowerCase().includes('special') ? 'Advances to Special Disbursing Officers' : 'the advance account'} with the officer's card.</span></label>`,

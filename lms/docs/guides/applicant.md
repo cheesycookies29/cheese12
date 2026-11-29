@@ -125,7 +125,7 @@ Change an entry with **Edit**, reorder the list with the arrows, and take one ou
 
 ### Upload your documents
 
-Each opening lists the documents it asks for under **Your documents**, each **Required** or **Optional**, with a short note. You can upload them before or after you apply, until the opening's closing date.
+Each opening lists the documents it asks for under **Your documents**, each **Required** or **Optional**, with a short note. You can upload them before or after you apply, until the opening's closing date. A document the school has a form for, such as the **Personal Data Sheet (CS Form 212)**, has **Get the form** under it: download it, fill it in and upload it. If it says *Form not uploaded yet (ask the HR office)*, ask the HR office for a copy.
 
 1. Open the opening (or, once you have applied, **My applications → See its progress**) and go down to **Your documents**.
 2. On a document, choose **Upload** and pick the file. You can pick several files for one document, for example the pages of a transcript.

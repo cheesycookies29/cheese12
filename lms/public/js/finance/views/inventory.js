@@ -5,6 +5,7 @@ import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { html, mount, modal, toast, formData, option, fmtDate, downloadFile, toCsv } from '../../ui.js';
 import { today as localDate } from '../../ui.js';
+import { formLink } from '../../forms.js';
 import { classOf } from '/shared/finance.js';
 import { fin, can, money, num, thisMonth, monthName, fundOptions, officeOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, prBadge, poBadge, risBadge, amt, infoGrid, printLink , trackChanges, busy } from '../state.js';
 
@@ -90,7 +91,8 @@ export async function prForm() {
     title: 'New purchase request', wide: true, submitLabel: 'Submit',
     body: html`<div class="grid"><label class="field"><span>Office</span><select name="office">${officeOptions('', { blank: '' })}</select></label><label class="field"><span>Fund cluster</span><select name="fund">${fundOptions(fin.settings.funds[0])}</select></label><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label>
       <label class="field span-3"><span>Purpose</span><input name="purpose" required /></label><label class="field"><span>Your position</span><input name="requesterTitle" /></label></div>
-      <h3 class="sub-h">Items</h3>${linesTable('pr-lines', cols, [], { total: true })}`,
+      <h3 class="sub-h">Items</h3>${linesTable('pr-lines', cols, [], { total: true })}
+      ${formLink('T-32', { lead: 'The procurement forms (PPMP, PR, RFQ…):', block: true })}`,
     async onSubmit(form) {
       const body = { ...formData(form), submit: true, items: readLines(form, 'pr-lines') };
       const p = await api.post('/api/finance/prs', body);
@@ -298,7 +300,8 @@ export async function risForm() {
   ];
   const m = modal({
     title: 'Request supplies', wide: true, submitLabel: 'Request',
-    body: html`<div class="grid two"><label class="field"><span>Office</span><select name="office">${officeOptions('', { blank: '' })}</select></label><label class="field"><span>Purpose</span><input name="purpose" required /></label></div>${linesTable('ris-lines', cols, [])}`,
+    body: html`<div class="grid two"><label class="field"><span>Office</span><select name="office">${officeOptions('', { blank: '' })}</select></label><label class="field"><span>Purpose</span><input name="purpose" required /></label></div>${linesTable('ris-lines', cols, [])}
+      ${formLink('T-36', { lead: 'The RIS\'s paper layout:', block: true })}`,
     async onSubmit(form) {
       const r = await api.post('/api/finance/ris', { ...formData(form), items: readLines(form, 'ris-lines') });
       toast(`RIS ${r.no} sent to the supply office.`);

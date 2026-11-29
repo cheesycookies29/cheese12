@@ -338,12 +338,13 @@ You keep the forms Academic and Learn give their people to download (an enrollme
 
 ![Document circulation for the registrar: Academic's and Learn's forms](registrar-document-circulation.jpg)
 
-1. To add a form, choose **Upload a form**, choose the file, type the **Title**, pick the **Module** and **Category**, type the **Form code / revision** your office uses, tick who may see it (tick **Public** for one new students need before they have an account), and choose **Publish now** or **Keep as a draft**. Choose **Upload**.
-2. When a form changes, choose **New version** on its row, choose the new file, type a **Change note** and choose **Upload version**. Students and teachers get the new one at once, on **Forms & downloads**.
-3. To get an earlier version back, pick it under **Versions** and choose **Download** beside it, or choose **More → Restore a version**.
-4. To take a form out of use, choose **More → Retire**; it stays in the list with its versions.
+1. The forms the screens ask for are listed already, as **Awaiting file** (the enrollment form **T-49**, the request for a document **T-60**, the change of grade / INC form **T-62**, the excuse letter **T-50**, and the layouts of the transcript and certifications). Choose **Show them** on the *awaiting a file* card, then **Upload the file** on a form's row, choose your office's file and choose **Upload and publish**. Mark a form your school does not use **More → Not used here**.
+2. To add another form, choose **Upload a form**, choose the file, type the **Title**, pick the **Module** and **Category**, type the **Form code / revision** your office uses, tick who may see it (tick **Public** for one new students need before they have an account), and choose **Publish now** or **Keep as a draft**. Choose **Upload**.
+3. When a form changes, choose **New version** on its row, choose the new file, type a **Change note** and choose **Upload version**. Students and teachers get the new one at once, on **Forms & downloads** and through **Get the form** (for example on **Request a document** and on a student's **Requirements**).
+4. To get an earlier version back, pick it under **Versions** and choose **Download** beside it, or choose **More → Restore a version**.
+5. To take a form out of use, choose **More → Retire**; it stays in the list with its versions.
 
-Each row shows who uploaded the current version and when. See [Keep the school's forms](admin#keep-the-school-s-forms-document-circulation) for the details.
+Each row shows its tag, and who uploaded the current version and when. See [Keep the school's forms](admin#keep-the-school-s-forms-document-circulation) for the details.
 
 ## Screens at a glance
 

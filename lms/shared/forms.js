@@ -62,9 +62,12 @@ export function managedModules(role, can) {
 }
 
 // ----- A form -----
-export const FORM_STATUSES = [['draft', 'Draft'], ['published', 'Published'], ['retired', 'Retired']];
+// awaiting: a form of the built-in catalog (shared/form-catalog.js) whose file the school has not
+// uploaded yet; notused: one the school marked Not used here (hidden and skipped, and can be undone).
+// Users never see either.
+export const FORM_STATUSES = [['draft', 'Draft'], ['published', 'Published'], ['retired', 'Retired'], ['awaiting', 'Awaiting file'], ['notused', 'Not used here']];
 export const statusLabel = (s) => FORM_STATUSES.find(([k]) => k === s)?.[1] || s;
-export const LIMITS = { title: 200, code: 60, category: 60, description: 1000, note: 300 };
+export const LIMITS = { title: 200, code: 60, category: 60, description: 1000, note: 300, tag: 16, office: 80 };
 
 // ----- Settings (the Settings center lists them) -----
 // The file kinds a form may be (ATLAS Documents' families, server/dms/types.js): PDF, Word, Excel,

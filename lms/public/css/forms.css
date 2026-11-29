@@ -26,7 +26,36 @@
   .form-item .btn { margin-left: 52px; }
 }
 
+/* ----- "Get the form" beside a screen that asks for a form (public/js/forms.js formLink) ----- */
+.form-get { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; line-height: 1.4; vertical-align: middle; }
+.form-get:empty, .form-get[hidden] { display: none; }
+.form-get-block { display: flex; margin: 8px 0 12px; }
+.form-get-lead { color: var(--text-2); }
+.form-get-link { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; text-decoration: none; color: var(--brand-text, var(--brand)); border: 1px solid var(--brand-line, var(--border)); background: var(--brand-soft); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.form-get-link:hover, .form-get-link:focus-visible { text-decoration: underline; }
+.form-get-none { display: inline-flex; align-items: flex-start; gap: 5px; color: var(--muted); }
+.form-get-none svg { flex: none; margin-top: 2px; }
+.form-get-row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.form-get-row:empty { display: none; }
+
 /* ----- Document circulation ----- */
+.fm-codes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.fm-codes .fm-code { margin-top: 0; }
+.fm-tag { color: var(--brand-text, var(--brand)); border-color: var(--brand-line, var(--border)); background: var(--brand-soft); }
+.fm-waiting { border-left: 4px solid var(--info, var(--brand)); margin-bottom: 16px; }
+.fm-waiting-head { display: flex; gap: 12px; align-items: flex-start; }
+.fm-waiting-head > svg { flex: none; margin-top: 3px; color: var(--info, var(--brand)); }
+.fm-waiting-head .grow { flex: 1; min-width: 0; }
+.fm-waiting-head h2 { margin: 0 0 2px; font-size: 16px; }
+.fm-waiting-head p { margin: 0; }
+.fm-waiting-mods { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-left: 32px; }
+.fm-waiting-mods .chip strong { margin-left: 4px; }
+@media (max-width: 600px) {
+  .fm-waiting-head { flex-wrap: wrap; }
+  .fm-waiting-head .grow { flex-basis: calc(100% - 32px); }
+  .fm-waiting-head .btn { margin-left: 32px; }
+  .fm-waiting-mods { padding-left: 0; }
+}
 .fm-stats { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 .fm-stat { text-align: left; font: inherit; cursor: pointer; border: 1px solid var(--border); background: var(--surface); }
 .fm-stat:hover { border-color: var(--brand-line, var(--border-strong)); }

@@ -26,25 +26,35 @@ export const DEFAULT_HELP = 'To make a file smaller: save or export it as PDF wi
 export const DEFAULT_POLICY = { types: UPLOAD_TYPES.map((t) => t.id), maxMb: 2, maxFiles: 15, help: DEFAULT_HELP };
 
 // The default checklists per position category: EXAMPLES, to replace with what the school's merit
-// selection plan asks for.
+// selection plan asks for. An item may name a form of Document circulation by its tag (formTag,
+// shared/form-catalog.js): the applicant then gets "Get the form" beside it.
 export const CHECKLIST_NOTE = 'An example: replace it with the documents the school\'s merit selection plan asks for.';
-const item = (id, name, note, required) => ({ id, name, note, required });
+const item = (id, name, note, required, formTag = '') => ({ id, name, note, required, ...(formTag ? { formTag } : {}) });
 export const DEFAULT_CHECKLISTS = {
   faculty: [
-    item('pds', 'Personal Data Sheet (CS Form 212)', 'Filled in and signed, with a recent photo.', true),
+    item('pds', 'Personal Data Sheet (CS Form 212)', 'Filled in and signed, with a recent photo.', true, 'T-01'),
     item('tor', 'Transcript of records', 'For every degree you list.', true),
     item('diploma', 'Diploma', 'Of your highest degree.', true),
     item('eligibility', 'Certificate of eligibility or licence', 'Board rating or PRC licence, where the position needs one.', false),
-    item('performance', 'Performance rating', 'Your latest rating (employees: the IPCR of the last period).', false),
+    item('performance', 'Performance rating', 'Your latest rating (employees: the IPCR of the last period).', false, 'T-13'),
     item('training', 'Training certificates', 'Relevant trainings and seminars.', false),
   ],
   'non-teaching': [
-    item('pds', 'Personal Data Sheet (CS Form 212)', 'Filled in and signed, with a recent photo.', true),
+    item('pds', 'Personal Data Sheet (CS Form 212)', 'Filled in and signed, with a recent photo.', true, 'T-01'),
     item('tor', 'Transcript of records', 'Or your diploma or certificate of completion.', true),
     item('eligibility', 'Certificate of eligibility', 'Career Service or other eligibility the position needs.', true),
-    item('performance', 'Performance rating', 'Your latest rating (employees: the IPCR of the last period).', false),
+    item('performance', 'Performance rating', 'Your latest rating (employees: the IPCR of the last period).', false, 'T-13'),
     item('training', 'Training certificates', 'Relevant trainings and seminars.', false),
   ],
+};
+// Documents HR may add with one choice in the checklist editor (not on the default lists).
+export const SUGGESTED_ITEMS = [
+  item('application-form', 'Job application form or letter of application', 'Filled in and signed.', false, 'T-17'),
+];
+// A checklist item's form tag: letters, digits and dashes, in capitals (shared/form-catalog.js TAG_RE).
+export const cleanFormTag = (v) => {
+  const tag = String(v ?? '').trim().toUpperCase().replace(/\s+/g, '-');
+  return /^[A-Z0-9](?:[A-Z0-9-]{0,14}[A-Z0-9])?$/.test(tag) ? tag : '';
 };
 export const DEFAULT_APPLICANT_DOCS = { ...DEFAULT_POLICY, checklists: DEFAULT_CHECKLISTS, examples: Object.keys(DEFAULT_CHECKLISTS) };
 
@@ -52,7 +62,7 @@ const int = (v, [lo, hi], d) => {
   const n = Number(v);
   return Number.isInteger(n) && n >= lo && n <= hi ? n : d;
 };
-export const mergeItem = (x) => ({ id: String(x.id), name: String(x.name || x.id), note: String(x.note || ''), required: x.required === true });
+export const mergeItem = (x) => ({ id: String(x.id), name: String(x.name || x.id), note: String(x.note || ''), required: x.required === true, ...(cleanFormTag(x.formTag) ? { formTag: cleanFormTag(x.formTag) } : {}) });
 // settings.applicantDocs as stored, filled from the defaults (always a fresh object).
 export function mergeApplicantDocs(v) {
   const types = Array.isArray(v?.types) ? UPLOAD_TYPES.map((t) => t.id).filter((id) => v.types.includes(id)) : [...DEFAULT_POLICY.types];

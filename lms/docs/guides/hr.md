@@ -328,11 +328,12 @@ You keep the forms People gives employees to download (the leave application for
 
 ![Document circulation for HR: People's forms](hr-document-circulation.jpg)
 
-1. Choose **Upload a form** for a new one, or **New version** on a form's row when it changes; type a **Change note** and choose **Upload**.
-2. Tick who may see it; tick **Public** for a form people outside the school need, such as a blank job application form.
-3. Pick an earlier version under **Versions** and choose **Download** beside it, or choose **More → Restore a version** or **More → Retire**.
+1. People's forms are listed already, as **Awaiting file**: the Personal Data Sheet (**T-01**), the leave application (**T-10**), the work-from-home monitoring form (**T-12**), the IPCR (**T-13**), the job application form (**T-17**) and the others. Choose **Show them** on the *awaiting a file* card, then **Upload the file** on a form's row, choose your office's file and choose **Upload and publish**. Mark one your school does not use **More → Not used here**.
+2. Choose **Upload a form** for another form, or **New version** on a form's row when it changes; type a **Change note** and choose **Upload**.
+3. Tick who may see it; tick **Public** for a form people outside the school need, such as a blank job application form.
+4. Pick an earlier version under **Versions** and choose **Download** beside it, or choose **More → Restore a version** or **More → Retire**.
 
-Employees download the published forms under **People → Forms & downloads**. See [Keep the school's forms](admin#keep-the-school-s-forms-document-circulation).
+Employees download the published forms under **People → Forms & downloads**, and through **Get the form** on **File a request** and **My HR record**; applicants beside each document of an opening's checklist that names a form (below). See [Keep the school's forms](admin#keep-the-school-s-forms-document-circulation).
 
 ### Post a job opening
 
@@ -534,7 +535,20 @@ The applicant is told on the bell, from *HR office*, and sees the status and you
 4. Under **Default checklists**, edit each position category's list of documents. The built-in lists are examples.
 5. Choose **Save applicant documents**.
 
-A new opening copies its category's list; an existing opening keeps its own. ATLAS works out what each file is from the file itself, never its name, and always refuses programs, scripts, web pages, Office files with macros and password-protected files.
+A new opening copies its category's list; an existing opening keeps its own.
+
+### Give a checklist document its form
+
+A document applicants fill on the school's form can name that form by its tag. Applicants then see **Get the form** under it, which downloads the form from Document circulation (or says *Form not uploaded yet (ask the HR office)* until you upload it). By default the **Personal Data Sheet (CS Form 212)** names `T-01` and the **Performance rating** `T-13`.
+
+1. On the opening (**Edit**, under **Documents to upload**) or in **HR settings → Applicant documents**, find the document.
+2. Type the tag under **Form to download**, or pick one from the list, for example `T-17` for the job application form.
+3. To ask for the job application form, choose **Job application form or letter of application** beside **Add a document**: it comes with its tag.
+4. Choose **Save** (or **Save applicant documents**).
+
+A form people outside the school need must be **Public** in Document circulation for applicants to get it; the Personal Data Sheet and the job application form are, at first.
+
+ATLAS works out what each file is from the file itself, never its name, and always refuses programs, scripts, web pages, Office files with macros and password-protected files.
 
 ![HR settings → Applicant documents](hr-applicant-docs-settings.jpg)
 

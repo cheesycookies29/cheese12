@@ -27,6 +27,14 @@
 //    form, and the settings.
 //  - A restore is checked like an upload, against today's settings. Downloads running at once are
 //    capped (server/download-gate.js), as each holds its whole file in memory until it is sent.
+//  - A form may carry a tag (T-01…): a short code, unique among the forms that are not retired, kept
+//    across versions. The screens that ask for a form name it by its tag (GET /api/forms/by-tag/:tag,
+//    public/js/forms.js formLink).
+//  - The built-in forms catalog (shared/form-catalog.js): when the server starts, each catalog form
+//    that never had a record gets one, once, with the status Awaiting file (no versions, origin
+//    catalog). Uploading its file publishes it. A manager may mark one Not used here (hidden and
+//    skipped, and can be undone) or delete it; ATLAS never makes it again, and keeps the decision
+//    (db.data.formCatalog).
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -38,6 +46,7 @@ import {
   FORM_MODULES, FORM_MODULE_IDS, formModule, formModuleName, managedModules, FORMS_ALL, LIMITS, FORM_FAMILIES,
   mergeFormSettings, statusLabel, MAX_UPLOAD_RANGE,
 } from '../shared/forms.js';
+import { FORM_CATALOG, catalogEntry, normalizeTag, TAG_RE, formKindLabel } from '../shared/form-catalog.js';
 
 const MB = 1024 * 1024;
 export const FORMS_CHUNK_BYTES = 4 * MB; // a piece of an upload (about 5.4 MB as base64, under the signed-in body limit)
@@ -88,6 +97,23 @@ export function registerForms(route, ctx, { secrets, dir = null, clock = () => n
   const managed = (u) => (u && ROLES[u.role] && !ROLES[u.role].external ? managedModules(u.role, (p) => userCan(u, p)) : []);
   const mayManage = (u, moduleId) => managed(u).includes(moduleId);
   const current = (f) => f.versions.find((v) => v.no === f.currentVersion) || f.versions.at(-1) || null;
+  // A form with no file yet (awaiting) or set aside (not used): kept for the managers only.
+  const WAITING = ['awaiting', 'notused'];
+  // What a demo form changes on the catalog form it fills (put back when the demo goes).
+  const DEMO_FILLED = ['title', 'code', 'module', 'category', 'description', 'audience', 'public', 'status', 'createdBy', 'createdAt', 'updatedAt', 'updatedBy'];
+  // The catalog's record of what was made and what managers decided (never made again once made).
+  const catalogState = () => {
+    const c = db.data.formCatalog && typeof db.data.formCatalog === 'object' ? db.data.formCatalog : (db.data.formCatalog = {});
+    if (!c.seeded || typeof c.seeded !== 'object') c.seeded = {};
+    if (!Array.isArray(c.decisions)) c.decisions = [];
+    return c;
+  };
+  const decide = (a, f, decision) => {
+    if (!f.tag || !catalogEntry(f.tag)) return;
+    const list = catalogState().decisions;
+    list.push({ tag: f.tag, decision, formId: f.id, title: f.title, by: a.user?.id || null, byName: a.user?.name || '', at: now() });
+    if (list.length > 2000) list.splice(0, list.length - 2000);
+  };
   const log = (a, action, f, detail = '', outcome = 'ok') => audit({
     kind: 'document', system: 'forms', action, actor: a.user || null, target: f ? { id: f.id, name: f.title } : null, ip: a.ip, agent: a.agent, outcome, detail: String(detail).slice(0, 400),
   });
@@ -104,19 +130,22 @@ export function registerForms(route, ctx, { secrets, dir = null, clock = () => n
   const versionOut = (v) => ({ no: v.no, name: v.name, ext: v.ext, size: v.size, at: v.at, by: v.by, byName: nameOf(v.by, v.byName), note: v.note || '', restoredFrom: v.restoredFrom || null });
   const manageRow = (f) => {
     const cur = current(f);
+    const e = f.tag ? catalogEntry(f.tag) : null;
     return {
-      id: f.id, title: f.title, code: f.code || '', module: f.module, moduleName: moduleName(f.module), category: f.category || '', description: f.description || '',
+      id: f.id, title: f.title, code: f.code || '', tag: f.tag || '', office: f.office || '', module: f.module, moduleName: moduleName(f.module), category: f.category || '', description: f.description || '',
       audience: f.audience, public: Boolean(f.public), audienceText: audienceText(f), status: f.status, statusLabel: statusLabel(f.status),
       current: cur ? versionOut(cur) : null,
       versions: f.versions.filter((v) => v !== cur).map(versionOut).reverse(), // earlier versions, newest first
-      versionCount: f.versions.length, everPublished: Boolean(f.everPublished), deletable: f.status === 'draft' && !f.everPublished,
-      createdAt: f.createdAt, updatedAt: f.updatedAt, updatedByName: nameOf(f.updatedBy), demo: Boolean(f.demo),
+      versionCount: f.versions.length, everPublished: Boolean(f.everPublished),
+      deletable: (f.status === 'draft' && !f.everPublished) || (WAITING.includes(f.status) && !f.versions.length),
+      origin: f.origin || '', catalog: e ? { title: e.title, kind: e.kind, kindLabel: formKindLabel(e.kind), office: e.office, usedAt: e.usedAt } : null,
+      createdAt: f.createdAt, updatedAt: f.updatedAt, updatedByName: nameOf(f.updatedBy), demo: Boolean(f.demo || f.demoFill),
     };
   };
   const userRow = (f) => {
     const cur = current(f);
     return {
-      id: f.id, title: f.title, code: f.code || '', module: f.module, moduleName: moduleName(f.module), category: f.category || 'Other forms', description: f.description || '',
+      id: f.id, title: f.title, code: f.code || '', tag: f.tag || '', module: f.module, moduleName: moduleName(f.module), category: f.category || 'Other forms', description: f.description || '',
       updatedAt: cur.at, name: cur.name, ext: cur.ext, size: cur.size, public: Boolean(f.public),
     };
   };
@@ -225,7 +254,16 @@ export function registerForms(route, ctx, { secrets, dir = null, clock = () => n
     f.updatedBy = by;
     return f.versions.at(-1);
   }
-  // The details a manager may set: title, module, category, description, code, who it is for.
+  // A tag no other form that is not retired has. status: the status the form will have.
+  const checkTag = (user, tag, f = null, status = f?.status || 'draft') => {
+    if (!tag || status === 'retired') return;
+    const other = forms().find((x) => x !== f && x.tag === tag && x.status !== 'retired');
+    if (other) {
+      const yours = mayManage(user, other.module);
+      throw bad(`The tag ${tag} is on ${yours ? `“${other.title}” (${statusLabel(other.status)})` : `a form of ${moduleName(other.module)}`} already: a tag names one form.${yours && other.status === 'awaiting' ? ' Choose Upload the file on that form instead.' : ''}`);
+    }
+  };
+  // The details a manager may set: title, module, category, description, code, tag, office, who it is for.
   function details(a, input, f = null) {
     const out = {};
     const has = (k) => Object.hasOwn(input, k);
@@ -243,13 +281,19 @@ export function registerForms(route, ctx, { secrets, dir = null, clock = () => n
     if (!f || has('category')) out.category = clean(input.category, LIMITS.category);
     if (!f || has('description')) out.description = longText(input.description, LIMITS.description);
     if (!f || has('code')) out.code = clean(input.code, LIMITS.code);
+    if (!f || has('tag')) {
+      out.tag = normalizeTag(clean(input.tag, LIMITS.tag + 4));
+      if (out.tag && !TAG_RE.test(out.tag)) throw bad('A tag is a short code of letters, digits and dashes (up to 16), e.g. T-01.');
+      checkTag(a.user, out.tag, f, f?.status || (input.status === 'published' ? 'published' : 'draft'));
+    }
+    if (!f || has('office')) out.office = clean(input.office, LIMITS.office);
     if (!f || has('public')) out.public = input.public === true || input.public === 'true' || input.public === 'on';
     if (!f || has('audience') || out.module) out.audience = audienceOf(moduleId, has('audience') ? input.audience : f?.audience || formModule(moduleId).audience);
     if ((out.audience ?? f?.audience).length === 0 && !(out.public ?? f?.public)) throw bad('Choose who the form is for: at least one account type, or Public.');
     return out;
   }
-  const describeChanges = (f, next) => Object.entries(next).filter(([k, v]) => JSON.stringify(f[k] ?? '') !== JSON.stringify(v ?? '')).map(([k, v]) => {
-    const label = { title: 'title', module: 'module', category: 'category', description: 'description', code: 'form code', public: 'public', audience: 'who it is for' }[k] || k;
+  const describeChanges = (f, next) => Object.entries(next).filter(([k]) => k !== 'tag').filter(([k, v]) => JSON.stringify(f[k] ?? '') !== JSON.stringify(v ?? '')).map(([k, v]) => {
+    const label = { title: 'title', module: 'module', category: 'category', description: 'description', code: 'form code', office: 'office', public: 'public', audience: 'who it is for' }[k] || k;
     if (k === 'module') return `module ${moduleName(f.module)} → ${moduleName(v)}`;
     if (k === 'audience') return `who it is for: ${v.map(roleLabel).join(', ') || 'nobody signed in'}`;
     if (k === 'public') return v ? 'now public' : 'no longer public';
@@ -269,10 +313,14 @@ export function registerForms(route, ctx, { secrets, dir = null, clock = () => n
     const buf = Buffer.concat(x.pieces);
     if (body.formId) {
       const f = formFor(a, body.formId);
+      if (f.status === 'notused') throw bad(`${f.title} is marked Not used here. Choose Used here again first, then upload its file.`);
       const c = vet(a, buf, x.name, f);
-      const v = addVersion(f, buf, c, user.id, body.note);
+      const first = f.status === 'awaiting';
+      const v = addVersion(f, buf, c, user.id, body.note || (first ? 'First version' : ''));
+      // A catalog form's first file: published at once (its users were waiting for it).
+      if (first) Object.assign(f, { status: 'published', everPublished: true });
       db.save();
-      log(a, `Uploaded version ${v.no}`, f, `${c.name} (${Math.max(1, Math.round(buf.length / 1024))} KB)${v.note ? ` · ${v.note}` : ''} · ${moduleName(f.module)}`);
+      log(a, first ? 'Uploaded the file of a catalog form and published it' : `Uploaded version ${v.no}`, f, `${c.name} (${Math.max(1, Math.round(buf.length / 1024))} KB)${v.note ? ` · ${v.note}` : ''} · ${moduleName(f.module)}${f.tag ? ` · ${f.tag}` : ''}`);
       return manageRow(f);
     }
     const d = details(a, body);
@@ -282,7 +330,7 @@ export function registerForms(route, ctx, { secrets, dir = null, clock = () => n
     addVersion(f, buf, c, user.id, body.note || 'First version');
     forms().push(f);
     db.save();
-    log(a, status === 'published' ? 'Uploaded and published a new form' : 'Uploaded a new form (draft)', f, `${c.name} (${Math.max(1, Math.round(buf.length / 1024))} KB) · ${moduleName(f.module)}${f.code ? ` · ${f.code}` : ''}`);
+    log(a, status === 'published' ? 'Uploaded and published a new form' : 'Uploaded a new form (draft)', f, `${c.name} (${Math.max(1, Math.round(buf.length / 1024))} KB) · ${moduleName(f.module)}${f.code ? ` · ${f.code}` : ''}${f.tag ? ` · tag ${f.tag}` : ''}`);
     return manageRow(f);
   });
 
@@ -297,7 +345,7 @@ export function registerForms(route, ctx, { secrets, dir = null, clock = () => n
         return {
           id: m.id, name: moduleName(m.id),
           audience: m.audience.map((r) => ({ id: r, label: roleLabel(r) })),
-          counts: { total: of.length, published: of.filter((f) => f.status === 'published').length, draft: of.filter((f) => f.status === 'draft').length, retired: of.filter((f) => f.status === 'retired').length },
+          counts: Object.fromEntries([['total', of.length], ...['published', 'draft', 'retired', 'awaiting', 'notused'].map((st) => [st, of.filter((f) => f.status === st).length])]),
         };
       }),
       forms: list.map(manageRow).sort((a, b) => FORM_MODULE_IDS.indexOf(a.module) - FORM_MODULE_IDS.indexOf(b.module) || a.category.localeCompare(b.category) || a.title.localeCompare(b.title, 'en', { numeric: true })),
@@ -314,16 +362,45 @@ export function registerForms(route, ctx, { secrets, dir = null, clock = () => n
     const f = formFor(a, a.params.id);
     const next = details(a, a.body, f);
     const changes = describeChanges(f, next);
-    if (!changes.length) return manageRow(f);
+    const tagWas = f.tag || '';
+    const tagChanged = Object.hasOwn(next, 'tag') && next.tag !== tagWas;
+    if (!changes.length && !tagChanged) return manageRow(f);
     Object.assign(f, next, { updatedAt: now(), updatedBy: a.user.id });
     db.save();
-    log(a, 'Changed the details of a form', f, changes.join('; '));
+    if (tagChanged) log(a, 'Changed the tag of a form', f, `${tagWas || '(none)'} → ${f.tag || '(none)'} · ${moduleName(f.module)}`);
+    if (changes.length) log(a, 'Changed the details of a form', f, changes.join('; '));
+    return manageRow(f);
+  });
+  // Not used here: a catalog form still awaiting its file, hidden and skipped (ATLAS stops asking
+  // for it); Used here again puts it back to Awaiting file. Both are kept as decisions.
+  manage('POST', '/api/forms/manage/:id/not-used', (a) => {
+    const f = formFor(a, a.params.id);
+    if (f.status === 'notused') return manageRow(f);
+    if (f.status !== 'awaiting') throw bad('Only a form awaiting its file can be marked Not used here. A published form can be retired.');
+    Object.assign(f, { status: 'notused', updatedAt: now(), updatedBy: a.user.id });
+    decide(a, f, 'notused');
+    db.save();
+    log(a, 'Marked a form Not used here', f, `${f.tag ? `${f.tag} · ` : ''}${moduleName(f.module)}`);
+    return manageRow(f);
+  });
+  manage('POST', '/api/forms/manage/:id/used-again', (a) => {
+    const f = formFor(a, a.params.id);
+    if (f.status !== 'notused') throw bad('This form is not marked Not used here.');
+    checkTag(a.user, f.tag, f, 'awaiting');
+    Object.assign(f, { status: 'awaiting', updatedAt: now(), updatedBy: a.user.id });
+    decide(a, f, 'used');
+    db.save();
+    log(a, 'Marked a form used here again', f, `${f.tag ? `${f.tag} · ` : ''}${moduleName(f.module)} · Awaiting file`);
     return manageRow(f);
   });
   const setStatus = (to, verb) => (a) => {
     const f = formFor(a, a.params.id);
     const from = f.status;
     if (to === 'published' && from === 'published') return manageRow(f);
+    if (WAITING.includes(from)) throw bad(from === 'awaiting' ? 'Upload the file first: choose Upload the file. It is published at once.' : 'This form is marked Not used here. Choose Used here again first.');
+    if (from === 'retired' && to === 'published') {
+      checkTag(a.user, f.tag, f, 'published');
+    }
     if (to === 'retired' && from !== 'published') throw bad(from === 'retired' ? 'This form is retired already.' : 'Only a published form can be retired. A draft that was never published can be deleted.');
     if (to === 'published' && !current(f)) throw bad('Upload a file first.');
     f.status = to;
@@ -353,14 +430,16 @@ export function registerForms(route, ctx, { secrets, dir = null, clock = () => n
   });
   manage('DELETE', '/api/forms/manage/:id', (a) => {
     const f = formFor(a, a.params.id);
-    if (f.status !== 'draft' || f.everPublished) {
+    const waiting = WAITING.includes(f.status) && !f.versions.length;
+    if (!waiting && (f.status !== 'draft' || f.everPublished)) {
       log(a, 'Delete refused', f, `${statusLabel(f.status)}${f.everPublished ? ', published before' : ''} · ${moduleName(f.module)}`, 'refused');
       throw bad('Only a draft that was never published can be deleted. Retire this form instead: it is kept, with its versions, and hidden from users.');
     }
     for (const v of f.versions) blobs.remove(v.blobId);
     db.data.forms = forms().filter((x) => x !== f);
+    decide(a, f, 'deleted'); // a catalog form: never made again
     db.save();
-    log(a, 'Deleted a draft form', f, `${f.versions.length} version${f.versions.length === 1 ? '' : 's'} · ${moduleName(f.module)}`);
+    log(a, waiting ? 'Deleted a form awaiting its file' : 'Deleted a draft form', f, `${f.tag ? `${f.tag} · ` : ''}${f.versions.length} version${f.versions.length === 1 ? '' : 's'} · ${moduleName(f.module)}`);
     return { ok: true };
   });
   function readBlob(v) {
@@ -434,6 +513,39 @@ export function registerForms(route, ctx, { secrets, dir = null, clock = () => n
     log(a, 'Downloaded a form', f, `Version ${v.no} · ${v.name} · ${moduleName(f.module)}`);
     return out;
   }, { audit: false });
+  // ----- A form by its tag: what the screens that ask for a form link to (public/js/forms.js formLink) -----
+  // Signed in or out (the Create Student Account page asks for the enrollment form). The current
+  // published version the viewer may see (as on Forms & downloads); else, when the viewer is among
+  // the people the form is for, that it is not available yet, with its module and office. A form the
+  // viewer may not see, and a tag nobody has, answer 404.
+  const NOT_YET = { awaiting: 'Form not uploaded yet', notused: 'Form not uploaded yet', deleted: 'Form not uploaded yet', draft: 'Form not published yet', retired: 'Form not available' };
+  route('GET', '/api/forms/by-tag/:tag', 'public', (a) => {
+    const viewer = a.portalUser || a.adminUser || a.hrisUser || null;
+    const tag = normalizeTag(a.params.tag);
+    if (!TAG_RE.test(tag)) throw missing();
+    const all = forms().filter((f) => f.tag === tag);
+    const live = all.find((f) => visibleTo(f, viewer));
+    const e = catalogEntry(tag);
+    if (live) {
+      const v = current(live);
+      return {
+        tag, available: true, id: live.id, title: live.title, code: live.code || '', module: live.module, moduleName: moduleName(live.module), office: live.office || e?.office || '',
+        url: viewer ? `/api/forms/${live.id}/file` : `/api/public/forms/${live.id}/file`, name: v.name, ext: v.ext, size: v.size, version: v.no, updatedAt: v.at,
+      };
+    }
+    // The record that stands for it (not retired first), else the catalog's entry (a form deleted here).
+    const rec = all.find((f) => f.status !== 'retired') || all[0] || null;
+    const base = rec || (e && { title: e.title, module: e.module, office: e.office, audience: e.audience, public: e.public, status: 'deleted' });
+    if (!base) throw missing();
+    const forViewer = base.public || (viewer && audienceOf(base.module, base.audience).includes(viewer.role));
+    if (!forViewer) throw missing();
+    const office = base.office || e?.office || `office that keeps ${moduleName(base.module)}'s forms`;
+    return {
+      tag, available: false, title: base.title, module: base.module, moduleName: moduleName(base.module), office, status: base.status === 'deleted' ? 'notused' : base.status,
+      message: `${NOT_YET[base.status] || 'Form not available'} (ask the ${office})`,
+    };
+  }, { audit: false });
+
   // Signed out: the public forms (the ATLAS home's Forms page), rate-limited per address.
   const publicForms = () => forms().filter((f) => f.public && visibleTo(f, null));
   route('GET', '/api/public/forms', 'public', () => {
@@ -473,20 +585,60 @@ export function registerForms(route, ctx, { secrets, dir = null, clock = () => n
   }
   setInterval(() => flushPublicDownloads(), 5 * 60000).unref?.();
 
+  // ----- The built-in forms catalog (shared/form-catalog.js) -----
+  // Each catalog form is made once, ever: a record Awaiting file for every tag no form has. A tag made
+  // before is never made again, whatever happened to its form since (deleted, retagged, Not used).
+  function ensureCatalog() {
+    const state = catalogState();
+    const made = [];
+    let changed = false;
+    for (const e of FORM_CATALOG) {
+      if (state.seeded[e.tag]) continue;
+      state.seeded[e.tag] = now();
+      changed = true;
+      if (forms().some((f) => f.tag === e.tag)) continue; // the school has a form with this tag already
+      const f = {
+        id: randomUUID(), title: e.title, tag: e.tag, code: '', module: e.module, category: e.category, office: e.office,
+        description: e.kind === 'reference' ? 'ATLAS prints this from its records. The copy here is the office\'s reference layout.' : '',
+        audience: audienceOf(e.module, e.audience), public: Boolean(e.public), status: 'awaiting', everPublished: false, versions: [], currentVersion: 0,
+        origin: 'catalog', createdBy: null, createdAt: now(), updatedAt: now(), updatedBy: null,
+      };
+      forms().push(f);
+      made.push(f);
+    }
+    if (!changed) return made;
+    db.save();
+    if (made.length) {
+      const per = FORM_MODULES.map((m) => [moduleName(m.id), made.filter((f) => f.module === m.id).length]).filter(([, n]) => n).map(([n, c]) => `${n} ${c}`).join(', ');
+      log({ user: null, ip: null, agent: '' }, 'Listed the built-in forms catalog', null, `${made.length} form${made.length === 1 ? '' : 's'} awaiting a file (${per}): ${made.map((f) => f.tag).join(', ')}`);
+    }
+    return made;
+  }
+  ensureCatalog();
+
   // ----- Demo forms: small generated PDFs, never real forms (marked demo, removed with the demo) -----
+  // A demo form with a catalog tag fills that catalog form while it still awaits its file (demoFill
+  // keeps what it was, and removing the demo puts it back), so the demo shows both states. A retired
+  // demo form keeps its tag beside the catalog's (a tag names one form that is not retired).
   function addDemo(pdf) {
+    ensureCatalog();
     removeDemo();
     const by = (username) => db.data.users.find((u) => u.username === username) || db.data.users.find((u) => u.role === 'admin');
     const admin = db.data.users.find((u) => u.role === 'admin');
     const day = (n) => new Date(clock().getTime() - n * 86400000).toISOString();
-    const make = ({ title, module, category, code = '', description = '', audience, public: pub = false, status = 'published', versions }) => {
-      const f = { id: randomUUID(), title, code, module, category, description, audience: audienceOf(module, audience), public: pub, status, everPublished: status !== 'draft', versions: [], currentVersion: 0, createdBy: null, createdAt: '', updatedAt: '', updatedBy: null, demo: true };
+    const make = ({ title, module, category, code = '', tag = '', description = '', audience, public: pub = false, status = 'published', versions }) => {
+      const waiting = tag && status !== 'retired' ? forms().find((x) => x.tag === tag && x.status === 'awaiting' && !x.versions.length && !x.demoFill) : null;
+      const keep = waiting ? Object.fromEntries(DEMO_FILLED.map((k) => [k, waiting[k] ?? null])) : null;
+      const clash = tag && status !== 'retired' && !waiting && forms().some((x) => x.tag === tag && x.status !== 'retired');
+      const f = waiting || { id: randomUUID(), demo: true };
+      Object.assign(f, { title, code, tag: clash ? '' : tag, module, category, description, audience: audienceOf(module, audience), public: pub, status, everPublished: status !== 'draft', versions: [], currentVersion: 0, createdBy: null, createdAt: '', updatedAt: '', updatedBy: null });
+      if (waiting) f.demoFill = keep;
       versions.forEach(([username, ago, note, lines], i) => {
         const u = by(username) || admin;
         const buf = pdf(`${title} (demo, version ${i + 1})`, [...lines, 'DEMO FORM: made up for the demo school. Not a real form.']);
         const c = checkFile(buf, `${title}.pdf`, ['pdf']);
         const { blobId, sha256, size } = blobs.put(buf);
-        f.versions.push({ no: i + 1, blobId, sha256, name: c.name, ext: c.ext, family: c.family, mime: c.mime, size, by: u?.id || null, byName: u?.name || '', at: day(ago), note });
+        f.versions.push({ no: i + 1, blobId, sha256, name: c.name, ext: c.ext, family: c.family, mime: c.mime, size, by: u?.id || null, byName: u?.name || '', at: day(ago), note, demo: true });
       });
       f.currentVersion = f.versions.length;
       f.createdBy = f.versions[0].by;
@@ -494,11 +646,11 @@ export function registerForms(route, ctx, { secrets, dir = null, clock = () => n
       f.updatedAt = f.versions.at(-1).at;
       f.updatedBy = f.versions.at(-1).by;
       if (status === 'retired') f.retiredAt = day(5);
-      forms().push(f);
+      if (!waiting) forms().push(f);
     };
     const STAFF = ['admin', 'registrar', 'dean', 'teacher', 'hr', 'payroll', 'staff', 'accountant', 'budget', 'cashier', 'supply', 'approver'];
     make({
-      title: 'Clearance form', module: 'home', category: 'Clearance', code: 'GEN-F-001 Rev. 2', audience: [...STAFF, 'student'],
+      title: 'Clearance form', module: 'home', category: 'Clearance', code: 'GEN-F-001 Rev. 2', tag: 'T-16', audience: [...STAFF, 'student'],
       description: 'For students leaving or graduating and employees leaving or retiring: have each office sign its block, then hand it to the registrar or HR.',
       versions: [
         ['registrar.demo', 120, 'First issue', ['Name, student or employee number, reason for clearance', 'Blocks: Library, Registrar, Accounting, HR, Supply']],
@@ -507,12 +659,12 @@ export function registerForms(route, ctx, { secrets, dir = null, clock = () => n
       ],
     });
     make({
-      title: 'Request for ID replacement', module: 'home', category: 'Requests', code: 'GEN-F-004', audience: [...STAFF, 'student'],
+      title: 'Request for ID replacement', module: 'home', category: 'Requests', code: 'GEN-F-004', tag: 'T-52', audience: [...STAFF, 'student'],
       description: 'For a lost or damaged school ID. Attach an affidavit of loss for a lost ID.',
       versions: [['registrar.demo', 40, 'First issue', ['Name, number, reason (lost or damaged)', 'Signature and date']]],
     });
     make({
-      title: 'Enrollment form', module: 'uis', category: 'Enrollment', code: 'REG-F-001 Rev. 1', audience: ['student', 'registrar', 'admin'], public: true,
+      title: 'Enrollment form', module: 'uis', category: 'Enrollment', code: 'REG-F-001 Rev. 1', tag: 'T-49', audience: ['student', 'registrar', 'admin'], public: true,
       description: 'For new students and transferees: fill it in and bring it to the registrar with your requirements.',
       versions: [
         ['registrar.demo', 90, 'First issue', ['Personal details, program, year level', 'Requirements: Form 138 or transcript, birth certificate, two pictures']],
@@ -520,27 +672,27 @@ export function registerForms(route, ctx, { secrets, dir = null, clock = () => n
       ],
     });
     make({
-      title: 'Request for a document', module: 'uis', category: 'Records', code: 'REG-F-007', audience: ['student', 'registrar', 'admin'],
+      title: 'Request for a document', module: 'uis', category: 'Records', code: 'REG-F-007', tag: 'T-60', audience: ['student', 'registrar', 'admin'],
       description: 'To ask for a transcript, certificate or authenticated copy on paper (or use Document requests in Academic).',
       versions: [['registrar.demo', 30, 'First issue', ['Document asked for, number of copies, purpose', 'Claim stub']]],
     });
     make({
-      title: 'Shifting form', module: 'uis', category: 'Enrollment', code: 'REG-F-010', audience: ['student', 'registrar', 'admin'], status: 'draft',
+      title: 'Shifting form', module: 'uis', category: 'Enrollment', code: 'REG-F-010', tag: 'T-61', audience: ['student', 'registrar', 'admin'], status: 'draft',
       description: 'To move to another program. Not out yet: the registrar is still reviewing it.',
       versions: [['registrar.demo', 2, 'Draft for review', ['Present program, program wanted, reason', 'Approvals: present and new program chairs']]],
     });
     make({
-      title: 'Excuse letter template', module: 'lms', category: 'Attendance', code: 'LRN-F-002', audience: ['student', 'guardian', 'teacher'],
+      title: 'Excuse letter template', module: 'lms', category: 'Attendance', code: 'LRN-F-002', tag: 'T-50', audience: ['student', 'guardian', 'teacher'],
       description: 'For an absence: the parent or guardian fills it in and the student gives it to the adviser.',
       versions: [['registrar.demo', 50, 'First issue', ['Student, section, dates absent, reason', 'Signature of the parent or guardian']]],
     });
     make({
-      title: 'Class observation form', module: 'lms', category: 'Teaching', code: 'LRN-F-011', audience: ['teacher', 'registrar', 'admin'],
+      title: 'Class observation form', module: 'lms', category: 'Teaching', code: 'LRN-F-011', tag: 'T-51', audience: ['teacher', 'registrar', 'admin'],
       description: 'Used by the program chair when observing a class.',
       versions: [['registrar.demo', 45, 'First issue', ['Teacher, subject, section, date', 'Ratings: preparation, delivery, class management']]],
     });
     make({
-      title: 'Leave application form', module: 'hris', category: 'Leave', code: 'HR-F-012 Rev. 3', audience: ['teacher', 'registrar', 'dean', 'hr', 'payroll', 'staff', 'accountant', 'budget', 'cashier', 'supply', 'approver', 'admin'],
+      title: 'Leave application form', module: 'hris', category: 'Leave', code: 'HR-F-012 Rev. 3', tag: 'T-10', audience: ['teacher', 'registrar', 'dean', 'hr', 'payroll', 'staff', 'accountant', 'budget', 'cashier', 'supply', 'approver', 'admin'],
       description: 'The paper form, for a leave filed on paper. You can also file leave in People → Leave & requests.',
       versions: [
         ['hr.demo', 200, 'First issue', ['Name, office, position, kind of leave, dates', 'Certification of leave credits by HR']],
@@ -549,17 +701,17 @@ export function registerForms(route, ctx, { secrets, dir = null, clock = () => n
       ],
     });
     make({
-      title: 'Job application form', module: 'hris', category: 'Recruitment', code: 'HR-F-020', audience: ['hr', 'admin'], public: true,
-      description: 'For people applying to the school: fill it in and upload it with your application.',
+      title: 'Job application form', module: 'hris', category: 'Recruitment', code: 'HR-F-020', tag: 'T-17', audience: ['hr', 'admin'], public: true,
+      description: 'For people applying to the school: fill it in and hand it to the HR office, or upload it under the opening\'s documents when its checklist asks for it.',
       versions: [['hr.demo', 25, 'First issue', ['Name, contact details, position applied for', 'Education, eligibility, experience']]],
     });
     make({
-      title: 'Travel order request (old form)', module: 'hris', category: 'Travel', code: 'HR-F-031', audience: ['teacher', 'staff', 'hr', 'admin'], status: 'retired',
-      description: 'Replaced by the travel request in Finance.',
+      title: 'Travel order request (old form)', module: 'hris', category: 'Travel', code: 'HR-F-031', tag: 'T-53', audience: ['teacher', 'staff', 'hr', 'admin'], status: 'retired',
+      description: 'The old travel order request, retired: the HR office is publishing its current travel order form.',
       versions: [['hr.demo', 300, 'First issue', ['Name, destination, dates, purpose']]],
     });
     make({
-      title: 'Request for quotation', module: 'fmis', category: 'Procurement', code: 'FIN-F-005 Rev. 1', audience: ['supply', 'approver', 'accountant', 'budget', 'cashier', 'admin'],
+      title: 'Request for quotation', module: 'fmis', category: 'Procurement', code: 'FIN-F-005 Rev. 1', tag: 'T-32', audience: ['supply', 'approver', 'accountant', 'budget', 'cashier', 'admin'],
       description: 'Sent to suppliers for small value procurement: items, quantities and the deadline for quotations.',
       versions: [
         ['accountant.demo', 80, 'First issue', ['Items, quantity, unit, description', 'Supplier name, price, delivery period']],
@@ -567,7 +719,7 @@ export function registerForms(route, ctx, { secrets, dir = null, clock = () => n
       ],
     });
     make({
-      title: 'Cash advance request', module: 'fmis', category: 'Disbursement', code: 'FIN-F-009', audience: ['teacher', 'staff', 'registrar', 'dean', 'hr', 'payroll', 'accountant', 'budget', 'cashier', 'supply', 'approver', 'admin'],
+      title: 'Cash advance request', module: 'fmis', category: 'Disbursement', code: 'FIN-F-009', tag: 'T-34', audience: ['teacher', 'staff', 'registrar', 'dean', 'hr', 'payroll', 'accountant', 'budget', 'cashier', 'supply', 'approver', 'admin'],
       description: 'For travel or a special purpose. Liquidate within the days the rules allow.',
       versions: [['accountant.demo', 35, 'First issue', ['Name, purpose, amount, date needed', 'Certified by the accountant, approved by the head']]],
     });
@@ -578,13 +730,22 @@ export function registerForms(route, ctx, { secrets, dir = null, clock = () => n
     });
     db.save();
   }
+  // The demo's forms go, and the catalog forms the demo filled are put back as they were (with any
+  // version a manager uploaded since kept). The catalog's own records are never removed.
   function removeDemo() {
     for (const f of forms().filter((x) => x.demo)) for (const v of f.versions) blobs.remove(v.blobId);
     db.data.forms = forms().filter((x) => !x.demo);
+    for (const f of forms().filter((x) => x.demoFill)) {
+      for (const v of f.versions.filter((x) => x.demo)) blobs.remove(v.blobId);
+      f.versions = f.versions.filter((x) => !x.demo);
+      if (f.versions.length) f.currentVersion = f.versions.at(-1).no;
+      else Object.assign(f, f.demoFill, { versions: [], currentVersion: 0, everPublished: false, retiredAt: null });
+      delete f.demoFill;
+    }
   }
 
   return {
-    blobs, dir: formsDir, settings, managed, addDemo, removeDemo, flushPublicDownloads,
+    blobs, dir: formsDir, settings, managed, addDemo, removeDemo, flushPublicDownloads, ensureCatalog,
     publicCount: () => publicForms().length,
   };
 }

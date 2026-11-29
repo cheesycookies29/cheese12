@@ -7,6 +7,7 @@ import {
   initials, fmtSize, readFile, dueText, today, downloadFile, toCsv, nowLocal,
 } from '../../ui.js';
 import { pageHead, ctx } from '../../shell.js';
+import { formLink } from '../../forms.js';
 import { icon, CATEGORY_ICON } from '../../icons.js';
 import { has, isTeacher, classLabel, gradeText } from '../common.js';
 import { classTiles, activityHref } from './home.js';
@@ -317,7 +318,8 @@ async function attendance(el, c, state = {}) {
       ${mine.days.length ? html`<div class="card scroll-x"><table class="table"><thead><tr><th>Date</th><th>Status</th></tr></thead>
         <tbody>${mine.days.map((d) => html`<tr><td>${fmtDate(d.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</td><td>${dot(d.status)} ${STATUSES.find((x) => x[0] === d.status)[2]}</td></tr>`)}</tbody></table></div>`
         : empty('No attendance yet')}
-      <p class="hint">Late counts as attended; excused days are left out of the rate.</p>`);
+      <p class="hint">Late counts as attended; excused days are left out of the rate. For an absence, your parent or guardian fills in the excuse letter and you give it to your adviser.</p>
+      ${formLink('T-50', { lead: 'Excuse letter:', block: true })}`);
     return;
   }
   const month = state.month || today().slice(0, 7);
@@ -342,7 +344,8 @@ async function attendance(el, c, state = {}) {
           <td><div class="seg">${STATUSES.map(([k, , label]) => html`<label class="${k}"><input type="radio" name="${s.id}" value="${k}" ${dayRec[s.id] === k ? 'checked' : ''} />${label}</label>`)}</div></td>
           <td>${s.summary.rate != null ? `${s.summary.rate}%` : '—'}<small>${s.summary.absent} absent · ${s.summary.late} late</small></td></tr>`)}</tbody>
       </table></div>
-      <div class="actions end" style="margin-top:12px"><span class="hint">${days.includes(date) ? `Saved for ${fmtDate(date)}. Saving again replaces it.` : `Not taken yet for ${fmtDate(date)}.`}</span><button class="btn primary" type="submit">Save attendance</button></div></form>`
+      <div class="actions end" style="margin-top:12px"><span class="hint">${days.includes(date) ? `Saved for ${fmtDate(date)}. Saving again replaces it.` : `Not taken yet for ${fmtDate(date)}.`}</span><button class="btn primary" type="submit">Save attendance</button></div></form>
+      ${formLink('T-50', { lead: 'Excused: the excuse letter a parent or guardian fills in.', block: true })}`
         : html`<p class="muted">No students yet.</p>`}
     </section>
     <section class="card">

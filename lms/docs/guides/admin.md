@@ -565,7 +565,7 @@ To keep a document or folder from being deleted (for an audit or a case), open i
 
 ### Keep the school's forms: Document circulation
 
-**Document circulation** is one place to upload and keep every form and file the systems give their people to download: a leave application, a clearance, an enrollment form, a request for quotation. It covers the ATLAS home (school-wide forms), Learn, Academic, People, Finance and Tools. ATLAS Documents is not in it: Documents keeps its own files. The printouts ATLAS makes itself (payslips, the PSIPOP, a transcript) are not forms here either.
+**Document circulation** is one place to upload and keep every form and file the systems give their people to download: a leave application, a clearance, an enrollment form, a request for quotation. It covers the ATLAS home (school-wide forms), Learn, Academic, People, Finance and Tools. ATLAS Documents is not in it: Documents keeps its own files. ATLAS builds no form templates: each office's own copy is uploaded here. The documents ATLAS prints from its records (payslips, the PSIPOP, a transcript) keep printing from ATLAS; here you keep your office's layout of them, as a reference.
 
 Open it from either place:
 
@@ -576,16 +576,47 @@ Open it from either place:
 
 ![Tools on the ATLAS home page: Document circulation beside PDF Studio, for the people who keep forms](home-tools-circulation.jpg)
 
-The boxes at the top count each module's forms (published, draft, retired); choose one to show only that module. The table lists every form with its **form code**, module, category, who it is for, status, the **current version** (who uploaded it and when, and the change note), its size, and **Versions**: every earlier version. Search, or pick a module, category, status or account type, to narrow it.
+The boxes at the top count each module's forms (published, draft, awaiting file, not used, retired); choose one to show only that module. The table lists every form with its **tag** and **form code**, module, category, who it is for, status, the **current version** (who uploaded it and when, and the change note), its size, and **Versions**: every earlier version. Search (by tag too), or pick a module, category, status or account type, to narrow it.
 
-What users see: on each system's **Forms & downloads** page, the current version of the **Published** forms for their account type, by category. They never see earlier versions. **Public** forms are also on **Forms** at the top of the sign-in page, for people without an account. The **Forms** link shows only when there are public forms.
+What users see: on each system's **Forms & downloads** page, the current version of the **Published** forms for their account type, by category. They never see earlier versions. **Public** forms are also on **Forms** at the top of the sign-in page, for people without an account. The **Forms** link shows only when there are public forms. The screens that ask for a form (a leave request, an applicant's Personal Data Sheet, a request for a document) show **Get the form** beside it: see [Forms awaiting a file](#forms-awaiting-a-file-the-built-in-catalog).
+
+### Forms awaiting a file: the built-in catalog
+
+ATLAS comes with a list of the forms its screens ask for or print: 59 of them, from the Personal Data Sheet (**T-01**) and the leave application (**T-10**) to the disbursement voucher (**T-21**), the enrollment form (**T-49**) and the request for a document (**T-60**). Each is already in Document circulation under its **tag**, with the status **Awaiting file**, its module, category, office and who it is for: until your office uploads its copy, people see *Form not uploaded yet (ask the HR office)* where the screen asks for it. Users never see a form awaiting a file in **Forms & downloads** or on the sign-in page.
+
+![Document circulation: the forms awaiting a file, by module, with Upload the file on each](admin-document-circulation-awaiting.jpg)
+
+The card at the top, *N forms are awaiting a file*, counts them by module; choose **Show them** (or a module) to list them, or pick **Awaiting file** under the status. Each manager sees only their modules' forms. Two kinds are listed (shown under the title):
+
+| Kind | What it is | Who it is for at first |
+|---|---|---|
+| Form to fill | A blank form people fill and hand in, such as the leave application or the clearance | The account types that hand it in; **Public** for the Personal Data Sheet, the job application, the enrollment form and the request for a document |
+| Reference layout | A document ATLAS prints from its records, such as the payslip or the transcript; your copy shows the office's layout | The module's offices only |
+
+ATLAS lists each catalog form once. A form you delete or mark **Not used here** is never listed again on its own; the decision is kept, with who made it and when.
+
+### Upload the file of a form awaiting it
+
+1. In **Document circulation**, choose **Show them** on the *awaiting a file* card (or pick **Awaiting file** under the status).
+2. On the form's row, choose **Upload the file** (the arrow button).
+3. Choose your office's file and, if you like, type a **Change note**.
+4. Choose **Upload and publish**.
+
+The form is published at once, with its tag: its users find it under **Forms & downloads**, and every screen that asks for it shows **Get the form**. Later changes are new versions, as for any form. To change its title, category, office or who it is for first, choose **More → Edit details**.
+
+### Mark a form Not used here
+
+1. On the form's row, choose **More → Not used here**.
+2. Choose **Not used here** to confirm.
+
+The form is hidden and skipped: it no longer counts as awaiting a file, and people are told it is not uploaded. To undo it, choose **Used here again** on its row: it is awaiting its file again. **More → Delete** removes a form awaiting its file for good. Both are in the audit log.
 
 ### Upload a form
 
 1. Open **Document circulation** and choose **Upload a form**.
 2. Choose the **File**: PDF, Word, Excel, PowerPoint, OpenDocument, a picture or a ZIP, up to 20 MB.
 3. Type the **Title**, pick the **Module** and type a **Category** (for example *Leave*, *Enrollment* or *Procurement*; the ones in use are offered).
-4. Type the **Form code / revision** if your school numbers its forms, for example `HR-F-012 Rev. 3`.
+4. Type the **Form code / revision** if your school numbers its forms, for example `HR-F-012 Rev. 3`. A **Tag** (optional) is a short code such as `T-01` that the screens use to link to the form; one form per tag, kept across versions. The **Office** (optional) is who people are told to ask while the form has no file.
 5. Under **Who may see and download it**, tick the account types. Tick **Public** for a form people need before they have an account, such as a blank application form.
 6. Choose **Keep as a draft** (only the people who keep forms see it) or **Publish now**, then choose **Upload**.
 
@@ -625,7 +656,7 @@ Administrators keep every module's forms. By default the **Registrar** keeps Aca
 2. Tick **Document circulation: the forms of ATLAS People** (or another module) for an account type, or **Document circulation: upload and keep the forms of every module, and its settings** for all of them.
 3. Choose **Save**.
 
-To give it to one person only, use **System → Users & Access → Access** on their account. Everything done in Document circulation is in the **Audit log** (system *Document circulation*): uploads, new versions, restores, changes of details, publishing, retiring, deletes, downloads of versions and refused files.
+To give it to one person only, use **System → Users & Access → Access** on their account. Everything done in Document circulation is in the **Audit log** (system *Document circulation*): uploads, new versions, restores, changes of details and of tags, publishing, retiring, **Not used here** and **Used here again**, deletes, downloads of versions, refused files, and the forms the catalog listed (one entry).
 
 ### Set the largest form file and the file types
 
@@ -702,7 +733,7 @@ Everyone now sees your school's version, marked *Edited by the school*. It is ke
 | System | Sign-in and passwords | Password rules, lock-out, idle sign-out and rate limits, for every system |
 | System | Single sign-on | Signing in with the school's Keycloak account |
 | System | Cloudflare | Putting ATLAS behind Cloudflare at a name on the school's own domain; only accepting visitors through Cloudflare; switching it off |
-| System | Document circulation | Every downloadable form of every system but Documents: upload, new versions with who and when, **Versions** to pick an earlier one and **Download** it, restore, publish, retire; also on the ATLAS home under **Tools** |
+| System | Document circulation | Every downloadable form of every system but Documents, with its tag: the forms awaiting a file (**Upload the file**, **Not used here**), upload, new versions with who and when, **Versions** to pick an earlier one and **Download** it, restore, publish, retire; also on the ATLAS home under **Tools** |
 | System | Audit log | Sign-ins, failed sign-ins, every change (field by field) and refused requests, with a check that the log is intact; export |
 | System | Security monitor | The server's checks, refused requests and addresses to watch, the controls in force, traffic and response times, and who is signed in; the metrics token |
 | Elsewhere | ATLAS home | The ATLAS home page, in a new tab |
@@ -729,6 +760,12 @@ Everyone now sees your school's version, marked *Edited by the school*. It is ke
 **Can the sign-in pages and the systems show our school instead of ATLAS?** Yes: under **Settings & branding → Branding**, choose **Our school, powered by ATLAS**, type the school's short name and upload its seal. See [Lead with your school's name and seal](#lead-with-your-school-s-name-and-seal).
 
 **Who changed this setting?** Open **Settings center**, find the setting and choose the clock button beside it: its history lists each change with who made it, when, and the value before and after.
+
+**Why are there forms "Awaiting file" I never added?** They are the forms the screens ask for, listed from ATLAS's built-in catalog so nothing is forgotten. Upload your office's copy of each with **Upload the file**, or mark the ones your school does not use **Not used here**. See [Forms awaiting a file](#forms-awaiting-a-file-the-built-in-catalog).
+
+**I deleted a form awaiting its file. Will it come back?** No: ATLAS lists each catalog form once, and keeps your decision. To have it again, upload it as a new form with its tag (for example `T-11`).
+
+**ATLAS says "The tag T-10 is on … already".** A tag names one form. Use **Upload the file** on the form that has it, give your form another tag, or retire the other form first (a retired form keeps its tag beside a new one).
 
 **Why is ATLAS Documents not in Document circulation?** Documents is the document management system itself: its files, folders and versions are kept in Documents. Document circulation is for the forms the other systems hand out.
 

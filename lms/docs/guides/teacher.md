@@ -132,7 +132,7 @@ Everything but essays is scored automatically. On the quiz's page, **Edit** chan
 3. Choose **Mark everyone present**, then change the students who were **Late**, **Absent** or **Excused**.
 4. Choose **Save attendance**.
 
-Saving again for the same day replaces it. Below, the month's grid shows every day taken; use **Previous** and **Next** to change month and **Export CSV** to download it.
+For an **Excused** day, **Get the form** under the list downloads the excuse letter a parent or guardian fills in. Saving again for the same day replaces it. Below, the month's grid shows every day taken; use **Previous** and **Next** to change month and **Export CSV** to download it.
 
 ### Give final grades
 
@@ -152,7 +152,7 @@ A final grade at or above the passing grade (75 by default) completes the class 
 
 The sheet then shows *Waiting for approval*. The dean approves it (*Approved, waiting to be posted*) and the registrar posts it to the students' permanent records (*Posted*). If the dean or registrar returns it, it shows *Returned to the teacher* with the reason: fix the grades in Learn and submit again. **Print** prints the sheet with its signature lines.
 
-> **Important:** Once submitted, the grades in the sheet cannot be changed unless it is returned. After posting, a correction is a grade change on the student's record, made by the registrar's office.
+> **Important:** Once submitted, the grades in the sheet cannot be changed unless it is returned. After posting, a correction is a grade change on the student's record, made by the registrar's office. For it you fill in the change of grade / INC form: **Get the form** on **Academic → Grade changes**.
 
 ### Use the calendar
 
