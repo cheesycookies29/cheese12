@@ -193,7 +193,12 @@ test('fee schedules: the registrar prepares and submits, the accountant approves
   // The person who submitted it never approves it.
   const own = await acct.post('/api/fees/schedules', { termId: term.id, programId: s.bscs.id, lines: s.lines() });
   await acct.post(`/api/fees/schedules/${own.id}/submit`);
-  await assert.rejects(acct.post(`/api/fees/schedules/${own.id}/approve`), /other than the person who submitted/);
+  await assert.rejects(acct.post(`/api/fees/schedules/${own.id}/approve`), (e) => e.status === 403 && /You submitted this schedule, so someone else approves it/.test(e.message));
+  // Administrators too: an administrator who submits a schedule does not approve it either.
+  const mine = await s.admin.post('/api/fees/schedules', { termId: term.id, programId: s.bscs.id, yearLevel: '2', lines: s.lines() });
+  await s.admin.post(`/api/fees/schedules/${mine.id}/submit`);
+  await assert.rejects(s.admin.post(`/api/fees/schedules/${mine.id}/approve`), (e) => e.status === 403 && /another accountant or an administrator/.test(e.message));
+  assert.equal((await acct.post(`/api/fees/schedules/${mine.id}/approve`)).status, 'approved', 'another person approves it');
   // A second approved schedule for the same scope is refused: a change is a new version.
   const dup = await reg.post('/api/fees/schedules', { termId: term.id, lines: s.lines() });
   await reg.post(`/api/fees/schedules/${dup.id}/submit`);
@@ -587,7 +592,8 @@ test('demo: added, refreshed and removed with everything else, nothing left poin
     const terms = new Set(d().terms.map((t) => t.id));
     const receipts = new Set(d().finReceipts.map((r) => r.id));
     const items = new Set(d().finSettings.revenueItems.map((r) => r.id));
-    for (const k of ['registrations', 'assessments', 'grants', 'ordersOfPayment']) for (const x of d()[k]) assert.ok(users.has(x.studentId) && terms.has(x.termId), `${k} points at nothing`);
+    for (const k of ['registrations', 'assessments', 'grants', 'ordersOfPayment']) for (const x of d()[k]) assert.ok(users.has(x.studentId) && (terms.has(x.termId) || (x.kind === 'document' && d().documentRequests.some((r) => r.id === x.requestId))), `${k} points at nothing`);
+    for (const h of d().studentHolds) assert.ok(users.has(h.studentId), 'a hold points at nothing');
     for (const o of d().ordersOfPayment) for (const p of o.payments) assert.ok(receipts.has(p.receiptId), 'a payment\'s receipt is gone');
     for (const s of d().feeSchedules) assert.ok(terms.has(s.termId));
     for (const s of d().feeSchedules.filter((x) => x.demo && x.status !== 'approved')) for (const l of s.lines) assert.ok(items.has(l.itemId));
@@ -598,8 +604,18 @@ test('demo: added, refreshed and removed with everything else, nothing left poin
   assert.deepEqual(d().feeSchedules.map((s) => s.status), ['approved', 'approved', 'submitted']);
   assert.ok(first[2] > 50, 'the enlisted students are assessed');
   const by = (u) => d().users.find((x) => x.username === u);
-  const ops = d().ordersOfPayment;
+  const ops = d().ordersOfPayment.filter((o) => o.kind === 'assessment');
   assert.equal(ops.length, 2);
+  // Document requests: an order of payment each; those past "requested" paid at the cashier (E4).
+  const docOps = d().ordersOfPayment.filter((o) => o.kind === 'document');
+  assert.equal(docOps.length, d().documentRequests.filter((r) => r.fee > 0 && r.status !== 'cancelled').length);
+  const paidReq = d().documentRequests.find((r) => r.status === 'processing');
+  assert.equal(paidReq.paidVia, 'cashier');
+  assert.ok(d().finReceipts.some((r) => r.no === paidReq.orNo && r.orderOfPaymentId === paidReq.orderId));
+  // One hold, and last term's officially enrolled: some of the waiting sheet's class are not (E3, E5).
+  assert.deepEqual(d().studentHolds.map((h) => [h.office, h.studentId]), [['Library', by('paolo.demo').id]]);
+  const past = d().terms.find((t) => t.demo && t.name === 'Demo: Previous Term');
+  assert.ok(d().registrations.filter((r) => r.termId === past.id && r.status === 'enrolled').length > 20);
   const rafael = ops.find((o) => o.studentId === by('rafael.demo').id);
   assert.equal(rafael.payments.length, 1, 'paid with a demo official receipt');
   assert.ok(d().finReceipts.find((r) => r.id === rafael.payments[0].receiptId).demo);
@@ -616,7 +632,7 @@ test('demo: added, refreshed and removed with everything else, nothing left poin
     await c.post('/api/hub/login', { username, password: 'demo1234' });
     return c;
   };
-  assert.equal((await (await client('cashier.demo')).get('/api/finance/orders-of-payment')).rows.length, 1);
+  assert.deepEqual((await (await client('cashier.demo')).get('/api/finance/orders-of-payment')).rows.map((o) => o.kind).sort(), ['assessment', ...Array(d().documentRequests.filter((r) => r.status === 'requested').length).fill('document')].sort());
   assert.equal((await (await client('accountant.demo')).get('/api/fees/schedules?status=submitted')).length, 1);
   const demoTerm = d().terms.find((t) => t.demo && t.name === 'Demo: Current Term');
   assert.ok((await (await client('student.demo')).get(`/api/academic/my/assessment?termId=${demoTerm.id}`)).assessment);

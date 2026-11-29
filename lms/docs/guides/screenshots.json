@@ -32,6 +32,14 @@
    "fill:[name=lastName]|Santiago",
    "fill:[name=email]|ana.santiago@example.com",
    "fill:[name=mobile]|0917 555 0123",
+   "select:[name=programId]|BSIT · BS Information Technology",
+   "select:[name=studentType]|new",
+   "select:[name=sex]|Female",
+   "fill:[name=birthDate]|2008-02-14",
+   "select:[name=citizenship]|Filipino",
+   "fill:[name=lrn]|136512090017",
+   "fill:[name=address]|Zone 3, San Jose, Pili, Camarines Sur",
+   "[name=firstDegree][value=yes]",
    "fill:[name=password]|Register-2026",
    "fill:[name=confirmPassword]|Register-2026",
    "[data-eye] >> nth=0"
@@ -51,6 +59,14 @@
    "fill:[name=lastName]|Santiago",
    "fill:[name=email]|ana.santiago@example.com",
    "fill:[name=mobile]|0917 555 0123",
+   "select:[name=programId]|BSIT · BS Information Technology",
+   "select:[name=studentType]|new",
+   "select:[name=sex]|Female",
+   "fill:[name=birthDate]|2008-02-14",
+   "select:[name=citizenship]|Filipino",
+   "fill:[name=lrn]|136512090017",
+   "fill:[name=address]|Zone 3, San Jose, Pili, Camarines Sur",
+   "[name=firstDegree][value=yes]",
    "fill:[name=password]|Register-2026",
    "fill:[name=confirmPassword]|Register-2026",
    "button[type=submit]"
@@ -63,6 +79,12 @@
   "user": "admin",
   "url": "/admin#/settings?section=registration",
   "wait": 1200
+ },
+ {
+  "file": "admin-registration-fields.jpg",
+  "user": "admin",
+  "url": "/admin#/settings?section=registration",
+  "scroll": ".reg-fields"
  },
  {
   "file": "getting-started-home.jpg",
@@ -466,6 +488,15 @@
   "wait": 1000
  },
  {
+  "file": "teacher-class-list.jpg",
+  "user": "teacher.demo",
+  "url": "/lms/#/classes",
+  "click": [
+   "text=IT201 A",
+   ".tabs >> text=Class list"
+  ]
+ },
+ {
   "file": "teacher-calendar.jpg",
   "user": "teacher.demo",
   "url": "/lms/#/calendar?v=week",
@@ -526,10 +557,27 @@
   "wait": 1200
  },
  {
+  "file": "registrar-post-grades.jpg",
+  "user": "registrar.demo",
+  "url": "/academic/#/grade-sheets?status=approved",
+  "click": [
+   "tr[data-href] >> text=ED101",
+   "#post"
+  ]
+ },
+ {
   "file": "registrar-document-requests.jpg",
   "user": "registrar.demo",
   "url": "/academic/#/requests",
   "wait": 1200
+ },
+ {
+  "file": "registrar-holds.jpg",
+  "user": "registrar.demo",
+  "url": "/academic/#/students?q=Paolo",
+  "click": [
+   "tr[data-href] >> text=Paolo Garcia"
+  ]
  },
  {
   "file": "dean-dashboard.jpg",
@@ -1730,9 +1778,19 @@
   "wait": 1200
  },
  {
+  "file": "accountant-holds.jpg",
+  "user": "accountant.demo",
+  "url": "/finance/#/holds"
+ },
+ {
   "file": "student-my-assessment.jpg",
   "user": "student.demo",
   "url": "/academic/#/me/assessment",
   "wait": 1200
+ },
+ {
+  "file": "student-hold.jpg",
+  "user": "paolo.demo",
+  "url": "/academic/#/me/requests"
  }
 ]

@@ -23,16 +23,18 @@ async function school({ open = true } = {}) {
   const north = await admin.post('/api/admin/campuses', { name: 'North Campus', code: 'NOR' });
   if (open) await admin.put('/api/admin/settings', { registration: { open: true } });
   const main = env.db.data.campuses.find((c) => c.name === 'Main Campus');
+  const bsit = await admin.post('/api/admin/programs', { code: 'BSIT', name: 'BS Information Technology' }); // offered at every campus
   const form = (extra = {}) => ({
     campusId: main.id, title: 'Mr.', firstName: 'Juan', middleName: 'Santos', lastName: 'Dela Cruz',
-    email: 'juan.delacruz@mail.test', mobile: '0917 123 4567', password: 'Secret-2026', confirmPassword: 'Secret-2026', ...extra,
+    email: 'juan.delacruz@mail.test', mobile: '0917 123 4567', password: 'Secret-2026', confirmPassword: 'Secret-2026',
+    programId: bsit.id, studentType: 'new', sex: 'Male', birthDate: '2008-03-15', citizenship: 'Filipino', ...extra,
   });
   const user = (pred) => env.db.data.users.find(pred);
   const code = (secret) => {
     time.now += 30 * 1000;
     return codeAt(secret, stepAt(time.now));
   };
-  return { env, admin, north, main, form, user, code, time };
+  return { env, admin, north, main, bsit, form, user, code, time };
 }
 
 test('the shared rules: titles, mobile numbers, the display name, usernames from an email', () => {
@@ -110,7 +112,7 @@ test('registration: every field is checked, in the order of the form', async () 
 });
 
 test('registration: a pending student account with the name parts, title, mobile and a username from the email', async () => {
-  const { env, admin, form, main, user } = await school();
+  const { env, admin, form, main, user, bsit } = await school();
   const visitor = env.client();
   await visitor.post('/api/auth/register', form({ firstName: '  Juan ', lastName: 'Dela   Cruz' }));
   const u = user((x) => x.email === 'juan.delacruz@mail.test');
@@ -123,7 +125,7 @@ test('registration: a pending student account with the name parts, title, mobile
   assert.equal(u.username, 'juan.delacruz');
   assert.deepEqual(u.campusIds, [main.id]);
   assert.equal(u.studentNo, '');
-  assert.equal(u.programId, null);
+  assert.equal(u.programId, bsit.id, 'the program applied for (the registrar confirms it on Admit)');
   assert.ok(u.passwordHash && !String(u.passwordHash).includes('Secret-2026'));
   assert.equal(u.appliedAt, new Date(START).toISOString());
   // Academic's student record has the name parts and the mobile number (TORs and certificates read them).
@@ -187,7 +189,7 @@ test('admission: the registrar admits a registered student, who then signs in wi
   }
   // A wrong password says nothing about the account.
   await assert.rejects(env.client().post('/api/hub/login', { username: 'juan.delacruz@mail.test', password: 'wrong-one-1' }), status(401, /^Incorrect username or password\.$/));
-  const program = await admin.post('/api/admin/programs', { code: 'BSIT', name: 'BS Information Technology' });
+  const program = await admin.post('/api/admin/programs', { code: 'BSCS', name: 'BS Computer Science' }); // admitted to another program than the one applied for
   const admitted = await admin.post(`/api/admin/users/${u.id}/approve`, { programId: program.id });
   assert.equal(admitted.status, 'active');
   assert.match(admitted.studentNo, /^\d{4}-\d{4}$/);
@@ -304,4 +306,58 @@ test('registration: a student registered before the honorific had its own field 
     { id: 'u3', role: 'student', name: 'Rex', title: 'Class president', registeredVia: 'self', campusIds: [] },
   ] }).data;
   assert.deepEqual(d.users.map((u) => [u.title, u.nameTitle]), [[undefined, 'Ms.'], ['Ms.', undefined], ['Class president', undefined]]);
+});
+
+test('E1: the school\'s registration fields: Hidden, Optional or Required; the privacy notice lists them; Admit carries them to the profile', async () => {
+  const { env, admin, form, main, north, bsit, user } = await school();
+  const visitor = env.client();
+  // The defaults: program, student type, sex, birth date and citizenship Required; LRN, address and the first-degree question Optional.
+  let f = await visitor.get('/api/auth/register');
+  assert.deepEqual(f.fields.map((x) => [x.id, x.required]), [['program', true], ['studentType', true], ['sex', true], ['birthDate', true], ['citizenship', true], ['lrn', false], ['address', false], ['firstDegree', false]]);
+  assert.deepEqual(f.programs.map((p) => p.code), ['BSIT']);
+  assert.equal(f.privacy.text, defaultPrivacyText('Lancaster Academy', env.db.data.settings.registration.fields));
+  for (const what of ['the program you apply for', 'student type and year level', 'sex', 'birth date', 'citizenship', 'learner reference number', 'home address', 'first undergraduate degree']) assert.match(f.privacy.text, new RegExp(what), what);
+  // Each required field is asked for, and checked.
+  let n = 0;
+  const refused = async (extra, re) => assert.rejects(env.client({ ip: `198.51.100.${++n}` }).post('/api/auth/register', form(extra)), status(400, re), JSON.stringify(extra));
+  await refused({ programId: '' }, /Choose the program you apply for/);
+  await refused({ programId: 'nope' }, /program is not on the list/);
+  await refused({ studentType: '' }, /what kind of student you are/);
+  await refused({ studentType: 'old' }, /student type from the list/);
+  await refused({ studentType: 'transferee', yearLevel: '9' }, /year level you enter/);
+  await refused({ sex: 'X' }, /Male or Female/);
+  await refused({ birthDate: '' }, /Type your birth date/);
+  await refused({ birthDate: '2026-02-30' }, /real date/);
+  await refused({ birthDate: '2030-01-01' }, /in the past/);
+  await refused({ citizenship: 'Martian' }, /citizenship from the list/);
+  await refused({ lrn: '1234' }, /12 digits/);
+  await refused({ firstDegree: 'idk' }, /yes or no/);
+  // A program offered only at another campus is not offered here.
+  await admin.put(`/api/admin/programs/${bsit.id}`, { code: 'BSIT', name: 'BS Information Technology', campusIds: [north.id] });
+  await refused({}, /BS Information Technology is not offered at Main Campus/);
+  await admin.put(`/api/admin/programs/${bsit.id}`, { code: 'BSIT', name: 'BS Information Technology', campusIds: [] });
+  // Registered: the program and year level on the account, the rest waiting for Admit.
+  await visitor.post('/api/auth/register', form({ studentType: 'transferee', yearLevel: '2', lrn: '1234 5678 9012', address: '12 Rizal St., Pili, Camarines Sur', firstDegree: 'yes' }));
+  const u = user((x) => x.email === 'juan.delacruz@mail.test');
+  assert.deepEqual([u.programId, u.yearLevel], [bsit.id, 2]);
+  assert.deepEqual(u.registrationDetails, { studentType: 'transferee', sex: 'Male', birthDate: '2008-03-15', citizenship: 'Filipino', lrn: '123456789012', address: '12 Rizal St., Pili, Camarines Sur', firstDegree: 'yes' });
+  const [applicant] = await admin.get('/api/admin/users?role=student&status=pending');
+  assert.equal(applicant.registrationDetails.citizenship, 'Filipino', 'the Admit dialog shows them');
+  await admin.post(`/api/admin/users/${u.id}/approve`, {});
+  const p = env.db.data.studentProfiles.find((x) => x.studentId === u.id);
+  assert.deepEqual([p.studentType, p.sex, p.birthDate, p.citizenship, p.lrn, p.address, p.firstDegree], ['transferee', 'Male', '2008-03-15', 'Filipino', '123456789012', '12 Rizal St., Pili, Camarines Sur', 'yes']);
+  assert.equal(user((x) => x.id === u.id).programId, bsit.id, 'admitted to the program applied for');
+  // Hidden fields are not asked, not kept, and not in the privacy notice.
+  const hidden = Object.fromEntries(['program', 'studentType', 'sex', 'birthDate', 'citizenship', 'lrn', 'address', 'firstDegree'].map((k) => [k, 'hidden']));
+  await admin.put('/api/admin/settings', { registration: { fields: { ...hidden, citizenship: 'required' } } });
+  f = await visitor.get('/api/auth/register');
+  assert.deepEqual(f.fields.map((x) => x.id), ['citizenship']);
+  assert.doesNotMatch(f.privacy.text, /birth date|program you apply/);
+  assert.match(f.privacy.text, /citizenship/);
+  await env.client({ ip: '198.51.100.200' }).post('/api/auth/register', form({ email: 'maria@mail.test', mobile: '09181231234', campusId: main.id }));
+  const m = user((x) => x.email === 'maria@mail.test');
+  assert.deepEqual([m.programId, m.registrationDetails], [null, { citizenship: 'Filipino' }], 'what was hidden is not kept, even when sent');
+  // Only the three values; only fields of the form.
+  await assert.rejects(admin.put('/api/admin/settings', { registration: { fields: { sex: 'always' } } }), status(400, /Hidden, Optional or Required/));
+  await assert.rejects(admin.put('/api/admin/settings', { registration: { fields: { religion: 'required' } } }), status(400, /not a field of the form/));
 });

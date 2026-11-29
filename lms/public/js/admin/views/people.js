@@ -7,7 +7,7 @@ import { lookups, filterRows, sectionTitle } from '../common.js';
 import { enrollmentActions, wireEnrollmentActions, showHistory, addEnrollmentDialog } from './enrollment.js';
 import { studentGuardiansCard } from './guardians.js';
 import { brandHome } from '../../brand.js';
-import { formatMobile } from '/shared/registration.js';
+import { formatMobile, ENTRY_TYPES } from '/shared/registration.js';
 
 const KINDS = {
   student: { title: 'Students', role: 'student', url: '/api/admin/users?role=student', manage: 'students.manage', get sub() { return `Student accounts sign in on the ${brandHome()} page.`; } },
@@ -84,7 +84,15 @@ function applicantDetails(u) {
   return html`<dl class="info-grid" style="margin-bottom:14px">
     ${row('Title', u.nameTitle)}${row('Last name', u.lastName)}${row('First name', u.firstName)}${row('Middle name', u.lastName ? u.middleName || '—' : '')}
     ${u.lastName ? '' : row('Name', u.name)}${row('Email', u.email)}${row('Mobile number', u.mobile && formatMobile(u.mobile))}${row('Campus', (u.campusNames || []).join(', '))}
+    ${detailRows(u.registrationDetails, row)}
   </dl>`;
+}
+// What the student answered to the school's registration fields (shared/registration.js).
+function detailRows(d, row) {
+  if (!d) return '';
+  const type = ENTRY_TYPES.find(([k]) => k === d.studentType)?.[1];
+  return html`${row('Student type', type)}${row('Sex', d.sex)}${row('Birth date', d.birthDate && fmtDate(d.birthDate))}${row('Citizenship', d.citizenship)}
+    ${row('LRN', d.lrn)}${row('Home address', d.address)}${row('First undergraduate degree', d.firstDegree === 'yes' ? 'Yes' : d.firstDegree === 'no' ? 'No, already has a bachelor\'s degree' : '')}`;
 }
 
 export async function peopleView(el, { kind }) {
@@ -133,7 +141,8 @@ export async function peopleView(el, { kind }) {
     modal({
       title: `Admit ${u.name}`,
       body: html`${applicantDetails(u)}
-        <label class="field"><span>Program</span><select name="programId">${option('', 'None')}${programs.map((p) => option(p.id, `${p.code} · ${p.name}`, p.id === u.programId))}</select><span class="hint">Optional: the program can also be set later, at enrollment.</span></label>
+        <div class="grid two"><label class="field"><span>Program</span><select name="programId">${option('', 'None')}${programs.map((p) => option(p.id, `${p.code} · ${p.name}`, p.id === u.programId))}</select><span class="hint">${u.programId ? 'The program they applied for; change it if they are admitted to another.' : 'Needed before the student is assessed; it can also be set later.'}</span></label>
+        <label class="field"><span>Year level</span><select name="yearLevel">${[1, 2, 3, 4, 5, 6].map((y) => option(String(y), `Year ${y}`, Number(u.yearLevel || 1) === y))}</select></label></div>
         <p class="hint" style="margin-top:10px">They get a student number and can sign in right away${u.email ? `, with their email ${u.email}` : ''}. They are told on the bell at their first sign-in.</p>`,
       submitLabel: 'Admit',
       async onSubmit(form) {

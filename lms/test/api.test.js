@@ -4,6 +4,9 @@ import { setup, seed } from './support.js';
 import { hashPassword, verifyPassword, parseCookies } from '../server/auth.js';
 import { can } from '../shared/roles.js';
 import { moduleOn } from '../shared/modules.js';
+import { REGISTRATION_FIELDS } from '../shared/registration.js';
+
+const OPTIONAL_FIELDS = Object.fromEntries(REGISTRATION_FIELDS.map((f) => [f.id, 'optional'])); // the name and contact only
 
 test('passwords and cookies', () => {
   const hash = hashPassword('correct horse');
@@ -87,7 +90,7 @@ test('student registration: closed, registered, reviewed, admitted, signs in wit
   const [campus] = env.db.data.campuses;
   const form = { campusId: campus.id, title: 'Ms.', firstName: 'Nova', lastName: 'Kid', email: 'new@example.com', mobile: '09171234567', password: 'password123', confirmPassword: 'password123' };
   await assert.rejects(visitor.post('/api/auth/register', form), /Registration is closed/);
-  await admin.put('/api/admin/settings', { registration: { open: true } });
+  await admin.put('/api/admin/settings', { registration: { open: true, fields: OPTIONAL_FIELDS } });
   await visitor.post('/api/auth/register', form);
   await assert.rejects(visitor.post('/api/hub/login', { username: 'new@example.com', password: 'password123' }), /still being reviewed/);
   const [applicant] = await admin.get('/api/admin/users?role=student&status=pending');

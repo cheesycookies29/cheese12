@@ -12,6 +12,9 @@ import { assessmentTable, ordersTable, registrationBadge } from './fees.js';
 import { peso } from '/shared/fees.js';
 import { formLink } from '../../forms.js';
 
+// A student's holds: which office to see, and why (and whether grades are hidden meanwhile).
+const holdsNotice = (rec) => (rec.holds?.length ? html`<div class="notice bad">${icon('lock')}<p><strong>${rec.holds.length === 1 ? 'A hold is' : `${rec.holds.length} holds are`} on your record.</strong> ${rec.holds.map((h) => html`See the <strong>${h.office}</strong> office: ${h.reason}. `)}Until ${rec.holds.length === 1 ? 'it is' : 'they are'} lifted, the registrar does not release your documents${rec.gradesHidden ? ' and your grades are hidden' : ''}.</p></div>` : '');
+
 const sub = (rec) => `${rec.student.studentNo || ''}${rec.student.program ? ` · ${rec.student.program.code}` : ''} · ${yearLabel(rec.student.yearLevel)} · ${studentTypeLabel(rec.profile.studentType)}`;
 
 export async function myEvaluationView(el) {
@@ -20,6 +23,7 @@ export async function myEvaluationView(el) {
   const missing = rec.requirements.filter((r) => !r.submitted);
   mount(el, html`
     ${pageHead(`Hello, ${ctx.user.name.split(' ')[0]}`, sub(rec), ev.curriculum ? html`<button class="btn" id="print">${icon('file', 16)} Print</button>` : '')}
+    ${holdsNotice(rec)}
     ${missing.length ? html`<div class="notice">${icon('inbox')}<p><strong>The registrar is still waiting for:</strong> ${missing.map((r) => r.name).join('; ')}. ${formLink('T-49', { lead: 'Enrollment form:' })}</p></div>` : ''}
     ${evaluationSummary(ev)}
     ${ev.curriculum ? html`<section class="card">
@@ -36,7 +40,8 @@ export async function myGradesView(el) {
   const rec = await api.get('/api/academic/my/record');
   mount(el, html`
     ${pageHead('My grades', html`General weighted average: <strong>${rec.evaluation.gwa == null ? '—' : rec.evaluation.gwa.toFixed(4).replace(/0{1,2}$/, '')}</strong> · posted grades only`)}
-    ${recordTerms(rec.terms)}
+    ${holdsNotice(rec)}
+    ${rec.gradesHidden ? html`<div class="card empty">${icon('lock', 40)}<h2>Your grades are hidden while a hold is on your record</h2><p>See the office named above; your grades show again once the hold is lifted.</p></div>` : recordTerms(rec.terms)}
     <p class="muted small">Grades still in your teacher's gradebook are in Learn until the registrar posts them. For an official copy, request a Certificate of Grades or a Transcript of Records.</p>`);
 }
 
@@ -61,15 +66,16 @@ export async function myRegistrationView(el) {
 }
 
 export async function myRequestsView(el) {
-  const list = await api.get('/api/academic/my/requests');
+  const [list, mine] = await Promise.all([api.get('/api/academic/my/requests'), api.get('/api/academic/my/holds')]);
   const official = DOCUMENT_TYPES.filter((d) => d.official);
   const reload = () => myRequestsView(el);
   mount(el, html`
     ${pageHead('Document requests', 'Request official documents from the registrar and follow each one until you pick it up.', html`<button class="btn primary" id="new">${icon('plus', 16)} Request a document</button>`)}
+    ${holdsNotice(mine)}
     ${list.length ? html`<div class="card"><table class="table">
       <thead><tr><th>Ref.</th><th>Document</th><th>Purpose</th><th class="num">Fee</th><th>Status</th><th></th></tr></thead>
-      <tbody>${list.map((r) => html`<tr><td><strong>${r.refNo}</strong><small>${fmtDate(r.createdAt.slice(0, 10))}</small></td><td>${r.typeLabel}<small>${r.copies} cop${r.copies === 1 ? 'y' : 'ies'}</small></td><td>${r.purpose}</td><td class="num">₱${r.fee}</td>
-        <td>${requestBadge(r.status)}<small>${{ requested: 'Pay at the cashier, then the registrar prepares it.', paid: 'Paid. The registrar prepares it.', processing: 'Being prepared.', ready: 'Ready: bring your ID to the registrar.', released: `Released${r.releasedTo ? ` to ${r.releasedTo}` : ''}.`, cancelled: r.cancelReason || 'Cancelled.' }[r.status]}</small></td>
+      <tbody>${list.map((r) => html`<tr><td><strong>${r.refNo}</strong><small>${fmtDate(r.createdAt.slice(0, 10))}</small></td><td>${r.typeLabel}<small>${r.copies} cop${r.copies === 1 ? 'y' : 'ies'}</small></td><td>${r.purpose}</td><td class="num">₱${r.fee}${r.orNo ? html`<small>O.R. ${r.orNo}</small>` : ''}</td>
+        <td>${requestBadge(r.status)}<small>${{ requested: r.order && ['open', 'partial'].includes(r.order.status) ? `Pay at the cashier with order of payment ${r.order.no}; then the registrar prepares it.` : 'The registrar gives you an order of payment to pay at the cashier.', paid: 'Paid. The registrar prepares it.', processing: 'Being prepared.', ready: 'Ready: bring your ID to the registrar.', released: `Released${r.releasedTo ? ` to ${r.releasedTo}` : ''}.`, cancelled: r.cancelReason || 'Cancelled.' }[r.status]}</small></td>
         <td>${r.status === 'requested' ? html`<button class="btn sm danger ghost" data-cancel="${r.id}">Withdraw</button>` : ''}</td></tr>`)}</tbody></table></div>`
       : html`<div class="card empty">${icon('file', 40)}<h2>No requests yet</h2><p>Request a Transcript of Records, a Certificate of Grades, of Enrollment, of Good Moral Character, or Honorable Dismissal.</p></div>`}`);
   el.querySelector('#new').addEventListener('click', () => modal({
@@ -78,7 +84,7 @@ export async function myRequestsView(el) {
       <label class="field span-2"><span>Document</span><select name="type">${official.map((d) => option(d.id, `${d.label} · ₱${ac.settings.fees[d.id]} a copy`))}</select></label>
       <label class="field"><span>Copies</span><input type="number" name="copies" min="1" max="10" value="1" /></label>
       <label class="field"><span>Purpose</span><input name="purpose" required placeholder="e.g. Employment, scholarship" /></label>
-    </div><p class="muted small">Pay at the cashier with your reference number. Your Certificate of Registration you print yourself, under My registration.</p>
+    </div><p class="muted small">A document with a fee gets an order of payment: pay it at the cashier with its number, and the request moves on by itself. Your Certificate of Registration you print yourself, under My registration.</p>
     ${formLink('T-60', { lead: 'Asking at the window instead? The paper request:', block: true })}`,
     async onSubmit(form) {
       const r = await api.post('/api/academic/my/requests', formData(form));

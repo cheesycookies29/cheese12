@@ -9,7 +9,9 @@ import { FEE_KINDS, REGISTRATION_STATUS, REGISTRATION_KIND, ORDER_STATUS, ORDER_
 import { yearLabel } from '/shared/academic.js';
 import { can, clickableRows } from '../state.js';
 
-export const registrationBadge = (status) => badge(REGISTRATION_STATUS[status] || status, REGISTRATION_KIND[status] || 'gray');
+export const registrationBadge = (status, quiet = false) => (quiet
+  ? html`<span class="badge quiet ${REGISTRATION_KIND[status] || 'gray'}" title="Registration for the term">${REGISTRATION_STATUS[status] || status}</span>`
+  : badge(REGISTRATION_STATUS[status] || status, REGISTRATION_KIND[status] || 'gray'));
 export const orderBadge = (status) => badge(ORDER_STATUS[status] || status, ORDER_KIND[status] || 'gray');
 const RESULT = { pass: ['Met', 'green'], fail: ['Not met', 'red'], unknown: ['Not known', 'amber'] };
 const unifastBadge = (u) => (u ? badge(`UniFAST: ${UNIFAST_RESULT[u.result || u] || u.result || u}`, (u.result || u) === 'validated' ? 'green' : (u.result || u) === 'not-validated' ? 'red' : 'amber') : '');
@@ -64,7 +66,7 @@ export async function feesTab(body, studentId, query, reload) {
   mount(body, html`
     <div class="toolbar"><label class="inline">Term <select id="fee-term">${f.terms.map((t) => option(t.id, t.name, t.id === f.termId))}</select></label><span class="spacer"></span>
       ${edit ? html`<button class="btn ${a && !f.stale ? '' : 'primary'}" id="assess" ${f.load.subjects.length ? '' : 'disabled'}>${icon('coins', 16)} ${a ? 'Re-assess' : 'Assess'}</button>
-        ${a && a.net > 0 && !open && !f.stale && f.balance > 0 ? html`<button class="btn primary" id="order">${icon('receipt', 16)} Order of payment</button>` : ''}
+        ${a && a.net > 0 && !open && !f.stale && f.balance > 0 ? html`<button class="btn primary" id="order" ${f.orderBlocked ? 'disabled title="Free higher education is not decided yet"' : ''}>${icon('receipt', 16)} Order of payment</button>` : ''}
         ${a && f.status !== 'enrolled' ? html`<button class="btn" id="official">Officially enroll…</button>` : ''}` : ''}
     </div>
     <div class="stats small">
@@ -74,6 +76,8 @@ export async function feesTab(body, studentId, query, reload) {
       <div><small>Paid</small><strong>${peso(f.paid)}</strong><span class="muted small">${f.balance ? `balance ${peso(f.balance)}` : a ? 'nothing due' : ''}</span></div>
     </div>
     ${f.official?.reason ? html`<div class="notice info">${icon('check')}<p><strong>Officially enrolled by the registrar before payment:</strong> ${f.official.reason} (${f.official.by})</p></div>` : ''}
+    ${f.orderBlocked && a && a.net > 0 && !open ? html`<div class="notice warn">${icon('cap')}<p><strong>No order of payment yet:</strong> ${f.orderBlocked}</p></div>` : ''}
+    ${!f.student.program ? html`<div class="notice warn">${icon('flag')}<p><strong>No program:</strong> set it under <a href="#/students/${studentId}?tab=profile">Profile → Program</a> before assessing; the fee schedule and free higher education depend on it.</p></div>` : ''}
     ${f.stale ? html`<div class="notice warn">${icon('flag')}<p><strong>The assessment is out of date:</strong> the subjects, the fee schedule, free higher education or the scholarships changed since. Re-assess to update it (the old one is kept).</p></div>` : ''}
     ${!f.schedule && f.load.subjects.length ? html`<div class="notice warn">${icon('table')}<p><strong>No approved fee schedule fits</strong> ${f.student.program || 'this student'}, ${yearLabel(f.student.yearLevel).toLowerCase()}, in ${f.termName}. <a href="#/fees">Fee schedules</a></p></div>` : ''}
     ${!f.load.subjects.length ? html`<div class="notice">${icon('calendar')}<p>Not enlisted in ${f.termName}: no enrolled subjects. Enroll the student in sections first (Admin panel → Enrollment).</p></div>` : ''}
@@ -86,7 +90,7 @@ export async function feesTab(body, studentId, query, reload) {
       </section>
       <div class="stack">
         <section class="card">
-          <div class="card-head"><h2>${icon('cap')} Free higher education</h2>${badge(fhe.eligible ? 'Eligible' : 'Not eligible', fhe.eligible ? 'green' : fhe.basis === 'review' ? 'amber' : 'gray')}</div>
+          <div class="card-head"><h2>${icon('cap')} Free higher education</h2>${badge(fhe.eligible ? 'Eligible' : fhe.basis === 'review' ? 'Needs review' : 'Not eligible', fhe.eligible ? 'green' : fhe.basis === 'review' ? 'amber' : 'gray')}</div>
           <p class="small"><strong>${fhe.basisLabel}</strong>${fhe.by ? html` · ${fhe.by}, ${timeAgo(fhe.at)}` : ''}${fhe.reason ? html`<br /><em>${fhe.reason}</em>` : ''} ${unifastBadge(fhe.unifast)}</p>
           <table class="table compact"><tbody>${fhe.evaluation.rules.map((r) => html`<tr><td>${r.label}<small>${r.detail}</small></td><td>${badge(...RESULT[r.result])}</td></tr>`)}</tbody></table>
           <p class="muted small">The rules are defaults, to confirm against RA 10931 and the school's policy (Fee schedules → Rules). A change here needs a re-assessment.</p>
@@ -177,7 +181,8 @@ export async function assessmentsView(el, _params, query) {
   const go = (extra) => (location.hash = `#/assessments?${new URLSearchParams(Object.entries({ ...state, ...extra }).filter(([, v]) => v))}`);
   const c = d.counts;
   mount(el, html`
-    ${pageHead('Assessments', `${ctx.info.campusName || ''} · ${d.termName}: enlisted → assessed → officially enrolled.`, html`${can('academic.records') ? html`<button class="btn primary" id="bulk" ${c.enlisted + c.stale ? '' : 'disabled'}>${icon('coins', 16)} Assess all not yet assessed (${c.enlisted + c.stale})</button>` : ''}<button class="btn" id="csv">${icon('download', 16)} CSV</button>`)}
+    ${pageHead('Assessments', `${ctx.info.campusName || ''} · ${d.termName}: enlisted → assessed → officially enrolled.`, html`${can('academic.records') ? html`<button class="btn primary" id="bulk" ${c.enlisted + c.stale ? '' : 'disabled'}>${icon('coins', 16)} Assess all not yet assessed (${c.enlisted + c.stale})</button><button class="btn" id="bulk-orders" ${c.toBill ? '' : 'disabled'}>${icon('receipt', 16)} Orders of payment (${c.toBill || 0})</button>` : ''}<button class="btn" id="csv">${icon('download', 16)} CSV</button>`)}
+    <div id="bulk-report"></div>
     <div class="stats small">
       <div><small>Not assessed</small><strong>${c.enlisted}</strong></div><div><small>Assessed</small><strong>${c.assessed}</strong></div>
       <div><small>Officially enrolled</small><strong>${c.enrolled}</strong></div><div><small>Out of date</small><strong>${c.stale}</strong></div><div><small>FHE to review</small><strong>${c.review}</strong></div>
@@ -194,7 +199,7 @@ export async function assessmentsView(el, _params, query) {
       <tbody>${d.rows.map((r) => html`<tr data-href="#/students/${r.studentId}?tab=fees&termId=${d.termId}">
         <td><strong>${r.name}</strong><small>${r.studentNo}</small></td><td>${r.program}<small>${yearLabel(r.yearLevel)}</small></td>
         <td>${registrationBadge(r.status)}${r.stale ? html`<small class="warn-text">Out of date</small>` : ''}</td>
-        <td>${r.fheEligible ? badge('Eligible', 'green') : r.fheBasis === 'review' ? badge('To review', 'amber') : badge('Not eligible', 'gray')}</td>
+        <td>${!r.fheDecided ? badge('To review', 'amber') : r.fheEligible ? badge('Eligible', 'green') : badge('Not eligible', 'gray')}</td>
         <td class="num">${r.gross != null ? peso(r.gross) : '—'}</td><td class="num">${r.net != null ? html`<strong>${peso(r.net)}</strong>` : '—'}</td><td class="num">${r.paid ? peso(r.paid) : '—'}</td>
         <td>${r.order ? html`${r.order.no}<small>${ORDER_STATUS[r.order.status]}</small>` : html`<span class="muted">—</span>`}</td></tr>`)}</tbody></table></div>`
       : html`<p class="muted">No students match.</p>`}</div>`);
@@ -204,12 +209,34 @@ export async function assessmentsView(el, _params, query) {
   el.querySelector('#f-program').addEventListener('change', (e) => go({ programId: e.target.value }));
   let timer;
   el.querySelector('#f-q').addEventListener('input', (e) => { clearTimeout(timer); timer = setTimeout(() => go({ q: e.target.value.trim() }), 400); });
+  // What a bulk step left out, with each student's reason (free higher education first).
+  const report = (title, r) => {
+    if (!r.skippedCount) return;
+    mount(el.querySelector('#bulk-report'), html`<section class="card notice-card"><div class="card-head"><h2>${icon('flag')} ${title}</h2><button class="btn sm ghost" id="close-report">Close</button></div>
+      <p class="small">${r.fheSkipped ? html`<strong>${r.fheSkipped} with free higher education not decided:</strong> open each, then <strong>Confirm</strong> or <strong>Decide…</strong> under Free higher education. ` : ''}${r.skippedCount > r.skipped.length ? `The first ${r.skipped.length} are listed.` : ''}</p>
+      <div class="table-scroll"><table class="table compact clickable"><thead><tr><th>Student</th><th>Why</th></tr></thead>
+        <tbody>${r.skipped.map((x) => html`<tr data-href="#/students/${x.id}?tab=fees&termId=${d.termId}"><td><strong>${x.name}</strong></td><td class="small">${x.reason}</td></tr>`)}</tbody></table></div></section>`);
+    clickableRows(el.querySelector('#bulk-report'));
+    el.querySelector('#close-report').addEventListener('click', () => mount(el.querySelector('#bulk-report'), ''));
+  };
   el.querySelector('#bulk')?.addEventListener('click', async () => {
-    if (!(await confirmDialog(`Assess the ${c.enlisted + c.stale} students not yet assessed or out of date in ${d.termName}? Each gets the approved fee schedule that fits; earlier assessments are kept.`, { confirmLabel: 'Assess them', danger: false, title: 'Assess all' }))) return;
+    if (!(await confirmDialog(`Assess the ${c.enlisted + c.stale} students not yet assessed or out of date in ${d.termName}? Each gets the approved fee schedule that fits; earlier assessments are kept. Students whose free higher education is not decided are left out and listed.`, { confirmLabel: 'Assess them', danger: false, title: 'Assess all' }))) return;
     try {
       const r = await api.post('/api/academic/assessments/bulk', { termId: d.termId });
-      toast(`${r.assessed} assessed${r.skippedCount ? `; ${r.skippedCount} not (${r.skipped[0]?.reason || ''})` : ''}.`, r.skippedCount ? 'error' : 'ok');
-      assessmentsView(el, _params, query);
+      toast(`${r.assessed} assessed${r.skippedCount ? `; ${r.skippedCount} left out (listed above the table)` : ''}.`, r.skippedCount ? 'error' : 'ok');
+      await assessmentsView(el, _params, query);
+      report(`${r.skippedCount} not assessed`, r);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+  el.querySelector('#bulk-orders')?.addEventListener('click', async () => {
+    if (!(await confirmDialog(`Make an order of payment for each of the ${c.toBill} assessed students with a balance and no open order in ${d.termName}? They pay at the cashier. Students whose free higher education is not decided are left out and listed.`, { confirmLabel: 'Make them', danger: false, title: 'Orders of payment' }))) return;
+    try {
+      const r = await api.post('/api/academic/orders/bulk', { termId: d.termId });
+      toast(`${r.made} order${r.made === 1 ? '' : 's'} of payment made${r.skippedCount ? `; ${r.skippedCount} left out (listed above the table)` : ''}.`, r.skippedCount ? 'error' : 'ok');
+      await assessmentsView(el, _params, query);
+      report(`${r.skippedCount} without an order of payment`, r);
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -276,14 +303,16 @@ function unifastImport(termId, types, done) {
       <label class="field span-2"><span>The CSV file (at most ${UNIFAST_LIMITS.bytes / 1024 / 1024} MB, ${UNIFAST_LIMITS.rows.toLocaleString()} rows)</span><input type="file" name="file" accept=".csv,text/csv" required /></label>
       <label class="field"><span>UniFAST validated</span><select name="target">${option('fhe', 'Free higher education')}${types.map((t) => option(t.id, t.label, t.id === 'tes'))}</select></label>
       <label class="field"><span>Values that mean "validated"</span><input name="validValues" placeholder="validated, yes" /><span class="hint">Blank: the ones in the rules.</span></label>
+      <label class="field check span-2" id="add-missing-row"><input type="checkbox" name="addMissing" /> <span><strong>Add missing grants from the file.</strong> A validated row for a student with no grant of this kind this term gets one: the file's amount (its amount column), or the amount below. Off: such rows are only noted. Each grant added is kept in the audit.</span></label>
+      <label class="field" id="missing-amount-row"><span>Amount for grants added from the file (₱)</span><input type="number" name="missingAmount" min="0.01" step="0.01" placeholder="When the file has no amount" /></label>
     </div><div id="unifast-preview"></div>`,
     async onSubmit(form) {
       const v = formData(form);
       const mapping = Object.fromEntries(UNIFAST_COLUMNS.map((c) => [c.id, form[`map-${c.id}`]?.value ?? '']).filter(([, x]) => x !== ''));
-      const payload = { csv, fileName, termId, target: v.target, validValues: v.validValues, mapping };
+      const payload = { csv, fileName, termId, target: v.target, validValues: v.validValues, mapping, ...(v.target !== 'fhe' && v.addMissing ? { addMissing: true, missingAmount: v.missingAmount } : {}) };
       if (preview && form.dataset.ready === '1') {
         const r = await api.post('/api/academic/unifast/import', payload);
-        toast(`Imported: ${r.counts.validated} validated, ${r.counts.notValidated} not validated, ${r.counts.notFound} not found.`);
+        toast(`Imported: ${r.counts.added ? `${r.counts.added} grants added, ` : ''}${r.counts.validated} validated, ${r.counts.notValidated} not validated, ${r.counts.notFound} not found.`);
         done();
         return;
       }
@@ -293,7 +322,7 @@ function unifastImport(termId, types, done) {
         <h3 class="sub-h">The file's columns</h3>
         <div class="grid two">${UNIFAST_COLUMNS.map((c) => html`<label class="field"><span>${c.label}${c.required ? '' : ' (optional)'}</span><select name="map-${c.id}">${option('', '— not in the file —', p.mapping[c.id] === undefined)}${p.headers.map((h, i) => option(String(i), h || `Column ${i + 1}`, p.mapping[c.id] === i))}</select></label>`)}</div>
         ${p.missing.length ? html`<div class="notice warn">${icon('flag')}<p>Pick the column for: ${p.missing.join(', ')}. Then choose Preview again.</p></div>` : html`
-          <div class="stats small"><div><small>Validated</small><strong>${p.counts.validated}</strong></div><div><small>Not validated</small><strong>${p.counts.notValidated}</strong></div><div><small>Not found in the file</small><strong>${p.counts.notFound}</strong></div><div><small>Rows not matched</small><strong>${p.counts.unmatched}</strong></div><div><small>Skipped</small><strong>${p.counts.skipped}</strong></div></div>
+          <div class="stats small">${p.addMissing ? html`<div><small>Grants to add</small><strong>${p.counts.added}</strong></div>` : ''}<div><small>Validated</small><strong>${p.counts.validated}</strong></div><div><small>Not validated</small><strong>${p.counts.notValidated}</strong></div><div><small>Not found in the file</small><strong>${p.counts.notFound}</strong></div><div><small>Rows not matched</small><strong>${p.counts.unmatched}</strong></div><div><small>Skipped</small><strong>${p.counts.skipped}</strong></div></div>
           <div class="table-scroll" style="max-height:40vh"><table class="table compact"><thead><tr><th>Row</th><th>Student no.</th><th>Name</th><th>In the file</th><th>Result</th></tr></thead>
             <tbody>${p.rows.map((r) => html`<tr><td>${r.row}</td><td>${r.studentNo}</td><td>${r.name}</td><td>${r.value}</td><td>${r.result === 'unmatched' ? badge('Not matched', 'red') : unifastBadge(r.result)}${r.note ? html`<small>${r.note}</small>` : ''}</td></tr>`)}
               ${p.notFound.map((r) => html`<tr><td>—</td><td>${r.studentNo}</td><td>${r.name}</td><td class="muted">not in the file</td><td>${unifastBadge('not-found')}</td></tr>`)}</tbody></table></div>
@@ -309,6 +338,19 @@ function unifastImport(termId, types, done) {
       throw new Error('');
     },
   });
+  // "Add missing grants" is for a kind of grant, not for free higher education.
+  const toggleAdd = () => {
+    const fhe = m.form.target.value === 'fhe';
+    m.form.querySelector('#add-missing-row').hidden = fhe;
+    m.form.querySelector('#missing-amount-row').hidden = fhe || !m.form.addMissing.checked;
+  };
+  m.form.target.addEventListener('change', toggleAdd);
+  m.form.addMissing.addEventListener('change', () => {
+    toggleAdd();
+    m.form.dataset.ready = '';
+    m.form.querySelector('button[type=submit]').textContent = 'Preview';
+  });
+  toggleAdd();
   m.form.file.addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;

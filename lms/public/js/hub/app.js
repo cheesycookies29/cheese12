@@ -12,7 +12,7 @@ import { codeStep, forceTwoFactorView } from '../account/two-factor.js';
 import { schoolBrand, brand, brandHome, brandText } from '../brand.js';
 import { SEXES, EDUCATION_LEVELS, ADDRESS_MAX, EARLIEST_BIRTH_DATE, listInWords } from '/shared/recruitment.js';
 import { poolTickText, poolPrivacyText } from '/shared/recruitment-assess.js';
-import { NAME_MAX, EMAIL_MAX, PASSWORDS_DIFFER, formatMobile } from '/shared/registration.js';
+import { NAME_MAX, EMAIL_MAX, PASSWORDS_DIFFER, formatMobile, ADDRESS_MAX as REG_ADDRESS_MAX } from '/shared/registration.js';
 import { formsCss, formGroups, wireSearch, formLink } from '../forms.js';
 
 const authEl = document.getElementById('auth');
@@ -267,6 +267,7 @@ async function registerView(status) {
         <label class="field"><span>Email Address</span><input type="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="${EMAIL_MAX}" required /><span class="hint">You sign in with it.</span></label>
         <label class="field"><span>Mobile Number</span><input type="tel" name="mobile" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="09XX XXX XXXX" required /><span class="hint">09XXXXXXXXX or +639XXXXXXXXX.</span></label>
       </div>
+      ${schoolFields(f, one)}
       <div class="reg-pair">
         ${eyeField('Password', 'password', rule)}
         ${eyeField('Confirm Password', 'confirmPassword')}
@@ -276,6 +277,26 @@ async function registerView(status) {
       <p class="auth-switch">Already have an account? <button type="button" class="link" id="to-sign-in">Click here</button> to sign in</p>
       <p class="auth-foot reg-agree">By using this service, you understand and agree to the ${schoolCalled(b)} online services ${f.terms ? html`${policyLink(f.terms, 'Terms of Use', 'terms-link')} and ` : ''}${policyLink(f.privacy, 'Privacy Policy', 'privacy-link')}.</p>
     </form>`);
+  // The programs follow the campus; the year level shows for a student who does not start in first year.
+  const programBox = form.querySelector('[name=programId]');
+  const fillPrograms = () => {
+    if (!programBox) return;
+    const campusId = form.querySelector('[name=campusId]').value;
+    const keep = programBox.value;
+    const list = programsAt(f.programs, campusId);
+    programBox.innerHTML = '';
+    programBox.append(new Option(campusId ? (list.length ? 'Select Option' : 'No program is open for registration here') : 'Choose the campus first', ''));
+    for (const p of list) programBox.append(new Option(`${p.code} · ${p.name}`, p.id, false, p.id === keep));
+  };
+  form.querySelector('[name=campusId]')?.addEventListener('change', fillPrograms);
+  fillPrograms();
+  const typeBox = form.querySelector('[name=studentType]');
+  const yearField = form.querySelector('#reg-year');
+  const showYear = () => {
+    if (yearField) yearField.hidden = !typeBox?.value || typeBox.value === 'new';
+  };
+  typeBox?.addEventListener('change', showYear);
+  showYear();
   // The form starts at the top: the first box is the campus (or the title when there is one campus).
   (one ? form.querySelector('[name=title]') : form.querySelector('[name=campusId]'))?.focus();
   form.querySelector('#to-sign-in').addEventListener('click', () => backToSignIn(status));
@@ -296,9 +317,52 @@ async function registerView(status) {
     const out = await api.post('/api/auth/register', {
       campusId: v.campusId, title: v.title, firstName: v.firstName, middleName: v.middleName, lastName: v.lastName,
       email: v.email, mobile: v.mobile, password: v.password, confirmPassword: v.confirmPassword,
+      ...Object.fromEntries(['programId', 'studentType', 'yearLevel', 'sex', 'birthDate', 'citizenship', 'lrn', 'address', 'firstDegree'].filter((k) => v[k] !== undefined).map((k) => [k, v[k]])),
     });
     registeredView(status, out);
   });
+}
+
+// The programs a campus offers (a program with no campuses listed: every campus).
+const programsAt = (programs, campusId) => (campusId ? programs.filter((p) => !p.campusIds.length || p.campusIds.includes(campusId)) : []);
+// The school's fields (Admin panel → Settings → Registration): each shown Optional or Required, in
+// the order of shared/registration.js. Labels say "(optional)" as the middle name does.
+function schoolFields(f, one) {
+  const shown = new Map((f.fields || []).map((x) => [x.id, x]));
+  if (!shown.size) return '';
+  const label = (id, text) => html`<span>${text}${shown.get(id).required ? '' : html` <span class="muted field-optional">(optional)</span>`}</span>`;
+  const req = (id) => (shown.get(id).required ? 'required' : '');
+  const max = new Date().toISOString().slice(0, 10);
+  const rows = [];
+  const pair = (...cells) => {
+    const list = cells.filter(Boolean);
+    if (list.length) rows.push(list.length > 1 || list[0].wide ? html`<div class="reg-pair">${list.map((c) => c.html)}</div>` : list[0].html);
+  };
+  const cell = (id, markup) => (shown.has(id) ? { html: markup } : null);
+  if (shown.has('program')) {
+    const list = one ? programsAt(f.programs, one.id) : [];
+    pair(cell('program', html`<label class="field">${label('program', 'Program Applied For')}<select name="programId" ${req('program')}>${option('', one ? 'Select Option' : 'Choose the campus first')}${list.map((p) => option(p.id, `${p.code} · ${p.name}`))}</select></label>`));
+  }
+  pair(
+    cell('studentType', html`<label class="field">${label('studentType', 'Student Type')}<select name="studentType" ${req('studentType')}>${option('', 'Select Option')}${f.studentTypes.map(([k, l]) => option(k, l))}</select><span class="hint">New: first year, from senior high school. Transferee: from another college. Returnee: back after a break. Cross-enrollee: from another school, for some subjects.</span></label>`),
+    cell('studentType', html`<label class="field" id="reg-year" hidden><span>Year Level You Enter</span><select name="yearLevel">${[1, 2, 3, 4, 5, 6].map((y) => option(String(y), `${y}${({ 1: 'st', 2: 'nd', 3: 'rd' })[y] || 'th'} Year`))}</select><span class="hint">The registrar confirms it when you are admitted.</span></label>`),
+  );
+  pair(
+    cell('sex', html`<label class="field">${label('sex', 'Sex')}<select name="sex" ${req('sex')}>${option('', 'Select Option')}${f.sexes.map((x) => option(x, x))}</select><span class="hint">As on your PSA birth certificate.</span></label>`),
+    cell('birthDate', html`<label class="field">${label('birthDate', 'Birth Date')}<input type="date" name="birthDate" autocomplete="bday" max="${max}" min="1900-01-01" ${req('birthDate')} /></label>`),
+  );
+  pair(
+    cell('citizenship', html`<label class="field">${label('citizenship', 'Citizenship')}<select name="citizenship" ${req('citizenship')}>${option('', 'Select Option')}${f.citizenships.map((x) => option(x, x))}</select></label>`),
+    cell('lrn', html`<label class="field">${label('lrn', 'Learner Reference Number (LRN)')}<input name="lrn" inputmode="numeric" maxlength="14" autocomplete="off" ${req('lrn')} /><span class="hint">12 digits, on your senior high school report card (Form 138).</span></label>`),
+  );
+  if (shown.has('address')) rows.push(html`<label class="field">${label('address', 'Home Address')}<input name="address" autocomplete="street-address" maxlength="${REG_ADDRESS_MAX}" placeholder="House no., street, barangay, town or city, province" ${req('address')} /></label>`);
+  if (shown.has('firstDegree')) {
+    rows.push(html`<fieldset class="field reg-radio"><legend>${label('firstDegree', 'Is this your first undergraduate degree?')}</legend>
+      <label class="check-row"><input type="radio" name="firstDegree" value="yes" ${req('firstDegree')} /><span>Yes, I have no bachelor's degree yet</span></label>
+      <label class="check-row"><input type="radio" name="firstDegree" value="no" /><span>No, I already have a bachelor's degree</span></label>
+      <span class="hint">Free higher education covers a first undergraduate degree.</span></fieldset>`);
+  }
+  return html`<h3 class="reg-section">About your application</h3>${rows}`;
 }
 
 // After registering: what happens next. The account waits for the registrar.

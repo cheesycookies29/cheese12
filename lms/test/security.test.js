@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
+import { REGISTRATION_FIELDS } from '../shared/registration.js';
 import path from 'node:path';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
@@ -365,7 +366,7 @@ test('student registrations are limited per network address', async () => {
   const env = setup();
   const admin = env.client();
   await admin.post('/api/admin/auth/setup', { name: 'Ada Admin', username: 'admin', password: PW });
-  await admin.put('/api/admin/settings', { registration: { open: true } });
+  await admin.put('/api/admin/settings', { registration: { open: true, fields: Object.fromEntries(REGISTRATION_FIELDS.map((f) => [f.id, 'optional'])) } });
   const [campus] = env.db.data.campuses;
   const form = (i) => ({ campusId: campus.id, title: 'Mr.', firstName: 'Kid', lastName: `Number ${'I'.repeat(i + 1)}`, email: `kid${i}@example.com`, mobile: '09171234567', password: PW, confirmPassword: PW });
   const here = from(env, '203.0.113.40');

@@ -39,7 +39,7 @@ Try this with the demo school: sign in as `student.demo` (password `demo1234`). 
 
 ![A class's Resources, with a PDF preview](student-resources.jpg)
 
-4. Choose **Activities**. Each row shows the type, the time it opens and is due, the points, and your status: *To do*, *In progress*, *Handed in*, *Waiting for score*, *Scored*, *Missed* or *Not open yet*.
+4. Choose **Activities**. Each row shows the type, the time it opens and is due, the points, and your status: *To do*, *In progress*, *Handed in*, *Waiting for score*, *Scored*, *Missed*, *Not open yet*, or *Due before you enrolled* (it was due before you joined the class: not counted as missed, and not in your **To do**; ask your teacher if you should still do it).
 
 ![A class's Activities with your status for each](student-class-activities.jpg)
 
@@ -72,7 +72,7 @@ Try this with the demo school: sign in as `student.demo` (password `demo1234`). 
 If you do not have an account yet and your school lets new students register, the ATLAS home page shows **Register account** under **Sign in**.
 
 1. Choose **Register account**.
-2. Fill in **Create Student Account**: your **Preferred Campus**, **Title**, **First Name**, **Middle Name** (if you have one), **Last Name**, **Email Address** and **Mobile Number** (`09XXXXXXXXX` or `+639XXXXXXXXX`), and a **Password** typed twice.
+2. Fill in **Create Student Account**: your **Preferred Campus**, **Title**, **First Name**, **Middle Name** (if you have one), **Last Name**, **Email Address** and **Mobile Number** (`09XXXXXXXXX` or `+639XXXXXXXXX`); then, under **About your application**, what your school asks: the **Program Applied For** (the programs of the campus you picked), your **Student Type** (and the **Year Level You Enter**, unless you are new), **Sex**, **Birth Date**, **Citizenship**, your **LRN**, **Home Address** and whether this is your **first undergraduate degree**; and a **Password** typed twice. Fields marked *(optional)* can be left blank.
 3. Choose **Register student account**.
 
 At the top of **Create Student Account**, **Get the form** downloads the enrollment form to bring to the registrar with your requirements (it is also on **Evaluation** in Academic while the registrar still waits for a requirement). *Registration received* says what happens next: the registrar reviews your registration and admits you, and you then sign in with your email. Until then, signing in says your application is still being reviewed. The full steps, with pictures, are in [Getting started](getting-started#register-as-a-new-student).
@@ -117,7 +117,7 @@ Late counts as attended; excused days are left out of the rate. For an absence, 
 1. In the sidebar, open **Grades**. It lists every class by term, with your **Running score** and **Final grade** (*Passed* or *Failed*).
 2. Choose a class to see its **Grades** tab: your running grade, points scored, activities done, and the score of each activity.
 
-The running grade counts scored work only. Your teacher gives the final grade.
+The running grade counts scored work only. Your teacher gives the final grade. If your school hides grades while a hold is on your record, the final grade says *Hidden* until the hold is lifted.
 
 ### Request a seat in a section
 
@@ -127,7 +127,7 @@ Each section you can take has one of three buttons:
 - **Enroll**: a seat is free and your school does not require approval, so you are enrolled at once.
 - **Join waitlist**: the section is full; you join the line and see your place in it.
 
-1. Open **Enrollment**. The notice at the top says how many units you hold, whether the registrar reviews requests, and whether full sections take a waitlist.
+1. Open **Enrollment**. The notice at the top says how many units you hold, whether the registrar reviews requests, and whether full sections take a waitlist. You can ask only for subjects of your curriculum or your program; for another, ask the registrar.
 2. Find the section. Use the search box to filter by course, teacher or day.
 3. Choose the button on its row.
 4. If the section shows *Needs an enrollment key*, type the **Enrollment key** your teacher or the registrar gave you.
@@ -193,10 +193,21 @@ The result: you are *Officially enrolled* once your net payable is paid as the s
 
 1. Open **Academic → Document requests** and choose **Request a document**.
 2. Choose the **Document** (for example *Transcript of Records* or *Certificate of Grades*; the fee per copy is shown), the number of **Copies** and the **Purpose**.
-3. Choose **Send request**. Note its reference number.
-4. Pay at the cashier with that reference number.
+3. Choose **Send request**. A document with a fee gets an **order of payment**: its number (for example *OP2026-00012*) shows under the request's status.
+4. Pay at the cashier with that order of payment number. Once the cashier gives you the official receipt, the request says *Paid* by itself, with the O.R. number, and the registrar prepares it.
 
-Asking at the registrar's window instead? **Get the form** in the same window downloads the paper request. The status then moves from *Requested* to *Paid*, *Processing* and *Ready for release*: bring your ID to the registrar to pick it up. While a request is still *Requested*, you can **Withdraw** it.
+Asking at the registrar's window instead? **Get the form** in the same window downloads the paper request. The status then moves from *Requested* to *Paid*, *Processing* and *Ready for release*: bring your ID to the registrar to pick it up. While a request is still *Requested* (and not partly paid), you can **Withdraw** it.
+
+### See a hold on your record
+
+An office of the school (the library, accounting, clearance…) can put a hold on your record, for example for an overdue book or an unpaid balance.
+
+1. Open **Academic**. A red notice at the top of **Evaluation**, **Grades** and **Document requests** says which office put the hold and why. You are also told on the bell.
+2. Go to that office and settle it. The office lifts the hold, and you are told on the bell.
+
+![A hold on a student's record, on Document requests](student-hold.jpg)
+
+While a hold is on your record, the registrar does not release your documents. If your school has chosen so, your grades are hidden meanwhile too.
 
 ### Find a receipt
 
@@ -235,14 +246,21 @@ Tick **Show sections I can't take, and why** under **Enrollment**: the reason is
 3. You do not already hold a place in the same course this term.
 4. You have not already passed the course.
 5. You have passed every prerequisite (a final grade of at least the passing grade, 75 by default).
-6. You stay within the unit limit (24 by default, counting enrolled, pending and waitlisted units).
-7. It does not clash with your other classes. Back-to-back classes are fine.
+6. The subject is in your curriculum or offered to your program. If your program is not set yet, ATLAS says so: ask the registrar to set it.
+7. You stay within the unit limit (24 by default, counting enrolled, pending and waitlisted units).
+8. It does not clash with your other classes. Back-to-back classes are fine.
 
 **How does the waitlist work?**
 When a seat frees up (someone drops, a request is rejected, or the registrar adds seats), the first student in line moves up automatically. Your place shows under **My enrollment**.
 
 **My grade in Learn is not in Academic yet. Why?**
-Learn shows your teacher's gradebook. A grade reaches your permanent record in Academic only after your teacher submits the grade sheet, the dean approves it and the registrar posts it. Academic's **Grades** shows posted grades only.
+Learn shows your teacher's gradebook. A grade reaches your permanent record in Academic only after your teacher submits the grade sheet, the dean approves it and the registrar posts it. Academic's **Grades** shows posted grades only. Grades are posted only once you are *Officially enrolled* for that term: if you are still *Assessed*, pay your order of payment at the cashier.
+
+**An activity says "Due before you enrolled".**
+It was due before you joined the class. It does not count as missed and is not in your **To do**. Ask your teacher whether you should still do it.
+
+**My grades say they are hidden.**
+Your school hides grades while a hold is on your record. The notice says which office to see; once the office lifts the hold, your grades show again.
 
 **What do the grades in Academic mean?**
 Final grades in Learn are percentages. Academic turns them into the grading scale (for example 99–100 is 1.00, 75 is 3.00, below 75 is 5.00). INC means incomplete.

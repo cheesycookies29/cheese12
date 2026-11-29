@@ -51,16 +51,20 @@ export async function seed(env) {
     name: 'Summer', startDate: '2026-05-01', endDate: '2026-06-30', enrollStart: '2026-04-01', enrollEnd: '2026-04-20',
   });
   await admin.put('/api/admin/settings', { currentTermId: term.id });
-  const prog1 = await admin.post('/api/admin/courses', { code: 'prog1', title: 'Programming 1', units: 3 });
-  const prog2 = await admin.post('/api/admin/courses', { code: 'PROG2', title: 'Programming 2', units: 3, prerequisites: [prog1.id] });
-  const math = await admin.post('/api/admin/courses', { code: 'MATH', title: 'Mathematics', units: 3 });
-  const art = await admin.post('/api/admin/courses', { code: 'ART', title: 'Art', units: 2 });
+  // Every course is offered to one program, which every student is in (students ask only for
+  // subjects of their program: Settings → Enrollment).
+  const program = await admin.post('/api/admin/programs', { code: 'GEN', name: 'General Program' });
+  const programIds = [program.id];
+  const prog1 = await admin.post('/api/admin/courses', { code: 'prog1', title: 'Programming 1', units: 3, programIds });
+  const prog2 = await admin.post('/api/admin/courses', { code: 'PROG2', title: 'Programming 2', units: 3, prerequisites: [prog1.id], programIds });
+  const math = await admin.post('/api/admin/courses', { code: 'MATH', title: 'Mathematics', units: 3, programIds });
+  const art = await admin.post('/api/admin/courses', { code: 'ART', title: 'Art', units: 2, programIds });
   const mk = (role, username, extra = {}) => admin.post('/api/admin/users', { role, username, name: username, password: 'password123', mustChangePassword: false, ...extra });
   const t1 = await mk('teacher', 'teach1');
   const t2 = await mk('teacher', 'teach2');
-  const s1 = await mk('student', 'stud1');
-  const s2 = await mk('student', 'stud2');
-  const s3 = await mk('student', 'stud3');
+  const s1 = await mk('student', 'stud1', { programId: program.id });
+  const s2 = await mk('student', 'stud2', { programId: program.id });
+  const s3 = await mk('student', 'stud3', { programId: program.id });
   const sec = (course, name, teacher, meetings, capacity = 30, extra = {}) =>
     admin.post('/api/admin/sections', { courseId: course.id, termId: term.id, name, teacherId: teacher?.id, meetings, capacity, ...extra });
   const MW9 = [{ day: 1, start: '09:00', end: '10:30' }, { day: 3, start: '09:00', end: '10:30' }];
@@ -76,5 +80,5 @@ export async function seed(env) {
     await c.post('/api/auth/login', { username, password: 'password123' });
     return c;
   };
-  return { admin, term, past, courses: { prog1, prog2, math, art }, teachers: { t1, t2 }, students: { s1, s2, s3 }, sections, login };
+  return { admin, term, past, program, courses: { prog1, prog2, math, art }, teachers: { t1, t2 }, students: { s1, s2, s3 }, sections, login };
 }

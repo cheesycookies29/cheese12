@@ -47,7 +47,7 @@ Try this with the demo school: sign in as `teacher.demo` (password `demo1234`). 
 
 ![Taking attendance](teacher-attendance.jpg)
 
-7. Choose **Grades**: the gradebook, with every activity's score, each student's **Running %** and a **Final grade** box.
+7. Choose **Grades**: the gradebook, with every activity's score, each student's **Running %** and a **Final grade** box. Under each name, a small badge says the student's registration for the term (**Officially enrolled**, **Assessed**, **Enlisted** or **Not registered**).
 
 ![The gradebook with running percentages and final grades](teacher-gradebook.jpg)
 
@@ -143,14 +143,16 @@ For an **Excused** day, **Get the form** under the list downloads the excuse let
 
 A final grade at or above the passing grade (75 by default) completes the class as passed and counts for prerequisites; below it, as failed. Clear a box and save to take a final grade back. **Export CSV** downloads the gradebook.
 
+Grade every student the same, whatever their registration badge says. Students who are not officially enrolled yet (still paying, for example) attend and are graded as usual; the registrar posts their grades to the record once they are officially enrolled.
+
 ### Submit a grade sheet
 
 1. Give every student a final grade in Learn first (see above).
-2. Open **Academic → Grade sheets** and choose the class. The sheet lists each student's final percentage, its equivalent grade and the remark.
+2. Open **Academic → Grade sheets** and choose the class. The sheet lists each student's final percentage, its equivalent grade and the remark, with their registration under the name. When some are not officially enrolled, the sheet says how many: submit it as usual.
 3. If a student has not finished the requirements, tick **INC** on their row.
 4. Choose **Submit grade sheet**, then **Submit**. The button stays off until every student has a final grade or is marked INC.
 
-The sheet then shows *Waiting for approval*. The dean approves it (*Approved, waiting to be posted*) and the registrar posts it to the students' permanent records (*Posted*). If the dean or registrar returns it, it shows *Returned to the teacher* with the reason: fix the grades in Learn and submit again. **Print** prints the sheet with its signature lines.
+The sheet then shows *Waiting for approval*. The dean approves it (*Approved, waiting to be posted*) and the registrar posts it to the students' permanent records (*Posted*). Grades of students not officially enrolled are posted later, once they are (they read **Not posted** until then). If the dean or registrar returns it, it shows *Returned to the teacher* with the reason: fix the grades in Learn and submit again. **Print** prints the sheet with its signature lines.
 
 > **Important:** Once submitted, the grades in the sheet cannot be changed unless it is returned. After posting, a correction is a grade change on the student's record, made by the registrar's office. For it you fill in the change of grade / INC form: **Get the form** on **Academic → Grade changes**.
 
@@ -169,7 +171,11 @@ Classes on a holiday or a day without classes are left out, so plan make-up work
 
 ### See who is in a class
 
-Open the class and choose **Class list**. It lists students by status: *Enrolled*, *Completed*, *Waiting for registrar approval* and *Waitlist* (in order), with their number, program and email. The registrar approves requests and manages the waitlist.
+Open the class and choose **Class list**. It lists students by status: *Enrolled*, *Completed*, *Waiting for registrar approval* and *Waitlist* (in order), with their number, **Registration**, program and email. The registrar approves requests and manages the waitlist.
+
+![The class list with each student's registration](teacher-class-list.jpg)
+
+**Registration** is the student's status for the term in Academic: *Officially enrolled*, *Assessed* (fees worked out, not yet paid as required), *Enlisted* (not yet assessed) or *Not registered*. A note at the top says how many are not officially enrolled. You see it only for your own classes.
 
 ## Screens at a glance
 
@@ -200,6 +206,8 @@ Students cannot replace scored work. Open the work, clear the score and save: it
 
 **How do final grades become 1.00, 2.00 and so on?**
 Final grades in Learn are percentages. Academic shows each one's equivalent on the school's grading scale (for example 99–100 is 1.00, 75 is 3.00, below 75 is 5.00); the registrar's office keeps the scale.
+
+**What do "Assessed" and "Enlisted" beside a student mean?** The student's registration for the term is not complete: their fees are worked out but not paid as the school requires (*Assessed*), or not worked out yet (*Enlisted*). Keep teaching and grading them. Their final grades reach their record once they are officially enrolled; the registrar's office handles it.
 
 **Why is a section missing from My sections?**
 The registrar assigns sections. If you teach at another campus, switch campus from the menu under your name.

@@ -188,10 +188,10 @@ A campus usually reaches the internet through one or two addresses, so to ATLAS 
 
 ### Admit or decline applicants
 
-New students register themselves with **Register account** on the ATLAS home page: campus, title, first, middle and last name, email, mobile number and a password. Their accounts wait as applicants.
+New students register themselves with **Register account** on the ATLAS home page: campus, title, first, middle and last name, email, mobile number, the fields the school asks (see [Choose what Create Student Account asks](#choose-what-create-student-account-asks)) and a password. Their accounts wait as applicants.
 
-1. Choose **Applicants**. The sidebar badge counts the registrations waiting. Each row shows the name and its parts, the email and mobile number, the date and the preferred campus.
-2. To admit, choose **Admit**, check the details, pick a **Program** if you know it, and choose **Admit**. The student gets a student number and signs in with their email.
+1. Choose **Applicants**. The sidebar badge counts the registrations waiting. Each row shows the name and its parts, the email and mobile number, the date, the preferred campus and the program applied for.
+2. To admit, choose **Admit**, check the details (with the student type, sex, birth date, citizenship, LRN, address and first-degree answer), keep or change the **Program** and **Year level**, and choose **Admit**. The student gets a student number and signs in with their email; the answers go to their student profile in Academic.
 3. To decline, choose **Decline**, type a **Reason (kept on record)** and choose **Decline**.
 
 People can register only while **Let new students register from the sign-in page** is ticked under **Settings & branding → Registration** (see [Set up student registration](#set-up-student-registration)).
@@ -228,11 +228,34 @@ On the parent's page, **Link a student** adds another student (for example, a si
 
 Every campus shares the catalog, terms and settings; each has its own students, teachers, registrars, sections, news and events. Only an empty campus can be removed (**Remove**), and the school always keeps at least one.
 
+### Choose what Create Student Account asks
+
+Besides the campus, title, name, email, mobile number and password (always asked), the **Registration** section of **Settings & branding** lists the school's fields under **What the form asks**, each **Hidden**, **Optional** or **Required**:
+
+| Field | By default |
+|---|---|
+| Program applied for (the programs offered at the campus picked) | Required |
+| Student type and year level | Required |
+| Sex | Required |
+| Birth date | Required |
+| Citizenship | Required |
+| Learner reference number (LRN) | Optional |
+| Home address | Optional |
+| First undergraduate degree? | Optional |
+
+1. Choose **Settings & branding** and scroll to **Registration → What the form asks**.
+2. Pick **Hidden**, **Optional** or **Required** on each row.
+3. Choose **Save settings**.
+
+![Registration → What the form asks: each field Hidden, Optional or Required](admin-registration-fields.jpg)
+
+The result: the form asks exactly those fields, and the built-in privacy notice lists exactly them. A hidden field is not asked and not kept, even if sent. The defaults ask what free higher education and the UniFAST billing need; ask only what admission needs (Data Privacy Act), and confirm the list with the registrar and the data protection officer. The programs listed follow each program's **Offered at** (Admin panel → **Programs**; none ticked: every campus). The setting is also in the Settings center as *Create Student Account: fields asked*.
+
 ### Set up programs, courses, terms and sections
 
 Programs, courses and terms have an **+ Add** button, and **Edit** and **Delete** on every row. A section is edited or deleted from its own page (choose its row, then **Edit section** or **Delete**).
 
-1. **Programs → + Add program**: a **Code** (e.g. BSIT) and **Name**.
+1. **Programs → + Add program**: a **Code** (e.g. BSIT) and **Name**, and, with more than one campus, the campuses it is **Offered at** (none ticked: every campus; Create Student Account lists a campus's programs).
 2. **Courses → + Add course**: the **Code**, **Title**, **Units**, **Prerequisites (must be passed first)** and the programs that take it.
 3. **Terms → + Add term**: the name, the enrollment window, the **Drop deadline**, the class dates, and **Current term**.
 4. **Sections → + Add section**: the course, section name, term, **Capacity**, **Teacher**, room, days and times, and optionally an **Enrollment key**.
@@ -259,9 +282,9 @@ Teachers pick a type for each assignment, quiz or exam. A type that is in use ca
 
 1. Choose **Settings & branding**.
 2. Under **School**: the **School name**, the **Current term** and the **Passing grade (%)**.
-3. Under **Enrollment rules**: **Requests need approval**, **Waitlists**, **Waitlist size per section** and **Maximum units per term** (0 means no limit).
+3. Under **Enrollment rules**: **Requests need approval**, **Waitlists**, **Waitlist size per section**, **Maximum units per term** (0 means no limit) and **Only subjects of the student's curriculum or program** (on by default: students ask for seats only in subjects of their curriculum or offered to their program, and one without a program is told to ask the registrar; the registrar can still add any subject).
 4. Under **Branding**: choose the **Brand** (see [Lead with your school's name and seal](#lead-with-your-school-s-name-and-seal)), a colour theme or **School colour** with its **Accent**, **Upload logo** (PNG, JPEG or WebP, under 300 KB; it replaces the ATLAS mark in the round seal on the sign-in pages), and the **Sign-in headline** (an optional line under the school name on the sign-in pages). **Preview** shows the top bar and the sign-in page as you choose.
-5. Under **Registration**: whether new students may register from the sign-in page, and the school's **Terms of Use** and **Privacy Policy** (see [Set up student registration](#set-up-student-registration)).
+5. Under **Registration**: whether new students may register from the sign-in page, the fields the form asks, and the school's **Terms of Use** and **Privacy Policy** (see [Set up student registration](#set-up-student-registration)).
 6. **Sign-in and passwords** are under **System** (see [Set the rules for passwords and sign-in](#set-the-rules-for-passwords-and-sign-in)).
 7. Under **Uploads, quizzes and parent alerts**: the **Largest upload (MB)** (1 to 15), the **Quiz grace period (seconds)** that answers sent just after a deadline still count, and from how many absences a parent sees them in red.
 8. Under **Numbering**: how new student numbers, employee numbers and document request numbers look. `{YYYY}` or `{YY}` is the year, `{MM}` the month and `{N4}` the serial with at least 4 digits; **Next:** shows the number the next record will get as you type.
@@ -395,6 +418,23 @@ Each paper gets a number when it is issued, from **Settings & branding → Numbe
 ### Who appoints: the permission hris.appoint
 
 **Appoint selected applicants** (*hris.appoint*) lets an account, together with **Recruitment** (*hris.recruitment*), appoint an applicant whose outcome is *Selected*: issue, reprint, cancel and reissue the appointment papers, and make the person an employee, which turns an applicant account into a staff account. HR Manager has it built in. Change it under **Roles & permissions**, or for one account under **Users & Access → Access**. Only an administrator can make the new account a Finance office account.
+
+### Check the enrollment workflow rules
+
+The rules of the enrollment workflow, from registration to the transcript, are settings; each is a default to confirm with the school (the registrar, accounting and the data protection officer). All are in the **Settings center** too.
+
+| Setting | Where | Default |
+|---|---|---|
+| **Create Student Account: fields asked** | Settings & branding → Registration | Program, student type, sex, birth date, citizenship Required; LRN, address, first degree Optional |
+| **Only subjects of the student's curriculum or program** | Settings & branding → Enrollment rules | On |
+| **Order of payment only after the FHE decision** | Academic → Fee schedules → Rules | On (to confirm against RA 10931 and the school's policy) |
+| **Grades post only for officially enrolled students** | Academic → Settings → Enrollment workflow | On |
+| **Record payments made outside ATLAS** (a typed O.R. on a document request, with a reason) | Academic → Settings → Enrollment workflow | Off |
+| **A hold hides the student's grades** | Academic → Settings → Enrollment workflow | Off (to confirm against the Data Privacy Act and the school's policy) |
+| **Offices that put holds**, **Reasons for printing without a request** | Academic → Settings → Enrollment workflow | Registrar, Accounting, Library, Clearance; four common reasons |
+| **Document fees: revenue items** | Academic → Settings → Document fees | None (a request gets its order of payment once its fee has one) |
+
+Who may put holds on students is the permission **Holds on students** (**Roles & permissions**, under *Fees and free higher education*): the registrar and the Chief Accountant by default; give it to another office's account type (the library, for example) for it to put holds from Finance → **Student holds**. Every exception these rules allow (a grade posted for a student not officially enrolled, a payment made outside ATLAS, a hold overridden, a document printed without a request) is kept in the audit with its reason.
 
 ### Restore a default or undo a change
 

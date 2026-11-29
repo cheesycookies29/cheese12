@@ -264,6 +264,10 @@ label.inline { display: flex; align-items: center; gap: 8px; color: var(--muted)
 .badge.red { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
 .badge.gray { background: var(--surface-2); color: var(--muted); }
 .badge.brand, .badge.maroon { background: var(--brand-soft); color: var(--brand-text); border-color: transparent; }
+/* A quiet badge: the registration status beside a student's name (rosters, gradebook, grade sheets). */
+.badge.quiet { background: transparent; border-color: currentColor; font-weight: 500; font-size: 11px; padding: 0 7px; opacity: 0.9; }
+.badge.quiet.gray { color: var(--muted); border-color: var(--border); }
+.reg-line { display: block; margin-top: 2px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .stats .card { padding: 16px 18px; color: var(--text); display: block; }
 .stats a.card:hover { border-color: var(--brand-line); text-decoration: none; }
@@ -640,6 +644,9 @@ a.list-item:hover strong { color: var(--brand-text); }
 .reg-steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; text-align: left; font-size: 14px; line-height: 1.5; }
 .reg-steps strong { color: var(--ink); }
 .policy-text { white-space: pre-wrap; line-height: 1.6; max-width: 70ch; }
+.reg-section { margin: 6px 0 -4px; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
+.reg-radio { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.reg-radio legend { font-weight: 600; font-size: 14px; margin-bottom: 4px; padding: 0; }
 @media (max-width: 560px) {
   .reg-pair { grid-template-columns: minmax(0, 1fr); }
 }
@@ -1910,3 +1917,6 @@ form#sec .grid + h2 { margin-top: 24px; padding-top: 18px; border-top: 1px solid
   .fee-lines select[data-k=itemId] { min-width: 230px; max-width: 300px; }
 }
 .doc-assessment { margin-top: 14px; }
+/* Finance → Student holds: the students found, as buttons to pick one. */
+.list-item.pick { width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; cursor: pointer; font: inherit; color: inherit; }
+.list-item.pick:hover { background: color-mix(in srgb, var(--brand) 6%, transparent); }

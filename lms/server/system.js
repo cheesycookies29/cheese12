@@ -325,6 +325,7 @@ export function registerSystemRoutes(route, ctx, { sides, throttle }) {
     d.guardianLinks = d.guardianLinks.filter((l) => l.guardianId !== u.id && l.studentId !== u.id);
     d.studentProfiles = d.studentProfiles.filter((p) => p.studentId !== u.id);
     d.documentRequests = d.documentRequests.filter((r) => r.studentId !== u.id);
+    d.studentHolds = (d.studentHolds || []).filter((h) => h.studentId !== u.id);
     forgetUser(d, u.id); // its notifications, and its name on others'
     ctx.signOutEverywhere(u.id);
     unlockUsername(u.username);

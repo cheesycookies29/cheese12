@@ -237,14 +237,15 @@ When your school lets new students register on the ATLAS home page, the sign-in 
 2. Pick your **Preferred Campus** (when the school has one campus, it is filled in for you).
 3. Pick your **Title** and type your **First Name**, **Middle Name** (leave it empty if you have none) and **Last Name**, as on your birth certificate.
 4. Type your **Email Address** and your **Mobile Number**, as `09XXXXXXXXX` or `+639XXXXXXXXX`. You will sign in with this email.
-5. Choose a **Password** and type it again under **Confirm Password**. The eye button beside each box shows or hides what you typed.
-6. Read the **Privacy Policy** (and the **Terms of Use**, when your school has them) from the line at the bottom, then choose **Register student account**.
+5. Under **About your application**, answer what your school asks (fields marked *(optional)* can be left blank): **Program Applied For** (the programs offered at the campus you picked); **Student Type**: *New student* (first year, from senior high school), *Transferee*, *Returnee* or *Cross-enrollee*, and for all but new students the **Year Level You Enter**; **Sex** and **Birth Date**, as on your PSA birth certificate; **Citizenship**; your **Learner Reference Number (LRN)**, the 12 digits on your senior high school report card; your **Home Address**; and **Is this your first undergraduate degree?**
+6. Choose a **Password** and type it again under **Confirm Password**. The eye button beside each box shows or hides what you typed.
+7. Read the **Privacy Policy** (and the **Terms of Use**, when your school has them) from the line at the bottom, then choose **Register student account**.
 
 *Registration received* opens and says what happens next. If the email can be used for a new account, the registrar reviews your request; if you already have an account with it, no second one is made.
 
 ![Registration received: the registrar reviews the registration, then the student signs in with their email](getting-started-registered.jpg)
 
-The registrar reviews your registration. Until you are admitted, signing in says *Your application is still being reviewed*. Once you are admitted, you get a student number and sign in with your email and the password you chose. Your program and year level are set later, when you are admitted or enroll. Already have an account? Choose **Click here** at the bottom of the form to go back to signing in.
+The registrar reviews your registration. Until you are admitted, signing in says *Your application is still being reviewed*. Once you are admitted, you get a student number and sign in with your email and the password you chose. The registrar admits you to the program you applied for (or tells you otherwise), and your answers go to your student record: free higher education, for example, reads your citizenship and whether this is your first undergraduate degree. Already have an account? Choose **Click here** at the bottom of the form to go back to signing in.
 
 ### Apply for a job at the school
 
@@ -284,7 +285,7 @@ Fill the form in and hand it in where it says. A form you cannot find may not be
 | Screen or button | What it is for |
 |---|---|
 | Sign-in page | The ATLAS home page before you sign in: the **Sign in** card (**Username or email** and **Password**), the Keycloak button when your school uses it, **Register account** when the school lets new students register, **Job openings** when the school has some, and **Forms** when the school has forms for everyone; **Help & guides** and **Dark mode** at the top right |
-| Create Student Account | **Register account**: a new student's campus, title, name, email, mobile number and password; then *Registration received* |
+| Create Student Account | **Register account**: a new student's campus, title, name, email, mobile number, the school's fields (program, student type and year level, sex, birth date, citizenship, LRN, address, first degree) and password; then *Registration received* |
 | Bell (top bar) | Your notifications: the latest, **Mark all as read**, **Unread only** and **See all notifications** |
 | Notifications | The full list, by system and unread, with **Show more** |
 | ATLAS home page | Your greeting, account type and campus, **Your systems** (cards with figures from your work and a star to pin, in a row with arrows and dots, or all at once in **Compact**), **Tools** (PDF Studio, for the account types that have it), **Administration** (administrators and registrars: the Admin panel and shortcuts into it), **Announcements** and **Upcoming events** |
@@ -330,7 +331,7 @@ Fill the form in and hand it in where it says. A form you cannot find may not be
 
 **My email does not work for signing in, but my username does.** Signing in with an email works only when exactly one ATLAS account has that email. Sign in with your username, and ask the registrar or an administrator to check the email on your account.
 
-**What do the Terms of Use and the Privacy Policy say?** Choose them in the line at the bottom of **Create Student Account**; they open the school's own page or text. The Privacy Policy lists what the form collects (campus, title, name, email, mobile number and password) and why: to consider your registration and contact you about it. The Terms of Use link shows only when your school has written its own.
+**What do the Terms of Use and the Privacy Policy say?** Choose them in the line at the bottom of **Create Student Account**; they open the school's own page or text. The Privacy Policy lists exactly what the form collects (campus, title, name, email, mobile number, the fields your school asks such as the program, sex, birth date and citizenship, and the password) and why: to consider your registration and contact you about it. The Terms of Use link shows only when your school has written its own.
 
 **ATLAS says "This school signs in with Keycloak."** Your school has switched ATLAS passwords off. Choose the Keycloak button instead.
 

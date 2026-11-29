@@ -3,7 +3,8 @@
 // A student asks for a seat in a section. The request is checked in this order:
 //   1. the account is an active student, and the section is not cancelled;
 //   2. (students only) the section is open, the term's enrollment window is open,
-//      and the enrollment key matches when the section has one;
+//      the enrollment key matches when the section has one, and (a setting, on by default) the
+//      subject is in the student's curriculum or offered to their program;
 //   3. not already holding a place in the same course this term;
 //   4. (unless the registrar forces it) not already passed, prerequisites passed,
 //      unit limit for the term, no clash with the student's other classes;
@@ -53,6 +54,13 @@ export function termOpen(term, today) {
   return Boolean(term?.enrollStart && term?.enrollEnd && today >= term.enrollStart && today <= term.enrollEnd);
 }
 
+// A subject of the student's curriculum, or offered to the student's program.
+export function inProgram(data, student, course) {
+  const cur = student.curriculumId ? findById(data.curricula || [], student.curriculumId) : null;
+  if (cur?.terms?.some((t) => (t.courseIds || []).includes(course.id))) return true;
+  return Boolean(student.programId && (course.programIds || []).includes(student.programId));
+}
+
 // Checks a request without saving anything. Returns { status, course, term } or throws a 400 with the reason.
 export function evaluate(data, { student, section, today, key, asAdmin = false, force = false }) {
   const rules = data.settings.enrollment;
@@ -77,6 +85,14 @@ export function evaluate(data, { student, section, today, key, asAdmin = false, 
     }
     if (section.enrollmentKey && String(key ?? '').trim() !== section.enrollmentKey) {
       fail(key ? 'That enrollment key is not correct.' : 'This section needs an enrollment key. Ask the teacher or registrar for it.');
+    }
+    // Only subjects of the student's curriculum or program (a setting, on by default; E8).
+    if (rules.programCoursesOnly !== false) {
+      if (!student.programId) fail('Your program is not set yet, so ATLAS cannot tell which subjects are yours. Ask the registrar to set your program, then ask for seats.');
+      if (!inProgram(data, student, course)) {
+        const program = findById(data.programs, student.programId);
+        fail(`${course.code} is not in your curriculum or your program (${program?.code || 'your program'}). Ask the registrar if you need to take it.`);
+      }
     }
   }
 

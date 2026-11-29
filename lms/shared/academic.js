@@ -98,7 +98,15 @@ export const DEFAULT_ACADEMIC_SETTINGS = {
   honors: { maxGwa: 1.75, worstGrade: 2.5, minUnits: 15 }, // dean's list for a term
   registrar: { name: '', title: 'University Registrar' },
   passingGrade: PASSING_GRADE, // the lowest passing grade on the scale; worse grades fail
+  // ----- Enrollment workflow rules (each to confirm with the school) -----
+  postOnlyOfficial: true, // posting a grade sheet skips students not officially enrolled, unless the poster includes them with a reason (E3)
+  feeItems: {}, // document type → Finance revenue item the fee is collected under (its order of payment, E4)
+  recordOutsidePayments: false, // the registrar may record an O.R. issued outside ATLAS on a document request, with a reason (E4)
+  holdOffices: ['Registrar', 'Accounting', 'Library', 'Clearance'], // offices that put holds on students (E5)
+  holdsHideGrades: false, // a student with an active hold does not see their grades (UIS-PL-52; to confirm against the Data Privacy Act and the school's policy)
+  printReasons: ['Registrar\'s file copy', 'Official request from another school', 'Requested by a government agency', 'Replacement of a damaged copy'], // offered when a document is printed without a request (E5)
 };
+export const HOLD_STATUS = { active: 'Active', lifted: 'Lifted' };
 
 // Problems with a grading scale (sorted highest band first), or [] when it is fine.
 export function scaleProblems(scale, passing = PASSING_GRADE) {
@@ -145,5 +153,5 @@ export const ACADEMIC_PERMISSION_LABELS = [
   ['academic.records', 'Edit student records, credit subjects, post grade sheets, issue documents'],
   ['academic.curricula', 'Build and post curricula; colleges'],
   ['grades.approve', 'Approve grade sheets and grade changes'],
-  ['academic.settings', 'Grading scale, requirements, document fees and signatories'],
+  ['academic.settings', 'Grading scale, requirements, document fees and signatories, and the enrollment workflow rules'],
 ];

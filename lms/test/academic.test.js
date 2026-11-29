@@ -19,6 +19,8 @@ async function school(env) {
   await s.admin.post('/api/admin/users', { role: 'dean', username: 'dean', name: 'Dan Dean', password: PW, mustChangePassword: false });
   const reg = await signIn('reg');
   const dean = await signIn('dean');
+  // Posting only for officially enrolled students, and payments at the cashier, have their own tests (academic-enrollment.test.js).
+  await reg.put('/api/academic/settings', { postOnlyOfficial: false });
   // A 2-year curriculum: PROG1 and MATH in 1-1, PROG2 (needs PROG1) and ART in 1-2.
   let cur = await dean.post('/api/academic/curricula', { programId: program.id, series: '2026', years: 2 });
   cur = await dean.put(`/api/academic/curricula/${cur.id}`, {
@@ -191,9 +193,10 @@ test('document requests and verifiable documents', async () => {
   assert.equal(req.fee, 300);
   assert.equal(req.status, 'requested');
   assert.match(req.refNo, /^DR\d{4}-00001$/);
+  await f.reg.put('/api/academic/settings', { recordOutsidePayments: true }); // the cashier's way: academic-enrollment.test.js
   await assert.rejects(f.reg.put(`/api/academic/requests/${req.id}`, { action: 'pay' }), /O\.R\./);
   await assert.rejects(f.reg.post('/api/academic/documents', { type: 'tor', studentId: sid, requestId: req.id }), /not paid yet/);
-  await f.reg.put(`/api/academic/requests/${req.id}`, { action: 'pay', orNo: '7009007' });
+  await f.reg.put(`/api/academic/requests/${req.id}`, { action: 'pay', orNo: '7009007', payReason: 'Paid at the old cash window' });
   await f.reg.put(`/api/academic/requests/${req.id}`, { action: 'process' });
   const doc = await f.reg.post('/api/academic/documents', { type: 'tor', studentId: sid, requestId: req.id });
   assert.match(doc.code, /^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/);
@@ -269,7 +272,7 @@ test('access: who may open Academic, and campus scope', async () => {
   const rn = await f.signIn('reg.north');
   assert.equal((await rn.get('/api/academic/students')).length, 0);
   await assert.rejects(rn.get(`/api/academic/students/${f.students.s1.id}`), status(404));
-  const doc = await f.reg.post('/api/academic/documents', { type: 'gmc', studentId: f.students.s1.id });
+  const doc = await f.reg.post('/api/academic/documents', { type: 'gmc', studentId: f.students.s1.id, reason: 'Registrar\'s file copy' });
   assert.equal((await f.reg.get(`/api/academic/documents/${doc.code}`)).code, doc.code);
   await assert.rejects(rn.get(`/api/academic/documents/${doc.code}`), status(404), 'not a student at their campus');
   // Settings: registrars change the scale; deans cannot.

@@ -30,7 +30,7 @@ export function guardianChildren(data, guardianId) {
     .filter((x) => x.student);
 }
 
-export function registerGuardianRoutes(route, ctx, { standing, resultFor, isOpen }) {
+export function registerGuardianRoutes(route, ctx, { standing, resultFor, isOpen, dueBeforeEnrolled }) {
   const { db, nowLocal } = ctx;
   const data = () => db.data;
   const save = () => db.save();
@@ -58,9 +58,10 @@ export function registerGuardianRoutes(route, ctx, { standing, resultFor, isOpen
     .filter((x) => x.s);
 
   // One activity as the guardian sees it: no questions, no answers, just where the student stands.
-  function activityState(x, r) {
+  function activityState(x, r, studentId) {
     if (r.score != null) return 'scored';
     if (r.submitted) return r.toGrade ? 'to-grade' : 'handed-in';
+    if (dueBeforeEnrolled?.(x, studentId)) return 'before-enrolled'; // due before the student joined the class: not counted as behind
     const now = nowLocal();
     if (x.opensAt && now < x.opensAt) return 'not-open';
     if (x.dueAt && now > x.dueAt) return isOpen(x) ? 'overdue' : 'missing';
@@ -73,7 +74,7 @@ export function registerGuardianRoutes(route, ctx, { standing, resultFor, isOpen
       const type = data().activityTypes.find((t) => t.id === x.typeId);
       return {
         id: x.id, title: x.title, kind: x.kind || 'task', type: type?.name || '', opensAt: x.opensAt || '', dueAt: x.dueAt || '', points: x.points,
-        state: activityState(x, r), score: r.score, late: Boolean(r.late), submittedAt: r.submittedAt || null, attempts: r.attempts ?? null,
+        state: activityState(x, r, studentId), score: r.score, late: Boolean(r.late), submittedAt: r.submittedAt || null, attempts: r.attempts ?? null,
       };
     })
     .sort((a, b) => (a.dueAt || '9').localeCompare(b.dueAt || '9'));

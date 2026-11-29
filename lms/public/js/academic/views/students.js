@@ -10,6 +10,7 @@ import { evaluationSummary, evaluationTable, recordTerms, currentTerm } from './
 import { feesTab, registrationBadge } from './fees.js';
 import { REGISTRATION_STATUS } from '/shared/fees.js';
 import { formLink } from '../../forms.js';
+import { printDocument, requestPayment } from './documents.js';
 
 const FILTERS = [['', 'All students'], ['no-curriculum', 'No curriculum'], ['requirements', 'Missing requirements'], ['inc', 'With an INC'], ['reg:enlisted', 'Enlisted, not assessed'], ['reg:assessed', 'Assessed, not officially enrolled'], ['reg:enrolled', 'Officially enrolled']];
 
@@ -64,9 +65,11 @@ export async function studentRecordView(el, params, query) {
   const edit = can('academic.records');
   const counts = { grades: rec.terms.reduce((a, t) => a + t.records.length, 0), documents: rec.requests.length };
   const reload = () => studentRecordView(el, params, query);
+  const activeHolds = (rec.holds || []).filter((h) => h.status === 'active');
 
   mount(el, html`
     ${pageHead(s.name, html`${s.studentNo || 'No student no.'} · ${s.program ? `${s.program.code} · ` : ''}${yearLabel(s.yearLevel)} · ${studentTypeLabel(rec.profile.studentType)}${s.campus ? ` · ${s.campus}` : ''}`, '', ['/students', 'Students'])}
+    ${activeHolds.length ? html`<div class="notice bad">${icon('lock')}<p><strong>${activeHolds.length === 1 ? 'Hold' : `${activeHolds.length} holds`}:</strong> ${activeHolds.map((h) => `${h.office}: ${h.reason}`).join('; ')}. Documents are not released or printed until ${activeHolds.length === 1 ? 'it is' : 'they are'} lifted, unless you override with a reason. <a href="#/students/${s.id}?tab=overview">Holds</a></p></div>` : ''}
     <nav class="tabs">${TABS.map(([t, label, ic]) => html`<a href="#/students/${s.id}?tab=${t}" class="${t === tab ? 'active' : ''}">${icon(ic, 16)} ${label}${counts[t] ? html` <span class="count">${counts[t]}</span>` : ''}</a>`)}</nav>
     <div id="tab"></div>`);
   const body = el.querySelector('#tab');
@@ -80,12 +83,14 @@ export async function studentRecordView(el, params, query) {
           <div class="card-head"><h2>${icon('calendar')} ${rec.current.termName || 'Current term'}</h2><span class="muted">${rec.current.registration && rec.current.registration !== 'none' ? html`<a href="#/students/${s.id}?tab=fees">${registrationBadge(rec.current.registration)}</a> · ` : ''}${rec.current.units} units</span></div>
           ${currentTerm(rec.current)}
         </section>
+        ${holdsCard(rec, s)}
         <section class="card">
           <div class="card-head"><h2>${icon('inbox')} Requirements</h2><span class="muted">${reqDone} of ${rec.requirements.length}</span></div>
           ${formLink('T-49', { lead: 'Enrollment form:', block: true })}
           ${rec.requirements.length ? html`<form id="reqs" class="req-list">${rec.requirements.map((r) => html`<label class="check-row"><input type="checkbox" name="${r.id}" ${r.submitted ? 'checked' : ''} ${edit ? '' : 'disabled'} /><span>${r.name}${r.submitted ? html`<small>Received ${fmtDate(r.at.slice(0, 10))} · ${r.by}</small>` : ''}</span></label>`)}</form>` : html`<p class="muted">None for a ${studentTypeLabel(rec.profile.studentType).toLowerCase()}.</p>`}
         </section>
       </div>`);
+    wireHolds(el, rec, s, reload);
     el.querySelector('#reqs')?.addEventListener('change', async (e) => {
       try {
         await api.put(`/api/academic/students/${s.id}/requirements`, { requirements: { [e.target.name]: e.target.checked } });
@@ -160,22 +165,16 @@ export async function studentRecordView(el, params, query) {
   if (tab === 'documents') {
     mount(body, html`
       ${edit ? html`<section class="card"><div class="card-head"><h2>${icon('file')} Print a document</h2></div>
-        <p class="muted small">Each printout gets a code and a QR code that anyone can check at /verify.</p>
+        <p class="muted small">Each printout gets a code and a QR code that anyone can check at /verify. A transcript or certification is printed from the student's paid request (Document requests), or here with the reason for printing it without one; the reason is kept in the audit and printed in the footer.</p>
         <div class="doc-buttons">${DOCUMENT_TYPES.map((d) => html`<button class="btn" data-issue="${d.id}">${d.label}</button>`)}</div></section>` : ''}
       <section class="card"><div class="card-head"><h2>Requests</h2>${edit ? html`<button class="btn sm" id="new-req">${icon('plus', 14)} New request</button>` : ''}</div>
         ${rec.requests.length ? html`<table class="table compact"><thead><tr><th>Ref.</th><th>Document</th><th>Purpose</th><th class="num">Fee</th><th>Status</th></tr></thead>
-          <tbody>${rec.requests.map((r) => html`<tr><td>${r.refNo}<small>${fmtDate(r.createdAt.slice(0, 10))}</small></td><td>${docType(r.type)?.label} ×${r.copies}</td><td>${r.purpose}</td><td class="num">₱${r.fee}${r.orNo ? html`<small>O.R. ${r.orNo}</small>` : ''}</td><td>${requestBadge(r.status)}</td></tr>`)}</tbody></table>` : html`<p class="muted">No requests.</p>`}
+          <tbody>${rec.requests.map((r) => html`<tr><td>${r.refNo}<small>${fmtDate(r.createdAt.slice(0, 10))}</small></td><td>${docType(r.type)?.label} ×${r.copies}</td><td>${r.purpose}</td><td class="num">₱${r.fee}${requestPayment(r)}</td><td>${requestBadge(r.status)}</td></tr>`)}</tbody></table>` : html`<p class="muted">No requests.</p>`}
         <p class="muted small"><a href="#/requests">All document requests ${icon('chevronRight', 12)}</a></p>
       </section>`);
-    body.addEventListener('click', async (e) => {
+    body.addEventListener('click', (e) => {
       const type = e.target.dataset.issue;
-      if (!type) return;
-      try {
-        const doc = await api.post('/api/academic/documents', { type, studentId: s.id });
-        location.hash = `#/print/${doc.code}`;
-      } catch (err) {
-        toast(err.message, 'error');
-      }
+      if (type) printDocument({ type, studentId: s.id, reasons: rec.printReasons });
     });
     el.querySelector('#new-req')?.addEventListener('click', () => modal({
       title: 'New document request',
@@ -218,6 +217,7 @@ export async function studentRecordView(el, params, query) {
         <label class="field"><span>Civil status</span><input name="civilStatus" value="${p.civilStatus || ''}" ${dis} /></label>
         <label class="field"><span>Citizenship</span><input name="citizenship" value="${p.citizenship || ''}" placeholder="Filipino" ${dis} /></label>
         <label class="field"><span>Earlier bachelor's degree</span><input name="priorDegree" value="${p.priorDegree || ''}" placeholder="None" ${dis} /><span class="hint">Degree and year, if the student already has one (free higher education).</span></label>
+        <label class="field"><span>First undergraduate degree?</span><select name="firstDegree" ${dis}>${option('', 'Not known', !p.firstDegree)}${option('yes', 'Yes (no bachelor\'s degree yet)', p.firstDegree === 'yes')}${option('no', 'No (already has one)', p.firstDegree === 'no')}</select><span class="hint">As the student answered at registration (free higher education).</span></label>
         <label class="field"><span>Contact no.</span><input name="contactNo" value="${p.contactNo || ''}" inputmode="tel" ${dis} /></label>
         <label class="field span-3"><span>Home address</span><input name="address" value="${p.address || ''}" ${dis} /></label>
         <label class="field"><span>Parent / guardian</span><input name="guardianName" value="${p.guardianName || ''}" ${dis} /></label>
@@ -247,4 +247,39 @@ export async function studentRecordView(el, params, query) {
     mount(body, html`<section class="card"><h2>${icon('clock')} History</h2><p class="muted small">Every change to this record in Academic: who, what and when.</p>
       ${rec.history.length ? html`<div class="list">${rec.history.map((a) => html`<div class="list-item"><span class="item-ic">${icon('edit', 16)}</span><span class="grow"><strong>${a.action}</strong><small>${a.by} · ${new Date(a.at).toLocaleString('en-PH')}</small></span></div>`)}</div>` : html`<p class="muted">Nothing yet.</p>`}</section>`);
   }
+}
+
+// ----- Holds (the registrar and the offices given "Holds on students") -----
+function holdsCard(rec, s) {
+  const holds = rec.holds || [];
+  const active = holds.filter((h) => h.status === 'active');
+  const lifted = holds.filter((h) => h.status !== 'active').slice(0, 3);
+  return html`<section class="card" id="holds">
+    <div class="card-head"><h2>${icon('lock')} Holds</h2>${can('academic.holds') ? html`<button class="btn sm" id="add-hold">${icon('plus', 14)} Put a hold</button>` : ''}</div>
+    ${active.length ? html`<div class="list">${active.map((h) => html`<div class="list-item"><span class="item-ic danger">${icon('lock', 16)}</span><span class="grow"><strong>${h.office}</strong><small>${h.reason} · ${h.placedBy}, ${fmtDate(h.placedAt.slice(0, 10))}</small></span>
+      ${can('academic.holds') ? html`<button class="btn sm" data-lift="${h.id}">Lift</button>` : ''}</div>`)}</div>`
+      : html`<p class="muted">None. While a hold is active, document requests are not released and documents are not printed (unless overridden with a reason).</p>`}
+    ${lifted.length ? html`<p class="muted small">Lifted: ${lifted.map((h) => `${h.office} (${fmtDate(h.liftedAt.slice(0, 10))}, ${h.liftedBy})`).join('; ')}</p>` : ''}
+  </section>`;
+}
+function wireHolds(el, rec, s, reload) {
+  el.querySelector('#add-hold')?.addEventListener('click', () => modal({
+    title: `Put a hold on ${s.name}`, submitLabel: 'Put the hold',
+    body: html`<label class="field"><span>Office</span><select name="office" required>${(rec.holdOffices || []).map((o) => option(o, o))}</select></label>
+      <label class="field"><span>Reason</span><textarea name="reason" rows="2" required placeholder="e.g. Two overdue books from the main library"></textarea><span class="hint">The student sees the office and this reason, and is told on the bell.</span></label>`,
+    async onSubmit(form) {
+      await api.post('/api/holds', { studentId: s.id, ...formData(form) });
+      toast('Hold put on the record.');
+      reload();
+    },
+  }));
+  el.querySelectorAll('[data-lift]').forEach((b) => b.addEventListener('click', () => modal({
+    title: 'Lift the hold', submitLabel: 'Lift',
+    body: html`<label class="field"><span>Note (optional)</span><input name="note" placeholder="e.g. Books returned" /></label>`,
+    async onSubmit(form) {
+      await api.post(`/api/holds/${b.dataset.lift}/lift`, formData(form));
+      toast('Hold lifted.');
+      reload();
+    },
+  })));
 }

@@ -60,6 +60,7 @@ const ACT_STATE = {
   overdue: () => badge('Past due · late work accepted', 'red'),
   missing: () => badge('Missing', 'red'),
   'not-open': (a) => badge(a.opensAt ? `Opens ${fmtDateTime(a.opensAt)}` : 'Not open yet', 'gray'),
+  'before-enrolled': () => badge('Due before enrolling in the class', 'gray'),
 };
 
 const TABS = {

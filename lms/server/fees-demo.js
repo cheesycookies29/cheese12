@@ -6,10 +6,11 @@
 // student with an earlier degree who pays, one with a TES grant), an order of payment paid with a
 // demo official receipt and one unpaid, and a UniFAST validation file. Every record is demo: true
 // and goes with the demo (server/fees.js removeFeesDemo).
+import { randomUUID } from 'node:crypto';
 import { FEE_COLLECTIONS } from './fees.js';
 
 export function addFeesDemo(data, ctx) {
-  const before = Object.fromEntries([...FEE_COLLECTIONS, 'finReceipts', 'finAudit', 'auditLog'].map((k) => [k, new Set((data[k] || []).map((x) => x.id))]));
+  const before = Object.fromEntries([...FEE_COLLECTIONS, 'finReceipts', 'finAudit', 'auditLog', 'studentHolds'].map((k) => [k, new Set((data[k] || []).map((x) => x.id))]));
   const by = (username, role) => data.users.find((u) => u.demo && u.role === role && (u.username === username || u.username === `${username}2`));
   const registrar = by('registrar.demo', 'registrar');
   const accountant = by('accountant.demo', 'accountant');
@@ -98,6 +99,49 @@ export function addFeesDemo(data, ctx) {
       if (op) C.post(`/api/finance/orders-of-payment/${op.id}/receipt`, { mode: 'cash' });
     }
     if (joshua && data.assessments.some((a) => a.studentId === joshua.id && a.status === 'current' && a.net > 0)) R.post(`/api/academic/students/${joshua.id}/orders`, { termId: term.id });
+
+    // ----- Last term: who was officially enrolled -----
+    // Everyone whose grades were posted; of ED101's class (its sheet waits to be posted), every other
+    // student only: posting skips the rest, who were never officially enrolled.
+    const past = data.terms.find((t) => t.demo && t.name === 'Demo: Previous Term');
+    if (past) {
+      const posted = new Set(data.academicRecords.filter((r) => r.demo && r.termId === past.id).map((r) => r.studentId));
+      const ed = course('ED101') && data.sections.find((x) => x.demo && x.termId === past.id && x.courseId === course('ED101').id);
+      const edClass = ed ? data.enrollments.filter((e) => e.sectionId === ed.id).map((e) => e.studentId).sort() : [];
+      const official = new Set([...posted, ...edClass.filter((_, i) => i % 2 === 0)]);
+      const at = `${past.startDate}T08:00:00.000Z`;
+      for (const id of official) {
+        if (data.registrations.some((r) => r.studentId === id && r.termId === past.id)) continue;
+        const st = data.users.find((u) => u.id === id);
+        data.registrations.push({
+          id: randomUUID(), demo: true, studentId: id, termId: past.id, campusId: st?.campusIds?.[0] || main.id, status: 'enrolled', fhe: { decision: null, disqualifications: [] },
+          officialAt: at, officialBy: 'Demo data', officialVia: 'zero', overrideReason: '', history: [{ at, by: 'Demo data', status: 'enrolled', note: 'nothing to pay' }], createdAt: at,
+        });
+      }
+    }
+
+    // ----- Document requests: each with a fee has its order of payment; those already past
+    // "requested" were paid at the cashier (the O.R. moved them on); the unpaid ones wait in the queue.
+    const fees = data.academicSettings.feeItems ||= {};
+    const known = (id) => data.finSettings.revenueItems.some((r) => r.id === id);
+    for (const [type, name] of [['tor', 'Transcript of records'], ['cog', 'Certification fee'], ['coe', 'Certification fee'], ['gmc', 'Certification fee'], ['hd', 'Certification fee']]) if (!known(fees[type])) fees[type] = item(name);
+    for (const r of data.documentRequests.filter((x) => x.demo && x.fee > 0 && x.status !== 'cancelled' && !x.orderId)) {
+      const was = r.status;
+      Object.assign(r, { status: 'requested', orNo: '' });
+      try {
+        R.post(`/api/academic/requests/${r.id}/order`);
+        if (was !== 'requested') {
+          C.post(`/api/finance/orders-of-payment/${r.orderId}/receipt`, { mode: 'cash' });
+          r.status = was; // processing, ready or released since
+        }
+      } catch {
+        r.status = was; // no fee list (Finance's demo not loaded): left as it was
+      }
+    }
+
+    // ----- A hold: the library, on Paolo (his certificate is ready, but cannot be released yet) -----
+    const paolo = student('paolo.demo');
+    if (paolo) R.post('/api/holds', { studentId: paolo.id, office: 'Library', reason: 'Two overdue books from the main library (borrowed last term)' });
 
     // ----- UniFAST's validation of the TES grantee (a made-up file) -----
     if (camille?.studentNo) {

@@ -32,7 +32,7 @@ Try this with the demo school: sign in as `cashier.demo` (password `demo1234`).
 
 ![Issuing an official receipt](cashier-issue-or.jpg)
 
-3. Open **Orders of payment**. Joshua Manalo's order of payment is *Unpaid*. Choose **Receive payment**, keep the amount, mode *Cash* and today's date, and choose **Issue O.R.**. The receipt opens ready to print, and in Academic Joshua is now *Officially enrolled*.
+3. Open **Orders of payment**. Joshua Manalo's order of payment (*Assessment*) is *Unpaid*; below it are document requests' orders, such as Carlo Reyes's transcript. Choose **Receive payment**, keep the amount, mode *Cash* and today's date, and choose **Issue O.R.**. The receipt opens ready to print, and in Academic Joshua is now *Officially enrolled*.
 
 ![Orders of payment waiting for the cashier](cashier-orders.jpg)
 
@@ -120,14 +120,14 @@ To cancel a receipt you issued that is not yet on an RCD, choose **Cancel** on i
 
 ### Receive a payment on an order of payment
 
-A student's order of payment comes from their assessment in Academic: the registrar makes it, with a number (*OP2026-00001*) and the fees still to pay after free higher education and scholarships. The student brings the number.
+A student's order of payment comes from Academic, with a number (*OP2026-00001*): from their assessment (the registrar makes it once free higher education is decided, with the fees still to pay after it and scholarships), or from a document request with a fee (a transcript, a certificate: made with the request). The **For** column says which (*Assessment* and the term, or *Document request* and its reference). The student brings the number.
 
 1. Open **Orders of payment**. The **To be paid** tab lists the unpaid and partly paid ones at your campus, oldest first; type the number or the student's name and choose **Find**.
 2. Choose **Receive payment** on the row (or open it and choose **Receive payment**).
 3. Check the **Amount received** (the balance; a smaller amount pays the fees in order), the **Date** and the **Mode** (with the check number and bank for a check). If the fees are in more than one fund, pick the **Fund cluster**: one receipt per fund.
 4. Choose **Issue O.R.**. The receipt comes from your booklet for that fund and opens ready to print.
 
-The result: the receipt's lines are the order's fees, credited to their revenue items, and are reported on your next RCD like any receipt. The payment goes back to Academic: the order is *Partly paid* or *Paid*, and the student becomes *Officially enrolled* when paid as the school's rule requires. If you cancel the receipt (under **Official receipts**), the payment no longer counts and the order is unpaid again. Only the registrar cancels an order of payment, and not once it has a receipt.
+The result: the receipt's lines are the order's fees, credited to their revenue items (a document's fee to the item the registrar picked for it, such as *Transcript of records*), and are reported on your next RCD like any receipt. The payment goes back to Academic: the order is *Partly paid* or *Paid*; for an assessment, the student becomes *Officially enrolled* when paid as the school's rule requires; for a document request, the request becomes *Paid* and the registrar prepares the document. If you cancel the receipt (under **Official receipts**), the payment no longer counts and the order is unpaid again. Only the registrar cancels an order of payment, and not once it has a receipt.
 
 ### Report and deposit collections
 
@@ -180,7 +180,7 @@ Where a screen asks for a form, **Get the form** sits beside it: on **Cash advan
 | LDDAP-ADA | Lists of approved ADA vouchers for the bank |
 | Cash advances | Outstanding and settled advances; new advance |
 | Taxes withheld | Monthly summary, remittances, quarterly alphalist, BIR 2307 |
-| Orders of payment | Students' orders of payment at your campus: receive the payment and issue the O.R.; paid, cancelled and all |
+| Orders of payment | Students' orders of payment at your campus, from assessments and document requests: receive the payment and issue the O.R.; paid, cancelled and all |
 | Official receipts | Issue, print and cancel receipts |
 | Collections & deposits | Prepare RCDs and record deposits |
 | Accountable forms | O.R. booklets and the RAAF |

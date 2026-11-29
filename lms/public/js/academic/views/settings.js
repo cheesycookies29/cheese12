@@ -52,11 +52,26 @@ export async function settingsView(el) {
             <label class="field"><span>Title</span><input name="regTitle" value="${s.registrar.title}" ${dis} /></label>
           </div>
           <h3 class="sub-h">Document fees (₱ per copy)</h3>
-          <div class="grid three">${DOCUMENT_TYPES.map((d) => html`<label class="field"><span>${d.short} · ${d.label}</span><input type="number" min="0" name="fee-${d.id}" value="${s.fees[d.id]}" ${dis} /></label>`)}</div>
+          <p class="muted small">A request with a fee gets an order of payment in the cashier's queue (Finance → Orders of payment), collected under the revenue item picked here; the cashier's O.R. marks the request paid.</p>
+          <div class="table-scroll"><table class="table compact no-stack"><thead><tr><th>Document</th><th class="num">Fee</th><th>Revenue item (Finance's fee list)</th></tr></thead>
+            <tbody>${DOCUMENT_TYPES.map((d) => html`<tr><td>${d.short}<small>${d.label}</small></td><td class="num"><input type="number" min="0" name="fee-${d.id}" value="${s.fees[d.id]}" ${dis} aria-label="${d.label}: fee" style="max-width:110px" /></td>
+              <td><select name="item-${d.id}" ${dis} aria-label="${d.label}: revenue item">${option('', s.fees[d.id] > 0 ? 'Pick one (no order of payment without it)' : 'None (no fee)')}${(s.revenueItems || []).map((r) => option(r.id, `${r.name} · ${r.code}`, r.id === s.feeItems?.[d.id]))}</select></td></tr>`)}</tbody></table></div>
           ${edit ? html`<div class="actions end"><button class="btn primary" type="submit">Save</button></div>` : ''}
         </form>
       </div>
     </div>
+    <form class="card" id="workflow">
+      <div class="card-head"><h2>${icon('flag')} Enrollment workflow</h2></div>
+      <p class="muted small">Defaults to confirm with the school (the registrar, accounting and the data protection officer). Every exception is kept in the audit with its reason.</p>
+      <label class="field check"><input type="checkbox" name="postOnlyOfficial" ${s.postOnlyOfficial !== false ? 'checked' : ''} ${dis} /> <span><strong>Grades post only for officially enrolled students.</strong> Posting a grade sheet skips the students who are not officially enrolled; whoever posts can post them anyway with a reason, one by one or all at once. Teachers grade everyone as usual.</span></label>
+      <label class="field check"><input type="checkbox" name="recordOutsidePayments" ${s.recordOutsidePayments ? 'checked' : ''} ${dis} /> <span><strong>Record payments made outside ATLAS.</strong> On a document request, the registrar may type an official receipt issued outside ATLAS, with the reason (its order of payment is cancelled). Off: the cashier receives every payment from the order of payment.</span></label>
+      <label class="field check"><input type="checkbox" name="holdsHideGrades" ${s.holdsHideGrades ? 'checked' : ''} ${dis} /> <span><strong>A hold hides the student's grades.</strong> While a hold is active, the student does not see their grades in Academic or their final grades in Learn (staff still do). Off by default. <em>To confirm against the Data Privacy Act and the school's policy</em> (a student's right to their own records).</span></label>
+      <div class="grid two">
+        <label class="field"><span>Offices that put holds (one per line)</span><textarea name="holdOffices" rows="4" ${dis}>${(s.holdOffices || []).join('\n')}</textarea><span class="hint">The registrar and the offices given <strong>Holds on students</strong> (Roles &amp; permissions) put and lift them.</span></label>
+        <label class="field"><span>Reasons for printing without a request (one per line)</span><textarea name="printReasons" rows="4" ${dis}>${(s.printReasons || []).join('\n')}</textarea><span class="hint">Offered when a transcript or certification is printed from the record without a paid request; another reason can be typed.</span></label>
+      </div>
+      ${edit ? html`<div class="actions end"><button class="btn primary" type="submit">Save</button></div>` : ''}
+    </form>
     <form class="card" id="reqs">
       <div class="card-head"><h2>${icon('inbox')} Admission requirements</h2>${edit ? html`<button type="button" class="btn sm" id="add-req">${icon('plus', 14)} Add</button>` : ''}</div>
       <p class="muted small">Tick the student types that must submit each one. The registrar checks them off on each student's record.</p>
@@ -102,7 +117,16 @@ export async function settingsView(el) {
     save({
       incDays: v.incDays, honors: { maxGwa: v.maxGwa, worstGrade: v.worstGrade, minUnits: v.minUnits },
       registrar: { name: v.regName, title: v.regTitle }, fees: Object.fromEntries(DOCUMENT_TYPES.map((d) => [d.id, v[`fee-${d.id}`]])),
+      feeItems: Object.fromEntries(DOCUMENT_TYPES.map((d) => [d.id, v[`item-${d.id}`] || ''])),
     });
+  });
+  el.querySelector('#workflow').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = formData(e.target);
+    save({
+      postOnlyOfficial: Boolean(v.postOnlyOfficial), recordOutsidePayments: Boolean(v.recordOutsidePayments), holdsHideGrades: Boolean(v.holdsHideGrades),
+      holdOffices: v.holdOffices.split('\n'), printReasons: v.printReasons.split('\n'),
+    }, 'Enrollment workflow rules saved.');
   });
   const reqForm = el.querySelector('#reqs');
   const readReqs = () => {

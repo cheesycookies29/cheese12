@@ -8,7 +8,7 @@ import { icon } from '../../icons.js';
 import { NUMBERING_LABELS } from '/shared/numbering.js';
 import { brandHome, schoolBrand } from '../../brand.js';
 import { isSchoolBrand, brandName } from '/shared/brand.js';
-import { defaultPrivacyText, TERMS_PLACEHOLDER, POLICY_TEXT_MAX, POLICY_URL_MAX } from '/shared/registration.js';
+import { defaultPrivacyText, TERMS_PLACEHOLDER, POLICY_TEXT_MAX, POLICY_URL_MAX, REGISTRATION_FIELDS, FIELD_RULES } from '/shared/registration.js';
 
 // Resizes a picked logo to at most 400 px wide, as PNG, so it stays small.
 function shrinkLogo(file) {
@@ -73,6 +73,7 @@ export async function settingsView(el, params, q = {}) {
         <label class="field check span-3"><input type="checkbox" name="allowWaitlist" ${s.enrollment.allowWaitlist ? 'checked' : ''} ${dis} /> <span><strong>Waitlists.</strong> A full section puts students in line; when a seat frees up, the first in line moves up automatically.</span></label>
         <label class="field"><span>Waitlist size per section</span><input type="number" name="waitlistLimit" min="0" value="${s.enrollment.waitlistLimit}" ${dis} /><span class="hint">0 = no limit.</span></label>
         <label class="field"><span>Maximum units per term</span><input type="number" name="maxUnits" min="0" step="0.5" value="${s.enrollment.maxUnits}" ${dis} /><span class="hint">Counts enrolled, pending and waitlisted classes. 0 = no limit.</span></label>
+        <label class="field check span-3"><input type="checkbox" name="programCoursesOnly" ${s.enrollment.programCoursesOnly !== false ? 'checked' : ''} ${dis} /> <span><strong>Only subjects of the student's curriculum or program.</strong> Students ask for seats only in subjects of their curriculum, or offered to their program; a student without a program is told to ask the registrar. The registrar can still add any subject.</span></label>
       </div>
       <p class="hint">Every request is also checked for: the term's enrollment window, the section's enrollment key, prerequisites passed, already passed or already taking the course, and schedule conflicts. The registrar can override these when adding a student by hand.</p></section>
       <section class="card" id="branding"><h2>Branding</h2>
@@ -100,6 +101,10 @@ export async function settingsView(el, params, q = {}) {
       </section>
       <section class="card" id="registration"><h2>Registration</h2>
         <label class="field check"><input type="checkbox" name="registrationOpen" ${s.registration.open ? 'checked' : ''} ${dis} /> <span><strong>Let new students register from the sign-in page.</strong> The ${brandHome()} page shows a <strong>Register account</strong> button that opens <strong>Create Student Account</strong>. New accounts wait under <a href="#/applicants">Applicants</a>; once admitted, students sign in with their email.</span></label>
+        <h3 class="brand-sub-head">What the form asks</h3>
+        <p class="muted" style="margin:0 0 6px">Always asked: the campus, title, name, email, mobile number and password. Each field below is <strong>Hidden</strong>, <strong>Optional</strong> or <strong>Required</strong>. Ask only what admission needs (Data Privacy Act); free higher education and UniFAST billing need the program, student type, sex, birth date and citizenship. The built-in privacy notice lists exactly the fields asked.</p>
+        <div class="table-scroll"><table class="table compact no-stack reg-fields"><thead><tr><th>Field</th>${FIELD_RULES.map(([, l]) => html`<th class="num">${l}</th>`)}</tr></thead>
+          <tbody>${REGISTRATION_FIELDS.map((f) => html`<tr><td>${f.label}</td>${FIELD_RULES.map(([k, l]) => html`<td class="num"><input type="radio" name="reg-${f.id}" value="${k}" aria-label="${f.label}: ${l}" ${(s.registration.fields?.[f.id] || f.default) === k ? 'checked' : ''} ${dis} /></td>`)}</tr>`)}</tbody></table></div>
         <p class="muted" style="margin:14px 0 6px">The form ends with "By using this service, you understand and agree to the ${schoolBrand() && s.branding.shortName ? s.branding.shortName : s.schoolName} online services <strong>Terms of Use</strong> and <strong>Privacy Policy</strong>." For each, give the address of the school's page, or write the text here (an address is used when there is both).</p>
         <div class="grid two">
           <div class="stack tight"><h3 class="brand-sub-head first">Terms of Use</h3>
@@ -110,7 +115,7 @@ export async function settingsView(el, params, q = {}) {
             <label class="field"><span>Address of the school's page</span><input type="url" name="privacyUrl" value="${s.registration.privacyUrl || ''}" maxlength="${POLICY_URL_MAX}" placeholder="https://" ${dis} /></label>
             <label class="field"><span>Or the text</span><textarea name="privacyText" rows="8" maxlength="${POLICY_TEXT_MAX}" placeholder="Empty: the built-in notice below." ${dis}>${s.registration.privacyText || ''}</textarea>
               <span class="hint">${s.registration.privacyUrl || s.registration.privacyText ? 'Students see the school\'s own policy.' : 'Empty: students see the built-in notice, which lists exactly what the form collects and why.'}</span></label>
-            <details class="policy-default"><summary>The built-in privacy notice</summary><div class="policy-text small">${defaultPrivacyText(s.schoolName)}</div>
+            <details class="policy-default"><summary>The built-in privacy notice</summary><div class="policy-text small">${defaultPrivacyText(s.schoolName, s.registration.fields)}</div>
               ${editable ? html`<button type="button" class="btn sm" id="privacy-copy">Start from this text</button>` : ''}</details></div>
         </div>
       </section>
@@ -175,7 +180,7 @@ export async function settingsView(el, params, q = {}) {
   // Settings → Registration: the built-in privacy notice as a start for the school's own.
   el.querySelector('#privacy-copy')?.addEventListener('click', () => {
     const box = el.querySelector('[name=privacyText]');
-    if (!box.value.trim()) box.value = defaultPrivacyText(s.schoolName);
+    if (!box.value.trim()) box.value = defaultPrivacyText(s.schoolName, s.registration.fields);
     box.focus();
   });
   // Opened from elsewhere at one part (#/settings?section=registration).
@@ -193,8 +198,8 @@ export async function settingsView(el, params, q = {}) {
         schoolName: v.schoolName,
         currentTermId: v.currentTermId,
         passingGrade: v.passingGrade,
-        enrollment: { requireApproval: Boolean(v.requireApproval), allowWaitlist: Boolean(v.allowWaitlist), waitlistLimit: v.waitlistLimit, maxUnits: v.maxUnits },
-        registration: { open: Boolean(v.registrationOpen), termsUrl: v.termsUrl, termsText: v.termsText, privacyUrl: v.privacyUrl, privacyText: v.privacyText },
+        enrollment: { requireApproval: Boolean(v.requireApproval), allowWaitlist: Boolean(v.allowWaitlist), waitlistLimit: v.waitlistLimit, maxUnits: v.maxUnits, programCoursesOnly: Boolean(v.programCoursesOnly) },
+        registration: { open: Boolean(v.registrationOpen), termsUrl: v.termsUrl, termsText: v.termsText, privacyUrl: v.privacyUrl, privacyText: v.privacyText, fields: Object.fromEntries(REGISTRATION_FIELDS.map((f) => [f.id, v[`reg-${f.id}`] || f.default])) },
         branding: { theme: v.theme, color: v.color, accent: v.accent, logo, tagline: v.tagline, mode: v.brandMode, shortName: v.shortName },
         learn: { maxUploadMb: v.maxUploadMb, quizGraceSeconds: v.quizGraceSeconds, absenceAlert: v.absenceAlert },
         numbering: Object.fromEntries(Object.keys(NUMBERING_LABELS).map((k) => [k, v[`num-${k}`]])),

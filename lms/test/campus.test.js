@@ -24,7 +24,7 @@ async function twoCampuses(env) {
   const mk = (role, username, extra = {}) => s.admin.post('/api/admin/users', { role, username, name: username, password: 'password123', mustChangePassword: false, ...extra });
   const regB = await mk('registrar', 'reg.b');
   const teachB = await mk('teacher', 'teach.b');
-  const studB = await mk('student', 'stud.b');
+  const studB = await mk('student', 'stud.b', { programId: s.program.id });
   const both = await mk('teacher', 'teach.both', { campusIds: [a.id, b.id] });
   const secB = await s.admin.post('/api/admin/sections', { courseId: s.courses.math.id, termId: s.term.id, name: 'B1', teacherId: teachB.id, capacity: 20, meetings: [{ day: 2, start: '13:00', end: '14:00' }] });
   await assert.rejects(s.admin.post('/api/admin/sections', { courseId: s.courses.art.id, termId: s.term.id, name: 'B2', teacherId: s.teachers.t1.id, capacity: 20, meetings: [] }), /does not teach at Sipocot Campus/);

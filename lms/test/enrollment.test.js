@@ -50,7 +50,7 @@ test('waitlist off or full refuses the request', async () => {
   const { admin, sections, login } = await seed(env);
   await admin.put('/api/admin/settings', { enrollment: { requireApproval: true, allowWaitlist: true, waitlistLimit: 1, maxUnits: 24 } });
   for (const u of ['stud1', 'stud2']) await (await login(u)).post('/api/enrollment', { sectionId: sections.prog1.id });
-  const extra = await admin.post('/api/admin/users', { role: 'student', username: 'stud4', name: 'Four', password: 'password123', mustChangePassword: false });
+  const extra = await admin.post('/api/admin/users', { role: 'student', username: 'stud4', name: 'Four', password: 'password123', mustChangePassword: false, programId: env.db.data.programs[0].id });
   await (await login('stud3')).post('/api/enrollment', { sectionId: sections.prog1.id }); // waitlist slot 1 of 1
   await assert.rejects((await login('stud4')).post('/api/enrollment', { sectionId: sections.prog1.id }), /waitlist are full/);
   await admin.put('/api/admin/settings', { enrollment: { requireApproval: true, allowWaitlist: false, waitlistLimit: 0, maxUnits: 24 } });

@@ -26,6 +26,7 @@ import { t } from './validate.js';
 import {
   FEE_KINDS, round2, sum2, moneyProblem, peso, fheDefault, matchSchedule, loadOf, computeLines, applyDeductions, officialBy, fheEvaluate,
   mergeFeeSettings, UNIFAST_COLUMNS, UNIFAST_LIMITS, OFFICIAL_VIA, REGISTRATION_STATUS, SCHEDULE_STATUS, specificity,
+  generalScheduleFor, missingKindWarnings, fheDecided, ORDER_FOR,
 } from '../shared/fees.js';
 import { parseCsv } from '../shared/csv.js';
 
@@ -96,6 +97,7 @@ export function registerFeeRoutes(route, ctx) {
       if (!['full', 'downpayment'].includes(body.enrollRule)) fail('Officially enrolled: paid in full, or after a down payment.');
       s.enrollRule = body.enrollRule;
     }
+    if ('orderAfterFhe' in body) s.orderAfterFhe = Boolean(body.orderAfterFhe) && body.orderAfterFhe !== 'false';
     if ('downPaymentPercent' in body) {
       const n = Number(body.downPaymentPercent);
       if (body.downPaymentPercent === '' || !Number.isInteger(n) || n < 1 || n > 100) fail('The down payment is a whole percentage from 1 to 100.');
@@ -160,6 +162,7 @@ export function registerFeeRoutes(route, ctx) {
     out.lines = (s.lines || []).map(lineView);
     out.trail = s.trail || [];
     out.problems = scheduleProblems(s);
+    out.warnings = scheduleWarnings(s);
     out.courses = Object.fromEntries((s.lines || []).filter((l) => l.courseId).map((l) => [l.courseId, byId(data().courses, l.courseId)?.code || '(removed subject)']));
     return out;
   };
@@ -174,6 +177,8 @@ export function registerFeeRoutes(route, ctx) {
     }
     return out;
   }
+  // What a more specific schedule lacks that the general one it replaces has (E7): warned at Submit and Approve.
+  const scheduleWarnings = (s) => (['draft', 'returned', 'submitted'].includes(s.status) ? missingKindWarnings(s, generalScheduleFor(data().feeSchedules, s)) : []);
   function cleanLines(lines) {
     if (!Array.isArray(lines)) fail('The fee lines are missing.');
     if (lines.length > MAX_LINES) fail(`A schedule has at most ${MAX_LINES} lines.`);
@@ -277,8 +282,9 @@ export function registerFeeRoutes(route, ctx) {
     if (!['draft', 'returned'].includes(s.status)) fail('Only a draft or a returned schedule can be submitted.');
     const problems = scheduleProblems(s);
     if (problems.length) fail(problems[0]);
+    const warnings = scheduleWarnings(s);
     Object.assign(s, { status: 'submitted', submittedAt: iso(), submittedBy: user.name, submittedById: user.id, note: '', updatedAt: iso() });
-    trail(s, user, 'Submitted for approval');
+    trail(s, user, 'Submitted for approval', warnings.join(' '));
     audit(user, `Submitted fee schedule for ${scopeText(s)} for approval`, { scheduleId: s.id });
     tell(decidersFor(data(), 'academic.fees.approve', { campusId: s.campusId, roles: [...EMPLOYEE_ROLES] }), user, { system: 'fmis', kind: 'fees.submitted', title: `${user.name} submitted a fee schedule for approval`, body: `${scopeText(s)} · Waiting for your approval`, link: `/finance/#/fee-schedules/${s.id}` });
     save();
@@ -287,7 +293,8 @@ export function registerFeeRoutes(route, ctx) {
   route('POST', '/api/fees/schedules/:id/approve', 'fees:academic.fees.approve', ({ user, params }) => {
     const s = scheduleOf(user, params.id);
     if (s.status !== 'submitted') fail('Only a schedule waiting for approval can be approved.');
-    if (s.submittedById === user.id && user.role !== 'admin') fail('Someone other than the person who submitted it approves a fee schedule.', 403);
+    // Nobody approves their own submission, administrators included: another accountant or administrator does.
+    if (s.submittedById === user.id) fail('You submitted this schedule, so someone else approves it: another accountant or an administrator.', 403);
     const problems = scheduleProblems(s);
     if (problems.length) fail(problems[0]);
     const prev = s.supersedes ? byId(data().feeSchedules, s.supersedes) : null;
@@ -299,8 +306,9 @@ export function registerFeeRoutes(route, ctx) {
       l.code = item.code;
       l.fund = item.fund;
     }
+    const warnings = scheduleWarnings(s);
     Object.assign(s, { status: 'approved', approvedAt: iso(), approvedBy: user.name, approvedById: user.id, labBasis: S().labFeeBasis, updatedAt: iso() });
-    trail(s, user, 'Approved');
+    trail(s, user, 'Approved', warnings.join(' '));
     if (prev && prev.status === 'approved') {
       Object.assign(prev, { status: 'superseded', supersededBy: s.id, updatedAt: iso() });
       trail(prev, user, `Replaced by version ${s.version}`);
@@ -451,7 +459,7 @@ export function registerFeeRoutes(route, ctx) {
     const reg = registrationOf(st.id, termId);
     const p = profileOf(st.id) || {};
     const f = reg?.fhe || { decision: null, disqualifications: [] };
-    const evaluation = fheEvaluate(S(), { citizenship: p.citizenship, priorDegree: p.priorDegree, semesters: semestersOf(st.id, termId), programYears: programYears(st), disqualifications: f.disqualifications || [] });
+    const evaluation = fheEvaluate(S(), { citizenship: p.citizenship, priorDegree: p.priorDegree, firstDegree: p.firstDegree, semesters: semestersOf(st.id, termId), programYears: programYears(st), disqualifications: f.disqualifications || [] });
     const decision = f.decision || null;
     const eligible = decision ? decision === 'eligible' : evaluation.eligible === true;
     const basis = decision ? (f.override ? 'override' : 'confirmed') : evaluation.eligible === true ? 'automatic' : evaluation.eligible === false ? 'not-eligible' : 'review';
@@ -496,6 +504,8 @@ export function registerFeeRoutes(route, ctx) {
 
   // ----- Assessment -----
   function assess(user, st, termId) {
+    // The fee schedule and free higher education depend on the program (E1).
+    if (!st.programId) fail(`Set ${st.name}'s program first (the student record → Profile → Program): the fee schedule and free higher education depend on it.`);
     const subjects = enlisted(st.id, termId);
     if (!subjects.length) fail(`${st.name} has no enlisted subjects in ${termName(termId)}. Enroll the student in sections first.`);
     const schedule = scheduleFor(st, termId);
@@ -539,7 +549,7 @@ export function registerFeeRoutes(route, ctx) {
     const st = byId(data().users, op.studentId);
     const paid = orderPaid(op);
     return {
-      id: op.id, no: op.no, studentId: op.studentId, student: { id: op.studentId, name: st?.name || '(removed account)', studentNo: st?.studentNo || '', program: programOf(st?.programId)?.code || '', yearLevel: st?.yearLevel || 1 },
+      id: op.id, no: op.no, kind: op.kind || 'assessment', kindLabel: ORDER_FOR[op.kind || 'assessment'], requestId: op.requestId || null, requestRef: op.requestRef || '', studentId: op.studentId, student: { id: op.studentId, name: st?.name || '(removed account)', studentNo: st?.studentNo || '', program: programOf(st?.programId)?.code || '', yearLevel: st?.yearLevel || 1 },
       termId: op.termId, termName: termName(op.termId), campusId: op.campusId, campusName: campusName(op.campusId), assessmentId: op.assessmentId,
       lines: op.lines.map((l, i) => ({ ...l, paid: linePaid(op, i), balance: round2(l.amount - linePaid(op, i)) })), total: op.total, paid, balance: round2(Math.max(0, op.total - paid)),
       status: orderStatus(op), createdAt: op.createdAt, createdBy: op.createdBy, cancelledAt: op.cancelledAt || null, cancelledBy: op.cancelledBy || '', cancelReason: op.cancelReason || '',
@@ -575,6 +585,7 @@ export function registerFeeRoutes(route, ctx) {
       out.registrationHistory = reg?.history || [];
       out.settings = { disqualifications: S().fhe.disqualifications, grantTypes: S().grantTypes };
       out.canOverride = true;
+      out.orderBlocked = fheUndecided(st, termId); // why no order of payment can be made yet ('' when it can)
     } else {
       out.fhe = { eligible: fhe.eligible, basisLabel: FHE_BASIS[fhe.basis] };
     }
@@ -600,6 +611,12 @@ export function registerFeeRoutes(route, ctx) {
       if (a && a.fingerprint === fingerprint(st, termId, scheduleFor(st, termId))) continue;
       if (!enlisted(st.id, termId).length) continue;
       if (done >= 1000) break;
+      // Free higher education first (E2): a student whose eligibility is not decided is left for the registrar.
+      const why = fheUndecided(st, termId);
+      if (why) {
+        skipped.push({ id: st.id, name: st.name, reason: why, fhe: true });
+        continue;
+      }
       try {
         assess(user, st, termId);
         done++;
@@ -609,7 +626,7 @@ export function registerFeeRoutes(route, ctx) {
       }
     }
     save();
-    return { assessed: done, skipped: skipped.slice(0, 50), skippedCount: skipped.length };
+    return { assessed: done, skipped: skipped.slice(0, 50), skippedCount: skipped.length, fheSkipped: skipped.filter((x) => x.fhe).length };
   });
 
   route('PUT', '/api/academic/students/:id/fhe', 'academic:academic.records', ({ user, params, body }) => {
@@ -720,10 +737,19 @@ export function registerFeeRoutes(route, ctx) {
   });
 
   // ----- Orders of payment -----
-  route('POST', '/api/academic/students/:id/orders', 'academic:academic.records', ({ user, params, body }) => {
-    const st = reachStudent(user, params.id);
-    const termId = termOr(body.termId);
+  // Free higher education must be decided before a student is billed (a setting, on by default; E2):
+  // the reason it is not, for the registrar, or '' when it is.
+  function fheUndecided(st, termId) {
+    if (S().orderAfterFhe === false) return '';
+    const fhe = fheState(st, termId);
+    if (fheDecided(fhe)) return '';
+    const unknown = fhe.evaluation.rules.filter((r) => r.result === 'unknown').map((r) => `${r.label}: ${r.detail.toLowerCase()}`);
+    return `Free higher education is not decided for ${st.name} yet${unknown.length ? ` (${unknown.join('; ')})` : ''}. On the student's Fees tab, under Free higher education, complete the record or choose Confirm or Decide… (with the reason); then re-assess and make the order of payment.`;
+  }
+  function makeOrder(user, st, termId) {
     const a = currentAssessment(st.id, termId) || fail('Assess the student first.');
+    const why = fheUndecided(st, termId);
+    if (why) fail(why);
     if (a.fingerprint !== fingerprint(st, termId, scheduleFor(st, termId))) fail('The assessment is out of date (subjects, schedule, free higher education or grants changed). Re-assess first.');
     if (!(a.net > 0)) fail('There is nothing to pay on this assessment.');
     const open = ordersOf(st.id, termId).find((o) => o.assessmentId === a.id && ['open', 'partial'].includes(orderStatus(o)));
@@ -743,13 +769,64 @@ export function registerFeeRoutes(route, ctx) {
       if (orderPaid(o) > 0) Object.assign(o, { replacedAt: iso(), replacedBy: user.name });
       else Object.assign(o, { cancelledAt: iso(), cancelledBy: user.name, cancelReason: 'Replaced by a new order of payment' });
     }
-    const op = { id: randomUUID(), no: nextNumber(data(), 'orderOfPayment'), studentId: st.id, termId, campusId: campusOf(st), assessmentId: a.id, lines, total, payments: [], createdAt: iso(), createdBy: user.name, createdById: user.id };
+    const op = { id: randomUUID(), no: nextNumber(data(), 'orderOfPayment'), kind: 'assessment', studentId: st.id, termId, campusId: campusOf(st), assessmentId: a.id, lines, total, payments: [], createdAt: iso(), createdBy: user.name, createdById: user.id };
     data().ordersOfPayment.push(op);
     audit(user, `Order of payment ${op.no} for ${termName(termId)}: ${peso(total)}`, { studentId: st.id });
     tell([st.id], user, { system: 'uis', kind: 'order.created', title: `Order of payment ${op.no}: ${peso(total)}`, body: `${termName(termId)} · Pay at the cashier with this number`, link: '/academic/#/me/assessment' });
+    return op;
+  }
+  route('POST', '/api/academic/students/:id/orders', 'academic:academic.records', ({ user, params, body }) => {
+    const st = reachStudent(user, params.id);
+    const termId = termOr(body.termId);
+    makeOrder(user, st, termId);
     save();
     return feesView(st, termId);
   });
+  // Orders of payment for every assessed student of the campus with a balance and none open; those
+  // whose free higher education is not decided (or out of date, or with nothing due) are skipped and listed.
+  route('POST', '/api/academic/orders/bulk', 'academic:academic.records', ({ user, body, campusId }) => {
+    const termId = termOr(body.termId);
+    const list = data().users.filter((u) => u.role === 'student' && u.status === 'active' && (u.campusIds || []).includes(campusId));
+    let made = 0;
+    const skipped = [];
+    for (const st of list) {
+      const a = currentAssessment(st.id, termId);
+      if (!a || !(a.net > 0) || round2(a.net - paidFor(st.id, termId)) <= 0) continue;
+      if (ordersOf(st.id, termId).some((o) => o.assessmentId === a.id && ['open', 'partial'].includes(orderStatus(o)))) continue;
+      if (made >= 1000) break;
+      try {
+        makeOrder(user, st, termId);
+        made++;
+      } catch (err) {
+        if (!(err instanceof HttpError)) throw err;
+        skipped.push({ id: st.id, name: st.name, reason: err.message, fhe: Boolean(fheUndecided(st, termId)) });
+      }
+    }
+    if (made || skipped.length) audit(user, `Orders of payment for ${termName(termId)}: ${made} made${skipped.length ? `, ${skipped.length} skipped (${skipped.filter((x) => x.fhe).length} with free higher education not decided)` : ''}`);
+    save();
+    return { made, skipped: skipped.slice(0, 50), skippedCount: skipped.length, fheSkipped: skipped.filter((x) => x.fhe).length };
+  });
+  // An order of payment for a document request (E4; server/academic.js): the same number series and
+  // the same cashier's queue. line: { label, itemId, amount }; the revenue item gives the account and fund.
+  function documentOrder(user, r, line) {
+    const item = revenueItem(line.itemId);
+    if (!item) fail('The document\'s fee has no revenue item in Finance\'s fee list. Pick one under Academic → Settings → Document fees.');
+    const amount = round2(line.amount);
+    const op = {
+      id: randomUUID(), no: nextNumber(data(), 'orderOfPayment'), kind: 'document', requestId: r.id, requestRef: r.refNo, studentId: r.studentId, termId: null, campusId: r.campusId, assessmentId: null,
+      lines: [{ kind: 'document', label: line.label, itemId: item.id, code: item.code, fund: item.fund || '05', amount }], total: amount, payments: [], createdAt: iso(), createdBy: user.name, createdById: user.id,
+    };
+    data().ordersOfPayment.push(op);
+    audit(user, `Order of payment ${op.no} for ${line.label}: ${peso(amount)}`, { studentId: r.studentId });
+    return op;
+  }
+  // An unpaid order of payment is cancelled with the reason (a document request cancelled, or paid outside ATLAS).
+  function cancelOrder(op, user, reason) {
+    if (!op || op.cancelledAt || orderPayments(op).length) return false;
+    Object.assign(op, { cancelledAt: iso(), cancelledBy: user?.name || 'System', cancelReason: reason });
+    audit(user, `Cancelled order of payment ${op.no}: ${reason}`, { studentId: op.studentId });
+    return true;
+  }
   route('POST', '/api/academic/orders/:id/cancel', 'academic:academic.records', ({ user, params, body }) => {
     const op = byId(data().ordersOfPayment, params.id);
     if (!op) fail('Order of payment not found.', 404);
@@ -817,8 +894,13 @@ export function registerFeeRoutes(route, ctx) {
     Object.assign(rec, { orderOfPaymentId: op.id, orderOfPaymentNo: op.no });
     (op.payments ||= []).push({ receiptId: r.id, no: r.no, date: r.date, amount: round2(amount), allocations, at: iso(), by: user.name });
     audit(user, `Paid ${peso(amount)} on order of payment ${op.no}: O.R. ${r.no}`, { studentId: st.id });
-    tell([st.id], user, { system: 'uis', kind: 'order.paid', title: `Payment received: O.R. ${r.no}, ${peso(amount)}`, body: `Order of payment ${op.no} · ${termName(op.termId)}`, link: '/academic/#/me/assessment' });
-    checkOfficial(st, op.termId, user);
+    if (op.kind === 'document') {
+      // A document request: paid once the order is (server/academic.js moves it on and tells the student).
+      if (orderStatus(op) === 'paid') ctx.documentPaid?.(op, r, user);
+    } else {
+      tell([st.id], user, { system: 'uis', kind: 'order.paid', title: `Payment received: O.R. ${r.no}, ${peso(amount)}`, body: `Order of payment ${op.no} · ${termName(op.termId)}`, link: '/academic/#/me/assessment' });
+      checkOfficial(st, op.termId, user);
+    }
     save();
     return { order: orderView(op), receipt: { id: r.id, no: r.no, total: r.total } };
   });
@@ -828,6 +910,7 @@ export function registerFeeRoutes(route, ctx) {
     if (!op) return;
     const st = student(op.studentId);
     audit(user, `O.R. ${r.no} for order of payment ${op.no} was cancelled: ${r.cancelReason || ''}`, { studentId: op.studentId });
+    if (op.kind === 'document') return ctx.documentUnpaid?.(op, r, user);
     const reg = registrationOf(op.studentId, op.termId);
     const a = currentAssessment(op.studentId, op.termId);
     if (st && reg?.status === 'enrolled' && ['paid', 'downpayment'].includes(reg.officialVia) && a && !officialBy(S(), { net: a.net, paid: paidFor(op.studentId, op.termId) })) {
@@ -853,7 +936,7 @@ export function registerFeeRoutes(route, ctx) {
       return {
         studentId: st.id, name: st.name, studentNo: st.studentNo || '', lastName: p.lastName || '', firstName: p.firstName || '', middleName: p.middleName || '', sex: p.sex || '',
         program: programOf(st.programId)?.code || '', programId: st.programId || null, yearLevel: Number(st.yearLevel) || 1,
-        status, fheEligible: fhe.eligible, fheBasis: fhe.basis, fheUnifast: fhe.unifast?.result || '',
+        status, fheEligible: fhe.eligible, fheBasis: fhe.basis, fheDecided: fheDecided(fhe), fheUnifast: fhe.unifast?.result || '',
         assessed: Boolean(a), stale: Boolean(a && a.fingerprint !== fingerprint(st, termId, scheduleFor(st, termId))),
         lecUnits: a?.load.lecUnits ?? null, labUnits: a?.load.labUnits ?? null, units: a?.load.units ?? null,
         gross: a?.gross ?? null, fhe: a?.fhe.amount ?? null, grants: a?.grantsTotal ?? null, net: a?.net ?? null, paid, balance: a ? round2(Math.max(0, a.net - paid)) : null,
@@ -869,14 +952,14 @@ export function registerFeeRoutes(route, ctx) {
     const termId = termOr(query.termId);
     const all = registrationRows(campusId, termId);
     let rows = all;
-    if (query.status) rows = rows.filter((r) => r.status === query.status || (query.status === 'stale' && r.stale) || (query.status === 'fhe-review' && r.fheBasis === 'review') || (query.status === 'balance' && r.balance > 0));
+    if (query.status) rows = rows.filter((r) => r.status === query.status || (query.status === 'stale' && r.stale) || (query.status === 'fhe-review' && !r.fheDecided) || (query.status === 'balance' && r.balance > 0));
     if (query.programId) rows = rows.filter((r) => r.programId === query.programId);
     const q = String(query.q || '').toLowerCase();
     if (q) rows = rows.filter((r) => `${r.name} ${r.studentNo}`.toLowerCase().includes(q));
     const count = (fn) => all.filter(fn).length;
     return {
       termId, termName: termName(termId), rows,
-      counts: { enlisted: count((r) => r.status === 'enlisted'), assessed: count((r) => r.status === 'assessed'), enrolled: count((r) => r.status === 'enrolled'), stale: count((r) => r.stale), review: count((r) => r.fheBasis === 'review') },
+      counts: { enlisted: count((r) => r.status === 'enlisted'), assessed: count((r) => r.status === 'assessed'), enrolled: count((r) => r.status === 'enrolled'), stale: count((r) => r.stale), review: count((r) => !r.fheDecided), toBill: count((r) => r.assessed && !r.stale && r.balance > 0 && !(r.order && ['open', 'partial'].includes(r.order.status))) },
       schedules: data().feeSchedules.filter((s) => s.termId === termId && s.campusId === campusId && s.status === 'approved').length,
     };
   });
@@ -947,6 +1030,14 @@ export function registerFeeRoutes(route, ctx) {
       const k = nameKey(last, first);
       byName.set(k, byName.has(k) ? null : u); // two students with one name: no match by name
     }
+    // "Add missing grants from the file" (E11, off by default): a validated row for a student with no
+    // grant of that kind gets one, of the file's amount (its column) or the amount given.
+    const addMissing = target !== 'fhe' && (body.addMissing === true || body.addMissing === 'true');
+    const fallbackAmount = body.missingAmount === undefined || body.missingAmount === '' || body.missingAmount === null ? null : Number(body.missingAmount);
+    if (addMissing && fallbackAmount != null) {
+      const p = moneyProblem(body.missingAmount, { max: 1000000, label: 'The amount for grants added from the file' });
+      if (p) fail(p);
+    }
     const out = [];
     const seen = new Set();
     if (!missing.length) {
@@ -957,11 +1048,22 @@ export function registerFeeRoutes(route, ctx) {
         const st = (no && byNo.get(no.toLowerCase())) || (!no && get('lastName') && byName.get(nameKey(get('lastName'), get('firstName')))) || null;
         const result = valid.includes(value.toLowerCase()) ? 'validated' : 'not-validated';
         let note = '';
+        let add = null;
         if (!st) note = 'No student at this campus with this number';
         else if (seen.has(st.id)) note = 'Listed twice in the file: the first row counts';
-        else if (target !== 'fhe' && !activeGrants(st.id, termId).some((g) => g.type === target)) note = `No ${grantTypeLabel(target)} on record for this term`;
+        else if (target !== 'fhe' && !activeGrants(st.id, termId).some((g) => g.type === target)) {
+          note = `No ${grantTypeLabel(target)} on record for this term`;
+          if (addMissing && result === 'validated') {
+            const raw = get('amount').replace(/[₱,\s]/g, '');
+            const amount = raw && !moneyProblem(raw) && Number(raw) > 0 ? round2(raw) : fallbackAmount;
+            if (amount > 0) {
+              add = { amount };
+              note = `${grantTypeLabel(target)} added from the file: ${peso(amount)}`;
+            } else note += ': no amount in the file, and none given for grants added from it';
+          }
+        }
         if (st && !seen.has(st.id)) seen.add(st.id);
-        out.push({ row: i + 2, studentNo: no, name: st?.name || [get('firstName'), get('lastName')].filter(Boolean).join(' '), value, result: st ? result : 'unmatched', studentId: st?.id || null, note, apply: Boolean(st) && !note });
+        out.push({ row: i + 2, studentNo: no, name: st?.name || [get('firstName'), get('lastName')].filter(Boolean).join(' '), value, result: st ? result : 'unmatched', studentId: st?.id || null, note, add, apply: Boolean(st) && (!note || Boolean(add)) });
       });
     }
     // On record in ATLAS but not in the file: not found.
@@ -970,10 +1072,10 @@ export function registerFeeRoutes(route, ctx) {
       : campusStudents.filter((u) => activeGrants(u.id, termId).some((g) => g.type === target));
     const notFound = expected.filter((u) => !seen.has(u.id)).map((u) => ({ studentId: u.id, studentNo: u.studentNo || '', name: u.name, result: 'not-found' }));
     const counts = {
-      rows: out.length, validated: out.filter((r) => r.apply && r.result === 'validated').length, notValidated: out.filter((r) => r.apply && r.result === 'not-validated').length,
+      rows: out.length, added: out.filter((r) => r.add).length, validated: out.filter((r) => r.apply && r.result === 'validated').length, notValidated: out.filter((r) => r.apply && r.result === 'not-validated').length,
       unmatched: out.filter((r) => r.result === 'unmatched').length, skipped: out.filter((r) => r.result !== 'unmatched' && !r.apply).length, notFound: notFound.length,
     };
-    const preview = { headers, mapping, missing: missing.map((c) => c.label), validValues: valid, termId, termName: termName(termId), target, counts, rows: out.slice(0, 300), notFound: notFound.slice(0, 300) };
+    const preview = { headers, mapping, missing: missing.map((c) => c.label), validValues: valid, termId, termName: termName(termId), target, addMissing, counts, rows: out.slice(0, 300), notFound: notFound.slice(0, 300) };
     if (!apply) return preview;
     if (missing.length) fail(`Map the column for: ${missing.map((c) => c.label).join(', ')}.`);
     const importId = randomUUID();
@@ -984,6 +1086,12 @@ export function registerFeeRoutes(route, ctx) {
         (reg.fhe ||= { decision: null, disqualifications: [] }).unifast = stamp;
       } else for (const g of activeGrants(st.id, termId).filter((x) => x.type === target)) g.unifast = stamp;
     };
+    for (const r of out.filter((x) => x.add)) {
+      const st = byId(data().users, r.studentId);
+      const g = { id: randomUUID(), studentId: st.id, termId, campusId: campusOf(st), status: 'active', type: target, mode: 'amount', value: r.add.amount, covers: [], sponsor: 'CHED-UniFAST', reference: text(body.fileName, 60) || 'UniFAST file', unifast: null, addedFromImport: importId, createdAt: iso(), createdBy: user.name };
+      data().grants.push(g);
+      audit(user, `Added ${grantTypeLabel(target)} for ${termName(termId)} from UniFAST's file (${text(body.fileName, 120) || 'no file name'}): ${peso(g.value)} of every fee`, { studentId: st.id });
+    }
     for (const r of out.filter((x) => x.apply)) mark(byId(data().users, r.studentId), r.result);
     for (const r of notFound) mark(byId(data().users, r.studentId), 'not-found');
     // Kept: who was matched and the result, not the file's rows.
@@ -992,11 +1100,11 @@ export function registerFeeRoutes(route, ctx) {
       results: [...out.filter((x) => x.apply).map((r) => ({ studentId: r.studentId, studentNo: r.studentNo, result: r.result })), ...notFound.map((r) => ({ studentId: r.studentId, studentNo: r.studentNo, result: 'not-found' }))].slice(0, UNIFAST_LIMITS.rows),
     });
     if (data().unifastImports.length > 200) data().unifastImports.splice(0, data().unifastImports.length - 200);
-    audit(user, `Imported UniFAST validation for ${target === 'fhe' ? 'free higher education' : grantTypeLabel(target)}, ${termName(termId)}: ${counts.validated} validated, ${counts.notValidated} not validated, ${counts.notFound} not found, ${counts.unmatched} rows not matched`);
+    audit(user, `Imported UniFAST validation for ${target === 'fhe' ? 'free higher education' : grantTypeLabel(target)}, ${termName(termId)}: ${addMissing ? `${counts.added} grants added from the file (Add missing grants on), ` : ''}${counts.validated} validated, ${counts.notValidated} not validated, ${counts.notFound} not found, ${counts.unmatched} rows not matched`);
     save();
     return { ...preview, importId, imported: true };
   }
-  const UNIFAST_BODY = { body: { csv: t.str(UNIFAST_LIMITS.bytes + 1024), fileName: t.str(200), termId: t.str(100), target: t.str(40), validValues: t.str(400), mapping: t.obj({ studentNo: t.str(4), lastName: t.str(4), firstName: t.str(4), status: t.str(4) }) } };
+  const UNIFAST_BODY = { body: { csv: t.str(UNIFAST_LIMITS.bytes + 1024), fileName: t.str(200), termId: t.str(100), target: t.str(40), validValues: t.str(400), addMissing: t.any(), missingAmount: t.str(20), mapping: t.obj({ studentNo: t.str(4), lastName: t.str(4), firstName: t.str(4), status: t.str(4), amount: t.str(4) }) } };
   route('POST', '/api/academic/unifast/preview', 'academic:academic.records', ({ user, body, campusId }) => unifastRun(user, campusId, body, false), UNIFAST_BODY);
   route('POST', '/api/academic/unifast/import', 'academic:academic.records', ({ user, body, campusId }) => unifastRun(user, campusId, body, true), UNIFAST_BODY);
   route('GET', '/api/academic/unifast/imports/:id', 'academic:academic.view', ({ params, campusId }) => {
@@ -1037,9 +1145,9 @@ export function registerFeeRoutes(route, ctx) {
   }]));
   const counts = (campusId, termId) => {
     const rows = registrationRows(campusId, termId);
-    return { enrolled: rows.filter((r) => r.status === 'enrolled').length, enlisted: rows.filter((r) => r.status === 'enlisted').length, stale: rows.filter((r) => r.stale).length, review: rows.filter((r) => r.fheBasis === 'review').length };
+    return { enrolled: rows.filter((r) => r.status === 'enrolled').length, enlisted: rows.filter((r) => r.status === 'enlisted').length, stale: rows.filter((r) => r.stale).length, review: rows.filter((r) => !r.fheDecided).length };
   };
-  ctx.fees = { counts, billing, corPart, statusOf: (st, termId) => statusOf(st, termId), statusMap, receiptCancelled, assess, checkOfficial, orderStatus, fheState };
+  ctx.fees = { counts, billing, corPart, statusOf: (st, termId) => statusOf(st, termId), statusMap, receiptCancelled, assess, checkOfficial, orderStatus, fheState, documentOrder, cancelOrder, orderView };
   return ctx.fees;
 }
 

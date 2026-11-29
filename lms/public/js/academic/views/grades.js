@@ -9,6 +9,10 @@ import { html, mount, toast, modal, option, confirmDialog, formData, timeAgo, ba
 import { fmtGrade } from '/shared/academic.js';
 import { can, isTeacher, clickableRows, sheetBadge, remarkBadge } from '../state.js';
 import { formLink } from '../../forms.js';
+import { registrationBadge } from './fees.js';
+
+// The registration status beside a name: quiet (the teacher grades everyone the same).
+const regQuiet = (status) => (status ? html`<span class="reg-line">${registrationBadge(status, true)}</span>` : '');
 
 const STATUS_FILTERS = [['', 'All'], ['none', 'Not started'], ['submitted', 'Waiting for approval'], ['approved', 'Approved'], ['returned', 'Returned'], ['posted', 'Posted']];
 
@@ -63,11 +67,13 @@ export async function sheetView(el, params) {
       <button class="btn" id="print">${icon('file', 16)} Print</button>
       ${canSubmit ? html`<button class="btn primary" id="submit" ${missing ? 'disabled' : ''}>${icon('upload', 16)} Submit grade sheet</button>` : ''}
       ${s.status === 'submitted' && can('grades.approve') ? html`<button class="btn" id="return">Return</button><button class="btn primary" id="approve">${icon('check', 16)} Approve</button>` : ''}
-      ${s.status === 'approved' && can('academic.records') ? html`${can('grades.approve') ? html`<button class="btn" id="return">Return</button>` : ''}<button class="btn primary" id="post">${icon('check', 16)} Post to records</button>` : ''}`, ['/grade-sheets', isTeacher() ? 'My grade sheets' : 'Grade sheets'])}
+      ${s.status === 'approved' && can('academic.records') ? html`${can('grades.approve') ? html`<button class="btn" id="return">Return</button>` : ''}<button class="btn primary" id="post">${icon('check', 16)} Post to records</button>` : ''}
+      ${s.status === 'posted' && s.unposted && can('academic.records') ? html`<button class="btn primary" id="post">${icon('check', 16)} Post the rest (${s.unposted})</button>` : ''}`, ['/grade-sheets', isTeacher() ? 'My grade sheets' : 'Grade sheets'])}
     ${formLink('T-63', { lead: 'The grade sheet\'s paper layout:', block: true })}
     ${s.status === 'returned' ? html`<div class="notice bad">${icon('flag')}<p><strong>Returned:</strong> ${s.note}</p></div>` : ''}
     ${open && missing ? html`<div class="notice">${icon('flag')}<p><strong>${missing} student${missing === 1 ? ' has' : 's have'} no final grade.</strong> Give final grades in Learn (${isTeacher() ? html`<a href="/lms/#/classes/${s.sectionId}/grades">open the class's Grades</a>` : 'the class\'s Grades page'}), or mark them INC below.</p></div>` : ''}
-    ${s.status === 'posted' ? html`<div class="notice ok">${icon('checkCircle')}<p>Posted to the students' permanent records${s.postedBy ? ` by ${s.postedBy}` : ''}. Corrections are grade changes on each student's record.</p></div>` : ''}
+    ${s.status === 'posted' ? html`<div class="notice ok">${icon('checkCircle')}<p>Posted to the students' permanent records${s.postedBy ? ` by ${s.postedBy}` : ''}${s.unposted ? html`, except <strong>${s.unposted} not officially enrolled</strong> (marked <em>Not posted</em> below): post them once they are officially enrolled, or with a reason` : ''}. Corrections are grade changes on each student's record.</p></div>` : ''}
+    ${s.notOfficial && s.status !== 'posted' ? html`<div class="notice info">${icon('flag')}<p><strong>${s.notOfficial} student${s.notOfficial === 1 ? ' is' : 's are'} not officially enrolled.</strong> ${s.postOnlyOfficial ? 'They are graded as usual; posting skips them until they are officially enrolled, unless whoever posts includes them with a reason.' : 'Their grades post with the rest (the rule is off in Academic settings).'}</p></div>` : ''}
     <div class="stats small"><div><small>Students</small><strong>${s.rows.length}</strong></div><div><small>Passed</small><strong>${passed}</strong></div><div><small>Failed</small><strong>${failed}</strong></div><div><small>INC</small><strong>${inc}</strong></div></div>
     <div class="card">
       <div class="print-only print-head"><strong>Grade sheet · ${s.code} ${s.section}</strong><span>${s.title} · ${s.termName} · ${s.teacher}</span></div>
@@ -75,10 +81,10 @@ export async function sheetView(el, params) {
         <thead><tr><th>#</th><th>Student</th><th class="num">Final (%)</th><th class="num">Grade</th><th>Remark</th>${canSubmit ? html`<th class="no-print">INC</th>` : ''}</tr></thead>
         <tbody>${s.rows.map((r, i) => html`<tr>
           <td>${i + 1}</td>
-          <td><strong>${r.name}</strong><small>${r.studentNo}</small></td>
+          <td><strong>${r.name}</strong><small>${r.studentNo}</small><span class="no-print">${regQuiet(r.registration)}</span></td>
           <td class="num">${r.percent ?? '—'}</td>
           <td class="num"><strong>${r.remark === 'inc' ? 'INC' : fmtGrade(r.grade) || '—'}</strong></td>
-          <td>${r.remark ? remarkBadge(r.remark) : badge('No grade', 'amber')}</td>
+          <td>${r.remark ? remarkBadge(r.remark) : badge('No grade', 'amber')}${s.status === 'posted' && !r.posted ? html` ${badge('Not posted', 'gray')}` : ''}${r.override ? html`<small>Posted with a reason: ${r.override.reason}</small>` : ''}</td>
           ${canSubmit ? html`<td class="no-print"><input type="checkbox" data-inc="${r.studentId}" aria-label="Mark ${r.name} INC" ${r.percent == null ? '' : ''} /></td>` : ''}
         </tr>`)}</tbody>
       </table>
@@ -100,10 +106,7 @@ export async function sheetView(el, params) {
     act(`/api/academic/grade-sheets/${s.sectionId}/submit`, { inc: list }, 'Grade sheet submitted.');
   });
   el.querySelector('#approve')?.addEventListener('click', () => act(`/api/academic/grade-sheets/${s.sheetId}/approve`, {}, 'Grade sheet approved.'));
-  el.querySelector('#post')?.addEventListener('click', async () => {
-    if (!(await confirmDialog(`Post ${s.rows.length} grades of ${s.code} ${s.section} to the students' permanent records? Posted grades are locked.`, { confirmLabel: 'Post', danger: false, title: 'Post grades' }))) return;
-    act(`/api/academic/grade-sheets/${s.sheetId}/post`, {}, 'Grades posted.');
-  });
+  el.querySelector('#post')?.addEventListener('click', () => postDialog(s, reload));
   el.querySelector('#return')?.addEventListener('click', () => modal({
     title: `Return ${s.code} ${s.section}`,
     submitLabel: 'Return to the teacher',
@@ -145,4 +148,28 @@ export async function changesView(el, _params, query) {
       toast(err.message, 'error');
     }
   };
+}
+
+// Posting: the officially enrolled are posted; the others are listed, left out by default, and can
+// be included (one by one or all) with a reason that is kept in the audit.
+function postDialog(s, reload) {
+  const waiting = s.rows.filter((r) => !r.posted);
+  const out = s.postOnlyOfficial ? waiting.filter((r) => !r.official) : [];
+  const ready = waiting.length - out.length;
+  modal({
+    title: `Post ${s.code} ${s.section}`, submitLabel: 'Post', wide: out.length > 0,
+    body: html`<p>${ready ? html`<strong>${ready} grade${ready === 1 ? '' : 's'}</strong> of officially enrolled students go${ready === 1 ? 'es' : ''} to the permanent record and ${ready === 1 ? 'is' : 'are'} locked.` : 'No student left on this sheet is officially enrolled.'}</p>
+      ${out.length ? html`<p><strong>${out.length} student${out.length === 1 ? ' is' : 's are'} not officially enrolled</strong> and ${out.length === 1 ? 'is' : 'are'} left out. Tick any to post anyway, with the reason (kept in the audit).</p>
+        <div class="table-scroll"><table class="table compact no-stack"><thead><tr><th><input type="checkbox" id="all-out" aria-label="Post all of them anyway" /></th><th>Student</th><th>Registration</th><th class="num">Grade</th></tr></thead>
+          <tbody>${out.map((r) => html`<tr><td><input type="checkbox" name="inc-${r.studentId}" aria-label="Post ${r.name}'s grade anyway" /></td><td><strong>${r.name}</strong><small>${r.studentNo}</small></td><td>${registrationBadge(r.registration, true)}</td><td class="num">${r.remark === 'inc' ? 'INC' : fmtGrade(r.grade)}</td></tr>`)}</tbody></table></div>
+        <label class="field"><span>Reason for posting them anyway</span><textarea name="reason" rows="2" placeholder="e.g. Promissory note approved by the president"></textarea><span class="hint">Needed only when you tick a student.</span></label>` : ''}`,
+    async onSubmit(form) {
+      const include = out.filter((r) => form[`inc-${r.studentId}`]?.checked).map((r) => r.studentId);
+      const body = include.length === out.length && out.length ? { includeAll: true, reason: form.reason.value } : { include, reason: form.reason?.value || '' };
+      const r = await api.post(`/api/academic/grade-sheets/${s.sheetId}/post`, body);
+      toast(`${r.postedNow} grade${r.postedNow === 1 ? '' : 's'} posted${r.skippedNow ? `; ${r.skippedNow} left out until officially enrolled` : ''}.`);
+      ctx.refreshBadges?.();
+      reload();
+    },
+  }).form.querySelector('#all-out')?.addEventListener('change', (e) => e.target.closest('form').querySelectorAll('[name^=inc-]').forEach((x) => (x.checked = e.target.checked)));
 }

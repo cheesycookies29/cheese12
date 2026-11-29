@@ -41,7 +41,7 @@ Use the demo school to try the whole job once. Sign in as `registrar.demo` (pass
 
 ### 3. Admit two applicants
 
-1. Open **Applicants**. Choose **Admit** next to Lea Fernandez, keep the program BSBA, and choose **Admit**. She gets a student number and can sign in at once.
+1. Open **Applicants**. Choose **Admit** next to Lea Fernandez. The window shows what she gave when she registered (student type *Transferee*, sex, birth date, citizenship); her **Program** is the one she applied for, BSBA, and her **Year level** 2. Choose **Admit**. She gets a student number and can sign in at once, and her answers are on her record in Academic.
 2. Admit Nico Valdez the same way.
 
 ![Applicants waiting to be admitted](registrar-applicants.jpg)
@@ -58,8 +58,9 @@ Use the demo school to try the whole job once. Sign in as `registrar.demo` (pass
 
 ### 6. Post a grade sheet
 
-1. Choose **1 approved grade sheet to post** and open **ED101 P**: the dean has approved it.
-2. Choose **Post to records**, then **Post**. The grades are now on each student's permanent record and locked.
+1. Choose **1 approved grade sheet to post** and open **ED101 P**: the dean has approved it. Under each name is the student's registration for that term; the sheet says *5 students are not officially enrolled*.
+2. Choose **Post to records**. The window says 5 grades go to the record and lists the 5 students who are not officially enrolled, left out. Leave them unticked and choose **Post**.
+3. The 5 grades are on the students' permanent records and locked; the other 5 rows say **Not posted**. **Post the rest (5)** posts them later, once they are officially enrolled (or now, ticked, with a reason).
 
 ![An approved grade sheet, ready to post](registrar-grade-sheet.jpg)
 
@@ -72,17 +73,18 @@ Use the demo school to try the whole job once. Sign in as `registrar.demo` (pass
 
 ### 8. Print a transcript and release a request
 
-1. On Carlo's record, open the **Documents** tab and choose **Transcript of Records**. The transcript opens with a code and a QR code.
+1. On Carlo's record, open the **Documents** tab and choose **Transcript of Records**. There is no paid request for it, so ATLAS asks why: pick *Registrar's file copy* under **Reason for printing** and choose **Print**. The transcript opens with a code and a QR code, and the reason in its footer.
 2. Choose the link under the title (it ends in `/verify/` and the code): that page is what anyone sees when they check the document.
-3. Open **Document requests**. Carlo's request for 2 copies of his Transcript of Records is *Requested*. Choose **Record payment**, type any O.R. number and choose **Record payment**.
-4. Choose **Start processing**, then **Ready for release**, then **Release**. Check the name under **Released to** and choose **Release** again.
+3. Open **Document requests**. Carlo's request for 2 copies of his Transcript of Records is *Requested*; under the fee is its order of payment (*OP2026-00003 · Unpaid*). He pays it at the cashier, and the request becomes *Paid* by itself.
+4. Angela Cruz's Certificate of Grades is already *Paid* (its O.R. number is under the fee). Choose **Start processing**, then **Ready for release**, then **Release**. Check the name under **Released to** and choose **Release** again.
+5. Paolo Garcia's request is *Ready for release*, but his name has **Hold: Library**. Choose **Release**: the window asks for a reason to override the hold. Choose **Cancel**: he sees the library first.
 
 ![Document requests](registrar-document-requests.jpg)
 
 ### 9. Download a report
 
 1. Open **Reports**. The **Enrollment list** shows everyone enlisted this term, with each one's registration status.
-2. Choose **CHED list CSV** or **FHE billing CSV** to download the file.
+2. Choose **CHED list CSV** or **FHE billing CSV** to download the file. The FHE billing CSV lists the officially enrolled students only; tick **Include assessed students** to add those assessed but not yet officially enrolled.
 
 ### 10. Assess a student and give the order of payment
 
@@ -129,13 +131,13 @@ The result: the student is enrolled without an approval step. The enrollment win
 
 New students register themselves with **Register account** on the ATLAS home page (see [Getting started](getting-started#register-as-a-new-student)). Their accounts wait under **Applicants** until you decide.
 
-1. Open **Admin panel → Applicants**. Each row shows the applicant's name, with the parts as they typed them under it (title, last name, first name and middle name); their email and mobile number; when they registered and their preferred campus; and, for older applications, the program and note.
-2. Choose **Admit**. The window shows the **Title**, **Last name**, **First name**, **Middle name**, **Email**, **Mobile number** and **Campus**. Pick a **Program** now if you know it, or leave **None** and set it later.
+1. Open **Admin panel → Applicants**. Each row shows the applicant's name, with the parts as they typed them under it (title, last name, first name and middle name); their email and mobile number; when they registered and their preferred campus; and the program they applied for.
+2. Choose **Admit**. The window shows the **Title**, **Last name**, **First name**, **Middle name**, **Email**, **Mobile number** and **Campus**, and what the school's registration fields asked: **Student type**, **Sex**, **Birth date**, **Citizenship**, **LRN**, **Home address** and **First undergraduate degree**. The **Program** is the one they applied for and the **Year level** the one they enter; change either if you admit them to another.
 3. Choose **Admit**. Or choose **Decline**, write the reason (it is kept on record), and choose **Decline**.
 
-The result: an admitted student gets a student number, is told on the bell at their first sign-in, and signs in with their email (or the username ATLAS made from it). Their last, first and middle names and mobile number are already on their record in **Academic**, ready for the COR and the transcript. People can register only while **Registration** is switched on under **Settings & branding**, which an administrator controls.
+The result: an admitted student gets a student number, is told on the bell at their first sign-in, and signs in with their email (or the username ATLAS made from it). Their names, mobile number and answers (student type, sex, birth date, citizenship, LRN, address, first degree) are on their record in **Academic → Profile**, ready for free higher education, the UniFAST billing, the COR and the transcript; what you had already typed there is kept. People can register only while **Registration** is switched on under **Settings & branding**, which an administrator controls, with the fields it asks (see [the administrator's guide](admin#choose-what-create-student-account-asks)).
 
-> **Note:** Each email can belong to one account only, so a student who registers twice is told the email already has an account. Program and year level are not asked when registering; you set them when admitting or at enrollment.
+> **Note:** Each email can belong to one account only, so a student who registers twice is told the email already has an account. A student needs a program before you assess them.
 
 ### Add a student account
 
@@ -189,9 +191,15 @@ A teacher cannot be given two sections that meet at the same time. Once students
 Grades go: the teacher gives final grades in Learn and submits the grade sheet, the dean approves it (or returns it with a reason), and you post it.
 
 1. Open **Academic → Grade sheets**. Choose **Show: Approved** to see the sheets waiting for you (or choose the item on the dashboard).
-2. Open a sheet, check it, and choose **Post to records**, then **Post**.
+2. Open a sheet and check it. Under each name is the student's registration for the term (**Officially enrolled**, **Assessed**, **Enlisted** or **Not registered**); the sheet says how many are *not officially enrolled*.
+3. Choose **Post to records**. The window lists the students who are not officially enrolled: they are left out. To post one anyway (a promissory note, for example), tick them (or the box at the top for all), and write the **Reason for posting them anyway**.
+4. Choose **Post**.
 
-The result: each grade goes to the student's permanent record and is locked. An INC gets a deadline to complete it (365 days after posting by default; see **Settings**). A sheet marked *Returned to the teacher* shows the reason; the teacher fixes it and submits again.
+![Posting a grade sheet: the students not officially enrolled are left out unless ticked, with a reason](registrar-post-grades.jpg)
+
+The result: each posted grade goes to the student's permanent record and is locked; the others say **Not posted**. Once they are officially enrolled, open the sheet and choose **Post the rest**. A grade posted for a student who is not officially enrolled is kept in the audit with your reason. Only posted grades are on the transcript and the student's **My grades**. An INC gets a deadline to complete it (365 days after posting by default; see **Settings**). A sheet marked *Returned to the teacher* shows the reason; the teacher fixes it and submits again.
+
+> **Note:** The rule is a setting, **Grades post only for officially enrolled students** (on by default; Academic → Settings → Enrollment workflow). Off, every grade posts with the rest. Nobody is taken out of a class: students who are still paying attend and are graded as usual.
 
 > **Note:** You can submit a sheet for a teacher: open a *Not started* or *Returned* sheet, tick **INC** for any student without a final grade, and choose **Submit grade sheet**. The button waits until every student has a grade or an INC.
 
@@ -222,11 +230,26 @@ Every change is listed on the **History** tab with who made it and when.
 
 ### Issue a document and handle requests
 
-1. To print a document now: open the student's **Documents** tab and choose the document (Transcript of Records, Certificate of Grades, Certificate of Enrollment, Certificate of Registration, Certificate of Good Moral Character, Honorable Dismissal). Choose **Print**.
-2. To record a request at the window: on the same tab choose **New request**, choose the **Document**, **Copies** and **Purpose**, and choose **Create request**.
-3. To work through requests: open **Academic → Document requests**. Move each one along: **Record payment** (type the O.R. number), **Start processing**, **Ready for release**, **Release** (type who received it). **Print** is there once a request is paid. **Cancel** asks for a reason.
+1. To record a request at the window: on the student's **Documents** tab choose **New request**, choose the **Document**, **Copies** and **Purpose**, and choose **Create request**. A request with a fee gets an **order of payment** at once (the same number series as assessments'), in the cashier's queue; the student is told its number.
+2. The student pays at the cashier. When the cashier issues the official receipt, the request becomes *Paid* by itself, with the O.R. number, and you are told on the bell.
+3. Open **Academic → Document requests** and move each paid one along: **Start processing**, **Ready for release**, **Release** (type who received it). **Print** is there once a request is paid (or has no fee). **Cancel** asks for a reason, and cancels its unpaid order of payment.
+4. To print a transcript or a certification without a request (your file copy, an official request from another school), open the student's **Documents** tab, choose the document, pick or type the **Reason for printing**, and choose **Print**.
 
-The result: every printout carries a code and a QR code. Anyone can check that it is genuine at `/verify/` followed by the code.
+The result: every printout carries a code and a QR code. Anyone can check that it is genuine at `/verify/` followed by the code. A printout's footer names its request and O.R., or the reason it was printed without one; the reason is in the audit too.
+
+> **Note:** A request made before its document's fee had a revenue item says *No order of payment yet*: pick the item under **Settings → Document fees**, then choose **Order of payment** on the request. **Paid outside ATLAS…** (typing an O.R. issued elsewhere, with the reason) shows only when **Record payments made outside ATLAS** is on in **Settings → Enrollment workflow** (off by default).
+
+### Put a hold on a student, or lift it
+
+The registrar and the offices given **Holds on students** (the accounting office, by default) put holds. An office is picked from a list (Registrar, Accounting, Library, Clearance; change it under **Settings → Enrollment workflow**).
+
+1. Open the student's record. On **Overview**, under **Holds**, choose **Put a hold**.
+2. Pick the **Office**, write the **Reason** (the student sees it), and choose **Put the hold**.
+3. To lift it, choose **Lift** beside it, add a note if you like, and choose **Lift**.
+
+![A student's record with a library hold: the notice at the top and the Holds card](registrar-holds.jpg)
+
+The result: while a hold is active, the record says so at the top; **Release** of a document request and printing a transcript or certification are refused unless you give a **Reason for overriding the hold** (kept in the audit and on the printout). The student sees the hold and which office to see, and is told on the bell when it is put and lifted. The accounting office puts and lifts holds from **Finance → Student holds**.
 
 ### Build or post a curriculum
 
@@ -243,7 +266,7 @@ Deans do the same work; see [the dean's guide](dean).
 2. Pick the **Term** and any filters.
 3. Choose **Print** (A4), or the CSV button: **CHED list CSV** and **FHE billing CSV** on the enrollment list, **CSV** on the others.
 
-The **FHE billing CSV** (UniFAST Form 2) has lecture and laboratory units and, from each student's assessment, the tuition, the other school fees and what free higher education covers. The exact current UniFAST template is to confirm with a sample.
+The **FHE billing CSV** (UniFAST Form 2) has lecture and laboratory units and, from each student's assessment, the tuition, the other school fees and what free higher education covers. It lists the officially enrolled students only; tick **Include assessed students** beside it to add those assessed but not yet officially enrolled. The exact current UniFAST template is to confirm with a sample.
 
 ### Change the academic settings
 
@@ -251,7 +274,8 @@ Open **Academic → Settings**:
 
 - **Grading scale**: from the final percentage to the grade, and the **Lowest passing grade** (3.00 by default). **Add a band** adds a row and **×** removes one; ATLAS refuses a scale where a higher percentage gets a worse grade, two bands start at the same percentage, or nothing starts at 0%. **Restore the default scale** puts back 1.00 to 5.00 with passing at 3.00. Choose **Save scale**. Grades already posted keep the equivalent they were posted with.
 - If the scale's passing line and Learn's **Passing grade (%)** (Admin panel → Settings & branding) differ, the scale shows a warning: make them the same so Learn and the permanent record agree.
-- **Rules and signatory**: the INC deadline (30 to 1000 days), the dean's list rules (the "no grade lower than" rule cannot be a failing grade), the registrar's name and title on documents, and the fee for each document. Choose **Save**.
+- **Rules and signatory**: the INC deadline (30 to 1000 days), the dean's list rules (the "no grade lower than" rule cannot be a failing grade), the registrar's name and title on documents, and under **Document fees** each document's fee and the **Revenue item** of Finance's fee list it is collected under (a request gets its order of payment only once its fee has one). Choose **Save**.
+- **Enrollment workflow**: **Grades post only for officially enrolled students** (on), **Record payments made outside ATLAS** (off), **A hold hides the student's grades** (off; to confirm against the Data Privacy Act and the school's policy), the **Offices that put holds** and the **Reasons for printing without a request**. Choose **Save**.
 - **Admission requirements**: tick the student types that must submit each one; **Add** a new one. Choose **Save requirements**.
 - **Colleges**: **Add college** with its code, name, dean and programs.
 
@@ -268,6 +292,8 @@ A fee schedule lists the fees for one term at your campus, for all programs and 
 5. Choose **Add a line** for more, **×** to remove one, then **Save lines**.
 6. Choose **Submit for approval**.
 
+A schedule for one program or year level takes the place of the general one for those students. If it lacks a kind of fee the general one has, ATLAS warns you before you submit (*This schedule has no miscellaneous fees; the general one does*), and the accountant before approving. Add the missing lines, or submit if they are left out on purpose.
+
 The result: the schedule is *Waiting for approval* and cannot be changed. The accountant approves it, which locks it, or returns it with a note (*Returned*): fix it and submit again. Only approved schedules are used for assessments. **CSV** downloads the lines.
 
 ### Change an approved fee schedule, or copy it to the next term
@@ -283,11 +309,13 @@ A student is *Enlisted* once enrolled in sections, *Assessed* once you assess th
 1. Open **Academic → Students**, open the student and the **Fees** tab (or open them from **Assessments**). Pick the **Term**.
 2. Choose **Assess**. The assessment lists each fee with its basis (*7 lecture units × ₱200.00*), the **Total assessment**, **Less: Free Higher Education (RA 10931)**, less each scholarship, and the **Net payable**.
 
-The result: the assessment is kept as it is, with the schedule version it used. When the subjects, the schedule, free higher education or the scholarships change, it says *out of date*: choose **Re-assess**. The earlier one is kept under **History** as *Superseded*. To assess many students at once, open **Assessments** and choose **Assess all not yet assessed**.
+The result: the assessment is kept as it is, with the schedule version it used. When the subjects, the schedule, free higher education or the scholarships change, it says *out of date*: choose **Re-assess**. The earlier one is kept under **History** as *Superseded*. To assess many students at once, open **Assessments** and choose **Assess all not yet assessed**: students whose free higher education is not decided yet, or who have no program, are left out and listed above the table with the reason.
+
+> **Note:** A student needs a **Program** (Profile tab) before Assess: the fee schedule and free higher education depend on it.
 
 ### Decide free higher education
 
-ATLAS checks each rule from the record: **Filipino citizen** (the **Citizenship** on the **Profile** tab), **first undergraduate degree** (the **Earlier bachelor's degree** field), **within the maximum residency** (semesters taken against the program length plus a year) and **not disqualified**. Each says *Met*, *Not met* or *Not known*.
+Decide it before billing: no order of payment is made while free higher education needs your review (the setting **Order of payment only after the FHE decision**, on by default). ATLAS checks each rule from the record: **Filipino citizen** (the **Citizenship** on the **Profile** tab, from registration), **first undergraduate degree** (the **Earlier bachelor's degree** field, else the student's answer to **First undergraduate degree?**), **within the maximum residency** (semesters taken against the program length plus a year) and **not disqualified**. Each says *Met*, *Not met* or *Not known*.
 
 1. On the student's **Fees** tab, under **Free higher education**, read the rules.
 2. To agree with ATLAS, choose **Confirm**.
@@ -307,9 +335,11 @@ A scholarship applies after free higher education, in the order added, and never
 
 ### Give an order of payment, or cancel one
 
-1. On the assessed student's **Fees** tab, choose **Order of payment**, then **Make it**. It gets the next number (*OP2026-00001*; the format is under Admin panel → Settings → Numbering) and lists the fees still to pay, net of free higher education and scholarships.
+1. On the assessed student's **Fees** tab, choose **Order of payment**, then **Make it**. While free higher education is not decided, the button waits and the tab says *No order of payment yet* with what to do: complete the record, or **Confirm** or **Decide…**, then re-assess. It gets the next number (*OP2026-00001*; the format is under Admin panel → Settings → Numbering) and lists the fees still to pay, net of free higher education and scholarships.
 2. The student pays at the cashier, who issues the official receipt in Finance. The payment shows under **Orders of payment** (*Partly paid*, *Paid*) and on the student's **Paid** and **Balance**.
 3. To cancel an unpaid one, choose **Cancel** and give the reason. An order of payment with an official receipt cannot be cancelled. Re-assessing cancels an unpaid one by itself.
+
+To bill many students at once, open **Assessments** and choose **Orders of payment**: one for each assessed student with a balance and no open order. Students whose free higher education is not decided are left out and listed.
 
 You see the payments but do not take them: that is the cashier's.
 
@@ -324,13 +354,13 @@ The status shows on the record, in the **Students** list (filter *Officially enr
 1. Open **Academic → Scholarships** and choose **Import UniFAST file**.
 2. Choose the CSV file, what **UniFAST validated** (*Free higher education* or a kind of grant) and, if needed, the **Values that mean "validated"**. Choose **Preview**.
 3. Check **The file's columns**: ATLAS guesses the student number, names and result columns from the header; pick another column if it guessed wrong, and choose **Preview** again.
-4. Read the preview: each row is *Validated*, *Not validated* or *Not matched* (no such student at this campus), and the students on record but missing from the file are *Not found*. Choose **Import**.
+4. Read the preview: each row is *Validated*, *Not validated* or *Not matched* (no such student at this campus), and the students on record but missing from the file are *Not found*. A row for a student with no grant of that kind is only noted, unless you tick **Add missing grants from the file** (off by default): then a validated row gets the grant, of the file's amount (pick its **Grant amount** column) or of the **Amount for grants added from the file**. Choose **Import**.
 
-The result: each student's grant (or free higher education) shows the UniFAST result; **Report** lists them. Nothing is saved before **Import**, and only who was matched and the result are kept, not the file. A file is at most 2 MB and 5,000 rows.
+The result: each student's grant (or free higher education) shows the UniFAST result; **Report** lists them. Each grant added from the file is kept in the audit, with the file's name. Nothing is saved before **Import**, and only who was matched and the result are kept, not the file. A file is at most 2 MB and 5,000 rows.
 
 ### Change the fee and free higher education rules
 
-Open **Academic → Fee schedules → Rules**: the **Laboratory fee** basis, **Officially enrolled when** (paid in full, or a down payment and its percentage), the values UniFAST's file uses for "validated", the free higher education rules (each can be switched off), the years allowed beyond the program length, the reasons for disqualification, and the scholarship and grant types. Each is a default, marked *To confirm*: to confirm against RA 10931 and the school's policy. Choose **Save the rules**. The accountant can change them too; the Settings center keeps the history.
+Open **Academic → Fee schedules → Rules**: the **Laboratory fee** basis, **Officially enrolled when** (paid in full, or a down payment and its percentage), **Order of payment only after the FHE decision** (on), the values UniFAST's file uses for "validated", the free higher education rules (each can be switched off), the years allowed beyond the program length, the reasons for disqualification, and the scholarship and grant types. Each is a default, marked *To confirm*: to confirm against RA 10931 and the school's policy. Choose **Save the rules**. The accountant can change them too; the Settings center keeps the history.
 
 ### Keep Academic's and Learn's forms
 
@@ -380,13 +410,13 @@ Each row shows its tag, and who uploaded the current version and when. See [Keep
 | **Students** | Student records: overview, evaluation, grades, fees, documents, profile, history; the registration status; export to CSV |
 | **Grade sheets** | Every class's grade sheet from submission to posting; post approved sheets |
 | **Grade changes** | Rectifications and INC completions and whether each was approved |
-| **Document requests** | Requests from students and the window, from requested to released |
-| **Assessments** | Each student's registration for a term: not assessed, assessed, officially enrolled, out of date, FHE to review; assess all; CSV |
+| **Document requests** | Requests from students and the window, from requested (an order of payment at the cashier) to released; holds |
+| **Assessments** | Each student's registration for a term: not assessed, assessed, officially enrolled, out of date, FHE to review; assess all; orders of payment for all; CSV |
 | **Scholarships** | Scholarships and grants of a term, and UniFAST's validation files |
 | **Fee schedules** | The fees per term, program and year level: prepare, submit, new versions, copy to the next term; **Rules** |
 | **Curricula** | Each program's prospectus by series: draft, posted, retired |
 | **Reports** | Enrollment list (CHED and FHE CSV), summary, failing and INC, dean's list, graduation, assessment summary, FHE beneficiaries, unpaid orders |
-| **Settings** | Grading scale, INC and dean's list rules, document fees and signatory, admission requirements, colleges |
+| **Settings** | Grading scale, INC and dean's list rules, document fees and their revenue items, signatory, the enrollment workflow rules, admission requirements, colleges |
 | **Forms & downloads** | The published forms of Academic for your account type, to download |
 
 ## Questions
@@ -398,8 +428,9 @@ Each row shows its tag, and who uploaded the current version and when. See [Keep
 3. The student does not already hold a place in the same course this term.
 4. The student has not already passed the course.
 5. The student has passed every prerequisite (a final grade at or above the passing grade).
-6. The student stays within the unit limit for the term (enrolled, pending and waitlisted classes count).
-7. The class does not clash with the student's schedule.
+6. The subject is in the student's curriculum or offered to their program (**Only subjects of the student's curriculum or program**, on by default). A student with no program is told to ask you to set it.
+7. The student stays within the unit limit for the term (enrolled, pending and waitlisted classes count).
+8. The class does not clash with the student's schedule.
 
 A free seat gives *Pending approval* (or *Enrolled* when approval is off); no seat puts the student on the waitlist if waitlists are on and not full. The rules and limits are set by an administrator under **Settings & branding → Enrollment rules**.
 
@@ -432,6 +463,16 @@ A free seat gives *Pending approval* (or *Enrolled* when approval is off); no se
 **Can I change an approved fee schedule?** No: it is locked so every assessment can be traced to it. Choose **New version**; it replaces the old one once approved.
 
 **A student paid but is still *Assessed*.** The payment is less than the rule requires (paid in full, or the down payment), or it was paid on another order of payment that was replaced. The **Fees** tab shows what was paid and the balance. If an official receipt was cancelled, the payment no longer counts.
+
+**ATLAS says "Free higher education is not decided for … yet".** A rule is *Not known* (usually no citizenship on the record), or the registrar has not reviewed it. Complete the **Profile**, or choose **Confirm** or **Decide…** on the **Fees** tab, re-assess, then make the order of payment. A student who is not eligible (a rule *Not met*) is decided: bill them as usual.
+
+**Why are some grades on a posted sheet "Not posted"?** Those students were not officially enrolled when you posted. Their grades wait on the sheet; choose **Post the rest** once they are, or post them now with a reason. They never reach the transcript until posted.
+
+**ATLAS says a student "has a hold".** An office put a hold on the student (the record says which and why). Ask the student to see that office; the office lifts it. If the document must go out anyway, give the **Reason for overriding the hold**: it is kept in the audit and printed on the document.
+
+**Why does ATLAS ask a reason to print a transcript?** A transcript or certification is printed from the student's paid request (Document requests → **Print**). Printed from the record without one, the reason (your file copy, a request from another school…) goes to the audit and the printout's footer.
+
+**Can I still type an O.R. number on a document request?** Only if **Record payments made outside ATLAS** is on (Academic → Settings → Enrollment workflow), with the reason; the request's order of payment is then cancelled. Otherwise the cashier receives every payment from the order of payment.
 
 **Is the order of payment printed?** No, it is on screen: the student sees its number under **My assessment** and the cashier finds it under **Orders of payment**. **Print** on the student's page prints it plainly if someone needs paper.
 

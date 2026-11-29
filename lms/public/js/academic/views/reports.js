@@ -7,7 +7,7 @@ import { icon } from '../../icons.js';
 import { html, mount, option, downloadFile, toCsv, badge } from '../../ui.js';
 import { yearLabel, studentTypeLabel, STUDENT_TYPES, fmtGrade } from '/shared/academic.js';
 import { gwaText } from '../state.js';
-import { REGISTRATION_STATUS, ORDER_STATUS, peso } from '/shared/fees.js';
+import { REGISTRATION_STATUS, ORDER_STATUS, peso, fheBillingRows } from '/shared/fees.js';
 import { registrationBadge, orderBadge } from './fees.js';
 
 const REPORTS = [
@@ -50,10 +50,11 @@ export async function reportsView(el, _params, query) {
         <span class="spacer"></span>
         <button class="btn" id="csv-ched">${icon('download', 16)} CHED list CSV</button>
         <button class="btn" id="csv-fhe">${icon('download', 16)} FHE billing CSV</button>
+        <label class="inline small"><input type="checkbox" id="fhe-assessed" /> Include assessed students</label>
         <button class="btn" id="print">${icon('file', 16)} Print</button>
       </div>
       <div class="card">${head('Enrollment list', d.termName)}
-        <p class="muted small">${d.rows.length} enlisted · ${d.rows.filter((x) => x.registration === 'enrolled').length} officially enrolled · ${d.rows.reduce((a, x) => a + x.units, 0)} units (${lab} laboratory). The FHE CSV follows UniFAST Form 2 (billing details), with lecture and laboratory units and the amounts from each student's assessment; the exact current UniFAST template is to confirm with a sample.</p>
+        <p class="muted small">${d.rows.length} enlisted · ${d.rows.filter((x) => x.registration === 'enrolled').length} officially enrolled · ${d.rows.reduce((a, x) => a + x.units, 0)} units (${lab} laboratory). The FHE CSV follows UniFAST Form 2 (billing details), with lecture and laboratory units and the amounts from each student's assessment; it lists the officially enrolled students only, unless you tick <strong>Include assessed students</strong>. The exact current UniFAST template is to confirm with a sample.</p>
         ${d.rows.length ? html`<div class="table-scroll"><table class="table compact"><thead><tr><th>#</th><th>Student no.</th><th>Last name</th><th>First name</th><th>Middle name</th><th>Sex</th><th>Program</th><th>Year</th><th>Subjects</th><th class="num">Units</th><th>Registration</th></tr></thead>
           <tbody>${d.rows.map((x, i) => html`<tr><td>${i + 1}</td><td>${x.studentNo}</td><td>${x.lastName}</td><td>${x.firstName}</td><td>${x.middleName}</td><td>${x.sex || html`<span class="badge amber">?</span>`}</td><td>${x.program}</td><td>${x.yearLevel}</td><td class="small">${x.subjects}</td><td class="num">${x.units}${x.labUnits ? html`<small>${x.labUnits} lab</small>` : ''}</td><td>${x.registration ? registrationBadge(x.registration) : ''}</td></tr>`)}</tbody></table></div>`
         : html`<p class="muted">Nobody is enrolled with these filters.</p>`}
@@ -66,7 +67,7 @@ export async function reportsView(el, _params, query) {
     // Amounts from each student's assessment (Fees and free higher education); blank when not assessed.
     el.querySelector('#csv-fhe').addEventListener('click', () => downloadFile(`fhe-billing-form2-${d.termName}.csv`, toCsv([
       ['Seq', 'Student ID', 'Last Name', 'Given Name', 'Middle Name', 'Sex', 'Degree Program', 'Year Level', 'Lecture Units', 'Laboratory Units', 'Total Units', 'Tuition Fee', 'Other School Fees', 'Total Fees', 'FHE: Tuition', 'FHE: Other School Fees', 'FHE: Total Billed', 'FHE Beneficiary', 'Registration Status', 'UniFAST Validation'],
-      ...d.rows.map((x, i) => {
+      ...fheBillingRows(d.rows, { includeAssessed: el.querySelector('#fhe-assessed').checked }).map((x, i) => {
         const a = x.assessment;
         return [...base(x, i), x.lecUnits, x.labUnits, x.units, money(a?.tuition), money(a?.tosf), money(a?.gross), money(a?.fheTuition), money(a?.fheTosf), money(a?.fhe), a ? (a.fhe > 0 ? 'Yes' : 'No') : 'Not assessed', REGISTRATION_STATUS[x.registration] || '', x.fheUnifast || ''];
       }),

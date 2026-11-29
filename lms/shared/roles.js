@@ -30,7 +30,7 @@ export const ROLES = {
     label: 'Registrar',
     side: 'admin',
     description: 'Runs enrollment at their campuses: applicants, student records, the course catalog, terms, sections and enrollment requests.',
-    permissions: ['dashboard', 'enrollment.manage', 'students.manage', 'guardians.manage', 'catalog.manage', 'teachers.view', 'news.manage', 'academic.view', 'academic.records', 'academic.curricula', 'academic.settings', 'academic.fees'],
+    permissions: ['dashboard', 'enrollment.manage', 'students.manage', 'guardians.manage', 'catalog.manage', 'teachers.view', 'news.manage', 'academic.view', 'academic.records', 'academic.curricula', 'academic.settings', 'academic.fees', 'academic.holds'],
   },
   dean: {
     label: 'Dean / Program chair',
@@ -73,7 +73,8 @@ export const ROLES = {
     side: 'hris',
     description: 'Keeps the books in ATLAS Finance: journal entries, certifying vouchers (Box C), liquidations, bank reconciliation, statements, closing, and the Control panel.',
     // academic.fees and academic.fees.approve: the fee schedules (server/fees.js), approved in Finance.
-    permissions: ['finance.view', 'finance.cardfile', 'finance.accounts', 'finance.settings', 'academic.fees', 'academic.fees.approve'],
+    // academic.holds: the accounting office's holds on students (Finance → Student holds; server/academic.js).
+    permissions: ['finance.view', 'finance.cardfile', 'finance.accounts', 'finance.settings', 'academic.fees', 'academic.fees.approve', 'academic.holds'],
   },
   budget: {
     label: 'Budget Officer',

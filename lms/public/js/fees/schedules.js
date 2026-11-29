@@ -113,6 +113,7 @@ export async function feeScheduleView(el, params) {
     ${s.status === 'submitted' ? html`<div class="notice info">${icon('clock')}<p>Submitted by ${s.submittedBy} ${timeAgo(s.submittedAt)}. ${can('academic.fees.approve') ? 'Check each line and its revenue item, then approve it or return it with a note.' : 'Waiting for the accountant\'s approval; it cannot be changed meanwhile.'}</p></div>` : ''}
     ${s.status === 'superseded' ? html`<div class="notice">${icon('layers')}<p>Replaced by a newer version${s.supersededBy ? html`: <a href="#${base()}/${s.supersededBy}">open it</a>` : ''}. Assessments made with this version keep it.</p></div>` : ''}
     ${editable && s.problems.length ? html`<div class="notice warn">${icon('flag')}<p><strong>Before submitting:</strong> ${s.problems.join(' ')}</p></div>` : ''}
+    ${s.warnings?.length ? html`<div class="notice warn">${icon('flag')}<p><strong>It takes the place of a general schedule for these students:</strong> ${s.warnings.join(' ')} Add the missing fees, or make sure they are left out on purpose.</p></div>` : ''}
     <section class="card"><dl class="info-grid">
       <div class="info"><dt>Term</dt><dd>${s.termName}</dd></div>
       <div class="info"><dt>Applies to</dt><dd>${s.scope}</dd></div>
@@ -181,11 +182,11 @@ export async function feeScheduleView(el, params) {
     });
   }
   el.querySelector('#submit')?.addEventListener('click', async () => {
-    if (form && !(await confirmDialog('Submit this schedule for approval? Save your changes first: it cannot be changed while it waits.', { confirmLabel: 'Submit', danger: false, title: 'Submit for approval' }))) return;
+    if ((form || s.warnings?.length) && !(await confirmDialog(`${s.warnings?.length ? `${s.warnings.join(' ')} ` : ''}Submit this schedule for approval? Save your changes first: it cannot be changed while it waits.`, { confirmLabel: 'Submit', danger: false, title: 'Submit for approval' }))) return;
     act('/submit', {}, 'Submitted for approval.');
   });
   el.querySelector('#approve')?.addEventListener('click', async () => {
-    if (await confirmDialog('Approve this fee schedule? It is locked once approved, and assessments use it from now on.', { confirmLabel: 'Approve', danger: false, title: 'Approve the schedule' })) act('/approve', {}, 'Approved.');
+    if (await confirmDialog(`${s.warnings?.length ? `${s.warnings.join(' ')} ` : ''}Approve this fee schedule? It is locked once approved, and assessments use it from now on.`, { confirmLabel: 'Approve', danger: false, title: 'Approve the schedule' })) act('/approve', {}, 'Approved.');
   });
   el.querySelector('#return')?.addEventListener('click', () => modal({
     title: 'Return the schedule', submitLabel: 'Return',
@@ -227,6 +228,7 @@ export async function feeRulesView(el) {
         <label class="field"><span>Laboratory fee</span><select name="labFeeBasis" ${dis}>${option('unit', 'Per laboratory unit', s.labFeeBasis === 'unit')}${option('subject', 'Per subject with a laboratory', s.labFeeBasis === 'subject')}</select><span class="hint">A schedule keeps the basis it was approved with.</span></label>
         <label class="field"><span>Officially enrolled when</span><select name="enrollRule" ${dis}>${option('full', 'Paid in full, or nothing to pay', s.enrollRule === 'full')}${option('downpayment', 'A down payment is made', s.enrollRule === 'downpayment')}</select><span class="hint">Nothing to pay (free higher education and grants cover everything) always counts. The registrar can also enroll a student before payment, with the reason.</span></label>
         <label class="field"><span>Down payment (% of the net payable)</span><input type="number" name="downPaymentPercent" min="1" max="100" value="${s.downPaymentPercent}" ${dis} /></label>
+        <label class="check-row"><input type="checkbox" name="orderAfterFhe" ${s.orderAfterFhe !== false ? 'checked' : ''} ${dis} /><span><strong>Order of payment only after the FHE decision.</strong> No order of payment while free higher education needs the registrar's review (confirm or decide it first); Assess all and the bulk orders skip those students and list them.</span></label>
         <label class="field"><span>UniFAST: results that mean "validated"</span><input name="unifastValidValues" value="${s.unifastValidValues.join(', ')}" ${dis} /><span class="hint">Comma-separated; anything else in the file's result column is "not validated". To confirm with a sample file.</span></label>
       </section>
       <section class="card">
@@ -256,7 +258,7 @@ export async function feeRulesView(el) {
     const types = lines(v.grantTypes).map((label) => ({ id: s.grantTypes.find((g) => g.label === label)?.id || '', label }));
     try {
       await api.put('/api/fees/settings', {
-        labFeeBasis: v.labFeeBasis, enrollRule: v.enrollRule, downPaymentPercent: v.downPaymentPercent, unifastValidValues: v.unifastValidValues,
+        labFeeBasis: v.labFeeBasis, enrollRule: v.enrollRule, downPaymentPercent: v.downPaymentPercent, unifastValidValues: v.unifastValidValues, orderAfterFhe: f.orderAfterFhe.checked,
         fhe: { citizen: f.citizen.checked, firstDegree: f.firstDegree.checked, residency: f.residency.checked, notDisqualified: f.notDisqualified.checked, extraYears: v.extraYears, programYears: v.programYears, disqualifications: lines(v.disqualifications) },
         grantTypes: types,
       });

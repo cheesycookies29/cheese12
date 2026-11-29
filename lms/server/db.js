@@ -9,7 +9,7 @@ import { defaultSystemSettings, defaultToolSettings } from '../shared/systems.js
 import { DEFAULT_NUMBERING } from '../shared/numbering.js';
 import { DEFAULT_SETTINGS as HR_DEFAULTS } from '../shared/calc.js';
 import { DEFAULT_LEAVE_TYPES } from '../shared/leave.js';
-import { TITLES } from '../shared/registration.js';
+import { TITLES, DEFAULT_REGISTRATION_FIELDS, mergeRegistrationFields } from '../shared/registration.js';
 import { mergeHrSettings } from './hris.js';
 import { migrateLeaveTypes } from './hris-leave.js';
 import { mergeAcademicSettings } from './academic.js';
@@ -33,6 +33,7 @@ export const DEFAULT_SETTINGS = {
     allowWaitlist: true, // full sections take a waitlist instead of refusing
     waitlistLimit: 10, // per section; 0 = no limit
     maxUnits: 24, // per student per term (enrolled + pending + waitlisted)
+    programCoursesOnly: true, // students ask only for subjects of their curriculum or program (E8); the registrar can add others
   },
   // Student self-registration ("Register account" on the ATLAS home page; shared/registration.js).
   registration: {
@@ -41,6 +42,7 @@ export const DEFAULT_SETTINGS = {
     termsText: '', // its text (neither: the form shows no Terms of Use link)
     privacyUrl: '', // the Privacy Policy: an address, or
     privacyText: '', // its text (neither: ATLAS's built-in notice, defaultPrivacyText)
+    fields: DEFAULT_REGISTRATION_FIELDS, // what the form asks besides the name and contact: each hidden, optional or required (E1)
   },
   branding: {
     theme: 'maroon', // a preset from shared/themes.js, or 'custom'
@@ -148,7 +150,8 @@ export function emptyData() {
     gradeSheets: [], // one per section: submitted → approved → posted (or returned), with the grades
     academicRecords: [], // the permanent record: one subject result per student and term (or credited)
     gradeChanges: [], // rectifications and INC completions, approved by someone other than the requester
-    documentRequests: [], // TOR, certificates…: requested → paid → processing → ready → released
+    documentRequests: [], // TOR, certificates…: requested → paid (an order of payment at the cashier) → processing → ready → released
+    studentHolds: [], // holds an office puts on a student (library, accounting…): active until lifted; stop releases and transcripts
     issuedDocuments: [], // printed documents with a verification code and what they said
     auditLog: [], // who changed what in Academic
     // ----- Fees and free higher education (server/fees.js) -----
@@ -190,7 +193,7 @@ export function mergeSettings(s = {}) {
     ...structuredClone(DEFAULT_SETTINGS),
     ...s,
     enrollment: { ...DEFAULT_SETTINGS.enrollment, ...(s.enrollment || {}) },
-    registration: { ...DEFAULT_SETTINGS.registration, ...(s.registration || {}) },
+    registration: { ...DEFAULT_SETTINGS.registration, ...(s.registration || {}), fields: mergeRegistrationFields(s.registration?.fields) },
     branding: { ...DEFAULT_SETTINGS.branding, ...(s.branding || {}) },
     security: { ...DEFAULT_SETTINGS.security, ...(s.security || {}) },
     learn: { ...DEFAULT_SETTINGS.learn, ...(s.learn || {}) },

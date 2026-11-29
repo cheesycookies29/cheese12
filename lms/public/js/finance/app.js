@@ -16,6 +16,7 @@ import { propertyListView, propertyView, depreciationView, propertyReportsView }
 import { dvListView, dvFormView, dvView, lddapView, advancesView, taxesView } from './views/disbursement.js';
 import { receiptListView, rcdListView, rcdView, bookletsView, revenueView } from './views/revenue.js';
 import { ordersView, orderView } from './views/orders.js';
+import { holdsView } from './views/holds.js';
 import { feeSchedulesView, feeScheduleView } from '../fees/schedules.js';
 import { controlView, auditView } from './views/control.js';
 import { myView, myRequestsView } from './views/self.js';
@@ -74,6 +75,7 @@ const routes = [
   ['/revenue', revenueView, staff],
   ['/orders', ordersView, staff],
   ['/orders/:id', orderView, staff],
+  ['/holds', holdsView, () => can('academic.holds')],
   ['/fee-schedules', feeSchedulesView, () => feeStaff()],
   ['/fee-schedules/:id', feeScheduleView, () => feeStaff()],
   ['/control', controlView, () => can('finance.settings') || can('finance.accounts')],
@@ -92,9 +94,10 @@ function nav() {
       { heading: 'Self-service' },
       { href: '/me', label: 'My accountabilities', icon: 'shield', exact: true },
       { href: '/me/requests', label: 'Supply & purchase requests', icon: 'cart', also: ['/ris', '/prs'] },
+      can('academic.holds') && { href: '/holds', label: 'Student holds', icon: 'lock' }, // an office given "Holds on students" (the library…)
       { href: '/forms', label: 'Forms & downloads', icon: 'download' },
       ...systemNav(),
-    ];
+    ].filter(Boolean);
   }
   // Each page has one name, used in the sidebar, its title and its breadcrumb.
   return [
@@ -135,6 +138,7 @@ function nav() {
     { href: '/booklets', label: 'Accountable forms', icon: 'book' },
     { href: '/revenue', label: 'Revenue monitoring', icon: 'chart' },
     feeStaff() && { href: '/fee-schedules', label: 'Fee schedules', icon: 'table', badge: 'feeSchedules' },
+    can('academic.holds') && { href: '/holds', label: 'Student holds', icon: 'lock' },
     { heading: 'Control panel' },
     (can('finance.settings') || can('finance.accounts')) && { href: '/control', label: 'Control panel', icon: 'settings' },
     { href: '/audit', label: 'Audit trail', icon: 'shield' },

@@ -112,13 +112,14 @@ export async function termsView(el) {
 
 // ----- Programs -----
 export async function programsView(el) {
-  const programs = await api.get('/api/admin/programs');
+  const [programs, campuses] = await Promise.all([api.get('/api/admin/programs'), api.get('/api/admin/campuses').catch(() => [])]);
+  const campusNames = (ids) => (ids?.length ? ids.map((id) => campuses.find((c) => c.id === id)?.name).filter(Boolean).join(', ') || 'Other campuses' : 'Every campus');
   const redraw = () => programsView(el);
   mount(el, html`
     ${pageHead('Programs', 'Degree or strand a student belongs to, e.g. BS Information Technology.', mayEdit() ? html`<button class="btn primary" id="add">+ Add program</button>` : '')}
     ${programs.length ? html`<div class="card scroll-x"><table class="table">
-      <thead><tr><th>Program</th><th>Active students</th><th></th></tr></thead>
-      <tbody>${programs.map((p) => html`<tr><td><strong class="mono">${p.code}</strong> ${p.name}<small>${p.description}</small></td><td>${p.students}</td>${rowActions(p)}</tr>`)}</tbody>
+      <thead><tr><th>Program</th><th>Offered at</th><th>Active students</th><th></th></tr></thead>
+      <tbody>${programs.map((p) => html`<tr><td><strong class="mono">${p.code}</strong> ${p.name}<small>${p.description}</small></td><td>${campusNames(p.campusIds)}</td><td>${p.students}</td>${rowActions(p)}</tr>`)}</tbody>
     </table></div>` : empty('No programs yet')}`);
   wireCrud(el, {
     list: programs,
@@ -130,9 +131,16 @@ export async function programsView(el) {
         <label class="field"><span>Code<em>*</em></span><input name="code" value="${p?.code || ''}" placeholder="e.g. BSIT" required /></label>
         <label class="field"><span>Name<em>*</em></span><input name="name" value="${p?.name || ''}" required /></label>
         <label class="field"><span>Description</span><textarea name="description">${p?.description || ''}</textarea></label>
+        ${campuses.length > 1 ? html`<fieldset class="field" style="border:0;padding:0;margin:0"><span>Offered at</span>
+          <div class="days">${campuses.map((c) => html`<label><input type="checkbox" name="campus" value="${c.id}" ${p?.campusIds?.includes(c.id) ? 'checked' : ''} /> ${c.name}</label>`)}</div>
+          <span class="hint">None ticked: every campus. Create Student Account lists the programs of the campus the student picks.</span></fieldset>` : ''}
       </div>`,
       async onSubmit(form) {
-        await (p ? api.put(`/api/admin/programs/${p.id}`, formData(form)) : api.post('/api/admin/programs', formData(form)));
+        // Campuses this account does not see are kept as they were.
+        const hidden = (p?.campusIds || []).filter((id) => !campuses.some((c) => c.id === id));
+        const body = { ...formData(form), campusIds: [...hidden, ...[...form.querySelectorAll('[name=campus]:checked')].map((i) => i.value)] };
+        delete body.campus;
+        await (p ? api.put(`/api/admin/programs/${p.id}`, body) : api.post('/api/admin/programs', body));
         toast('Saved.');
         redraw();
       },

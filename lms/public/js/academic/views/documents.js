@@ -4,14 +4,16 @@
 import { api } from '../../api.js';
 import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
-import { html, raw, mount, toast, modal, option, formData, fmtDate, timeAgo, confirmDialog } from '../../ui.js';
+import { html, raw, mount, toast, modal, option, formData, fmtDate, timeAgo, confirmDialog, badge } from '../../ui.js';
 import { REQUEST_STATUS, docType, fmtGrade, yearLabel } from '/shared/academic.js';
 import { ac, can, requestBadge, gradeText, gwaText, isStudent } from '../state.js';
 import qrcode from '../../vendor/qrcode.js';
-import { peso } from '/shared/fees.js';
+import { peso, ORDER_STATUS } from '/shared/fees.js';
 
+// The next steps the registrar takes. Payment is received by the cashier from the request's order of
+// payment; typing an O.R. issued outside ATLAS is only for schools that allow it (Academic settings).
 const NEXT = {
-  requested: [['pay', 'Record payment', 'primary']],
+  requested: [],
   paid: [['process', 'Start processing', 'primary']],
   processing: [['ready', 'Ready for release', 'primary']],
   ready: [['release', 'Release', 'primary']],
@@ -22,32 +24,36 @@ export async function requestsView(el, _params, query) {
   const list = await api.get(`/api/academic/requests${status ? `?status=${status}` : ''}`);
   const edit = can('academic.records');
   mount(el, html`
-    ${pageHead('Document requests', `${ctx.info.campusName || ''} · from students online and at the window. Requested → paid → processing → ready → released.`)}
+    ${pageHead('Document requests', `${ctx.info.campusName || ''} · from students online and at the window. Requested (order of payment at the cashier) → paid → processing → ready → released.`)}
     <nav class="tabs">${[['open', 'Open'], ['requested', 'Unpaid'], ['ready', 'Ready'], ['released', 'Released'], ['', 'All']].map(([v, l]) => html`<a href="#/requests?status=${v}" class="${v === status ? 'active' : ''}">${l}</a>`)}</nav>
-    ${list.length ? html`<div class="card"><table class="table">
+    ${list.length ? html`<div class="card"><div class="table-scroll"><table class="table">
       <thead><tr><th>Ref.</th><th>Student</th><th>Document</th><th>Purpose</th><th class="num">Fee</th><th>Status</th>${edit ? html`<th></th>` : ''}</tr></thead>
       <tbody>${list.map((r) => html`<tr>
         <td><strong>${r.refNo}</strong><small>${timeAgo(r.createdAt)}</small></td>
-        <td><a href="#/students/${r.student.id}?tab=documents">${r.student.name}</a><small>${r.student.studentNo}</small></td>
+        <td><a href="#/students/${r.student.id}?tab=documents">${r.student.name}</a><small>${r.student.studentNo}</small>${r.holds?.length ? html`<small>${badge(`Hold: ${r.holds.map((h) => h.office).join(', ')}`, 'red')}</small>` : ''}</td>
         <td>${r.typeLabel}<small>${r.copies} cop${r.copies === 1 ? 'y' : 'ies'}</small></td>
         <td>${r.purpose}</td>
-        <td class="num">₱${r.fee}${r.orNo ? html`<small>O.R. ${r.orNo}</small>` : ''}</td>
+        <td class="num">₱${r.fee}${requestPayment(r)}</td>
         <td>${requestBadge(r.status)}${r.releasedTo ? html`<small>To ${r.releasedTo}</small>` : ''}</td>
         ${edit ? html`<td class="row-actions">
           ${['paid', 'processing', 'ready'].includes(r.status) ? html`<button class="btn sm" data-print="${r.id}" data-type="${r.type}" data-student="${r.student.id}">${icon('file', 14)} Print</button>` : ''}
+          ${r.status === 'requested' && r.fee > 0 && !(r.order && ['open', 'partial'].includes(r.order.status)) ? html`<button class="btn sm primary" data-order="${r.id}">${icon('receipt', 14)} Order of payment</button>` : ''}
+          ${r.status === 'requested' && r.fee > 0 && ac.settings?.recordOutsidePayments ? html`<button class="btn sm" data-act="pay" data-id="${r.id}">Paid outside ATLAS…</button>` : ''}
           ${(NEXT[r.status] || []).map(([a, label, kind]) => html`<button class="btn sm ${kind}" data-act="${a}" data-id="${r.id}">${label}</button>`)}
           ${!['released', 'cancelled'].includes(r.status) ? html`<button class="btn sm danger ghost" data-act="cancel" data-id="${r.id}">Cancel</button>` : ''}
         </td>` : ''}
-      </tr>`)}</tbody></table></div>` : html`<div class="card empty">${icon('file', 40)}<h2>No requests</h2><p>${status === 'open' ? 'Nothing is open.' : 'None match.'}</p></div>`}`);
+      </tr>`)}</tbody></table></div></div>` : html`<div class="card empty">${icon('file', 40)}<h2>No requests</h2><p>${status === 'open' ? 'Nothing is open.' : 'None match.'}</p></div>`}`);
 
   const reload = () => requestsView(el, _params, query);
   el.onclick = async (e) => { // assigned, not added: the view redraws itself into the same element
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.print) {
+    if (b.dataset.print) return printDocument({ type: b.dataset.type, studentId: b.dataset.student, requestId: b.dataset.print });
+    if (b.dataset.order) {
       try {
-        const doc = await api.post('/api/academic/documents', { type: b.dataset.type, studentId: b.dataset.student, requestId: b.dataset.print });
-        location.hash = `#/print/${doc.code}`;
+        const r = await api.post(`/api/academic/requests/${b.dataset.order}/order`, {});
+        toast(`Order of payment ${r.order.no} made: it is in the cashier's queue.`);
+        reload();
       } catch (err) {
         toast(err.message, 'error');
       }
@@ -64,15 +70,19 @@ export async function requestsView(el, _params, query) {
     const r = list.find((x) => x.id === id);
     if (act === 'pay') {
       return modal({
-        title: `Payment for ${r.refNo}`, subtitle: `${r.typeLabel} ×${r.copies} · ₱${r.fee}`, submitLabel: 'Record payment',
-        body: html`<label class="field"><span>Official receipt (O.R.) number</span><input name="orNo" required /></label>`,
+        title: `Paid outside ATLAS: ${r.refNo}`, subtitle: `${r.typeLabel} ×${r.copies} · ₱${r.fee}`, submitLabel: 'Record payment',
+        body: html`<p class="muted small">Only for an official receipt issued outside ATLAS. Its order of payment${r.order ? ` (${r.order.no})` : ''} is cancelled, and the reason is kept in the audit.</p>
+          <label class="field"><span>Official receipt (O.R.) number</span><input name="orNo" required /></label>
+          <label class="field"><span>Why it was paid outside ATLAS</span><textarea name="payReason" rows="2" required placeholder="e.g. Paid at the satellite office during the outage"></textarea></label>`,
         onSubmit: (form) => put(formData(form), 'Payment recorded.'),
       });
     }
     if (act === 'release') {
       return modal({
         title: `Release ${r.refNo}`, submitLabel: 'Release',
-        body: html`<label class="field"><span>Released to</span><input name="releasedTo" value="${r.student.name}" /><span class="hint">The student, or the person they authorized (with an authorization letter).</span></label>`,
+        body: html`${r.holds?.length ? html`<div class="notice bad">${icon('lock')}<p><strong>Hold:</strong> ${r.holds.map((h) => `${h.office}: ${h.reason}`).join('; ')}. It is released only with your reason for overriding the hold.</p></div>` : ''}
+          <label class="field"><span>Released to</span><input name="releasedTo" value="${r.student.name}" /><span class="hint">The student, or the person they authorized (with an authorization letter).</span></label>
+          ${r.holds?.length ? html`<label class="field"><span>Reason for overriding the hold</span><textarea name="overrideHold" rows="2" required></textarea></label>` : ''}`,
         onSubmit: (form) => put(formData(form), 'Released.'),
       });
     }
@@ -89,6 +99,51 @@ export async function requestsView(el, _params, query) {
       toast(err.message, 'error');
     }
   };
+}
+
+// How a request is paid: its order of payment at the cashier, the O.R., or a payment made outside ATLAS.
+export function requestPayment(r) {
+  if (r.orNo) return html`<small>O.R. ${r.orNo}${r.paidVia === 'outside' ? ' (outside ATLAS)' : ''}</small>`;
+  if (r.order && r.status === 'requested') return html`<small>${r.order.no} · ${ORDER_STATUS[r.order.status] || r.order.status}</small>`;
+  if (r.status === 'requested' && r.fee > 0) return html`<small class="warn-text">No order of payment yet</small>`;
+  return r.fee ? '' : html`<small>No fee</small>`;
+}
+
+// Printing an official document: from a paid request, or with the reason for printing it without one;
+// a hold asks for the reason for overriding it. The reasons are kept in the audit and on the printout.
+export async function printDocument({ type, studentId, requestId = null, reasons = ac.settings?.printReasons || [] }) {
+  const go = async (body) => {
+    const doc = await api.post('/api/academic/documents', { type, studentId, ...(requestId ? { requestId } : {}), ...body });
+    location.hash = `#/print/${doc.code}`;
+  };
+  const official = docType(type)?.official;
+  const ask = (hold) => modal({
+    title: hold ? 'A hold is on this student' : `Print a ${docType(type)?.label || 'document'}`, submitLabel: 'Print',
+    body: html`${hold ? html`<div class="notice bad">${icon('lock')}<p>${hold}</p></div>` : html`<p class="muted small">There is no paid request for it. Say why it is printed: the reason is kept in the audit and printed in the footer.</p>`}
+      ${!requestId && official ? html`<label class="field"><span>Reason for printing</span><input name="reason" list="print-reasons" required value="${hold ? ask.reason || '' : ''}" /><datalist id="print-reasons">${reasons.map((x) => html`<option value="${x}"></option>`)}</datalist></label>` : ''}
+      ${hold ? html`<label class="field"><span>Reason for overriding the hold</span><textarea name="overrideHold" rows="2" required></textarea></label>` : ''}`,
+    async onSubmit(form) {
+      const v = formData(form);
+      ask.reason = v.reason;
+      try {
+        await go(v);
+      } catch (err) {
+        if (err.status === 409 && !hold) {
+          setTimeout(() => ask(err.message));
+          return;
+        }
+        throw err;
+      }
+    },
+  });
+  if (!official) return go({}).catch((err) => toast(err.message, 'error'));
+  if (!requestId) return ask(null);
+  try {
+    await go({});
+  } catch (err) {
+    if (err.status === 409) ask(err.message);
+    else toast(err.message, 'error');
+  }
 }
 
 // The COR's assessment part (server/fees.js): the fees, free higher education, grants and the net payable.
@@ -188,7 +243,7 @@ export async function printView(el, params) {
       <h1 class="doc-title">${p.title}</h1>
       ${docBody(p, doc)}
       <footer class="doc-foot">
-        <div class="doc-verify">${qrSvg(url)}<div><strong>${doc.code}</strong><span>Check at ${location.host}/verify</span><span>Issued ${longDate(doc.issuedAt)}</span></div></div>
+        <div class="doc-verify">${qrSvg(url)}<div><strong>${doc.code}</strong><span>Check at ${location.host}/verify</span><span>Issued ${longDate(doc.issuedAt)}</span>${doc.note ? html`<span class="doc-note small">${doc.note}</span>` : ''}</div></div>
         <div class="doc-sign">${p.type === 'cor' ? html`<span class="line"></span><strong>${p.names.first} ${p.names.last}</strong><span>Student</span>` : html`<span class="line"></span>${p.registrar.name ? html`<strong>${p.registrar.name}</strong>` : ''}<span>${p.registrar.title}</span>`}</div>
       </footer>
     </article>`);

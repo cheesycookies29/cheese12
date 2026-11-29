@@ -67,6 +67,21 @@ export function matchSchedule(schedules, { termId, campusId, programId, yearLeve
     && (!s.programId || s.programId === programId) && (!s.yearLevel || Number(s.yearLevel) === Number(yearLevel)));
   return fits.sort((a, b) => specificity(b) - specificity(a) || (b.version || 1) - (a.version || 1))[0] || null;
 }
+// The schedule a more specific one takes the place of (E7): the most specific approved schedule of
+// the same term and campus that is more general and covers the same students; null when none.
+export function generalScheduleFor(schedules, s) {
+  const fits = schedules.filter((g) => g.id !== s.id && g.status === 'approved' && g.termId === s.termId && g.campusId === s.campusId
+    && specificity(g) < specificity(s) && (!g.programId || g.programId === s.programId) && (!g.yearLevel || Number(g.yearLevel) === Number(s.yearLevel)));
+  return fits.sort((a, b) => specificity(b) - specificity(a) || (b.version || 1) - (a.version || 1))[0] || null;
+}
+// The kinds of fee the general schedule has and the specific one lacks, as warnings.
+export function missingKindWarnings(specific, general) {
+  if (!general) return [];
+  const have = new Set((specific.lines || []).map((l) => l.kind));
+  return FEE_KINDS.filter((k) => !have.has(k.id) && (general.lines || []).some((l) => l.kind === k.id))
+    .map((k) => `This schedule has no ${KIND_NOUN[k.id]}; the general one does (${general.name || 'all programs and year levels'}). The students it covers would not be charged ${k.id === 'tuition' ? 'it' : 'them'}.`);
+}
+const KIND_NOUN = { tuition: 'tuition', lab: 'laboratory fees', misc: 'miscellaneous fees', other: 'other school fees', subject: 'subject fees' };
 export const scopeLabel = (s, { program = '', yearLabel = (y) => `Year ${y}` } = {}) => `${s.programId ? program || 'One program' : 'All programs'} · ${s.yearLevel ? yearLabel(s.yearLevel) : 'all year levels'}`;
 
 // ----- A student's load -----
@@ -168,7 +183,7 @@ export function officialBy(settings, { net, paid }) {
 export const OFFICIAL_VIA = { zero: 'nothing to pay', paid: 'paid in full', downpayment: 'down payment', override: 'registrar override' };
 
 export const REGISTRATION_STATUS = {
-  none: 'Not enlisted',
+  none: 'Not registered',
   enlisted: 'Enlisted',
   assessed: 'Assessed',
   enrolled: 'Officially enrolled',
@@ -182,7 +197,7 @@ export const FHE_RULES = [
   ['residency', 'Within the maximum residency (program length plus the extra years)'],
   ['notDisqualified', 'Not disqualified'],
 ];
-// facts: { citizenship, priorDegree, semesters, programYears, disqualifications: [labels] }.
+// facts: { citizenship, priorDegree, firstDegree ('yes' | 'no' | ''), semesters, programYears, disqualifications: [labels] }.
 // Each rule: pass, fail or unknown (ATLAS does not know: the registrar decides). eligible: true when
 // every rule switched on passes, false when one fails, null when one is unknown.
 export function fheEvaluate(settings, facts) {
@@ -194,8 +209,11 @@ export function fheEvaluate(settings, facts) {
     add('citizen', !c ? 'unknown' : /filipino|philippine/i.test(c) ? 'pass' : 'fail', c ? `Citizenship on the record: ${c}` : 'No citizenship on the record');
   }
   if (s.firstDegree) {
+    // The earlier degree on the record, else the student's own answer at registration (yes / no).
     const p = String(facts.priorDegree || '').trim();
-    add('firstDegree', p ? 'fail' : 'pass', p ? `Already has: ${p}` : 'No earlier bachelor\'s degree on the record');
+    if (p) add('firstDegree', 'fail', `Already has: ${p}`);
+    else if (facts.firstDegree === 'no') add('firstDegree', 'fail', 'Answered at registration: already has a bachelor\'s degree');
+    else add('firstDegree', 'pass', facts.firstDegree === 'yes' ? 'Answered at registration: a first undergraduate degree' : 'No earlier bachelor\'s degree on the record');
   }
   if (s.residency) {
     const years = Number(facts.programYears) || Number(s.programYears) || 4;
@@ -211,6 +229,15 @@ export function fheEvaluate(settings, facts) {
   return { rules, eligible };
 }
 
+// Is free higher education decided (E2)? Yes when the registrar confirmed or decided it, or when
+// the rules give a result with nothing "Not known". No while it needs the registrar's review.
+// fhe: the server's fheState ({ decision, evaluation }).
+export const fheDecided = (fhe) => Boolean(fhe?.decision) || (fhe?.evaluation?.eligible != null && !fhe.evaluation.rules.some((r) => r.result === 'unknown'));
+
+// The FHE billing CSV (UniFAST Form 2, Academic → Reports): officially enrolled students only, unless
+// the registrar includes the assessed ones too (E6). rows: the enrollment list's rows.
+export const fheBillingRows = (rows, { includeAssessed = false } = {}) => rows.filter((r) => r.assessment && (r.registration === 'enrolled' || (includeAssessed && r.registration === 'assessed')));
+
 // ----- Orders of payment -----
 export const ORDER_STATUS = {
   open: 'Unpaid',
@@ -220,6 +247,8 @@ export const ORDER_STATUS = {
   replaced: 'Replaced',
 };
 export const ORDER_KIND = { open: 'amber', partial: 'blue', paid: 'green', cancelled: 'gray', replaced: 'gray' };
+// What an order of payment is for: a student's assessment for a term, or a document request (E4).
+export const ORDER_FOR = { assessment: 'Assessment', document: 'Document request' };
 
 // ----- UniFAST validation file -----
 // The columns the import needs, and the header names it recognizes (the exact layout of UniFAST's
@@ -229,6 +258,7 @@ export const UNIFAST_COLUMNS = [
   { id: 'lastName', label: 'Last name', guess: /last.?name|surname|family/i },
   { id: 'firstName', label: 'First name', guess: /first.?name|given/i },
   { id: 'status', label: 'Validation result', required: true, guess: /status|result|validat|remark/i },
+  { id: 'amount', label: 'Grant amount (for grants added from the file)', guess: /amount|grant.?amt|tes.?amt/i },
 ];
 export const UNIFAST_LIMITS = { bytes: 2 * 1024 * 1024, rows: 5000 };
 export const UNIFAST_RESULT = { validated: 'Validated', 'not-validated': 'Not validated', 'not-found': 'Not found' };
@@ -238,6 +268,7 @@ export const DEFAULT_FEE_SETTINGS = {
   labFeeBasis: 'unit', // laboratory fees per laboratory unit ('unit') or per subject with a laboratory ('subject')
   enrollRule: 'full', // officially enrolled when paid in full or nothing to pay ('full'), or after a down payment ('downpayment')
   downPaymentPercent: 50, // the down payment, as a percentage of the net payable (with 'downpayment')
+  orderAfterFhe: true, // no order of payment until free higher education is decided (E2)
   fhe: {
     citizen: true, // Filipino citizens only
     firstDegree: true, // no bachelor's degree yet
@@ -275,4 +306,5 @@ export function mergeFeeSettings(s = {}) {
 export const FEES_PERMISSION_LABELS = [
   ['academic.fees', 'Fee schedules: prepare, copy and submit them, and the fee and free higher education rules'],
   ['academic.fees.approve', 'Approve fee schedules (they are locked once approved)'],
+  ['academic.holds', 'Holds on students: put and lift them for an office (library, accounting, clearance…); a hold stops document releases and transcripts'],
 ];

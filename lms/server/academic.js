@@ -9,6 +9,7 @@
 // their admin-panel session; teachers and students with their portal session.
 import { randomUUID, randomBytes } from 'node:crypto';
 import { HttpError, text, DATE_RE } from './util.js';
+import { t } from './validate.js';
 import { nextNumber } from './numbering.js';
 import { userCan } from '../shared/roles.js';
 import {
@@ -17,7 +18,7 @@ import {
 } from '../shared/academic.js';
 import { campusesFor, activeCampusId, canReach } from './campus.js';
 import { decidersFor } from './notifications.js';
-import { FEES_PERMISSION_LABELS } from '../shared/fees.js';
+import { FEES_PERMISSION_LABELS, REGISTRATION_STATUS } from '../shared/fees.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -35,6 +36,9 @@ export function mergeAcademicSettings(s = {}) {
     scale: Array.isArray(s.scale) && s.scale.length ? s.scale : d.scale,
     requirements: Array.isArray(s.requirements) ? s.requirements : d.requirements,
     fees: { ...d.fees, ...(s.fees || {}) },
+    feeItems: { ...d.feeItems, ...(s.feeItems || {}) },
+    holdOffices: Array.isArray(s.holdOffices) && s.holdOffices.length ? s.holdOffices : d.holdOffices,
+    printReasons: Array.isArray(s.printReasons) && s.printReasons.length ? s.printReasons : d.printReasons,
     honors: { ...d.honors, ...(s.honors || {}) },
     registrar: { ...d.registrar, ...(s.registrar || {}) },
     maxUnits: undefined, // never used (Learn's Settings → Maximum units per term is the limit)
@@ -100,6 +104,20 @@ export function registerAcademicRoutes(route, ctx) {
     return s;
   }
   const records = (studentId) => data().academicRecords.filter((r) => r.studentId === studentId);
+
+  // ----- Holds (E5): an office (a lookup list in Settings) puts a hold on a student, with the reason.
+  // While one is active, document requests are not released and documents are not printed, unless
+  // the registrar overrides it with a reason (audited); a setting can also hide grades from the student.
+  function activeHolds(studentId) {
+    return (data().studentHolds || []).filter((h) => h.studentId === studentId && h.status === 'active');
+  }
+  function holdMessage(st, holds, what) {
+    const list = holds.map((h) => `${h.office}: ${h.reason}`).join('; ');
+    return `${st?.name || 'The student'} has ${holds.length === 1 ? 'a hold' : `${holds.length} holds`} (${list}). Documents are not ${what} while a hold is active, unless you override it with a reason.`;
+  }
+  const holdView = (h) => ({ ...h, student: { id: h.studentId, name: byId(data().users, h.studentId)?.name || '(removed account)', studentNo: byId(data().users, h.studentId)?.studentNo || '' } });
+  const gradesHidden = (studentId) => (S().holdsHideGrades ? activeHolds(studentId) : []);
+  ctx.holds = { active: activeHolds, gradesHidden };
   const recordView = (r) => ({ ...r, termName: r.termName || termName(r.termId) });
 
   // ----- Evaluation: a student against their curriculum -----
@@ -216,9 +234,11 @@ export function registerAcademicRoutes(route, ctx) {
   const campusStudents = (user, campusId) => data().users.filter((u) => u.role === 'student' && u.status === 'active' && (u.campusIds || []).includes(campusId));
 
   // ----- Settings -----
-  route('GET', '/api/academic/settings', 'academic', () => ({
+  route('GET', '/api/academic/settings', 'academic', ({ user }) => ({
     ...S(), documentTypes: DOCUMENT_TYPES, studentTypes: STUDENT_TYPES, terms: TERMS,
     learnPassing: data().settings.passingGrade, scalePassing: passingPercent(S().scale, S().passingGrade),
+    // Finance's fee list, for the document fees' revenue items (staff only).
+    ...(isStaff(user) ? { revenueItems: (data().finSettings.revenueItems || []).map((r) => ({ id: r.id, name: r.name, code: r.code, fund: r.fund })) } : {}),
   }));
   route('PUT', '/api/academic/settings', 'academic:academic.settings', ({ user, body }) => {
     const s = structuredClone(S());
@@ -244,6 +264,22 @@ export function registerAcademicRoutes(route, ctx) {
       });
     }
     if (body.fees) for (const d of DOCUMENT_TYPES) if (d.id in body.fees) s.fees[d.id] = range(body.fees[d.id] || 0, 0, 100000, `The ${d.name} fee`);
+    // The enrollment workflow rules (each to confirm with the school).
+    for (const k of ['postOnlyOfficial', 'recordOutsidePayments', 'holdsHideGrades']) if (k in body) s[k] = Boolean(body[k]) && body[k] !== 'false';
+    if (body.feeItems && typeof body.feeItems === 'object') {
+      for (const d of DOCUMENT_TYPES) {
+        if (!(d.id in body.feeItems)) continue;
+        const id = String(body.feeItems[d.id] || '');
+        if (id && !(data().finSettings.revenueItems || []).some((r) => r.id === id)) fail(`The ${d.label} fee: that revenue item is not in Finance's fee list.`);
+        s.feeItems[d.id] = id || null;
+      }
+    }
+    for (const [k, label, max] of [['holdOffices', 'Offices that put holds', 20], ['printReasons', 'Reasons for printing without a request', 20]]) {
+      if (!(k in body)) continue;
+      const list = (Array.isArray(body[k]) ? body[k] : String(body[k] || '').split('\n')).map((x) => text(x, 80)).filter(Boolean);
+      if (!list.length || list.length > max) fail(`${label}: give 1 to ${max}.`);
+      s[k] = [...new Set(list)];
+    }
     if (body.registrar) s.registrar = { name: text(body.registrar.name, 120), title: text(body.registrar.title, 120) || 'University Registrar' };
     if ('incDays' in body) s.incDays = Math.round(range(body.incDays, 30, 1000, 'Days to complete an INC'));
     if (body.honors) {
@@ -477,10 +513,15 @@ export function registerAcademicRoutes(route, ctx) {
       evaluation: evaluation(st),
       terms,
       current: { termId: d.settings.currentTermId, termName: termName(d.settings.currentTermId), classes: current, units: current.reduce((a, c) => a + c.units, 0), registration: ctx.fees && d.settings.currentTermId ? ctx.fees.statusOf(st, d.settings.currentTermId) : null },
-      requests: d.documentRequests.filter((r) => r.studentId === st.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      requests: d.documentRequests.filter((r) => r.studentId === st.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(requestView),
       changes: d.gradeChanges.filter((g) => g.studentId === st.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     };
-    if (viewer.role !== 'student') out.history = d.auditLog.filter((a) => a.studentId === st.id).slice(-50).reverse();
+    if (viewer.role !== 'student') {
+      out.history = d.auditLog.filter((a) => a.studentId === st.id).slice(-50).reverse();
+      out.holds = (d.studentHolds || []).filter((h) => h.studentId === st.id).sort((a, b) => b.placedAt.localeCompare(a.placedAt));
+      out.holdOffices = S().holdOffices;
+      out.printReasons = S().printReasons;
+    }
     return out;
   }
   route('GET', '/api/academic/students/:id', 'academic:academic.view', ({ user, params }) => fullRecord(reachStudent(user, params.id), user));
@@ -499,6 +540,13 @@ export function registerAcademicRoutes(route, ctx) {
     if ('birthDate' in body) {
       if (body.birthDate && !DATE_RE.test(body.birthDate)) fail('Birth date must be a date.');
       p.birthDate = body.birthDate || '';
+    }
+    // The student's answer at registration, "first undergraduate degree?" (free higher education).
+    if ('firstDegree' in body) {
+      const v = String(body.firstDegree || '');
+      if (v && !['yes', 'no'].includes(v)) fail('First undergraduate degree: yes, no, or not known.');
+      if (v !== (p.firstDegree || '')) audit(user, `Changed "first undergraduate degree" from ${p.firstDegree || 'not known'} to ${v || 'not known'}`, { studentId: st.id });
+      p.firstDegree = v;
     }
     if ('sex' in body && p.sex && !['Male', 'Female'].includes(p.sex)) fail('Sex is Male or Female (as on the PSA birth certificate).');
     if ('studentType' in body) {
@@ -580,6 +628,13 @@ export function registerAcademicRoutes(route, ctx) {
       return { studentId: e.studentId, enrollmentId: e.id, name: st?.name || '?', studentNo: st?.studentNo || '', percent: e.status === 'completed' ? e.finalGrade : null, grade: eq?.grade ?? null, remark: eq ? (eq.passed ? 'passed' : 'failed') : null };
     }).sort((a, b) => a.name.localeCompare(b.name));
   }
+  // Each student's registration for the class's term (server/fees.js): officially enrolled, assessed,
+  // enlisted or not registered. Students not officially enrolled can be graded, and are flagged (E3).
+  const regStatus = (studentId, termId) => {
+    const st = byId(data().users, studentId);
+    return st && ctx.fees && termId ? ctx.fees.statusOf(st, termId) : 'enrolled';
+  };
+  const postedRecord = (g, studentId) => data().academicRecords.find((r) => r.gradeSheetId === g.id && r.studentId === studentId) || null;
   function sheetView(section, withRows = false) {
     const d = data();
     const c = courseOf(section.courseId);
@@ -593,7 +648,18 @@ export function registerAcademicRoutes(route, ctx) {
       submittedAt: g?.submittedAt || null, submittedBy: g?.submittedBy || '', approvedAt: g?.approvedAt || null, approvedBy: g?.approvedBy || '', postedAt: g?.postedAt || null, postedBy: g?.postedBy || '',
       students: live.length, graded: live.filter((r) => r.percent != null).length,
     };
-    if (withRows) out.rows = g && g.status !== 'returned' ? g.rows : live.map((r) => ({ ...r, inc: false }));
+    if (withRows) {
+      const rows = g && g.status !== 'returned' ? g.rows : live.map((r) => ({ ...r, inc: false }));
+      out.rows = rows.map((r) => {
+        const registration = regStatus(r.studentId, section.termId);
+        const rec = g && g.status === 'posted' ? postedRecord(g, r.studentId) : null;
+        const override = (g?.overrides || []).find((o) => o.studentId === r.studentId);
+        return { ...r, registration, official: registration === 'enrolled', posted: Boolean(rec), override: override ? { reason: override.reason, by: override.by } : null };
+      });
+      out.notOfficial = out.rows.filter((r) => !r.official && !r.posted).length;
+      out.unposted = g?.status === 'posted' ? out.rows.filter((r) => !r.posted).length : 0;
+      out.postOnlyOfficial = S().postOnlyOfficial !== false;
+    }
     if (withRows && g) out.trail = g.trail || [];
     return out;
   }
@@ -657,12 +723,34 @@ export function registerAcademicRoutes(route, ctx) {
     save();
     return sheetView(s, true);
   });
-  route('POST', '/api/academic/grade-sheets/:id/post', 'academic:academic.records', ({ user, params }) => {
+  // Posting (E3): with "Grades post only for officially enrolled students" on (the default), students
+  // not officially enrolled are skipped unless the poster includes them (some, or all) with a reason,
+  // kept in the audit. A posted sheet with students left out is posted again for them later (once
+  // they are officially enrolled, or with a reason).
+  route('POST', '/api/academic/grade-sheets/:id/post', 'academic:academic.records', ({ user, params, body }) => {
     const { g, s } = sheetById(user, params.id);
-    if (g.status !== 'approved') fail('Only an approved grade sheet can be posted.');
+    const waiting = g.rows.filter((r) => !postedRecord(g, r.studentId));
+    if (!(g.status === 'approved' || (g.status === 'posted' && waiting.length))) fail(g.status === 'posted' ? 'Every grade on this sheet is posted.' : 'Only an approved grade sheet can be posted.');
     const c = courseOf(s.courseId);
-    for (const row of g.rows) {
-      if (data().academicRecords.some((r) => r.gradeSheetId === g.id && r.studentId === row.studentId)) continue;
+    const rule = S().postOnlyOfficial !== false;
+    const includeAll = body.includeAll === true || body.includeAll === 'true';
+    const include = new Set(Array.isArray(body.include) ? body.include.map(String) : []);
+    const reason = text(body.reason, 500);
+    const toPost = [];
+    const skipped = [];
+    const overrides = [];
+    for (const row of waiting) {
+      const status = regStatus(row.studentId, s.termId);
+      if (!rule || status === 'enrolled') toPost.push(row);
+      else if (includeAll || include.has(row.studentId)) {
+        toPost.push(row);
+        overrides.push({ row, status });
+      } else skipped.push(row);
+    }
+    if (overrides.length && reason.length < 5) fail('Give the reason for posting grades of students who are not officially enrolled (it is kept in the audit).');
+    if (!toPost.length) fail(`${skipped.length === 1 ? 'The student left is not' : `None of the ${skipped.length} students left is`} officially enrolled. Post ${skipped.length === 1 ? 'the grade' : 'them'} anyway with a reason, or once ${skipped.length === 1 ? 'the student is' : 'they are'} officially enrolled.`);
+    const first = g.status === 'approved';
+    for (const row of toPost) {
       const st = byId(data().users, row.studentId);
       data().academicRecords.push({
         id: randomUUID(), studentId: row.studentId, campusId: s.campusId, termId: s.termId, termName: termName(s.termId),
@@ -671,14 +759,18 @@ export function registerAcademicRoutes(route, ctx) {
         incDeadline: row.remark === 'inc' ? new Date(Date.now() + S().incDays * 86400000).toISOString().slice(0, 10) : null,
         postedAt: iso(), postedBy: user.name, history: [],
       });
-      audit(user, `Posted ${c.code}: ${row.remark === 'inc' ? 'INC' : `${row.grade?.toFixed(2)} (${row.percent})`}`, { studentId: st?.id });
+      const o = overrides.find((x) => x.row === row);
+      audit(user, `Posted ${c.code}: ${row.remark === 'inc' ? 'INC' : `${row.grade?.toFixed(2)} (${row.percent})`}${o ? ` (not officially enrolled: ${REGISTRATION_STATUS[o.status] || o.status}; posted anyway: ${reason})` : ''}`, { studentId: st?.id });
+      if (o) (g.overrides ||= []).push({ studentId: row.studentId, status: o.status, reason, by: user.name, at: iso() });
     }
-    Object.assign(g, { status: 'posted', postedAt: iso(), postedBy: user.name });
-    g.trail.push({ at: iso(), by: user.name, action: 'Posted' });
-    tell([s.teacherId], user, { kind: 'gradesheet.posted', title: `${user.name} posted your grade sheet for ${sheetName(s)}`, body: `${termName(s.termId)} · The grades are on the students' records`, link: sheetLink(s) });
-    tell(g.rows.map((r) => r.studentId), user, { kind: 'grade.posted', title: `Your final grade in ${c.code} is posted`, body: `${c.title} · ${termName(s.termId)} · See it under My grades`, link: '/academic/#/me/grades' });
+    if (first) Object.assign(g, { status: 'posted', postedAt: iso(), postedBy: user.name });
+    g.skipped = skipped.map((r) => r.studentId);
+    const note = [overrides.length ? `${overrides.length} not officially enrolled, posted anyway: ${reason}` : '', skipped.length ? `${skipped.length} not officially enrolled, not posted` : ''].filter(Boolean).join('; ');
+    g.trail.push({ at: iso(), by: user.name, action: first ? 'Posted' : `Posted ${toPost.length} more`, ...(note ? { note } : {}) });
+    if (first) tell([s.teacherId], user, { kind: 'gradesheet.posted', title: `${user.name} posted your grade sheet for ${sheetName(s)}`, body: `${termName(s.termId)} · ${skipped.length ? `${toPost.length} grades are on the students' records; ${skipped.length} wait until the students are officially enrolled` : 'The grades are on the students\' records'}`, link: sheetLink(s) });
+    tell(toPost.map((r) => r.studentId), user, { kind: 'grade.posted', title: `Your final grade in ${c.code} is posted`, body: `${c.title} · ${termName(s.termId)} · See it under My grades`, link: '/academic/#/me/grades' });
     save();
-    return sheetView(s, true);
+    return { ...sheetView(s, true), postedNow: toPost.length, skippedNow: skipped.length };
   });
 
   // ----- Grade changes (rectification, completing an INC): requested, then approved by someone else -----
@@ -745,21 +837,80 @@ export function registerAcademicRoutes(route, ctx) {
     const fee = (S().fees[t.id] ?? t.fee) * copies;
     const r = {
       id: randomUUID(), refNo: nextRef(), studentId: st.id, campusId: campusOf(st), type: t.id, copies, purpose, fee,
-      status: fee ? 'requested' : 'paid', orNo: '', history: [{ at: iso(), by: user.name, status: 'requested' }], createdAt: iso(), updatedAt: iso(),
+      status: fee ? 'requested' : 'paid', orNo: '', orderId: null, history: [{ at: iso(), by: user.name, status: 'requested' }], createdAt: iso(), updatedAt: iso(),
     };
     data().documentRequests.push(r);
     audit(user, `Requested ${t.label} ×${copies} (${r.refNo})`, { studentId: st.id });
+    // A fee: an order of payment in the cashier's queue (E4). Without a revenue item for the fee yet,
+    // the request waits; the registrar makes the order once Settings → Document fees has one.
+    if (fee) {
+      try {
+        requestOrder(user, r);
+      } catch (err) {
+        if (!(err instanceof HttpError)) throw err;
+      }
+    }
     save();
     return r;
   }
+  // The order of payment of a request with a fee (server/fees.js documentOrder): one at a time.
+  const orderOf = (r) => (r.orderId ? data().ordersOfPayment.find((o) => o.id === r.orderId) || null : null);
+  function requestOrder(user, r) {
+    const itemId = S().feeItems?.[r.type];
+    if (!ctx.fees) return null;
+    if (!itemId) fail(`The ${docType(r.type)?.label || 'document'} fee has no revenue item yet. Pick the one it is collected under in Academic → Settings → Document fees, then make the order of payment.`);
+    const op = ctx.fees.documentOrder(user, r, { label: `${docType(r.type)?.label || r.type} ×${r.copies} (${r.refNo})`, itemId, amount: r.fee });
+    r.orderId = op.id;
+    r.orderNo = op.no;
+    r.history.push({ at: iso(), by: user.name, status: 'requested', note: `Order of payment ${op.no}: pay at the cashier` });
+    tell([r.studentId], user, { kind: 'request.order', title: `Order of payment ${op.no} for your ${docType(r.type)?.label || 'document'} (${r.refNo})`, body: `₱${r.fee} · Pay at the cashier with this number`, link: '/academic/#/me/requests' });
+    return op;
+  }
   const requestView = (r) => {
     const st = byId(data().users, r.studentId);
-    return { ...r, typeLabel: docType(r.type)?.label || r.type, student: { id: r.studentId, name: st?.name || '?', studentNo: st?.studentNo || '' } };
+    const op = orderOf(r);
+    return {
+      ...r, typeLabel: docType(r.type)?.label || r.type, student: { id: r.studentId, name: st?.name || '?', studentNo: st?.studentNo || '' },
+      order: op ? { id: op.id, no: op.no, status: ctx.fees?.orderStatus(op) || 'open', total: op.total } : null,
+      holds: activeHolds(r.studentId).map((h) => ({ office: h.office, reason: h.reason })),
+    };
+  };
+  // The cashier issued the O.R. for a request's order of payment (server/fees.js): the request is paid.
+  ctx.documentPaid = (op, receipt, user) => {
+    const r = byId(data().documentRequests, op.requestId);
+    if (!r || r.status !== 'requested') return;
+    Object.assign(r, { status: 'paid', orNo: receipt.no, paidVia: 'cashier', updatedAt: iso() });
+    r.history.push({ at: iso(), by: user.name, status: 'paid', note: `O.R. ${receipt.no} (order of payment ${op.no})` });
+    audit(user, `Paid: ${docType(r.type)?.label} (${r.refNo}), O.R. ${receipt.no} at the cashier`, { studentId: r.studentId });
+    tell([r.studentId], user, { kind: 'request.paid', title: `Payment for your ${docType(r.type)?.label || 'document'} (${r.refNo}) is received`, body: `O.R. ${receipt.no} · The registrar prepares it next`, link: '/academic/#/me/requests' });
+    tell(deciders('academic.records', r.campusId), user, { kind: 'request.paid', title: `${r.refNo} is paid: ${docType(r.type)?.label || 'document'}`, body: `${byId(data().users, r.studentId)?.name || 'A student'} · O.R. ${receipt.no} · Ready to prepare`, link: '/academic/#/requests?status=open' });
+  };
+  // Its O.R. was cancelled (Finance): a request not yet being prepared goes back to unpaid.
+  ctx.documentUnpaid = (op, receipt, user) => {
+    const r = byId(data().documentRequests, op.requestId);
+    if (!r) return;
+    if (r.status === 'paid' && r.orNo === receipt.no) {
+      Object.assign(r, { status: 'requested', orNo: '', paidVia: null, updatedAt: iso() });
+      r.history.push({ at: iso(), by: user.name, status: 'requested', note: `O.R. ${receipt.no} was cancelled: unpaid again` });
+    } else r.history.push({ at: iso(), by: user.name, status: r.status, note: `O.R. ${receipt.no} was cancelled after the request moved on` });
+    audit(user, `O.R. ${receipt.no} for ${r.refNo} was cancelled`, { studentId: r.studentId });
   };
   route('GET', '/api/academic/requests', 'academic:academic.view', ({ query, campusId }) => data().documentRequests
     .filter((r) => r.campusId === campusId && (!query.status || (query.status === 'open' ? !['released', 'cancelled'].includes(r.status) : r.status === query.status)))
     .map(requestView).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
   route('POST', '/api/academic/requests', 'academic:academic.records', ({ user, body }) => requestView(newRequest(user, reachStudent(user, body.studentId), body)));
+  // The order of payment for an unpaid request without an open one (e.g. made before its revenue item was set).
+  route('POST', '/api/academic/requests/:id/order', 'academic:academic.records', ({ user, params }) => {
+    const r = byId(data().documentRequests, params.id);
+    if (!r) fail('Request not found.', 404);
+    reachStudent(user, r.studentId);
+    if (r.status !== 'requested') fail('Only an unpaid request gets an order of payment.');
+    const op = orderOf(r);
+    if (op && ['open', 'partial'].includes(ctx.fees?.orderStatus(op))) fail(`Order of payment ${op.no} is already open for this request.`);
+    requestOrder(user, r);
+    save();
+    return requestView(r);
+  });
   route('PUT', '/api/academic/requests/:id', 'academic:academic.records', ({ user, params, body }) => {
     const r = byId(data().documentRequests, params.id);
     if (!r) fail('Request not found.', 404);
@@ -768,15 +919,41 @@ export function registerAcademicRoutes(route, ctx) {
     if (!next) fail('Unknown action.');
     const from = { paid: ['requested'], processing: ['paid'], ready: ['processing', 'paid'], released: ['ready'], cancelled: ['requested', 'paid', 'processing', 'ready'] }[next];
     if (!from.includes(r.status)) fail(`A request that is ${REQUEST_STATUS[r.status].toLowerCase()} cannot be marked ${REQUEST_STATUS[next].toLowerCase()}.`);
+    let note = body.orNo || body.releasedTo || body.reason || '';
     if (next === 'paid') {
-      r.orNo = text(body.orNo, 40);
-      if (!r.orNo) fail('Enter the official receipt (O.R.) number.');
+      // Payments are received by the cashier from the order of payment (E4). Typing an O.R. issued
+      // outside ATLAS is allowed only by the setting, with the reason, and is audited.
+      if (!S().recordOutsidePayments) fail('The cashier receives the payment from the request\'s order of payment (Finance → Orders of payment), and the request becomes paid by itself. Recording an O.R. issued outside ATLAS is off (Academic → Settings → Enrollment workflow).');
+      const orNo = text(body.orNo, 40) || fail('Enter the official receipt (O.R.) number.');
+      const reason = text(body.payReason, 300);
+      if (reason.length < 5) fail('Give the reason the payment was made outside ATLAS (it is kept in the audit).');
+      const op = orderOf(r);
+      if (op && ctx.fees?.orderStatus(op) === 'partial') fail(`Order of payment ${op.no} is partly paid at the cashier: finish it there.`);
+      if (op) ctx.fees?.cancelOrder(op, user, `Paid outside ATLAS: O.R. ${orNo}`);
+      Object.assign(r, { orNo, paidVia: 'outside', payReason: reason });
+      note = `O.R. ${orNo}, issued outside ATLAS: ${reason}`;
+      audit(user, `Recorded a payment made outside ATLAS for ${r.refNo}: O.R. ${orNo} (${reason})`, { studentId: r.studentId });
     }
-    if (next === 'released') r.releasedTo = text(body.releasedTo, 120) || 'The student';
-    if (next === 'cancelled') r.cancelReason = text(body.reason, 200);
+    if (next === 'released') {
+      // A hold stops the release unless the registrar overrides it with a reason (E5).
+      const holds = activeHolds(r.studentId);
+      if (holds.length) {
+        const why = text(body.overrideHold, 300);
+        if (why.length < 5) fail(holdMessage(byId(data().users, r.studentId), holds, 'released'), 409);
+        note = `${text(body.releasedTo, 120) || 'The student'} (hold overridden: ${why})`;
+        audit(user, `Released ${r.refNo} despite a hold (${holds.map((h) => h.office).join(', ')}): ${why}`, { studentId: r.studentId });
+      }
+      r.releasedTo = text(body.releasedTo, 120) || 'The student';
+    }
+    if (next === 'cancelled') {
+      r.cancelReason = text(body.reason, 200);
+      const op = orderOf(r);
+      if (op && ctx.fees?.orderStatus(op) === 'partial') fail(`Order of payment ${op.no} is partly paid: the cashier settles it first.`);
+      ctx.fees?.cancelOrder(op, user, `Request ${r.refNo} cancelled${r.cancelReason ? `: ${r.cancelReason}` : ''}`);
+    }
     r.status = next;
     r.updatedAt = iso();
-    r.history.push({ at: iso(), by: user.name, status: next, note: body.orNo || body.releasedTo || body.reason || '' });
+    r.history.push({ at: iso(), by: user.name, status: next, note });
     audit(user, `${REQUEST_STATUS[next]}: ${docType(r.type)?.label} (${r.refNo})`, { studentId: r.studentId });
     const doc = `${docType(r.type)?.label || 'document'} (${r.refNo})`;
     tell([r.studentId], user, {
@@ -818,25 +995,49 @@ export function registerAcademicRoutes(route, ctx) {
     if (type === 'gmc' || type === 'hd') return { ...base, termName: tname };
     fail('Unknown document.');
   }
-  function issue(user, type, st, { termId, requestId } = {}) {
+  function issue(user, type, st, { termId, requestId, note = '' } = {}) {
     const payload = documentPayload(type, st, termId);
     let code;
     do code = randomBytes(6).toString('hex').toUpperCase().match(/.{4}/g).join('-');
     while (data().issuedDocuments.some((x) => x.code === code));
-    const doc = { id: randomUUID(), code, type, studentId: st.id, requestId: requestId || null, issuedAt: iso(), issuedBy: user.name, payload };
+    const doc = { id: randomUUID(), code, type, studentId: st.id, requestId: requestId || null, issuedAt: iso(), issuedBy: user.name, note, payload };
     data().issuedDocuments.push(doc);
-    audit(user, `Issued ${payload.title} (${code})`, { studentId: st.id });
+    audit(user, `Issued ${payload.title} (${code})${note ? `: ${note}` : ''}`, { studentId: st.id });
     save();
     return doc;
   }
+  // Printing a document from the record (E5): an official document (TOR, certifications) needs the
+  // student's request, paid or free and not yet released, or a reason (the registrar's file copy, an
+  // official request from another school…), kept in the audit and on the printout's footer. A hold
+  // refuses it unless overridden with a reason.
   route('POST', '/api/academic/documents', 'academic:academic.records', ({ user, body }) => {
     const st = reachStudent(user, body.studentId);
+    const t = docType(body.type) || fail('Unknown document.');
+    const notes = [];
+    let requestId = null;
     if (body.requestId) {
       const r = byId(data().documentRequests, body.requestId);
       if (!r || r.studentId !== st.id) fail('Request not found.', 404);
-      if (r.status === 'requested') fail('This request is not paid yet.');
+      if (r.type !== t.id) fail(`Request ${r.refNo} is for a ${docType(r.type)?.label || 'another document'}.`);
+      if (r.status === 'requested') fail(`Request ${r.refNo} is not paid yet: the cashier receives the payment from its order of payment${r.orderNo ? ` (${r.orderNo})` : ''}.`);
+      if (!['paid', 'processing', 'ready'].includes(r.status)) fail(`Request ${r.refNo} is ${REQUEST_STATUS[r.status].toLowerCase()}.`);
+      requestId = r.id;
+      notes.push(`Request ${r.refNo}${r.orNo ? `, O.R. ${r.orNo}` : r.fee ? '' : ', no fee'}`);
+    } else if (t.official) {
+      const reason = text(body.reason, 200);
+      if (reason.length < 5) fail(`A ${t.label} is printed from the student's request (paid, or with no fee), or with the reason for printing it without one (e.g. "${S().printReasons[0]}"). The reason is kept in the audit and on the printout.`);
+      notes.push(`Printed without a request: ${reason}`);
     }
-    return issue(user, body.type, st, body);
+    if (t.official) {
+      const holds = activeHolds(st.id);
+      if (holds.length) {
+        const why = text(body.overrideHold, 300);
+        if (why.length < 5) fail(holdMessage(st, holds, 'printed'), 409);
+        notes.push(`Hold overridden (${holds.map((h) => h.office).join(', ')}): ${why}`);
+        audit(user, `Printed a ${t.label} despite a hold (${holds.map((h) => h.office).join(', ')}): ${why}`, { studentId: st.id });
+      }
+    }
+    return issue(user, t.id, st, { termId: body.termId, requestId, note: notes.join(' · ') });
   });
   route('GET', '/api/academic/documents/:code', 'academic', ({ user, params }) => {
     const doc = data().issuedDocuments.find((x) => x.code === params.code);
@@ -857,10 +1058,69 @@ export function registerAcademicRoutes(route, ctx) {
     };
   }, { limit: 'lookup' });
 
+  // ----- Holds: put and lifted by the registrar and the offices given academic.holds (from Academic,
+  // or from Finance with an accounting session: 'fees' routes), at the student's campus. -----
+  const holdStudent = (user, id) => {
+    const st = byId(data().users, id);
+    if (!st || st.role !== 'student' || !canReach(data(), user, st)) fail('Student not found.', 404);
+    return st;
+  };
+  route('GET', '/api/holds', 'fees:academic.holds', ({ query, campusId }) => {
+    const q = String(query.q || '').toLowerCase();
+    const list = (data().studentHolds || []).filter((h) => h.campusId === campusId && (query.status === 'all' || h.status === (query.status || 'active')));
+    return {
+      offices: S().holdOffices,
+      rows: list.map(holdView).filter((h) => !q || `${h.student.name} ${h.student.studentNo} ${h.office} ${h.reason}`.toLowerCase().includes(q)).sort((a, b) => b.placedAt.localeCompare(a.placedAt)).slice(0, 500),
+    };
+  });
+  // Students of the campus to put a hold on (Finance has no student list of its own).
+  route('GET', '/api/holds/students', 'fees:academic.holds', ({ query, campusId }) => {
+    const q = String(query.q || '').trim().toLowerCase();
+    if (q.length < 2) return [];
+    return data().users.filter((u) => u.role === 'student' && u.status === 'active' && (u.campusIds || []).includes(campusId) && `${u.name} ${u.studentNo || ''}`.toLowerCase().includes(q))
+      .slice(0, 20).map((u) => ({ id: u.id, name: u.name, studentNo: u.studentNo || '', holds: activeHolds(u.id).length }));
+  });
+  route('POST', '/api/holds', 'fees:academic.holds', ({ user, body }) => {
+    const st = holdStudent(user, body.studentId);
+    const office = S().holdOffices.find((o) => o === body.office) || fail(`Pick the office: ${S().holdOffices.join(', ')}.`);
+    const reason = text(body.reason, 300);
+    if (reason.length < 5) fail('Say why (the student sees it, with the office to see).');
+    const h = { id: randomUUID(), studentId: st.id, campusId: campusOf(st), office, reason, status: 'active', placedAt: iso(), placedBy: user.name, placedById: user.id };
+    (data().studentHolds ||= []).push(h);
+    audit(user, `Put a hold (${office}): ${reason}`, { studentId: st.id });
+    tell([st.id], user, { kind: 'hold.placed', title: `${office} put a hold on your record`, body: `${reason} · See the ${office.toLowerCase()} office. Until it is lifted, documents are not released${S().holdsHideGrades ? ' and your grades are hidden' : ''}.`, link: '/academic/#/me' });
+    save();
+    return holdView(h);
+  }, { body: { studentId: t.str(100), office: t.str(80), reason: t.str(400) } });
+  route('POST', '/api/holds/:id/lift', 'fees:academic.holds', ({ user, params, body }) => {
+    const h = (data().studentHolds || []).find((x) => x.id === params.id);
+    if (!h) fail('Hold not found.', 404);
+    const st = holdStudent(user, h.studentId);
+    if (h.status !== 'active') fail('This hold is already lifted.');
+    const note = text(body.note, 300);
+    Object.assign(h, { status: 'lifted', liftedAt: iso(), liftedBy: user.name, liftNote: note });
+    audit(user, `Lifted the hold (${h.office}): ${h.reason}${note ? ` · ${note}` : ''}`, { studentId: st.id });
+    tell([st.id], user, { kind: 'hold.lifted', title: `The ${h.office.toLowerCase()} hold on your record is lifted`, body: note || h.reason, link: '/academic/#/me' });
+    save();
+    return holdView(h);
+  }, { body: { note: t.str(400) } });
+  route('GET', '/api/academic/my/holds', 'academic', ({ user }) => {
+    if (user.role !== 'student') fail('This is for students.', 403);
+    return { holds: activeHolds(user.id).map((h) => ({ id: h.id, office: h.office, reason: h.reason, placedAt: h.placedAt })), gradesHidden: gradesHidden(user.id).length > 0 };
+  });
+
   // ----- Students' own record (self-service) -----
   route('GET', '/api/academic/my/record', 'academic', ({ user }) => {
     if (user.role !== 'student') fail('This is for students.', 403);
-    return fullRecord(user, user);
+    const rec = fullRecord(user, user);
+    rec.holds = activeHolds(user.id).map((h) => ({ office: h.office, reason: h.reason, placedAt: h.placedAt }));
+    // A hold may hide the grades (a setting, off by default; UIS-PL-52, to confirm against the Data Privacy Act).
+    if (gradesHidden(user.id).length) {
+      rec.gradesHidden = true;
+      rec.terms = [];
+      rec.evaluation = { ...rec.evaluation, gwa: null, others: [], blocks: rec.evaluation.blocks.map((b) => ({ ...b, subjects: b.subjects.map((x) => ({ ...x, grade: undefined })) })), allowed: [], back: [] };
+    }
+    return rec;
   });
   route('GET', '/api/academic/my/requests', 'academic', ({ user }) => {
     if (user.role !== 'student') fail('This is for students.', 403);
@@ -878,6 +1138,9 @@ export function registerAcademicRoutes(route, ctx) {
     const r = byId(data().documentRequests, params.id);
     if (user.role !== 'student' || !r || r.studentId !== user.id) fail('Request not found.', 404);
     if (r.status !== 'requested') fail('Only an unpaid request can be withdrawn. Ask the registrar.');
+    const op = orderOf(r);
+    if (op && ctx.fees?.orderStatus(op) === 'partial') fail('Part of the fee is paid. Ask the registrar.');
+    ctx.fees?.cancelOrder(op, user, `Request ${r.refNo} withdrawn by the student`);
     r.status = 'cancelled';
     r.history.push({ at: iso(), by: user.name, status: 'cancelled', note: 'Withdrawn by the student' });
     save();

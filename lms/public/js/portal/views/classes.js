@@ -11,6 +11,15 @@ import { formLink } from '../../forms.js';
 import { icon, CATEGORY_ICON } from '../../icons.js';
 import { has, isTeacher, classLabel, gradeText } from '../common.js';
 import { classTiles, activityHref } from './home.js';
+import { REGISTRATION_STATUS, REGISTRATION_KIND } from '/shared/fees.js';
+
+// A student's registration for the term (Academic): a quiet badge beside the name. Grade them as
+// usual; only the officially enrolled have their grades posted to the record.
+export const regBadge = (status) => (status ? html`<span class="badge quiet ${REGISTRATION_KIND[status] || 'gray'}" title="Registration for this term (Academic)">${REGISTRATION_STATUS[status] || status}</span>` : '');
+const regNote = (rows) => {
+  const n = rows.filter((r) => r.registration && r.registration !== 'enrolled').length;
+  return n ? html`<div class="notice info">${icon('flag')}<p><strong>${n} student${n === 1 ? ' is' : 's are'} not officially enrolled.</strong> They can attend and be graded as usual; the registrar posts their final grades to the record once they are officially enrolled.</p></div>` : '';
+};
 
 export async function classesView(el, params, query) {
   const all = query.all === '1';
@@ -285,6 +294,7 @@ async function activities(el, c) {
     if (teacher) return html`<strong>${a.submitted}/${a.students}</strong> done${a.toGrade ? html` · <span class="badge amber">${a.toGrade} to grade</span>` : ''}`;
     const m = a.mine;
     if (m?.inProgress && !m.submitted) return html`<span class="badge blue">In progress</span>`;
+    if (!m && a.beforeEnrolled) return html`<span class="badge gray" title="It was due before you enrolled in this class: not counted as missed. Ask the teacher if you should still do it.">Due before you enrolled</span>`;
     if (!m) return a.open ? html`<span class="badge brand">To do</span>` : a.dueAt && a.dueAt < nowLocal() ? html`<span class="badge red">Missed</span>` : html`<span class="badge gray">Not open yet</span>`;
     if (m.score != null) return html`<span class="badge green">Scored</span> <strong>${m.score}/${a.points}</strong>`;
     if (m.toGrade) return html`<span class="badge amber">Waiting for score</span>`;
@@ -389,7 +399,7 @@ async function grades(el, c) {
         <div><small>Running grade</small><strong>${mine?.percent != null ? `${mine.percent}%` : '—'}</strong></div>
         <div><small>Points scored</small><strong>${mine ? `${mine.earned}/${mine.possible}` : '—'}</strong></div>
         <div><small>Activities done</small><strong>${mine ? `${mine.done}/${mine.total}` : '—'}</strong></div>
-        <div><small>Final grade</small><strong>${mine?.finalGrade ?? '—'}</strong></div>
+        <div><small>Final grade</small><strong>${mine?.gradeHidden ? 'Hidden' : mine?.finalGrade ?? '—'}</strong>${mine?.gradeHidden ? html`<span class="muted small">A hold is on your record: see My record in Academic</span>` : ''}</div>
       </div>
       ${list.length ? html`<div class="card scroll-x"><table class="table clickable">
         <thead><tr><th>Activity</th><th>Score</th></tr></thead>
@@ -403,10 +413,11 @@ async function grades(el, c) {
   const weights = book.types.filter((t) => t.weight > 0);
   mount(el, html`
     <p class="muted">${weights.length ? html`Weighted: ${weights.map((t, i) => html`${i ? ', ' : ''}${t.name} ${t.weight}%`)}. ` : ''}Running % counts scored work only. Final grades are percentages; ${book.passingGrade} or higher passes and completes the class for prerequisites. When every student has one, <a href="/academic/#/grade-sheets/${c.id}">submit the grade sheet in Academic</a> for the dean's approval and the registrar's posting.</p>
+    ${regNote(book.rows)}
     ${book.rows.length ? html`<form id="finals"><div class="card scroll-x"><table class="table gradebook">
       <thead><tr><th>Student</th>${book.assignments.map((a) => html`<th class="score-cell" title="${a.title}">${a.title.length > 18 ? `${a.title.slice(0, 17)}…` : a.title}<br /><small>/${a.points}</small></th>`)}<th class="score-cell">Running %</th><th class="score-cell">Final grade</th></tr></thead>
       <tbody>${book.rows.map((r) => html`<tr>
-        <td><strong>${r.student.name}</strong><small>${r.student.studentNo}</small></td>
+        <td><strong>${r.student.name}</strong><small>${r.student.studentNo} ${regBadge(r.registration)}</small></td>
         ${book.assignments.map((a) => {
           const s = r.scores[a.id];
           return html`<td class="score-cell">${s.score != null ? s.score : s.toGrade ? html`<span class="badge amber">to grade</span>` : s.submitted ? html`<span class="badge gray">handed in</span>` : html`<span class="muted">—</span>`}</td>`;
@@ -441,15 +452,15 @@ async function grades(el, c) {
 async function people(el, c) {
   const roster = await api.get(`/api/classes/${c.id}/roster`);
   const groups = [['enrolled', 'Enrolled'], ['completed', 'Completed'], ['pending', 'Waiting for registrar approval'], ['waitlisted', 'Waitlist']];
-  mount(el, html`${roster.length ? groups.map(([status, label]) => {
+  mount(el, html`${regNote(roster.filter((r) => ['enrolled', 'completed'].includes(r.status)))}${roster.length ? groups.map(([status, label]) => {
     const list = roster.filter((r) => r.status === status).sort((a, b) => (status === 'waitlisted' ? a.position - b.position : 0));
     return list.length ? html`<h3>${label} (${list.length})</h3><div class="card scroll-x"><table class="table">
-      <thead><tr><th>Student</th><th>Number</th><th>Program</th><th>Email</th>${status === 'waitlisted' ? html`<th>Position</th>` : ''}</tr></thead>
-      <tbody>${list.map((r) => html`<tr><td><span class="author"><span class="avatar">${initials(r.student.name)}</span><strong>${r.student.name}</strong></span></td><td class="mono">${r.student.studentNo}</td><td>${r.student.program} ${r.student.yearLevel ? `· Year ${r.student.yearLevel}` : ''}</td>
+      <thead><tr><th>Student</th><th>Number</th><th>Registration</th><th>Program</th><th>Email</th>${status === 'waitlisted' ? html`<th>Position</th>` : ''}</tr></thead>
+      <tbody>${list.map((r) => html`<tr><td><span class="author"><span class="avatar">${initials(r.student.name)}</span><strong>${r.student.name}</strong></span></td><td class="mono">${r.student.studentNo}</td><td>${regBadge(r.registration)}</td><td>${r.student.program} ${r.student.yearLevel ? `· Year ${r.student.yearLevel}` : ''}</td>
         <td>${r.student.email ? html`<a href="mailto:${r.student.email}">${r.student.email}</a>` : '—'}</td>${status === 'waitlisted' ? html`<td>#${r.position}</td>` : ''}</tr>`)}</tbody>
     </table></div>` : '';
   }) : empty('No students yet')}
-  <p class="hint">The registrar approves requests and manages the waitlist.</p>`);
+  <p class="hint">The registrar approves requests and manages the waitlist. <strong>Registration</strong> is each student's status for the term in Academic: officially enrolled, assessed (fees computed, not yet paid as required), enlisted (not yet assessed) or not registered.</p>`);
 }
 
 export { statusBadge };

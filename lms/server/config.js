@@ -63,7 +63,7 @@ function setPath(o, path, v) {
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const ENROLLMENT_KEYS = ['passingGrade', 'enrollment', 'registration'];
-const ACADEMIC_KEYS = ['passingGrade', 'scale', 'incDays', 'honors', 'registrar', 'fees', 'requirements'];
+const ACADEMIC_KEYS = ['passingGrade', 'scale', 'incDays', 'honors', 'registrar', 'fees', 'feeItems', 'requirements', 'postOnlyOfficial', 'recordOutsidePayments', 'holdsHideGrades', 'holdOffices', 'printReasons'];
 const HR_KEYS = ['employerAddress', 'employerTin', 'schedule'];
 const PAYROLL_KEYS = ['payrollSystem', 'payFrequency', 'workDaysPerYear', 'gracePeriodMinutes', 'minimumOvertimeMinutes', 'overtimeMultiplier', 'restDayMultiplier', 'contributions', 'rates', 'gov'];
 const FINANCE_KEYS = ['entity', 'fiscalYear', 'funds', 'offices', 'paps', 'bankAccounts', 'revenueItems', 'signatories'];
@@ -250,7 +250,7 @@ export const PERMISSION_GROUPS = [
   { id: 'people', label: 'ATLAS People', permissions: HRIS_PERMISSION_LABELS, roles: EMPLOYEE_ROLES },
   { id: 'finance', label: 'ATLAS Finance', permissions: FINANCE_PERMISSION_LABELS, roles: EMPLOYEE_ROLES },
   // Fee schedules: the registrar's office (in Academic) and Finance's offices (the accountant approves).
-  { id: 'fees', label: 'Fees and free higher education', permissions: FEES_PERMISSION_LABELS, roles: ['registrar', 'dean', 'accountant', 'budget', 'cashier', 'approver'] },
+  { id: 'fees', label: 'Fees and free higher education', permissions: FEES_PERMISSION_LABELS, roles: ['registrar', 'dean', 'accountant', 'budget', 'cashier', 'approver', 'staff'] }, // staff: an office (the library) given Holds on students
   { id: 'documents', label: 'ATLAS Documents', permissions: DOCUMENTS_PERMISSION_LABELS, roles: EMPLOYEE_ROLES },
   { id: 'forms', label: 'Document circulation', permissions: FORMS_PERMISSION_LABELS, roles: EMPLOYEE_ROLES },
 ];

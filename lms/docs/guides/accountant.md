@@ -153,11 +153,26 @@ The registrar prepares the fees for each term (tuition per lecture unit, laborat
 2. Open it. Check each line: the **Amount**, what it is charged per, the **Revenue item** it is collected under (and so its account and fund), and whether free higher education covers it (**FHE**).
 3. Choose **Approve** and confirm. Or choose **Return**, write what to fix, and choose **Return**: the registrar is told.
 
-The result: on approval the schedule keeps each line's account and fund and the laboratory fee basis, so later changes to the fee list do not change it. A change is a **New version**, approved again; the old version stays on record. You cannot approve a schedule you submitted yourself: someone else does. Every step is in the schedule's **History** and in Academic's log.
+A schedule for one program or year level takes the place of the general one for its students. If it lacks a kind of fee the general one has, a notice says so (*This schedule has no miscellaneous fees; the general one does*), and **Approve** repeats it before you confirm: return it if the fees were left out by mistake.
+
+The result: on approval the schedule keeps each line's account and fund and the laboratory fee basis, so later changes to the fee list do not change it. A change is a **New version**, approved again; the old version stays on record. Nobody approves a schedule they submitted themselves, administrators included: another accountant or an administrator does. Every step is in the schedule's **History** and in Academic's log.
+
+### Put a hold on a student, or lift it
+
+When a student has not settled what they owe the school, the accounting office can put a hold on their record. While it is active, the registrar does not release their documents (a transcript, a certificate) unless overridden with a reason.
+
+1. Open **Finance → Student holds** (under **Revenue**) and choose **Put a hold**.
+2. Type at least two letters of the student's name or number, and pick them from the list.
+3. Pick the **Office** (*Accounting*), write the **Reason** (the student sees it), and choose **Put the hold**.
+4. Once settled, choose **Lift** on the row, add a note (for example the O.R. number) and choose **Lift**.
+
+![Finance → Student holds](accountant-holds.jpg)
+
+The result: the student sees the hold and which office to see, and is told on the bell when it is put and lifted; the registrar sees it on the student's record. **Lifted** and **All** keep the past ones. Who may put holds is the permission **Holds on students** (the registrar and the Chief Accountant by default; Roles & permissions).
 
 ### Keep the revenue items students' fees are collected under
 
-Each line of a fee schedule is collected under a fee of Finance's fee list (**Control panel → Banks & fees**): for example *Tuition fee*, *Laboratory fee*, *Miscellaneous fees*, each with its revenue account (School Fees, 40202010) and fund. Add the fees there before the registrar prepares the schedules. When the cashier receives a payment on an order of payment, the official receipt's lines are those fees, so the collections post to their accounts at the RCD.
+Each line of a fee schedule is collected under a fee of Finance's fee list (**Control panel → Banks & fees**): for example *Tuition fee*, *Laboratory fee*, *Miscellaneous fees*, each with its revenue account (School Fees, 40202010) and fund. Add the fees there before the registrar prepares the schedules. Document fees (transcripts, certificates) are collected the same way: the registrar picks each document's revenue item under **Academic → Settings → Document fees**. When the cashier receives a payment on an order of payment, the official receipt's lines are those fees, so the collections post to their accounts at the RCD.
 
 The rules for assessments, free higher education and scholarships (the **Rules** tab of **Fee schedules**) can be changed by you or the registrar; each is a default to confirm against RA 10931 and the school's policy.
 
@@ -215,6 +230,7 @@ Employees and students find the published forms under **Finance → Forms & down
 | Accountable forms | O.R. booklets issued to collectors (RAAF) |
 | Revenue monitoring | The school's own income by month against targets |
 | Fee schedules | Students' fees per term, program and year level, prepared by the registrar: approve or return them |
+| Student holds | Holds on students who owe the school: put, lift, and the past ones |
 | Control panel | Entity, funds and offices, banks and fees, signatories and numbering, taxes and rules, periods and closing, users |
 | Audit trail | Who did what in Finance, newest first |
 | My accountabilities | Property in your own custody and your own cash advances |

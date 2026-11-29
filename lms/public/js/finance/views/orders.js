@@ -17,14 +17,14 @@ export async function ordersView(el, _p, query) {
   const status = TABS.some(([k]) => k === query.status) ? query.status : 'open';
   const d = await api.get(`/api/finance/orders-of-payment?${new URLSearchParams({ status, q: query.q || '' })}`);
   mount(el, html`
-    ${pageHead('Orders of payment', `${d.campusName} · from students' assessments in Academic. Receive the payment and issue the official receipt here.`, html`<button class="btn" id="csv">${icon('download', 16)} CSV</button>`)}
+    ${pageHead('Orders of payment', `${d.campusName} · from students' assessments and document requests in Academic. Receive the payment and issue the official receipt here.`, html`<button class="btn" id="csv">${icon('download', 16)} CSV</button>`)}
     <nav class="tabs">${TABS.map(([k, l]) => html`<a href="#/orders?status=${k}" class="${k === status ? 'active' : ''}">${l}</a>`)}</nav>
     <form class="toolbar" id="f"><input type="hidden" name="status" value="${status}" /><input type="search" name="q" value="${query.q || ''}" placeholder="Order no., student name or number" /><button class="btn">Find</button></form>
-    ${d.rows.length ? html`<div class="card" id="list"><div class="table-scroll"><table class="table clickable"><thead><tr><th>Order of payment</th><th>Student</th><th>Term</th><th class="num">Amount</th><th class="num">Paid</th><th class="num">Balance</th><th>Status</th>${can('finance.collect') ? html`<th></th>` : ''}</tr></thead>
-      <tbody>${d.rows.map((o) => html`<tr data-href="/orders/${o.id}"><td><strong>${o.no}</strong><small>${fmtDate(o.createdAt.slice(0, 10))}</small></td><td>${o.student.name}<small>${o.student.studentNo} · ${o.student.program} ${o.student.yearLevel}</small></td><td>${o.termName}</td>
+    ${d.rows.length ? html`<div class="card" id="list"><div class="table-scroll"><table class="table clickable"><thead><tr><th>Order of payment</th><th>Student</th><th>For</th><th class="num">Amount</th><th class="num">Paid</th><th class="num">Balance</th><th>Status</th>${can('finance.collect') ? html`<th></th>` : ''}</tr></thead>
+      <tbody>${d.rows.map((o) => html`<tr data-href="/orders/${o.id}"><td><strong>${o.no}</strong><small>${fmtDate(o.createdAt.slice(0, 10))}</small></td><td>${o.student.name}<small>${o.student.studentNo} · ${o.student.program} ${o.student.yearLevel}</small></td><td>${o.kind === 'document' ? html`Document request<small>${o.requestRef}</small>` : html`Assessment<small>${o.termName}</small>`}</td>
         <td class="num">${peso(o.total)}</td><td class="num">${peso(o.paid)}</td><td class="num"><strong>${peso(o.balance)}</strong></td><td>${orderBadge(o.status)}</td>
         ${can('finance.collect') ? html`<td>${['open', 'partial'].includes(o.status) ? html`<button class="btn sm primary" data-pay="${o.id}">Receive payment</button>` : ''}</td>` : ''}</tr>`)}</tbody></table></div></div>`
-      : html`<div class="card empty">${icon('receipt', 40)}<h2>${status === 'open' ? 'Nothing to be paid' : 'None'}</h2><p>The registrar makes an order of payment from a student's assessment; it appears here for the cashier.</p></div>`}
+      : html`<div class="card empty">${icon('receipt', 40)}<h2>${status === 'open' ? 'Nothing to be paid' : 'None'}</h2><p>The registrar makes an order of payment from a student's assessment, and each document request with a fee gets one; it appears here for the cashier.</p></div>`}
     ${!can('finance.collect') ? html`<p class="muted small">Only a collecting officer (the cashier) receives payments.</p>` : ''}`);
   el.querySelector('#list') && clickableRows(el.querySelector('#list'));
   el.querySelector('#f').onsubmit = (e) => {
@@ -35,16 +35,16 @@ export async function ordersView(el, _p, query) {
     const b = e.target.closest('[data-pay]');
     if (b) receivePayment(d.rows.find((o) => o.id === b.dataset.pay), () => ordersView(el, _p, query));
   };
-  el.querySelector('#csv').addEventListener('click', () => downloadFile(`orders-of-payment-${status}.csv`, toCsv([['Order of payment', 'Date', 'Student No', 'Name', 'Program', 'Year', 'Term', 'Amount', 'Paid', 'Balance', 'Status', 'Official receipts'],
-    ...d.rows.map((o) => [o.no, o.createdAt.slice(0, 10), o.student.studentNo, o.student.name, o.student.program, o.student.yearLevel, o.termName, o.total.toFixed(2), o.paid.toFixed(2), o.balance.toFixed(2), ORDER_STATUS[o.status], o.payments.map((p) => p.no).join(' ')])])));
+  el.querySelector('#csv').addEventListener('click', () => downloadFile(`orders-of-payment-${status}.csv`, toCsv([['Order of payment', 'Date', 'Student No', 'Name', 'Program', 'Year', 'For', 'Amount', 'Paid', 'Balance', 'Status', 'Official receipts'],
+    ...d.rows.map((o) => [o.no, o.createdAt.slice(0, 10), o.student.studentNo, o.student.name, o.student.program, o.student.yearLevel, o.kind === 'document' ? `Document request ${o.requestRef}` : `Assessment, ${o.termName}`, o.total.toFixed(2), o.paid.toFixed(2), o.balance.toFixed(2), ORDER_STATUS[o.status], o.payments.map((p) => p.no).join(' ')])])));
 }
 
 export async function orderView(el, params) {
   const o = await api.get(`/api/finance/orders-of-payment/${params.id}`);
   mount(el, html`
-    ${pageHead(html`${o.no} ${orderBadge(o.status)}`, `${o.student.name} · ${o.student.studentNo} · ${o.termName}`, html`${can('finance.collect') && ['open', 'partial'].includes(o.status) ? html`<button class="btn primary" id="pay">${icon('receipt', 16)} Receive payment</button>` : ''}<button class="btn" onclick="print()">${icon('file', 16)} Print</button>`, ['/orders', 'Orders of payment'])}
-    <section class="card">${infoGrid([['Student', `${o.student.name} (${o.student.studentNo})`], ['Program', `${o.student.program} ${o.student.yearLevel}`], ['Term', o.termName], ['Campus', o.campusName], ['Made', `${fmtDate(o.createdAt.slice(0, 10))} · ${o.createdBy}`], o.cancelledAt && ['Cancelled', `${fmtDate(o.cancelledAt.slice(0, 10))} · ${o.cancelledBy}: ${o.cancelReason}`]])}</section>
-    <section class="card"><div class="card-head"><h2>${icon('table')} Particulars</h2><span class="muted small">Fees net of free higher education and scholarships</span></div>
+    ${pageHead(html`${o.no} ${orderBadge(o.status)}`, `${o.student.name} · ${o.student.studentNo} · ${o.kind === 'document' ? `Document request ${o.requestRef}` : o.termName}`, html`${can('finance.collect') && ['open', 'partial'].includes(o.status) ? html`<button class="btn primary" id="pay">${icon('receipt', 16)} Receive payment</button>` : ''}<button class="btn" onclick="print()">${icon('file', 16)} Print</button>`, ['/orders', 'Orders of payment'])}
+    <section class="card">${infoGrid([['Student', `${o.student.name} (${o.student.studentNo})`], ['Program', `${o.student.program} ${o.student.yearLevel}`], o.kind === 'document' ? ['For', `Document request ${o.requestRef}: it is paid once the O.R. is issued, and the registrar prepares it`] : ['Term', o.termName], ['Campus', o.campusName], ['Made', `${fmtDate(o.createdAt.slice(0, 10))} · ${o.createdBy}`], o.cancelledAt && ['Cancelled', `${fmtDate(o.cancelledAt.slice(0, 10))} · ${o.cancelledBy}: ${o.cancelReason}`]])}</section>
+    <section class="card"><div class="card-head"><h2>${icon('table')} Particulars</h2><span class="muted small">${o.kind === 'document' ? 'The document fee' : 'Fees net of free higher education and scholarships'}</span></div>
       <div class="table-scroll"><table class="table compact"><thead><tr><th>Fee</th><th>Account</th><th>Fund</th><th class="num">Amount</th><th class="num">Paid</th><th class="num">Balance</th></tr></thead>
         <tbody>${o.lines.map((l) => html`<tr><td>${l.label}</td><td>${l.code}</td><td>${l.fund}</td><td class="num">${peso(l.amount)}</td><td class="num">${peso(l.paid)}</td><td class="num">${peso(l.balance)}</td></tr>`)}</tbody>
         <tfoot><tr><td colspan="3"><strong>Amount due</strong></td><td class="num"><strong>${peso(o.total)}</strong></td><td class="num">${peso(o.paid)}</td><td class="num"><strong>${peso(o.balance)}</strong></td></tr></tfoot></table></div></section>

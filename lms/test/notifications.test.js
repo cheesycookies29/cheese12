@@ -110,6 +110,7 @@ test('Learn: enrollment decisions, scored and returned work, final grades (to pa
 
   // An applicant admitted finds it waiting at the first sign-in.
   f.env.db.data.settings.registration.open = true;
+  for (const k of Object.keys(f.env.db.data.settings.registration.fields)) f.env.db.data.settings.registration.fields[k] = 'optional'; // name and contact only
   await f.env.client().post('/api/auth/register', { campusId: f.env.db.data.campuses[0].id, title: 'Ms.', firstName: 'Nina', lastName: 'New', email: 'nina@example.edu', mobile: '09171234567', password: PW, confirmPassword: PW });
   const nina = f.env.db.data.users.find((u) => u.username === 'nina');
   await admin.post(`/api/admin/users/${nina.id}/approve`, {});
@@ -153,7 +154,7 @@ test('Academic: grade sheets (dean, teacher, registrar, students), grade changes
   assert.equal(await count(dean), 0);
   // Posted: each student, and the teacher.
   await readAll(s1);
-  await reg.post(`/api/academic/grade-sheets/${sheet.sheetId}/post`);
+  await reg.post(`/api/academic/grade-sheets/${sheet.sheetId}/post`, { includeAll: true, reason: 'Paying in instalments, approved by the president' }); // not officially enrolled: posted with a reason
   const posted = await newest(s1);
   assert.equal(posted.title, 'Your final grade in PROG1 is posted');
   assert.equal(posted.link, '/academic/#/me/grades');
@@ -174,7 +175,8 @@ test('Academic: grade sheets (dean, teacher, registrar, students), grade changes
   assert.match(filed.body, new RegExp(`^${req.refNo} · To be paid at the cashier$`));
   assert.equal(filed.link, '/academic/#/requests?status=open');
   assert.doesNotMatch(filed.body, /Scholarship/, 'the purpose stays on the request');
-  await reg.put(`/api/academic/requests/${req.id}`, { action: 'pay', orNo: 'OR-77' });
+  await reg.put('/api/academic/settings', { recordOutsidePayments: true }); // paid outside ATLAS (the cashier's way: academic-enrollment.test.js)
+  await reg.put(`/api/academic/requests/${req.id}`, { action: 'pay', orNo: 'OR-77', payReason: 'Paid at the old cash window' });
   assert.equal((await newest(s1)).title, `Payment for your Transcript of Records (${req.refNo}) is recorded`);
   await reg.put(`/api/academic/requests/${req.id}`, { action: 'ready' });
   assert.equal((await newest(s1)).title, `Your Transcript of Records (${req.refNo}) is ready for release`);

@@ -52,7 +52,7 @@ import { registerPdfStudio, DIRECT_UPLOAD_BYTES } from './tools-pdf.js';
 import { PDF_LIMITS } from '../shared/pdf-studio.js';
 import { TOOLS, toolOpenFor } from '../shared/systems.js';
 import { createTwoFactor, hasTwoFactor, cleanBackupTwoFactor } from './two-factor.js';
-import { TITLES, checkRegistration, composeName, usernameFromEmail, defaultPrivacyText, PASSWORDS_DIFFER } from '../shared/registration.js';
+import { TITLES, checkRegistration, composeName, usernameFromEmail, defaultPrivacyText, PASSWORDS_DIFFER, shownRegistrationFields, ENTRY_TYPES, SEXES, CITIZENSHIPS } from '../shared/registration.js';
 
 // The version of this ATLAS (package.json), shown with the guides.
 const APP_VERSION = (() => {
@@ -474,10 +474,13 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   route('POST', '/api/auth/campus', 'portal', ({ user, body }) => switchCampus(user, body), { guardians: true, audit: false });
   route('POST', '/api/admin/auth/campus', 'admin', ({ user, body }) => switchCampus(user, body), { audit: false });
   // ----- Student self-registration: "Register account" on the ATLAS home page -----
-  // The form asks for the campus, title, name, email, mobile number and a password
-  // (shared/registration.js). The account waits as an applicant (status "pending") until the
+  // The form asks for the campus, title, name, email, mobile number and a password, and the school's
+  // fields (settings.registration.fields: program applied for, student type and year level, sex,
+  // birth date, citizenship, LRN, address, first degree; each hidden, optional or required;
+  // shared/registration.js). The account waits as an applicant (status "pending") until the
   // registrar admits it under Admin panel → Applicants; the student then signs in with the email.
-  // Program and year level come later, at admission and enrollment.
+  // The program and year level are kept on the account (the Admit dialog starts from them); the rest
+  // waits in registrationDetails and goes to the student profile on Admit (server/admin.js).
   const registrationClosed = () => {
     if (!db.data.settings.registration.open) fail('Registration is closed. Contact the registrar.', 403);
   };
@@ -486,7 +489,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   const policies = () => {
     const r = db.data.settings.registration;
     const terms = r.termsUrl || r.termsText ? { url: r.termsUrl || '', text: r.termsUrl ? '' : r.termsText } : null;
-    const privacy = { url: r.privacyUrl || '', text: r.privacyUrl ? '' : r.privacyText || defaultPrivacyText(db.data.settings.schoolName), builtIn: !r.privacyUrl && !r.privacyText };
+    const privacy = { url: r.privacyUrl || '', text: r.privacyUrl ? '' : r.privacyText || defaultPrivacyText(db.data.settings.schoolName, r.fields), builtIn: !r.privacyUrl && !r.privacyText };
     return { terms, privacy };
   };
   route('GET', '/api/auth/register', 'public', () => {
@@ -495,6 +498,11 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     return {
       campuses: db.data.campuses.map((c) => ({ id: c.id, name: c.name })),
       titles: TITLES,
+      // The school's fields as set, and the choices they offer. A program with no campuses listed is
+      // offered at every campus (Admin panel → Programs → Offered at).
+      fields: shownRegistrationFields(db.data.settings.registration.fields),
+      programs: db.data.programs.filter((p) => p.status !== 'archived').map((p) => ({ id: p.id, code: p.code, name: p.name, campusIds: p.campusIds || [] })).sort((a, b) => a.name.localeCompare(b.name)),
+      studentTypes: ENTRY_TYPES, sexes: SEXES, citizenships: CITIZENSHIPS,
       password: { min: Math.max(8, Number(sec.minPasswordLength) || 8), lettersAndDigits: Boolean(sec.requireLettersAndDigits) }, // as validatePassword
       ...policies(),
     };
@@ -502,10 +510,15 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   // The answers, checked (and the campus and the email against the school's records): the cleaned
   // fields and the campus, or a refusal with what to fix.
   const registration = (body) => {
-    const { fields, problem } = checkRegistration(body);
+    const { fields, problem } = checkRegistration(body, db.data.settings.registration.fields, localDate(clock()));
     if (problem) fail(problem);
     const campus = db.data.campuses.find((c) => c.id === fields.campusId);
     if (!campus) fail('That campus is not on the list. Choose your preferred campus again.');
+    if (fields.programId) {
+      const program = db.data.programs.find((p) => p.id === fields.programId);
+      if (!program) fail('That program is not on the list. Choose the program you apply for again.');
+      if ((program.campusIds || []).length && !program.campusIds.includes(campus.id)) fail(`${program.name} is not offered at ${campus.name}. Choose another program or campus.`);
+    }
     // One account per email, compared without regard to capitals, across every kind of account
     // (students sign in with it, so it must name only them). An email in use is not refused here:
     // the answer is the same as for a new registration, so it does not tell whether the email has an
@@ -541,14 +554,16 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
       username: usernameFromEmail(f.email, (name) => users().some((u) => u.username === name)),
       email: f.email,
       mobile: f.mobile,
-      programId: null,
-      yearLevel: 1,
+      programId: f.programId || null, // the program applied for: the registrar confirms or changes it on Admit
+      yearLevel: f.yearLevel || 1,
       studentNo: '',
       campusIds: [campus.id],
       status: 'pending',
       mustChangePassword: false,
       passwordHash,
       registeredVia: 'self',
+      // What the school's fields asked (only those shown): to the student profile on Admit.
+      registrationDetails: Object.fromEntries(['studentType', 'sex', 'birthDate', 'citizenship', 'lrn', 'address', 'firstDegree'].filter((k) => f[k] !== undefined && f[k] !== '').map((k) => [k, f[k]])),
       appliedAt: at,
       createdAt: at,
     };
@@ -565,7 +580,10 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   }, {
     limit: 'apply', // registrations per network address (the rule's name is from "Apply for admission")
     audit: false,
-    body: { campusId: t.str(100), title: t.str(20), firstName: t.str(200), middleName: t.str(200), lastName: t.str(200), email: t.str(320), mobile: t.str(40), password: t.str(1000), confirmPassword: t.str(1000) },
+    body: {
+      campusId: t.str(100), title: t.str(20), firstName: t.str(200), middleName: t.str(200), lastName: t.str(200), email: t.str(320), mobile: t.str(40), password: t.str(1000), confirmPassword: t.str(1000),
+      programId: t.str(100), studentType: t.str(20), yearLevel: t.str(2), sex: t.str(10), birthDate: t.str(10), citizenship: t.str(40), lrn: t.str(20), address: t.str(400), firstDegree: t.str(3),
+    },
   });
 
   // ----- University Portal (/): one sign-in for every system -----

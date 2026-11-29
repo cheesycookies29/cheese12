@@ -18,7 +18,7 @@ import { hasTwoFactor } from './two-factor.js';
 import { parseNetwork, SCHOOL_NETWORKS_MAX } from './ratelimit.js';
 import { campusesFor, inCampus, canReach, campusIdsFrom, campusName } from './campus.js';
 import { forgetUser } from './notifications.js';
-import { POLICY_TEXT_MAX, POLICY_URL_MAX } from '../shared/registration.js';
+import { POLICY_TEXT_MAX, POLICY_URL_MAX, REGISTRATION_FIELDS, mergeRegistrationFields } from '../shared/registration.js';
 import {
   findById, sectionView, enrollmentView, seatsTaken, promoteWaitlist, changeStatus, HOLDS_PLACE, termOpen,
 } from './enrollment.js';
@@ -277,6 +277,7 @@ export function registerAdminRoutes(route, ctx) {
     data().guardianLinks = data().guardianLinks.filter((l) => l.guardianId !== u.id && l.studentId !== u.id);
     data().studentProfiles = data().studentProfiles.filter((p) => p.studentId !== u.id);
     data().documentRequests = data().documentRequests.filter((r) => r.studentId !== u.id);
+    data().studentHolds = (data().studentHolds || []).filter((h) => h.studentId !== u.id);
     forgetUser(data(), u.id); // its notifications, and its name on others'
     ctx.signOutEverywhere(u.id);
     save();
@@ -292,9 +293,23 @@ export function registerAdminRoutes(route, ctx) {
       if (body.programId && !findById(data().programs, body.programId)) fail('Program not found.');
       u.programId = body.programId || null;
     }
+    if (body.yearLevel !== undefined && body.yearLevel !== '') {
+      const y = Number(body.yearLevel);
+      if (!(Number.isInteger(y) && y >= 1 && y <= 6)) fail('Year level is 1 to 6.');
+      u.yearLevel = y;
+    }
     u.status = 'active';
     u.studentNo ||= nextStudentNo(data());
     u.admittedAt = now();
+    // What the student gave at registration (the school's fields) goes to their student profile in
+    // Academic; anything the registrar already wrote there stays.
+    const details = u.registrationDetails || {};
+    if (Object.keys(details).length) {
+      let p = data().studentProfiles.find((x) => x.studentId === u.id);
+      if (!p) data().studentProfiles.push((p = { id: randomUUID(), studentId: u.id, studentType: 'new', requirements: {}, education: [], createdAt: now() }));
+      for (const [k, v] of Object.entries(details)) if (v !== '' && v != null && (k === 'studentType' || !p[k])) p[k] = v;
+      p.updatedAt = now();
+    }
     // The bell: waiting for them at their first sign-in.
     const enroll = moduleOn(data().modules, 'enrollment', 'student');
     ctx.notify?.([u.id], {
@@ -322,6 +337,11 @@ export function registerAdminRoutes(route, ctx) {
   const validateProgram = (b, existing) => {
     const p = { code: text(b.code, 20).toUpperCase(), name: text(b.name, 160), description: text(b.description, 1000) };
     if (!p.code || !p.name) fail('Program code and name are required.');
+    // The campuses that offer it (none: every campus). Create Student Account lists a campus's programs.
+    if ('campusIds' in b) {
+      const ids = Array.isArray(b.campusIds) ? b.campusIds : [b.campusIds].filter(Boolean);
+      p.campusIds = [...new Set(ids.map(String))].filter((id) => findById(data().campuses, id));
+    } else p.campusIds = existing?.campusIds || [];
     if (data().programs.some((x) => x.code === p.code && x.id !== existing?.id)) fail(`Program ${p.code} already exists.`);
     return p;
   };
@@ -685,6 +705,8 @@ export function registerAdminRoutes(route, ctx) {
         allowWaitlist: Boolean(e.allowWaitlist),
         waitlistLimit: whole(e.waitlistLimit, 0, 500, 'Waitlist size per section'),
         maxUnits: num(e.maxUnits, 0, 60, 'Maximum units per term'),
+        // Not sent (an older screen): kept as it was.
+        programCoursesOnly: 'programCoursesOnly' in e ? Boolean(e.programCoursesOnly) : s.enrollment.programCoursesOnly !== false,
       };
     }
     if (body.security) {
@@ -741,6 +763,15 @@ export function registerAdminRoutes(route, ctx) {
       if (typeof r !== 'object' || Array.isArray(r)) fail('Registration: send the settings as a list of fields.');
       const next = { ...s.registration };
       if ('open' in r) next.open = Boolean(r.open);
+      // The fields the form asks besides the name and contact: each hidden, optional or required.
+      if ('fields' in r) {
+        if (!r.fields || typeof r.fields !== 'object' || Array.isArray(r.fields)) fail('Registration fields: send each field with Hidden, Optional or Required.');
+        for (const [k, v] of Object.entries(r.fields)) {
+          if (!REGISTRATION_FIELDS.some((f) => f.id === k)) fail(`Registration fields: "${text(k, 40)}" is not a field of the form.`);
+          if (!['hidden', 'optional', 'required'].includes(v)) fail(`${REGISTRATION_FIELDS.find((f) => f.id === k).label}: choose Hidden, Optional or Required.`);
+        }
+        next.fields = mergeRegistrationFields({ ...next.fields, ...r.fields });
+      }
       for (const [k, label] of [['termsUrl', 'Terms of Use'], ['privacyUrl', 'Privacy Policy']]) {
         if (!(k in r)) continue;
         const url = String(r[k] ?? '').trim();

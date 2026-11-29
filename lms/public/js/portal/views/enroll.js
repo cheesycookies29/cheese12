@@ -3,6 +3,7 @@ import { api } from '../../api.js';
 import { html, mount, modal, toast, fmtDate, fmtDateTime, statusBadge, option, formData, confirmDialog, empty } from '../../ui.js';
 import { pageHead } from '../../shell.js';
 import { seatText } from '../common.js';
+import { icon } from '../../icons.js';
 
 const tabs = (active, termId) => html`<nav class="tabs">
   <a href="#/enroll${termId ? `?termId=${termId}` : ''}" class="${active === 'catalog' ? 'active' : ''}">Open sections</a>
@@ -32,7 +33,9 @@ export async function catalogView(el, params, query) {
       You hold <strong>${units}</strong>${rules.maxUnits ? ` of ${rules.maxUnits}` : ''} units this term.
       ${rules.requireApproval ? 'Requests are reviewed by the registrar before you are enrolled.' : 'A free seat enrolls you at once.'}
       ${rules.allowWaitlist ? 'Full sections take a waitlist; you move up automatically when a seat frees up.' : ''}
+      ${rules.programCoursesOnly !== false ? 'You see the subjects of your curriculum and your program; for another, ask the registrar.' : ''}
     </p></div>` : ''}
+    ${sections.some((s) => /^Your program is not set yet/.test(s.eligibility.reason)) ? html`<div class="notice bad">${icon('flag')}<p><strong>Your program is not set yet</strong>, so ATLAS cannot tell which subjects are yours. Ask the registrar to set your program; then you can ask for seats here.</p></div>` : ''}
     <div class="toolbar">
       <input type="search" id="q" placeholder="Search course, teacher or day" />
       <label class="inline"><input type="checkbox" id="all" ${onlyAvailable ? '' : 'checked'} /> Show sections I can't take, and why</label>

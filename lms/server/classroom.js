@@ -3,7 +3,7 @@
 // Each route names its module; the router refuses it when the administrator has
 // switched that module off for the caller's account type (shared/modules.js).
 import { randomUUID } from 'node:crypto';
-import { HttpError, DATETIME_RE, text } from './util.js';
+import { HttpError, DATETIME_RE, text, localDateTime } from './util.js';
 import { quote } from './notifications.js';
 import { findById, sectionView, enrollmentView, STATUS_LABELS } from './enrollment.js';
 import { moduleOn } from '../shared/modules.js';
@@ -42,6 +42,22 @@ export function registerClassroomRoutes(route, ctx) {
   };
   const studentsOf = (sectionId, statuses = IN_CLASS) =>
     data().enrollments.filter((e) => e.sectionId === sectionId && statuses.includes(e.status));
+  // When a student joined a class (local time): when their seat became enrolled, else when they asked.
+  // Work due before then reads "Due before you enrolled": not overdue, not in to-do or overdue counts (E10).
+  const joinedAt = (e) => {
+    const at = (e?.history || []).find((h) => h.status === 'enrolled')?.at || e?.createdAt;
+    return at ? localDateTime(new Date(at)) : '';
+  };
+  const enrollmentOf = (sectionId, studentId) => data().enrollments.find((e) => e.sectionId === sectionId && e.studentId === studentId && IN_CLASS.includes(e.status));
+  const dueBeforeEnrolled = (x, studentId, e = enrollmentOf(x.sectionId, studentId)) => {
+    const joined = joinedAt(e);
+    return Boolean(x.dueAt && joined && x.dueAt < joined);
+  };
+  // A student's registration for a class's term (server/fees.js): teachers see it on their own classes (E3).
+  const registrationOf = (studentId, termId) => {
+    const st = findById(data().users, studentId);
+    return st && ctx.fees && termId ? ctx.fees.statusOf(st, termId) : null;
+  };
   const classLabel = (section) => `${findById(data().courses, section.courseId)?.code || '?'} ${section.name}`;
   // The bell: a student's final grade, to the student and to the parents whose link shares grades
   // (and whose Grades module is on). The grade itself is on the linked page, not in the text.
@@ -85,7 +101,7 @@ export function registerClassroomRoutes(route, ctx) {
       if (user.role === 'student') {
         // To do: open work not handed in yet, soonest first, and anything overdue that still accepts work.
         out.due = live
-          .filter((a) => isOpen(a) && !resultFor(a, user.id).submitted)
+          .filter((a) => isOpen(a) && !resultFor(a, user.id).submitted && !dueBeforeEnrolled(a, user.id))
           .sort((a, b) => (a.dueAt || '9').localeCompare(b.dueAt || '9'))
           .slice(0, 8)
           .map((a) => ({ ...listView(a), overdue: Boolean(a.dueAt && nowLocal() > a.dueAt), class: classes.find((c) => c.id === a.sectionId) }));
@@ -141,7 +157,7 @@ export function registerClassroomRoutes(route, ctx) {
       .map((e) => {
         const v = enrollmentView(data(), e);
         const st = findById(data().users, e.studentId);
-        return { id: e.id, status: e.status, statusLabel: STATUS_LABELS[e.status], position: v.position, student: { ...v.student, email: st?.email || '' }, createdAt: e.createdAt };
+        return { id: e.id, status: e.status, statusLabel: STATUS_LABELS[e.status], position: v.position, student: { ...v.student, email: st?.email || '' }, registration: registrationOf(e.studentId, a.section.termId), createdAt: e.createdAt };
       })
       .sort((x, y) => (x.status === y.status ? x.student.name.localeCompare(y.student.name) : x.status.localeCompare(y.status)));
   }, { module: 'enrollment' });
@@ -277,7 +293,7 @@ export function registerClassroomRoutes(route, ctx) {
           return { ...listView(x), open: isOpen(x), submitted: results.filter((r) => r.submitted).length, graded: results.filter((r) => r.score != null).length, toGrade: results.filter((r) => r.toGrade).length, students: total };
         }
         const r = resultFor(x, user.id);
-        return { ...listView(x), open: isOpen(x), mine: r.submitted || r.inProgress ? r : null };
+        return { ...listView(x), open: isOpen(x), mine: r.submitted || r.inProgress ? r : null, beforeEnrolled: !r.submitted && dueBeforeEnrolled(x, user.id, a.enrollment) };
       })
       .sort((x, y) => (x.dueAt || '9').localeCompare(y.dueAt || '9') || x.createdAt.localeCompare(y.createdAt));
   }, { module: 'assignments' });
@@ -428,7 +444,7 @@ export function registerClassroomRoutes(route, ctx) {
     const assignments = data().assignments.filter((x) => x.sectionId === a.section.id && x.published).map((x) => ({ id: x.id, title: x.title, points: x.points, dueAt: x.dueAt, kind: x.kind || 'task', typeId: x.typeId }));
     const rows = studentsOf(a.section.id).map((e) => {
       const st = findById(data().users, e.studentId);
-      return { enrollmentId: e.id, status: e.status, finalGrade: e.finalGrade, passed: e.passed, student: { id: st?.id, name: st?.name || '?', studentNo: st?.studentNo || '' }, ...standing(a.section.id, e.studentId) };
+      return { enrollmentId: e.id, status: e.status, finalGrade: e.finalGrade, passed: e.passed, student: { id: st?.id, name: st?.name || '?', studentNo: st?.studentNo || '' }, registration: registrationOf(e.studentId, a.section.termId), ...standing(a.section.id, e.studentId) };
     }).sort((x, y) => x.student.name.localeCompare(y.student.name));
     return { class: sectionView(data(), a.section), assignments, rows, passingGrade: data().settings.passingGrade, types: data().activityTypes };
   }, { module: 'grades' });
@@ -462,11 +478,13 @@ export function registerClassroomRoutes(route, ctx) {
 
   route('GET', '/api/my/grades', 'student', ({ user }) => {
     const d = data();
+    // A hold that hides grades (Academic's setting, off by default): final grades are not shown.
+    const hidden = (ctx.holds?.gradesHidden(user.id) || []).length > 0;
     return d.enrollments
       .filter((e) => e.studentId === user.id && IN_CLASS.includes(e.status))
       .map((e) => {
         const s = findById(d.sections, e.sectionId);
-        return { enrollmentId: e.id, status: e.status, finalGrade: e.finalGrade, passed: e.passed, class: s ? sectionView(d, s) : null, ...standing(e.sectionId, user.id) };
+        return { enrollmentId: e.id, status: e.status, finalGrade: hidden ? null : e.finalGrade, passed: hidden ? null : e.passed, gradeHidden: hidden && e.finalGrade != null, class: s ? sectionView(d, s) : null, ...standing(e.sectionId, user.id) };
       })
       .filter((g) => g.class)
       .sort((a, b) => a.class.term.name.localeCompare(b.class.term.name) || a.class.course.code.localeCompare(b.class.course.code));
@@ -490,5 +508,5 @@ export function registerClassroomRoutes(route, ctx) {
   }, { module: 'schedule' });
 
   // For the parents & guardians views (server/guardian.js).
-  return { standing, resultFor, isOpen };
+  return { standing, resultFor, isOpen, dueBeforeEnrolled };
 }

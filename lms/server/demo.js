@@ -210,7 +210,16 @@ export function addDemo(data, today, files = null) {
     ['aira.demo', 'Aira Mallari', 'BSA', 'Graduated senior high (STEM) this year.'],
     ['jomar.demo', 'Jomar Ignacio', 'BSED', 'Wants to teach mathematics.'],
     ['celine.demo', 'Celine Robles', 'BSCS', ''],
-  ]) student(username, name, program, 1, { status: 'pending', studentNo: '', appliedAt: new Date(Date.now() - rand() * 4 * 86400000).toISOString(), applicationNote: note });
+  ]) {
+    // What Create Student Account asks besides the name and contact (the school's fields).
+    const transferee = note.startsWith('Transferring');
+    const registrationDetails = {
+      studentType: transferee ? 'transferee' : 'new', sex: ['Lea', 'Aira', 'Celine'].includes(name.split(' ')[0]) ? 'Female' : 'Male',
+      birthDate: `${transferee ? 2005 : 2008}-0${1 + (name.length % 9)}-1${name.length % 9}`, citizenship: 'Filipino', firstDegree: 'yes',
+      ...(transferee ? {} : { lrn: `13${String(1000000000 + name.length * 7919).slice(-10)}` }),
+    };
+    student(username, name, program, transferee ? 2 : 1, { status: 'pending', studentNo: '', appliedAt: new Date(Date.now() - rand() * 4 * 86400000).toISOString(), applicationNote: note, registrationDetails });
+  }
 
   // ----- Sections -----
   const M = (days, start, end) => days.map((day) => ({ day, start, end }));
@@ -277,8 +286,10 @@ export function addDemo(data, today, files = null) {
   // ----- Enrollments -----
   let tick = 0;
   const at = () => new Date(Date.now() - 86400000 * 25 + 60000 * ++tick).toISOString();
+  // Last term's seats were taken before it started (so its work never reads "due before you enrolled").
+  const pastAt = () => new Date(Date.parse(`${addDays(today, -205)}T08:00:00`) + 60000 * ++tick).toISOString();
   const enroll = (st, sec, status, extra = {}) => {
-    const when = at();
+    const when = sec.termId === past.id ? pastAt() : at();
     return add('enrollments', {
       studentId: st.id, sectionId: sec.id, courseId: sec.courseId, termId: sec.termId, status, requestedBy: 'student',
       createdAt: when, updatedAt: when, queuedAt: status === 'waitlisted' ? when : undefined, finalGrade: null, passed: null,

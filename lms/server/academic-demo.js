@@ -16,7 +16,7 @@ export function removeAcademicDemo(data) {
   const curricula = new Set(data.curricula.filter((c) => c.demo).map((c) => c.id));
   const colleges = new Set(data.colleges.filter((c) => c.demo).map((c) => c.id));
   const byStudent = (k) => (data[k] = data[k].filter((x) => !x.demo && !users.has(x.studentId)));
-  for (const k of ['academicRecords', 'gradeChanges', 'documentRequests', 'issuedDocuments', 'studentProfiles', 'auditLog']) byStudent(k);
+  for (const k of ['academicRecords', 'gradeChanges', 'documentRequests', 'issuedDocuments', 'studentProfiles', 'auditLog', 'studentHolds']) byStudent(k);
   data.gradeSheets = data.gradeSheets.filter((g) => !g.demo && !sections.has(g.sectionId));
   data.curricula = data.curricula.filter((c) => !c.demo);
   data.colleges = data.colleges.filter((c) => !c.demo);
