@@ -1,0 +1,536 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1116" width="1600" height="1116" font-family="DM Sans, Helvetica, Arial, sans-serif">
+<title>Lancaster ATLAS: system architecture</title>
+<desc>Users, edge, the single ATLAS Node.js process with its API router, cross-cutting services and domain modules, the data folder, and the operations around one EC2 instance. Derived from lms/server.js, lms/server/, lms/public/, lms/deploy/aws/ and .github/workflows/.</desc>
+<defs>
+  <style>
+    text { font-family: "DM Sans", Helvetica, Arial, sans-serif; fill: #1E1E1E; }
+    .title { font-size: 26px; font-weight: 700; letter-spacing: 0.2px; }
+    .sub { font-size: 13.5px; fill: #5E5E5E; }
+    .layerno { font-size: 13px; font-weight: 700; fill: #C28618; letter-spacing: 1.6px; }
+    .layer { font-size: 16px; font-weight: 700; }
+    .layerd { font-size: 13px; fill: #5E5E5E; }
+    .h { font-size: 14.5px; font-weight: 700; }
+    .hs { font-size: 13.5px; font-weight: 700; }
+    .hm { font-size: 14px; font-weight: 700; }
+    .hb { font-size: 14.5px; font-weight: 700; fill: #5D0013; }
+    .b { font-size: 13px; fill: #2E2E2E; }
+    .f { font-size: 13px; fill: #8C8C8C; }
+    .lbl { font-size: 13px; fill: #5E5E5E; }
+    .lblb { font-size: 13px; font-weight: 700; fill: #5E5E5E; letter-spacing: 1.2px; }
+    .srv { font-size: 16px; font-weight: 700; fill: #5D0013; letter-spacing: 1.4px; }
+    .srvd { font-size: 13px; fill: #5D0013; }
+    .tag { font-size: 12px; font-weight: 700; fill: #C28618; letter-spacing: 1px; }
+    .gold { font-size: 13px; font-weight: 700; fill: #C28618; letter-spacing: 1.2px; }
+    .chip { font-size: 13px; font-weight: 400; fill: #2E2E2E; }
+    .chipb { font-size: 13px; font-weight: 700; fill: #2E2E2E; }
+    .box { fill: #FFFFFF; stroke: #BDBDBD; stroke-width: 1.2; }
+    .boxk { fill: #FFFFFF; stroke: #5D0013; stroke-width: 1.3; }
+    .boxo { fill: #FFFFFF; stroke: #BDBDBD; stroke-width: 1.2; stroke-dasharray: 5 3; }
+    .cell { fill: #FFFFFF; stroke: #DADADA; stroke-width: 1; }
+    .chipr { fill: #F5F5F5; stroke: #DADADA; stroke-width: 1; }
+    .band { fill: #F5F5F5; stroke: none; }
+    .server { fill: #FBF7F8; stroke: #5D0013; stroke-width: 2.4; }
+    .inst { fill: none; stroke: #9A9A9A; stroke-width: 1.3; stroke-dasharray: 2 3; }
+    .rule { stroke: #C28618; stroke-width: 2; }
+    .hairline { stroke: #DADADA; stroke-width: 1; }
+    .grule { stroke: #C28618; stroke-width: 1.4; fill: none; }
+    .flow { fill: none; stroke: #1E1E1E; stroke-width: 1.6; }
+    .ops { fill: none; stroke: #6B6B6B; stroke-width: 1.6; stroke-dasharray: 6 4; }
+    .knock { fill: #FFFFFF; }
+  </style>
+  <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1E1E1E"/></marker>
+  <marker id="head-ops" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#6B6B6B"/></marker>
+</defs>
+<rect x="0" y="0" width="1600" height="1116" fill="#FFFFFF"/>
+<!-- Title and legend -->
+<line x1="24" y1="18" x2="64" y2="18" class="rule"/>
+<text x="24" y="46" class="title">Lancaster ATLAS · system architecture</text>
+<text x="24" y="66" class="sub">One Node.js process on one EC2 instance. Drawn from lms/server.js, lms/server/, lms/public/, lms/deploy/aws/ and .github/workflows/ (v0.8.0-alpha, November 2026).</text>
+<g id="legend">
+<path d="M976 20 L1010 20" class="flow" marker-end="url(#head)"/>
+<text x="1018" y="24.5" class="lbl">request flow</text>
+<path d="M1156 20 L1190 20" class="ops" marker-end="url(#head-ops)"/>
+<text x="1198" y="24.5" class="lbl">operations, deploy, config</text>
+<rect x="1388" y="12" width="34" height="16" class="boxo"/>
+<text x="1430" y="24.5" class="lbl">outside the instance</text>
+<rect x="976" y="36" width="34" height="16" class="server"/>
+<text x="1018" y="48.5" class="lbl">the ATLAS process</text>
+<rect x="1156" y="36" width="34" height="16" class="inst"/>
+<text x="1198" y="48.5" class="lbl">EC2 instance</text>
+<text x="1388" y="48.5" class="tag">OPTIONAL</text>
+<text x="1458" y="48.5" class="lbl">switched on later</text>
+</g>
+<line x1="24" y1="68" x2="1580" y2="68" class="hairline"/>
+<g id="layer-1">
+<text x="24" y="90" class="layerno">LAYER 1</text>
+<text x="24" y="110" class="layer">Users</text>
+<text x="24" y="128" class="layerd">browsers;</text>
+<text x="24" y="144" class="layerd">15 account types</text>
+</g>
+<g id="layer-2">
+<text x="24" y="210" class="layerno">LAYER 2</text>
+<text x="24" y="230" class="layer">Edge</text>
+<text x="24" y="248" class="layerd">DNS, firewall,</text>
+<text x="24" y="264" class="layerd">TLS proxy</text>
+</g>
+<g id="layer-3">
+<text x="24" y="324" class="layerno">LAYER 3</text>
+<text x="24" y="344" class="layer">ATLAS server</text>
+<text x="24" y="362" class="layerd">one process,</text>
+<text x="24" y="378" class="layerd">Node standard</text>
+<text x="24" y="394" class="layerd">library only</text>
+</g>
+<g id="layer-4">
+<text x="24" y="674" class="layerno">LAYER 4</text>
+<text x="24" y="694" class="layer">Domain</text>
+<text x="24" y="713" class="layer">modules</text>
+<text x="24" y="731" class="layerd">in the same</text>
+<text x="24" y="747" class="layerd">process, on</text>
+<text x="24" y="763" class="layerd">the same router</text>
+</g>
+<g id="layer-5">
+<text x="24" y="862" class="layerno">LAYER 5</text>
+<text x="24" y="882" class="layer">Storage</text>
+<text x="24" y="900" class="layerd">/opt/ltdc-lms/data:</text>
+<text x="24" y="916" class="layerd">files on the disk;</text>
+<text x="24" y="932" class="layerd">the service's only</text>
+<text x="24" y="948" class="layerd">writable folder</text>
+</g>
+<g id="layer-6">
+<text x="24" y="996" class="layerno">LAYER 6</text>
+<text x="24" y="1016" class="layer">Operations</text>
+<text x="24" y="1034" class="layerd">set up at first boot</text>
+<text x="24" y="1050" class="layerd">by server-setup.sh;</text>
+<text x="24" y="1066" class="layerd">GitHub outside</text>
+</g>
+<!-- Layer 1: users -->
+<g id="user-0" data-box="1">
+<rect x="160" y="78" width="168.8" height="58" class="box"/>
+<text x="170" y="98" class="h">Students</text>
+<text x="170" y="114" class="b">Learn · Academic</text>
+<text x="170" y="130" class="b">Finance receipts · Docs</text>
+</g>
+<g id="user-1" data-box="1">
+<rect x="338.8" y="78" width="168.8" height="58" class="box"/>
+<text x="348.8" y="98" class="h">Teachers</text>
+<text x="348.8" y="114" class="b">Learn · Academic</text>
+<text x="348.8" y="130" class="b">grade sheets</text>
+</g>
+<g id="user-2" data-box="1">
+<rect x="517.5" y="78" width="168.8" height="58" class="box"/>
+<text x="527.5" y="98" class="h">Parents &amp; guardians</text>
+<text x="527.5" y="114" class="b">Learn, for their</text>
+<text x="527.5" y="130" class="b">linked students only</text>
+</g>
+<g id="user-3" data-box="1">
+<rect x="696.3" y="78" width="168.8" height="58" class="box"/>
+<text x="706.3" y="98" class="h">Registrar &amp; deans</text>
+<text x="706.3" y="114" class="b">Admin panel · Academic</text>
+<text x="706.3" y="130" class="b">fees · records · grades</text>
+</g>
+<g id="user-4" data-box="1">
+<rect x="875" y="78" width="168.8" height="58" class="box"/>
+<text x="885" y="98" class="h">Administrators</text>
+<text x="885" y="114" class="b">every system, plus</text>
+<text x="885" y="130" class="b">System (users, audit)</text>
+</g>
+<g id="user-5" data-box="1">
+<rect x="1053.8" y="78" width="168.8" height="58" class="box"/>
+<text x="1063.8" y="98" class="h">Staff, HR &amp; finance</text>
+<text x="1063.8" y="114" class="b">People · Finance</text>
+<text x="1063.8" y="130" class="b">Documents · Tools</text>
+</g>
+<g id="user-6" data-box="1">
+<rect x="1232.5" y="78" width="168.8" height="58" class="box"/>
+<text x="1242.5" y="98" class="h">Applicants (public)</text>
+<text x="1242.5" y="114" class="b">job openings (account)</text>
+<text x="1242.5" y="130" class="b">students: register, wait</text>
+</g>
+<g id="user-7" data-box="1">
+<rect x="1411.3" y="78" width="168.8" height="58" class="box"/>
+<text x="1421.3" y="98" class="h">Outside visitors</text>
+<text x="1421.3" y="114" class="b">verify issued papers</text>
+<text x="1421.3" y="130" class="b">open /share/ links</text>
+</g>
+<path d="M160 140 L160 144 L686.3 144 L686.3 140" class="grule"/>
+<text x="423.1" y="160" class="lbl" text-anchor="middle">portal session cookie</text>
+<path d="M696.3 140 L696.3 144 L1043.8 144 L1043.8 140" class="grule"/>
+<text x="870" y="160" class="lbl" text-anchor="middle">admin-panel session cookie</text>
+<path d="M1053.8 140 L1053.8 144 L1401.3 144 L1401.3 140" class="grule"/>
+<text x="1227.5" y="160" class="lbl" text-anchor="middle">People (hris) session cookie</text>
+<path d="M1411.3 140 L1411.3 144 L1580 144 L1580 140" class="grule"/>
+<text x="1495.6" y="160" class="lbl" text-anchor="middle">no account</text>
+<!-- Layer 2: edge -->
+<g id="dns" data-box="1">
+<rect x="160" y="198" width="340" height="82" class="box"/>
+<text x="170" y="218" class="h">DNS · Cloudflare proxy</text>
+<text x="490" y="217" class="tag" text-anchor="end">OPTIONAL</text>
+<text x="170" y="234" class="b">default: a DuckDNS name → the Elastic IP</text>
+<text x="170" y="250" class="b">or the school's domain, proxied by Cloudflare,</text>
+<text x="170" y="266" class="b">SSL Full (strict); set up from System → Cloudflare</text>
+</g>
+<g id="sg" data-box="1">
+<rect x="530" y="198" width="230" height="82" class="box"/>
+<text x="540" y="218" class="h">AWS security group</text>
+<text x="540" y="234" class="b">ports 80 and 443 only; no SSH</text>
+<text x="540" y="250" class="b">optional nftables table: only</text>
+<text x="540" y="266" class="b">Cloudflare addresses may reach it</text>
+</g>
+<g id="caddy" data-box="1">
+<rect x="800" y="198" width="498" height="82" class="box"/>
+<text x="810" y="218" class="h">Caddy · TLS reverse proxy (deploy/aws/Caddyfile)</text>
+<text x="810" y="234" class="b">Let's Encrypt certificate, HSTS, gzip, access log; reverse_proxy 127.0.0.1:3100</text>
+<text x="810" y="250" class="b">sets X-Forwarded-For (from CF-Connecting-IP only for Cloudflare addresses)</text>
+<text x="810" y="266" class="b">the only way in: ATLAS listens on 127.0.0.1 and trusts headers from it alone</text>
+</g>
+<g id="keycloak" data-box="1">
+<rect x="1330" y="198" width="250" height="82" class="boxo"/>
+<text x="1340" y="218" class="h">Keycloak (external)</text>
+<text x="1570" y="217" class="tag" text-anchor="end">OPTIONAL</text>
+<text x="1340" y="234" class="b">the school's OIDC provider;</text>
+<text x="1340" y="250" class="b">not deployed by these files</text>
+<text x="1340" y="266" class="b">code flow + PKCE, JWKS</text>
+</g>
+<!-- EC2 instance boundary -->
+<path id="instance" d="M786 188 L1312 188 L1312 1100 L154 1100 L154 292 L786 292 Z" class="inst"/>
+<rect x="796" y="180" width="330" height="16" class="knock"/>
+<text x="800" y="192.5" class="lblb">EC2 INSTANCE · Ubuntu 24.04 · encrypted gp3 disk</text>
+<!-- Layer 3: the ATLAS server (one Node.js process) -->
+<rect x="172" y="302" width="1126" height="522" class="server"/>
+<text x="186" y="328" class="srv">ATLAS SERVER</text>
+<text x="322" y="328" class="srvd">node server.js · systemd ltdc-lms.service (restart always; may write only data/) · 127.0.0.1:3100</text>
+<g id="shells" data-box="1">
+<rect x="186" y="342" width="574" height="82" class="box"/>
+<text x="196" y="362" class="h">Static app shells · public/ and shared/ (HTML + ES modules, no build step)</text>
+<rect x="196" y="372" width="60.7" height="21" class="chipr"/>
+<text x="204" y="387" class="chipb">/<tspan class="chip" dx="5">home</tspan></text>
+<rect x="264.7" y="372" width="88" height="21" class="chipr"/>
+<text x="272.7" y="387" class="chipb">/lms/<tspan class="chip" dx="5">Learn</tspan></text>
+<rect x="360.8" y="372" width="139.9" height="21" class="chipr"/>
+<text x="368.8" y="387" class="chipb">/admin<tspan class="chip" dx="5">Learn admin</tspan></text>
+<rect x="508.7" y="372" width="89.5" height="21" class="chipr"/>
+<text x="516.7" y="387" class="chipb">/academic/</text>
+<rect x="606.2" y="372" width="96.6" height="21" class="chipr"/>
+<text x="614.2" y="387" class="chipb">/hris/<tspan class="chip" dx="5">People</tspan></text>
+<rect x="196" y="398" width="74.4" height="21" class="chipr"/>
+<text x="204" y="413" class="chipb">/finance/</text>
+<rect x="278.4" y="398" width="99.4" height="21" class="chipr"/>
+<text x="286.4" y="413" class="chipb">/documents/</text>
+<rect x="385.8" y="398" width="58.8" height="21" class="chipr"/>
+<text x="393.8" y="413" class="chipb">/tools/</text>
+<rect x="452.7" y="398" width="54.8" height="21" class="chipr"/>
+<text x="460.7" y="413" class="chipb">/help/</text>
+<rect x="515.4" y="398" width="101.8" height="21" class="chipr"/>
+<text x="523.4" y="413" class="chipb">/share/:token</text>
+<rect x="625.2" y="398" width="98.5" height="21" class="chipr"/>
+<text x="633.2" y="413" class="chipb">/verify/:code</text>
+</g>
+<g id="frontdoor" data-box="1">
+<rect x="800" y="342" width="484" height="82" class="box"/>
+<text x="810" y="362" class="h">server.js · HTTP front door</text>
+<text x="810" y="378" class="b">CSP and security headers; API only for allowed Host names</text>
+<text x="810" y="394" class="b">writes must be JSON; body ≤ 256 KB signed out, 20 MB signed in</text>
+<text x="810" y="410" class="b">timeouts; /healthz; every answer counted by the monitor</text>
+</g>
+<path d="M800 383 L762 383" class="flow" marker-end="url(#head)"/>
+<text x="768" y="376" class="lbl">files</text>
+<g id="router" data-box="1">
+<rect x="186" y="446" width="1098" height="64" class="boxk"/>
+<text x="196" y="466" class="hb">API router · server/api.js · 685 routes under /api/, each route(method, pattern, access, handler)</text>
+<text x="196" y="482" class="b">whoIs (3 session cookies) → rate limit → cross-site check → match → access rule: public · portal · admin · hris · academic · finance · fees · documents</text>
+<text x="196" y="498" class="b">· me · tool:&lt;id&gt; → permission (roles + overrides) → module switch → body schema → handler → audit entry for every staff change; 403s logged too</text>
+</g>
+<g id="crosscutting">
+<rect x="186" y="532" width="1098" height="118" class="band"/>
+<text x="196" y="552" class="gold">CROSS-CUTTING SERVICES</text>
+<text x="400" y="552" class="lbl">shared by every module through the router's ctx (db, audit, notify, files, secrets, downloads, invoke)</text>
+<g id="cell-0" data-box="1">
+<rect x="196" y="564" width="147.1" height="38" class="cell"/>
+<text x="204" y="580" class="hs">Sessions &amp; sign-in</text>
+<text x="204" y="595" class="f">auth.js · in memory</text>
+</g>
+<g id="cell-1" data-box="1">
+<rect x="351.1" y="564" width="147.1" height="38" class="cell"/>
+<text x="359.1" y="580" class="hs">Keycloak SSO</text>
+<text x="359.1" y="595" class="f">sso · keycloak-admin</text>
+</g>
+<g id="cell-2" data-box="1">
+<rect x="506.3" y="564" width="147.1" height="38" class="cell"/>
+<text x="514.3" y="580" class="hs">2-step verification</text>
+<text x="514.3" y="595" class="f">two-factor · totp</text>
+</g>
+<g id="cell-3" data-box="1">
+<rect x="661.4" y="564" width="147.1" height="38" class="cell"/>
+<text x="669.4" y="580" class="hs">Roles &amp; permissions</text>
+<text x="669.4" y="595" class="f">shared/roles.js</text>
+</g>
+<g id="cell-4" data-box="1">
+<rect x="816.6" y="564" width="147.1" height="38" class="cell"/>
+<text x="824.6" y="580" class="hs">Settings &amp; branding</text>
+<text x="824.6" y="595" class="f">config.js</text>
+</g>
+<g id="cell-5" data-box="1">
+<rect x="971.7" y="564" width="147.1" height="38" class="cell"/>
+<text x="979.7" y="580" class="hs">Notifications bell</text>
+<text x="979.7" y="595" class="f">notifications.js</text>
+</g>
+<g id="cell-6" data-box="1">
+<rect x="1126.9" y="564" width="147.1" height="38" class="cell"/>
+<text x="1134.9" y="580" class="hs">Audit log</text>
+<text x="1134.9" y="595" class="f">audit.js · hash chain</text>
+</g>
+<g id="cell-7" data-box="1">
+<rect x="196" y="608" width="147.1" height="38" class="cell"/>
+<text x="204" y="624" class="hs">Rate limiter</text>
+<text x="204" y="639" class="f">ratelimit.js · memory</text>
+</g>
+<g id="cell-8" data-box="1">
+<rect x="351.1" y="608" width="147.1" height="38" class="cell"/>
+<text x="359.1" y="624" class="hs">Download gate</text>
+<text x="359.1" y="639" class="f">download-gate.js</text>
+</g>
+<g id="cell-9" data-box="1">
+<rect x="506.3" y="608" width="147.1" height="38" class="cell"/>
+<text x="514.3" y="624" class="hs">Forms catalog</text>
+<text x="514.3" y="639" class="f">forms.js · circulation</text>
+</g>
+<g id="cell-10" data-box="1">
+<rect x="661.4" y="608" width="147.1" height="38" class="cell"/>
+<text x="669.4" y="624" class="hs">Numbering series</text>
+<text x="669.4" y="639" class="f">numbering.js</text>
+</g>
+<g id="cell-11" data-box="1">
+<rect x="816.6" y="608" width="147.1" height="38" class="cell"/>
+<text x="824.6" y="624" class="hs">Security monitor</text>
+<text x="824.6" y="639" class="f">monitor.js</text>
+</g>
+<g id="cell-12" data-box="1">
+<rect x="971.7" y="608" width="147.1" height="38" class="cell"/>
+<text x="979.7" y="624" class="hs">Server key</text>
+<text x="979.7" y="639" class="f">secrets.js · derive()</text>
+</g>
+<g id="cell-13" data-box="1">
+<rect x="1126.9" y="608" width="147.1" height="38" class="cell"/>
+<text x="1134.9" y="624" class="hs">Input checks</text>
+<text x="1134.9" y="639" class="f">validate.js</text>
+</g>
+</g>
+<!-- Layer 4: domain modules (same process, registered on the router) -->
+<g id="mod-0" data-box="1">
+<rect x="186" y="672" width="130.3" height="138" class="box"/>
+<text x="196" y="692" class="hm">Learn</text>
+<text x="196" y="708" class="b">classes · lessons</text>
+<text x="196" y="724" class="b">tasks · quizzes</text>
+<text x="196" y="740" class="b">attendance</text>
+<text x="196" y="756" class="b">news · calendar</text>
+<text x="196" y="772" class="b">parents' views</text>
+<text x="196" y="788" class="f">classroom.js +5</text>
+</g>
+<g id="mod-1" data-box="1">
+<rect x="324.3" y="672" width="130.3" height="138" class="box"/>
+<text x="334.3" y="692" class="hm">Academic</text>
+<text x="334.3" y="708" class="b">enrollment</text>
+<text x="334.3" y="724" class="b">curricula</text>
+<text x="334.3" y="740" class="b">grade sheets</text>
+<text x="334.3" y="756" class="b">records · TOR</text>
+<text x="334.3" y="772" class="b">requests · holds</text>
+<text x="334.3" y="788" class="b">fees · FHE</text>
+<text x="334.3" y="804" class="f">academic.js +2</text>
+</g>
+<g id="mod-2" data-box="1">
+<rect x="462.5" y="672" width="130.3" height="138" class="box"/>
+<text x="472.5" y="692" class="hm">People</text>
+<text x="472.5" y="708" class="b">employees · DTR</text>
+<text x="472.5" y="724" class="b">payroll · leave</text>
+<text x="472.5" y="740" class="b">MERF · due dates</text>
+<text x="472.5" y="756" class="b">recruitment</text>
+<text x="472.5" y="772" class="b">appointments</text>
+<text x="472.5" y="788" class="b">plantilla</text>
+<text x="472.5" y="804" class="f">hris*.js +7</text>
+</g>
+<g id="mod-3" data-box="1">
+<rect x="600.8" y="672" width="130.3" height="138" class="box"/>
+<text x="610.8" y="692" class="hm">Finance</text>
+<text x="610.8" y="708" class="b">budget: ORS/BURS</text>
+<text x="610.8" y="724" class="b">supply · property</text>
+<text x="610.8" y="740" class="b">cash: DV, LDDAP</text>
+<text x="610.8" y="756" class="b">revenue, receipts</text>
+<text x="610.8" y="772" class="b">journals · books</text>
+<text x="610.8" y="788" class="f">finance*.js</text>
+</g>
+<g id="mod-4" data-box="1">
+<rect x="739" y="672" width="130.3" height="138" class="box"/>
+<text x="749" y="692" class="hm">Documents</text>
+<text x="749" y="708" class="b">folders · versions</text>
+<text x="749" y="724" class="b">check-out · grants</text>
+<text x="749" y="740" class="b">classification</text>
+<text x="749" y="756" class="b">links outside</text>
+<text x="749" y="772" class="b">Document control</text>
+<text x="749" y="788" class="f">documents · dms/</text>
+</g>
+<g id="mod-5" data-box="1">
+<rect x="877.3" y="672" width="130.3" height="138" class="box"/>
+<text x="887.3" y="692" class="hm">Tools</text>
+<text x="887.3" y="708" class="b">PDF Studio:</text>
+<text x="887.3" y="724" class="b">convert · merge</text>
+<text x="887.3" y="740" class="b">edit · sign</text>
+<text x="887.3" y="756" class="b">verify signatures</text>
+<text x="887.3" y="772" class="b">own PDF engine</text>
+<text x="887.3" y="788" class="f">tools-pdf · pdf/</text>
+</g>
+<g id="mod-6" data-box="1">
+<rect x="1015.5" y="672" width="130.3" height="138" class="box"/>
+<text x="1025.5" y="692" class="hm">Help &amp; guides</text>
+<text x="1025.5" y="708" class="b">docs/guides/*.md</text>
+<text x="1025.5" y="724" class="b">admins' edits,</text>
+<text x="1025.5" y="740" class="b">kept and flagged</text>
+<text x="1025.5" y="756" class="b">search</text>
+<text x="1025.5" y="772" class="b">public sign-in help</text>
+<text x="1025.5" y="788" class="f">guides.js +1</text>
+</g>
+<g id="mod-7" data-box="1">
+<rect x="1153.8" y="672" width="130.3" height="138" class="box"/>
+<text x="1163.8" y="692" class="hm">Admin &amp; System</text>
+<text x="1163.8" y="708" class="b">accounts · catalog</text>
+<text x="1163.8" y="724" class="b">Users &amp; Access</text>
+<text x="1163.8" y="740" class="b">Settings center</text>
+<text x="1163.8" y="756" class="b">Cloudflare set-up</text>
+<text x="1163.8" y="772" class="b">demo data</text>
+<text x="1163.8" y="788" class="b">backup · restore</text>
+<text x="1163.8" y="804" class="f">admin, system, …</text>
+</g>
+<!-- Request flow inside the server -->
+<path id="a-caddy" d="M1040 280 L1040 342" class="flow" marker-end="url(#head)"/>
+<text x="1048" y="295" class="lbl">HTTP to 127.0.0.1:3100</text>
+<path d="M1040 424 L1040 446" class="flow" marker-end="url(#head)"/>
+<text x="1048" y="439" class="lbl">/api/*</text>
+<path d="M735 510 L735 532" class="flow" marker-end="url(#head)"/>
+<path d="M735 650 L735 672" class="flow" marker-end="url(#head)"/>
+<!-- Layer 5: storage (the data folder) -->
+<g id="db" data-box="1">
+<rect x="186" y="860" width="222" height="110" class="boxk"/>
+<text x="196" y="880" class="hb">data/db.json</text>
+<text x="196" y="896" class="b">one JSON document: 86</text>
+<text x="196" y="912" class="b">collections + 12 settings,</text>
+<text x="196" y="928" class="b">counter and version keys;</text>
+<text x="196" y="944" class="b">read whole at start, and</text>
+<text x="196" y="960" class="b">rewritten on every save</text>
+</g>
+<g id="auditfile" data-box="1">
+<rect x="416" y="860" width="120" height="110" class="box"/>
+<text x="426" y="880" class="h">audit-log.jsonl</text>
+<text x="426" y="896" class="b">append-only</text>
+<text x="426" y="912" class="b">SHA-256 chain</text>
+<text x="426" y="928" class="b">its own file,</text>
+<text x="426" y="944" class="b">not in db.json</text>
+</g>
+<g id="backups" data-box="1">
+<rect x="544" y="860" width="160" height="110" class="box"/>
+<text x="554" y="880" class="h">backups/</text>
+<text x="554" y="896" class="b">db-YYYY-MM-DD.json</text>
+<text x="554" y="912" class="b">audit-log copies</text>
+<text x="554" y="928" class="b">mirrors of files/ and</text>
+<text x="554" y="944" class="b">the encrypted folders</text>
+<text x="554" y="960" class="b">db-before-update-*</text>
+</g>
+<g id="blobs" data-box="1">
+<rect x="712" y="860" width="168" height="110" class="box"/>
+<text x="722" y="880" class="h">Encrypted blobs</text>
+<text x="722" y="896" class="b">AES-256-GCM, a key</text>
+<text x="722" y="912" class="b">per file, from server.key:</text>
+<text x="722" y="928" class="b">documents/ · forms/</text>
+<text x="722" y="944" class="b">applicant-files/</text>
+</g>
+<g id="plain" data-box="1">
+<rect x="888" y="860" width="164" height="110" class="box"/>
+<text x="898" y="880" class="h">Plain files</text>
+<text x="898" y="896" class="b">files/ (Learn uploads)</text>
+<text x="898" y="912" class="b">avatars/</text>
+<text x="898" y="928" class="b">pdf-studio/ (temporary)</text>
+<text x="898" y="944" class="b">monitor.json</text>
+<text x="898" y="960" class="b">cloudflare*.json</text>
+</g>
+<g id="keys" data-box="1">
+<rect x="1060" y="860" width="150" height="110" class="box"/>
+<text x="1070" y="880" class="h">Keys (0600)</text>
+<text x="1070" y="896" class="b">password.key</text>
+<text x="1070" y="912" class="b">server.key</text>
+<text x="1070" y="928" class="b">oidc-client.secret</text>
+<text x="1070" y="944" class="b">not in backups/</text>
+</g>
+<path d="M300 810 L300 860" class="flow" marker-end="url(#head)"/>
+<text x="308" y="839" class="lbl">db.save()</text>
+<path d="M804.1 810 L804.1 860" class="flow" marker-end="url(#head)"/>
+<text x="812.1" y="839" class="lbl">encrypt, write</text>
+<g id="snapshots" data-box="1">
+<rect x="1330" y="860" width="250" height="110" class="boxo"/>
+<text x="1340" y="880" class="h">AWS EBS snapshots</text>
+<text x="1340" y="896" class="b">daily at 02:00, 7 kept (Data</text>
+<text x="1340" y="912" class="b">Lifecycle Manager): the whole</text>
+<text x="1340" y="928" class="b">disk, keys included</text>
+</g>
+<!-- Layer 6: operations -->
+<g id="duckdns" data-box="1">
+<rect x="186" y="1000" width="150" height="88" class="box"/>
+<text x="196" y="1020" class="h">DuckDNS cron</text>
+<text x="196" y="1036" class="b">every 5 minutes:</text>
+<text x="196" y="1052" class="b">the name follows</text>
+<text x="196" y="1068" class="b">the public IP</text>
+</g>
+<g id="cfhelper" data-box="1">
+<rect x="344" y="1000" width="246" height="88" class="box"/>
+<text x="354" y="1020" class="h">Cloudflare helper (root)</text>
+<text x="354" y="1036" class="b">path unit on cloudflare.json:</text>
+<text x="354" y="1052" class="b">Caddyfile, app.env, nftables;</text>
+<text x="354" y="1068" class="b">answer in cloudflare-status.json</text>
+</g>
+<g id="backupcron" data-box="1">
+<rect x="598" y="1000" width="270" height="88" class="box"/>
+<text x="608" y="1020" class="h">Nightly backup cron</text>
+<text x="608" y="1036" class="b">02:15 db.json (30 days) · 02:20 files/</text>
+<text x="608" y="1052" class="b">02:25 documents/ + audit log</text>
+<text x="608" y="1068" class="b">02:30 applicant-files/ · 02:35 forms/</text>
+</g>
+<g id="updater" data-box="1">
+<rect x="876" y="1000" width="414" height="88" class="box"/>
+<text x="886" y="1020" class="h">ltdc-lms-update.timer → update.sh (root)</text>
+<text x="886" y="1036" class="b">every 10 min: newest commit of the branch (codeload tarball)</text>
+<text x="886" y="1052" class="b">its tests run as nobody, no network; fail = not installed</text>
+<text x="886" y="1068" class="b">copy db.json → rsync → restart → /healthz in 20 s, else roll back</text>
+</g>
+<path d="M638 1000 L638 970" class="ops" marker-end="url(#head-ops)"/>
+<path id="a-install" d="M1254 1000 L1254 824" class="ops" marker-end="url(#head-ops)"/>
+<g id="github" data-box="1">
+<rect x="1330" y="1000" width="250" height="88" class="boxo"/>
+<text x="1340" y="1020" class="h">GitHub · repository + Actions</text>
+<text x="1340" y="1036" class="b">Actions: npm test on Node 18/20/22,</text>
+<text x="1340" y="1052" class="b">then AWS SSM "ltdc-lms-ops"</text>
+<text x="1340" y="1068" class="b">runs update or status (no SSH)</text>
+</g>
+<path d="M1330 1044 L1292 1044" class="ops" marker-end="url(#head-ops)"/>
+<!-- Links to the edge and to services outside the instance -->
+<path d="M330 170 L330 198" class="flow" marker-end="url(#head)"/>
+<text x="338" y="190" class="lbl">HTTPS, every browser</text>
+<path d="M500 239 L530 239" class="flow" marker-end="url(#head)"/>
+<path d="M760 239 L800 239" class="flow" marker-end="url(#head)"/>
+<path d="M1455 170 L1455 198" class="flow" marker-end="url(#head)"/>
+<text x="1447" y="190" class="lbl" text-anchor="end">sign-in redirect</text>
+<path id="a-kc" d="M1298 582 L1455 582 L1455 280" class="flow" marker-end="url(#head)"/>
+<text x="1463" y="320" class="lbl">code → token,</text>
+<text x="1463" y="336" class="lbl">JWKS keys</text>
+<text x="1463" y="352" class="f">(server/sso.js)</text>
+<g id="cfapi" data-box="1">
+<rect x="1330" y="672" width="250" height="72" class="boxo"/>
+<text x="1340" y="692" class="h">Cloudflare API</text>
+<text x="1570" y="691" class="tag" text-anchor="end">OPTIONAL</text>
+<text x="1340" y="708" class="b">DNS record + SSL mode; the</text>
+<text x="1340" y="724" class="b">token is used once, never kept</text>
+</g>
+<path d="M1298 712 L1330 712" class="ops" marker-end="url(#head-ops)"/>
+<g id="note-erp">
+<text x="1330" y="608" class="gold">NOT IN THIS PICTURE</text>
+<text x="1330" y="626" class="lbl">The Lancaster ERP (CORE) at the</text>
+<text x="1330" y="641" class="lbl">repository root: its own server,</text>
+<text x="1330" y="656" class="lbl">deployed by deploy-ec2.yml.</text>
+</g>
+</svg>
