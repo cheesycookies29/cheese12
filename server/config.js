@@ -20,6 +20,7 @@ import { DEFAULT_APPROVALS } from '../shared/leave.js';
 import { DEFAULT_CRM } from '../shared/crm.js';
 import { DEFAULT_STATUSES, DEFAULT_TYPES, DIGEST_DEFAULTS, DEFAULT_SIZE_NOTES } from '../shared/projects.js';
 import { DEFAULT_BRANDING } from '../shared/brand.js';
+import { DEFAULT_CHAT_SETTINGS, mergeChatSettings } from '../shared/chat.js';
 import { SECURITY_DEFAULTS, securitySettings, twoFactorRequired } from './security.js';
 import { approvalSettings } from './approvals.js';
 import { emptyHelpdesk } from './helpdesk.js';
@@ -95,11 +96,12 @@ function definitions(db) {
       watch: [['PUT', /^\/api\/pm\/settings$/]],
     },
     digest: { get: (d) => pick({ ...DIGEST_DEFAULTS, ...(d.pm?.digest || {}) }, ['enabled', 'time', 'workingDaysOnly']), defaults: () => clone(DIGEST_DEFAULTS), save: (v) => ['PUT', '/api/pm/settings/digest', v], watch: [['PUT', /^\/api\/pm\/settings\/digest$/]] },
+    chat: { get: (d) => mergeChatSettings(d.chatSettings), defaults: () => clone(DEFAULT_CHAT_SETTINGS), save: (v) => ['PUT', '/api/admin/chat/settings', v], watch: [['PUT', /^\/api\/admin\/chat\/settings$/]] },
   };
 }
 const AREA_IDS = AREAS.map(([id]) => id);
 // The data each area lives in: put back together if an import or a restore fails partway.
-const SNAPSHOT_KEYS = ['settings', 'roleOverrides', 'modules', 'helpdesk', 'crm', 'pm', 'leaveTypes'];
+const SNAPSHOT_KEYS = ['settings', 'roleOverrides', 'modules', 'helpdesk', 'crm', 'pm', 'leaveTypes', 'chatSettings'];
 // A backup restored or all data erased: every area is compared before and after.
 const DATA_ROUTES = [['POST', /^\/api\/admin\/import$/, 'restore'], ['POST', /^\/api\/admin\/reset$/, 'erase']];
 

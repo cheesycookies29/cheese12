@@ -9,6 +9,9 @@ order: 2
 
 ## November 2026
 
+### Chat (0.77)
+- A **chat button** (a speech bubble) in the top bar of every module, beside the bell, with the number of messages you have not read. **Open chat** opens the **Chat page** in a tab of its own. Write to anyone with a CORE account, make a **group**, talk with your **project team** (one chat per project, for the people on its member list; its managers can let only themselves post), or ask the **HR office**, the **Payroll office** or the **IT Service Desk**, where whoever works there answers. Files and pictures (up to 4 per message, checked and kept encrypted), reactions, editing and removing your message for 15 minutes, muting, and reporting a message to the administrators, who cannot read conversations. Event staff accounts have no chat. Administrators set it up under **Admin panel → Chat**. See [Chatting in CORE](chat) and [Set up chat](admin#set-up-chat-and-decide-on-reported-messages).
+
 ### Check-in by first and last name, for anyone (0.76)
 - Corp Comm YEP tool → **Event control** → **Switches** has **Guest check-in**: *Surname and mobile digits* (as before, and where every event starts) or *First and last name, anyone*. By name, guests type only their first and last name on the guest page: a name on the list checks that guest in; a name that is not there is **added at the door**, checked in at once with no approval, and waits for a table; a name two guests share goes to the desk. Anyone with the QR code can add themselves, so the switch says so, and turning it back stops it at once. Guests added at the door carry a badge in My queue, Find guest (with a filter), the room plan and their sheet (**Correct the name…**, **Remove from the list…**), are counted on Event control and are in the exports. The poster says what to type. See [The guest page](custom-app-events#the-guest-page).
 

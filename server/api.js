@@ -47,11 +47,14 @@ import { syncDevlog, registerDevlogRoutes } from './devlog.js';
 import { registerCustomApp } from './customapp/index.js';
 import { CA_COLLECTIONS } from './customapp/events/model.js';
 import { addDemoEvent, removeDemoEvents } from './customapp/events/demo.js';
+import { registerChatRoutes, addChatDemo, removeChatDemo, restoreChat, forgetChatUser } from './chat.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // Changes that are records in themselves, or not about company data: no generic audit entry.
 const USER_AUDIT_FIELDS = ['name', 'username', 'role', 'companyRole', 'active', 'employeeId', 'helpdeskAgent', 'crmAccess', 'pmAccess', 'mustChangePassword'];
 const UNAUDITED = /^\/api\/(me\/clock|clock|auth\/logout|feedback|me\/feedback|public\/)/;
+// Requests a page makes by itself while open (GET): not activity for the idle sign-out.
+const UNATTENDED = new Set(['/api/notifications/count', '/api/me/chat/count', '/api/me/chat/wait']);
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const EMPLOYEE_FIELDS = [
@@ -453,10 +456,14 @@ function replaceData(db, next, { keepAdmin = false } = {}) {
     // another account type); the settings history and the last backup belong to this server.
     roleOverrides: keepAdmin || next.roleOverrides === undefined ? db.data.roleOverrides : cleanOverrides(next.roleOverrides),
     modules: keepAdmin || next.modules === undefined ? db.data.modules : cleanModuleConfig(next.modules),
+    // Chat's switches (Admin panel → Chat) as the modules: kept on erase, or when the backup has none.
+    chatSettings: keepAdmin || next.chatSettings === undefined ? db.data.chatSettings : next.chatSettings,
     settingsLog: db.data.settingsLog || [],
     adminState: db.data.adminState,
   });
   setRoleOverrides(db.data.roleOverrides);
+  // Chat: conversations, messages and reports of the right shape, for accounts and projects in it.
+  restoreChat(db.data);
   migrateCrm(db);
   migratePm(db);
   migrateNotifications(db);
@@ -595,6 +602,10 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
       'share-access': { limit: 120, windowMs: 60000 },
       'share-password': { limit: 10, windowMs: 15 * 60000 },
       'share-upload': { limit: 60, windowMs: 60 * 60000 },
+      // Chat (server/chat.js): messages sent; searches, new chats, files, reactions and typing; reports. Per person.
+      'chat-send': { limit: 30, windowMs: 60000 },
+      'chat-other': { limit: 120, windowMs: 60000 },
+      'chat-report': { limit: 10, windowMs: 60 * 60000 },
     };
   });
   const limits = rateLimits ? limiter : { hit() {}, check() {}, add() {} };
@@ -1012,6 +1023,8 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
     removeUserFromProjects(db, user.id);
     // Their notifications go; others' no longer name them.
     forgetUser(db, user.id);
+    // Out of their chat groups; their messages stay, as a former account's (server/chat.js).
+    forgetChatUser(db.data, user.id);
     sessions.destroyForUser(user.id);
     db.save();
     audit.record('user.delete', { entity: 'user', entityId: user.id, label: `${user.name} (${user.username}, ${user.role})` });
@@ -1376,6 +1389,9 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
   route('GET', '/api/admin/demo', 'data.manage', () => ({ loaded: hasDemo(db), counts: demoCounts(db) }));
   route('POST', '/api/admin/demo', 'data.manage', () => {
     removeDemoEvents(db);
+    // The old demo's chat (its files first), before its accounts go.
+    chat.removeDemoFiles();
+    removeChatDemo(db.data);
     const counts = addDemo(db, { summarize, demoAccounts, removeFile: (a) => files.remove(a) });
     // The demo event (CUSTOM APP), unless the server holds a real event: demo data never touches one.
     if (!db.data.caEvents.some((e) => !e.demo)) addDemoEvent(db, { lead: users().find((u) => u.username === 'eventlead.demo'), staff: users().find((u) => u.username === 'event.demo') });
@@ -1383,13 +1399,18 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
     forms.addDemo((title, lines) => docToPdf({ title, blocks: [{ type: 'heading', level: 1, runs: [{ text: title }] }, ...lines.map((t) => ({ type: 'paragraph', runs: [{ text: t }] }))] }, { size: 'a4' }).pdf);
     // The demo tickets belong to the demo people's accounts.
     linkTicketOwners(db, (t) => t.demo);
+    // A few chats between the demo accounts, one with a file (a small generated PDF, encrypted as every chat file).
+    addChatDemo(db.data);
+    chat.addDemoFiles((title, lines) => docToPdf({ title, blocks: [{ type: 'heading', level: 1, runs: [{ text: title }] }, ...lines.map((t) => ({ type: 'paragraph', runs: [{ text: t }] }))] }, { size: 'a4' }).pdf);
     syncLedger(db);
     db.save();
     audit.record('data.demo-load', { label: 'Demo data' });
     return { ok: true, counts, demoAccounts: DEMO_ACCOUNTS.map(([username, role]) => ({ username, role })), demoPassword: DEMO_PASSWORD };
   });
   route('DELETE', '/api/admin/demo', 'data.manage', () => {
+    chat.removeDemoFiles();
     const removed = removeDemo(db, { summarize, removeFile: (a) => files.remove(a) });
+    removeChatDemo(db.data);
     removeDemoEvents(db);
     forms.removeDemo();
     db.save();
@@ -1423,6 +1444,8 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
   eventWindowOpen = customapp.eventWindowOpen;
   // ----- Notifications: the bell in the top bar (server/notifications.js) -----
   registerNotificationRoutes(route, db, { pm: projects.notifications });
+  // ----- Chat: messages between people, from every module (server/chat.js, 0.77) -----
+  const chat = registerChatRoutes(route, db, { audit, limits, secrets });
   // ----- Admin panel: Settings center, Roles & permissions, Modules, Dashboard (server/config.js) -----
   const admin = registerAdminRoutes(route, db, { invoke, audit, sessionCount: (id) => sessions.list(id).length, openEvents: customapp.openEvents });
   // Admin panel → Security monitor, the health check and the metrics export (0.34).
@@ -1436,6 +1459,7 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
   // The build's details (Node version, commit, branch) are for Administrators; others see the version.
   route('GET', '/api/system/about', 'devlog.view', ({ user }) => (userCan(user, 'users.manage') ? { version: APP_VERSION, node: process.version, ...buildInfo() } : { version: APP_VERSION }));
   route('POST', '/api/admin/reset', 'data.manage', () => {
+    chat.removeAllFiles(); // the conversations go, and their files with them
     replaceData(db, { ...emptyData(), users: users().filter((u) => !u.demo) }, { keepAdmin: true });
     // The demo event goes with the demo accounts; a real event stays as it is (see replaceData).
     removeDemoEvents(db);
@@ -1490,8 +1514,9 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
     // The route that answers, known before any check, so the monitor counts a refusal under it.
     const r = routes.find((x) => x.method === req.method && x.re.test(url.pathname));
     req.coreRoute = r ? r.pattern : null;
-    // The bell's count is polled in the background: it does not keep an idle session alive.
-    const session = sessions.get(token, { touch: !(req.method === 'GET' && url.pathname === '/api/notifications/count') });
+    // The bell's count, and chat's count and waiting request, come in the background: they do not
+    // keep an idle session alive.
+    const session = sessions.get(token, { touch: !(req.method === 'GET' && UNATTENDED.has(url.pathname)) });
     const user = session && users().find((u) => u.id === session.userId && u.active);
     const ip = clientIp(req);
     const client = { ip, ua: String(req.headers?.['user-agent'] || '').slice(0, 300), https: isHttps(req) };
@@ -1537,6 +1562,7 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
   // CUSTOM APP's guest-page gate and safety nets (tests read them).
   handle.customapp = customapp;
   handle.projects = projects;
+  handle.chat = chat;
   // Whether the request carries a live session (server.js allows large uploads only then).
   handle.signedIn = (req) => {
     try {

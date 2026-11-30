@@ -11,6 +11,8 @@ import { moduleAccess, companyRoleOf } from '/shared/profile.js';
 import { confinedTo } from '/shared/roles.js';
 import { myProfileView, personView } from './views/profile.js';
 import { mountBell, startBell, stopBell, refreshCount, notificationsView } from './notifications.js';
+import { mountChat, startChat, stopChat } from './chat.js';
+import { chatAdminView } from './views/admin/chat.js';
 import { dashboardView } from './views/dashboard.js';
 import { employeeListView, employeeFormView, employeeProfileView } from './views/employees.js';
 import { clockView, dtrView } from './views/time.js';
@@ -166,6 +168,7 @@ const routes = [
   ['/admin/guides', guidesAdminView, 'guides.edit', 'system'],
   ['/admin/documents', documentControlView, 'docs.manage', 'system'],
   ['/admin/circulation', formsAdminView, 'forms.manage', 'system'],
+  ['/admin/chat', chatAdminView, 'users.manage', 'system'],
   ['/admin/audit', auditView, 'audit.view', 'system'],
   ['/admin/monitor', monitorView, 'security.monitor', 'system'],
   ['/admin/devlog', devlogView, 'devlog.view', 'system'],
@@ -285,6 +288,7 @@ const NAV = {
     { href: '/admin/guides', label: 'Help & guides', icon: 'help', permission: 'guides.edit' },
     { href: '/admin/documents', label: 'Document control', icon: 'folder', permission: 'docs.manage' },
     { href: '/admin/circulation', label: 'Document circulation', icon: 'download', permission: 'forms.manage' },
+    { href: '/admin/chat', label: 'Chat', icon: 'comment', permission: 'users.manage' },
     { heading: 'Records' },
     { href: '/admin/monitor', label: 'Security monitor', icon: 'eye', permission: 'security.monitor' },
     { href: '/admin/audit', label: 'Audit log', icon: 'activity', permission: 'audit.view' },
@@ -394,10 +398,21 @@ document.getElementById('help-btn').addEventListener('click', (e) => {
 
 // Notifications: the bell, before Help (public/js/notifications.js).
 document.getElementById('help-btn').insertAdjacentHTML('beforebegin', '<div class="notif-box" id="notif-box"></div>');
+let closeChat = () => {};
 const closeBell = mountBell(document.getElementById('notif-box'), {
   onOpen: () => {
     pops.forEach((close) => close());
     setMenu(false);
+    closeChat();
+  },
+});
+// Chat (0.77): the chat button, before the bell (public/js/chat.js); not for Event staff.
+document.getElementById('notif-box').insertAdjacentHTML('beforebegin', '<div id="chat-box" hidden></div>');
+closeChat = mountChat(document.getElementById('chat-box'), {
+  onOpen: () => {
+    pops.forEach((close) => close());
+    setMenu(false);
+    closeBell();
   },
 });
 
@@ -441,6 +456,7 @@ const pops = [];
 const closePops = () => {
   pops.forEach((close) => close());
   closeBell();
+  closeChat();
 };
 document.addEventListener('click', (e) => !e.target.closest('.user-menu, .mod-switch') && closePops());
 
@@ -759,6 +775,7 @@ async function boot({ fresh = false } = {}) {
   renderUserBox();
   renderModuleSwitch();
   startBell();
+  startChat();
   // Just signed in: the CORE home, unless they came by a task's link (/t/LEA-12), which opens it.
   if ((fresh && !/^#\/t\/[A-Za-z0-9-]+$/.test(location.hash)) || !location.hash || location.hash === '#/') location.hash = `#${homeRoute()}`;
   navigate();
@@ -768,6 +785,7 @@ async function signOut() {
   await api.post('/api/auth/logout').catch(() => {});
   ctx.user = null;
   stopBell();
+  stopChat();
   history.replaceState(null, '', location.pathname);
   boot();
 }
@@ -811,6 +829,7 @@ window.addEventListener('auth:expired', () => {
   if (!ctx.user) return;
   ctx.user = null;
   stopBell();
+  stopChat();
   toast('Your session has ended. Please sign in again.', 'error');
   boot();
 });

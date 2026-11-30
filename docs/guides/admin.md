@@ -1,7 +1,7 @@
 ---
 id: admin
 title: Administering CORE
-summary: For administrators: the Admin panel. User accounts, roles and permissions, access grants, modules, the Settings center, company settings and branding, sign-in security, Document control, the security monitor, the audit log, the dev log, feedback, backups and demo data, editing the Help guides, and setting up CORE's email with Amazon SES.
+summary: For administrators: the Admin panel. User accounts, roles and permissions, access grants, modules, the Settings center, company settings and branding, sign-in security, Document control, Chat (its switches and reported messages), the security monitor, the audit log, the dev log, feedback, backups and demo data, editing the Help guides, and setting up CORE's email with Amazon SES.
 roles: admin
 apps: system, home
 order: 60
@@ -15,7 +15,7 @@ Everything an administrator looks after is in one place, the **Admin panel**, in
 
 - On the **CORE home**, the **Administration** section starts with the **Admin panel** card, followed by shortcuts to **Users & Access**, the **Settings center**, the **Dev log** and the **Feedback inbox**.
 - In every module, the side menu ends with **Administration → Admin panel** (the number next to it counts new feedback and dev log releases you have not opened). The **modules** button at the top right also lists **Admin panel**.
-- The Admin panel has its own side menu: **Dashboard**; **People** (**Users & Access**, **Roles & permissions**, **Access grants**); **Configuration** (**Settings center**, **Modules**, **Settings & branding**, **Sign-in & security**, **Help & guides**, **Document control**); **Records** (**Security monitor**, **Audit log**, **Dev log**, **Feedback inbox**); **Data** (**Backup & restore**, **Demo data**); and **Elsewhere** (**CORE home**, **Send feedback**).
+- The Admin panel has its own side menu: **Dashboard**; **People** (**Users & Access**, **Roles & permissions**, **Access grants**); **Configuration** (**Settings center**, **Modules**, **Settings & branding**, **Sign-in & security**, **Help & guides**, **Document control**, **Document circulation**, **Chat**); **Records** (**Security monitor**, **Audit log**, **Dev log**, **Feedback inbox**); **Data** (**Backup & restore**, **Demo data**); and **Elsewhere** (**CORE home**, **Send feedback**).
 - Old links still work: an address such as `#/settings` or `#/users` opens the page in the Admin panel.
 
 The first administrator is created the first time CORE starts: CORE asks for a name, a username and a password. Keep at least two administrator accounts, so one can help the other. To try things out, load the demo data (see [Load or remove the demo data](#load-or-remove-the-demo-data)). It adds the demo accounts `hr.demo`, `payroll.demo`, `it.demo`, `sales.demo`, `pm.demo` and `employee.demo`, all with the password `demo1234`.
@@ -288,6 +288,23 @@ When 2-step verification becomes required, people without it are asked to set it
 
 > **Tip:** If a link was sent to the wrong person, turn it off here or on the document. If you are unsure which links are out there, **Turn all off**: people make new ones when they need them.
 
+### Set up chat and decide on reported messages
+
+**Admin panel → Chat** decides who may chat with whom, and is where messages people report wait for you. How people chat is in [the chat guide](chat). You **cannot read conversations**: not from here, not from the chat button. Administrators never answer for an office, and are in a project's chat only when they are on its member list. You see a message only when someone reports it, with the five messages before it.
+
+![Admin panel → Chat: the switches and the reported messages](admin-chat.jpg)
+
+1. **Reported messages**: each report shows who reported which message, where (one to one, a group, a project or an office), the reason, and the message with the five before it. You are told on the bell when one comes in. Click **Keep the message** (it stays; the person who reported it is not told) or **Remove it for everyone** (everyone sees *Removed by an administrator* in its place, its files are deleted, and the report keeps the text). Add a note for the record if you like. **Open** shows what is waiting; **All** shows the decided ones too.
+2. **Who may chat**: **Chat** itself (off: the chat button goes from every top bar; conversations are kept), **Employees with each other** (one to one), **Groups**, **Project chats** (one per project, for the people on its member list) and **Files in chat**. Event staff accounts never have chat.
+3. **Offices people can write to**: the **HR office** (answered by HR Managers and HR Staff), the **Payroll office** (Payroll Officers) and the **IT Service Desk** (IT and helpdesk agents, including people given the service desk under **Access grants**). Each shows how many accounts answer for it now; an office nobody works in is not offered to anyone.
+4. **Files in chat**: the **Largest file** (1 to 10 MB) and the **Kinds of file accepted** (PDF, pictures, Word, Excel, PowerPoint, Office 97–2003, OpenDocument and text at first). Each file is checked from its content as in Documents, kept encrypted with a key of its own, and deleted with its message. Programs, scripts, web pages and Office files with macros are always refused.
+5. **Minutes a sender may change or remove their own message** (15; 0 = never). A project's managers can always remove messages in its chat.
+6. Click **Save**. The change applies at once in every open chat, is in the **Settings center** (group *Chat*) with its history, and in the audit log (*Changed the Chat settings*), as is every decision on a report (never the text of a message).
+
+Chat messages, groups and reports are in the backup file; the files sent in chat are kept encrypted in the `data/chat-files` folder, not in the backup file or the off-server copies, so copy that folder with the `data` folder if you need them. **Erase all data** deletes every conversation and its files; the chat settings stay.
+
+> **Tip:** On a busy night on the same server (an event in the Corp Comm YEP tool), you can switch **Chat** off for the evening; nothing is lost, and the button comes back when you switch it on.
+
 ### Back up and restore
 
 1. Open **Admin panel → Backup & restore**.
@@ -454,6 +471,7 @@ Setting these up is described in CORE's README file and in the server set-up ins
 | Settings & branding | Company details printed on payslips, the default work schedule, the brand colour, the logo and the sign-in headline |
 | Sign-in & security | 2-step verification policy, session lengths, request and failed sign-in limits, common passwords |
 | Help & guides | Every guide and whether the company edited it; links to the guide editor |
+| Chat | Who may chat (one to one, groups, project chats, files), the offices people can write to, the largest file and the kinds accepted, the minutes to change a message; the messages people reported, to keep or remove |
 | Document control | Documents for the whole company: the kinds of file accepted, upload size, space per person and versions kept, sharing inside the company and by link, days in the trash and check-out hours; storage, working links (turn off one or all), refused uploads and the integrity check |
 | Security monitor | For a period (an hour to 30 days): software status checks; API security (refusals, addresses to watch, controls, the API inventory, the metrics export); traffic and response times; who is signed in and what people worked on |
 | Audit log | Who viewed or changed personal data, payroll, attendance, leave, roles and settings, and every sign-in; the integrity check; CSV export |

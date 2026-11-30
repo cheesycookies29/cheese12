@@ -13,6 +13,7 @@ import { MAX_ATTACHMENT_BYTES } from './shared/leave.js';
 import { PDF_LIMITS } from './shared/pdf-studio.js';
 import { DIRECT_UPLOAD_BYTES } from './server/tools-pdf.js';
 import { DOCS_CHUNK_BYTES } from './server/documents.js';
+import { CHAT_FILE_BODY } from './server/chat.js';
 import { FileReply, errorBody } from './server/util.js';
 
 // CORE_APP_DIR: where public/ and shared/ live (the single .exe unpacks them there).
@@ -76,6 +77,7 @@ function observe(req, res, startedAt) {
       kind: isApi ? 'api' : res.coreType === 'text/html' ? 'page' : 'file',
       status: res.statusCode, ms: Number(process.hrtime.bigint() - startedAt) / 1e6, out: res.coreBytes || 0,
       https: res.viaHttps, userId: req.coreUser, ip: clientIp(req), signal: res.coreSignal,
+      held: req.coreRoute === '/api/me/chat/wait', // a request that waits on purpose (chat, 0.77): not counted as slow
     });
   } catch (err) {
     console.error('Security monitor:', err.message);
@@ -104,6 +106,8 @@ function bodyLimit(req, url) {
   if (/^\/api\/tools\/pdf\/uploads\/[^/]+$/.test(p)) return Math.ceil(PDF_LIMITS.chunkBytes / 3) * 4 + 64 * 1024;
   // Documents (0.67): pieces of 4 MB.
   if (/^\/api\/docs\/uploads\/[^/]+$/.test(p)) return Math.ceil(DOCS_CHUNK_BYTES / 3) * 4 + 64 * 1024;
+  // Chat (0.77): one file of up to 10 MB, as base64 inside the JSON.
+  if (/^\/api\/me\/chat\/[^/]+\/files$/.test(p)) return CHAT_FILE_BODY;
   // The export carries the page editor's pictures and signatures (2 MB each at most).
   if (p === '/api/tools/pdf/export') return 30 * MB;
   return 12 * MB;

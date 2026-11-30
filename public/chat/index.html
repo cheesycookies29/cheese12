@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#5d0013" />
+  <title>Chat · CORE</title>
+  <link rel="icon" type="image/svg+xml" href="/img/core-app-icon.svg" />
+  <link rel="icon" type="image/png" href="/img/favicon.png" />
+  <link rel="stylesheet" href="/css/styles.css" />
+  <script>
+    try { var t = localStorage.getItem('core-theme'); if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.theme = 'dark'; } catch (e) {}
+    try { var b = JSON.parse(localStorage.getItem('core-brand') || 'null'), h = /^#[0-9a-f]{6}$/i; if (b && h.test(b.brand) && h.test(b.accent)) { document.documentElement.style.setProperty('--brand', b.brand); document.documentElement.style.setProperty('--accent', b.accent); } } catch (e) {}
+  </script>
+</head>
+<body class="booting chat-app">
+  <div class="app">
+    <header class="topbar">
+      <a class="brand" href="/chat/#/" aria-label="Chat home">
+        <img class="core-mark on-light" src="/img/core-mark-brand.svg" alt="" /><img class="core-mark on-dark" src="/img/core-mark.svg" alt="" />
+        <span><span class="core-word"><strong>CORE</strong><em>Chat</em></span><small id="brand-sub">ERP by Lancaster</small></span>
+      </a>
+      <span class="topbar-spacer"></span>
+      <a class="round-btn" href="/#/launcher" title="Back to CORE" aria-label="Back to CORE" id="home-btn"></a>
+      <a class="round-btn" id="help-btn" href="/help/#/chat" target="_blank" rel="noopener" title="Help & guides" aria-label="Help and guides"></a>
+      <button type="button" class="round-btn" id="theme-btn" aria-label="Dark mode"></button>
+    </header>
+    <main id="app" class="chat-app-main"></main>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/js/chat/app.js"></script>
+</body>
+</html>

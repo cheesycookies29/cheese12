@@ -6,6 +6,7 @@
 //   3. A service desk ticket from an employee, and one from the public support form
 //   4. Feedback written in the visual editor, answered by an administrator
 //   5. Every page in every role's menu at phone width: no page wider than the screen, no errors
+//   Chat (0.77): two people chat, one sends a picture, the other sees it and reacts (live, no reload)
 //   CUSTOM APP (0.72): the guest page in each state, the presence key, the event night on four
 //   devices, the seating sheet, the room plan, and the import check blocking self check-in;
 //   (0.73) groups, walk-ins and substitutes, email cut, and Event control; (0.74) an invitation sent,
@@ -318,6 +319,50 @@ await journey('Module pinned to the front', async (pages) => {
   await again.waitForTimeout(700);
   await noErrorToast(again, 'Unpinning a module');
   if ((await order(again)).join() !== before.join()) throw new Error('Unpinning did not put the modules back in their order.');
+});
+
+// Chat (0.77): two people on their Chat pages; one sends a message and a picture, the other sees
+// them (the chat button's count first), opens the picture and reacts; the first sees the reaction
+// arrive by itself (the waiting request), without reloading.
+await journey('Chat: two people, a file and a reaction', async (pages) => {
+  const juan = await signIn('employee.demo');
+  pages.push(juan);
+  await juan.goto(`${BASE}/chat/`);
+  await juan.waitForSelector('#ch-new');
+  await juan.click('#ch-new');
+  await juan.fill('.modal #cn-q', 'Andrea');
+  await juan.waitForSelector('.modal [data-to]:has-text("Andrea Villanueva")');
+  await juan.click('.modal [data-to]:has-text("Andrea Villanueva")');
+  await juan.waitForSelector('#ch-text');
+  await juan.fill('#ch-text', 'Journeys check: here is the photo.');
+  await juan.setInputFiles('#ch-file', path.join(ROOT, 'scripts', 'fixtures', 'profile-sample.jpg'));
+  await juan.waitForSelector('.chat-chip-file:not(.bad) small:not(:has-text("Sending"))', { timeout: 15000 });
+  await noErrorToast(juan, 'Attaching the photo');
+  await juan.press('#ch-text', 'Enter');
+  await juan.waitForSelector('.chat-msg.mine .chat-pic img', { timeout: 10000 });
+  await noErrorToast(juan, 'Sending the message');
+  const andrea = await signIn('pm.demo');
+  pages.push(andrea);
+  await andrea.waitForSelector('#chat-btn .notif-count:not([hidden])', { timeout: 10000 });
+  await andrea.goto(`${BASE}/chat/`);
+  await andrea.click('.chat-row a:has-text("Juan Dela Cruz")');
+  await andrea.waitForSelector('.chat-msg:not(.mine) .chat-pic img');
+  if (!(await andrea.locator('.chat-msg:not(.mine) .chat-bubble:has-text("here is the photo")').count())) throw new Error('The message did not reach Andrea.');
+  const shown = await andrea.$eval('.chat-msg:not(.mine) .chat-pic img', (img) => img.decode().then(() => img.naturalWidth).catch(() => 0));
+  if (!(shown > 0)) throw new Error('The picture does not show for Andrea.');
+  const file = await andrea.evaluate(async () => {
+    const r = await fetch(document.querySelector('.chat-msg:not(.mine) .chat-pic').getAttribute('href'));
+    return { ok: r.ok, type: r.headers.get('content-type'), disposition: r.headers.get('content-disposition'), csp: r.headers.get('content-security-policy') };
+  });
+  if (!file.ok || file.type !== 'image/jpeg' || !/^attachment/.test(file.disposition) || !/sandbox/.test(file.csp)) throw new Error(`The picture is not served as a download that never runs: ${JSON.stringify(file)}`);
+  const msg = andrea.locator('.chat-msg:not(.mine)').last();
+  await msg.hover();
+  await msg.locator('[data-pick]').click();
+  await andrea.click('.chat-react-menu [data-react="👍"]');
+  await andrea.waitForSelector('.chat-msg:not(.mine) .chat-react.mine');
+  await noErrorToast(andrea, 'Reacting');
+  // Juan's page shows the reaction by itself.
+  await juan.waitForSelector('.chat-msg.mine .chat-react:has-text("1")', { timeout: 15000 });
 });
 
 await journey('Task link opened, files dropped on the task', async (pages) => {

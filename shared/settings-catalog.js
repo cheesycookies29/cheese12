@@ -36,6 +36,7 @@ export const AREAS = [
   ['crm', 'crm', 'Sales setup', '#/crm/settings', 'crm.manage'],
   ['projects', 'projects', 'Projects setup: statuses, types and effort sizes', '#/projects/settings', 'pm.manage'],
   ['digest', 'projects', 'Projects daily digest', '#/projects/settings?tab=digest', 'pm.manage'],
+  ['chat', 'admin', 'Chat', '#/admin/chat', 'users.manage'],
 ];
 
 // [area, path, label, help, format]
@@ -116,6 +117,16 @@ export const SETTINGS = [
   ['digest', 'enabled', 'Send the daily digest', 'By email, through the Service Desk\'s outgoing mail.', 'bool'],
   ['digest', 'time', 'Digest time', 'The server\'s local time.'],
   ['digest', 'workingDaysOnly', 'Working days only', 'Weekends and holidays skipped.', 'bool'],
+  // ----- Chat (messages between people; server/chat.js, 0.77) -----
+  ['chat', 'enabled', 'Chat', 'Messages between people, from the chat button in every module. Off: the button goes; conversations are kept.', 'bool'],
+  ['chat', 'staff', 'Chat: employees with each other', 'Anyone with a CORE account may write to anyone else, one to one (Event staff have no chat).', 'bool'],
+  ['chat', 'staffGroups', 'Chat: groups', 'People may make group chats with others (up to 60).', 'bool'],
+  ['chat', 'projectChats', 'Chat: project chats', 'A group chat for each project, for the people on its member list.', 'bool'],
+  ['chat', 'offices', 'Chat: offices people can write to', 'HR, Payroll and the IT Service Desk as help desks.', 'json'],
+  ['chat', 'editMinutes', 'Chat: minutes to change a message', 'How long a sender may change or remove their own message (0: never).'],
+  ['chat', 'files', 'Chat: files', 'People may attach files to messages, up to 4 at a time, kept encrypted.', 'bool'],
+  ['chat', 'maxFileMB', 'Chat: largest file (MB)', 'The biggest file one message may carry (1 to 10).'],
+  ['chat', 'fileFamilies', 'Chat: kinds of file accepted', 'Pictures, PDF, Office files and the others ticked under Admin panel → Chat. Programs, scripts and Office files with macros are always refused.', 'list'],
 ];
 
 export const areaInfo = (id) => {

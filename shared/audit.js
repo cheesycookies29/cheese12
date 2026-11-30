@@ -17,6 +17,7 @@ export const AUDIT_AREAS = {
   documents: 'Documents',
   forms: 'Document circulation',
   customapp: 'Corp Comm YEP tool',
+  chat: 'Chat',
   feedback: 'Feedback',
   monitor: 'Security monitor',
   system: 'System',
@@ -163,6 +164,10 @@ export const AUDIT_ACTIONS = {
   'customapp.reconcile': 'Entered paper seating for an event',
   'customapp.change': 'Changed Corp Comm YEP tool',
   'data.export-events': 'Downloaded a full backup with event guest lists',
+  // Chat (0.77): the administrators' decisions, never a message's text (people's own chatting is not a record).
+  'chat.settings': 'Changed the Chat settings',
+  'chat.report-keep': 'Kept a reported chat message',
+  'chat.report-remove': 'Removed a reported chat message',
 };
 
 export const actionLabel = (a) => AUDIT_ACTIONS[a] || a;

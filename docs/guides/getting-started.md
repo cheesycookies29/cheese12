@@ -1,7 +1,7 @@
 ---
 id: getting-started
 title: Getting started with CORE
-summary: Sign in, find your way around the modules, see your notifications, change your password, turn on 2-step verification, use CORE on a phone, and get help.
+summary: Sign in, find your way around the modules, see your notifications, chat with colleagues, change your password, turn on 2-step verification, use CORE on a phone, and get help.
 roles: admin, hr, hrstaff, payroll, it, support, sales, salesmgr, pm, employee, eventstaff
 apps: home, system
 order: 1
@@ -131,6 +131,17 @@ What you are told about:
 | System | an administrator answers your feedback |
 
 You are never told about your own actions. A notification says only what the page it opens would show you: an approver sees who asked for which days, not the reason. Notifications from a module your company has turned off are hidden. Project notifications are the same ones as **For you** on **My work**: reading one in either place reads it in both, and the number next to **My work** follows.
+
+### Chat with someone
+
+The **chat button** (a speech bubble, beside the bell) is for quick messages to anyone at the company, your project team, a group, or an office such as HR, the Payroll office or the IT Service Desk. Its red number counts the messages you have not read.
+
+1. Choose the **chat button**. The panel lists your latest conversations; choose one, or **New**.
+2. **Open chat** opens the **Chat page** in a tab of its own, with all your conversations. Write, and press **Enter** to send.
+
+![The chat button and its panel](chat-button.jpg)
+
+Everything about it (files, reactions, groups, project chats, offices, muting and reporting) is in [the chat guide](chat). Event staff accounts have no chat.
 
 ### See your project tasks (My work)
 
@@ -287,6 +298,7 @@ The company's downloadable forms are kept in one place, **Document circulation**
 | Modules menu (grid button) | Switching modules from anywhere |
 | Notifications (the bell) | What others did that concerns you, from every module; the number of unread ones; open one to go to it |
 | Notifications page (**See all**) | All your notifications of the last 60 days, by module, unread only, with **Show more** |
+| Chat (the speech bubble) | Your latest conversations and the unread count; **Open chat** opens the Chat page (see [the chat guide](chat)) |
 | Help & guides (question mark) | The guide for your job, search, and what's new |
 | Your name (top right) | My profile, Add or change your picture, Send feedback, My security, Change password, Sign out; on a phone, Dark mode |
 | My profile | Your role in the company, account, employment and the modules you can open; a colleague's public profile |

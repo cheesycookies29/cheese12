@@ -200,7 +200,8 @@ export function createMonitor(dir, { sessions = () => [], now = () => Date.now()
   }
 
   // One finished request. o: { method, route, kind: 'api' | 'page' | 'file', path, status, ms,
-  // out (bytes sent), https, userId, ip, signal (when the server named the refusal) }.
+  // out (bytes sent), https, userId, ip, signal (when the server named the refusal), held (a request
+  // that waits on purpose, chat's: counted, but not in the response times) }.
   function observe(o) {
     const t = now();
     const route = o.kind === 'api' ? o.route || UNKNOWN_ROUTE : o.kind === 'page' ? '(pages)' : '(files)';
@@ -216,7 +217,7 @@ export function createMonitor(dir, { sessions = () => [], now = () => Date.now()
       if (o.https) b.https += 1;
       else if (!isLoopback(o.ip)) b.plainNet += 1;
       b.out += Number(o.out) || 0;
-      if (o.kind === 'api') {
+      if (o.kind === 'api' && !o.held) {
         b.lat[histIndex(ms)] += 1;
         const r = (b.routes[routeKey] ||= { n: 0, e: 0, lat: Array(HIST).fill(0) });
         r.n += 1;
@@ -234,7 +235,7 @@ export function createMonitor(dir, { sessions = () => [], now = () => Date.now()
     // Since start, for the metrics export.
     const httpKey = `${o.method}|${route}|${status}`;
     totals.http.set(httpKey, (totals.http.get(httpKey) || 0) + 1);
-    if (o.kind === 'api') {
+    if (o.kind === 'api' && !o.held) {
       const h = totals.hist.get(`${o.method}|${route}`) || { lat: Array(HIST).fill(0), sum: 0, n: 0 };
       h.lat[histIndex(ms)] += 1;
       h.sum += ms;
