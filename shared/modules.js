@@ -23,8 +23,12 @@ export const MODULES = [
   // CUSTOM APP (0.71): client-specific apps behind one registry (server/customapp); the first is a
   // generic event-registration engine (guest lists, check-in and seating). Released dark: off for the
   // company until an administrator turns it on (DEFAULT_OFF).
-  { id: 'customapp', short: 'YEP tool', code: 'MOD-10', name: 'Corp Comm YEP tool', glyph: 'party', status: 'live', tagline: 'Corporate Communications: YEP invitations, check-in and seating',
-    description: 'Apps made for a client. Events: the guest list, check-in at the desk, and seating by table and chair within each table\'s limit, with one Super Administrator per event.' },
+  // Shown under Tools on the CORE home and in the module switcher (section: 'tools', 0.75.2), with
+  // the tools' card look (accent, features); still a module everywhere else (its menu, permissions,
+  // switching it on and off, Event staff accounts).
+  { id: 'customapp', short: 'YEP tool', code: 'MOD-10', name: 'Corp Comm YEP tool', glyph: 'party', status: 'live', section: 'tools', accent: 'teal', tagline: 'Corporate Communications: YEP invitations, check-in and seating',
+    features: ['Invitations by email', 'QR check-in', 'Scan QR', 'Seating by table'],
+    description: 'Corporate Communications\' events: invitations by email with a QR code, replies with the seat reserved on Yes, check-in at the door, and seating by table and chair, with one Super Administrator per event.' },
   { id: 'csuite', short: 'C-suite', code: 'MOD-09', name: 'C-suite', glyph: 'gauge', status: 'soon', accent: 'gold', tagline: 'Executive dashboard',
     description: 'The executive dashboard: revenue and pipeline, headcount and payroll cost, projects at risk and service levels from every module, on one page.' },
 ];
@@ -53,9 +57,12 @@ export const TOOLS = [
     description: 'Turn Word, Excel, PowerPoint, OpenDocument, text, CSV and pictures into PDF, put PDFs together, arrange, turn and remove pages, then export with page numbers, a header, a footer or a watermark.' },
 ];
 export const toolOf = (id) => TOOLS.find((t) => t.id === id) || null;
+// Modules shown with the tools (section: 'tools'): not in "Your modules", not pinnable.
+export const inToolsSection = (m) => m.section === 'tools';
+export const MODULE_TOOLS = MODULES.filter((m) => m.status === 'live' && inToolsSection(m));
 
 // Modules a person may pin to the front of their CORE home (live ones only), at most this many.
-export const PINNABLE = MODULES.filter((m) => m.status === 'live').map((m) => m.id);
+export const PINNABLE = MODULES.filter((m) => m.status === 'live' && !inToolsSection(m)).map((m) => m.id);
 export function cleanFavoriteModules(list) {
   if (!Array.isArray(list)) return null;
   return [...new Set(list.filter((id) => typeof id === 'string' && PINNABLE.includes(id)))];

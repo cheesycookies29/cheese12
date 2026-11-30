@@ -104,6 +104,6 @@ test('GIVEN shared/modules.js WHEN the module list is read THEN customapp is reg
   assert.match(MODULE_PARTS.customapp, /guest lists/);
   assert.deepEqual(DEFAULT_OFF, ['customapp'], 'released dark');
   assert.equal(defaultModuleConfig().customapp, false);
-  assert.ok(PINNABLE.includes('customapp'));
+  assert.ok(!PINNABLE.includes('customapp'), 'shown with the tools (0.75.2)');
   assert.ok(SETTINGS.some(([area, p]) => area === 'modules' && p === 'customapp'));
 });

@@ -29,6 +29,17 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.75.2-alpha',
+    date: '2026-11-30',
+    title: 'Corp Comm YEP tool shown under Tools',
+    modules: ['customapp', 'system'],
+    notes: 'A presentation change only: the customapp module entry has section: \'tools\' (shared/modules.js, MODULE_TOOLS, inToolsSection), with a tool card\'s accent and features. It stays a module for routing, its menu, permissions, Admin panel → Modules and Event staff confinement.',
+    changes: [
+      ['improved', 'customapp', 'The CORE home and the module switcher show Corp Comm YEP tool under Tools (after PDF Studio) for those who can open it, and no longer under Your modules; it is no longer pinnable (PINNABLE), and a pin saved before is ignored. The Tools subtitle reads "Work that is not a module of its own".'],
+      ['improved', 'system', 'Guides: Getting started and the events guide say where to open it; screenshots of the home and the switcher retaken.'],
+    ],
+  },
+  {
     version: '0.75.1-alpha',
     date: '2026-11-28',
     title: 'Company-wide forms as a sliding row on the CORE home',

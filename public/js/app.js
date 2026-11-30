@@ -2,7 +2,7 @@ import { api } from './api.js';
 import { ctx, can, mayUseModule, moduleOn, panelAccess, shown } from './state.js';
 import { html, mount, toast, today } from './ui.js';
 import { icon, iconSvg } from './icons.js';
-import { MODULES, SWITCHABLE, TOOLS } from './modules.js';
+import { MODULES, MODULE_TOOLS, SWITCHABLE, TOOLS } from './modules.js';
 import { pdfStudioView } from './views/pdf-studio.js';
 import { redirectOf } from '/shared/redirects.js';
 import { nextInTrap } from './phone.js';
@@ -449,12 +449,14 @@ document.addEventListener('click', (e) => !e.target.closest('.user-menu, .mod-sw
 // greyed out; C-suite has its gold accent.
 function renderModuleSwitch() {
   const box = document.getElementById('mod-switch');
-  const live = liveModules().filter((m) => mayUseModule(m.id)).map((m) => ({ ...m, home: moduleHome(m.id) }));
+  const live = liveModules().filter((m) => m.section !== 'tools' && mayUseModule(m.id)).map((m) => ({ ...m, home: moduleHome(m.id) }));
   const pins = (ctx.user?.favoriteModules || []).filter((id) => live.some((m) => m.id === id && m.home));
   const open = [...pins.map((id) => live.find((m) => m.id === id)), ...live.filter((m) => m.home && !pins.includes(m.id))];
   const locked = live.filter((m) => !m.home);
   const soon = MODULES.filter((m) => m.status !== 'live' && shown(m.id));
-  const tools = TOOLS.filter((t) => mayUseModule(t.id));
+  // Tools, and the modules shown as tools (Corp Comm YEP tool, 0.75.2) for those who can open them.
+  const tools = [...TOOLS.filter((t) => mayUseModule(t.id)),
+    ...MODULE_TOOLS.filter((m) => mayUseModule(m.id) && moduleHome(m.id)).map((m) => ({ ...m, home: moduleHome(m.id) }))];
   const tile = (m, kind) => {
     const cls = `mod-tile ${kind}${m.accent ? ` accent-${m.accent}` : ''}`;
     const inner = html`<span class="mod-ic">${icon(m.glyph, 20)}</span><span class="mod-name">${m.short || m.name}</span>${kind === 'soon' ? html`<span class="mod-tag">Soon</span>` : kind === 'locked' ? html`<span class="mod-tag">${icon('lock', 9)} No access</span>` : pins.includes(m.id) ? html`<span class="mod-pin" aria-hidden="true">${icon('star', 10)}</span>` : ''}`;

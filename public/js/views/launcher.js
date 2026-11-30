@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { ctx, can, mayUseModule, moduleOn, panelAccess, shown } from '../state.js';
 import { companyRoleOf } from '/shared/profile.js';
-import { MODULES, INTEGRATIONS, TOOLS } from '../modules.js';
+import { MODULES, MODULE_TOOLS, INTEGRATIONS, TOOLS } from '../modules.js';
 import { roleOverrides } from '/shared/roles.js';
 import { unseenCount } from './devlog.js';
 import { html, mount, toast } from '../ui.js';
@@ -86,12 +86,14 @@ export async function launcherView(el) {
     can('feedback.view') ? api.get('/api/feedback/summary').then((r) => r.new).catch(() => 0) : 0,
   ]);
   // A module the company turned off is gone, except for administrators, who see it marked Off.
-  const live = MODULES.filter((m) => m.status === 'live' && mayUseModule(m.id));
+  const live = MODULES.filter((m) => m.status === 'live' && m.section !== 'tools' && mayUseModule(m.id));
   // Coming soon: unless an administrator hid it (0.63).
   const soon = MODULES.filter((m) => m.status !== 'live' && shown(m.id));
   const integrations = INTEGRATIONS.filter((i) => shown(i.id));
   // Tools (0.64): off for the company, only administrators see them (marked Off).
-  const tools = TOOLS.filter((t) => mayUseModule(t.id));
+  // and the modules shown as tools (Corp Comm YEP tool, 0.75.2), for those who can open them.
+  const tools = [...TOOLS.filter((t) => mayUseModule(t.id)),
+    ...MODULE_TOOLS.filter((m) => mayUseModule(m.id) && ctx.moduleHome(m.id)).map((m) => ({ ...m, home: ctx.moduleHome(m.id) }))];
   const open = live.filter((m) => ctx.moduleHome(m.id)).length;
   const today = new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 
@@ -228,7 +230,7 @@ export async function launcherView(el) {
     </section>` : ''}
 
     ${tools.length ? html`<section class="hub-wrap sys-section int-section tool-section${view === 'compact' ? ' compact' : ''}" id="tool-section" aria-labelledby="tool-heading">
-      <div class="card-head"><h2 id="tool-heading">${icon('toggles')} Tools</h2><span class="muted small">For everyone, in any module</span></div>
+      <div class="card-head"><h2 id="tool-heading">${icon('toggles')} Tools</h2><span class="muted small">Work that is not a module of its own</span></div>
       <div class="int-grid">${tools.map(toolCard)}</div>
       <div class="sys-compact">${tools.map(toolMini)}</div>
     </section>` : ''}

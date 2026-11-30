@@ -9,7 +9,7 @@ order: 45
 
 ## Before you start
 
-**Corp Comm YEP tool** is CORE's module for apps made for a client. Its first app, **Events**, runs the registration desk of an event: the guest list, check-in, and seating by table and chair, within each table's limit of 10.
+**Corp Comm YEP tool** is CORE's module for apps made for a client. Its first app, **Events**, runs the registration desk of an event: the guest list, check-in, and seating by table and chair, within each table's limit of 10. Open it from **Tools** on the CORE home, or from the **modules** button at the top right, under **Tools**. Event staff accounts go straight to it when they sign in.
 
 - **Event staff** sign in with a CORE account of the type *Event staff*. It opens Corp Comm YEP tool and nothing else, on **My queue**. Your administrator makes the account; the event's Super Administrator puts you on the event's staff and gives you your tables and guests.
 - **Guests** get a personal **invitation** by email, with their own link and QR code. They answer **Yes** or **No** on it; on Yes their seat is reserved at once and emailed to them. On the night the same link (or its QR code) checks them in at the door. Guests can also check themselves in on their phone: they scan the reception QR code, which opens the event's **guest page** (*/event/…*), type their surname and the last 4 digits of their mobile (or their full email), and see their table as soon as it is chosen. Nobody needs an account for any of it.

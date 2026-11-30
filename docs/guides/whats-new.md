@@ -9,6 +9,9 @@ order: 2
 
 ## November 2026
 
+### Corp Comm YEP tool moves to Tools (0.75.2)
+- **Corp Comm YEP tool** is now under **Tools** on the CORE home and in the **modules** button at the top right, beside PDF Studio, instead of under **Your modules**. It shows only to the people who can open it. Nothing else changes: its menu, events, permissions and the switch in Admin panel → Modules stay the same. See [Running an event in Corp Comm YEP tool](custom-app-events).
+
 ### Company-wide forms slide on the CORE home (0.75.1)
 - When there are more than 4 company-wide forms, **Forms & downloads** on the CORE home shows them as compact cards in a sliding row, like **Your modules** (swipe, or use the arrows or dots); **All** opens every one of them as a list you can search. Up to 4 still show as lists by category. See [Getting started](getting-started).
 

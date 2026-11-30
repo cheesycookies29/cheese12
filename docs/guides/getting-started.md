@@ -49,7 +49,7 @@ Under your modules, **Integrations** lists the services CORE will connect to, al
 
 ![Integrations on the CORE home, coming soon](getting-started-integrations.jpg)
 
-Below them, **Tools** holds what anyone can use, whatever their module. **PDF Studio** turns Word, Excel, PowerPoint, OpenDocument, text, CSV files and pictures into PDF, puts PDFs together, and lets you arrange, turn and remove pages before you download the result (see [the PDF Studio guide](pdf-studio)). It is also in the **modules** button at the top right, under **Tools**.
+Below them, **Tools** holds what anyone can use, whatever their module. **PDF Studio** turns Word, Excel, PowerPoint, OpenDocument, text, CSV files and pictures into PDF, puts PDFs together, and lets you arrange, turn and remove pages before you download the result (see [the PDF Studio guide](pdf-studio)). It is also in the **modules** button at the top right, under **Tools**. **Corp Comm YEP tool** (event invitations, check-in and seating) is under **Tools** too, for the people who run events: event staff, the event's Super Administrator and administrators (see [Running an event in Corp Comm YEP tool](custom-app-events)).
 
 ![Tools on the CORE home](getting-started-tools.jpg)
 
