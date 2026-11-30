@@ -78,7 +78,7 @@ Two Classroom limits matter for a state university: it has no attendance and gua
 
 ## What to build to close the gap
 
-Six builds would cover most of the everyday difference; the first three are also CBSUA requests. Effort: S = up to 3 days, M = 1–3 weeks, L = over 3 weeks.
+Six builds would cover most of the everyday difference; three of them (rubrics, copying a class and the quiz bank) are also CBSUA requests. Effort: S = up to 3 days, M = 1–3 weeks, L = over 3 weeks.
 
 1. **Conversation on work** (M): private comments per submission, a teacher comment bank, and an explicit return-for-revision step.
 2. **Rubrics** (M, LMS-PL-16): criteria and levels on an activity, scored on the submission, reusable across classes.
