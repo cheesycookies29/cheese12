@@ -53,15 +53,15 @@ const cleanup = (env) => {
 };
 
 // ----- The catalog itself -----
-test('the catalog: 59 forms, one per tag of the workbook, neutral, each with module, kind, audience and office', () => {
-  assert.equal(FORM_CATALOG.length, 59);
-  assert.equal(new Set(CATALOG_TAGS).size, 59, 'one entry per tag');
+test('the catalog: 60 forms, one per tag of the workbook, neutral, each with module, kind, audience and office', () => {
+  assert.equal(FORM_CATALOG.length, 60);
+  assert.equal(new Set(CATALOG_TAGS).size, 60, 'one entry per tag');
   // The same numbers as the workbook's list of forms (scripts/*-requests-workbook.py FORM_TEMPLATES),
   // and the same kind: a blank form people fill, or one ATLAS prints (the uploaded copy is the layout).
   const workbook = fs.readdirSync(path.join(ROOT, 'scripts')).find((f) => f.endsWith('-requests-workbook.py'));
   const py = fs.readFileSync(path.join(ROOT, 'scripts', workbook), 'utf8');
   const rows = [...py.matchAll(/^ {4}\('[A-Z]+-(T-\d{2})', .*?, (FORM_BLANK|FORM_PRINTS), /gm)].map((m) => [m[1], m[2] === 'FORM_BLANK' ? 'fill' : 'reference']);
-  assert.equal(rows.length, 59);
+  assert.equal(rows.length, 60);
   assert.deepEqual(Object.fromEntries(rows), Object.fromEntries(FORM_CATALOG.map((e) => [e.tag, e.kind])));
   for (const e of FORM_CATALOG) {
     assert.match(e.tag, TAG_RE);
@@ -77,7 +77,7 @@ test('the catalog: 59 forms, one per tag of the workbook, neutral, each with mod
   // Public: the forms people outside the school need (the PDS applicants send, a job application, the
   // enrollment form, a request for a document).
   assert.deepEqual(FORM_CATALOG.filter((e) => e.public).map((e) => e.tag), ['T-01', 'T-17', 'T-49', 'T-60']);
-  // Ranges: People T-01 to T-19 and T-70; Finance T-20 to T-39; Academic T-40 to T-49 and T-60 to T-64.
+  // Ranges: People T-01 to T-19, T-70 and T-71; Finance T-20 to T-39; Academic T-40 to T-49 and T-60 to T-64.
   assert.deepEqual(FORM_CATALOG.filter((e) => e.module === 'fmis').map((e) => e.tag), Array.from({ length: 20 }, (_, i) => `T-${20 + i}`));
   // Neutral: tags without a school's prefix, and no school's name in the titles or offices.
   const text = fs.readFileSync(path.join(ROOT, 'shared', 'form-catalog.js'), 'utf8');
@@ -91,24 +91,24 @@ test('the catalog: 59 forms, one per tag of the workbook, neutral, each with mod
 test('the migration: one record Awaiting file per catalog form, once; a second start makes nothing; one audit entry', async () => {
   const { env, admin, P } = await school();
   const catalog = env.db.data.forms.filter((f) => f.origin === 'catalog');
-  assert.equal(catalog.length, 59);
+  assert.equal(catalog.length, 60);
   assert.ok(catalog.every((f) => f.status === 'awaiting' && f.versions.length === 0 && f.currentVersion === 0 && !f.everPublished && !f.demo));
   assert.deepEqual(catalog.map((f) => f.tag), CATALOG_TAGS);
   const pds = catalog.find((f) => f.tag === 'T-01');
   assert.deepEqual([pds.module, pds.category, pds.office, pds.public], ['hris', 'Personnel records', 'HR office', true]);
   assert.ok(pds.audience.includes('teacher') && !pds.audience.includes('student'));
-  assert.equal(Object.keys(env.db.data.formCatalog.seeded).length, 59);
+  assert.equal(Object.keys(env.db.data.formCatalog.seeded).length, 60);
   const summary = () => env.api.audit.entries().filter((e) => e.system === 'forms' && e.action === 'Listed the built-in forms catalog');
   assert.equal(summary().length, 1, 'one summary entry');
-  assert.match(summary()[0].detail, /^59 forms awaiting a file \(.*People 20.*Finance 20.*\): T-01, T-02/);
+  assert.match(summary()[0].detail, /^60 forms awaiting a file \(.*People 21.*Finance 20.*\): T-01, T-02/);
   // A restart (the same data): nothing new.
   createApi(env.db, { clock: () => new Date('2026-08-10T10:00:00'), rateLimits: 'off' });
-  assert.equal(env.db.data.forms.length, 59);
+  assert.equal(env.db.data.forms.length, 60);
   assert.equal(summary().length, 1);
   // Managers see Awaiting file in their modules' counts.
   const counts = (await admin.get('/api/forms/manage')).modules.find((m) => m.id === 'hris').counts;
-  assert.deepEqual([counts.awaiting, counts.published, counts.total], [20, 0, 20]);
-  assert.equal((await P.hana.get('/api/forms/manage')).forms.filter((f) => f.status === 'awaiting').length, 20);
+  assert.deepEqual([counts.awaiting, counts.published, counts.total], [21, 0, 21]);
+  assert.equal((await P.hana.get('/api/forms/manage')).forms.filter((f) => f.status === 'awaiting').length, 21);
   cleanup(env);
 });
 
@@ -129,7 +129,7 @@ test('the migration respects what the school decided: a form deleted, marked Not
   assert.deepEqual(byTag(env, 'T-11'), []);
   assert.deepEqual(byTag(env, 'T-09').map((f) => f.status), ['notused']);
   assert.deepEqual(byTag(env, 'T-14'), []);
-  assert.equal(env.db.data.forms.length, 58);
+  assert.equal(env.db.data.forms.length, 59);
   // A school whose forms had tags before the catalog came: those are kept, the others are made.
   const env2 = setup();
   const school2 = env2.db.data;
@@ -137,7 +137,7 @@ test('the migration respects what the school decided: a form deleted, marked Not
   delete school2.formCatalog;
   createApi(env2.db, { clock: () => new Date('2026-08-10T10:00:00') });
   assert.deepEqual(byTag(env2, 'T-01').map((f) => f.id), ['own-pds']);
-  assert.equal(env2.db.data.forms.length, 59);
+  assert.equal(env2.db.data.forms.length, 60);
   cleanup(env);
   cleanup(env2);
 });
@@ -319,7 +319,7 @@ test('the demo fills some catalog forms and leaves the rest awaiting; removing i
   assert.deepEqual(filled.map((f) => f.tag).sort(), ['T-10', 'T-16', 'T-17', 'T-32', 'T-34', 'T-49', 'T-50', 'T-51', 'T-52', 'T-60', 'T-61']);
   assert.ok(filled.every((f) => f.id === before[f.tag] && f.versions.length && f.versions.every((v) => v.demo)), 'the catalog\'s own records, filled');
   assert.equal(forms.find((f) => f.tag === 'T-61').status, 'draft', 'the shifting form is still a draft');
-  assert.equal(forms.filter((f) => f.status === 'awaiting').length, 59 - 11);
+  assert.equal(forms.filter((f) => f.status === 'awaiting').length, 60 - 11);
   // The old travel order is a retired demo form beside the catalog's travel order, still awaiting.
   assert.deepEqual(forms.filter((f) => f.tag === 'T-53').map((f) => [f.status, Boolean(f.demo)]).sort(), [['awaiting', false], ['retired', true]]);
   assert.match(forms.find((f) => f.tag === 'T-53' && f.demo).description, /current travel order form/);
@@ -332,7 +332,7 @@ test('the demo fills some catalog forms and leaves the rest awaiting; removing i
   const blobs = filled.flatMap((f) => f.versions.filter((v) => v.demo).map((v) => v.blobId));
   await admin.del('/api/admin/demo');
   const after = env.db.data.forms;
-  assert.equal(after.length, 59, 'the catalog\'s records stay');
+  assert.equal(after.length, 60, 'the catalog\'s records stay');
   assert.deepEqual(Object.fromEntries(after.map((f) => [f.tag, f.id])), before);
   assert.ok(after.filter((f) => f.tag !== 'T-34').every((f) => f.status === 'awaiting' && !f.versions.length && !f.demoFill));
   const t10 = after.find((f) => f.tag === 'T-10');
@@ -345,7 +345,7 @@ test('the demo fills some catalog forms and leaves the rest awaiting; removing i
   assert.equal(env.db.data.forms.filter((f) => f.demoFill).length, 10, 'T-34 has the school\'s own file now: the demo adds its copy as a form of its own');
   assert.ok(env.db.data.forms.some((f) => f.demo && f.title === 'Cash advance request' && !f.tag));
   await admin.del('/api/admin/demo');
-  assert.equal(env.db.data.forms.length, 59);
+  assert.equal(env.db.data.forms.length, 60);
   cleanup(env);
 });
 

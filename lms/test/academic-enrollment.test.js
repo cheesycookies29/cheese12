@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, seed } from './support.js';
 import { fheBillingRows, fheEvaluate, fheDecided, DEFAULT_FEE_SETTINGS } from '../shared/fees.js';
+import { SETTINGS } from '../shared/settings-catalog.js';
 
 const PW = 'password123';
 const status = (code, re) => (e) => e.status === code && (!re || re.test(e.message));
@@ -323,7 +324,7 @@ test('E5: printing a TOR needs a request in the right state or a reason; holds b
   await s.reg.post('/api/academic/documents', { type: 'tor', studentId: s1.id, reason: 'Registrar\'s file copy' });
 });
 
-test('E5: a hold hides grades from the student only when the setting is on', async () => {
+test('E5: a hold never hides grades: declined pending the DPO (locked off, whatever is stored)', async () => {
   const s = await school();
   const { s1 } = s.users;
   await s.reg.put('/api/academic/settings', { postOnlyOfficial: false });
@@ -331,21 +332,32 @@ test('E5: a hold hides grades from the student only when the setting is on', asy
   await s.reg.post(`/api/academic/grade-sheets/${sheetId}/post`, {});
   await s.reg.post('/api/holds', { studentId: s1.id, office: 'Library', reason: 'Two overdue books' });
   const stud = await s.login('stud1');
-  // Off (the default): the grades show, with the hold.
+  const shown = async () => {
+    const rec = await stud.get('/api/academic/my/record');
+    assert.equal(rec.terms.length, 1);
+    assert.equal(rec.gradesHidden, undefined);
+    const g = (await stud.get('/api/my/grades')).find((x) => x.class.id === s.sections.prog.id);
+    assert.deepEqual([g.finalGrade, g.gradeHidden], [91, false]);
+    assert.equal((await stud.get('/api/academic/my/holds')).gradesHidden, false);
+  };
+  // Off (the only value): the grades show, with the hold.
   assert.equal(s.env.db.data.academicSettings.holdsHideGrades, false);
-  let rec = await stud.get('/api/academic/my/record');
-  assert.equal(rec.terms.length, 1);
-  assert.equal(rec.gradesHidden, undefined);
-  assert.equal((await stud.get('/api/my/grades')).find((g) => g.class.id === s.sections.prog.id).finalGrade, 91);
-  // On: hidden in Academic and Learn while the hold is active.
-  await s.reg.put('/api/academic/settings', { holdsHideGrades: true });
-  rec = await stud.get('/api/academic/my/record');
-  assert.deepEqual([rec.gradesHidden, rec.terms, rec.evaluation.gwa], [true, [], null]);
-  const g = (await stud.get('/api/my/grades')).find((x) => x.class.id === s.sections.prog.id);
-  assert.deepEqual([g.finalGrade, g.gradeHidden], [null, true]);
-  assert.equal((await stud.get('/api/academic/my/holds')).gradesHidden, true);
-  // Staff still see them.
-  assert.equal((await s.reg.get(`/api/academic/students/${s1.id}`)).terms.length, 1);
+  await shown();
+  // Turning it on is refused, by the registrar and by an administrator; off is accepted.
+  for (const who of [s.reg, s.admin]) {
+    await assert.rejects(who.put('/api/academic/settings', { holdsHideGrades: true }), (err) => err.status === 400 && /Declined pending the DPO's answer/.test(err.message));
+  }
+  await s.reg.put('/api/academic/settings', { holdsHideGrades: false });
+  assert.equal(s.env.db.data.academicSettings.holdsHideGrades, false);
+  // Stored on by an older version or by hand: still off, and the next save writes it off.
+  s.env.db.data.academicSettings.holdsHideGrades = true;
+  await shown();
+  await s.reg.put('/api/academic/settings', { incDays: 365 });
+  assert.equal(s.env.db.data.academicSettings.holdsHideGrades, false);
+  // Neither the Settings center nor the settings catalog offers it.
+  assert.ok(!SETTINGS.some(([area, path]) => area === 'academic' && path === 'holdsHideGrades'));
+  assert.doesNotMatch(JSON.stringify(await s.admin.get('/api/admin/config')), /holdsHideGrades/);
+  assert.doesNotMatch(JSON.stringify(await s.admin.get('/api/admin/config/export')), /holdsHideGrades/);
 });
 
 test('E6: the FHE billing CSV takes the officially enrolled by default, the assessed when asked', async () => {

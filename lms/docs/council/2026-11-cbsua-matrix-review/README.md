@@ -1,6 +1,6 @@
 # Council: cross-reference review of the CBSUA compliance matrix
 
-**Date:** 2026-11-29. **Mode:** review only. **Nothing has been changed in the matrix or the app.** The corrections below wait for the owner's approval.
+**Date:** 2026-11-29. **Mode:** review only. **Applied 2026-11-30:** the owner accepted the council's suggestions ("apply the corrections with council suggestions"); see [Owner's decisions, 2026-11-30](#owners-decisions-2026-11-30) and the [record of what was applied](#what-was-applied-2026-11-30).
 
 **Panel (6):**
 - Skeptic: every Has and Configurable row.
@@ -129,6 +129,29 @@ And one thing the matrix cannot show: **"Has" is not "ready to go live".** The f
    - plain words instead of code paths in client columns;
    - the LTDC sheet produced as a separate internal file (council: yes).
 7. **PL-040 (MERF):** still open from before.
+
+## Owner's decisions, 2026-11-30
+
+The owner said: "apply the corrections with council suggestions". Each decision for the owner above is decided as the council suggested:
+
+1. **Prescribed forms ATLAS prints from its own records** (CS Form 48 DTR, CSC Form 6 from a leave request, NOSI/NOSA) are built in as record prints, like the PSIPOP. They are not the deferred document templates. Planned, not built now. CS Form 48 has a form tag, T-71 (reference layout, People).
+2. **UIS-PL-52:** grade hiding is locked off and its setting hidden until the DPO answers. Status: **Has (document holds, the redesigned alternative); grade hiding declined pending the DPO**. It leaves `DECLINED`. Built the same day: the server treats the setting as off whatever is stored and refuses to turn it on (400, *Declined pending the DPO's answer*); the settings screen and the Settings center no longer show it.
+3. **FMIS PL-27 → Missing.** A PR must cite an APP line (RA 12009). Until planning exists, a typed APP reference is required; once on, it cannot be switched off. Planned, not built now.
+4. **HRIS PL-025** stays **Has (papers)**, with the open hiring defects written into the row.
+5. **A "prescribed" level for settings set by law**, starting with the FHE rules: decided, built in a later step (the gates).
+6. **The client workbook:**
+   - the questions are one packet per office (Send us / Confirm the default / Decide; Before pilot / Later);
+   - plain wording, with no code paths in the client's columns (cleaned when the workbook is built; the md matrix keeps its evidence);
+   - the internal LTDC sheet is generated as a separate internal file (`<out>-INTERNAL-LTDC.xlsx`), not inside the client workbook.
+
+Still open: **PL-040 (MERF)**, decision 7.
+
+### What was applied, 2026-11-30
+
+- **Statuses:** HRIS PL-001, 026, 036, 038, 062 → Partly; HRIS PL-029 → Partly; FMIS PL-15 and PL-34 → Partly; FMIS PL-27 → Missing; the UIS counts set to the rows (Has 13, Missing 7). New totals: Has 58, Configurable 15, Partly 120, Missing 55, Not ATLAS 21 (269).
+- **Text:** the corrections above and in the rounds' tables, the "Has is not ready to go live" note at the top of each matrix file and on the workbook's Summary, and a "Gaps found by the 2026-11-29 council" section at the end of each matrix file. CBSUA's 269 IDs are unchanged.
+- **Workbook:** `DECLINED` without UIS-PL-52 and LMS-PL-07; how-tos for every Configurable row; the form-only plan note; `FORM_TEMPLATES` (T-16, T-22, T-26, T-32, T-37, T-11/13 notes, new T-71); RFQ and NOD in the procurement wave; 110 questions in ten office packets.
+- **Guides:** the HR guide's leave rules (CSC Omnibus Rules on Leave), the cashier's order-of-payment answer, the accountant's review of system entries, and the hold setting removed.
 
 ## Recommended order of work
 

@@ -857,7 +857,7 @@ A scheduled work day with no attendance record counts as an absence. Add the rec
 No. Another HR manager or an administrator must approve it.
 
 **A sick leave cannot be approved. Why?**
-If the leave type needs a medical certificate for that many days (Sick Leave: more than 3 work days), it must be attached first. The employee attaches it under **Leave & requests → Attach certificate** while the request is pending.
+If the leave type needs a medical certificate for that many days, it must be attached first. The CSC Omnibus Rules on Leave ask for one when sick leave runs more than 5 successive days (to confirm with HR); the built-in Sick Leave still asks after 3, so set **Medical certificate needed when longer than (days)** to `5` under **Leave types** if that is your rule. The employee attaches it under **Leave & requests → Attach certificate** while the request is pending.
 
 **Does a clock-in away from campus stop the employee?**
 No. Locations are recorded, never used to block. Treat a flag as a reason to check: laptops on Wi-Fi can be off by a few hundred metres, and a location can be faked. The payroll officer and the employee do not see locations.
@@ -869,7 +869,7 @@ Flexible time: clock-in and clock-out times do not affect pay, so there is no la
 Payslips of finalized runs never change. If you record or remove leave on a day that is already paid, ATLAS tells you, and the correction has to be made in a later payroll.
 
 **Where do the default leave types come from?**
-Common Philippine practice: Service Incentive Leave of at least 5 days (Labor Code), maternity (RA 11210), paternity (RA 8187) and solo parent leave (RA 11861). Adjust them to school policy under **Leave types**.
+They are a starting point, to confirm with HR against the CSC Omnibus Rules on Leave: Vacation and Sick Leave of 15 days a year each, maternity (RA 11210), paternity (RA 8187) and solo parent leave (RA 11861), plus an Emergency Leave of 3 days that is not a CSC leave (CSC has a Special Emergency (Calamity) Leave of 5 days). The CSC rules also give Special Privilege Leave, Forced Leave (5 days a year, charged to Vacation Leave) and Wellness Leave: add them under **Leave types** (the code *SPL* is taken by Solo Parent Leave, so give that one another code first). A Forced Leave charged to Vacation Leave cannot be set up yet.
 
 **Why is tardiness taken from vacation leave?**
 Under government payroll, tardiness and undertime are charged to vacation leave credits first (CSC Omnibus Rules on Leave) when the payroll run is finalized; what the credits cannot cover is deducted from pay. Payroll setup can change this to *Deducted from pay*.

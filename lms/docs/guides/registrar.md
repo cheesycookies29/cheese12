@@ -251,6 +251,8 @@ The registrar and the offices given **Holds on students** (the accounting office
 
 The result: while a hold is active, the record says so at the top; **Release** of a document request and printing a transcript or certification are refused unless you give a **Reason for overriding the hold** (kept in the audit and on the printout). The student sees the hold and which office to see, and is told on the bell when it is put and lifted. The accounting office puts and lifts holds from **Finance → Student holds**.
 
+> **Note:** A hold never hides the student's grades. Hiding them is not offered until the school's data protection officer answers whether it is allowed (a student's right to their own records).
+
 ### Build or post a curriculum
 
 1. Open **Academic → Curricula** and choose **New curriculum**.
@@ -275,7 +277,7 @@ Open **Academic → Settings**:
 - **Grading scale**: from the final percentage to the grade, and the **Lowest passing grade** (3.00 by default). **Add a band** adds a row and **×** removes one; ATLAS refuses a scale where a higher percentage gets a worse grade, two bands start at the same percentage, or nothing starts at 0%. **Restore the default scale** puts back 1.00 to 5.00 with passing at 3.00. Choose **Save scale**. Grades already posted keep the equivalent they were posted with.
 - If the scale's passing line and Learn's **Passing grade (%)** (Admin panel → Settings & branding) differ, the scale shows a warning: make them the same so Learn and the permanent record agree.
 - **Rules and signatory**: the INC deadline (30 to 1000 days), the dean's list rules (the "no grade lower than" rule cannot be a failing grade), the registrar's name and title on documents, and under **Document fees** each document's fee and the **Revenue item** of Finance's fee list it is collected under (a request gets its order of payment only once its fee has one). Choose **Save**.
-- **Enrollment workflow**: **Grades post only for officially enrolled students** (on), **Record payments made outside ATLAS** (off), **A hold hides the student's grades** (off; to confirm against the Data Privacy Act and the school's policy), the **Offices that put holds** and the **Reasons for printing without a request**. Choose **Save**.
+- **Enrollment workflow**: **Grades post only for officially enrolled students** (on), **Record payments made outside ATLAS** (off), the **Offices that put holds** and the **Reasons for printing without a request**. Choose **Save**.
 - **Admission requirements**: tick the student types that must submit each one; **Add** a new one. Choose **Save requirements**.
 - **Colleges**: **Add college** with its code, name, dean and programs.
 

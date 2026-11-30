@@ -107,7 +107,8 @@ export function registerAcademicRoutes(route, ctx) {
 
   // ----- Holds (E5): an office (a lookup list in Settings) puts a hold on a student, with the reason.
   // While one is active, document requests are not released and documents are not printed, unless
-  // the registrar overrides it with a reason (audited); a setting can also hide grades from the student.
+  // the registrar overrides it with a reason (audited). Hiding the student's own grades is declined pending the
+  // DPO's answer (owner decision 2, 2026-11-30, UIS-PL-52): locked off whatever the stored settings say.
   function activeHolds(studentId) {
     return (data().studentHolds || []).filter((h) => h.studentId === studentId && h.status === 'active');
   }
@@ -116,7 +117,7 @@ export function registerAcademicRoutes(route, ctx) {
     return `${st?.name || 'The student'} has ${holds.length === 1 ? 'a hold' : `${holds.length} holds`} (${list}). Documents are not ${what} while a hold is active, unless you override it with a reason.`;
   }
   const holdView = (h) => ({ ...h, student: { id: h.studentId, name: byId(data().users, h.studentId)?.name || '(removed account)', studentNo: byId(data().users, h.studentId)?.studentNo || '' } });
-  const gradesHidden = (studentId) => (S().holdsHideGrades ? activeHolds(studentId) : []);
+  const gradesHidden = () => []; // locked off: a hold never hides grades until the DPO answers (see above)
   ctx.holds = { active: activeHolds, gradesHidden };
   const recordView = (r) => ({ ...r, termName: r.termName || termName(r.termId) });
 
@@ -265,7 +266,10 @@ export function registerAcademicRoutes(route, ctx) {
     }
     if (body.fees) for (const d of DOCUMENT_TYPES) if (d.id in body.fees) s.fees[d.id] = range(body.fees[d.id] || 0, 0, 100000, `The ${d.name} fee`);
     // The enrollment workflow rules (each to confirm with the school).
-    for (const k of ['postOnlyOfficial', 'recordOutsidePayments', 'holdsHideGrades']) if (k in body) s[k] = Boolean(body[k]) && body[k] !== 'false';
+    for (const k of ['postOnlyOfficial', 'recordOutsidePayments']) if (k in body) s[k] = Boolean(body[k]) && body[k] !== 'false';
+    // A hold hiding grades: declined pending the DPO's answer (owner decision 2, 2026-11-30). Off is the only value.
+    if ('holdsHideGrades' in body && Boolean(body.holdsHideGrades) && body.holdsHideGrades !== 'false') fail("Declined pending the DPO's answer: a hold does not hide the student's grades.");
+    s.holdsHideGrades = false;
     if (body.feeItems && typeof body.feeItems === 'object') {
       for (const d of DOCUMENT_TYPES) {
         if (!(d.id in body.feeItems)) continue;
@@ -1088,7 +1092,7 @@ export function registerAcademicRoutes(route, ctx) {
     const h = { id: randomUUID(), studentId: st.id, campusId: campusOf(st), office, reason, status: 'active', placedAt: iso(), placedBy: user.name, placedById: user.id };
     (data().studentHolds ||= []).push(h);
     audit(user, `Put a hold (${office}): ${reason}`, { studentId: st.id });
-    tell([st.id], user, { kind: 'hold.placed', title: `${office} put a hold on your record`, body: `${reason} · See the ${office.toLowerCase()} office. Until it is lifted, documents are not released${S().holdsHideGrades ? ' and your grades are hidden' : ''}.`, link: '/academic/#/me' });
+    tell([st.id], user, { kind: 'hold.placed', title: `${office} put a hold on your record`, body: `${reason} · See the ${office.toLowerCase()} office. Until it is lifted, documents are not released.`, link: '/academic/#/me' });
     save();
     return holdView(h);
   }, { body: { studentId: t.str(100), office: t.str(80), reason: t.str(400) } });
@@ -1114,7 +1118,7 @@ export function registerAcademicRoutes(route, ctx) {
     if (user.role !== 'student') fail('This is for students.', 403);
     const rec = fullRecord(user, user);
     rec.holds = activeHolds(user.id).map((h) => ({ office: h.office, reason: h.reason, placedAt: h.placedAt }));
-    // A hold may hide the grades (a setting, off by default; UIS-PL-52, to confirm against the Data Privacy Act).
+    // A hold hiding grades is locked off (owner decision 2, 2026-11-30): gradesHidden() is always empty.
     if (gradesHidden(user.id).length) {
       rec.gradesHidden = true;
       rec.terms = [];

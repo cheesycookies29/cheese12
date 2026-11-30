@@ -66,6 +66,8 @@ export const FORM_CATALOG = [
   fill('T-18', 'Request for a certificate (certificate of employment, service record)', 'hris', 'Certificates', HR, EMPLOYEES),
   fill('T-19', 'Application for training (with the IDP)', 'hris', 'Learning and development', HR, EMPLOYEES),
   ref('T-70', 'Comparative assessment of applicants (selection board comparative list)', 'hris', 'Recruitment', HR, ['/hris/#/recruitment']),
+  // CS Form 48: a prescribed form ATLAS is to print from the DTR, like the PSIPOP (no screen prints it yet).
+  ref('T-71', 'Daily Time Record (CS Form 48)', 'hris', 'Attendance', HR),
   // ----- Finance (T-20 to T-39) -----
   ref('T-20', 'Obligation Request and Status (ORS) / Budget Utilization Request and Status (BURS)', 'fmis', 'Budget', BUD, ['/finance/#/obligations']),
   ref('T-21', 'Disbursement Voucher (DV)', 'fmis', 'Disbursement', ACC, ['/finance/#/dvs']),

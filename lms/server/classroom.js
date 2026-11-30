@@ -478,7 +478,7 @@ export function registerClassroomRoutes(route, ctx) {
 
   route('GET', '/api/my/grades', 'student', ({ user }) => {
     const d = data();
-    // A hold that hides grades (Academic's setting, off by default): final grades are not shown.
+    // A hold never hides grades: declined pending the DPO's answer (owner decision 2, 2026-11-30; see academic.js).
     const hidden = (ctx.holds?.gradesHidden(user.id) || []).length > 0;
     return d.enrollments
       .filter((e) => e.studentId === user.id && IN_CLASS.includes(e.status))

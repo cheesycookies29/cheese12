@@ -204,6 +204,6 @@ Where a screen asks for a form, **Get the form** sits beside it: on **Cash advan
 
 **Fund 01 or another fund for taxes?** Fund 01 taxes are remitted through a Tax Remittance Advice (TRA); other funds pay from their bank account.
 
-**A student has no order of payment number.** The registrar makes it from the student's assessment in Academic; send the student to the registrar. Fees not on an order of payment (a certification, a transcript) are issued as before under **Official receipts → Issue O.R.**.
+**A student has no order of payment number.** The registrar makes it from the student's assessment in Academic; send the student to the registrar. A document request (a transcript, a certification) comes with its own order of payment, made with the request: receive it under **Orders of payment**. Only walk-in fees with no order of payment are issued under **Official receipts → Issue O.R.**.
 
 **ATLAS says "You have no Official Receipt booklet for fund 05".** Issue yourself a booklet for that fund under **Accountable forms** first.

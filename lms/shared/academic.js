@@ -103,7 +103,7 @@ export const DEFAULT_ACADEMIC_SETTINGS = {
   feeItems: {}, // document type → Finance revenue item the fee is collected under (its order of payment, E4)
   recordOutsidePayments: false, // the registrar may record an O.R. issued outside ATLAS on a document request, with a reason (E4)
   holdOffices: ['Registrar', 'Accounting', 'Library', 'Clearance'], // offices that put holds on students (E5)
-  holdsHideGrades: false, // a student with an active hold does not see their grades (UIS-PL-52; to confirm against the Data Privacy Act and the school's policy)
+  holdsHideGrades: false, // locked off: a hold never hides grades, declined pending the DPO's answer (UIS-PL-52; owner decision 2, 2026-11-30)
   printReasons: ['Registrar\'s file copy', 'Official request from another school', 'Requested by a government agency', 'Replacement of a damaged copy'], // offered when a document is printed without a request (E5)
 };
 export const HOLD_STATUS = { active: 'Active', lifted: 'Lifted' };

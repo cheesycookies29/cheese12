@@ -1,4 +1,5 @@
-# Builds ATLAS_vs_CBSUA_EndUser_Requests.xlsx: CBSUA's punch list joined with the council's maps.
+# Builds ATLAS_vs_CBSUA_EndUser_Requests.xlsx: CBSUA's punch list joined with the council's maps, and next to it
+# <out>-INTERNAL-LTDC.xlsx, the internal sheet of open decisions for LTDC (never sent to the client).
 import re, sys
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -12,9 +13,60 @@ MAT = os.environ.get('MATRIX_DIR', os.path.join(os.path.dirname(os.path.abspath(
 OUT = sys.argv[2]
 
 def clean(s):
+    # Markdown to cell text. Code in backticks is kept here (the md matrix is the developers' evidence) and
+    # taken out of the client's columns at render time by plain().
     s = re.sub(r'\*\*(.+?)\*\*', r'\1', s or '')
-    s = s.replace('`', '').replace('<br>', '\n').strip()
+    s = s.replace('<br>', '\n').strip()
     return '' if s in ('—', '-') else s
+
+# Plain wording for the client's columns: the md matrix keeps its code evidence for developers.
+_CODE_REF = re.compile(r'`|\b(?:server|shared|public|scripts|docs|test)/\S*|\b[\w.-]+\.(?:js|mjs|css|json|py)\b|\b[\w-]+\.js:\d|(?<![\w.])(?:GET|POST|PUT|DELETE) /|/api/')
+_TOKEN = re.compile(r'^[A-Za-z]*\{[A-Za-z0-9]+\}[A-Za-z0-9{}\-]*$')
+def _is_code(s): return bool(_CODE_REF.search(s))
+def _drop_code_paren(m):
+    inner = m.group(1)
+    if not _is_code(inner): return m.group(0)
+    kept = []
+    for part in inner.split(';'):
+        if not _is_code(part):
+            if part.strip(): kept.append(part.strip())
+            continue
+        items = [x.strip() for x in re.split(r',\s*|\s+and\s+', part) if x.strip() and not _is_code(x)]
+        if items: kept.append(', '.join(items))
+    return f' ({"; ".join(kept)})' if kept else ''
+# Code names that sit inside a sentence: the plain words that keep the sentence whole.
+_WORDS = {"'opening'": '"opening"', '<thead>': 'table heading', '@page': 'page rule', 'academic.css': "Academic's print style",
+          'academic.records': 'the records permission', 'academic.view': 'the view permission', 'academicRecords': 'the academic records',
+          'source: legacy': 'legacy records', 'applicantAccountDays': 'a set number of days', 'applicantWarnDays': 'a set number of days',
+          'applicantPurgeDays': 'a set number of days', 'applicantPoolMonths': 'a set number of months', 'branding.logo': 'The school logo',
+          'burs': 'BURS', 'ors': 'ORS', 'department': 'The department', 'employeeNo': 'Employee numbers',
+          'enrollment.override': '"override enrollment"', 'grades.approve': 'the grade-approval permission', 'hireDate': 'The date hired',
+          'separationDate': 'the date separated', 'learn.maxUploadMb': "Learn's upload limit", 'leave.approve': 'the leave-approval permission',
+          'nextNo': 'numbering', 'opensAt': 'the opening date', 'security.schoolNetworks': "the school's networks", 'termId': 'term',
+          'settings.edit': 'the settings permission', 'shared/finance.js': 'The chart of accounts', 'dvFields': 'The voucher', 'payDv': 'payment'}
+def plain(s):
+    if not s: return s
+    s = re.sub(r'`[^`\n]*`', lambda m: m.group(0).replace('()', '').replace('(', ' ').replace(')', ' '), s)  # code calls hold no parentheses
+    s = re.sub(r'`([^`\n]*)`', lambda m: m.group(1) if _TOKEN.match(m.group(1)) else m.group(0), s)  # number formats stay
+    prev = None
+    while prev != s:  # innermost parentheses first
+        prev = s
+        s = re.sub(r'\s*\(([^()\n]*)\)', _drop_code_paren, s)
+    code = r'(?:`[^`\n]+`|(?:server|shared|public)/[\w./-]+|[\w-]+\.(?:js|css)(?::\d+(?:[-–]\d+)?)?)'
+    s = re.sub(r'\s*\b(?:in|from|of|through|via|by|see|on)\s+' + code + r'(?:(?:,\s*|\s+and\s+|\s+with\s+)' + code + r')*', '', s)
+    s = re.sub(r'`([^`\n]+)`', lambda m: _WORDS.get(m.group(1).strip(), m.group(0)), s)
+    s = re.sub(r'(^|\n|[.:;]\s+|- )' + code + r'(?:\s*(?:,|and|with)?\s*' + code + r')*\s+(provides|refuses|gives|covers|shows|makes|accepts|lists)\b',
+               lambda m: m.group(1) + 'ATLAS ' + m.group(2), s)
+    s = re.sub(r'(^|\n|[.:;]\s+|- )' + code + r'(?:\s*(?:,|and)?\s*' + code + r')*\s*:\s*', lambda m: m.group(1), s)
+    s = re.sub(code, '', s)
+    s = re.sub(r'[ \t]{2,}', ' ', s)
+    s = re.sub(r'[ \t]+([,;:]|\.(?!\.))', r'\1', s)  # a space left before punctuation (an ellipsis stays)
+    s = re.sub(r'\(\s*\)', '', s)
+    s = re.sub(r'([,;:])\s*([.;,])', r'\2', s)
+    s = re.sub(r'(^|\n)\s*[,;:]\s*', r'\1', s)
+    s = re.sub(r'(^|\n|- )([a-z])', lambda m: m.group(1) + m.group(2).upper(), s)
+    return s.strip()
+
 
 def rows_of(md):
     out = {}
@@ -38,9 +90,10 @@ maps['UIS'] = {k[4:]: v for k, v in al.items() if k.startswith('UIS-')}
 maps['Cross-System'] = {k[2:]: v for k, v in al.items() if k.startswith('X-')}
 
 # Council plan per item
-DECLINED = {('LMS', 'PL-07'), ('LMS', 'PL-09'), ('LMS', 'PL-14'), ('HRIS', 'PL-041'), ('FMIS', 'PL-65'), ('FMIS', 'PL-79'), ('FMIS', 'PL-71'), ('FMIS', 'PL-78'), ('UIS', 'PL-10'), ('UIS', 'PL-52')}
+# UIS PL-52 and LMS PL-07 left this list on 2026-11-30 (council review): both are Has, and a row must never show Has and
+# Declined at once. Their redesign notes moved to UPDATES.
+DECLINED = {('LMS', 'PL-09'), ('LMS', 'PL-14'), ('HRIS', 'PL-041'), ('FMIS', 'PL-65'), ('FMIS', 'PL-79'), ('FMIS', 'PL-71'), ('FMIS', 'PL-78'), ('UIS', 'PL-10')}
 DECLINE_NOTE = {
-    ('LMS', 'PL-07'): 'Redesigned: one ATLAS account per person; faculty accounts are managed in the Admin panel (Teachers), which is Learn\'s admin; People is to become the source for faculty.',
     ('LMS', 'PL-09'): 'Redesigned: one ATLAS account per person; roles are set in Roles & permissions and per-account Access (Configurable, as LMS PL-08).',
     ('LMS', 'PL-14'): 'Declined as asked: no lockdown browser or webcam. Instead: time limits, shuffled questions, page-leave logs disclosed to students; Safe Exam Browser possibly later, opt-in per exam.',
     ('HRIS', 'PL-041'): 'Declined: no auto-approval. Reminders, then escalation to the next officer.',
@@ -49,7 +102,6 @@ DECLINE_NOTE = {
     ('FMIS', 'PL-71'): 'Redesigned: "Copy as a new draft" instead of reopening a cancelled beginning balance.',
     ('FMIS', 'PL-78'): 'Redesigned: "Copy as a new draft" instead of reopening a cancelled JEV; a prior-period entry once statements are issued.',
     ('UIS', 'PL-10'): 'Redesigned: the administrator configures the grade-change route but is never a step in it.',
-    ('UIS', 'PL-52'): 'Redesigned pending DPO and legal office: hold release of official documents (TOR, certifications), not the student\'s view of own grades.',
 }
 DECISION = {
     ('FMIS', 'PL-30'): 'Decision needed: a draft PO without a supplier is fine; an approved PO needs one.',
@@ -74,7 +126,7 @@ NEW_MODULE = {}
 for k in ids('HRIS', 17, 32): NEW_MODULE[k] = 'PDS wave'
 for k in ids('HRIS', 54, 55, 56, 58): NEW_MODULE[k] = 'L&D, SPMS/IPCR and rewards wave'
 for k in ids('FMIS', 4, 22, (24, 28), 119): NEW_MODULE[k] = 'PPMP / APP wave'
-for k in ids('FMIS', 5, 113, 114, 115): NEW_MODULE[k] = 'Procurement pipeline wave'
+for k in ids('FMIS', 5, 29, 102, 113, 114, 115): NEW_MODULE[k] = 'Procurement pipeline wave'
 for k in ids('FMIS', 94): NEW_MODULE[k] = 'Year-end statements (Cash Flows, Notes)'
 for k in ids('UIS', 33, 44): NEW_MODULE[k] = 'Form 137 (with document templates)'
 
@@ -85,12 +137,17 @@ def plan(tab, iid, status, full=''):
     if k in DECISION: return 'Decision needed', DECISION[k]
     s = status.lower()
     if s.startswith('has'): return 'No build needed', (f'Built in ATLAS on {built.group(1)}; show it in the office demo.' if built else 'ATLAS already does this; show it in the office demo.')
-    if s.startswith('configurable'): return 'No build needed', 'Already an admin setting in ATLAS; set it during onboarding.'
+    if s.startswith('configurable'):
+        tag = next((f[0].replace('CBSUA-', '') for f in FORM_TEMPLATES if f[4] == FORM_BLANK and (tab, iid) in form_items(f)), None)
+        if tag and 'Document circulation' in (full or ''):  # a form-only row: nothing to set until the office's file arrives
+            return 'No build needed', f"Upload the office's {tag} in Document circulation when the office sends it."
+        return 'No build needed', 'Already an admin setting in ATLAS; set it during onboarding (see How to use it).'
     if s.startswith('not atlas'): return 'No build needed', 'About the current vendor\'s own system; see the ATLAS note for the matching safeguard.'
     if k in NEW_MODULE: return 'New module (later wave)', NEW_MODULE[k]
     return 'Configuration / build', ''
 
 CHANGES = [
+    ('2026-11-30', 'All (council review applied; owner decisions)', "Council review applied: a second council (2026-11-29) checked every row against the code, the law, the Help guides and the forms, and the owner accepted its suggestions. Status changes: HRIS PL-001, 026, 036, 038 and 062 from Configurable to Partly (ATLAS's own prints keep a fixed paper size and have no letterhead; no CSC Form 6 print; Forced Leave cannot be set up; no campus or hire-year part in employee numbers); HRIS PL-029 from Has to Partly (not yet walked through with users); FMIS PL-15 from Has to Partly (the payroll ORS is not split by PAP); FMIS PL-34 from Configurable to Partly (a cancelled-checks report was asked for); FMIS PL-27 from Has to Missing (a PR must cite an APP line, RA 12009). The UIS counts now match the rows (Has 13, Missing 7). Owner decisions: (1) the prescribed forms ATLAS prints from its own records (CS Form 48 DTR, CSC Form 6 from a leave request, NOSI and NOSA) will be built in, like the PSIPOP; (2) UIS PL-52 stays Has for the document holds, and hiding grades is locked off, its setting hidden, until the DPO answers; (3) FMIS PL-27: a typed APP reference will be required on every PR until planning exists; (4) HRIS PL-025 stays Has (papers), with the open hiring defects written in; (5) settings set by law get a 'prescribed' level an administrator cannot change, starting with the FHE rules (a later step); (6) this workbook: questions as one packet per office, plain wording, and LTDC's internal sheet kept out of it. Also: the open hiring, leave, notification and collections issues are written into their rows; UIS PL-52 and LMS PL-07 are no longer shown as Declined; every Configurable row has its steps; a new form tag T-71 (CS Form 48, DTR); the RFQ and the NOD (FMIS PL-29, 102) join the procurement wave. 'Has' means ATLAS does it, not that it is ready to go live: the first council's gates (storage, separation of duties, F1-F9) are still open."),
     ('2026-11-29', 'Enrollment workflow fixes (UIS PL-02/03, 11, 25, 26, 28, 29, 36, 38, 39, 46, 51, 52; LMS PL-12)', "From the workflow review: grades post only for officially enrolled students (teachers see each student's registration status; posting others needs a reason); no order of payment before the FHE decision; Create Student Account asks program, student type and year, sex, birth date, citizenship, LRN, address and first degree (each Hidden/Optional/Required); document requests with a fee are paid at the cashier through an order of payment; TOR and certification prints need a request or a reason; holds by office block document release (and can hide grades: setting, off); FHE billing CSV lists officially enrolled students; a warning when a fee schedule lacks fee kinds; Learn seat requests limited to the student's program; nobody approves a fee schedule they submitted. UIS PL-52 Has (setting)."),
     ('2026-11-29', 'All (owner request): forms catalog in ATLAS', "Forms catalog built into ATLAS Document circulation: the 59 forms of the 'CBSUA form templates' sheet are already listed there, each under the tag T-NN (the same number as CBSUA-T-NN, without the school prefix) with the status Awaiting file, its module, category, office and who it is for (forms to fill: the account types that hand them in, Public for the PDS, job application, enrollment form and request for a document; reference layouts: the module's offices only). The CBSUA admin (or the module's keeper) chooses Upload the file on each row: it is published at once. Forms CBSUA does not use: More -> Not used here (can be undone). Every screen that asks for a form shows Get the form (or 'Form not uploaded yet (ask the ... office)'): File a request (T-10, T-12), My HR record (T-01), applicant checklists (PDS T-01, performance rating T-13, job application T-17; HR sets a form tag per checklist item), Request a document (T-60), student requirements and Create Student Account (T-49), grade changes (T-62), grade sheets (T-63), attendance (T-50), cash advances and liquidation (T-34, T-35), Request supplies (T-36), purchase request (T-32), Certify Box C (T-21), Void payment (T-22), property Return (T-33). Forms gain a Tag field (unique, kept across versions) and an Office field. Statuses unchanged."),
     ('2026-11-29', 'All (owner request): forms to submit', "Forms to submit, rechecked across every module: 59 forms tagged (20 new), with where each is submitted in ATLAS. The 'CBSUA form templates' sheet has a new column 'Submitted at / required by (ATLAS screen)'. New tags: People CBSUA-T-17 to T-19 and T-70 (job application form, request for a certificate, application for training, comparative assessment of applicants); Finance T-34 to T-39 (cash advance request, liquidation report, RIS, PAR/ICS/PTR, RCD, semi-expendable property reports); Academic T-49 and T-60 to T-64 (enrollment form, request for a document, shifting form, change of grade / INC completion, grade sheet, UniFAST billing forms); Learn T-50 and T-51 (excuse letter, class observation form); school-wide T-52 and T-53 (ID replacement, travel order). Corrected: the clearance (T-16) is school-wide; MERF (T-11) also covers PL-042, IPCR (T-13) PL-021, DV (T-21) PL-117."),
@@ -114,6 +171,11 @@ CHANGES = [
 ]
 BRAND_NOTE = 'Update 2026-11-26: the whole app can now lead with the school (Admin panel -> Settings & branding -> Branding -> "Our school, powered by ATLAS"): seal, short name and colours in the top bar, sign-in pages, system names and icons.'
 UPDATES = {('UIS', 'PL-16'): BRAND_NOTE + ' Several logos on one document still wait for document templates.',
+           ('UIS', 'PL-52'): 'Owner decision 2026-11-30: the holds on releasing documents are the answer (built). Hiding grades is not offered: it stays off until the Data Protection Officer answers.',
+           ('LMS', 'PL-07'): 'By design: one ATLAS account per person; faculty accounts are managed in the Admin panel (Teachers), which is Learn\'s admin; People is to become the source for faculty (LMS PL-01).',
+           ('FMIS', 'PL-27'): 'Owner decision 2026-11-30: a purchase request must cite an APP line (RA 12009). Until procurement planning exists, a typed APP reference will be required; once on, the rule cannot be switched off. Planned, not built yet.',
+           ('HRIS', 'PL-025'): 'Owner decision 2026-11-30: stays Has for the papers; the open hiring defects listed under "Where in ATLAS today" are to be fixed before go-live.',
+           ('HRIS', 'PL-036'): 'Owner decision 2026-11-30: ATLAS will print CSC Form 6 from the approved leave request (planned).',
            ('UIS', 'PL-37'): BRAND_NOTE, ('UIS', 'PL-49'): BRAND_NOTE,
            ('HRIS', 'PL-026'): BRAND_NOTE + ' Letterhead lines: CBSUA\'s forms with their letterhead go in Document circulation (owner decision 2026-11-29); document templates deferred.'}
 
@@ -127,6 +189,9 @@ FORM_BLANK = 'Uploaded by the CBSUA admin in Document circulation; users downloa
 #  submitted at / required by: who hands it to whom, and the ATLAS screen where it is submitted, typed or asked for)
 # Tag ranges: People T-01 to T-19, Finance T-20 to T-39, Academic T-40 to T-49 (full; overflow T-60 to T-69),
 # Learn and school-wide (General) T-50 to T-59, People overflow T-70 to T-79. Rechecked across every module on 2026-11-29.
+def form_items(f):
+    # The (tab, item) pairs a form answers: 'PL-04' is in the form's own tab; 'UIS:PL-52' names another tab.
+    return [tuple(it.split(':', 1)) if ':' in it else (f[2], it) for it in f[3]]
 FORM_TEMPLATES = [
     ('CBSUA-T-01', 'Personal Data Sheet (CSC Form 212, current revision)', 'HRIS', ['PL-017', 'PL-030', 'PL-031'], FORM_BLANK, 'People', 'Personnel records', 'HR office', 'ATLAS keeps only the work experience part (PL-023); the rest of the PDS is not built (PL-017).',
      "Applicant or employee -> HR: People -> Job openings -> the opening -> Your documents -> Upload on 'Personal Data Sheet (CS Form 212)', a required item of both default checklists (HR settings -> Applicant documents; Edit on the opening). An employee's own PDS for the 201 file goes to HR on paper."),
@@ -146,19 +211,19 @@ FORM_TEMPLATES = [
      'HR -> CSC for publication, outside ATLAS; the opening itself is typed in People -> Recruitment -> Job openings -> New opening (or Plantilla -> a vacant item -> Post a job opening).'),
     ('CBSUA-T-09', 'Statement of Assets, Liabilities and Net Worth (SALN, current version)', 'HRIS', ['PL-035'], FORM_BLANK, 'People', 'Personnel records', 'HR office', '',
      'Employee -> HR, on paper, yearly; ATLAS has no SALN screen (PL-035: the DPO decides whether ATLAS ever holds SALNs).'),
-    ('CBSUA-T-10', 'Application for Leave (CSC Form 6) with the updated header', 'HRIS', ['PL-036'], FORM_BLANK, 'People', 'Leave', 'HR office', 'Leave is filed and approved in ATLAS, which prints no leave application (PL-036). Demo copy: HR-F-012 in People\'s Forms & downloads.',
+    ('CBSUA-T-10', 'Application for Leave (CSC Form 6) with the updated header', 'HRIS', ['PL-036'], FORM_BLANK, 'People', 'Leave', 'HR office', 'Leave is filed and approved in ATLAS (People -> Leave & requests -> File a request), which prints no leave application yet. Owner decision 2026-11-30: ATLAS will print CSC Form 6 from the approved request, like the PSIPOP (planned); until then this uploaded copy is only the paper form to sign. Demo copy: HR-F-012 in People\'s Forms & downloads.',
      'Typed: People -> Leave & requests -> File a request (employee -> HR, who decides in People -> Leave & approvals). A leave filed on this paper form: HR enters it with Record leave on the employee\'s leave page.'),
-    ('CBSUA-T-11', 'MERF (request for missing time entries)', 'HRIS', ['PL-040', 'PL-041', 'PL-042'], FORM_BLANK, 'People', 'Attendance', 'HR office', 'Paper MERF: HR corrects the DTR. Whether this makes PL-040 Partly is for the owner to decide.',
+    ('CBSUA-T-11', 'MERF (request for missing time entries)', 'HRIS', ['PL-040', 'PL-041', 'PL-042'], FORM_BLANK, 'People', 'Attendance', 'HR office', 'Paper MERF: HR corrects the DTR. Whether this makes PL-040 Partly is for the owner to decide. No screen offers it yet (Get the form): link it from My requests and Attendance.',
      'Employee -> approving officer -> HR, on paper; no ATLAS screen (PL-040 Missing). HR then corrects the entry in People -> Attendance (DTR).'),
     ('CBSUA-T-12', 'Work-from-home monitoring form (targets and accomplishments)', 'HRIS', ['PL-044'], FORM_BLANK, 'People', 'Attendance', 'HR office', '',
      'Employee -> supervisor and HR, on paper. The remote day itself is filed in People -> Leave & requests -> File a request -> Remote work (work from home), which takes no attachment.'),
-    ('CBSUA-T-13', 'Individual Performance Commitment and Review (IPCR), legal landscape', 'HRIS', ['PL-001', 'PL-021', 'PL-056'], FORM_BLANK, 'People', 'Performance', 'HR office / PMT', 'ATLAS has no IPCR (PL-056).',
+    ('CBSUA-T-13', 'Individual Performance Commitment and Review (IPCR), legal landscape', 'HRIS', ['PL-001', 'PL-021', 'PL-056'], FORM_BLANK, 'People', 'Performance', 'HR office / PMT', 'ATLAS has no IPCR (PL-056). It is also due at the probation evaluation (People -> Due dates), where no screen offers it yet; today only the applicant checklists do.',
      "Employee -> head and PMT, on paper. Asked for in ATLAS as 'Performance rating' (optional item of both default applicant checklists: People -> the opening -> Your documents); the source of the Performance rating criterion assessors rate (People -> Ratings to do); due at the probation evaluation (People -> Due dates)."),
     ('CBSUA-T-14', 'Individual Development Plan (IDP)', 'HRIS', ['PL-054'], FORM_BLANK, 'People', 'Learning and development', 'HR office', '',
      'Employee -> head and HR, on paper, yearly; no ATLAS screen (no L&D module, PL-054).'),
     ('CBSUA-T-15', 'Payslip (CBSUA format with signatories)', 'HRIS', ['PL-008', 'PL-050', 'PL-051'], FORM_PRINTS, 'People', 'Payroll', 'HR office / Accounting', '',
      'Issued by payroll, not submitted: People -> Payroll -> the run -> payslips; employees see My payslips.'),
-    ('CBSUA-T-16', 'Clearance (students and employees)', 'HRIS', ['PL-060'], FORM_BLANK, 'ATLAS home (school-wide)', 'Clearance', 'HR office (employees) / Registrar (students)', 'Corrected 2026-11-29: the clearance is school-wide (students leaving or graduating, employees leaving or retiring), as the demo copy GEN-F-001 on the ATLAS home shows; it was listed under People only.',
+    ('CBSUA-T-16', 'Clearance (students and employees)', 'General', ['HRIS:PL-060', 'UIS:PL-52'], FORM_BLANK, 'ATLAS home (school-wide)', 'Clearance', 'HR office (employees) / Registrar (students)', 'Corrected 2026-11-29: the clearance is school-wide (students leaving or graduating, employees leaving or retiring), as the demo copy GEN-F-001 on the ATLAS home shows; it was listed under People only. For employees it is the CSC clearance from money, property and legal accountabilities (CS Form 7). For students, the holds by office (UIS PL-52) already block releasing documents until each office lifts its hold.',
      'Leaving employee -> each office -> HR; leaving or graduating student -> each office -> registrar; on paper. ATLAS has no clearance checklist or upload (PL-060 Missing): separation is a date and the Inactive status on the employee record.'),
     ('CBSUA-T-17', 'Job application form / letter of application', 'HRIS', ['PL-022'], FORM_BLANK, 'People', 'Recruitment', 'HR office', 'New 2026-11-29. Demo copy HR-F-020, Public, says "upload it with your application", but no default checklist item asks for it.',
      "Applicant -> HR: downloaded from the sign-in page's Forms (Public) or People -> Forms & downloads; uploaded under the opening -> Your documents only if HR adds an item for it (Edit -> Documents to upload, or HR settings -> Applicant documents). The typed alternative is the Cover note on People -> Job openings -> Apply."),
@@ -168,11 +233,13 @@ FORM_TEMPLATES = [
      'Employee -> head -> HR / L&D, on paper, with the IDP (CBSUA-T-14); no ATLAS screen (no L&D module, PL-054, PL-055).'),
     ('CBSUA-T-70', 'Comparative assessment of applicants (HRMPSB comparative list)', 'HRIS', ['PL-018', 'PL-021'], FORM_PRINTS, 'People', 'Recruitment', 'HR office / HRMPSB secretariat', 'New 2026-11-29 (People overflow: T-01 to T-19 are full, so People continues at T-70). Title and signature line in HR settings -> Assessment templates.',
      'Selection board (HRMPSB) -> appointing officer: assessors rate in People -> Ratings to do; HR prints People -> Recruitment -> Job openings -> the opening -> Comparative list -> Print.'),
+    ('CBSUA-T-71', 'Daily Time Record (CS Form 48)', 'HRIS', [], FORM_PRINTS, 'People', 'Attendance', 'HR office', 'New 2026-11-30 (owner decision 1): a prescribed form ATLAS will print from its own records (the DTR in People -> Attendance), like the PSIPOP; planned, not built yet. The uploaded form is the reference layout. No CBSUA item asks for it, but COA requires it monthly (issue F9).',
+     'Employee -> head of office (who certifies it) -> HR, monthly; ATLAS keeps the time entries in People -> Attendance but does not print CS Form 48 yet.'),
     ('CBSUA-T-20', 'Obligation Request and Status (ORS) / Budget Utilization Request and Status (BURS)', 'FMIS', ['PL-10', 'PL-15', 'PL-99'], FORM_PRINTS, 'Finance', 'Budget', 'Budget office', '',
      'Requesting office (Box A) -> budget office (Box B): typed in Finance -> Obligations -> New, or made from a PO or a payroll run; printed from the record.'),
     ('CBSUA-T-21', 'Disbursement Voucher (DV)', 'FMIS', ['PL-06', 'PL-100', 'PL-101', 'PL-117'], FORM_PRINTS, 'Finance', 'Disbursement', 'Accounting office', 'Its supporting documents (invoices, receipts, contracts) are evidence, not school forms; ATLAS takes no attachments on Finance documents (PL-117).',
      "Requesting office -> accounting (Box C) -> head of agency (Box D): Finance -> Disbursement vouchers -> New voucher -> Submit to accounting; Box C: Certify, ticking 'supporting documents complete and amount claimed proper' (the documents themselves stay on paper)."),
-    ('CBSUA-T-22', 'Request for Check Cancellation and Notice of Check Cancellation', 'FMIS', ['PL-34', 'PL-35'], FORM_BLANK, 'Finance', 'Cash', 'Cashier', 'Voids are recorded on the DV in ATLAS.',
+    ('CBSUA-T-22', 'Request for Check Cancellation and Notice of Check Cancellation', 'FMIS', ['PL-35'], FORM_BLANK, 'Finance', 'Cash', 'Cashier', 'Voids are recorded on the DV in ATLAS. PL-34 asked for a cancelled-checks report, which is not this form (to build in the cashier\'s register pack).',
      'Cashier -> accounting (and the bank), on paper; the accountant records it on the paid voucher: Finance -> Disbursement vouchers -> the DV -> Void payment (reason spoiled, stale, cancelled or lost).'),
     ('CBSUA-T-23', 'Report of Checks Issued', 'FMIS', ['PL-36', 'PL-37', 'PL-38'], FORM_PRINTS, 'Finance', 'Cash', 'Cashier', 'Not printed yet: the report is to build (PL-36).',
      'Cashier -> accounting and COA; to build (PL-36).'),
@@ -180,7 +247,7 @@ FORM_TEMPLATES = [
      'Cashier -> the bank (LDDAP-ADA, printed in Finance -> LDDAP-ADA) and accounting / COA (the report, to build).'),
     ('CBSUA-T-25', 'Monthly Report of Accountability for Accountable Forms (RAAF)', 'FMIS', ['PL-44', 'PL-45', 'PL-46'], FORM_PRINTS, 'Finance', 'Cash', 'Cashier', 'The RAAF covers O.R. booklets only for now (PL-44, PL-45).',
      'Cashier -> accounting and COA, monthly: Finance -> Accountable forms.'),
-    ('CBSUA-T-26', 'Advice of Checks Issued and Cancelled (ACIC)', 'FMIS', ['PL-49'], FORM_PRINTS, 'Finance', 'Cash', 'Cashier', 'Not printed yet: the ACIC is to build (PL-47 to PL-50).',
+    ('CBSUA-T-26', 'Advice of Checks Issued and Cancelled (ACIC)', 'FMIS', ['PL-47', 'PL-48', 'PL-49', 'PL-50', 'PL-51'], FORM_PRINTS, 'Finance', 'Cash', 'Cashier', 'Not printed yet: the ACIC is to build (PL-47 to PL-51); columns or signature lines are dropped only with the COA auditor\'s and the bank\'s written agreement.',
      'Cashier -> the bank and COA; to build.'),
     ('CBSUA-T-27', 'Monthly Report of Disbursement (Fund 101 / GAA)', 'FMIS', ['PL-54'], FORM_PRINTS, 'Finance', 'Reports', 'Accounting office', 'Not printed yet (PL-54).',
      'Accounting -> management and COA; to build.'),
@@ -192,7 +259,7 @@ FORM_TEMPLATES = [
      'Budget office -> DBM and COA: Finance -> Budget reports.'),
     ('CBSUA-T-31', 'Alphalist of Taxes Withheld', 'FMIS', ['PL-105'], FORM_PRINTS, 'Finance', 'Tax', 'Accounting office', 'ATLAS prints the monthly summary by ATC, the quarterly alphalist and BIR 2307; the Alphalist of Taxes Withheld is to build (PL-105).',
      'Accounting -> BIR: Finance -> Taxes withheld (filed in BIR\'s own systems).'),
-    ('CBSUA-T-32', 'Procurement forms: PPMP, PR, RFQ, Abstract of Quotations, BAC Resolution, PO / JO, NOD, IAR', 'FMIS', ['PL-05', 'PL-23', 'PL-29', 'PL-30', 'PL-114', 'PL-115'], FORM_BLANK, 'Finance', 'Procurement', 'BAC secretariat / Supply office', 'ATLAS already prints the PR, PO and IAR from its records; the PPMP, RFQ, abstract, BAC resolution and NOD come from Document circulation. Demo copy of the RFQ: FIN-F-005.',
+    ('CBSUA-T-32', 'Procurement forms: PPMP, PR, RFQ, Abstract of Quotations, BAC Resolution, PO / JO, NOD, IAR', 'FMIS', ['PL-04', 'PL-05', 'PL-22', 'PL-23', 'PL-28', 'PL-29', 'PL-30', 'PL-102', 'PL-113', 'PL-114', 'PL-115', 'PL-119'], FORM_BLANK, 'Finance', 'Procurement', 'BAC secretariat / Supply office', 'ATLAS already prints the PR, PO and IAR from its records; the PPMP, RFQ, abstract, BAC resolution and NOD come from Document circulation. Demo copy of the RFQ: FIN-F-005.',
      'PR: employee -> head -> supply office: Finance -> Supply & purchase requests -> Purchase request (approved in Purchase requests). RFQ: BAC -> suppliers, who return their quotations; no RFQ in ATLAS, the quotes are typed under Abstract of quotations (optional) on the PO. PO: Finance -> Purchase orders. IAR: delivery -> inspection committee / supply office: the PO -> IAR. PPMP, BAC resolution and NOD: on paper.'),
     ('CBSUA-T-33', 'Property Return Slip (semi-expendable and equipment)', 'FMIS', ['PL-112'], FORM_BLANK, 'Finance', 'Property', 'Supply office', 'The return is recorded in ATLAS with its condition.',
      'Custodian -> supply office, on paper; recorded in Finance -> Property -> the item -> Return (condition).'),
@@ -202,8 +269,8 @@ FORM_TEMPLATES = [
      "Officer -> accounting, on paper with the receipts; the accountant types it in Finance -> Cash advances -> Liquidate (Expenses, 'Liquidation Report, Appendix 44'), with the refund's O.R."),
     ('CBSUA-T-36', 'Requisition and Issue Slip (RIS, GAM Appendix 63)', 'FMIS', [], FORM_PRINTS, 'Finance', 'Supplies', 'Supply office', 'New 2026-11-29. No matrix item asks for it.',
      'Employee -> supply office: typed in Finance -> Supply & purchase requests -> Request supplies; approved and issued in Finance -> Requisitions; printed from the record.'),
-    ('CBSUA-T-37', 'Property Acknowledgment Receipt (PAR), Inventory Custodian Slip (ICS) and property / inventory transfer (PTR, ITR)', 'FMIS', [], FORM_PRINTS, 'Finance', 'Property', 'Supply office', 'New 2026-11-29. No matrix item asks for the forms themselves (RegSPI and RSPI from the ICS issues: CBSUA-T-39).',
-     'Custodian signs it and returns it to the supply office: Finance -> Property -> the item -> Issue (PAR or ICS) or Transfer; printed from the record. The employee sees it under Finance -> My accountabilities.'),
+    ('CBSUA-T-37', 'Property Acknowledgment Receipt (PAR), Inventory Custodian Slip (ICS) and property / inventory transfer (PTR, ITR)', 'FMIS', [], FORM_PRINTS, 'Finance', 'Property', 'Supply office', 'New 2026-11-29. ATLAS prints the PAR and the ICS from the record; a transfer (PTR, ITR) is recorded and numbered but not printed yet. No matrix item asks for the forms themselves (RegSPI and RSPI from the ICS issues: CBSUA-T-39).',
+     'Custodian signs it and returns it to the supply office: Finance -> Property -> the item -> Issue (PAR or ICS, printed from the record) or Transfer (recorded; the PTR or ITR is not printed yet). The employee sees it under Finance -> My accountabilities.'),
     ('CBSUA-T-38', 'Report of Collections and Deposits (RCD, GAM Appendix 26)', 'FMIS', ['PL-118'], FORM_PRINTS, 'Finance', 'Cash', 'Cashier', 'New 2026-11-29.',
      'Collecting officer -> accounting, with the O.R. duplicates and the deposit slips: Finance -> Collections & deposits -> Prepare RCD; printed from the record.'),
     ('CBSUA-T-39', 'Semi-expendable property reports: IIRUSP, RegSPI and RSPI (COA Circular 2022-004)', 'FMIS', ['PL-109', 'PL-110', 'PL-111'], FORM_PRINTS, 'Finance', 'Property', 'Supply office', 'New 2026-11-29. Not printed yet: the three reports are to build (PL-109 to PL-111).',
@@ -267,17 +334,17 @@ def form_flow(module, tag):
             f'Users: {module} -> Forms & downloads -> Search -> Download, or Get the form on the screen that asks for it; then print and fill it.\n'
             f'Help: Administrator guide -> "Upload a form"; {guide}.')
 HOW_TO = {
-    ('UIS', 'PL-52'): "Registrar or the office (Academic):\n1. Students -> the student -> Overview -> Holds -> Put a hold -> office, reason -> Put the hold.\n2. While it is on, Release and Print of the TOR or certifications are refused unless you give an override reason.\n3. Lift the hold when settled.\nAccountant (Finance): Student holds -> Put a hold / Lift.\nOptional (Settings -> Holds): A hold hides the student's grades (off by default; to confirm with the DPO).\nStudent: a red notice shows the hold and which office to see.\nHelp: Registrar guide -> holds; Accountant guide -> student holds.",
+    ('UIS', 'PL-52'): "Registrar or the office (Academic):\n1. Students -> the student -> Overview -> Holds -> Put a hold -> Office, Reason -> Put the hold.\n2. While it is on, Release and Print of the TOR or certifications are refused unless you give a Reason for overriding the hold (kept in the audit and on the printout).\n3. Lift the hold when settled: Lift -> note -> Lift.\nAccountant (Finance): Student holds -> Put a hold / Lift.\nThe offices that put holds: Academic -> Settings -> Enrollment workflow -> Offices that put holds -> Save.\nStudent: a notice shows the hold and which office to see.\nGrades are not hidden: hiding grades is not offered until the Data Protection Officer answers (owner decision 2026-11-30).\nHelp: Registrar guide -> 'Put a hold on a student, or lift it'; Accountant guide -> student holds.",
     ('UIS', 'PL-11'): 'Registrar (Academic):\n1. Fee schedules -> New schedule -> Term, Program, Year level (Start from: an empty schedule or a copy) -> Create.\n2. Add a line for each fee (Kind, Fee, Amount, Revenue item (Finance), FHE tick) -> Save lines -> Submit for approval -> Submit.\nAccountant (Finance):\n1. Revenue -> Fee schedules -> pick Waiting for approval -> open the schedule.\n2. Check each line -> Approve -> Approve (or Return -> What to fix -> Return).\nTo change an approved schedule: open it -> New version (approved again).\nNext term: open the schedule -> Copy to another term -> the term -> Copy (a draft to submit).\nRules: Fee schedules -> Rules tab.\nHelp: Registrar guide -> "Prepare a fee schedule and submit it"; Accountant guide -> "Approve a fee schedule".',
-    ('UIS', 'PL-29'): 'Registrar (Academic):\n1. Students -> the student -> Fees tab -> Assess (status becomes Assessed).\n2. The student is Officially enrolled when paid in full or nothing is left to pay (setting: Fee schedules -> Rules).\n3. To enroll officially before payment: Officially enroll... -> reason.\nThe status shows on the record, the lists and the COR.\nMany at once: Assessments -> Assess all not yet assessed -> Assess them.',
-    ('UIS', 'PL-39'): "Registrar (Academic):\n1. Students -> the student -> Fees tab -> Free higher education: each rule shows Met, Not met or Not known.\n2. Confirm when the rules decide it; otherwise Decide... -> Eligible or Not eligible, Reason -> Save the decision; Disqualification... to mark a reason.\n3. Re-assess: the assessment shows 'Less: Free Higher Education (RA 10931)' and the net payable; it prints on the COR.\nRules: Fee schedules -> Rules (to confirm with the school).",
+    ('UIS', 'PL-29'): 'Registrar (Academic):\n1. Students -> the student -> Fees tab -> Assess (status becomes Assessed).\n2. The student is Officially enrolled when paid in full or nothing is left to pay (setting: Fee schedules -> Rules).\n3. To enroll officially before payment: Officially enroll... -> reason.\nThe status shows on the record, the lists and the COR.\nMany at once: Assessments -> Assess all not yet assessed -> Assess them.\nThe student needs a Program (Students -> the student -> Profile) before Assess.\nHelp: Registrar guide -> "Assess a student".',
+    ('UIS', 'PL-39'): "Registrar (Academic):\n1. Students -> the student -> Fees tab -> Free higher education: each rule shows Met, Not met or Not known.\n2. Confirm when the rules decide it; otherwise Decide... -> Eligible or Not eligible, Reason -> Save the decision; Disqualification... to mark a reason.\n3. Re-assess: the assessment shows 'Less: Free Higher Education (RA 10931)' and the net payable; it prints on the COR.\nRules: Fee schedules -> Rules (to confirm with the school; the rules set by law are to get a 'prescribed' level an administrator cannot change, owner decision 2026-11-30).\nHelp: Registrar guide -> \"Decide free higher education\".",
     ('UIS', 'PL-28'): "Registrar (Academic):\n1. Students -> the student -> Fees tab -> Scholarships and grants -> Add -> Kind, Sponsor and Reference no. (optional), It gives (an amount or a percentage), Amount or percentage, Fee lines it covers -> Add -> Re-assess.\n2. Scholarships -> Import UniFAST file -> the CSV file, what UniFAST validated (Free higher education or a grant kind) and, if needed, the values that mean validated -> Preview.\n3. The file's columns: pick any ATLAS did not find -> Preview again -> read the preview -> Import.\n4. Each student is marked validated, not validated or not found; UniFAST validation files -> Report lists them.\nHelp: Registrar guide -> \"Import UniFAST's validation file\".",
-    ('UIS', 'PL-26'): 'Registrar (Academic): Reports -> Enrollment list -> FHE billing CSV (lecture and laboratory units and the amounts from each assessment).',
-    ('UIS', 'PL-38'): "Registrar (Academic): Students -> the student -> Fees tab -> Order of payment -> Make it (the number appears; it is in the cashier's queue).\nCashier (Finance):\n1. Revenue -> Orders of payment -> To be paid.\n2. Receive payment on the row -> fund cluster (if several), Amount received, Date, Mode -> Issue O.R. (the O.R. opens to print).\n3. The student becomes officially enrolled per the rule.\nStudent: Academic -> My assessment shows the order of payment, payments and balance.\nPrinting is optional: Print on the order of payment (Finance) or on My assessment.",
-    ('UIS', 'PL-51'): "Registrar (Academic): Students -> the student -> Fees tab -> Order of payment -> Make it (the number appears; it is in the cashier's queue).\nCashier (Finance):\n1. Revenue -> Orders of payment -> To be paid.\n2. Receive payment on the row -> fund cluster (if several), Amount received, Date, Mode -> Issue O.R. (the O.R. opens to print).\n3. The student becomes officially enrolled per the rule.\nStudent: Academic -> My assessment shows the order of payment, payments and balance.\nPrinting is optional: Print on the order of payment (Finance) or on My assessment.",
+    ('UIS', 'PL-26'): 'Registrar (Academic): Reports -> Enrollment list -> FHE billing CSV (lecture and laboratory units and the amounts from each assessment). It lists the officially enrolled; tick Include assessed students only when UniFAST asks. Keep the file you send: the CSV is worked out again from the current assessments each time.',
+    ('UIS', 'PL-38'): "Registrar (Academic): Students -> the student -> Fees tab -> Order of payment -> Make it (the number appears; it is in the cashier's queue).\nMake it waits for the FHE decision: until free higher education is decided (Fees tab -> Free higher education -> Confirm, or Decide...), the Order of payment button is greyed out ('Free higher education is not decided yet').\nCashier (Finance):\n1. Revenue -> Orders of payment -> To be paid.\n2. Receive payment on the row -> fund cluster (if several), Amount received, Date, Mode -> Issue O.R. (the O.R. opens to print).\n3. The student becomes officially enrolled per the rule.\nStudent: Academic -> My assessment shows the order of payment, payments and balance.\nPrinting is optional: Print on the order of payment (Finance) or on My assessment.\nHelp: Cashier guide -> 'Receive a payment on an order of payment'; Registrar guide -> 'Decide free higher education'.",
+    ('UIS', 'PL-51'): "Registrar (Academic): Students -> the student -> Fees tab -> Order of payment -> Make it (the number appears; it is in the cashier's queue).\nMake it waits for the FHE decision: until free higher education is decided (Fees tab -> Free higher education -> Confirm, or Decide...), the Order of payment button is greyed out ('Free higher education is not decided yet').\nCashier (Finance):\n1. Revenue -> Orders of payment -> To be paid.\n2. Receive payment on the row -> fund cluster (if several), Amount received, Date, Mode -> Issue O.R. (the O.R. opens to print).\n3. The student becomes officially enrolled per the rule.\nStudent: Academic -> My assessment shows the order of payment, payments and balance.\nPrinting is optional: Print on the order of payment (Finance) or on My assessment.\nHelp: Cashier guide -> 'Receive a payment on an order of payment'; Registrar guide -> 'Decide free higher education'.",
     ('HRIS', 'PL-053'): "HR (People):\n1. HR dashboard -> Due in the next 30 days (or People -> Due dates).\n2. Filter by rule, campus, office or window (overdue, next 30/60/90/180 days, 12 months), or search.\n3. Mark done on a row -> Done on, note (for a step increment keep 'Record this date on the employee record as the date of last step increment' ticked) -> Mark done.\n4. Snooze -> 7 to 90 days, note -> Snooze (it comes back by itself).\n5. Show snoozed and done -> Reopen to undo.\n6. Export CSV or Print.\n7. Open 'dates are missing' to see who lacks an end date or birth date; fill them in Employees -> Edit -> Dates for due-date alerts.\n8. HR settings -> Alerts and due dates: lead days, period/age, statuses, who is told -> Save alert settings.\nEmployee (if HR turns it on for renewal or retirement): My HR record -> Coming up; the same alert arrives on the bell.\nHelp: HR guide -> due dates.",
     ('HRIS', 'PL-023'): 'Employee (People):\n1. My HR record -> Work experience -> Add an entry (or Add another entry).\n2. Dates (or tick Present), position, agency, Government service (Yes or No) and the rest; Add another accomplishment for each one -> Add.\n3. Reorder with the arrows; Edit or Remove.\n4. Work Experience Sheet -> untick entries to leave off -> Print.\nApplicant: People -> My work experience -> Add an entry -> Add -> Work Experience Sheet -> Print.\nHR:\n1. Employees -> the employee -> Work experience -> Verify (or Mark not verified).\n2. Long history: Import CSV -> Download the template -> fill it -> choose the file -> Import.\n3. Work Experience Sheet -> Print. For an applicant: the opening -> their name -> Work experience -> Verify.\nHelp: Employee guide -> work experience; HR guide; Applicant guide.',
-    ('HRIS', 'PL-025'): 'HR (People):\n1. HR settings -> Appointment papers: signatories, agency, place; replace the built-in wording with your CSC forms -> Save appointment papers.\n2. Recruitment -> Job openings -> the opening -> Appoint on the Selected application (Appointment to come back to one already started).\n3. Check every field, pick the Status of appointment -> Save and continue.\n4. Issue papers -> tick the papers -> Issue; View and print -> Print for each.\n5. Confirm the appointment: pick the Account type -> Confirm the appointment -> confirm (close the opening if offered).\n6. When the person assumes: Date of assumption -> keep Issue the certificate now ticked -> Record the date of assumption.\n7. To correct an issued paper: Cancel and reissue -> reason and corrections -> Cancel and reissue.\nAppointed person: sign in with the same username and password -> My HR record -> Appointment papers -> the paper -> Print.\nHelp: HR guide -> appointments; Employee guide -> appointment papers.',
+    ('HRIS', 'PL-025'): 'HR (People):\n1. HR settings -> Appointment papers: signatories, agency, place; replace the built-in wording with your CSC forms -> Save appointment papers.\n2. Recruitment -> Job openings -> the opening -> Appoint on the Selected application (Appointment to come back to one already started).\n3. Check every field, pick the Status of appointment -> Save and continue.\n4. Issue papers -> tick the papers -> Issue; View and print -> Print for each.\n5. Confirm the appointment: pick the Account type -> Confirm the appointment -> confirm (close the opening if offered). Only Staff, HR and payroll are offered (Staff by default), so a faculty hire currently gets a Staff account: ask an administrator for the teacher account in Learn until this is fixed.\n6. When the person assumes: Date of assumption -> keep Issue the certificate now ticked -> Record the date of assumption.\n7. To correct an issued paper: Cancel and reissue -> reason and corrections -> Cancel and reissue.\nAppointed person: sign in with the same username and password -> My HR record -> Appointment papers -> the paper -> Print.\nHelp: HR guide -> appointments; Employee guide -> appointment papers.',
     ('HRIS', 'PL-032'): 'Work experience (done): My HR record -> Work experience -> Add another entry at the bottom; Add another accomplishment inside an entry; HR can Import CSV for long histories. Other PDS sections follow PL-017.',
     ('HRIS', 'PL-017'): 'Work experience part (done): see PL-023. The other PDS sections (family, education, eligibility, voluntary work, training, references) are not built yet.',
     ('HRIS', 'PL-021'): "HR (People):\n1. HR settings -> Assessment templates: pick Combine the assessors' ratings (average / without highest and lowest / board consensus); for promotions add a Performance rating criterion and replace the example values -> Save assessment templates.\n2. Recruitment -> Job openings -> the opening -> Selection board -> Name the assessors -> choose each person, type a title (e.g. Chairperson) -> Save the board.\n3. Follow 'Rated by 2 of 3' in the Rating column.\n4. HR may also rate for the HR office: the opening -> Rate on the applicant's row -> a score 0-100 per criterion -> Save rating (optional when a board is named).\n5. Board consensus: Rating on the applicant's row -> type the agreed scores -> Save the consensus.\n6. Comparative list -> Export CSV or Print.\nAssessor (People):\n1. Ratings to do -> the opening -> Rate on an applicant.\n2. A score 0-100 per criterion (performance rating: pick the adjectival rating and type the Source).\n3. Save draft, or Submit rating.\nHelp: HR guide -> selection board; Assessor guide.",
@@ -302,13 +369,30 @@ HOW_TO = {
     ('HRIS', 'PL-001'): form_flow('People', 'CBSUA-T-13'),
     ('HRIS', 'PL-031'): form_flow('People', 'CBSUA-T-01'),
     ('HRIS', 'PL-035'): form_flow('People', 'CBSUA-T-09'),
-    ('HRIS', 'PL-036'): form_flow('People', 'CBSUA-T-10'),
-    ('HRIS', 'PL-044'): form_flow('People', 'CBSUA-T-12'),
-    ('FMIS', 'PL-34'): form_flow('Finance', 'CBSUA-T-22'),
-    ('FMIS', 'PL-35'): form_flow('Finance', 'CBSUA-T-22'),
+    ('HRIS', 'PL-036'): ('File it in People -> Leave & requests -> File a request: the leave is filed and decided in ATLAS. The paper Application for Leave (T-10) is only the copy to sign where the office still asks for one, not a second filing.\n'
+                         'Employee (People):\n1. Leave & requests -> File a request -> Request (the leave type), From, To, Reason (attach the medical certificate if asked) -> Submit for approval.\n2. The bell says when HR decides; approved days appear in your attendance.\n'
+                         'HR (People): Leave & approvals -> Requests -> Approve (or Reject) on the row.\n'
+                         'The paper form: ' + form_flow('People', 'CBSUA-T-10') + '\nOwner decision 2026-11-30: ATLAS will print CSC Form 6 from the approved request (planned).'),
+    ('HRIS', 'PL-044'): ('File it in People -> Leave & requests -> File a request: the remote day is filed and decided in ATLAS. The monitoring form (T-12, targets and accomplishments) goes to the supervisor on paper: a remote request takes no attachment yet.\n'
+                         'Employee (People): Leave & requests -> File a request -> Request: Remote work (work from home), From, To, Reason -> Submit for approval.\n'
+                         'The monitoring form: ' + form_flow('People', 'CBSUA-T-12')),
+    ('FMIS', 'PL-34'): ('Today a void is recorded on the voucher; the cancelled-checks report is still to build.\nAccountant (Finance):\n1. Disbursement vouchers -> the DV -> Void payment -> Reason (spoiled, stale, cancelled or lost), Date -> Void payment.\n2. The payment entry is reversed and the voucher goes back to "to pay".'),
+    ('FMIS', 'PL-35'): ('Accountant (Finance): record the void on the voucher: Disbursement vouchers -> the DV -> Void payment -> Reason (spoiled, stale, cancelled or lost), Date -> Void payment. The Request and Notice of Check Cancellation are offered there (Get the form).\n'
+                        'The forms: ' + form_flow('Finance', 'CBSUA-T-22')),
     ('FMIS', 'PL-112'): form_flow('Finance', 'CBSUA-T-33'),
     ('HRIS', 'PL-026'): BRANDING_FLOW + '\nHR Manager (People): System -> Document circulation -> Show them (forms awaiting a file) -> Upload the file on the row of the form (e.g. T-06, the certificate) -> the form with CBSUA\'s letterhead -> Upload and publish. Appointment papers: HR settings -> Appointment papers -> Agency on the papers, Place, Form number to print -> Save appointment papers.',
     ('UIS', 'PL-16'): BRANDING_FLOW,
+    # Configurable rows: the steps for onboarding (council review 2026-11-30; labels checked in public/js).
+    ('HRIS', 'PL-038'): 'HR (People):\n1. Leave & approvals -> Leave types -> Add leave type (or Edit on a row).\n2. Code, Name, Annual credits (blank = no limit), Paid leave, Who gets it, Limited to (a gender), Medical certificate needed when longer than (days) -> Add or Save.\n3. To add Special Privilege Leave with the code SPL, first Edit Solo Parent Leave and give it another code (e.g. SOLO): codes are unique.\nNot possible yet: Forced Leave charged to Vacation Leave (a CSC leave preset is planned). The CSC Omnibus Rules ask for a medical certificate only beyond 5 days of sick leave: to confirm with HR.\nHelp: HR guide -> "Manage leave types".',
+    ('HRIS', 'PL-062'): 'Administrator (Admin panel):\n1. Settings & branding -> Numbering -> Employee numbers: type the format with {YYYY} or {YY} (year), {MM} (month) and {N} (serial, e.g. {N4} for 4 digits); Next shows the number it would give.\n2. Save settings.\nNot possible yet: a campus part or the year hired (the year is the year the number is given). Send us a sample number first.',
+    ('FMIS', 'PL-02'): 'Chief Accountant or administrator (Finance -> Control panel):\n1. Taxes & rules -> Withholding taxes on government money payments -> Add ATC (ATC, Kind, Payee, Nature, Rate %, Description) -> Save.\n2. Banks & fees -> Bank accounts -> Add bank account (Bank, Account no., Fund, Ledger account) -> Save.\n3. Funds & offices -> Fund clusters in use (tick), Responsibility centers (offices), Programs, activities and projects -> Save.\n4. Users -> New account, or Change on a row; Roles and what they may do lists each Finance role.\nAdministrator (Admin panel): System -> Roles & permissions -> tick or untick -> Save permissions.',
+    ('FMIS', 'PL-11'): 'Chief Accountant or administrator (Finance -> Control panel -> Banks & fees):\n1. Fees collected on official receipts -> Add fee.\n2. Fee (name), Credit to (the revenue account), Default amount, Fund.\n3. Save. The fee is offered on Issue O.R. and in the fee schedules.',
+    ('FMIS', 'PL-75'): 'Chief Accountant or administrator (Finance -> Control panel -> Funds & offices):\n1. Fund clusters in use: tick 06 Business Related Funds; untick 07 Trust Receipts.\n2. Save. A cluster already used by a document cannot be removed.',
+    ('LMS', 'PL-08'): 'Administrator (Admin panel):\n1. System -> Roles & permissions: each account type in a column, each permission in a row, by system (Learn, Academic, People, Finance).\n2. Tick or untick -> Save permissions (Restore built-in undoes a change).\n3. One person only: System -> Users & Access -> Access on their row -> add or remove a permission.\nNot possible yet: account types of your own (e.g. Program chair, VPAA).',
+    ('LMS', 'PL-09'): 'Administrator (Admin panel):\n1. Faculty accounts: Teachers (System -> Users & Access lists every account).\n2. What faculty may do: System -> Roles & permissions -> the Teacher column -> tick or untick -> Save permissions.\n3. One faculty member only: System -> Users & Access -> Access on their row.',
+    ('UIS', 'PL-17'): "Registrar (Academic):\n1. Settings -> Rules and signatory -> Registrar's name (signature line) and Title.\n2. Save. The name prints on the TOR, the certifications and the COR.\nOne name serves every campus today.\nHelp: Registrar guide -> 'Change the academic settings'.",
+    ('UIS', 'PL-20'): "Registrar (Academic): Settings -> Rules and signatory -> Registrar's name (signature line) and Title -> Save (as UIS PL-17).",
+    ('UIS', 'PL-48'): 'Administrator (Admin panel):\n1. System -> Roles & permissions -> the Academic permission "Edit student records, credit subjects, post grade sheets, issue documents".\n2. Tick it for the account type that should edit student information (it also lets them post grade sheets and issue documents) -> Save permissions; or give it to one person: System -> Users & Access -> Access.\nThe staff member then edits: Academic -> Students -> the student -> Profile -> Save. Every change is kept under History.',
     ('UIS', 'PL-37'): BRANDING_FLOW,
     ('UIS', 'PL-49'): BRANDING_FLOW,
 }
@@ -332,10 +416,13 @@ for ws in wb_in.worksheets:
         status = next((x for x in ('Has', 'Configurable', 'Partly', 'Missing', 'Not ATLAS') if raw.lower().startswith(x.lower())), raw)
         p, note = plan(tab, str(iid).strip(), status, m['status'])
         upd = UPDATES.get((tab, str(iid).strip()))
-        if upd: note = (note + ' ' if note else '') + upd
-        records.append(dict(forms='\n'.join(f'{f[0]} {f[1]}' for f in FORM_TEMPLATES if f[2] == tab and str(iid).strip() in f[3]), howto=HOW_TO.get((tab, str(iid).strip()), ''), tab=tab, id=str(iid).strip(), module=module or '', user=user or '', cat=cat or '', desc=str(desc or '').strip(), prio=prio or '',
+        if upd: note = (note + ('' if note.endswith('.') else '.') + ' ' if note else '') + upd
+        records.append(dict(forms='\n'.join(f'{f[0]} {f[1]}' for f in FORM_TEMPLATES if (tab, str(iid).strip()) in form_items(f)), howto=HOW_TO.get((tab, str(iid).strip()), ''), tab=tab, id=str(iid).strip(), module=module or '', user=user or '', cat=cat or '', desc=str(desc or '').strip(), prio=prio or '',
                             status=status, status_full=m['status'], where=m['where'], meet=m['meet'], effort=m['effort'], plan=p, note=note, area=m['area']))
 
+# The offices the questions go to (owner decision 6, 2026-11-30), in the order of the packets.
+OFFICES = [('Registrar', 'REG'), ('HR', 'HR'), ('Accounting', 'ACC'), ('Budget', 'BUD'), ('Cashier', 'CSH'), ('Supply / BAC', 'SUP'),
+           ('UniFAST focal person', 'UNI'), ('DPO', 'DPO'), ('ICT', 'ICT'), ("President's office / Admin", 'ADM')]
 # ---------- styles ----------
 MAROON = '5D0013'
 HEAD = Font(bold=True, color='FFFFFF', name='Calibri', size=11)
@@ -355,9 +442,12 @@ ws = wb.active
 ws.title = 'Summary'
 ws['A1'] = 'CBSUA end-user requests vs Lancaster ATLAS'
 ws['A1'].font = TITLE
-ws['A2'] = 'Source: CBSUA punch list from the October 15, 2026 demos of the current vendor\'s systems (269 items). Coverage checked against the ATLAS code; updated 2026-11-29 (version 0.8.0-alpha). Changes since the first version: sheet "Change log". Council recommendations: lms/docs/council/2026-11-cbsua-requests/README.md.'
+ws['A2'] = 'Source: CBSUA punch list from the October 15, 2026 demos of the current vendor\'s systems (269 items). Coverage checked against the ATLAS code; updated 2026-11-30 after a second council review (version 0.8.0-alpha). Changes since the first version: sheet "Change log". Questions for each office: sheet "Questions for CBSUA".'
 ws['A2'].font = SUB
 ws.merge_cells('A2:H2'); ws['A2'].alignment = WRAP; ws.row_dimensions[2].height = 45
+ws['A3'] = 'Has means ATLAS does it; it does not mean ready to go live. The first council\'s gates (storage, separation of duties, F1–F9) are still open.'
+ws['A3'].font = Font(bold=True, color='C00000')
+ws.merge_cells('A3:H3'); ws['A3'].alignment = WRAP; ws.row_dimensions[3].height = 30
 tabs = ['HRIS', 'FMIS', 'LMS', 'UIS', 'Cross-System']
 statuses = ['Has', 'Configurable', 'Partly', 'Missing', 'Not ATLAS']
 r0 = 4
@@ -414,6 +504,20 @@ for i, (k, v) in enumerate(legend, r2 + 1):
     if fill: a.fill = PatternFill('solid', fgColor=fill)
     b = ws.cell(i, 2, v); ws.merge_cells(start_row=i, start_column=2, end_row=i, end_column=8); b.alignment = WRAP
     ws.row_dimensions[i].height = 30
+r3 = r2 + len(legend) + 2
+ws.cell(r3, 1, 'Questions for CBSUA, by office').font = Font(bold=True, size=12, color=MAROON)
+for j, h in enumerate(['Office', 'Questions', 'Before pilot'], 1):
+    c = ws.cell(r3 + 1, j, h); c.font = HEAD; c.fill = HEAD_FILL; c.alignment = CENTER; c.border = BORDER
+for i, (office, _) in enumerate(OFFICES + [('All', '')], r3 + 2):
+    ws.cell(i, 1, office).border = BORDER
+    if office == 'All':
+        vals = [f'=SUM(B{r3+2}:B{i-1})', f'=SUM(C{r3+2}:C{i-1})']
+    else:
+        vals = [f'=COUNTIFS(\'Questions for CBSUA\'!$A:$A,"{office}")', f'=COUNTIFS(\'Questions for CBSUA\'!$A:$A,"{office}",\'Questions for CBSUA\'!$D:$D,"Before pilot")']
+    for j, v in enumerate(vals, 2):
+        c = ws.cell(i, j, v); c.alignment = CENTER; c.border = BORDER
+    if office == 'All':
+        for j in range(1, 4): ws.cell(i, j).font = Font(bold=True)
 ws.column_dimensions['A'].width = 26
 for col in 'BCDEFG': ws.column_dimensions[col].width = 16
 ws.column_dimensions['H'].width = 22
@@ -432,7 +536,7 @@ def item_sheet(name, recs):
     # Column order in the sheet: Tab, ID, Module, User, Request, Priority, Area, Status, Where, Meet, Effort, Note, Plan, comments...
     for i, x in enumerate(recs, 2):
         module = ' / '.join(v for v in (str(x['module']), str(x['cat'])) if v and v not in ('None',))
-        vals = [x['tab'], x['id'], module, x['user'], x['desc'], x['prio'], x['area'], x['status'], x['where'], x['meet'], x['effort'], x['note'], x['plan'], x['howto'], x['forms'], '', '']
+        vals = [x['tab'], x['id'], module, x['user'], x['desc'], x['prio'], x['area'], x['status'], plain(x['where']), plain(x['meet']), x['effort'], plain(x['note']), x['plan'], plain(x['howto']), x['forms'], '', '']
         for j, v in enumerate(vals, 1):
             c = ws.cell(i, j, v); c.alignment = WRAP; c.border = BORDER
         for j in (2, 6, 8, 11): ws.cell(i, j).alignment = CENTER
@@ -461,7 +565,7 @@ for j, (h, w) in enumerate(hdr, 1):
 i = 2
 for x in records:
     if x['plan'] in ('Declined / redesigned', 'Decision needed'):
-        for j, v in enumerate([x['tab'], x['id'], x['desc'], x['plan'], x['note']], 1):
+        for j, v in enumerate([x['tab'], x['id'], x['desc'], x['plan'], plain(x['note'])], 1):
             c = ws.cell(i, j, v); c.alignment = WRAP; c.border = BORDER
         ws.cell(i, 4).fill = PatternFill('solid', fgColor=PLAN_FILL[x['plan']])
         i += 1
@@ -478,7 +582,7 @@ issues = [
     ('F6', 'Finance', 'ADA Disbursement Journal (GAM App. 52) missing; bank reconciliation has App. 81 only (no App. 80 for the MDS account); liquidations post to the General Journal.', 'Add the ADA journal and App. 80; post liquidations to the Cash Disbursement Journal.'),
     ('F7', 'System', 'The settings change log keeps only 5,000 entries and cannot undo values over 20 kB; the settings import rolls back from a snapshot.', 'An uncapped, append-only change log and transactional imports with the storage move.'),
     ('F8', 'Academic', 'The public document check (/verify) shows the GWA.', 'For the DPO to decide; possibly show only that the document is genuine.'),
-    ('F9', 'People', 'No Daily Time Record printout (CS Form 48), which COA requires.', 'Add the DTR printout on the document template engine.'),
+    ('F9', 'People', 'No Daily Time Record printout (CS Form 48), which COA requires.', 'A built-in CS Form 48 print from the DTR, like the PSIPOP (owner decision 1, 2026-11-30: prescribed forms ATLAS prints from its own records are built in, not deferred templates). Planned.'),
 ]
 hdr = [('#', 6), ('Area', 14), ('Issue in ATLAS today', 80), ('Recommended fix (awaiting approval)', 70)]
 for j, (h, w) in enumerate(hdr, 1):
@@ -490,143 +594,198 @@ for i, row in enumerate(issues, 2):
 ws.freeze_panes = 'A2'
 
 # ---------- Questions for CBSUA ----------
-# Raised while building (newest first), then those in the council's maps. Answers are filled in by hand.
+# One packet per office (owner decision 6, 2026-11-30): each question says what the office is asked for (Send us,
+# Confirm the default, Decide) and when it is needed (Before pilot, Later). Built from the questions raised while
+# building and the matrix files' question sections (which stay in the md files for developers), with the duplicates
+# merged, the stale ones dropped and the missing ones added by the council review. Answers are filled in by hand.
+SEND, CONF, DEC = 'Send us', 'Confirm the default', 'Decide'
+PRE, LATER = 'Before pilot', 'Later'
 BUILD_QUESTIONS = [
-    # (area, item, ask whom, question)
-    ('UIS', 'PL-52', 'Registrar / DPO', "Should a hold hide the student's grades at all (off by default)? Which offices may put holds (registrar, accounting, library, clearance, others)? Should a hold block every certification or only the TOR?"),
-    ('UIS', 'PL-38', 'Registrar / Cashier', 'Should payments made outside ATLAS (a typed O.R. number) ever be allowed for document requests? It is off by default. Which Finance revenue items are used for document fees (transcript, certifications)?'),
-    ('UIS', 'PL-29', 'Registrar', 'May grades of a student who is not officially enrolled be posted with a reason (a promissory note, for example), or never?'),
-    ('UIS', 'PL-39', 'Registrar', 'Are the Create Student Account fields right (program, student type and year, sex, birth date, citizenship required; LRN, address, first degree optional)? Should LRN be required for new students from senior high school? Should a student whose FHE is undecided be assessed (today: assessed, not billed)?'),
-    ('LMS', 'PL-12', 'Registrar', "May students without a program request general-education subjects in Learn? Today seat requests are limited to the student's program or curriculum."),
-    ('UIS', 'PL-28', 'UniFAST focal person', "Does UniFAST's validation file carry an amount column, and under which header? (Used when 'Add missing grants from the file' is on.)"),
-    ('UIS', 'PL-11', 'Registrar / Accounting', 'Please send the current fee schedule per program and year level (tuition per unit, laboratory fees per unit or per subject, miscellaneous and other school fees) and the revenue account and fund of each fee.'),
-    ('UIS', 'PL-39', 'Registrar', 'Which miscellaneous and other school fees does Free Higher Education cover? What is the residency rule (program length plus how many years; do summers count)? Which disqualifications apply, and how are citizenship and an earlier degree verified?'),
-    ('UIS', 'PL-28', 'UniFAST focal person', 'Which grants reduce fees (TES is often paid as cash, not deducted)? Please send a sample UniFAST validation file and the current Form 2 billing template.'),
-    ('UIS', 'PL-29', 'Accounting / Cashier', 'Is a student officially enrolled only when paid in full, or after a down payment (what percentage)?'),
-    ('UIS', 'PL-38', 'Cashier', 'Does the order of payment ever need to be printed? It is on screen now, with a plain Print button.'),
-    ('All', 'CBSUA form templates', 'Each office', "Please send each form on the 'CBSUA form templates' sheet as used today: the blank template (Word/Excel or PDF) and one filled sample, with its form code and revision, and say which may be downloaded by the public."),
-    ('HRIS', 'PL-053', 'HR office', 'Probation: is the evaluation due 6 months from the assumption or the effective date? Is there also a 3-month evaluation?'),
-    ('HRIS', 'PL-053', 'HR office', 'Step increments: 3 years from the last step or the last appointment? Do promotions and transfers restart the count? Do leave without pay or an unsatisfactory rating move the date?'),
-    ('HRIS', 'PL-053', 'HR office', 'Renewal: are 60, 30 and 7 days the right lead times, and which statuses are renewed? Do coterminous appointments carry an end date?'),
-    ('HRIS', 'PL-053', 'HR office', "Retirement: should optional retirement (60) also check 15 years of service? Is 180 days' notice enough for the GSIS papers?"),
-    ('HRIS', 'PL-053', 'HR office', "Who should be told: heads of office (ATLAS needs an employee-to-head link first) and the employees themselves? Should job orders' and contracts of service's end dates be tracked too?"),
-    ('All', 'Document circulation', 'Records office / each office', "Which forms does each office hand out today, with their form codes and revisions? Who keeps each office's forms (default: registrar for Academic and Learn, HR Manager for People, Chief Accountant for Finance)? Should supply or budget officers also keep Finance's forms?"),
-    ('All', 'Document circulation', 'Records office', 'Should a new version of a form be approved before users see it (for example by the records or QMS office)? ATLAS publishes on upload today.'),
-    ('HRIS', 'PL-025', 'HR office', 'Which revisions of the appointment form, the oath of office and the certificate of assumption do you use? Please send filled samples, the exact Filipino oath wording, and say whether form numbers are printed.'),
-    ('HRIS', 'PL-023', 'HR office', 'Does the Work Experience Sheet list the same fields as your copy? Which PDS revision applies, and how are salary grade and step written there?'),
-    ('HRIS', 'PL-025', 'HR office', "Is the list of natures of appointment right (original, promotion, transfer, reemployment, reappointment, reclassification, demotion)? What are your standard 'vice' reasons?"),
-    ('HRIS', 'PL-025', 'HR office', 'Who signs each paper (appointing authority, HRMO, HRMPSB chairperson, head of office)? Who administers the oath?'),
-    ('HRIS', 'PL-025', 'HR office', 'When does an appointment take effect? Can the date of assumption come before the date of signing?'),
-    ('HRIS', 'PL-023', 'HR office', "Should an applicant's work experience lock on any decision, or only once Selected (as now)?"),
-    ('HRIS', 'PL-025', 'HR office', 'When an outside applicant becomes an employee, which account type should they get, and which record fields should HR fill in at once?'),
-    ('HRIS', 'PL-021', 'HR office', "Which combining rule does the merit selection plan use (average, without highest and lowest, board consensus)? Is the average taken per criterion or of each assessor's total?"),
-    ('HRIS', 'PL-021', 'HR office', "How are adjectival ratings converted to points (examples: Outstanding 100, Very Satisfactory 90, Satisfactory 75, Unsatisfactory 50, Poor 25)? Which period's IPCR counts? Do external applicants get a typed score or 'not applicable'?"),
-    ('HRIS', 'PL-021', 'HR office', 'Should assessors see the combined result after submitting? May they change a submitted rating?'),
-    ('HRIS', 'PL-022 / PL-006 / PL-007', 'HR office', 'What are the document checklists for faculty and non-teaching posts? Is 2 MB per file confirmed? Should Word and Excel be accepted?'),
-    ('HRIS', 'PL-022', 'HR office', "Should 'required documents before applying' be on by default for some openings?"),
-    ('HRIS', 'PL-022', 'DPO', "How long are an internal applicant's files kept for a decided application not in the pool (now: until HR removes them)? Is an appeal period a reason to keep files longer?"),
-    ('HRIS', 'PL-022', 'DPO', 'Are audited downloads by assessors enough, or should viewing in the browser replace downloading?'),
-    ('HRIS', 'PL-018', 'HR office', 'What are the merit selection plan criteria and weights for faculty and for non-teaching positions? (ATLAS ships example templates to replace.)'),
-    ('HRIS', 'PL-018', 'HR office', 'Faculty ranking (NBC 461): a separate template, or separate categories by rank?'),
-    ('HRIS', 'PL-018 / PL-021', 'HR office', 'Does the process publish comparative assessment results to applicants? Today applicants never see scores.'),
-    ('HRIS', 'PL-021', 'HR office', 'How many assessors usually sit on a selection board, and who chairs it?'),
-    ('HRIS', 'PL-021', 'HR office', "Exact caption, name and title on the comparative list's signature line."),
-    ('HRIS', 'PL-020', 'HR office', 'Is a 12-month pool right? Should HR be able to add to the pool only after an outcome?'),
-    ('HRIS', 'PL-020', 'DPO', "Is the pool opt-in wording and its privacy note enough as consent (RA 10173)? Should a pool member's best rating be kept in the pool? Is keeping the applicant account open for the pool period acceptable?"),
-    ('HRIS', 'PL-020', 'DPO', 'Retention after purge: anonymous scores kept (so rankings stay true), comments removed. Is that right?'),
-    ('HRIS', 'PL-019', 'DPO', 'Is the "confidential" footer enough on printed applicant profiles?'),
-    ('Academic', 'Student registration', 'Registrar', 'Titles on the registration form: is Mr., Ms., Mrs. the full list, or should Dr., Engr., Atty. or a neutral option be added?'),
-    ('Academic', 'Student registration', 'Legal office / DPO', 'Terms of Use and Privacy Policy: will the university give a link or text for each? Is the built-in privacy notice acceptable until then (it lists what the form collects and why)?'),
-    ('Academic', 'Student registration', 'Registrar', 'Mobile numbers: Philippine mobiles only (09XXXXXXXXX / +639XXXXXXXXX), or also landlines and foreign numbers for international applicants?'),
-    ('Academic', 'Student registration', 'Registrar', 'Should the middle name be required? Is a separate suffix field (Jr., III) needed for TORs?'),
-    ('Academic', 'Student registration', 'Registrar', 'Should registrars get a bell notice for each new registration? Today they see the Applicants count only.'),
-    ('HRIS', 'PL-016', 'HR office', 'Which applicant sign-up fields should be asked, and which required? (Suggested: all hidden except the mobile number; the rest with the application or the PDS.)'),
-    ('HRIS', 'PL-016', 'HR office', 'Is 18 the right minimum age for applicants, or does it depend on the position?'),
-    ('HRIS', 'PL-016', 'HR office / DPO', 'Sex at sign-up: is Male / Female (as on the PDS) enough, or should there be "prefer not to say" when the field is optional?'),
-    ('HRIS', 'PL-016', 'HR office', 'Should "preferred campus" also allow an office or college?'),
-    ('HRIS', 'PL-030', 'HR office', 'Which PDS revision and date format (dd/mm/yyyy?) apply? Dates currently show as "Apr 17, 1996".'),
-    ('HRIS', 'PL-022', 'HR office', 'Which documents should each application ask for, and are they per position?'),
-    ('HRIS', 'PL-015', 'HR office', 'Do the five default recruitment stages (Application received, Initial screening, Assessment, Deliberation, Final decision) match the merit selection plan? Are others needed (background check, posting of comparative assessment results, pre-employment requirements)?'),
-    ('HRIS', 'PL-015', 'HR office', 'Keep the "Not qualified" outcome? Is its wording to applicants right?'),
-    ('HRIS', 'PL-015 / PL-018', 'HR office', 'Do faculty and non-teaching positions follow different recruitment stages?'),
-    ('HRIS', 'PL-015', 'HR office', 'How should notes to applicants be signed: "HR office", "Human Resource Management Office", or another name?'),
-    ('HRIS', 'PL-015', 'HR office', 'When HR moves an application back a stage, should the applicant see the reason (today they see the new stage, not the reason)?'),
-    ('HRIS', 'PL-015', 'HR office', 'Should examination and interview dates be fields on the tracker rather than written in a note?'),
-    ('HRIS', 'PL-014', 'HR office / Budget Officer', 'Please send the PSIPOP sample and the current plantilla item list with fund sources, to check the printed columns.'),
-    ('HRIS', 'PL-014', 'HR office / Budget Officer', 'What values do Area code, Area type and Level take on the PSIPOP?'),
-    ('HRIS', 'PL-014', 'HR office', 'Date of original appointment: government-wide or at the school? Should the employee record carry date of last promotion and eligibility (they print blank now)?'),
-    ('HRIS', 'PL-014', 'HR office / Budget Officer', 'Exact PSIPOP signature captions and signatories (now: Prepared by HR officer, Certified correct Budget Officer, Approved by head of agency).'),
-    ('HRIS', 'PL-014', 'HR office / Budget Officer', 'Should the Budget Officer be able to read the plantilla register? (That role cannot see employee records today.)'),
-    ('HRIS', 'PL-014', 'Budget Officer', 'Print the PSIPOP per fund cluster or per campus? Group rows by office or by program/activity/project?'),
-    ('HRIS', 'PL-014', 'Budget Officer', 'Do internally generated fund (fund 05) items go on the PSIPOP or on a separate list?'),
-    ('HRIS', 'PL-014', 'HR office', 'Should vacant rows on the PSIPOP say "VACANT"?'),
-    ('HRIS', 'PL-003 / PL-004', 'HR office', 'Students and parents cannot apply for job openings today (only outsiders and employees). Should they be able to?'),
-    ('HRIS', 'PL-003', 'HR office / DPO', 'Applicant accounts last 365 days and are removed 30 days after closing (selected applicants are kept). Are these periods right under the records retention schedule?'),
-    ('All', 'Branding', 'University', 'Official files: the CBSUA seal (SVG, or PNG of 1,000 px or more, transparent), the Bagong Pilipinas logo, the ISO certification mark with its usage rules, campus/college logos, and a current letterhead sample.'),
-    ('All', 'Council', 'University', 'Name one focal person per office (Registrar, HR, Accounting, Budget, Cashier, Supply/BAC, a faculty group) for walkthroughs and sign-off of each configured form.'),
-    ('All', 'Council', 'DPO / legal office', 'Decisions pack: SALN in ATLAS; holds on grades or documents; masterlist exports with personal data; applicant pool retention; exam page-leave logs; ID photos on TORs; whether the public document check should show the GWA; the signed records retention matrix.'),
+    # (office, kind, when, items, question)
+    # ----- Registrar -----
+    ('Registrar', SEND, PRE, 'UIS PL-11', 'The current fee schedule per program and year level (tuition per unit, laboratory fees per unit or per subject, miscellaneous and other school fees), with the revenue account and fund of each fee (with the Accounting office).'),
+    ('Registrar', SEND, PRE, 'UIS PL-01, PL-35; Cross-System PL-01', "The fields of the student master file you keep today, with a sample export, to check ATLAS's student profile before the import; and the old records to bring in (format and school years covered)."),
+    ('Registrar', SEND, PRE, 'UIS PL-55', 'Every approved curriculum, per program and series.'),
+    ('Registrar', SEND, PRE, 'UIS PL-59', 'The code of each campus for student numbers (for example SID, PIL, CAL, PHS). Does the serial restart each year per campus? Are existing student numbers kept as they are?'),
+    ('Registrar', SEND, LATER, 'UIS PL-02, 15, 16, 18, 21, 24, 53, 60', 'A sample of each TOR in use (regular, transferee, graduate school, shiftee, old record, undergraduate who did not finish), with the header lines per campus (address, email, phone), which logos go where, watermark or none, the "Doc. stamp paid" line, and the wording of graduation remarks and of remarks for deficiencies.'),
+    ('Registrar', SEND, LATER, 'UIS PL-31, 32, 34, 42, 56', 'Samples of the certifications: GWA (per term or cumulative?), honorable dismissal, transfer credential, Certificate of Grades and of Enrollment for a chosen term, and the other certifications each campus issues, with their signatories and fees.'),
+    ('Registrar', SEND, LATER, 'UIS PL-25, PL-40', 'The masterlist columns you need, what FTE and REV mean and how each is computed, and the version of the CHED enrollment list in use.'),
+    ('Registrar', SEND, LATER, 'LMS PL-16, PL-18', 'From the faculty: the rubric formats teachers use, and the question files they would import (Word, Excel or Aiken).'),
+    ('Registrar', CONF, PRE, 'Student registration', 'Create Student Account asks for program, student type and year, sex, birth date and citizenship (required) and LRN, home address and first degree (optional). Is that right? Should the LRN be required for new students from senior high school? Should the middle name be required, and is a suffix field (Jr., III) needed for the TOR? Titles are Mr., Ms. and Mrs.: add Dr., Engr., Atty. or a neutral option? Mobile numbers are Philippine mobiles only: also landlines or foreign numbers?'),
+    ('Registrar', CONF, PRE, 'UIS PL-29', 'Grades post only for officially enrolled students. May the grades of a student who is not officially enrolled be posted with a reason (a promissory note, for example), or never?'),
+    ('Registrar', CONF, PRE, 'UIS PL-39', 'A student whose free higher education is not decided yet is assessed, but gets no order of payment until it is decided. Is that right?'),
+    ('Registrar', CONF, PRE, 'Learn seat requests', "Students may ask for seats only in subjects of their program or curriculum. May students without a program ask for general-education subjects?"),
+    ('Registrar', CONF, PRE, 'UIS PL-17, PL-20', "One registrar's name and title prints on every campus's documents. Does each campus have its own registrar who signs its documents?"),
+    ('Registrar', CONF, LATER, 'Student registration', 'Should registrars get a notice for each new registration? Today they see the count of applicants only.'),
+    ('Registrar', DEC, PRE, 'UIS PL-52', 'Holds: which offices may put and lift holds (Registrar, Accounting, Library, Clearance, others)? Should a hold block every certification or only the TOR? (Whether a hold may ever hide grades is for the Data Protection Officer.)'),
+    ('Registrar', DEC, PRE, 'UIS PL-09, PL-10', 'Grade changes after the lock: the approval levels in order (department head, VPAA, others), who stands at each level per campus, and the grade cut-off dates per term.'),
+    ('Registrar', DEC, LATER, 'UIS PL-14, PL-23', 'The remarks list: each code with its meaning and effect (AC, OD, UD, NA, NG, NRG; are NPE and S retired?). For each: does it pass, earn units, count in the GWA? Do old records keep retired codes?'),
+    ('Registrar', DEC, LATER, 'LMS PL-10, 13, 19', 'The grade formula: grading periods and their weights, the transmutation table (base 50 or 60?), rounding, and whether these differ by college. May teachers set their own activity types and weights, and within what limits?'),
+    ('Registrar', DEC, LATER, 'UIS PL-33, PL-44', 'Form 137 for the laboratory high school: a sample, and a decision: does ATLAS keep the laboratory high school\'s records (DepEd grading, quarters), or only print Form 137 from records kept elsewhere?'),
+    ('Registrar', DEC, LATER, 'LMS PL-14', "Which exams need integrity controls, and on which devices (school laboratories or students' own phones)?"),
+    ('Registrar', DEC, LATER, 'UIS PL-35, 47, 55; LMS PL-05', 'What was meant by "old records" (UIS PL-35), "the status should not be editable" (UIS PL-47), "complete, not data by curriculum" (UIS PL-55), and the pass marks in LMS PL-05 (per quiz or per course)?'),
+    # ----- HR -----
+    ('HR', SEND, PRE, 'HRIS PL-014, PL-045', 'The PSIPOP sample (current DBM format) and the current plantilla item list with the fund source of each item; the values the Area code, Area type and Level columns take.'),
+    ('HR', SEND, PRE, 'HRIS PL-025', 'The revisions of the appointment form (CS Form 33-A), the oath of office and the certificate of assumption you use, with filled samples, the exact Filipino oath wording, and whether form numbers are printed.'),
+    ('HR', SEND, PRE, 'HRIS PL-018, 021, 066', "The merit selection plan and the selection board's rating sheets: the criteria and weights for faculty and for non-teaching positions (and faculty ranking under NBC 461, if separate); the combining rule (average, without highest and lowest, consensus; per criterion or of each assessor's total); how adjectival ratings convert to points; which IPCR period counts; what external applicants get."),
+    ('HR', SEND, PRE, 'HRIS PL-017, 023, 030, 031', 'Which PDS revision is meant by "2026 version"? The Revised 2017 CS Form 212 prints dates as mm/dd/yyyy, not dd/mm/yyyy. Please send a filled PDS and a Work Experience Sheet, and say how salary grade and step are written there.'),
+    ('HR', SEND, PRE, 'HRIS PL-022', 'The document checklists for faculty and for non-teaching posts. Do they differ per position?'),
+    ('HR', SEND, PRE, 'HRIS PL-027', 'The CSC publication format you use (CS Form 9, request for publication) and the minimum posting period you follow.'),
+    ('HR', SEND, PRE, 'HRIS PL-039', "The leave cards: each employee's Vacation and Sick Leave balances, to bring into ATLAS as opening balances."),
+    ('HR', SEND, PRE, 'HRIS PL-062', 'A sample employee ID number and how it is built (campus, year hired, serial).'),
+    ('HR', SEND, LATER, 'HRIS PL-024, 026, 050, 051', 'The updated letterhead, the certificate of employment and service record samples, and the payslip sample with its signatories and footnote wording.'),
+    ('HR', SEND, LATER, 'HRIS PL-009', 'The agency upload formats you file (GSIS, PhilHealth, Pag-IBIG, BIR alphalist), with a recent file of each.'),
+    ('HR', SEND, LATER, 'HRIS PL-013, 048, 049', 'Samples of the personnel complement, the personnel profile and the new and separated employees reports, and the charts management wants.'),
+    ('HR', SEND, LATER, 'HRIS PL-040 to 044, PL-063', 'The MERF form and policy, and the flexible work arrangement policy (allowed patterns, limits per week) with the work-from-home accomplishment form.'),
+    ('HR', SEND, LATER, 'HRIS PL-046, PL-047', 'The tardiness conversion table in use, and the written policy on proportional deductions for faculty.'),
+    ('HR', SEND, LATER, 'HRIS PL-054 to 056, PL-058', 'The IDP form, the SPMS/IPCR forms and rating thresholds, the L&D policy and the rewards (PRAISE) policy.'),
+    ('HR', SEND, LATER, 'HRIS PL-060', 'The clearance form (CS Form 7 for employees) and the offices that sign it.'),
+    ('HR', CONF, PRE, 'HRIS PL-015', 'Do the five default recruitment stages (Application received, Initial screening, Assessment, Deliberation, Final decision) match the merit selection plan? Are others needed (background check, posting of results, pre-employment requirements)? Do faculty and non-teaching posts follow different stages? Keep the "Not qualified" outcome and its wording? Notes to applicants are signed "HR office": the right name? Should an applicant see the reason when moved back a stage?'),
+    ('HR', CONF, PRE, 'HRIS PL-016, PL-028', 'Applicant sign-up: only the mobile number is asked by default, the rest hidden. Which fields should be asked, and which required? Is 18 the right minimum age? Sex as Male / Female (as on the PDS), or also "prefer not to say" when optional? Should "preferred campus" also allow an office or college?'),
+    ('HR', CONF, PRE, 'HRIS PL-003, PL-004', 'Applicant accounts last 365 days and are removed 30 days after closing (selected applicants are kept): right under your records retention schedule? Students and parents cannot apply for job openings today (only outsiders and employees): should they?'),
+    ('HR', CONF, PRE, 'HRIS PL-006, 007, 022', "Applicant files: 2 MB per file, with Word and Excel accepted; leave certificates up to 5 MB. Right? Should 'required documents before applying' be on by default for some openings?"),
+    ('HR', CONF, PRE, 'HRIS PL-034, 052, 053', 'Your appointment statuses, with the probation length and renewal period of each. Is the probation evaluation due 6 months from the assumption or from the effective date? Is there also a 3-month evaluation?'),
+    ('HR', CONF, PRE, 'HRIS PL-053', 'Due dates: step increments every 3 years from the last step or the last appointment (do promotions and transfers restart it; do leave without pay or an unsatisfactory rating move it)? Renewal reminders 60, 30 and 7 days before, for which statuses? Optional retirement at 60 with 15 years of service? Is 180 days enough for the GSIS papers? Who is told: heads of office, the employees? Track job orders\' and contracts of service\'s end dates too?'),
+    ('HR', CONF, PRE, 'HRIS PL-014', 'The PSIPOP signature captions and signatories (now: Prepared by the HR officer, Certified correct by the Budget Officer, Approved by the head of agency). Should vacant rows say "VACANT"?'),
+    ('HR', CONF, LATER, 'HRIS PL-020', 'A 12-month pool of applicants: right? Should HR add people to the pool only after an outcome?'),
+    ('HR', CONF, LATER, 'HRIS PL-021', 'How many assessors sit on a selection board, and who chairs it? The exact caption, name and title on the comparative list. Should assessors see the combined result after submitting, and may they change a submitted rating?'),
+    ('HR', CONF, LATER, 'HRIS PL-023', "Does the Work Experience Sheet list the same fields as your copy? Should an applicant's work experience lock on any decision, or only once Selected (as now)?"),
+    ('HR', DEC, PRE, 'HRIS PL-025, PL-057; LMS PL-01', 'When an outside applicant becomes an employee: which account type should a faculty hire get (Teacher, so they can teach in Learn)? Which record fields does HR fill at once (TIN, GSIS, PhilHealth, Pag-IBIG)? Does pay start at the date of assumption or the effective date, and can the assumption come before the date signed?'),
+    ('HR', DEC, PRE, 'HRIS PL-025', "Is the list of natures of appointment right (original, promotion, transfer, reemployment, reappointment, reclassification, demotion)? Your standard 'vice' reasons? Who signs each paper (appointing authority, HRMO, HRMPSB chairperson, head of office), and who administers the oath?"),
+    ('HR', DEC, PRE, 'HRIS PL-038, PL-039', 'Leave policy: do credits accrue monthly (1.25 days) or at the start of the year? When do new hires start earning? The Forced Leave rule; which circular the Wellness Leave follows; the vacation service credits for faculty; the medical certificate for sick leave beyond 5 days (CSC Omnibus Rules on Leave; ATLAS asks after 3 days by default).'),
+    ('HR', DEC, PRE, 'HRIS PL-042', 'Who recommends leave for each office (the supervisor or the head of office), before HR or the approving officer decides?'),
+    ('HR', DEC, PRE, 'HRIS PL-014', 'The date of original appointment: government-wide or at the school? Should the record carry the date of last promotion and the civil service eligibility (they print blank on the PSIPOP now)?'),
+    ('HR', DEC, PRE, 'CS Form 48 (T-71)', 'The Daily Time Record (CS Form 48): who certifies it (the head of office?) and when it is due each month. ATLAS will print it from its records.'),
+    ('HR', DEC, LATER, 'HRIS PL-018, PL-021', 'Who records the choice of the selected applicant: the appointing authority or HR? Does the process publish the comparative assessment results to applicants (today applicants never see scores)?'),
+    ('HR', DEC, LATER, 'HRIS PL-005', 'The list of separation reasons you use (resignation, retirement, end of contract, transfer, dismissal, death, others).'),
+    # ----- Accounting -----
+    ('Accounting', SEND, PRE, 'FMIS PL-18, 42, 57', "Which GAM fund cluster and campus each of CBSUA's funds 101, 161, 163 and 164 belongs to, the bank account each is paid from, and the modes of payment each uses."),
+    ('Accounting', SEND, PRE, 'FMIS PL-38, 40, 63, 64', 'The exact format of each number series, and whether each resets yearly or monthly.'),
+    ('Accounting', SEND, LATER, 'FMIS PL-94, PL-95', 'Your current Statement of Financial Position, Statement of Financial Performance, Statement of Changes in Net Assets/Equity, Trial Balance and Notes. Are statements per fund, consolidated, or both, and compared with the prior year?'),
+    ('Accounting', SEND, LATER, 'FMIS PL-105', 'The "Alphalist of Taxes Withheld" sample. Must it include compensation tax from payroll? Is a BIR file format expected?'),
+    ('Accounting', SEND, LATER, 'FMIS PL-117', 'The documentary requirements per transaction type that the Chief Accountant checks at Box C.'),
+    ('Accounting', CONF, PRE, 'UIS PL-38', 'Which revenue items are used for document fees (transcript, certifications)?'),
+    ('Accounting', CONF, LATER, 'FMIS PL-96, PL-120', 'Has COA agreed to one summary JEV per day? Confirm that liquidations of special disbursing officers\' and payroll advances (Report of Cash Disbursements) go to the Cash Disbursement Journal, and travel liquidations (Liquidation Report) stay in the General Journal.'),
+    ('Accounting', DEC, PRE, 'FMIS PL-103', 'With the COA auditor: are student fees recorded at assessment (accrual) or on collection? Is the UniFAST billing recorded as Due from NGAs, or as income when received?'),
+    ('Accounting', DEC, PRE, 'UIS PL-38, PL-51; FMIS PL-118', 'Who is designated in writing to issue orders of payment (GAM Appendix 28)? ATLAS lets the registrar issue them from the assessment.'),
+    ('Accounting', DEC, PRE, 'FMIS PL-103, PL-118', 'Online payments (for example Link.BizPortal): are they receipted by electronic O.R., and credited straight to Cash in Bank?'),
+    ('Accounting', DEC, PRE, 'UIS PL-29', 'Is a student officially enrolled only when paid in full, or after a down payment (what percentage)?'),
+    ('Accounting', DEC, LATER, 'FMIS PL-47 to 51', 'The ACIC: which fields (ACIC No., allocation no., object code, signature lines) may be dropped, confirmed in writing by the Accounting Office, the COA auditor and the bank? Is the ACIC limited to the government servicing bank\'s accounts?'),
+    ('Accounting', DEC, LATER, 'UIS PL-24', 'Is the "Doc. stamp paid" line on the TOR proof of documentary stamp tax paid?'),
+    # ----- Budget -----
+    ('Budget', SEND, LATER, 'FMIS PL-13, PL-14', 'A sample Fund/Resource Allocation (FRA), and the DBM templates you submit (FAR No. 1-A, 2 and 2-A).'),
+    ('Budget', SEND, LATER, 'FMIS PL-12, PL-19', 'The list of divisions and units, which level the ORS/BURS should carry, and whether budgets are allocated per division or per unit.'),
+    ('Budget', CONF, PRE, 'HRIS PL-014', 'Should the Budget Officer read the plantilla register? Print the PSIPOP per fund cluster or per campus, grouped by office or by program/activity/project? Do internally generated fund (fund 05) items go on the PSIPOP or on a separate list?'),
+    ('Budget', DEC, LATER, 'FMIS PL-15; HRIS PL-045', "Should the payroll ORS be split by program/activity/project and by each plantilla item's fund? Today one payroll ORS takes one fund."),
+    # ----- Cashier -----
+    ('Cashier', SEND, LATER, 'FMIS PL-34 to 54', 'Samples of your reports: cancelled checks, Report of Checks Issued, Report of ADA Issued, RAAF for checks, unreleased checks and the Report of Disbursement.'),
+    ('Cashier', CONF, LATER, 'UIS PL-38, PL-51', 'The order of payment is on screen with a Print button. Does it ever need to be printed?'),
+    ('Cashier', DEC, PRE, 'UIS PL-38', 'Should payments made outside ATLAS (a typed O.R. number on a document request) ever be allowed? It is off by default: the cashier receives every payment from the order of payment.'),
+    ('Cashier', DEC, LATER, 'FMIS PL-33, 35, 43', 'Check statuses: what does each mean, who moves a check from one to the next, and does "Preparation" for an ADA mean that nothing after it is tracked?'),
+    ('Cashier', DEC, LATER, 'FMIS PL-37, 41, 46', '"Immediate head of office" on the reports: the head of the preparer\'s office, the Cashier\'s Office or the requesting office?'),
+    # ----- Supply / BAC -----
+    ('Supply / BAC', SEND, LATER, 'FMIS PL-04, 22 to 28, PL-119', 'The PPMP and APP templates in use, how versions are approved, where the common-use supplies price list comes from, and whether a PR over the PPMP should be blocked or only warned. (To be ready for the FY 2028 indicative PPMP, early 2027.)'),
+    ('Supply / BAC', DEC, PRE, 'FMIS PL-27', 'What was meant by "a PR can be created without an APP"? ATLAS will require every PR to cite an APP line (RA 12009): until procurement planning is in ATLAS, which APP reference should be typed on a PR?'),
+    ('Supply / BAC', SEND, LATER, 'FMIS PL-05, 30, 114', 'The stages per mode of procurement (under RA 12009 and its IRR), what "supplier name blank" on the PO means, who sits on the Inspection Committee, and who signs which part of the IAR.'),
+    ('Supply / BAC', SEND, LATER, 'FMIS PL-109 to 112', 'The versions of the IIRUSP, RegSPI, RSPI and the property return slip you use.'),
+    # ----- UniFAST focal person -----
+    ('UniFAST focal person', SEND, PRE, 'UIS PL-28', "A sample UniFAST validation file. Does it carry an amount column, and under which header?"),
+    ('UniFAST focal person', SEND, PRE, 'UIS PL-26', 'The current Form 2 billing template with the list of grantees, and how a billing is numbered per term and campus.'),
+    ('UniFAST focal person', CONF, PRE, 'UIS PL-28', 'Which grants reduce the fees on the assessment, and which are paid to the student as cash (TES often is)?'),
+    ('UniFAST focal person', DEC, PRE, 'UIS PL-39', 'Which miscellaneous and other school fees does free higher education cover? The law fixes the residency at the program length plus one year: do summers count, and what is UniFAST\'s practice? Which disqualifications apply, and how are citizenship and an earlier degree checked?'),
+    # ----- DPO (and the legal office) -----
+    ('DPO', DEC, PRE, 'UIS PL-52', "May a hold ever hide a student's own grades? It is not offered, and stays off, until you answer in writing (the right of access under RA 10173; RA 11984 on withholding)."),
+    ('DPO', DEC, PRE, 'UIS PL-52', 'With the legal office: may an Accounting hold for unpaid fees block the release of a TOR?'),
+    ('DPO', DEC, PRE, 'UIS PL-25 to 27, 36, 46', 'Exports of personal data (masterlists, the CHED list, the FHE billing): which columns may be exported, should a purpose be asked each time, and every export logged? Which fields are masked by default?'),
+    ('DPO', DEC, PRE, 'Public document check', "The public check of a printed document shows the student's name and GWA. Should it show only that the document is genuine?"),
+    ('DPO', DEC, PRE, 'Student profile', 'Religion is collected on the student profile (sensitive personal information). May it be dropped?'),
+    ('DPO', DEC, PRE, 'HRIS PL-003, PL-020', "The signed records retention matrix. Applicants' data is removed 30 days after the account closes (0 keeps it for ever), and the removal log keeps the person's name: are these right?"),
+    ('DPO', DEC, PRE, 'HRIS PL-020', "The pool of applicants: is the opt-in wording and its privacy note enough as consent? May a pool member's best rating be kept, and the applicant account stay open for the pool period? After removal, anonymous scores are kept (so rankings stay true) and comments removed: right?"),
+    ('DPO', DEC, PRE, 'Student registration', 'With the legal office: will the university give a link or text for the Terms of Use and the Privacy Policy? Is the built-in privacy notice acceptable until then?'),
+    ('DPO', DEC, LATER, 'HRIS PL-022', "How long are an internal applicant's files kept for a decided application not in the pool (now: until HR removes them)? Is an appeal period a reason to keep them longer? Are audited downloads by assessors enough, or should viewing replace downloading?"),
+    ('DPO', CONF, LATER, 'HRIS PL-019', 'Printed applicant profiles carry a "confidential" footer. Is that enough?'),
+    ('DPO', DEC, LATER, 'HRIS PL-017, PL-035; LMS PL-14; UIS PL-22', 'Also for the decisions pack: should ATLAS ever hold SALNs; a privacy impact assessment for the PDS; the exam page-leave logs shown to teachers; ID photos on TORs.'),
+    ('DPO', DEC, LATER, 'LMS PL-15', 'A data-sharing agreement for sending sections, teachers and students to FTEES.'),
+    # ----- ICT -----
+    ('ICT', SEND, LATER, 'LMS PL-06', 'A sample export from the old LMS (VLP). Is it Moodle-based, and which version? Which content must move: lessons, files, quizzes, past grades?'),
+    ('ICT', DEC, PRE, 'LMS PL-01', 'Is ATLAS People to be the source of faculty records, or another HRIS? Which identifier links a faculty member across systems?'),
+    ('ICT', DEC, LATER, 'LMS PL-15', 'FTEES: what it is, who runs it, and how it takes data (API, file or by hand); which data it needs (faculty, sections, students per section) and when.'),
+    # ----- President's office / Admin -----
+    ("President's office / Admin", DEC, PRE, 'All', 'Name one focal person per office (Registrar, HR, Accounting, Budget, Cashier, Supply/BAC, UniFAST, DPO, ICT, a faculty group) for the walkthroughs and the sign-off of each configured form.'),
+    ("President's office / Admin", SEND, PRE, 'UIS PL-16, 37, 49', 'The official files: the university seal (SVG, or PNG of 1,000 px or more, transparent), the Bagong Pilipinas logo, the ISO certification mark with its usage rules, campus and college logos, and a current letterhead sample.'),
+    ("President's office / Admin", DEC, PRE, 'Declined & decisions sheet', "Accept the 8 requests declined or redesigned, each with the alternative on the 'Declined & decisions' sheet: roles managed in one place (LMS PL-09); no lockdown browser (LMS PL-14); no MERF auto-approval (HRIS PL-041); accounts deactivated, not deleted (FMIS PL-65); posted entries never deleted (FMIS PL-79); 'Copy as a new draft' instead of reopening (FMIS PL-71, PL-78); the administrator outside the grade route (UIS PL-10)."),
+    ("President's office / Admin", DEC, LATER, 'FMIS PL-09', 'The approval routes for the PR, the PO and the DV: the approvers in order, and any amount above which another approval is needed.'),
+    ("President's office / Admin", DEC, PRE, 'Document circulation', "Who keeps each office's forms (default: the registrar for Academic and Learn, the HR Manager for People, the Chief Accountant for Finance; should supply or budget officers also keep Finance's)? Should a new version of a form be approved (for example by the records or QMS office) before users see it? ATLAS publishes on upload today."),
 ]
+# One "send us your forms" line per office, from the forms sheet.
+def office_of_form(office):
+    o = office.lower()
+    return [n for n, keys in (('Registrar', ('registrar', 'dean')), ('HR', ('hr office',)), ('Accounting', ('accounting',)), ('Budget', ('budget',)),
+                              ('Cashier', ('cashier',)), ('Supply / BAC', ('supply', 'bac'))) if any(k in o for k in keys)]
+for name, _ in OFFICES:
+    tags = [f[0].replace('CBSUA-', '') for f in FORM_TEMPLATES if name in office_of_form(f[7])]
+    if tags:
+        BUILD_QUESTIONS.append((name, SEND, PRE, 'CBSUA form templates', f"Each form the 'CBSUA form templates' sheet lists for your office ({', '.join(tags)}): the blank form (Word, Excel or PDF) and one filled sample, with its form code and revision; say which may be downloaded by the public."))
+KIND_ORDER, WHEN_ORDER = [SEND, CONF, DEC], [PRE, LATER]
+office_rank = {n: k for k, (n, _) in enumerate(OFFICES)}
+assert all(q[0] in office_rank and q[1] in KIND_ORDER and q[2] in WHEN_ORDER for q in BUILD_QUESTIONS)
+QUESTIONS = sorted(BUILD_QUESTIONS, key=lambda q: (office_rank[q[0]], KIND_ORDER.index(q[1]), WHEN_ORDER.index(q[2])))
 ws = wb.create_sheet('Questions for CBSUA')
-hdr = [('#', 5), ('Area', 11), ('Item', 18), ('Ask', 20), ('Question / sample needed', 95), ('Source', 16), ('CBSUA answer', 40), ('Date answered', 14)]
+hdr = [('Office', 22), ('#', 8), ('Ask for', 18), ('When', 13), ('Item', 24), ('Question / sample needed', 90), ('CBSUA answer', 40), ('Date answered', 14)]
 for j, (h, w) in enumerate(hdr, 1):
     c = ws.cell(1, j, h); c.font = HEAD; c.fill = HEAD_FILL; c.alignment = CENTER; c.border = BORDER
     ws.column_dimensions[get_column_letter(j)].width = w
-i = 2
-def qrow(area, item, who, txt, source):
-    global i
-    for j, v in enumerate([i - 1, area, item, who, txt, source, '', ''], 1):
+KIND_FILL = {SEND: 'FCE4D6', CONF: 'E2EFDA', DEC: 'BDD7EE'}
+per_office = {}
+for i, (office, kind, when, item, txt) in enumerate(QUESTIONS, 2):
+    per_office[office] = per_office.get(office, 0) + 1
+    code = dict(OFFICES)[office]
+    for j, v in enumerate([office, f'{code}-{per_office[office]:02d}', kind, when, item, plain(txt), '', ''], 1):
         c = ws.cell(i, j, v); c.alignment = WRAP; c.border = BORDER
-    i += 1
-for area, item, who, txt in BUILD_QUESTIONS:
-    qrow(area, item, who, txt, 'Raised while building')
-for area, md in (('HRIS', 'hris.md'), ('FMIS', 'fmis.md'), ('LMS / UIS', 'academic-lms.md')):
-    sec = section(md, 'Questions for CBSUA')
-    parent = ''
-    for raw in sec.splitlines():
-        indent = len(raw) - len(raw.lstrip())
-        line = raw.strip()
-        m = re.match(r'^(?:[-*]|\d+\.)\s+(.*)$', line)
-        if not m:
-            if line.startswith('|') and not line.startswith('|---') and not re.match(r'^\|\s*(#|Question|Area|ID)\b', line):
-                cells = [clean(c) for c in line.strip('|').split('|')]
-                txt = ' — '.join(c for c in cells if c)
-            else:
-                continue
-        else:
-            txt = clean(m.group(1))
-        if not txt: continue
-        if m and indent == 0: parent = txt
-        if m and indent > 0 and parent: txt = parent.rstrip(':') + ': ' + txt
-        ids = ', '.join(list(dict.fromkeys(re.findall(r'(?:UIS-|LMS-|X-)?PL-\d+', txt)))[:4])
-        qrow(area, ids, '', txt, 'Council map (' + md + ')')
-ws.freeze_panes = 'E2'
-ws.auto_filter.ref = f'A1:H{i - 1}'
-
-# ---------- Open decisions for LTDC (internal: remove this sheet before sharing with CBSUA) ----------
-OWNER_DECISIONS = [
-    ('ATLAS today', 'Fix the problems found in ATLAS (council F1-F9): legal pay rates editable by admins; flexi time never charged undertime; grace period; SPL leave clash, Forced/Wellness leave, monthly accrual; Finance reprints show today\'s signatories; two numbering engines; ADA journal and App. 80 missing; DTR printout; public check shows the GWA.'),
-    ('CBSUA', 'Send CBSUA the answer sheet and the request for samples and decisions (drafted by Claude for review)?'),
-    ('CBSUA', 'Accept the council\'s order of work: AWS move, then the storage move to node:sqlite, then the configuration features (number series, lookup lists, routes, grading, imports, reports)? Document templates dropped for now (owner decision 2026-11-29: forms through Document circulation).'),
-    ('CBSUA', 'Agree to decline the six requests, each offered with an alternative: separate LMS accounts, lockdown browser, MERF auto-approval, deleting posted entries, admin inside the grade route, hiding grades for unmet requirements.'),
-    ('AWS move', 'D9: who owns the new AWS account (council recommends the university, with LTDC access through IAM Identity Center)?'),
-    ('AWS move', 'D1: the new domain (e.g. atlas.cbsua.edu.ph) and who runs its DNS.'),
-    ('AWS move', 'D2: keep the old DuckDNS name for printed QR codes, under school custody (recommended).'),
-    ('AWS move', 'D3: region (stay in ap-southeast-1, recommended); D4: how long the old account\'s data is kept (target 30 days, at most 60).'),
-    ('AWS move', 'D5: does the new account already have CORE ERP or a GitHub OIDC provider? D6: does Keycloak move or change address? D7: Cloudflare during the move (recommended: no)? D8: the maintenance window (book 3 hours).'),
-    ('CORE ERP', 'Port the security fixes to CORE ERP (PDF engine page budget; Documents legal hold, docs.manage per account, confidential links, restricted documents)?'),
-    ('Demo data', 'Replace demo addresses and campus names that point to real places near CBSUA (e.g. "San Jose, Pili, Camarines Sur", Sipocot, Pasacao, Calabanga) with made-up ones?'),
-    ('Tests', 'Investigate the one-time test failure on Node 22 in GitHub (run for c7185db; the next run passed)?'),
-    ('Server', 'A local test server may still run on port 3981 in Claude\'s session container (its stop command was blocked); stop it?'),
-]
-ws = wb.create_sheet('Open decisions (LTDC)')
-for j, (h, w) in enumerate([('#', 5), ('Area', 14), ('Decision for LTDC (internal; remove before sharing)', 110), ('Decision', 30), ('Date', 14)], 1):
-    c = ws.cell(1, j, h); c.font = HEAD; c.fill = HEAD_FILL; c.alignment = CENTER; c.border = BORDER
-    ws.column_dimensions[get_column_letter(j)].width = w
-for n, (area, txt) in enumerate(OWNER_DECISIONS, 2):
-    for j, v in enumerate([n - 1, area, txt, '', ''], 1):
-        c = ws.cell(n, j, v); c.alignment = WRAP; c.border = BORDER
+    ws.cell(i, 1).font = Font(bold=True)
+    ws.cell(i, 3).fill = PatternFill('solid', fgColor=KIND_FILL[kind])
+    if when == PRE: ws.cell(i, 4).font = Font(bold=True, color='C00000')
 ws.freeze_panes = 'C2'
-ws.sheet_properties.tabColor = 'C00000'
+ws.auto_filter.ref = f'A1:H{len(QUESTIONS) + 1}'
+
+# ---------- Open decisions for LTDC: internal, written to a separate file (<out>-INTERNAL-LTDC.xlsx) ----------
+DECIDED = 'Decided: council suggestion accepted'
+OWNER_DECISIONS = [
+    # (area, decision for LTDC, decision, date)
+    ('Council 2026-11-29', '1. Prescribed forms ATLAS prints from its own records (CS Form 48 DTR, CSC Form 6 from a leave request, NOSI/NOSA): built in as record prints, like the PSIPOP, not the deferred document templates? Planned, not built now.', DECIDED, '2026-11-30'),
+    ('Council 2026-11-29', '2. UIS PL-52: lock grade hiding off and hide its setting until the DPO answers? Status: Has (document holds, the redesigned alternative); grade hiding declined pending the DPO; removed from DECLINED.', DECIDED + ' (built: the server refuses it, the screens no longer show it)', '2026-11-30'),
+    ('Council 2026-11-29', '3. FMIS PL-27 Missing: a PR must cite an APP line (RA 12009); until planning exists, a typed APP reference is required; once on, it cannot be switched off. Planned, not built now.', DECIDED, '2026-11-30'),
+    ('Council 2026-11-29', '4. HRIS PL-025: stays Has (papers), with the open hiring defects written into the row, until the hiring fixes land.', DECIDED, '2026-11-30'),
+    ('Council 2026-11-29', '5. A "prescribed" level for settings set by law, starting with the FHE rules (residency, citizenship, first degree): decided, built in a later step (the gates).', DECIDED, '2026-11-30'),
+    ('Council 2026-11-29', '6. The client workbook: questions as one packet per office (Send us / Confirm the default / Decide; Before pilot / Later); plain wording with no code paths in client columns; this LTDC sheet as a separate internal file.', DECIDED + ' (applied in this build)', '2026-11-30'),
+    ('Council 2026-11-29', '7. HRIS PL-040 (MERF): count the paper MERF route (the form in Document circulation, HR corrects the DTR) and make the row Partly, or keep it Missing?', '', ''),
+    ('ATLAS today', 'Fix the problems found in ATLAS (council F1-F9): legal pay rates editable by admins; flexi time never charged undertime; grace period; SPL leave clash, Forced/Wellness leave, monthly accrual; Finance reprints show today\'s signatories; two numbering engines; ADA journal and App. 80 missing; DTR printout (now a built-in record print: decision 1); public check shows the GWA.', '', ''),
+    ('ATLAS today', "The council's order of work after this documentation step: the gates before any real data (storage on node:sqlite with one transaction across modules, audit logs never trimmed, administrators without transactional powers, a second person to finalise payroll, the prescribed settings level); then the hiring pipeline with offices and identity; collections hardening; the CSC leave preset and ledger with CS Form 48 and Form 6; the shared reports kit and numbering engine; the cashier's register pack; procurement planning in four steps.", '', ''),
+    ('CBSUA', 'Send CBSUA the client workbook (questions packet per office, samples and decisions)?', '', ''),
+    ('CBSUA', 'Accept the council\'s order of work: AWS move, then the storage move to node:sqlite, then the configuration features (number series, lookup lists, routes, grading, imports, reports)? Document templates dropped for now (owner decision 2026-11-29: forms through Document circulation).', '', ''),
+    ('CBSUA', 'Agree to the 8 requests declined or redesigned, each offered with an alternative: LMS PL-09 (roles in one place), LMS PL-14 (no lockdown browser), HRIS PL-041 (no MERF auto-approval), FMIS PL-65 (deactivate, not delete), PL-79 (never delete posted entries), PL-71 and PL-78 (copy as a new draft), UIS PL-10 (the administrator outside the grade route). UIS PL-52 and LMS PL-07 are no longer on the list: both are Has.', '', ''),
+    ('AWS move', 'D9: who owns the new AWS account (council recommends the university, with LTDC access through IAM Identity Center)?', '', ''),
+    ('AWS move', 'D1: the new domain (e.g. atlas.cbsua.edu.ph) and who runs its DNS.', '', ''),
+    ('AWS move', 'D2: keep the old DuckDNS name for printed QR codes, under school custody (recommended).', '', ''),
+    ('AWS move', 'D3: region (stay in ap-southeast-1, recommended); D4: how long the old account\'s data is kept (target 30 days, at most 60).', '', ''),
+    ('AWS move', 'D5: does the new account already have CORE ERP or a GitHub OIDC provider? D6: does Keycloak move or change address? D7: Cloudflare during the move (recommended: no)? D8: the maintenance window (book 3 hours).', '', ''),
+    ('CORE ERP', 'Port the security fixes to CORE ERP (PDF engine page budget; Documents legal hold, docs.manage per account, confidential links, restricted documents)?', '', ''),
+    ('Demo data', 'Replace demo addresses and campus names that point to real places near CBSUA (e.g. "San Jose, Pili, Camarines Sur", Sipocot, Pasacao, Calabanga) with made-up ones?', '', ''),
+    ('Tests', 'Investigate the one-time test failure on Node 22 in GitHub (run for c7185db; the next run passed)?', '', ''),
+    ('Server', 'A local test server may still run on port 3981 in Claude\'s session container (its stop command was blocked); stop it?', '', ''),
+]
+wb_internal = openpyxl.Workbook()
+wsi = wb_internal.active
+wsi.title = 'Open decisions (LTDC)'
+for j, (h, w) in enumerate([('#', 5), ('Area', 18), ('Decision for LTDC (internal: never sent to the client)', 110), ('Decision', 34), ('Date', 14)], 1):
+    c = wsi.cell(1, j, h); c.font = HEAD; c.fill = HEAD_FILL; c.alignment = CENTER; c.border = BORDER
+    wsi.column_dimensions[get_column_letter(j)].width = w
+for n, (area, txt, decision, date) in enumerate(OWNER_DECISIONS, 2):
+    for j, v in enumerate([n - 1, area, txt, decision, date], 1):
+        c = wsi.cell(n, j, v); c.alignment = WRAP; c.border = BORDER
+    if decision: wsi.cell(n, 4).fill = PatternFill('solid', fgColor='C6EFCE')
+wsi.freeze_panes = 'C2'
+wsi.sheet_properties.tabColor = 'C00000'
 
 ws = wb.create_sheet('How to use the updates')
 for j, (h, w) in enumerate([('Tab', 11), ('Item ID', 10), ('Original request', 50), ('ATLAS now', 12), ('How to use it, step by step', 110)], 1):
@@ -635,12 +794,12 @@ for j, (h, w) in enumerate([('Tab', 11), ('Item ID', 10), ('Original request', 5
 r = 2
 for x in records:
     if not x['howto']: continue
-    for j, v in enumerate([x['tab'], x['id'], x['desc'], x['status'], x['howto']], 1):
+    for j, v in enumerate([x['tab'], x['id'], x['desc'], x['status'], plain(x['howto'])], 1):
         c = ws.cell(r, j, v); c.alignment = WRAP; c.border = BORDER
     ws.cell(r, 4).fill = PatternFill('solid', fgColor=STATUS_FILL.get(x['status'], 'FFFFFF'))
     r += 1
 for tab_, iid_, desc_, status_, flow_ in EXTRA_HOWTO:
-    for j, v in enumerate([tab_, iid_, desc_, status_, flow_], 1):
+    for j, v in enumerate([tab_, iid_, desc_, status_, plain(flow_)], 1):
         c = ws.cell(r, j, v); c.alignment = WRAP; c.border = BORDER
     r += 1
 ws.freeze_panes = 'C2'
@@ -662,13 +821,15 @@ for j, (h, w) in enumerate(fh, 1):
     ws.column_dimensions[get_column_letter(j)].width = w
 byid = {(x['tab'], x['id']): x for x in records}
 for i, (tag, form, tab, items, kind, mod, cat, office, fnote, submitted) in enumerate(FORM_TEMPLATES, 5):
-    sts = ', '.join(f"{it} {byid[(tab, it)]['status']}" for it in items if (tab, it) in byid)
-    for j, v in enumerate([tag, form, tab, ', '.join(items), sts, kind, mod, cat, office, submitted, '', '', fnote], 1):
+    pairs = form_items((tag, form, tab, items))
+    label = lambda t, it: it if t == tab else f'{t} {it}'
+    sts = ', '.join(f"{label(t, it)} {byid[(t, it)]['status']}" for t, it in pairs if (t, it) in byid)
+    for j, v in enumerate([tag, form, tab, ', '.join(label(t, it) for t, it in pairs), sts, kind, mod, cat, office, plain(submitted), '', '', plain(fnote)], 1):
         c = ws.cell(i, j, v); c.alignment = WRAP; c.border = BORDER
     ws.cell(i, 1).font = Font(bold=True)
     ws.cell(i, 6).fill = PatternFill('solid', fgColor='E2EFDA' if kind == FORM_BLANK else 'DDEBF7')
 ws.freeze_panes = 'C5'
-missing = [(t, it) for f in FORM_TEMPLATES for t, it in [(f[2], i) for i in f[3]] if (t, it) not in byid]
+missing = [(t, it) for f in FORM_TEMPLATES for t, it in form_items(f) if (t, it) not in byid]
 if missing: print('FORM TAG NO ITEM', missing)
 ws = wb.create_sheet('Change log')
 for j, (h, w) in enumerate([('Date', 12), ('Items', 26), ('What changed for end users', 110)], 1):
@@ -678,7 +839,7 @@ for i, row in enumerate(CHANGES, 2):
     for j, v in enumerate(row, 1):
         c = ws.cell(i, j, v); c.alignment = WRAP; c.border = BORDER
 ws.freeze_panes = 'A2'
-order = ['Summary', 'Change log', 'How to use the updates', 'CBSUA form templates', 'All items', 'HRIS', 'FMIS', 'LMS', 'UIS', 'Cross-System', 'Declined & decisions', 'ATLAS issues found', 'Questions for CBSUA', 'Open decisions (LTDC)']
+order = ['Summary', 'Change log', 'How to use the updates', 'Questions for CBSUA', 'CBSUA form templates', 'All items', 'HRIS', 'FMIS', 'LMS', 'UIS', 'Cross-System', 'Declined & decisions', 'ATLAS issues found']
 wb._sheets = [wb[n] for n in order]
 wb.active = 0
 for w in wb.worksheets:
@@ -689,8 +850,13 @@ for w in wb.worksheets:
     w.sheet_properties.pageSetUpPr.fitToPage = True
     w.print_title_rows = '1:1' if w.title != 'Summary' else None
 wb.save(OUT)
+# The internal sheet goes to its own file next to the client's, so it can never ship inside it.
+OUT_INTERNAL = re.sub(r'\.xlsx$', '', OUT) + '-INTERNAL-LTDC.xlsx'
+wsi.page_setup.orientation = 'landscape'; wsi.page_setup.paperSize = wsi.PAPERSIZE_A4
+wb_internal.save(OUT_INTERNAL)
+print('internal', OUT_INTERNAL)
 from collections import Counter
 print('records', len(records))
 print(Counter((x['tab'], x['status']) for x in records))
 print(Counter(x['plan'] for x in records))
-print('questions', wb['Questions for CBSUA'].max_row - 1)
+print('questions', len(QUESTIONS), per_office)

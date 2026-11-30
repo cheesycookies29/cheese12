@@ -63,7 +63,7 @@ function setPath(o, path, v) {
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const ENROLLMENT_KEYS = ['passingGrade', 'enrollment', 'registration'];
-const ACADEMIC_KEYS = ['passingGrade', 'scale', 'incDays', 'honors', 'registrar', 'fees', 'feeItems', 'requirements', 'postOnlyOfficial', 'recordOutsidePayments', 'holdsHideGrades', 'holdOffices', 'printReasons'];
+const ACADEMIC_KEYS = ['passingGrade', 'scale', 'incDays', 'honors', 'registrar', 'fees', 'feeItems', 'requirements', 'postOnlyOfficial', 'recordOutsidePayments', 'holdOffices', 'printReasons'];
 const HR_KEYS = ['employerAddress', 'employerTin', 'schedule'];
 const PAYROLL_KEYS = ['payrollSystem', 'payFrequency', 'workDaysPerYear', 'gracePeriodMinutes', 'minimumOvertimeMinutes', 'overtimeMultiplier', 'restDayMultiplier', 'contributions', 'rates', 'gov'];
 const FINANCE_KEYS = ['entity', 'fiscalYear', 'funds', 'offices', 'paps', 'bankAccounts', 'revenueItems', 'signatories'];

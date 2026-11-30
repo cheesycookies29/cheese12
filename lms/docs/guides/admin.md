@@ -430,7 +430,6 @@ The rules of the enrollment workflow, from registration to the transcript, are s
 | **Order of payment only after the FHE decision** | Academic → Fee schedules → Rules | On (to confirm against RA 10931 and the school's policy) |
 | **Grades post only for officially enrolled students** | Academic → Settings → Enrollment workflow | On |
 | **Record payments made outside ATLAS** (a typed O.R. on a document request, with a reason) | Academic → Settings → Enrollment workflow | Off |
-| **A hold hides the student's grades** | Academic → Settings → Enrollment workflow | Off (to confirm against the Data Privacy Act and the school's policy) |
 | **Offices that put holds**, **Reasons for printing without a request** | Academic → Settings → Enrollment workflow | Registrar, Accounting, Library, Clearance; four common reasons |
 | **Document fees: revenue items** | Academic → Settings → Document fees | None (a request gets its order of payment once its fee has one) |
 

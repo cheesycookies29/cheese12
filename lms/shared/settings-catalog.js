@@ -123,7 +123,6 @@ export const SETTINGS = [
   ['academic', 'feeItems', 'Document fees: revenue items', 'The Finance revenue item each document\'s fee is collected under: a request with a fee gets an order of payment in the cashier\'s queue.', 'json'],
   ['academic', 'postOnlyOfficial', 'Grades post only for officially enrolled students', 'Posting a grade sheet skips students who are not officially enrolled; whoever posts can include them with a reason (audited). To confirm with the school.', 'bool'],
   ['academic', 'recordOutsidePayments', 'Record payments made outside ATLAS', 'On a document request, the registrar may type an O.R. issued outside ATLAS, with a reason (audited). Off: the cashier receives every payment from the order of payment.', 'bool'],
-  ['academic', 'holdsHideGrades', 'A hold hides the student\'s grades', 'While a hold is active, the student does not see their grades (UIS-PL-52). Off by default; to confirm against the Data Privacy Act and the school\'s policy.', 'bool'],
   ['academic', 'holdOffices', 'Offices that put holds', 'The offices a hold names (the student is told which office to see).', 'list'],
   ['academic', 'printReasons', 'Reasons for printing without a request', 'Offered when a transcript or certification is printed from the record without a paid request.', 'list'],
   // ----- Fees and free higher education (server/fees.js): every rule to confirm against RA 10931 and the school's policy -----

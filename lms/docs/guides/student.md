@@ -117,7 +117,7 @@ Late counts as attended; excused days are left out of the rate. For an absence, 
 1. In the sidebar, open **Grades**. It lists every class by term, with your **Running score** and **Final grade** (*Passed* or *Failed*).
 2. Choose a class to see its **Grades** tab: your running grade, points scored, activities done, and the score of each activity.
 
-The running grade counts scored work only. Your teacher gives the final grade. If your school hides grades while a hold is on your record, the final grade says *Hidden* until the hold is lifted.
+The running grade counts scored work only. Your teacher gives the final grade.
 
 ### Request a seat in a section
 
@@ -258,9 +258,6 @@ Learn shows your teacher's gradebook. A grade reaches your permanent record in A
 
 **An activity says "Due before you enrolled".**
 It was due before you joined the class. It does not count as missed and is not in your **To do**. Ask your teacher whether you should still do it.
-
-**My grades say they are hidden.**
-Your school hides grades while a hold is on your record. The notice says which office to see; once the office lifts the hold, your grades show again.
 
 **What do the grades in Academic mean?**
 Final grades in Learn are percentages. Academic turns them into the grading scale (for example 99–100 is 1.00, 75 is 3.00, below 75 is 5.00). INC means incomplete.

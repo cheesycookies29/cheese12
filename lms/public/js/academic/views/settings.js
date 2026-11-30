@@ -65,7 +65,6 @@ export async function settingsView(el) {
       <p class="muted small">Defaults to confirm with the school (the registrar, accounting and the data protection officer). Every exception is kept in the audit with its reason.</p>
       <label class="field check"><input type="checkbox" name="postOnlyOfficial" ${s.postOnlyOfficial !== false ? 'checked' : ''} ${dis} /> <span><strong>Grades post only for officially enrolled students.</strong> Posting a grade sheet skips the students who are not officially enrolled; whoever posts can post them anyway with a reason, one by one or all at once. Teachers grade everyone as usual.</span></label>
       <label class="field check"><input type="checkbox" name="recordOutsidePayments" ${s.recordOutsidePayments ? 'checked' : ''} ${dis} /> <span><strong>Record payments made outside ATLAS.</strong> On a document request, the registrar may type an official receipt issued outside ATLAS, with the reason (its order of payment is cancelled). Off: the cashier receives every payment from the order of payment.</span></label>
-      <label class="field check"><input type="checkbox" name="holdsHideGrades" ${s.holdsHideGrades ? 'checked' : ''} ${dis} /> <span><strong>A hold hides the student's grades.</strong> While a hold is active, the student does not see their grades in Academic or their final grades in Learn (staff still do). Off by default. <em>To confirm against the Data Privacy Act and the school's policy</em> (a student's right to their own records).</span></label>
       <div class="grid two">
         <label class="field"><span>Offices that put holds (one per line)</span><textarea name="holdOffices" rows="4" ${dis}>${(s.holdOffices || []).join('\n')}</textarea><span class="hint">The registrar and the offices given <strong>Holds on students</strong> (Roles &amp; permissions) put and lift them.</span></label>
         <label class="field"><span>Reasons for printing without a request (one per line)</span><textarea name="printReasons" rows="4" ${dis}>${(s.printReasons || []).join('\n')}</textarea><span class="hint">Offered when a transcript or certification is printed from the record without a paid request; another reason can be typed.</span></label>
@@ -124,7 +123,7 @@ export async function settingsView(el) {
     e.preventDefault();
     const v = formData(e.target);
     save({
-      postOnlyOfficial: Boolean(v.postOnlyOfficial), recordOutsidePayments: Boolean(v.recordOutsidePayments), holdsHideGrades: Boolean(v.holdsHideGrades),
+      postOnlyOfficial: Boolean(v.postOnlyOfficial), recordOutsidePayments: Boolean(v.recordOutsidePayments),
       holdOffices: v.holdOffices.split('\n'), printReasons: v.printReasons.split('\n'),
     }, 'Enrollment workflow rules saved.');
   });

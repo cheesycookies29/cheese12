@@ -90,7 +90,7 @@ Some offices have a shared **Time clock** computer instead: pick your name and c
 5. Attach a medical certificate if the leave needs one (see below).
 6. Choose **Submit for approval**.
 
-Your school's paper form is beside the dates: **Get the form** downloads the leave application for a leave, or the work-from-home monitoring form for remote work. If it says *Form not uploaded yet*, ask the HR office.
+Filing here is what counts: HR decides the request in ATLAS. Your school's paper form is beside the dates: **Get the form** downloads the leave application for a leave, or the work-from-home monitoring form for remote work, for the office that still asks for a signed copy; it is not a second way to file. If it says *Form not uploaded yet*, ask the HR office.
 
 The request shows *Pending* under **Leave & requests**. When HR approves it, the days appear in **My attendance**: leave days come off your balance, and a remote-work day counts as a full day. You cannot file more days than you have left, or dates that overlap another pending or approved request. You only see the leave types you are entitled to.
 
