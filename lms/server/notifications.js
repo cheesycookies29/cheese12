@@ -204,15 +204,16 @@ export function addNotificationsDemo(data, nowMs = Date.now()) {
   }
 
   // People: requests waiting for HR, decisions on others', and the latest payslips.
-  const what = (r) => `${plural(r.days, 'day')} of ${r.kind === 'leave' ? byId(data.leaveTypes, r.leaveTypeId)?.name || 'leave' : 'remote work'}`;
+  const what = (r) => (r.kind === 'merf' ? `missing time entries on ${fmtDay(r.date)}` : `${plural(r.days, 'day')} of ${r.kind === 'leave' ? byId(data.leaveTypes, r.leaveTypeId)?.name || 'leave' : 'remote work'}`);
+  const when = (r) => (r.kind === 'merf' ? r.no : fmtRange(r.startDate, r.endDate));
   let h = 2;
   for (const r of data.requests.filter((x) => x.demo)) {
     const mine = accountOfEmployee(data, r.employeeId);
     const by = byId(data.users, r.decidedBy) || hr;
-    if (r.status === 'pending') tell(hr, mine, (h += 3), { system: 'hris', kind: 'request.filed', title: `${employeeName(r.employeeId)} asked for ${what(r)}`, body: `${fmtRange(r.startDate, r.endDate)} · Waiting for your approval`, link: '/hris/#/leave?tab=requests' });
+    if (r.status === 'pending') tell(hr, mine, (h += 3), { system: 'hris', kind: 'request.filed', title: `${employeeName(r.employeeId)} asked for ${what(r)}`, body: `${when(r)} · Waiting for your approval`, link: '/hris/#/leave?tab=requests' });
     if (['approved', 'rejected'].includes(r.status) && mine) {
       const note = r.decisionNote ? ` · ${r.status === 'rejected' ? 'Reason' : 'Remarks'}: ${r.decisionNote}` : '';
-      tell(mine, by, 60, { system: 'hris', kind: `request.${r.status}`, title: `${by?.name || 'HR'} ${r.status} your request for ${what(r)}`, body: `${fmtRange(r.startDate, r.endDate)}${note}`, link: '/hris/#/me/requests' }, { read: r.status === 'approved' });
+      tell(mine, by, 60, { system: 'hris', kind: `request.${r.status}`, title: `${by?.name || 'HR'} ${r.status} your request for ${what(r)}`, body: `${when(r)}${note}`, link: '/hris/#/me/requests' }, { read: r.status === 'approved' });
     }
   }
   const run = data.payrollRuns.filter((r) => r.demo && r.status === 'finalized' && (!r.kind || r.kind === 'regular')).sort((a, b) => b.periodEnd.localeCompare(a.periodEnd))[0];

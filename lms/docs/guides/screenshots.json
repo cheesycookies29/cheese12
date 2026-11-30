@@ -652,6 +652,13 @@
   "wait": 1000
  },
  {
+  "file": "hr-dtr-merf.jpg",
+  "user": "hr.demo",
+  "url": "/hris/#/dtr",
+  "scroll": ".merf-mark",
+  "wait": 1200
+ },
+ {
   "file": "hr-time-clock.jpg",
   "user": "hr.demo",
   "url": "/hris/#/clock",
@@ -667,6 +674,15 @@
   "file": "hr-leave-requests.jpg",
   "user": "hr.demo",
   "url": "/hris/#/leave",
+  "wait": 1000
+ },
+ {
+  "file": "hr-merf-approve.jpg",
+  "user": "hr.demo",
+  "url": "/hris/#/leave?tab=requests",
+  "click": [
+   "tr:has-text(\"Gonzales\") [data-approve]"
+  ],
   "wait": 1000
  },
  {
@@ -775,6 +791,17 @@
   "user": "staff.demo",
   "url": "/hris/#/me/requests?new=1",
   "wait": 1000
+ },
+ {
+  "file": "employee-merf.jpg",
+  "user": "staff.demo",
+  "url": "/hris/#/me/requests?new=merf",
+  "click": [
+   "[data-entry=lunchIn]",
+   "fill:input[name=time-lunchIn]|12:58",
+   "fill:textarea[name=reason]|Forgot to clock in after lunch: I went straight to the reading room."
+  ],
+  "wait": 1200
  },
  {
   "file": "employee-payslip.jpg",
@@ -1726,6 +1753,13 @@
   ],
   "url": "/hris/#/settings?section=due-dates",
   "wait": 1500
+ },
+ {
+  "file": "hr-attendance-settings.jpg",
+  "user": "hr.demo",
+  "url": "/hris/#/settings",
+  "scroll": "#attendance-requests .notice",
+  "wait": 1200
  },
  {
   "file": "employee-coming-up.jpg",

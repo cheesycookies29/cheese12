@@ -26,6 +26,7 @@ import { itemOf, itemSummary, linkIncumbent, unlinkIncumbent, reconcileEmployee,
 import { offPlantilla } from '../shared/plantilla.js';
 import { RECORD_DATE_FIELDS, RECORD_DATE_KEYS, isDate } from '../shared/due-dates.js';
 import { recordDatesView, dueSummary } from './due-dates.js';
+import { entryOrderProblem, mergeReminders, MERF_PERIODS_BACK_MAX, REMINDER_LIMITS } from '../shared/merf.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -42,6 +43,10 @@ export function mergeHrSettings(s = {}) {
     // Government (GSIS, salary grades, PERA/RATA) or private-sector (SSS) payroll; a state school is government.
     payrollSystem: s.payrollSystem === 'private' ? 'private' : 'government',
     gov: { ...DEFAULT_GOV, ...(s.gov || {}) },
+    // Attendance and requests (PL-040, PL-041; shared/merf.js): off, the current and previous pay period, 3 and 5 days.
+    recordLunch: s.recordLunch === true,
+    merfPeriodsBack: Number.isInteger(s.merfPeriodsBack) && s.merfPeriodsBack >= 0 && s.merfPeriodsBack <= MERF_PERIODS_BACK_MAX ? s.merfPeriodsBack : HR_DEFAULTS.merfPeriodsBack,
+    requestReminders: mergeReminders(s.requestReminders),
     contributions: { gsis: true, ...HR_DEFAULTS.contributions, ...(s.contributions || {}) },
     // Each group is merged on its own, so an older or partial group still gets every field.
     rates: {
@@ -143,6 +148,9 @@ function validateEntry(input, data, existingId) {
     type: input.type === 'leave' ? 'leave' : 'work',
     timeIn: input.timeIn || null,
     timeOut: input.timeOut || null,
+    // Lunch out and in (HR settings → Record the lunch break): kept on any work day that has them.
+    lunchOut: input.lunchOut || null,
+    lunchIn: input.lunchIn || null,
     otApproved: Boolean(input.otApproved),
     remote: input.type !== 'leave' && Boolean(input.remote),
     leaveTypeId: null,
@@ -151,7 +159,7 @@ function validateEntry(input, data, existingId) {
   };
   if (!DATE_RE.test(e.date || '')) fail('Date must be YYYY-MM-DD.');
   if (e.type === 'leave') {
-    e.timeIn = e.timeOut = null;
+    e.timeIn = e.timeOut = e.lunchOut = e.lunchIn = null;
     e.otApproved = false;
     // A leave day has a type, so it comes off that leave's credits (a day without one was paid leave from nowhere).
     if (!input.leaveTypeId) fail('Pick the leave type.');
@@ -159,11 +167,15 @@ function validateEntry(input, data, existingId) {
     Object.assign(e, { leaveTypeId: type.id, paid: type.paid });
   } else if (e.remote && !e.timeIn) {
     // A remote-work day without clock times counts as a full scheduled day.
-    if (e.timeOut) fail('Enter a time in, or leave both times blank for a full remote day.');
+    if (e.timeOut || e.lunchOut || e.lunchIn) fail('Enter a time in, or leave the times blank for a full remote day.');
   } else {
     if (!TIME_RE.test(e.timeIn || '')) fail('Time in must be HH:MM.');
     if (e.timeOut && !TIME_RE.test(e.timeOut)) fail('Time out must be HH:MM.');
+    if (e.lunchOut && !TIME_RE.test(e.lunchOut)) fail('Lunch out must be HH:MM.');
+    if (e.lunchIn && !TIME_RE.test(e.lunchIn)) fail('Lunch in must be HH:MM.');
     if (e.timeOut && toMinutes(e.timeOut) === toMinutes(e.timeIn)) fail('Time out must differ from time in.');
+    const order = entryOrderProblem(e);
+    if (order) fail(order);
   }
   const dup = data.timeEntries.find((x) => x.employeeId === e.employeeId && x.date === e.date && x.id !== existingId);
   if (dup) fail('This employee already has a record on that date. Edit it instead.');
@@ -405,6 +417,25 @@ export function registerHrisRoutes(route, ctx) {
     if ('employerAddress' in body) s.employerAddress = text(body.employerAddress, 300);
     if ('employerTin' in body) s.employerTin = text(body.employerTin, 40);
     if (body.schedule) s.schedule = validateSchedule(body.schedule);
+    // Attendance and requests (PL-040, PL-041): the lunch break, the MERF window, the reminders.
+    if ('recordLunch' in body) {
+      const on = body.recordLunch === true || body.recordLunch === 'true' || body.recordLunch === 'on';
+      if (on !== s.recordLunch) delete s.recordLunchByDemo; // HR's choice now: removing the demo leaves it as it is
+      s.recordLunch = on;
+    }
+    if ('merfPeriodsBack' in body) {
+      const n = Number(body.merfPeriodsBack);
+      if (!Number.isInteger(n) || n < 0 || n > MERF_PERIODS_BACK_MAX) fail(`A MERF may go back 0 to ${MERF_PERIODS_BACK_MAX} pay periods before the current one.`);
+      s.merfPeriodsBack = n;
+    }
+    if (body.requestReminders) {
+      const r = { ...mergeReminders(s.requestReminders), ...body.requestReminders };
+      const remind = Number(r.remindDays);
+      const escalate = Number(r.escalateDays);
+      if (!Number.isInteger(remind) || remind < 1 || remind > REMINDER_LIMITS.remindMax) fail(`Remind the approvers after 1 to ${REMINDER_LIMITS.remindMax} days.`);
+      if (!Number.isInteger(escalate) || escalate <= remind || escalate > REMINDER_LIMITS.escalateMax) fail(`Escalate after more days than the reminder (${remind}), and at most ${REMINDER_LIMITS.escalateMax}.`);
+      s.requestReminders = { remindDays: remind, escalateDays: escalate };
+    }
     s.updatedAt = new Date().toISOString();
     s.updatedBy = user.name;
     save();
@@ -454,7 +485,7 @@ export function registerHrisRoutes(route, ctx) {
     const month = date.slice(5, 7);
     const pending = data().requests.filter((r) => r.status === 'pending' && ids.has(r.employeeId));
     const upcoming = data().requests
-      .filter((r) => r.status === 'approved' && ids.has(r.employeeId) && r.endDate >= date && r.startDate <= localDate(new Date(new Date(`${date}T00:00`).getTime() + 14 * 86400000)))
+      .filter((r) => r.status === 'approved' && r.kind !== 'merf' && ids.has(r.employeeId) && r.endDate >= date && r.startDate <= localDate(new Date(new Date(`${date}T00:00`).getTime() + 14 * 86400000)))
       .sort((a, b) => a.startDate.localeCompare(b.startDate))
       .slice(0, 8)
       .map((r) => ({ id: r.id, kind: r.kind, startDate: r.startDate, endDate: r.endDate, days: r.days, name: `${byId.get(r.employeeId).firstName} ${byId.get(r.employeeId).lastName}`, typeName: r.kind === 'remote' ? 'Remote work' : data().leaveTypes.find((t) => t.id === r.leaveTypeId)?.name || 'Leave' }));
@@ -652,7 +683,8 @@ export function registerHrisRoutes(route, ctx) {
   route('PUT', '/api/hris/time-entries/:id', 'hris:attendance.edit', ({ params, body, campusId, user }) => {
     const entry = entryIn(campusId, params.id);
     notOwnRecord(user, entry.employeeId, 'change attendance');
-    Object.assign(entry, validateEntry({ ...body, employeeId: entry.employeeId }, data(), entry.id));
+    // Lunch entries not sent (a form without them, the lunch break not recorded) stay as they were.
+    Object.assign(entry, validateEntry({ lunchOut: entry.lunchOut, lunchIn: entry.lunchIn, ...body, employeeId: entry.employeeId }, data(), entry.id));
     save();
     return forViewer(user, entry);
   });
@@ -690,11 +722,25 @@ export function registerHrisRoutes(route, ctx) {
     if (action === 'out') {
       if (!open) fail('Not clocked in.');
       if (time === open.timeIn && open.date === date) fail('Clock out must be at least a minute after clock in.');
+      if (open.date === date && [open.lunchOut, open.lunchIn].includes(time)) fail('Clock out must be at least a minute after the last entry.');
       open.timeOut = time;
       save();
       return { message: `${emp.firstName} clocked out at ${time}.`, entry: open };
     }
-    fail('Action must be "in" or "out".');
+    // Lunch out and in (HR settings → Record the lunch break), between clocking in and out. A missing
+    // lunch out does not stop lunch in: the missing entry is filed as a MERF.
+    if (action === 'lunchOut' || action === 'lunchIn') {
+      if (!data().hrSettings.recordLunch) fail('This school does not record the lunch break. Clock in and out only.');
+      if (!open) fail('Not clocked in.');
+      const label = action === 'lunchOut' ? 'Lunch out' : 'Lunch in';
+      if (open[action]) fail(`${label} was already recorded at ${open[action]}.`);
+      if (action === 'lunchOut' && open.lunchIn) fail(`Lunch in was already recorded at ${open.lunchIn}.`);
+      if (open.date === date && [open.timeIn, open.lunchOut].includes(time)) fail(`${label} must be at least a minute after the last entry.`);
+      open[action] = time;
+      save();
+      return { message: `${emp.firstName}: ${label.toLowerCase()} at ${time}.`, entry: open };
+    }
+    fail('Action must be "in", "lunchOut", "lunchIn" or "out".');
   }
 
   // ----- Time clock (one shared computer at the campus; from the ERP) -----
@@ -946,5 +992,7 @@ export function registerHrisRoutes(route, ctx) {
     },
     leaveBalances: (employeeId, year) => leaveBalances(data(), employeeId, year),
     certificates: leave.certificates,
+    // PL-041: reminders and escalation of requests waiting for a decision (server/hris-merf.js).
+    sweepReminders: leave.sweepReminders,
   };
 }

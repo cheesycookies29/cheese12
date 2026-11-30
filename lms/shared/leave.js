@@ -23,7 +23,10 @@ export const needsCertificate = (type, days) => type?.certificateAfterDays != nu
 export const ATTACHMENT_TYPES = { 'application/pdf': 'PDF', 'image/jpeg': 'JPEG image', 'image/png': 'PNG image', 'image/webp': 'WebP image' };
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
-export const REQUEST_STATUS = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected', cancelled: 'Cancelled' };
+// returned: a MERF sent back to the employee with a note (they correct and resubmit it, or withdraw it).
+export const REQUEST_STATUS = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected', cancelled: 'Cancelled', returned: 'Returned' };
+// A MERF's rejection is a disapproval (as the paper form says).
+export const statusLabel = (req) => (req?.kind === 'merf' && req.status === 'rejected' ? 'Disapproved' : REQUEST_STATUS[req?.status] || req?.status || '');
 
 // Scheduled work days for an employee between two dates (inclusive).
 export function workDates(employee, settings, start, end) {

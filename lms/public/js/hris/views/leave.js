@@ -3,21 +3,36 @@
 import { api } from '../../api.js';
 import { pageHead, badgesChanged } from '../../shell.js';
 import { icon } from '../../icons.js';
-import { REQUEST_STATUS, LEAVE_GENDERS } from '/shared/leave.js';
-import { html, mount, fmtDate, badge, toast, modal, confirmDialog, today } from '../../ui.js';
+import { REQUEST_STATUS, LEAVE_GENDERS, statusLabel } from '/shared/leave.js';
+import { entryLabel, mergeReminders } from '/shared/merf.js';
+import { html, mount, fmtDate, fmtTime, badge, toast, modal, confirmDialog, today } from '../../ui.js';
 import { hr, can } from '../state.js';
 import { viewAttachment } from '../attachments.js';
 
-const STATUS_BADGE = { pending: 'amber', approved: 'green', rejected: 'gray', cancelled: 'gray' };
-export const statusBadge = (s) => badge(REQUEST_STATUS[s] || s, STATUS_BADGE[s]);
-export const kindBadge = (r) => (r.kind === 'remote' ? badge('Remote work', 'blue') : badge(r.typeName, 'brand'));
+const STATUS_BADGE = { pending: 'amber', approved: 'green', rejected: 'gray', cancelled: 'gray', returned: 'blue' };
+// statusBadge(request) (or a status alone, for older callers).
+export const statusBadge = (r) => (typeof r === 'string' ? badge(REQUEST_STATUS[r] || r, STATUS_BADGE[r]) : badge(statusLabel(r), STATUS_BADGE[r.status]));
+export const kindBadge = (r) => (r.kind === 'remote' ? badge('Remote work', 'blue') : r.kind === 'merf' ? badge('MERF', 'amber') : badge(r.typeName, 'brand'));
+// A MERF's missing entries and the times asked for: "Lunch in 12:58 · Time out 17:05".
+export const merfEntries = (r) => (r.missing || []).map((k) => `${entryLabel(k)} ${fmtTime(r.entries?.[k])}`).join(' · ');
+// What the request is, in the lists: the kind, and for a MERF its number and entries.
+export const requestCell = (r) => (r.kind === 'merf'
+  ? html`${kindBadge(r)} <strong class="merf-no">${r.no}</strong><small>Missing time entries: ${merfEntries(r)}</small>`
+  : kindBadge(r));
+// How long a pending request has waited, and whether ATLAS reminded the approvers or told the HR managers.
+export const waitingCell = (r) => {
+  const w = r.waiting;
+  if (!w) return '';
+  if (!w.days && !w.remindedAt && !w.escalatedAt) return '';
+  return html`<small class="waiting">${w.days ? `Waiting ${w.days} day${w.days === 1 ? '' : 's'}` : ''}${w.escalatedAt ? html` ${badge('Escalated', 'red')}` : w.remindedAt ? html` ${badge('Reminder sent', 'amber')}` : ''}</small>`;
+};
 // Medical certificate on a request: a link to open it, or a warning if one is required and missing.
 export const certificateCell = (r, url) => r.attachment?.withheld
   ? html`<small class="muted">📎 Certificate on file (HR)</small>`
   : r.attachment
   ? html`<small><button type="button" class="link cert-link" data-cert="${r.id}" data-cert-url="${url}">📎 Medical certificate</button></small>`
   : r.certificateRequired && ['pending', 'approved'].includes(r.status) ? html`<small>${badge('Certificate missing', 'amber')}</small>` : '';
-export const dateRange = (r) => (r.startDate === r.endDate ? fmtDate(r.startDate) : `${fmtDate(r.startDate, { month: 'short', day: 'numeric' })} – ${fmtDate(r.endDate)}`);
+export const dateRange = (r) => (r.kind === 'merf' ? fmtDate(r.date) : r.startDate === r.endDate ? fmtDate(r.startDate) : `${fmtDate(r.startDate, { month: 'short', day: 'numeric' })} – ${fmtDate(r.endDate)}`);
 
 const TABS = [
   ['requests', 'Requests'],
@@ -30,7 +45,7 @@ export async function leaveView(el, _params, query) {
   const tabs = TABS.filter(([, , perm]) => !perm || can(perm));
   const tab = tabs.some(([k]) => k === query.tab) ? query.tab : 'requests';
   mount(el, html`
-    ${pageHead('Leave & approvals', can('leave.approve') ? 'Approve leave and remote-work requests from employees at this campus, and manage leave credits.' : 'Review requests and leave credits. HR managers and administrators approve requests.')}
+    ${pageHead('Leave & approvals', can('leave.approve') ? 'Approve leave, remote-work and missing time entries (MERF) requests from employees at this campus, and manage leave credits.' : 'Review requests and leave credits. HR managers and administrators approve requests.')}
     <nav class="tabs">${tabs.map(([k, label]) => html`<a href="#/leave?tab=${k}" class="${k === tab ? 'active' : ''}">${label}</a>`)}</nav>
     <div id="tab-body"></div>`);
   const body = el.querySelector('#tab-body');
@@ -45,13 +60,15 @@ export async function leaveView(el, _params, query) {
 async function requestsTab(el, query) {
   const state = { status: query.status ?? 'pending' };
 
+  const reminders = mergeReminders(hr.settings?.requestReminders);
   async function load() {
     const list = await api.get(`/api/hris/requests${state.status ? `?status=${state.status}` : ''}`);
     mount(el, html`
       <section class="card">
+        <div class="notice info never-auto">${icon('bell', 18)}<div>Requests are never approved automatically. A request waiting ${reminders.remindDays} days reminds its approvers once; at ${reminders.escalateDays} days the HR managers are told and it shows as <strong>Escalated</strong>.${can('hris.settings') ? html` Change the days under <a href="#/settings?section=requests">HR settings</a>.` : ''}</div></div>
         <div class="toolbar">
-          <select id="f-status">
-            ${[['pending', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['cancelled', 'Cancelled'], ['', 'All']].map(([v, l]) => html`<option value="${v}" ${v === state.status ? 'selected' : ''}>${l}</option>`)}
+          <select id="f-status" aria-label="Status">
+            ${[['pending', 'Pending'], ['returned', 'Returned (MERF)'], ['approved', 'Approved'], ['rejected', 'Rejected or disapproved'], ['cancelled', 'Cancelled'], ['', 'All']].map(([v, l]) => html`<option value="${v}" ${v === state.status ? 'selected' : ''}>${l}</option>`)}
           </select>
           <span class="muted small">${list.length} request${list.length === 1 ? '' : 's'}</span>
         </div>
@@ -60,15 +77,17 @@ async function requestsTab(el, query) {
               <thead><tr><th>Employee</th><th>Request</th><th>Dates</th><th class="num">Days</th><th>Reason</th><th>Status</th><th></th></tr></thead>
               <tbody>${list.map((r) => html`<tr>
                 <td><strong>${r.employeeName}</strong><small>${r.employeeNo}${r.department ? ` · ${r.department}` : ''}</small></td>
-                <td>${kindBadge(r)}${certificateCell(r, `/api/hris/requests/${r.id}/attachment`)}</td>
-                <td>${dateRange(r)}<small>Filed ${fmtDate(r.filedAt.slice(0, 10))}</small></td>
-                <td class="num">${r.days}</td>
+                <td>${requestCell(r)}${certificateCell(r, `/api/hris/requests/${r.id}/attachment`)}</td>
+                <td>${dateRange(r)}<small>Filed ${fmtDate(r.filedAt.slice(0, 10))}</small>${waitingCell(r)}</td>
+                <td class="num">${r.kind === 'merf' ? '—' : r.days}</td>
                 <td class="notes">${r.detailsWithheld ? html`<span class="muted">Shown to HR only</span>` : r.reason}</td>
-                <td>${statusBadge(r.status)}${r.decidedByName ? html`<small>by ${r.decidedByName}${r.decisionNote ? html`: “${r.decisionNote}”` : ''}</small>` : ''}${r.cancelledByName ? html`<small>cancelled by ${r.cancelledByName}</small>` : ''}</td>
+                <td>${statusBadge(r)}${r.decidedByName ? html`<small>by ${r.decidedByName}${r.decisionNote ? html`: “${r.decisionNote}”` : ''}</small>` : ''}${r.cancelledByName ? html`<small>cancelled by ${r.cancelledByName}</small>` : ''}</td>
                 <td class="row-actions">${can('leave.approve')
                   ? r.status === 'pending'
-                    ? html`<button class="btn primary sm" data-approve="${r.id}">Approve</button> <button class="btn sm" data-reject="${r.id}">Reject</button>`
-                    : r.status === 'approved' ? html`<button class="link danger" data-cancel="${r.id}">Cancel</button>` : ''
+                    ? r.kind === 'merf'
+                      ? html`<button class="btn primary sm" data-approve="${r.id}">Approve</button> <button class="btn sm" data-return="${r.id}">Return</button> <button class="btn sm" data-reject="${r.id}">Disapprove</button>`
+                      : html`<button class="btn primary sm" data-approve="${r.id}">Approve</button> <button class="btn sm" data-reject="${r.id}">Reject</button>`
+                    : r.status === 'approved' && r.kind !== 'merf' ? html`<button class="link danger" data-cancel="${r.id}">Cancel</button>` : ''
                   : ''}</td>
               </tr>`)}</tbody>
             </table>`
@@ -83,25 +102,28 @@ async function requestsTab(el, query) {
       const t = e.target;
       const cert = t.closest('[data-cert-url]');
       if (cert) return viewAttachment(cert.dataset.certUrl).catch((err) => toast(err.message, 'error'));
-      const r = list.find((x) => x.id === (t.dataset.approve || t.dataset.reject || t.dataset.cancel));
+      const r = list.find((x) => x.id === (t.dataset.approve || t.dataset.reject || t.dataset.cancel || t.dataset.return));
       if (!r) return;
-      const action = t.dataset.approve ? 'approve' : t.dataset.reject ? 'reject' : 'cancel';
-      const what = `${r.employeeName}: ${r.typeName}, ${dateRange(r)} (${r.days} day${r.days === 1 ? '' : 's'})`;
+      const action = t.dataset.approve ? 'approve' : t.dataset.reject ? 'reject' : t.dataset.return ? 'return' : 'cancel';
+      const merf = r.kind === 'merf';
+      const what = merf ? `${r.employeeName}: ${r.no}, ${fmtDate(r.date)}` : `${r.employeeName}: ${r.typeName}, ${dateRange(r)} (${r.days} day${r.days === 1 ? '' : 's'})`;
       const { form } = modal({
-        title: { approve: 'Approve request', reject: 'Reject request', cancel: 'Cancel approved request' }[action],
-        submitLabel: { approve: 'Approve', reject: 'Reject', cancel: 'Cancel request' }[action],
+        title: { approve: merf ? 'Approve MERF' : 'Approve request', reject: merf ? 'Disapprove MERF' : 'Reject request', return: 'Return MERF to the employee', cancel: 'Cancel approved request' }[action],
+        submitLabel: { approve: 'Approve', reject: merf ? 'Disapprove' : 'Reject', return: 'Return with this note', cancel: 'Cancel request' }[action],
         body: html`<p><strong>${what}</strong></p>
+          ${merf ? html`<p>Missing time entries: <strong>${merfEntries(r)}</strong></p>` : ''}
           ${r.reason ? html`<p class="muted">“${r.reason}”</p>` : ''}
-          ${r.attachment ? html`<p><button type="button" class="link" data-open-cert>📎 Open the medical certificate</button></p>` : r.certificateRequired && action === 'approve' ? html`<div class="notice"><p>No medical certificate is attached. This request can't be approved until the employee attaches one under Leave &amp; requests.</p></div>` : ''}
+          ${r.attachment ? html`<p><button type="button" class="link" data-open-cert>📎 Open the ${merf ? 'attachment' : 'medical certificate'}</button></p>` : r.certificateRequired && action === 'approve' ? html`<div class="notice"><p>No medical certificate is attached. This request can't be approved until the employee attaches one under Leave &amp; requests.</p></div>` : ''}
           <p class="muted small">${{
-            approve: r.kind === 'remote' ? 'Each work day in the range is marked as remote work in the DTR and counts as a full day.' : 'Each work day in the range is recorded as leave in the DTR and deducted from the balance.',
-            reject: 'The employee will see the rejection and your note.',
+            approve: merf ? 'The times are written into the employee\'s DTR for that day, and the day keeps this MERF\'s number, who approved it and when. HR can still edit the day under Attendance (DTR).' : r.kind === 'remote' ? 'Each work day in the range is marked as remote work in the DTR and counts as a full day.' : 'Each work day in the range is recorded as leave in the DTR and deducted from the balance.',
+            reject: merf ? 'Nothing is written into the DTR. The employee sees the disapproval and your note.' : 'The employee will see the rejection and your note.',
+            return: 'The MERF goes back to the employee with your note. They correct it and resubmit it, or withdraw it.',
             cancel: 'The leave or remote-work days this request added to the DTR are removed, and leave credits are returned.',
           }[action]}</p>
-          <label class="field"><span>Note to the employee (optional)</span><input name="note" maxlength="500" /></label>`,
+          <label class="field"><span>${action === 'return' ? 'What to correct (required)' : 'Note to the employee (optional)'}</span><input name="note" maxlength="500" ${action === 'return' ? 'required' : ''} /></label>`,
         onSubmit: async (f) => {
           await api.post(`/api/hris/requests/${r.id}/${action}`, { note: new FormData(f).get('note') });
-          toast({ approve: 'Request approved.', reject: 'Request rejected.', cancel: 'Request cancelled.' }[action]);
+          toast({ approve: merf ? 'MERF approved: the times are in the DTR.' : 'Request approved.', reject: merf ? 'MERF disapproved.' : 'Request rejected.', return: 'MERF returned to the employee.', cancel: 'Request cancelled.' }[action]);
           badgesChanged();
           load();
         },

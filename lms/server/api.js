@@ -736,6 +736,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     db.data.notifications = db.data.notifications.filter((n) => before.has(n.id));
     addNotificationsDemo(db.data, clock().getTime());
     dueDates.sweep(); // the demo's due dates on HR's bell (demo: true, removed with it)
+    hris.sweepReminders(); // the demo's requests waiting past the reminder day (demo: true, removed with it)
     db.save();
     return { ...demoStatus(db.data), kept };
   });
@@ -1082,6 +1083,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   handle.recruitment = recruitment;
   handle.plantilla = plantilla;
   handle.dueDates = dueDates;
+  handle.requestReminders = { sweep: () => hris.sweepReminders() };
   // Every route's method, address and access (tests check who can reach what).
   handle.routes = () => routes.map(({ method, pattern, access, applicants, guardians }) => ({ method, pattern, access, applicants, guardians }));
   return handle;

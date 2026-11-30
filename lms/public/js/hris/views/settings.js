@@ -2,12 +2,14 @@
 // records, job applicants' accounts, the pool of applicants and sign-up fields, the recruitment
 // stages, the assessment templates (position categories, criteria and weights, how the selection
 // board's ratings are combined), the applicant documents (upload policy, default checklists), and the
-// appointment papers (signatories, wording with merge fields; PL-025), and the alerts and due dates (PL-053).
+// appointment papers (signatories, wording with merge fields; PL-025), the alerts and due dates (PL-053),
+// and attendance and requests: the lunch break, the MERF window, reminders and escalation (PL-040, PL-041).
 import { api } from '../../api.js';
 import { pageHead } from '../../shell.js';
 import { html, mount, toast, WEEKDAYS } from '../../ui.js';
 import { icon } from '../../icons.js';
 import { hr } from '../state.js';
+import { mergeReminders, MERF_PERIODS_BACK_MAX, REMINDER_LIMITS } from '/shared/merf.js';
 import { ROLES, HRIS_PERMISSION_LABELS } from '/shared/roles.js';
 import { recruitmentSettingsCard, recruitmentStagesCard, signupFieldsCard, signupFieldsFrom } from './recruitment.js';
 import { assessmentTemplatesCard } from './assess.js';
@@ -55,6 +57,17 @@ export async function hrSettingsView(el, _params = {}, query = {}) {
           </div>
         </div>
       </section>
+      <section class="card" id="attendance-requests">
+        <h2>Attendance and requests</h2>
+        <p class="muted small">How the DTR records a day, how far back a MERF (missing time entries) may go, and when waiting requests are followed up. The defaults are to confirm with HR.</p>
+        <label class="field check"><input type="checkbox" name="recordLunch" ${s.recordLunch ? 'checked' : ''} /> <span class="stack-text"><strong>Record the lunch break (four entries a day)</strong><small class="hint muted">Time in, lunch out, lunch in and time out, as on CS Form 48. With both lunch entries, the break actually taken is deducted, and a break longer than the schedule's counts as late. Off: one time in and out a day, with the schedule's fixed break.</small></span></label>
+        <div class="grid">
+          <label class="field"><span>MERF: pay periods back</span><input type="number" name="merfPeriodsBack" min="0" max="${MERF_PERIODS_BACK_MAX}" step="1" value="${s.merfPeriodsBack ?? 1}" /><span class="hint">1: the current and the previous pay period. Never for a day in a finalized payroll.</span></label>
+          <label class="field"><span>Remind the approvers after (days)</span><input type="number" name="remindDays" min="1" max="${REMINDER_LIMITS.remindMax}" step="1" value="${mergeReminders(s.requestReminders).remindDays}" /></label>
+          <label class="field"><span>Escalate to the HR managers after (days)</span><input type="number" name="escalateDays" min="2" max="${REMINDER_LIMITS.escalateMax}" step="1" value="${mergeReminders(s.requestReminders).escalateDays}" /></label>
+        </div>
+        <div class="notice info">${icon('bell', 18)}<p>Requests are never approved automatically, however long they wait: unreviewed time would go into payroll. A MERF, leave or remote-work request waiting this long reminds its approvers once, then tells the HR managers once and shows as <strong>Escalated</strong>.</p></div>
+      </section>
       ${recruitmentSettingsCard(people)}
       ${signupFieldsCard(people)}
       ${s.updatedAt ? html`<p class="muted small">Last changed by ${s.updatedBy} on ${new Date(s.updatedAt).toLocaleString('en-PH')}.</p>` : ''}
@@ -69,7 +82,7 @@ export async function hrSettingsView(el, _params = {}, query = {}) {
     ${accessMatrix()}`);
   // Recruitment stages: a list with its own Save (HR settings → Recruitment stages; Settings center link).
   await Promise.all([recruitmentStagesCard(el.querySelector('#stages-card')), assessmentTemplatesCard(el.querySelector('#assessment-card')), applicantDocsCard(el.querySelector('#applicant-docs-card')), appointmentPapersCard(el.querySelector('#appointment-papers-card')), dueSettingsCard(el.querySelector('#due-dates-card'))]);
-  const section = { stages: '#recruitment-stages', 'signup-fields': '#signup-fields', assessment: '#assessment-templates', pool: '#job-applicants', documents: '#applicant-documents', 'appointment-papers': '#appointment-papers', 'due-dates': '#due-dates' }[query.section];
+  const section = { stages: '#recruitment-stages', 'signup-fields': '#signup-fields', assessment: '#assessment-templates', pool: '#job-applicants', documents: '#applicant-documents', 'appointment-papers': '#appointment-papers', 'due-dates': '#due-dates', requests: '#attendance-requests' }[query.section];
   if (section) el.querySelector(section)?.scrollIntoView({ block: 'start' });
   const form = el.querySelector('#hr-form');
   form.addEventListener('submit', async (e) => {
@@ -80,7 +93,10 @@ export async function hrSettingsView(el, _params = {}, query = {}) {
       await api.put('/api/hris/settings', {
         employerAddress: fd.get('employerAddress'), employerTin: fd.get('employerTin'),
         schedule: { shiftStart: fd.get('shiftStart'), shiftEnd: fd.get('shiftEnd'), breakMinutes: fd.get('breakMinutes'), workDays: fd.getAll('workDays').map(Number) },
+        recordLunch: fd.has('recordLunch'), merfPeriodsBack: Number(fd.get('merfPeriodsBack')),
+        requestReminders: { remindDays: Number(fd.get('remindDays')), escalateDays: Number(fd.get('escalateDays')) },
       });
+      await hr.refreshSettings();
       await api.put('/api/hris/recruitment/settings', {
         ...Object.fromEntries(['applicantAccountDays', 'applicantWarnDays', 'applicantPurgeDays', 'applicantPoolMonths'].map((k) => [k, Number(fd.get(k))])),
         signupFields: signupFieldsFrom(fd),

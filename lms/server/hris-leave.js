@@ -7,7 +7,10 @@ import { randomUUID } from 'node:crypto';
 import { HttpError } from './util.js';
 import { workDates, genderAllows, needsCertificate, LEAVE_GENDERS, DEFAULT_LEAVE_TYPES, ATTACHMENT_TYPES, MAX_ATTACHMENT_BYTES } from '../shared/leave.js';
 import { userCan } from '../shared/roles.js';
-import { decidersFor, accountOfEmployee, fmtRange, plural, EMPLOYEE_ROLES } from './notifications.js';
+import { accountOfEmployee, fmtRange, fmtDay } from './notifications.js';
+import { nextNumber } from './numbering.js';
+import { cleanMerf, writeMerf, requestWhat, requestWhen, entriesText, approversOf, sweepRequestReminders } from './hris-merf.js';
+import { MERF_KIND_LABEL, waitingOf } from '../shared/merf.js';
 
 // Officers cannot change their own leave or pay: another officer or an administrator does (separation of duties).
 export function notOwnRecord(user, employeeId, what) {
@@ -96,7 +99,8 @@ export function leaveBalances(data, employeeId, year) {
   });
 }
 
-function withEmployee(data, req) {
+// today: for how long a pending request has waited (PL-041: reminded, escalated).
+function withEmployee(data, req, today = null) {
   const emp = data.employees.find((e) => e.id === req.employeeId);
   const type = req.leaveTypeId && data.leaveTypes.find((t) => t.id === req.leaveTypeId);
   return {
@@ -104,14 +108,15 @@ function withEmployee(data, req) {
     employeeName: emp ? `${emp.lastName}, ${emp.firstName}` : '(deleted employee)',
     employeeNo: emp?.employeeNo || '',
     department: emp?.department || '',
-    typeName: req.kind === 'remote' ? 'Remote work' : type?.name || 'Leave',
+    typeName: req.kind === 'remote' ? 'Remote work' : req.kind === 'merf' ? MERF_KIND_LABEL : type?.name || 'Leave',
     certificateRequired: req.kind === 'leave' && needsCertificate(type, req.days),
+    waiting: today ? waitingOf(req, today) : null,
   };
 }
 
 const overlaps = (a, b) => a.startDate <= b.endDate && b.startDate <= a.endDate;
 
-function buildRequest(data, employee, user, body, upload) {
+function buildRequest(data, employee, user, body, upload, now = new Date()) {
   const kind = body.kind === 'remote' ? 'remote' : 'leave';
   const { startDate, endDate } = body;
   if (!DATE_RE.test(startDate || '') || !DATE_RE.test(endDate || '')) throw new HttpError(400, 'Pick a start and end date.');
@@ -137,17 +142,18 @@ function buildRequest(data, employee, user, body, upload) {
       throw new HttpError(400, `${type.name} of more than ${type.certificateAfterDays} day${type.certificateAfterDays === 1 ? '' : 's'} needs a medical certificate. This request is ${dates.length} work days; attach the certificate (PDF or photo) and submit again.`);
     }
   }
-  const clash = data.requests.find((r) => r.employeeId === employee.id && ['pending', 'approved'].includes(r.status) && overlaps(r, { startDate, endDate }));
+  // A MERF (missing time entries) is about a day worked, so it never clashes with leave or remote work.
+  const clash = data.requests.find((r) => r.employeeId === employee.id && r.kind !== 'merf' && ['pending', 'approved'].includes(r.status) && overlaps(r, { startDate, endDate }));
   if (clash) throw new HttpError(400, `This overlaps another ${clash.status} request (${clash.startDate} to ${clash.endDate}).`);
 
   return {
     id: randomUUID(), employeeId: employee.id, kind, leaveTypeId, startDate, endDate, days: dates.length, reason,
-    status: 'pending', filedAt: new Date().toISOString(), filedBy: user.id,
+    status: 'pending', filedAt: now.toISOString(), submittedAt: now.toISOString(), filedBy: user.id,
   };
 }
 
-function decide(req, user, status, note) {
-  Object.assign(req, { status, decidedAt: new Date().toISOString(), decidedBy: user.id, decidedByName: user.name, decisionNote: String(note || '').trim().slice(0, 500) });
+function decide(req, user, status, note, at = new Date().toISOString()) {
+  Object.assign(req, { status, decidedAt: at, decidedBy: user.id, decidedByName: user.name, decisionNote: String(note || '').trim().slice(0, 500) });
 }
 
 // Approving writes the request into the DTR: one leave entry, or one remote-work entry, per scheduled day.
@@ -196,7 +202,9 @@ function approve(data, req, user, note) {
 
 // Undo what approval wrote. Remote days the employee already clocked on are kept as normal work days.
 function cancel(data, req, user, note) {
-  if (!['pending', 'approved'].includes(req.status)) throw new HttpError(400, `This request is already ${req.status}.`);
+  if (!['pending', 'approved', ...(req.kind === 'merf' ? ['returned'] : [])].includes(req.status)) throw new HttpError(400, `This request is already ${req.status}.`);
+  // An approved MERF's times are in the DTR: HR corrects the DTR itself (the day keeps the trail).
+  if (req.kind === 'merf' && req.status === 'approved') throw new HttpError(400, `MERF ${req.no} is approved and its times are in the DTR. To change them, edit the day under Attendance (DTR); the day keeps the MERF's trail.`);
   if (req.status === 'approved') {
     data.timeEntries = data.timeEntries.filter((e) => {
       if (e.requestId === req.id && (e.type === 'leave' || !e.timeIn)) return false;
@@ -256,37 +264,60 @@ export function registerLeaveRoutes(route, ctx, { linkedEmployee, employeeIn, ca
   // HR (leave.approve at the employee's campus) hears of a new request, and of one withdrawn while it
   // waited; the employee hears of the decision. Approvers see the kind, dates and days, never the
   // reason (the requests list shows it only to them, and the bell can be read over a shoulder).
-  const what = (req) => {
-    const type = req.kind === 'leave' ? data().leaveTypes.find((x) => x.id === req.leaveTypeId)?.name || 'leave' : 'remote work';
-    return `${plural(req.days, 'day')} of ${type}`;
-  };
   const nameOf = (req) => {
     const e = data().employees.find((x) => x.id === req.employeeId);
     return e ? `${e.firstName} ${e.lastName}` : 'An employee';
   };
-  const approversOf = (req) => {
-    const e = data().employees.find((x) => x.id === req.employeeId);
-    return decidersFor(data(), 'leave.approve', { campusId: e?.campusId || null, exclude: [accountOfEmployee(data(), req.employeeId)?.id], roles: EMPLOYEE_ROLES });
-  };
-  // how: 'filed' (by the employee), 'withdrawn' (by the employee), 'cancelled' (by another approver).
-  const toApprovers = (req, user, how) => ctx.notify?.(approversOf(req), {
+  const what = (req) => requestWhat(data(), req);
+  // how: 'filed' or 'resubmitted' (by the employee), 'withdrawn' (by the employee), 'cancelled' (by another approver).
+  const toApprovers = (req, user, how) => ctx.notify?.(approversOf(data(), req), {
     system: 'hris', kind: `request.${how}`,
-    title: { filed: `${nameOf(req)} asked for ${what(req)}`, withdrawn: `${nameOf(req)} withdrew a request for ${what(req)}`, cancelled: `${user.name} cancelled ${nameOf(req)}'s request for ${what(req)}` }[how],
-    body: `${fmtRange(req.startDate, req.endDate)} · ${how === 'filed' ? 'Waiting for your approval' : 'It no longer needs your approval'}`,
+    title: {
+      filed: `${nameOf(req)} asked for ${what(req)}`, resubmitted: `${nameOf(req)} corrected and resubmitted a request for ${what(req)}`,
+      withdrawn: `${nameOf(req)} withdrew a request for ${what(req)}`, cancelled: `${user.name} cancelled ${nameOf(req)}'s request for ${what(req)}`,
+    }[how],
+    body: `${requestWhen(req)} · ${['filed', 'resubmitted'].includes(how) ? 'Waiting for your approval' : 'It no longer needs your approval'}`,
     link: '/hris/#/leave?tab=requests',
   }, { actorId: user.id });
   const toEmployee = (req, user, outcome) => {
     const acct = accountOfEmployee(data(), req.employeeId);
     if (!acct) return;
-    const range = fmtRange(req.startDate, req.endDate);
+    const when = requestWhen(req);
     const note = req.decisionNote || '';
+    const merf = req.kind === 'merf';
     const body = {
-      approved: `${range} · ${req.kind === 'leave' ? 'The days are in your attendance' : 'The days are marked remote in your attendance'}${note ? ` · Remarks: ${note}` : ''}`,
-      rejected: `${range}${note ? ` · Reason: ${note}` : ''}`,
-      cancelled: `${range}${note ? ` · Reason: ${note}` : ''}`,
+      approved: `${when} · ${merf ? 'The times are in your attendance' : req.kind === 'leave' ? 'The days are in your attendance' : 'The days are marked remote in your attendance'}${note ? ` · Remarks: ${note}` : ''}`,
+      rejected: `${when}${note ? ` · Reason: ${note}` : ''}`,
+      cancelled: `${when}${note ? ` · Reason: ${note}` : ''}`,
+      returned: `${when} · Correct it and resubmit, or withdraw it${note ? ` · Note: ${note}` : ''}`,
     }[outcome];
-    ctx.notify?.([acct.id], { system: 'hris', kind: `request.${outcome}`, title: `${user.name} ${outcome} your request for ${what(req)}`, body, link: '/hris/#/me/requests' }, { actorId: user.id });
+    const verb = merf && outcome === 'rejected' ? 'disapproved' : outcome;
+    ctx.notify?.([acct.id], { system: 'hris', kind: `request.${outcome}`, title: `${user.name} ${verb} your request for ${what(req)}`, body, link: '/hris/#/me/requests' }, { actorId: user.id });
   };
+  // Every step of a request is in the audit trail: a MERF's with its number (filing, return,
+  // resubmission, decisions), leave and remote work's with the kind and dates.
+  const auditMerf = (req, user, action, { ip = '', agent = '', detail = '' } = {}) => {
+    if (req.kind === 'merf') {
+      ctx.audit?.({ kind: 'change', system: 'people', action: `MERF ${action}`, actor: user, target: { id: req.id, name: `${req.no} · ${nameOf(req)}` }, ip, agent, detail: [`${fmtDay(req.date)}: ${entriesText(req)}`, detail].filter(Boolean).join(' · ').slice(0, 400) });
+      return;
+    }
+    const kind = req.kind === 'remote' ? 'Remote-work request' : 'Leave request';
+    const verb = action.replace(/^approved: the times are written into the DTR$/, 'approved').replace(/^disapproved$/, 'rejected');
+    ctx.audit?.({ kind: 'change', system: 'people', action: `${kind} ${verb}`, actor: user, target: { id: req.id, name: `${nameOf(req)} · ${what(req)}` }, ip, agent, detail: [fmtRange(req.startDate, req.endDate), detail].filter(Boolean).join(' · ').slice(0, 400) });
+  };
+  const stamp = () => ctx.now().toISOString();
+  const history = (req, user, action, note = '') => {
+    req.history = [...(req.history || []), { action, at: stamp(), by: user?.id || null, byName: user?.name || 'ATLAS', note: String(note || '').slice(0, 500) }];
+  };
+
+  // ----- PL-041: reminders and escalation, never approval (server/hris-merf.js) -----
+  function sweepReminders() {
+    const changed = sweepRequestReminders(data(), ctx.now(), { notify: (ids, entry, opts) => ctx.notify?.(ids, entry, opts), audit: (e) => ctx.audit?.(e) });
+    if (changed) save();
+    return changed;
+  }
+  sweepReminders();
+  setInterval(sweepReminders, 6 * 60 * 60 * 1000).unref?.(); // four times a day, as the due dates
 
   const certificates = {
     save(input, user) {
@@ -470,65 +501,132 @@ export function registerLeaveRoutes(route, ctx, { linkedEmployee, employeeIn, ca
   const forReader = (user, view) => (userCan(user, 'leave.approve') ? view : { ...view, reason: '', decisionNote: '', attachment: view.attachment ? { withheld: true } : null, detailsWithheld: true });
   route('GET', '/api/hris/requests', 'hris:leave.manage', ({ query, campusId, user }) => {
     const mine = atCampus(campusId);
-    return sortRequests(data().requests.filter((r) => mine.has(r.employeeId) && (!query.status || r.status === query.status)).map((r) => forReader(user, withEmployee(data(), r))));
+    const today = ctx.today();
+    return sortRequests(data().requests.filter((r) => mine.has(r.employeeId) && (!query.status || r.status === query.status) && (!query.kind || r.kind === query.kind)).map((r) => forReader(user, withEmployee(data(), r, today))));
   });
   route('GET', '/api/hris/requests/summary', 'hris:leave.manage', ({ campusId }) => {
     const mine = atCampus(campusId);
     return { pending: data().requests.filter((r) => r.status === 'pending' && mine.has(r.employeeId)).length };
   });
   route('GET', '/api/hris/requests/:id/attachment', 'hris:leave.approve', ({ params, campusId }) => certificates.read(findRequest(params.id, campusId).attachment));
-  route('POST', '/api/hris/requests/:id/approve', 'hris:leave.approve', ({ params, body, user, campusId }) => {
+  // A MERF is approved by a person, never by ATLAS: approval writes its times into the DTR (server/hris-merf.js).
+  route('POST', '/api/hris/requests/:id/approve', 'hris:leave.approve', ({ params, body, user, campusId, ip, agent }) => {
     const req = findRequest(params.id, campusId);
-    approve(data(), req, user, body.note);
+    if (req.kind === 'merf') {
+      if (req.status !== 'pending') throw new HttpError(400, `This request is ${req.status === 'returned' ? 'with the employee (returned)' : `already ${req.status}`}.`);
+      if (user.employeeId && user.employeeId === req.employeeId) throw new HttpError(403, 'You cannot approve your own request. Another approver must do it.');
+      const at = stamp();
+      writeMerf(data(), req, user, { finalizedOn, at });
+      decide(req, user, 'approved', body.note, at);
+      history(req, user, 'approved', req.decisionNote);
+      auditMerf(req, user, 'approved: the times are written into the DTR', { ip, agent, detail: req.decisionNote ? `Remarks: ${req.decisionNote}` : '' });
+    } else {
+      approve(data(), req, user, body.note);
+      auditMerf(req, user, 'approved', { ip, agent, detail: req.decisionNote ? `Remarks: ${req.decisionNote}` : '' });
+    }
     toEmployee(req, user, 'approved');
     save();
-    return withEmployee(data(), req);
-  });
-  route('POST', '/api/hris/requests/:id/reject', 'hris:leave.approve', ({ params, body, user, campusId }) => {
+    return withEmployee(data(), req, ctx.today());
+  }, { audit: false });
+  // Reject (Disapprove, for a MERF): closed; nothing is written.
+  route('POST', '/api/hris/requests/:id/reject', 'hris:leave.approve', ({ params, body, user, campusId, ip, agent }) => {
     const req = findRequest(params.id, campusId);
-    if (req.status !== 'pending') throw new HttpError(400, `This request is already ${req.status}.`);
+    if (req.status !== 'pending') throw new HttpError(400, `This request is ${req.status === 'returned' ? 'with the employee (returned)' : `already ${req.status}`}.`);
     if (user.employeeId && user.employeeId === req.employeeId) throw new HttpError(403, 'You cannot decide on your own request.');
-    decide(req, user, 'rejected', body.note);
+    decide(req, user, 'rejected', body.note, stamp());
+    history(req, user, 'disapproved', req.decisionNote);
+    auditMerf(req, user, 'disapproved', { ip, agent, detail: req.decisionNote ? `Reason: ${req.decisionNote}` : '' });
     toEmployee(req, user, 'rejected');
     save();
-    return withEmployee(data(), req);
-  });
-  route('POST', '/api/hris/requests/:id/cancel', 'hris:leave.approve', ({ params, body, user, campusId }) => {
+    return withEmployee(data(), req, ctx.today());
+  }, { audit: false });
+  // Return with a note (a MERF): back to the employee, who corrects and resubmits it, or withdraws it.
+  route('POST', '/api/hris/requests/:id/return', 'hris:leave.approve', ({ params, body, user, campusId, ip, agent }) => {
+    const req = findRequest(params.id, campusId);
+    if (req.kind !== 'merf') throw new HttpError(400, 'Only a MERF can be returned. Approve or reject this request.');
+    if (req.status !== 'pending') throw new HttpError(400, `This request is ${req.status === 'returned' ? 'with the employee already (returned)' : `already ${req.status}`}.`);
+    if (user.employeeId && user.employeeId === req.employeeId) throw new HttpError(403, 'You cannot decide on your own request.');
+    const note = String(body.note || '').trim().slice(0, 500);
+    if (!note) throw new HttpError(400, 'Say what the employee should correct (e.g. "The guard\'s log shows 13:10, not 13:00").');
+    Object.assign(req, { status: 'returned', returnedAt: stamp(), returnedBy: user.id, returnedByName: user.name, decisionNote: note, decidedByName: user.name });
+    history(req, user, 'returned', note);
+    auditMerf(req, user, 'returned to the employee', { ip, agent, detail: `Note: ${note}` });
+    toEmployee(req, user, 'returned');
+    save();
+    return withEmployee(data(), req, ctx.today());
+  }, { audit: false });
+  route('POST', '/api/hris/requests/:id/cancel', 'hris:leave.approve', ({ params, body, user, campusId, ip, agent }) => {
     const req = findRequest(params.id, campusId);
     // As with approving: another approver handles your own request (withdraw a pending one under Leave & requests).
     if (user.employeeId && user.employeeId === req.employeeId) throw new HttpError(403, 'You cannot cancel your own request here. Another approver must do it.');
     const waiting = req.status === 'pending';
     cancel(data(), req, user, body.note);
+    history(req, user, 'cancelled', body.note);
+    auditMerf(req, user, 'cancelled', { ip, agent });
     toEmployee(req, user, 'cancelled');
     if (waiting) toApprovers(req, user, 'cancelled');
     save();
-    return withEmployee(data(), req);
-  });
+    return withEmployee(data(), req, ctx.today());
+  }, { audit: false });
 
   // ----- Employee self-service -----
   route('GET', '/api/hris/me/requests', 'hris', ({ user }) => {
     const emp = linkedEmployee(user);
-    return sortRequests(data().requests.filter((r) => r.employeeId === emp.id).map((r) => withEmployee(data(), r)));
+    return sortRequests(data().requests.filter((r) => r.employeeId === emp.id).map((r) => withEmployee(data(), r, ctx.today())));
   });
-  route('POST', '/api/hris/me/requests', 'hris', ({ user, body }) => {
+  // Leave, remote work, or a MERF (kind 'merf': the day, its missing entries and a reason; server/hris-merf.js).
+  const merfHelpers = (exceptId = null) => ({ today: ctx.today(), now: ctx.now(), finalizedOn, exceptId });
+  route('POST', '/api/hris/me/requests', 'hris', ({ user, body, ip, agent }) => {
     const emp = linkedEmployee(user);
     if (emp.status !== 'Active') throw new HttpError(400, 'Inactive employees cannot file requests.');
     const upload = body.kind !== 'remote' && body.attachment ? parseCertificate(body.attachment) : null;
-    const req = buildRequest(data(), emp, user, body, upload);
+    let req;
+    if (body.kind === 'merf') {
+      const m = cleanMerf(data(), emp, body, merfHelpers());
+      const at = stamp();
+      req = {
+        id: randomUUID(), no: nextNumber(data(), 'merf', { date: ctx.today() }), employeeId: emp.id, kind: 'merf', leaveTypeId: null,
+        date: m.date, startDate: m.date, endDate: m.date, days: 0, entries: m.entries, missing: m.missing, reason: m.reason,
+        status: 'pending', filedAt: at, submittedAt: at, filedBy: user.id, filedByName: user.name,
+      };
+      history(req, user, 'filed');
+    } else req = buildRequest(data(), emp, user, body, upload, ctx.now());
     if (upload) req.attachment = certificates.save(body.attachment, user);
     data().requests.push(req);
+    auditMerf(req, user, 'filed', { ip, agent, detail: req.attachment ? `Attachment: ${req.attachment.name}` : '' });
     toApprovers(req, user, 'filed');
     save();
-    return withEmployee(data(), req);
-  });
-  route('POST', '/api/hris/me/requests/:id/cancel', 'hris', ({ user, params }) => {
+    return withEmployee(data(), req, ctx.today());
+  }, { audit: false });
+  // A returned MERF, corrected (the entries, times and reason) and sent back for approval.
+  route('POST', '/api/hris/me/requests/:id/resubmit', 'hris', ({ user, params, body, ip, agent }) => {
     const req = ownRequest(user, params.id);
-    if (req.status !== 'pending') throw new HttpError(400, 'Only pending requests can be withdrawn. Ask HR to cancel an approved one.');
-    cancel(data(), req, user);
-    toApprovers(req, user, 'withdrawn');
+    if (req.kind !== 'merf') throw new HttpError(400, 'Only a returned MERF can be resubmitted.');
+    if (req.status !== 'returned') throw new HttpError(400, req.status === 'pending' ? 'This MERF is already waiting for approval.' : `This MERF is ${req.status}.`);
+    const emp = linkedEmployee(user);
+    const m = cleanMerf(data(), emp, { date: req.date, entries: body.entries, reason: body.reason }, merfHelpers(req.id));
+    const at = stamp();
+    // A new wait: the approvers are reminded and the HR managers told afresh if it waits again.
+    // The return note stays in the history; the request no longer shows it as a decision.
+    Object.assign(req, { entries: m.entries, missing: m.missing, reason: m.reason, status: 'pending', submittedAt: at, resubmittedAt: at, remindedAt: null, escalatedAt: null, decisionNote: '', decidedByName: '' });
+    history(req, user, 'resubmitted');
+    auditMerf(req, user, 'corrected and resubmitted', { ip, agent });
+    toApprovers(req, user, 'resubmitted');
     save();
-    return withEmployee(data(), req);
-  });
+    return withEmployee(data(), req, ctx.today());
+  }, { audit: false });
+  route('POST', '/api/hris/me/requests/:id/cancel', 'hris', ({ user, params, ip, agent }) => {
+    const req = ownRequest(user, params.id);
+    const open = req.kind === 'merf' ? ['pending', 'returned'] : ['pending'];
+    if (!open.includes(req.status)) throw new HttpError(400, req.kind === 'merf' ? 'Only a MERF waiting for approval or returned to you can be withdrawn.' : 'Only pending requests can be withdrawn. Ask HR to cancel an approved one.');
+    const waiting = req.status === 'pending';
+    cancel(data(), req, user);
+    history(req, user, 'withdrawn');
+    auditMerf(req, user, 'withdrawn by the employee', { ip, agent });
+    if (waiting) toApprovers(req, user, 'withdrawn');
+    save();
+    return withEmployee(data(), req, ctx.today());
+  }, { audit: false });
   const ownRequest = (user, id) => {
     const emp = linkedEmployee(user);
     const req = findRequest(id);
@@ -539,8 +637,8 @@ export function registerLeaveRoutes(route, ctx, { linkedEmployee, employeeIn, ca
   // Attach or replace the medical certificate on a pending leave request.
   route('PUT', '/api/hris/me/requests/:id/attachment', 'hris', ({ user, params, body }) => {
     const req = ownRequest(user, params.id);
-    if (req.kind !== 'leave') throw new HttpError(400, 'Files can only be attached to leave requests.');
-    if (req.status !== 'pending') throw new HttpError(400, 'The certificate can only be changed while the request is pending.');
+    if (req.kind === 'remote') throw new HttpError(400, 'Files can only be attached to leave requests and MERFs.');
+    if (!['pending', ...(req.kind === 'merf' ? ['returned'] : [])].includes(req.status)) throw new HttpError(400, 'The attachment can only be changed while the request is pending.');
     const old = req.attachment;
     req.attachment = certificates.save(body.attachment, user);
     certificates.remove(old);
@@ -552,5 +650,5 @@ export function registerLeaveRoutes(route, ctx, { linkedEmployee, employeeIn, ca
     return leaveBalances(data(), emp.id, Number(query.year) || thisYear()).filter((b) => b.active && b.offered);
   });
 
-  return { certificates };
+  return { certificates, sweepReminders };
 }

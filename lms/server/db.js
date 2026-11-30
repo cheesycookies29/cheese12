@@ -218,7 +218,7 @@ function normalize(data) {
   for (const k of Object.keys(base)) if (Array.isArray(base[k]) && !Array.isArray(out[k])) out[k] = [];
   out.settings = mergeSettings(data.settings);
   out.modules = { ...defaultModuleConfig(), ...(data.modules || {}) };
-  out.counters = { studentNo: {}, employeeNo: {}, documentRequest: {}, appointment: {}, orderOfPayment: {}, ...(data.counters || {}) };
+  out.counters = { studentNo: {}, employeeNo: {}, documentRequest: {}, appointment: {}, orderOfPayment: {}, merf: {}, ...(data.counters || {}) };
   if (!out.dueAlertsSent || typeof out.dueAlertsSent !== 'object' || Array.isArray(out.dueAlertsSent)) out.dueAlertsSent = {}; // records from before due dates: nothing sent yet
   if (!Array.isArray(data.activityTypes)) out.activityTypes = structuredClone(DEFAULT_ACTIVITY_TYPES);
   out.hrSettings = mergeHrSettings(data.hrSettings);

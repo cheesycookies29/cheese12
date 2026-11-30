@@ -905,3 +905,24 @@ img.att-preview { height: auto; max-height: 70vh; }
 #ap-signing .notice { margin: 12px 0 0; }
 /* HR dashboard: the overdue due dates, counted apart from "Due in the next 30 days". */
 .stats .card .due-overdue { color: var(--danger); font-weight: 700; }
+
+/* MERF (missing time entries, PL-040) and waiting requests (PL-041) */
+.merf-entries { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; margin: 0; display: grid; gap: 8px; min-width: 0; }
+.merf-entries legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+.merf-entry { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem; align-items: center; gap: 10px; }
+.merf-entry .check { display: flex; align-items: center; gap: 8px; margin: 0; }
+.merf-entry input[type=time] { width: 100%; min-width: 0; }
+.merf-entry input:disabled + span { color: var(--muted); }
+.merf-day { margin: 0; }
+.merf-no { font-variant-numeric: tabular-nums; }
+.merf-mark { display: table; margin-top: 3px; white-space: nowrap; font-size: 11px; }
+.merf-dot { color: var(--warn); font-size: 9px; margin-left: 4px; vertical-align: middle; }
+td.merf-fixed { box-shadow: inset 3px 0 0 var(--warn); }
+.notice.merf-trail { flex-direction: column; gap: 2px; }
+.merf-trail ul { margin: 0; padding-left: 18px; }
+.waiting { display: block; margin-top: 2px; }
+.waiting .badge { margin-left: 4px; }
+.never-auto { margin: 0 0 12px; }
+#attendance-requests .stack-text { display: flex; flex-direction: column; gap: 2px; }
+#attendance-requests .stack-text .hint { color: var(--muted); }
+#attendance-requests .grid { margin-top: 12px; }

@@ -19,6 +19,8 @@ export async function clockView(el) {
   const people = state.people;
   const byId = new Map(people.map((e) => [e.id, e]));
   const seeLocation = can('attendance.location');
+  // HR settings → Record the lunch break: lunch out and in too (four entries a day).
+  const lunch = Boolean(hr.settings?.recordLunch);
 
   mount(el, html`
     ${pageHead('Time clock', `Employees of ${ctx.info.campusName || 'this campus'} clock in and out here. Times are the server's, not this computer's.`)}
@@ -33,6 +35,7 @@ export async function clockView(el) {
             <div class="clock-status" id="clock-status" role="status"></div>
             <div class="clock-buttons">
               <button class="btn primary big" id="btn-in" disabled>${icon('clock', 18)} Clock in</button>
+              ${lunch ? html`<button class="btn big" id="btn-lunchOut" disabled>Lunch out</button><button class="btn big" id="btn-lunchIn" disabled>Lunch in</button>` : ''}
               <button class="btn big" id="btn-out" disabled>Clock out</button>
             </div>
             <p class="geo-notice">${LOCATION_NOTICE}</p>`
@@ -56,6 +59,12 @@ export async function clockView(el) {
   const select = el.querySelector('#clock-emp');
   const btnIn = el.querySelector('#btn-in');
   const btnOut = el.querySelector('#btn-out');
+  const btnLunchOut = el.querySelector('#btn-lunchOut');
+  const btnLunchIn = el.querySelector('#btn-lunchIn');
+  const lunchButtons = (open) => {
+    if (btnLunchOut) btnLunchOut.disabled = !open || Boolean(open.lunchOut || open.lunchIn);
+    if (btnLunchIn) btnLunchIn.disabled = !open || Boolean(open.lunchIn);
+  };
   el.querySelector('#today-list').addEventListener('click', (ev) => {
     const e = state.entries.find((x) => x.id === ev.target.closest('[data-geo]')?.dataset.geo);
     if (e) openLocation(e.clockInLocation, { name: byId.get(e.employeeId)?.name || '', date: fmtDate(e.date), timeIn: fmtTime(e.timeIn), remote: e.remote });
@@ -64,10 +73,11 @@ export async function clockView(el) {
   function render() {
     const todays = state.entries.filter((e) => e.date === state.date && byId.has(e.employeeId));
     mount(el.querySelector('#today-list'), todays.length
-      ? html`<div class="table-scroll"><table class="table compact"><thead><tr><th>Employee</th><th>In</th><th>Out</th>${seeLocation ? html`<th>Location</th>` : ''}</tr></thead><tbody>
+      ? html`<div class="table-scroll"><table class="table compact"><thead><tr><th>Employee</th><th>In</th>${lunch ? html`<th>Lunch</th>` : ''}<th>Out</th>${seeLocation ? html`<th>Location</th>` : ''}</tr></thead><tbody>
           ${todays.sort((a, b) => (b.timeIn || '').localeCompare(a.timeIn || '')).map((e) => html`<tr>
             <td>${byId.get(e.employeeId).name}</td>
             <td>${e.type === 'leave' ? badge(leaveName(e), 'blue') : e.remote && !e.timeIn ? badge('Remote work', 'blue') : fmtTime(e.timeIn)}</td>
+            ${lunch ? html`<td>${e.lunchOut || e.lunchIn ? `${e.lunchOut ? fmtTime(e.lunchOut) : '—'} – ${e.lunchIn ? fmtTime(e.lunchIn) : e.timeOut ? '—' : 'out'}` : ''}</td>` : ''}
             <td>${e.type === 'leave' || !e.timeIn ? '' : e.timeOut ? fmtTime(e.timeOut) : badge('Working', 'green')}</td>
             ${seeLocation ? html`<td>${e.clockInLocation ? html`<button type="button" class="link geo-link" data-geo="${e.id}" aria-label="Clock-in location of ${byId.get(e.employeeId).name}">${locationPill(e.clockInLocation, { remote: e.remote })}</button>` : ''}</td>` : ''}</tr>`)}
         </tbody></table></div>`
@@ -80,6 +90,7 @@ export async function clockView(el) {
     const statusEl = el.querySelector('#clock-status');
     if (!id) {
       btnIn.disabled = btnOut.disabled = true;
+      lunchButtons(null);
       statusEl.textContent = '';
       return;
     }
@@ -89,17 +100,19 @@ export async function clockView(el) {
     const done = !open && !remoteDay && todays;
     btnIn.disabled = Boolean(open || done);
     btnOut.disabled = !open;
+    lunchButtons(open);
     statusEl.textContent = open
-      ? `Clocked in since ${open.date === state.date ? '' : `${fmtDate(open.date)} `}${fmtTime(open.timeIn)}.`
+      ? open.lunchOut && !open.lunchIn ? `On lunch break since ${fmtTime(open.lunchOut)}.` : `Clocked in since ${open.date === state.date ? '' : `${fmtDate(open.date)} `}${fmtTime(open.timeIn)}.`
       : done
         ? done.type === 'leave' ? `On ${leaveName(done)} today.` : `Done for today (${fmtTime(done.timeIn)} – ${fmtTime(done.timeOut)}).`
         : remoteDay ? 'Approved for remote work today.' : 'Not clocked in.';
   }
 
   async function clock(action) {
-    const btn = action === 'in' ? btnIn : btnOut;
+    const btn = { in: btnIn, out: btnOut, lunchOut: btnLunchOut, lunchIn: btnLunchIn }[action];
     const label = btn.innerHTML;
     btnIn.disabled = btnOut.disabled = true;
+    lunchButtons(null);
     try {
       if (action === 'in') btn.textContent = 'Getting location…';
       const where = action === 'in' ? await readClockLocation() : {};
@@ -118,6 +131,8 @@ export async function clockView(el) {
   select.addEventListener('change', updateButtons);
   btnIn.addEventListener('click', () => clock('in'));
   btnOut.addEventListener('click', () => clock('out'));
+  btnLunchOut?.addEventListener('click', () => clock('lunchOut'));
+  btnLunchIn?.addEventListener('click', () => clock('lunchIn'));
   render();
   // Other people clock in from their phones too: keep "Today" current.
   const poll = setInterval(async () => {

@@ -7,7 +7,8 @@ import { computeEntry, scheduleFor, currentPeriod } from '/shared/calc.js';
 import { workDates, needsCertificate } from '/shared/leave.js';
 import { html, mount, money, fmtDate, fmtTime, fmtMinutes, badge, toast, today, WEEKDAYS, modal, confirmDialog, initials, addDays } from '../../ui.js';
 import { hr, leaveName, can, clickableRows } from '../state.js';
-import { statusBadge, kindBadge, dateRange, certificateCell } from './leave.js';
+import { statusBadge, kindBadge, dateRange, certificateCell, requestCell, waitingCell } from './leave.js';
+import { entryFields, entryLabel, merfWindowStart, MERF_REASON_MAX } from '/shared/merf.js';
 import { ACCEPT, prepareUpload, viewAttachment } from '../attachments.js';
 import { payslipCard } from './payroll.js';
 import { readClockLocation, LOCATION_NOTICE } from '../geo.js';
@@ -38,12 +39,37 @@ function summary(rows) {
   </div>`;
 }
 
+// The DTR's time columns: In and Out, or with the lunch break recorded (HR settings), In, Lunch out,
+// Lunch in and Out, as on CS Form 48 (AM arrival and departure, PM arrival and departure).
+export const lunchColumns = () => Boolean(hr.settings?.recordLunch);
+export const timeHeads = () => (lunchColumns()
+  ? html`<th>In</th><th title="AM departure">Lunch out</th><th title="PM arrival">Lunch in</th><th>Out</th>`
+  : html`<th>In</th><th>Out</th>`);
+// A day corrected by an approved MERF: the number on the entry it gave, with what it gave, who
+// approved it and when (the day's trail, entry.corrections).
+export const merfLabel = (no) => (/^MERF/i.test(no || '') ? no : `MERF ${no}`);
+const merfTitle = (c) => `${merfLabel(c.no)}: ${c.fields.map((f) => `${f.label} ${f.to} (${f.from ? `was ${f.from}` : 'was missing'})`).join(', ')}; approved by ${c.approvedByName} on ${fmtDate(String(c.approvedAt).slice(0, 10))}`;
+export const merfMark = (c) => html`<span class="badge amber merf-mark" title="${merfTitle(c)}">${merfLabel(c.no)}</span>`;
+const missingTime = html`<span class="muted" title="Not recorded">—</span>`;
 // One DTR row (shared with the HR attendance screen).
 export function dtrCells(e, c, { overtimeAction = null } = {}) {
-  if (c.leave) return html`<td colspan="2" data-label="Day">${badge(leaveName(e), c.paidLeave ? 'blue' : 'gray')}${c.paidLeave ? '' : html` <small>unpaid</small>`}</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>`;
-  if (e.remote && !e.timeIn) return html`<td colspan="2" data-label="Day">${badge('Remote work', 'blue')} <small>full day</small></td><td class="num">${fmtMinutes(c.workedMinutes)}</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>`;
-  return html`<td>${fmtTime(e.timeIn)}${e.remote ? html` ${badge('Remote', 'blue')}` : ''}</td>
-    <td>${c.open ? badge('Open', 'amber') : fmtTime(e.timeOut)}</td>
+  const lunch = lunchColumns();
+  const span = lunch ? 4 : 2;
+  if (c.leave) return html`<td colspan="${span}" data-label="Day">${badge(leaveName(e), c.paidLeave ? 'blue' : 'gray')}${c.paidLeave ? '' : html` <small>unpaid</small>`}</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>`;
+  if (e.remote && !e.timeIn) return html`<td colspan="${span}" data-label="Day">${badge('Remote work', 'blue')} <small>full day</small></td><td class="num">${fmtMinutes(c.workedMinutes)}</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>`;
+  // An entry a MERF gave: marked with its number (on the first such entry of that MERF).
+  const shown = new Set();
+  const mark = (k) => {
+    const x = (e.corrections || []).filter((y) => y.fields.some((f) => f.field === k)).at(-1);
+    if (!x) return '';
+    const first = !shown.has(x.no);
+    shown.add(x.no);
+    return first ? merfMark(x) : html`<span class="merf-dot" title="${merfTitle(x)}" aria-label="${merfTitle(x)}">●</span>`;
+  };
+  const fixed = (k) => ((e.corrections || []).some((x) => x.fields.some((f) => f.field === k)) ? 'merf-fixed' : '');
+  return html`<td class="${fixed('timeIn')}">${fmtTime(e.timeIn)}${e.remote ? html` ${badge('Remote', 'blue')}` : ''}${mark('timeIn')}</td>
+    ${lunch ? html`<td class="${fixed('lunchOut')}">${e.lunchOut ? fmtTime(e.lunchOut) : missingTime}${mark('lunchOut')}</td><td class="${fixed('lunchIn')}">${e.lunchIn ? fmtTime(e.lunchIn) : missingTime}${mark('lunchIn')}</td>` : ''}
+    <td class="${fixed('timeOut')}">${c.open ? badge('Open', 'amber') : fmtTime(e.timeOut)}${mark('timeOut')}</td>
     <td class="num">${fmtMinutes(c.workedMinutes)}</td>
     <td class="num ${c.lateMinutes ? 'warn' : ''}">${fmtMinutes(c.lateMinutes)}</td>
     <td class="num ${c.undertimeMinutes ? 'warn' : ''}">${fmtMinutes(c.undertimeMinutes)}</td>
@@ -69,7 +95,7 @@ export async function meHomeView(el) {
     const sched = scheduleFor(emp, hr.settings);
     const workDay = sched.workDays.includes(new Date().getDay());
     const status = open
-      ? html`${badge('Working', 'green')} since ${open.date === today() ? '' : fmtDate(open.date) + ' '}${fmtTime(open.timeIn)}`
+      ? html`${badge(open.lunchOut && !open.lunchIn ? 'On lunch break' : 'Working', open.lunchOut && !open.lunchIn ? 'blue' : 'green')} since ${open.date === today() ? '' : fmtDate(open.date) + ' '}${fmtTime(open.lunchOut && !open.lunchIn ? open.lunchOut : open.timeIn)}`
       : todays?.type === 'leave'
         ? badge(`On ${leaveName(todays)} today`, 'blue')
         : remoteToday
@@ -88,6 +114,8 @@ export async function meHomeView(el) {
           <div class="clock-status">${status}</div>
           <div class="clock-buttons">
             <button class="btn primary big" id="btn-in" ${open || (todays && !remoteToday) ? 'disabled' : ''}>${icon('play', 16)} Clock in</button>
+            ${lunchColumns() ? html`<button class="btn big" id="btn-lunchOut" ${open && !open.lunchOut && !open.lunchIn ? '' : 'disabled'}>Lunch out</button>
+            <button class="btn big" id="btn-lunchIn" ${open && !open.lunchIn ? '' : 'disabled'}>Lunch in</button>` : ''}
             <button class="btn big" id="btn-out" ${open ? '' : 'disabled'}>${icon('check', 16)} Clock out</button>
           </div>
           <p class="muted small">Schedule: ${sched.flex ? 'flexible time' : `${fmtTime(sched.shiftStart)} – ${fmtTime(sched.shiftEnd)}`}, ${sched.workDays.map((d) => WEEKDAYS[d]).join(', ')}</p>
@@ -118,7 +146,7 @@ export async function meHomeView(el) {
       </div>`);
 
     const clock = async (action) => {
-      const btn = el.querySelector(action === 'in' ? '#btn-in' : '#btn-out');
+      const btn = el.querySelector(`#btn-${action}`);
       const label = btn.innerHTML;
       btn.disabled = true;
       try {
@@ -136,6 +164,8 @@ export async function meHomeView(el) {
     };
     el.querySelector('#btn-in').addEventListener('click', () => clock('in'));
     el.querySelector('#btn-out').addEventListener('click', () => clock('out'));
+    el.querySelector('#btn-lunchOut')?.addEventListener('click', () => clock('lunchOut'));
+    el.querySelector('#btn-lunchIn')?.addEventListener('click', () => clock('lunchIn'));
     tick();
   }
 
@@ -157,7 +187,7 @@ export async function meAttendanceView(el, _params, query) {
   const state = { from: query.from || period.start, to: query.to || period.end };
 
   mount(el, html`
-    ${pageHead('My attendance', 'Your daily time records. Ask HR if something needs correcting.')}
+    ${pageHead('My attendance', 'Your daily time records. A missing entry: file a MERF. A wrong one: ask HR.', html`<a class="btn" href="#/me/requests?new=merf">${icon('plus', 16)} File a MERF</a>`)}
     <section class="card">
       <div class="toolbar">
         <label class="inline">From <input type="date" id="f-from" value="${state.from}" /></label>
@@ -170,7 +200,7 @@ export async function meAttendanceView(el, _params, query) {
     const rows = attendanceRows(await api.get(`/api/hris/me/time-entries?from=${state.from}&to=${state.to}`), emp);
     mount(el.querySelector('#me-dtr'), html`${summary(rows)}${rows.length
       ? html`<div class="scroll-x"><table class="table">
-          <thead><tr><th>Date</th><th>In</th><th>Out</th><th class="num">Worked</th><th class="num">Late</th><th class="num">Undertime</th><th class="num">Overtime</th><th>Notes</th></tr></thead>
+          <thead><tr><th>Date</th>${timeHeads()}<th class="num">Worked</th><th class="num">Late</th><th class="num">Undertime</th><th class="num">Overtime</th><th>Notes</th></tr></thead>
           <tbody>${rows.map(({ entry: e, calc: c }) => html`<tr>${dayCell(e, c)}${dtrCells(e, c)}<td class="notes">${e.notes}</td></tr>`)}</tbody>
         </table></div>`
       : html`<p class="muted" style="margin-top:12px">No attendance records in this range.</p>`}`);
@@ -253,12 +283,16 @@ export async function meProfileView(el) {
 
 export async function meRequestsView(el, _params, query) {
   const emp = await api.get('/api/hris/me/profile');
+  const merfFrom = merfWindowStart(today(), hr.settings.payFrequency, hr.settings.merfPeriodsBack ?? 1);
   const year = new Date().getFullYear();
 
   async function render() {
-    const [requests, balances] = await Promise.all([api.get('/api/hris/me/requests'), api.get(`/api/hris/me/leave-balances?year=${year}`)]);
+    const [requests, balances, recent] = await Promise.all([api.get('/api/hris/me/requests'), api.get(`/api/hris/me/leave-balances?year=${year}`), api.get(`/api/hris/me/time-entries?from=${merfFrom}&to=${today()}`)]);
+    // The MERF form starts on the latest earlier day with an entry missing and no MERF waiting for it.
+    const waiting = new Set(requests.filter((r) => r.kind === 'merf' && ['pending', 'returned'].includes(r.status)).map((r) => r.date));
+    suggestedDay = recent.find((e) => e.type === 'work' && e.timeIn && !(e.remote && !e.timeIn) && e.date < today() && !waiting.has(e.date) && entryFields(hr.settings).some(([k]) => !e[k]))?.date || null;
     mount(el, html`
-      ${pageHead('Leave & requests', 'File leave or remote work. HR approves it, and approved days appear in your attendance.', html`<button class="btn primary" id="new-request">${icon('plus', 16)} File a request</button>`)}
+      ${pageHead('Leave & requests', 'File leave, remote work, or missing time entries (MERF). HR approves it, and what is approved appears in your attendance.', html`<button class="btn primary" id="new-request">${icon('plus', 16)} File a request</button>`)}
       <section class="card">
         <h2>Leave balances ${year}</h2>
         <div class="balance-grid">${balances.map((b) => html`<div class="balance ${b.remaining !== null && b.remaining <= 0 ? 'low' : ''}">
@@ -272,14 +306,17 @@ export async function meRequestsView(el, _params, query) {
         ${requests.length
           ? html`<table class="table">
               <thead><tr><th>Request</th><th>Dates</th><th class="num">Days</th><th>Reason</th><th>Status</th><th></th></tr></thead>
-              <tbody>${requests.map((r) => html`<tr>
-                <td>${kindBadge(r)}${certificateCell(r, `/api/hris/me/requests/${r.id}/attachment`)}</td>
-                <td>${dateRange(r)}<small>Filed ${fmtDate(r.filedAt.slice(0, 10))}</small></td>
-                <td class="num">${r.days}</td>
+              <tbody>${requests.map((r) => {
+                const open = r.status === 'pending' || (r.kind === 'merf' && r.status === 'returned');
+                return html`<tr>
+                <td>${requestCell(r)}${certificateCell(r, `/api/hris/me/requests/${r.id}/attachment`)}</td>
+                <td>${dateRange(r)}<small>Filed ${fmtDate(r.filedAt.slice(0, 10))}</small>${waitingCell(r)}</td>
+                <td class="num">${r.kind === 'merf' ? '—' : r.days}</td>
                 <td class="notes">${r.reason}</td>
-                <td>${statusBadge(r.status)}${r.decidedByName ? html`<small>by ${r.decidedByName}${r.decisionNote ? html`: “${r.decisionNote}”` : ''}</small>` : ''}</td>
-                <td class="row-actions">${r.status === 'pending' && r.kind === 'leave' ? html`<button class="link" data-attach="${r.id}">${r.attachment ? 'Replace certificate' : 'Attach certificate'}</button>` : ''}${r.status === 'pending' ? html`<button class="link danger" data-withdraw="${r.id}">Withdraw</button>` : ''}</td>
-              </tr>`)}</tbody>
+                <td>${statusBadge(r)}${r.decidedByName ? html`<small>${r.status === 'returned' ? 'returned' : ''} by ${r.decidedByName}${r.decisionNote ? html`: “${r.decisionNote}”` : ''}</small>` : ''}</td>
+                <td class="row-actions">${r.kind === 'merf' && r.status === 'returned' ? html`<button class="link" data-resubmit="${r.id}">Correct and resubmit</button>` : ''}${open && r.kind !== 'remote' ? html`<button class="link" data-attach="${r.id}">${r.kind === 'merf' ? (r.attachment ? 'Replace attachment' : 'Attach a file') : r.attachment ? 'Replace certificate' : 'Attach certificate'}</button>` : ''}${open ? html`<button class="link danger" data-withdraw="${r.id}">Withdraw</button>` : ''}</td>
+              </tr>`;
+              })}</tbody>
             </table>`
           : html`<p class="muted">You haven't filed any requests yet.</p>`}
       </section>`);
@@ -288,7 +325,8 @@ export async function meRequestsView(el, _params, query) {
     el.querySelector('tbody')?.addEventListener('click', async (e) => {
       const cert = e.target.closest('[data-cert-url]');
       if (cert) return viewAttachment(cert.dataset.certUrl).catch((err) => toast(err.message, 'error'));
-      if (e.target.dataset.attach) return attachTo(e.target.dataset.attach);
+      if (e.target.dataset.attach) return attachTo(e.target.dataset.attach, requests.find((r) => r.id === e.target.dataset.attach));
+      if (e.target.dataset.resubmit) return resubmit(requests.find((r) => r.id === e.target.dataset.resubmit));
       const id = e.target.dataset.withdraw;
       if (!id || !(await confirmDialog('Withdraw this request?', { confirmLabel: 'Withdraw' }))) return;
       await api.post(`/api/hris/me/requests/${id}/cancel`);
@@ -297,13 +335,13 @@ export async function meRequestsView(el, _params, query) {
     });
   }
 
-  function attachTo(id) {
+  function attachTo(id, req) {
     const input = Object.assign(document.createElement('input'), { type: 'file', accept: ACCEPT });
     input.addEventListener('change', async () => {
       if (!input.files[0]) return;
       try {
         await api.put(`/api/hris/me/requests/${id}/attachment`, { attachment: await prepareUpload(input.files[0]) });
-        toast('Medical certificate attached.');
+        toast(req?.kind === 'merf' ? 'File attached.' : 'Medical certificate attached.');
         render();
       } catch (err) {
         toast(err.message, 'error');
@@ -328,13 +366,15 @@ export async function meRequestsView(el, _params, query) {
           <select name="what">
             <optgroup label="Leave">${types.map((t) => html`<option value="leave:${t.id}">${t.name}${t.paid ? '' : ' (unpaid)'}</option>`)}</optgroup>
             <optgroup label="Work arrangement"><option value="remote">Remote work (work from home)</option></optgroup>
+            <optgroup label="Attendance"><option value="merf" ${startMerf ? 'selected' : ''}>Missing time entries (MERF)</option></optgroup>
           </select>
         </label>
-        <label class="field"><span>From</span><input type="date" name="startDate" value="${tomorrow}" required /></label>
-        <label class="field"><span>To</span><input type="date" name="endDate" value="${tomorrow}" required /></label>
-        <p class="span-2 request-preview muted small"></p>
-        <div class="span-2 form-get-row request-paper"><span data-paper="leave">${formLink('T-10', { lead: 'The paper leave form:' })}</span><span data-paper="remote" hidden>${formLink('T-12', { lead: 'Work-from-home monitoring form:' })}</span></div>
-        <label class="field span-2"><span>Reason</span><textarea name="reason" rows="3" maxlength="500" placeholder="Optional, but helps your approver"></textarea></label>
+        <label class="field range-only"><span>From</span><input type="date" name="startDate" value="${tomorrow}" required /></label>
+        <label class="field range-only"><span>To</span><input type="date" name="endDate" value="${tomorrow}" required /></label>
+        <p class="span-2 request-preview muted small range-only"></p>
+        ${merfFields()}
+        <div class="span-2 form-get-row request-paper"><span data-paper="leave">${formLink('T-10', { lead: 'The paper leave form:' })}</span><span data-paper="remote" hidden>${formLink('T-12', { lead: 'Work-from-home monitoring form:' })}</span><span data-paper="merf" hidden>${formLink('T-11', { lead: 'The paper MERF, for an office that still asks for it:' })}</span></div>
+        <label class="field span-2"><span class="reason-label">Reason</span><textarea name="reason" rows="3" maxlength="500" placeholder="Optional, but helps your approver"></textarea></label>
         <label class="field span-2 cert-field"><span class="cert-label">Medical certificate (optional)</span>
           <input type="file" name="certificate" accept="${ACCEPT}" />
           <span class="hint cert-hint">PDF or a photo, up to 5 MB. Photos are resized automatically.</span></label>
@@ -343,6 +383,11 @@ export async function meRequestsView(el, _params, query) {
         const fd = new FormData(f);
         const what = fd.get('what');
         const file = f.certificate.files[0];
+        if (what === 'merf') {
+          await api.post('/api/hris/me/requests', { kind: 'merf', date: fd.get('merfDate'), entries: merfEntriesFrom(f), reason: fd.get('reason'), attachment: file ? await prepareUpload(file) : undefined });
+          toast('MERF submitted for approval.');
+          return render();
+        }
         const { required, type } = certificateRule();
         if (required && !file) throw new Error(`${type.name} of more than ${type.certificateAfterDays} day${type.certificateAfterDays === 1 ? '' : 's'} needs a medical certificate. Attach it to continue.`);
         await api.post('/api/hris/me/requests', {
@@ -368,9 +413,23 @@ export async function meRequestsView(el, _params, query) {
     const preview = () => {
       const rule = certificateRule();
       const field = form.querySelector('.cert-field');
-      field.hidden = !rule.leave;
-      // The paper form for it: the leave application, or the work-from-home monitoring form.
-      form.querySelectorAll('[data-paper]').forEach((x) => (x.hidden = x.dataset.paper !== (rule.leave ? 'leave' : 'remote')));
+      const merf = form.what.value === 'merf';
+      // A MERF: one day and its entries, a reason (required) and an optional attachment.
+      form.querySelectorAll('.range-only').forEach((x) => (x.hidden = merf));
+      form.querySelectorAll('.range-only input').forEach((x) => (x.disabled = merf));
+      form.querySelectorAll('.merf-only').forEach((x) => (x.hidden = !merf));
+      form.merfDate.disabled = !merf;
+      form.reason.required = merf;
+      form.reason.placeholder = merf ? 'Why the entries are missing (required)' : 'Optional, but helps your approver';
+      form.querySelector('.reason-label').textContent = merf ? 'Reason (required)' : 'Reason';
+      field.hidden = !rule.leave && !merf;
+      // The paper form for it: the leave application, the work-from-home monitoring form, or the MERF.
+      form.querySelectorAll('[data-paper]').forEach((x) => (x.hidden = x.dataset.paper !== (merf ? 'merf' : rule.leave ? 'leave' : 'remote')));
+      if (merf) {
+        form.querySelector('.cert-label').textContent = 'Attachment (optional)';
+        form.querySelector('.cert-hint').textContent = 'A logbook page, an office order or a note from your head: PDF or a photo, up to 5 MB.';
+        return;
+      }
       field.classList.toggle('required', rule.required);
       form.querySelector('.cert-label').textContent = rule.required ? 'Medical certificate (required)' : 'Medical certificate (optional)';
       form.querySelector('.cert-hint').textContent = rule.required
@@ -389,15 +448,74 @@ export async function meRequestsView(el, _params, query) {
     form.addEventListener('input', preview);
     form.addEventListener('change', (e) => {
       if (e.target.name === 'startDate' && form.endDate.value < e.target.value) form.endDate.value = e.target.value;
+      if (e.target.name === 'merfDate') showDay(form);
+      if (e.target.dataset.entry) form.querySelector(`[name=time-${e.target.dataset.entry}]`).required = e.target.checked;
       preview();
     });
     preview();
+    showDay(form);
+  }
+
+  // ----- MERF: the day, its missing entries and their times -----
+  let startMerf = false;
+  let suggestedDay = null;
+  function merfFields(req = null) {
+    return html`<label class="field merf-only"><span>Day with missing entries</span><input type="date" name="merfDate" value="${req?.date || suggestedDay || addDays(today(), -1)}" min="${merfFrom}" max="${today()}" ${req ? 'disabled' : ''} required /></label>
+      <p class="merf-only span-2 muted small merf-day" aria-live="polite"></p>
+      <fieldset class="merf-only span-2 merf-entries"><legend>Missing entries: tick each, give its time</legend>
+        ${entryFields(hr.settings).map(([k, label, form48]) => html`<div class="merf-entry">
+          <label class="check"><input type="checkbox" data-entry="${k}" ${req?.missing?.includes(k) ? 'checked' : ''} /> <span>${label} <small class="muted">(${form48})</small></span></label>
+          <input type="time" name="time-${k}" aria-label="${label} time" value="${req?.entries?.[k] || ''}" ${req?.missing?.includes(k) ? 'required' : ''} />
+        </div>`)}
+      </fieldset>
+      <p class="merf-only span-2 hint">For ${fmtDate(merfFrom)} onward, and not for a day already paid. Filing here is what counts: HR approves it in ATLAS, and the times go into your DTR. The paper form is only for an office that still asks for it.</p>`;
+  }
+  const merfEntriesFrom = (f) => Object.fromEntries(entryFields(hr.settings).map(([k]) => [k, f.querySelector(`[data-entry=${k}]`).checked ? f[`time-${k}`].value : '']).filter(([, v]) => v));
+  // What the DTR has on the day picked: those entries cannot be asked for (ask HR to correct a wrong one).
+  async function showDay(f, keep = []) {
+    const out = f.querySelector('.merf-day');
+    const date = f.merfDate.value;
+    if (!out || !date) return;
+    const [e] = await api.get(`/api/hris/me/time-entries?from=${date}&to=${date}`).catch(() => []);
+    const fields = entryFields(hr.settings);
+    out.textContent = !e ? 'Your DTR has no record on that day.' : e.type === 'leave' ? 'That day is recorded as leave in your DTR.'
+      : `Your DTR on that day: ${fields.map(([k, label]) => `${label} ${e[k] ? fmtTime(e[k]) : 'missing'}`).join(' · ')}.`;
+    for (const [k] of fields) {
+      const box = f.querySelector(`[data-entry=${k}]`);
+      const has = Boolean(e?.[k]) && !keep.includes(k);
+      box.disabled = has;
+      if (has) box.checked = false;
+      f[`time-${k}`].disabled = has;
+    }
+  }
+  // A returned MERF: correct the entries, times or reason, and send it again.
+  function resubmit(req) {
+    const { form } = modal({
+      title: `Correct ${merfLabel(req.no)}`,
+      submitLabel: 'Resubmit for approval',
+      body: html`<p><strong>${fmtDate(req.date)}</strong></p>
+        ${req.decisionNote ? html`<div class="notice"><p><strong>${req.decidedByName || 'HR'} returned it:</strong> “${req.decisionNote}”</p></div>` : ''}
+        <div class="grid two">${merfFields(req)}
+        <label class="field span-2"><span>Reason (required)</span><textarea name="reason" rows="3" maxlength="${MERF_REASON_MAX}" required>${req.reason}</textarea></label></div>`,
+      onSubmit: async (f) => {
+        await api.post(`/api/hris/me/requests/${req.id}/resubmit`, { entries: merfEntriesFrom(f), reason: new FormData(f).get('reason') });
+        toast('MERF resubmitted for approval.');
+        render();
+      },
+    });
+    form.querySelectorAll('.merf-only').forEach((x) => (x.hidden = false));
+    form.addEventListener('change', (e) => {
+      if (e.target.dataset.entry) form.querySelector(`[name=time-${e.target.dataset.entry}]`).required = e.target.checked;
+    });
+    showDay(form, req.missing);
   }
 
   await render();
   if (query.new) {
     history.replaceState(null, '', '#/me/requests');
+    startMerf = query.new === 'merf';
     el.querySelector('#new-request').click();
+    startMerf = false;
   }
 }
 

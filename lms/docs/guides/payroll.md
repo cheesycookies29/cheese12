@@ -220,7 +220,7 @@ By the national government's rules (EO 64, CSC, DBM, the GAA and BIR), built int
 | Basic salary | From the salary grade and step on the record, using the EO 64, s. 2024 schedule in force at the end of the pay period (January payroll moves to the next tranche by itself). Semi-monthly: half each time |
 | Daily rate | Monthly salary ÷ 22 (*Working days a month*); a minute is 1/480 of a day |
 | Absences without pay | A scheduled work day with no record, or unpaid leave, at the daily rate |
-| Tardiness and undertime | Charged to vacation leave credits first (CSC); what the credits cannot cover is deducted from pay. Not for FLEX employees |
+| Tardiness and undertime | Charged to vacation leave credits first (CSC); what the credits cannot cover is deducted from pay. Not for FLEX employees. When HR records the lunch break (four entries a day) and both lunch entries are there, a break longer than the schedule's counts as tardiness; otherwise the schedule's fixed break is deducted (to confirm with HR) |
 | PERA | ₱2,000 a month, less 1/22 for each day of absence without pay. Not taxable |
 | RATA | The official's monthly amounts, paid in the run that ends on the last day of the month, by days of actual work: 17 or more 100%, 12 to 16 75%, 6 to 11 50%, 1 to 5 25%. Not taxable |
 | GSIS | 9% personal share and 12% government share of the monthly basic salary; Employees' Compensation ₱100, paid by the government |
@@ -236,7 +236,13 @@ By the national government's rules (EO 64, CSC, DBM, the GAA and BIR), built int
 | Tax on bonuses | Bonuses and benefits are tax-free up to ₱90,000 a year in all; tax is withheld only on the excess |
 
 **Why did someone get nothing for a day they worked?**
-Their attendance record for that day is open (no clock-out), or missing. Ask HR to fix it in **Attendance (DTR)**, then **Recompute** the draft.
+Their attendance record for that day is open (no clock-out), or missing. The employee files a MERF for the missing entries, or HR fixes the day in **Attendance (DTR)**; once it is approved or fixed, **Recompute** the draft.
+
+**Does a MERF change a finalized payroll?**
+No. A MERF cannot be filed or approved for a day in a finalized run: ATLAS tells the employee to ask HR for an adjustment, which you make in the next run with **Adjust**. A MERF approved before you finalize goes into the DTR, so **Recompute** the draft to include it.
+
+**How is late worked out when the lunch break is recorded?**
+When HR records the lunch break (four entries a day) and a day has both lunch out and lunch in, the break actually taken is deducted from the hours, and the minutes beyond the schedule's break count as late (for example 90 minutes for a 60-minute break is 30 minutes late). A shorter break earns nothing back. With one lunch entry or none, the schedule's fixed break applies, as before. Undertime is still leaving before the end of the shift. To confirm with HR.
 
 **A loan was not taken this time. Why?**
 Taking it would have brought net pay below ₱5,000 a month (GAA general provisions). The register shows *held back* and the payslip lists it under *Not deducted this time*. It is tried again in the next run; nothing is carried over automatically.

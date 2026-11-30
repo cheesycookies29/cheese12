@@ -1,7 +1,7 @@
 ---
 id: hr
 title: Running HR in ATLAS People
-summary: For HR managers: employee records and sign-in accounts, due dates (renewals, probation evaluations, step increments and retirements) with their alerts, work experience and the Work Experience Sheet, the plantilla register and the PSIPOP, attendance and the time clock, clock-in locations, leave approvals and credits, recruitment (job openings, applications, applicants' documents, selection boards and rating applicants, the comparative list, applicant profiles and the pool of applicants), appointing a selected applicant with the appointment papers, and HR settings.
+summary: For HR managers: employee records and sign-in accounts, due dates (renewals, probation evaluations, step increments and retirements) with their alerts, work experience and the Work Experience Sheet, the plantilla register and the PSIPOP, attendance and the time clock (with the lunch break if recorded), clock-in locations, leave and MERF approvals (missing time entries) with their reminders and escalation, leave credits, recruitment (job openings, applications, applicants' documents, selection boards and rating applicants, the comparative list, applicant profiles and the pool of applicants), appointing a selected applicant with the appointment papers, and HR settings.
 roles: hr
 apps: people
 order: 55
@@ -30,11 +30,19 @@ A first tour with the demo school. It takes about ten minutes.
 
 ### Approve a leave request
 
-1. Open **Leave & approvals**. The **Requests** tab lists what is waiting: a vacation leave from Mark Torres and a four-day sick leave from Cecilia Navarro.
+1. Open **Leave & approvals**. The **Requests** tab lists what is waiting: a vacation leave from Mark Torres, a four-day sick leave from Cecilia Navarro, and two MERFs (missing time entries) from Liza Gonzales and Paulo Sison.
 2. On Cecilia's row, choose the **Medical certificate** link to read the certificate. Sick leave of more than 3 days needs one.
 3. Choose **Approve**, add a note if you like, and choose **Approve** again. Each work day in the range is now leave in the DTR and comes off her Sick Leave balance.
 
 ![Pending requests under Leave & approvals](hr-leave-requests.jpg)
+
+### Approve a MERF
+
+1. Stay on **Requests**. Under **Dates**, Liza's MERF says *Waiting 4 days* and **Reminder sent**: ATLAS reminded its approvers after 3 days. Paulo's says **Escalated**: after 5 days the HR managers were told. Neither is ever approved by itself.
+2. On Liza's row, read the **Request** column: the MERF's number and the missing entry, *Lunch out*, with the time she gives.
+3. Choose **Approve**, add a note if you like, and choose **Approve** again. The time is now in Liza's DTR for that day, marked with the MERF's number.
+
+![Approving a MERF](hr-merf-approve.jpg)
 
 ### An employee and their sign-in account
 
@@ -56,11 +64,13 @@ A first tour with the demo school. It takes about ten minutes.
 
 ### Attendance and clock-ins
 
-1. Open **Attendance (DTR)**. It shows the current pay period for everyone. Late, undertime and overtime are worked out from each person's schedule. Overtime that is not approved yet shows an **Approve** link.
+1. Open **Attendance (DTR)**. It shows the current pay period for everyone, with **In**, **Lunch out**, **Lunch in** and **Out** (the demo school records the lunch break). Late, undertime and overtime are worked out from each person's schedule. Overtime that is not approved yet shows an **Approve** link. An entry given by a MERF carries the MERF's number, like Juan Dela Cruz's lunch in.
 2. Open **Clock-in locations**. Rows with a gold edge were clocked in *Away from campus*. Choose **View map** on one to see where it was made.
 3. Open **Time clock**. This is the screen for one shared computer in the HR office or faculty room.
 
 ![Attendance (DTR) for the pay period](hr-dtr.jpg)
+
+![A lunch in given by a MERF, with its number](hr-dtr-merf.jpg)
 
 ![Clock-in locations, with clock-ins away from campus flagged](hr-clock-locations.jpg)
 
@@ -249,10 +259,10 @@ The file has the PSIPOP's columns for every item shown, then its status, campus,
 
 1. Open **Attendance (DTR)**. Pick an employee and dates with **From** and **To** if you need to narrow it down.
 2. Choose **Edit** on a row, or **Add record** for a day with no record.
-3. Choose the **Type**: *Work (on site)*, *Remote work*, or a leave type. For work, enter **Time in** and **Time out**. Leave **Time out** blank if the person is still working; for a full remote day leave both times blank.
+3. Choose the **Type**: *Work (on site)*, *Remote work*, or a leave type. For work, enter **Time in** and **Time out**, and **Lunch out** and **Lunch in** when your school records the lunch break. Leave **Time out** blank if the person is still working; for a full remote day leave the times blank.
 4. Add a note saying why, and choose **Save**.
 
-A record with a time in but no time out shows *Open* and is not paid until it is fixed. An employee can have only one record per day. A leave day always has a leave type, so it comes off that leave's credits. You cannot add or change your own records: another HR manager or an administrator does it.
+A record with a time in but no time out shows *Open* and is not paid until it is fixed. Employees can file a MERF for an entry they did not record (see [Approve, return or disapprove a MERF](#approve-return-or-disapprove-a-merf)); you can still correct any day yourself. A day a MERF corrected shows **Corrected by MERF** in **Edit**: the MERF's number, each entry before (*was missing*) and after, who filed it, who approved it and when. Your own edit keeps that trail. An employee can have only one record per day. A leave day always has a leave type, so it comes off that leave's credits. You cannot add or change your own records: another HR manager or an administrator does it.
 
 ### Approve overtime
 
@@ -286,6 +296,42 @@ Only HR managers and administrators see locations. Approved remote-work days are
 The times are the server's, not the computer's. The **Today** list shows who has clocked in and refreshes every minute.
 
 ![The shared time clock](hr-time-clock.jpg)
+
+### Approve, return or disapprove a MERF
+
+A MERF (missing time entries) is an employee's request to put a time they did not record into their DTR. The same people approve it as leave: the accounts that approve requests at the employee's campus.
+
+1. Open **Leave & approvals → Requests**. A MERF shows **MERF**, its number and the missing entries with their times.
+2. Read the **Reason**. If there is an attachment, open it from the row.
+3. Choose **Approve**, **Return** or **Disapprove**, write a note, and confirm. The employee hears of the decision on their bell.
+
+| Choice | What happens |
+|---|---|
+| Approve | The times are written into the employee's DTR for that day. The day keeps the trail: the MERF's number, each entry before and after, who approved it and when |
+| Return | It goes back to the employee with your note saying what to correct (required). They correct and resubmit it, or withdraw it. Filter by *Returned (MERF)* to see those |
+| Disapprove | It is closed and nothing is written. Say why in the note |
+
+A MERF cannot be approved when:
+
+- it is your own (another approver must do it);
+- the DTR already has one of its entries (you or another HR person recorded it since): return or disapprove it;
+- the day's payroll is finalized: return or disapprove it, and have the payroll officer adjust the next run.
+
+An approved MERF is not cancelled: to change the time, edit the day under **Attendance (DTR)**. Every step (filed, returned, resubmitted, approved, disapproved, withdrawn) is in the audit log with the MERF's number.
+
+### Follow up requests that wait
+
+ATLAS never approves a request by itself, however long it waits: unreviewed time would go into payroll. Instead:
+
+- after **3 days** pending, the approvers of a MERF, leave or remote-work request get one reminder on their bell, and the row shows **Reminder sent**;
+- after **5 days**, the HR managers of the campus (or the administrators, if the campus has none) are told once, and the row shows **Escalated**.
+
+1. Open **Leave & approvals → Requests**. Under **Dates**, each pending request says how many days it has waited.
+2. Decide the reminded and escalated ones as usual: **Approve**, **Return** (a MERF) or **Reject** / **Disapprove**.
+
+A returned MERF that is resubmitted waits anew.
+
+The days are in **HR settings → Attendance and requests** (see [Record the lunch break and set the MERF rules](#record-the-lunch-break-and-set-the-merf-rules)). The reminders are checked when ATLAS starts and every six hours, and each is sent once, also after a restart.
 
 ### Approve, reject or cancel a leave request
 
@@ -804,14 +850,27 @@ An applicant in the pool of applicants keeps their account open until the end of
 
 ![Recruitment → Applicant accounts](hr-applicant-accounts.jpg)
 
+### Record the lunch break and set the MERF rules
+
+1. Open **HR settings** and go to **Attendance and requests**.
+2. Tick **Record the lunch break (four entries a day)** if your school records lunch out and lunch in, as on CS Form 48 (AM arrival and departure, PM arrival and departure). It is off by default: one time in and one time out a day.
+3. Set **MERF: pay periods back**: how far back an employee may file a MERF. `1` (the default) is the current pay period and the previous one.
+4. Set **Remind the approvers after (days)** (3 by default) and **Escalate to the HR managers after (days)** (5 by default, more than the reminder).
+5. Choose **Save HR settings**.
+
+![HR settings → Attendance and requests](hr-attendance-settings.jpg)
+
+With the lunch break on, **My day** and the **Time clock** get **Lunch out** and **Lunch in**, the DTR shows both columns, and a MERF can ask for them. When a day has both lunch entries, the break actually taken is deducted, and minutes beyond the schedule's break count as late; with one or none, the schedule's fixed break is deducted, as before. Turning it off keeps the lunch entries already recorded. These rules are to confirm with your HR office. The same settings are in the Admin panel's Settings center, with their history.
+
 ### Change HR settings
 
 1. Open **HR settings**.
 2. Enter the employer **Address** and **Employer TIN** printed on payslips. The employer name is the school name set in the Learn admin panel.
 3. Set the **Default work schedule** for new employee records.
-4. Under **Job applicants**, set how many days applicant accounts last (30 to 1095; 365 by default), how many days before closing the applicant is warned (30 by default), how many days after closing a closed account is removed (30 by default; 0 keeps it until you remove it), and how many months people stay in the pool of applicants (**Keep in the pool of applicants (months)**: 1 to 36; 12 by default).
-5. Under **Applicant sign-up fields**, choose what the sign-up asks (see [Choose what the applicant sign-up asks](#choose-what-the-applicant-sign-up-asks)).
-6. Choose **Save HR settings**.
+4. Under **Attendance and requests**, set the lunch break, the MERF window and the reminder days (see [Record the lunch break and set the MERF rules](#record-the-lunch-break-and-set-the-merf-rules)).
+5. Under **Job applicants**, set how many days applicant accounts last (30 to 1095; 365 by default), how many days before closing the applicant is warned (30 by default), how many days after closing a closed account is removed (30 by default; 0 keeps it until you remove it), and how many months people stay in the pool of applicants (**Keep in the pool of applicants (months)**: 1 to 36; 12 by default).
+6. Under **Applicant sign-up fields**, choose what the sign-up asks (see [Choose what the applicant sign-up asks](#choose-what-the-applicant-sign-up-asks)).
+7. Choose **Save HR settings**.
 
 The **Recruitment stages**, **Assessment templates**, **Applicant documents**, **Appointment papers** and **Alerts and due dates** below have their own Save buttons (see [Set the recruitment stages](#set-the-recruitment-stages), [Set up the assessment templates](#set-up-the-assessment-templates), [Set the applicant upload policy and the default checklists](#set-the-applicant-upload-policy-and-the-default-checklists) and [Set the alerts and due dates](#set-the-alerts-and-due-dates)).
 
@@ -834,16 +893,16 @@ The page reloads and every screen follows the campus. The current campus shows i
 | Due dates | Renewals of appointments, probation evaluations, step increments and retirements coming up or overdue at your campuses: filters, **Mark done**, **Snooze**, CSV export and print |
 | Employees | Employee records, CSV export, each employee's sign-in account, their **Work experience** (verify, import a CSV, the Work Experience Sheet) and **Appointment history** |
 | Plantilla | The plantilla register: items as DBM issued them, their incumbents, salaries and fund sources, filters and totals, CSV export, the printable PSIPOP |
-| Attendance (DTR) | Daily time records with late, undertime and overtime; add and correct records; approve overtime; CSV export |
-| Time clock | The shared clock-in computer for the campus |
+| Attendance (DTR) | Daily time records (with lunch out and in when the lunch break is recorded) with late, undertime and overtime; entries given by a MERF with its number; add and correct records; approve overtime; CSV export |
+| Time clock | The shared clock-in computer for the campus (clock in, lunch out and in, clock out) |
 | Clock-in locations | Where each clock-in was made, flags for clock-ins away from campus, and the campus location |
-| Leave & approvals | Requests to approve, leave balances, one employee's leave, and leave types |
+| Leave & approvals | Requests to approve (leave, remote work and MERFs: approve, return, disapprove; reminded and escalated ones marked), leave balances, one employee's leave, and leave types |
 | Payroll | Payroll runs and payslips (view only; the payroll officer prepares them) |
 | Payroll setup | Pay rules, contributions, tax tables and the salary schedule, shared with the payroll officer |
 | Job openings (Recruitment) | Post job openings at the campus with their documents checklist, open and close them, name each one's **Selection board**, and follow the applications to each by stage: **Move** one or several, **Rate** and the board consensus, each applicant's documents, **History**, the **Comparative list**, each applicant's profile and Work Experience Sheet, **Appoint** a selected applicant (the appointment papers, confirming, the assumption), export them as CSV |
 | Applicant accounts | The temporary accounts of job applicants: until when each is open, their **Profile**, **Extend** and **Remove** |
 | Pool of applicants | People who asked to be kept for other vacancies: search and filter them, **Invite to apply**, **Remove** |
-| HR settings | Employer details on payslips, the default work schedule, how long applicant accounts last and people stay in the pool, what the applicant sign-up asks, the recruitment stages, the assessment templates, the applicant documents (upload policy and default checklists), the appointment papers (signatories and wording), the alerts and due dates (rules, lead days and who is told), and who can do what |
+| HR settings | Employer details on payslips, the default work schedule, attendance and requests (the lunch break, the MERF window, reminder and escalation days), how long applicant accounts last and people stay in the pool, what the applicant sign-up asks, the recruitment stages, the assessment templates, the applicant documents (upload policy and default checklists), the appointment papers (signatories and wording), the alerts and due dates (rules, lead days and who is told), and who can do what |
 | Ratings to do | Only when HR names you on a selection board: the applicants you rate as an assessor (see [the assessor's guide](assessor)) |
 | My day, My attendance, Leave & requests, My payslips, My HR record, Job openings (Me) | Your own self-service, as for every employee: see [the employee guide](employee) |
 | My accountabilities, Supply & purchase requests | Your own self-service in ATLAS Finance: see [the employee guide](employee) |
@@ -854,7 +913,16 @@ The page reloads and every screen follows the campus. The current campus shows i
 A scheduled work day with no attendance record counts as an absence. Add the record in **Attendance (DTR)** before payroll is run, or ask the payroll officer to recompute a draft run afterwards.
 
 **Can I approve my own leave?**
-No. Another HR manager or an administrator must approve it.
+No. Another HR manager or an administrator must approve it. The same goes for your own MERF.
+
+**Can a MERF be approved automatically after a few days?**
+No. ATLAS never approves a request by itself, because unreviewed time would go into payroll. It reminds the approvers after 3 days and tells the HR managers after 5 (**HR settings → Attendance and requests**).
+
+**An employee forgot to clock in. Do they need the paper MERF?**
+No: they file the MERF in ATLAS (**Leave & requests → File a request → Missing time entries (MERF)**), and you approve it here. The paper form (T-11) is on **Get the form** for an office that still wants a signed copy. You can still correct the DTR yourself.
+
+**Who approves a MERF?**
+The same accounts as leave: those that approve requests at the employee's campus (HR managers, unless your administrator changed the roles). Approval by the head of office or supervisor first is not set up yet.
 
 **A sick leave cannot be approved. Why?**
 If the leave type needs a medical certificate for that many days, it must be attached first. The CSC Omnibus Rules on Leave ask for one when sick leave runs more than 5 successive days (to confirm with HR); the built-in Sick Leave still asks after 3, so set **Medical certificate needed when longer than (days)** to `5` under **Leave types** if that is your rule. The employee attaches it under **Leave & requests → Attach certificate** while the request is pending.

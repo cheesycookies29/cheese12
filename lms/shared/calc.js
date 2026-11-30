@@ -46,6 +46,12 @@ export const DEFAULT_SETTINGS = {
   schedule: { shiftStart: '08:00', shiftEnd: '17:00', breakMinutes: 60, workDays: [1, 2, 3, 4, 5] },
   contributions: { sss: true, philhealth: true, pagibig: true, withholdingTax: true },
   rates: DEFAULT_RATES,
+  // Attendance and requests (shared/merf.js; to confirm with HR): the DTR records one time in and out a
+  // day unless recordLunch (lunch out and in too, four entries); a MERF may be filed for the current pay
+  // period and merfPeriodsBack before it; requests waiting this many days are reminded, then escalated.
+  recordLunch: false,
+  merfPeriodsBack: 1,
+  requestReminders: { remindDays: 3, escalateDays: 5 },
 };
 
 export const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -114,10 +120,26 @@ export function ratesFor(employee, settings) {
   return { monthly, daily, hourly: daily / hoursPerDay(schedule) };
 }
 
+// The lunch break actually taken, in minutes, when both lunch out and lunch in are recorded inside the
+// day (in → lunch out → lunch in → out); null otherwise (the schedule's fixed break applies).
+export function lunchBreak(entry, inM = toMinutes(entry.timeIn), outM = toMinutes(entry.timeOut)) {
+  if (!entry.lunchOut || !entry.lunchIn || inM == null || outM == null) return null;
+  if (outM <= inM) outM += 1440;
+  const at = (t) => {
+    let m = toMinutes(t);
+    if (m < inM) m += 1440;
+    return m;
+  };
+  const lo = at(entry.lunchOut);
+  const li = at(entry.lunchIn);
+  if (!(inM < lo && lo < li && li < outM)) return null;
+  return { out: lo, in: li, minutes: li - lo };
+}
+
 // Late / undertime / overtime for a single DTR entry. On flexible time there is no late or
 // undertime, and overtime is time worked beyond the scheduled daily hours, whenever it starts.
 export function computeEntry(entry, schedule, settings) {
-  const r = { workedMinutes: 0, lateMinutes: 0, undertimeMinutes: 0, overtimeMinutes: 0, restDay: false, leave: false, paidLeave: false, remote: Boolean(entry.remote), open: false };
+  const r = { workedMinutes: 0, lateMinutes: 0, undertimeMinutes: 0, overtimeMinutes: 0, restDay: false, leave: false, paidLeave: false, remote: Boolean(entry.remote), open: false, breakMinutes: 0, actualBreak: false, lunchLateMinutes: 0 };
   if (entry.type === 'leave') return { ...r, leave: true, paidLeave: entry.paid !== false };
   // An approved remote-work day with no clock times counts as a full scheduled day.
   if (entry.remote && !entry.timeIn) return { ...r, workedMinutes: Math.round(hoursPerDay(schedule) * 60) };
@@ -127,7 +149,14 @@ export function computeEntry(entry, schedule, settings) {
   let outM = toMinutes(entry.timeOut);
   if (outM <= inM) outM += 1440; // crossed midnight
   const span = outM - inM;
-  const breakMinutes = span > 300 ? Number(schedule.breakMinutes) || 0 : 0; // no break deducted for short days
+  // The lunch break (four entries a day, HR settings): with both lunch out and lunch in recorded, the
+  // break actually taken is deducted, and a break longer than the schedule's counts as late (back
+  // late from lunch). Otherwise the schedule's fixed break, as before. To confirm with HR.
+  const lunch = lunchBreak(entry, inM, outM);
+  const scheduledBreak = Number(schedule.breakMinutes) || 0;
+  const breakMinutes = lunch ? lunch.minutes : span > 300 ? scheduledBreak : 0; // no break deducted for short days
+  r.breakMinutes = breakMinutes;
+  r.actualBreak = Boolean(lunch);
   r.workedMinutes = Math.max(0, span - breakMinutes);
 
   if (!schedule.workDays.includes(dayOfWeek(entry.date))) {
@@ -147,6 +176,8 @@ export function computeEntry(entry, schedule, settings) {
   if (end <= start) end += 1440;
   const late = inM - start;
   r.lateMinutes = late > (Number(settings.gracePeriodMinutes) || 0) ? late : 0;
+  r.lunchLateMinutes = lunch ? Math.max(0, lunch.minutes - scheduledBreak) : 0;
+  r.lateMinutes += r.lunchLateMinutes;
   r.undertimeMinutes = Math.max(0, end - outM);
   const overtime = Math.max(0, outM - Math.max(end, inM));
   r.overtimeMinutes = overtime >= minOvertime ? overtime : 0;

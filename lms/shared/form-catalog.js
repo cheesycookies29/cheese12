@@ -56,7 +56,7 @@ export const FORM_CATALOG = [
   fill('T-08', 'Job vacancy publication (CSC format)', 'hris', 'Recruitment', HR, ['hr', 'admin'], ['/hris/#/recruitment']),
   fill('T-09', 'Statement of Assets, Liabilities and Net Worth (SALN, current version)', 'hris', 'Personnel records', HR, EMPLOYEES),
   fill('T-10', 'Application for Leave (CSC Form 6)', 'hris', 'Leave', HR, EMPLOYEES, ['/hris/#/me/requests']),
-  fill('T-11', 'Request for missing time entries', 'hris', 'Attendance', HR, EMPLOYEES),
+  fill('T-11', 'Request for missing time entries', 'hris', 'Attendance', HR, EMPLOYEES, ['/hris/#/me/requests']),
   fill('T-12', 'Work-from-home monitoring form (targets and accomplishments)', 'hris', 'Attendance', HR, EMPLOYEES, ['/hris/#/me/requests']),
   fill('T-13', 'Individual Performance Commitment and Review (IPCR)', 'hris', 'Performance', HR, EMPLOYEES, ['/hris/#/jobs']),
   fill('T-14', 'Individual Development Plan (IDP)', 'hris', 'Learning and development', HR, EMPLOYEES),

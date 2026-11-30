@@ -1,7 +1,7 @@
 ---
 id: employee
 title: Your self-service in ATLAS People
-summary: For every employee: clock in and out, check your attendance, file leave and remote work, get your payslips, keep your work experience and print your Work Experience Sheet, see your appointment papers and when your appointment ends, apply for job openings with your documents, and see your property and requests in ATLAS Finance.
+summary: For every employee: clock in and out, check your attendance, file leave and remote work, file a MERF for missing time entries, get your payslips, keep your work experience and print your Work Experience Sheet, see your appointment papers and when your appointment ends, apply for job openings with your documents, and see your property and requests in ATLAS Finance.
 roles: staff, teacher, registrar, dean, hr, payroll, accountant, budget, cashier, supply, approver
 apps: people, finance
 order: 50
@@ -37,6 +37,18 @@ On a phone, **My day** shows the same clock. It works the same way.
 2. Change **From** and **To** to see other days.
 
 ![My attendance](employee-attendance.jpg)
+
+### File a MERF for a missing lunch in
+
+The demo school records the lunch break: four entries a day. Nestor forgot to clock in after lunch on a recent day.
+
+1. Open **My attendance**. On that day the **Lunch in** column shows *—*.
+2. Choose **File a MERF**. **File a request** opens with *Missing time entries (MERF)* chosen and that day picked. Under the day, ATLAS shows what your DTR has on it.
+3. Tick **Lunch in** and type the time you came back, for example `12:58`.
+4. Write the **Reason**, for example `Forgot to clock in after lunch: I went straight to the reading room.`
+5. Choose **Submit for approval**. Under **Leave & requests** the MERF shows *Pending*, with its number (for example *MERF2026-0004*).
+
+![Filing a MERF for a missing lunch in](employee-merf.jpg)
 
 ### File a leave request
 
@@ -74,12 +86,15 @@ On a phone, **My day** shows the same clock. It works the same way.
 
 1. Open **My day**.
 2. Choose **Clock in** when you start and **Clock out** when you leave.
+3. If your school records the lunch break, choose **Lunch out** when you go to lunch and **Lunch in** when you come back.
 
 Times are the server's, not your device's. Your location is recorded when you clock in; only HR and administrators can see it. If the location cannot be read (you said no, or the address is not secure), you are clocked in without it. Late, undertime and overtime are worked out from your schedule, shown under the clock.
 
-> **Tip:** Forgot to clock out? Your record stays *Open* and that day is not paid until HR fixes it. Tell HR the time you left.
+> **Tip:** Forgot to clock in, clock out or a lunch entry? File a MERF for it (see [File a MERF for missing time entries](#file-a-merf-for-missing-time-entries)). A day left *Open* is not paid until it is fixed.
 
-Some offices have a shared **Time clock** computer instead: pick your name and choose **Clock in** or **Clock out** there.
+Some offices have a shared **Time clock** computer instead: pick your name and choose **Clock in**, **Lunch out**, **Lunch in** or **Clock out** there.
+
+When the lunch break is recorded and you record both lunch entries, the break you actually took is deducted, and a break longer than your schedule's counts as late. With one lunch entry or none, your schedule's break is deducted, as before.
 
 ### File leave or remote work
 
@@ -96,6 +111,38 @@ The request shows *Pending* under **Leave & requests**. When HR approves it, the
 
 On an approved remote-work day you can still clock in and out to record your hours.
 
+### File a MERF for missing time entries
+
+A MERF (missing time entries) asks HR to put a time you did not record into your DTR: a time in, a time out, or, when your school records the lunch break, a lunch out or lunch in.
+
+1. Open **My attendance** and choose **File a MERF**, or open **Leave & requests**, choose **File a request**, and under **Request** choose *Missing time entries (MERF)*.
+2. Pick the **Day with missing entries**. ATLAS starts on your latest day with an entry missing, and shows what your DTR has on the day you pick.
+3. Under **Missing entries**, tick each missing entry and type its time. Entries your DTR already has cannot be ticked.
+4. Write the **Reason**. It is required.
+5. Attach a file if you have one, for example a page of the office logbook (optional; a PDF or a photo, up to 5 MB).
+6. Choose **Submit for approval**.
+
+The MERF shows *Pending* under **Leave & requests**, with its number. When HR approves it, the times are in **My attendance**, marked with the MERF's number. HR may also **Return** it with a note so you correct it, or disapprove it.
+
+Filing in ATLAS is what counts. **Get the form** beside the day downloads your school's paper MERF, for an office that still asks for a signed copy; it is not a second way to file.
+
+You can file a MERF:
+
+- for today or a day that has passed, in the current pay period or the previous one (HR may allow more);
+- once per day: while a MERF for that day is pending or returned to you, file no other for it;
+- only for entries your DTR does not have yet. To correct a wrong time, ask HR.
+
+ATLAS refuses a day whose payroll is already finalized: *Payroll for … is already finalized, so a MERF can no longer change …* Ask HR for an adjustment in the next payroll.
+
+### Correct and resubmit a returned MERF
+
+1. Open **Leave & requests**. A MERF HR returned shows *Returned*, with HR's note.
+2. Choose **Correct and resubmit** on its row.
+3. Change the entries, the times or the reason as the note asks.
+4. Choose **Resubmit for approval**. It shows *Pending* again.
+
+To drop it instead, choose **Withdraw**.
+
 ### Attach a medical certificate
 
 Your reason and your medical certificate are read by HR only; the payroll office sees the type and dates of your leave, not why. A medical certificate is required when the leave type asks for one, for example **Sick Leave of more than 3 work days**. The form says *Medical certificate (required)* when it is.
@@ -110,7 +157,7 @@ When a certificate is required, the request cannot be submitted without it.
 1. Open **Leave & requests**.
 2. Choose **Withdraw** on the pending request and confirm.
 
-Only pending requests can be withdrawn. To undo an approved one, ask HR to cancel it.
+Only pending requests, and MERFs returned to you, can be withdrawn. To undo an approved leave, ask HR to cancel it. An approved MERF's times are corrected by HR in your DTR.
 
 ![Leave balances and your requests](employee-requests.jpg)
 
@@ -228,8 +275,8 @@ In the **Purchase request** form, **Get the form** downloads the procurement for
 | Screen | What it is for |
 |---|---|
 | My day | Clock in and out, today's status, this pay period, your leave balances and latest payslip |
-| My attendance | Your daily time record: time in and out, late, undertime, overtime and leave |
-| Leave & requests | Your leave balances; file leave or remote work; attach a medical certificate; withdraw a pending request |
+| My attendance | Your daily time record: time in and out (and lunch out and in, when your school records the lunch break), late, undertime, overtime and leave; entries given by a MERF carry its number; **File a MERF** |
+| Leave & requests | Your leave balances; file leave, remote work or a MERF (missing time entries); attach a medical certificate or a file; correct and resubmit a returned MERF; withdraw a pending request |
 | My payslips | Your finalized payslips, including bonuses, to print or save as PDF |
 | My HR record | Your record as HR keeps it, **Coming up** (when your appointment ends or you reach retirement age, if HR tells employees), **Change password**, your **Work experience** with the Work Experience Sheet, and your **Appointment papers** and appointment history |
 | Job openings | Openings you may apply for (including those for employees only), **Apply**, and **My applications** with the progress of each through the recruitment stages and your place in the pool of applicants |
@@ -241,7 +288,19 @@ In the **Purchase request** form, **Get the form** downloads the procurement for
 ## Questions
 
 **Why does it say I was absent?**
-A scheduled work day with no attendance record counts as an absence. If you worked, ask HR to correct your record.
+A scheduled work day with no attendance record counts as an absence. If you worked and did not clock in, file a MERF for that day with your time in and time out (see [File a MERF for missing time entries](#file-a-merf-for-missing-time-entries)).
+
+**I forgot to clock in after lunch. What do I do?**
+File a MERF for that day: tick **Lunch in** and give the time you came back. Until it is approved, the day counts your schedule's fixed break.
+
+**Why can't I file a MERF for an earlier day?**
+A MERF goes back to the start of the previous pay period (HR may allow more), and never to a day whose payroll is finalized. For an earlier day, ask HR to correct your DTR or to adjust the next payroll.
+
+**My MERF has waited for days. Will it be approved by itself?**
+No. Requests are never approved automatically. After a few days ATLAS reminds your approvers, and after a few more it tells the HR managers. If it is urgent, ask HR.
+
+**Do I still need the paper MERF?**
+Filing in ATLAS is what counts. Some offices still ask for a signed paper copy; **Get the form** beside the day downloads it.
 
 **Who sees my work experience?**
 You, and HR (who verifies it). The selection board of an opening you apply for may read your Work Experience Sheet.

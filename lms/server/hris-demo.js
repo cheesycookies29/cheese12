@@ -1,10 +1,14 @@
 // HRIS demo data: employee records for the demo school's teachers, registrar and staff
 // (at every demo campus), HR, payroll and staff sign-ins, six weeks of attendance, leave
-// requests in every state, and two finalized payroll runs. Added with the LMS demo data
-// (server/demo.js) and removed with it. Every record has demo: true.
+// requests in every state, MERFs (missing time entries: one approved, two waiting past the reminder
+// and escalation days), and two finalized payroll runs. Added with the LMS demo data
+// (server/demo.js) and removed with it. Every record has demo: true. The demo records the lunch break
+// (four entries a day): it turns HR settings → Record the lunch break on while it is there, if it was off.
 import { randomUUID } from 'node:crypto';
 import { addDays } from './util.js';
-import { currentPeriod, scheduleFor, dayOfWeek, eachDate } from '../shared/calc.js';
+import { currentPeriod, scheduleFor, dayOfWeek, eachDate, lunchBreak } from '../shared/calc.js';
+import { formatSerial, DEFAULT_NUMBERING } from '../shared/numbering.js';
+import { entryLabel } from '../shared/merf.js';
 import { workDates, DEFAULT_LEAVE_TYPES } from '../shared/leave.js';
 import { computeRun, deleteEmployees, summarizeRun } from './hris.js';
 import { clockInLocation, locationSettings } from './hris-geo.js';
@@ -39,6 +43,11 @@ export function removeHrisDemo(data, files = null) {
     summarizeRun(run);
   }
   data.leaveAdjustments = data.leaveAdjustments.filter((a) => !a.demo);
+  // The lunch break, if the demo turned it on (and HR has not saved it since).
+  if (data.hrSettings?.recordLunchByDemo) {
+    data.hrSettings.recordLunch = false;
+    delete data.hrSettings.recordLunchByDemo;
+  }
   // A campus location the demo set (only where none had been set) goes with it.
   const locs = data.hrSettings?.locations || {};
   for (const [id, l] of Object.entries(locs)) if (l.demo) delete locs[id];
@@ -57,6 +66,11 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
   };
   const { main, sipocot, pasacao, calabanga } = campuses;
   const s = data.hrSettings;
+  // Four entries a day (time in, lunch out, lunch in, time out) while the demo is there.
+  if (!s.recordLunch) Object.assign(s, { recordLunch: true, recordLunchByDemo: true });
+  // Lunch times from their own sequence, so the rest of the demo stays as it was.
+  let seed = 7;
+  const lunchRand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   const taken = new Set(data.employees.map((e) => e.employeeNo));
   let n = 0;
   const nextNo = () => {
@@ -220,9 +234,62 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
       const overtime = rand() < 0.1 ? 60 + Math.floor(rand() * 4) * 30 : 0;
       const early = rand() < 0.04 ? 30 + Math.floor(rand() * 60) : 0; // left early (undertime)
       const timeOut = hhmm(end + (overtime || Math.floor(rand() * 15)) - early);
-      add('timeEntries', { employeeId: emp.id, date, type: 'work', timeIn, timeOut, otApproved: overtime > 0 && rand() < 0.6, remote: false, notes: overtime ? 'Stayed for enrollment' : '', clockedIn: true });
+      // Lunch out about four hours after the shift starts, for the schedule's hour (so the demo's pay
+      // is as with two entries a day).
+      const out = start + 240 + Math.floor(lunchRand() * 10);
+      const back = out + (Number(sch.breakMinutes) || 60);
+      const lunch = { lunchOut: hhmm(out), lunchIn: hhmm(back) };
+      add('timeEntries', { employeeId: emp.id, date, type: 'work', timeIn, timeOut, ...(lunchBreak({ timeIn, timeOut, ...lunch }) ? lunch : {}), otApproved: overtime > 0 && rand() < 0.6, remote: false, notes: overtime ? 'Stayed for enrollment' : '', clockedIn: true });
     }
   }
+
+  // ----- MERFs (missing time entries), in the current pay period (the earlier ones are paid) -----
+  //  - Juan forgot his lunch in: he filed a MERF and HR approved it (the day shows the trail);
+  //  - Liza's MERF for a lunch out has waited past the reminder day; Paulo's past the escalation day;
+  //  - Nestor (staff.demo) has a lunch in missing, not filed yet, to try it.
+  const merfFormat = data.settings?.numbering?.merf || DEFAULT_NUMBERING.merf;
+  const merfYear = today.slice(0, 4);
+  let merfSerial = data.requests.filter((r) => r.kind === 'merf' && String(r.no || '').includes(merfYear)).reduce((m, r) => Math.max(m, Number((String(r.no).match(/(\d+)$/) || [])[1]) || 0), 0);
+  const dayOf = (emp, days) => {
+    const d = ago(days, emp);
+    return d >= p0.start && d < today ? d : null;
+  };
+  const entryOn = (emp, date) => data.timeEntries.find((e) => e.employeeId === emp.id && e.date === date && e.type === 'work' && e.timeIn && e.timeOut && !e.remote);
+  const at = (date, time) => new Date(`${date}T${time}:00`).toISOString();
+  const merf = (emp, username, days, missing, { filedDaysAgo, reason, approve = false }) => {
+    const date = dayOf(emp, days);
+    const entry = date && entryOn(emp, date);
+    if (!entry || !entry.lunchOut || !entry.lunchIn) return null;
+    const filedOn = addDays(today, -filedDaysAgo) > date ? addDays(today, -filedDaysAgo) : addDays(date, 1);
+    if (filedOn > today) return null;
+    const entries = Object.fromEntries(missing.map((k) => [k, entry[k]]));
+    for (const k of missing) entry[k] = null;
+    const account = userByName(username) || null;
+    const filedAt = at(filedOn, '08:15');
+    const r = add('requests', {
+      no: formatSerial(merfFormat, { date: today, serial: ++merfSerial }), employeeId: emp.id, kind: 'merf', leaveTypeId: null, date, startDate: date, endDate: date, days: 0,
+      entries, missing, reason, status: 'pending', filedAt, submittedAt: filedAt, filedBy: account?.id || null, filedByName: `${emp.firstName} ${emp.lastName}`,
+      history: [{ action: 'filed', at: filedAt, by: account?.id || null, byName: `${emp.firstName} ${emp.lastName}`, note: '' }],
+    });
+    if (approve) {
+      const decidedAt = at(addDays(filedOn, 1) > today ? filedOn : addDays(filedOn, 1), '09:30');
+      Object.assign(r, { status: 'approved', decidedAt, decidedBy: hr?.id || null, decidedByName: 'Josefina Dimaculangan', decisionNote: 'Checked against the faculty room logbook.', entryId: entry.id });
+      r.history.push({ action: 'approved', at: decidedAt, by: hr?.id || null, byName: 'Josefina Dimaculangan', note: r.decisionNote });
+      for (const k of missing) entry[k] = entries[k];
+      entry.corrections = [{
+        requestId: r.id, no: r.no, newRecord: false, fields: missing.map((k) => ({ field: k, label: entryLabel(k), from: null, to: entries[k] })),
+        filedAt, filedByName: r.filedByName, approvedAt: decidedAt, approvedBy: hr?.id || null, approvedByName: 'Josefina Dimaculangan',
+      }];
+    }
+    return r;
+  };
+  if (byName('Juan')) merf(byName('Juan'), 'jdelacruz.demo', 6, ['lunchIn'], { filedDaysAgo: 5, reason: 'Forgot to clock in after lunch: I went straight to my 1 PM class.', approve: true });
+  if (byName('Liza')) merf(byName('Liza'), 'lgonzales.demo', 5, ['lunchOut'], { filedDaysAgo: 4, reason: 'The time clock was busy at noon and I did not wait.' });
+  if (byName('Paulo')) merf(byName('Paulo'), 'psison.demo', 8, ['lunchOut', 'lunchIn'], { filedDaysAgo: 6, reason: 'Lunch meeting with the IT vendor in town; the clock was off when I left and came back.' });
+  // Nestor's lunch in, missing from a recent day (he files the MERF himself in the walkthrough).
+  const nestorDay = byName('Nestor') && dayOf(byName('Nestor'), 2);
+  const nestorEntry = nestorDay && entryOn(byName('Nestor'), nestorDay);
+  if (nestorEntry?.lunchIn) nestorEntry.lunchIn = null;
 
   // ----- Clock-in locations for the last week at the main campus (from the ERP's geotagging) -----
   // A campus point (only if the school has not set one), then where each clock-in was made:

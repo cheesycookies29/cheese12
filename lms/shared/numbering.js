@@ -1,5 +1,5 @@
 // Numbering formats an administrator can change (student numbers, employee numbers, document
-// requests, appointment papers, orders of payment). Shared with the browser for the "next number" preview. Same tokens as Finance:
+// requests, appointment papers, orders of payment, MERFs). Shared with the browser for the "next number" preview. Same tokens as Finance:
 // {YYYY} or {YY} year, {MM} month, {N} the serial ({N4} = at least 4 digits).
 export const DEFAULT_NUMBERING = {
   studentNo: '{YYYY}-{N4}',
@@ -7,6 +7,7 @@ export const DEFAULT_NUMBERING = {
   documentRequest: 'DR{YYYY}-{N5}',
   appointment: 'APT{YYYY}-{N4}',
   orderOfPayment: 'OP{YYYY}-{N5}',
+  merf: 'MERF{YYYY}-{N4}',
 };
 
 export const NUMBERING_LABELS = {
@@ -15,6 +16,7 @@ export const NUMBERING_LABELS = {
   documentRequest: 'Document request numbers',
   appointment: 'Appointment paper numbers',
   orderOfPayment: 'Order of payment numbers',
+  merf: 'MERF numbers (missing time entries)',
 };
 
 export function formatSerial(format, { date, serial }) {

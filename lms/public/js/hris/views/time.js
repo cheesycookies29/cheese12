@@ -6,7 +6,7 @@ import { icon } from '../../icons.js';
 import { computeEntry, scheduleFor, currentPeriod } from '/shared/calc.js';
 import { html, mount, fmtDate, fmtTime, fmtMinutes, fullName, toast, modal, confirmDialog, downloadFile, toCsv, today } from '../../ui.js';
 import { hr, can, leaveName } from '../state.js';
-import { dtrCells, dayCell } from './self.js';
+import { dtrCells, dayCell, timeHeads, lunchColumns, merfLabel } from './self.js';
 import { locationPill, openLocation } from '../geo.js';
 import { LOCATION_STATUS, fmtDistance } from '/shared/geo.js';
 
@@ -34,7 +34,10 @@ function entryForm(entry, employees) {
         </select>
       </label>
       <label class="field work-only"><span>Time in</span><input type="time" name="timeIn" value="${entry.timeIn || ''}" /></label>
-      <label class="field work-only"><span>Time out</span><input type="time" name="timeOut" value="${entry.timeOut || ''}" /><span class="hint">Leave blank if still working. For a full remote day, leave both times blank.</span></label>
+      ${lunchColumns() ? html`<label class="field work-only"><span>Lunch out</span><input type="time" name="lunchOut" value="${entry.lunchOut || ''}" /></label>
+      <label class="field work-only"><span>Lunch in</span><input type="time" name="lunchIn" value="${entry.lunchIn || ''}" /><span class="hint">With both, late counts a break longer than the schedule's; otherwise the schedule's break is deducted.</span></label>` : ''}
+      <label class="field work-only"><span>Time out</span><input type="time" name="timeOut" value="${entry.timeOut || ''}" /><span class="hint">Leave blank if still working. For a full remote day, leave the times blank.</span></label>
+      ${entry.corrections?.length ? html`<div class="span-2 notice merf-trail"><p><strong>Corrected by MERF:</strong></p><ul>${entry.corrections.map((c) => html`<li>${merfLabel(c.no)}: ${c.fields.map((f) => `${f.label} ${f.to} (${f.from ? `was ${f.from}` : 'was missing'})`).join(', ')}. Filed by ${c.filedByName || 'the employee'}; approved by ${c.approvedByName} on ${fmtDate(String(c.approvedAt).slice(0, 10))}.</li>`)}</ul></div>` : ''}
       <label class="field check span-2 work-only"><input type="checkbox" name="otApproved" ${entry.otApproved ? 'checked' : ''} /> <span>Overtime / rest-day work approved</span></label>
       <label class="field span-2"><span>Notes</span><input name="notes" value="${entry.notes || ''}" maxlength="300" /></label>
     </div>`;
@@ -54,6 +57,7 @@ function openEntryModal(entry, employees, onSaved) {
         leaveTypeId: fd.get('type').startsWith('leave:') ? fd.get('type').slice(6) || null : null,
         timeIn: fd.get('timeIn'),
         timeOut: fd.get('timeOut'),
+        ...(lunchColumns() ? { lunchOut: fd.get('lunchOut'), lunchIn: fd.get('lunchIn') } : {}),
         otApproved: fd.has('otApproved'),
         notes: fd.get('notes'),
       };
@@ -114,7 +118,7 @@ export async function dtrView(el, _params, query) {
     const seeLocation = can('attendance.location');
     mount(el.querySelector('#dtr-table'), rows.length
       ? html`<table class="table">
-          <thead><tr><th>Date</th><th>Employee</th><th>In</th><th>Out</th><th class="num">Worked</th><th class="num">Late</th><th class="num">Undertime</th><th class="num">Overtime</th>${seeLocation ? html`<th>Clock-in location</th>` : ''}<th>Notes</th><th></th></tr></thead>
+          <thead><tr><th>Date</th><th>Employee</th>${timeHeads()}<th class="num">Worked</th><th class="num">Late</th><th class="num">Undertime</th><th class="num">Overtime</th>${seeLocation ? html`<th>Clock-in location</th>` : ''}<th>Notes</th><th></th></tr></thead>
           <tbody>${rows.map(({ entry: e, emp, calc: c }) => html`<tr>
             ${dayCell(e, c)}
             <td><a href="#/employees/${emp.id}">${fullName(emp)}</a>${emp.flexTime ? html` <span class="flex-tag" title="Flexible time: no late or undertime">FLEX</span>` : ''}</td>
@@ -166,10 +170,10 @@ export async function dtrView(el, _params, query) {
   el.querySelector('#export').addEventListener('click', () => {
     const seeLoc = can('attendance.location');
     const data = [
-      ['Date', 'Employee No', 'Employee', 'Type', 'Time In', 'Time Out', 'Worked (min)', 'Late (min)', 'Undertime (min)', 'Overtime (min)', 'OT Approved',
+      ['Date', 'Employee No', 'Employee', 'Type', 'Time In', ...(lunchColumns() ? ['Lunch Out', 'Lunch In'] : []), 'Time Out', 'Worked (min)', 'Late (min)', 'Undertime (min)', 'Overtime (min)', 'OT Approved',
         ...(seeLoc ? ['Clock-in Location', 'Latitude', 'Longitude', 'Accuracy (m)', 'Distance from Campus (m)'] : []), 'Notes'],
-      ...rows.map(({ entry: e, emp, calc: c }) => [e.date, emp.employeeNo, fullName(emp), e.type === 'leave' ? leaveName(e) : e.remote ? 'Remote work' : 'Work', e.timeIn, e.timeOut, c.workedMinutes, c.lateMinutes, c.undertimeMinutes, c.overtimeMinutes, e.otApproved ? 'Yes' : 'No',
-        ...(seeLoc ? [whereLabel(e), e.clockInLocation?.lat ?? '', e.clockInLocation?.lng ?? '', e.clockInLocation?.accuracy ?? '', e.clockInLocation?.distance ?? ''] : []), e.notes]),
+      ...rows.map(({ entry: e, emp, calc: c }) => [e.date, emp.employeeNo, fullName(emp), e.type === 'leave' ? leaveName(e) : e.remote ? 'Remote work' : 'Work', e.timeIn, ...(lunchColumns() ? [e.lunchOut || '', e.lunchIn || ''] : []), e.timeOut, c.workedMinutes, c.lateMinutes, c.undertimeMinutes, c.overtimeMinutes, e.otApproved ? 'Yes' : 'No',
+        ...(seeLoc ? [whereLabel(e), e.clockInLocation?.lat ?? '', e.clockInLocation?.lng ?? '', e.clockInLocation?.accuracy ?? '', e.clockInLocation?.distance ?? ''] : []), [e.notes, ...(e.corrections || []).map((x) => merfLabel(x.no))].filter(Boolean).join(' · ')]),
     ];
     downloadFile(`dtr-${state.from}-to-${state.to}.csv`, toCsv(data));
   });
