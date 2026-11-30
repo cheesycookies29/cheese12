@@ -751,8 +751,8 @@ ws.auto_filter.ref = f'A1:H{len(QUESTIONS) + 1}'
 # ---------- Open decisions for LTDC: internal, written to a separate file (<out>-INTERNAL-LTDC.xlsx) ----------
 DECIDED = 'Decided: council suggestion accepted'
 OWNER_DECISIONS = [
-    ('Safeguards', 'DEFERRED by the owner 2026-11-30 ("not yet; keep note for later"): node:sqlite storage with cross-module transactions; audit logs never trimmed; administrators without transactional powers, a second person to finalise payroll, grades approved and posted by different people; a prescribed settings level for rules set by law; the first council\'s F1-F9. Required before any real CBSUA data.'),
     # (area, decision for LTDC, decision, date)
+    ('Safeguards', 'Build the safeguards before any real CBSUA data: node:sqlite storage with cross-module transactions; audit logs never trimmed; administrators without transactional powers, a second person to finalise payroll, grades approved and posted by different people; a prescribed settings level for rules set by law; the first council\'s F1-F9.', 'Deferred by the owner ("not yet; keep note for later")', '2026-11-30'),
     ('Council 2026-11-29', '1. Prescribed forms ATLAS prints from its own records (CS Form 48 DTR, CSC Form 6 from a leave request, NOSI/NOSA): built in as record prints, like the PSIPOP, not the deferred document templates? Planned, not built now.', DECIDED, '2026-11-30'),
     ('Council 2026-11-29', '2. UIS PL-52: lock grade hiding off and hide its setting until the DPO answers? Status: Has (document holds, the redesigned alternative); grade hiding declined pending the DPO; removed from DECLINED.', DECIDED + ' (built: the server refuses it, the screens no longer show it)', '2026-11-30'),
     ('Council 2026-11-29', '3. FMIS PL-27 Missing: a PR must cite an APP line (RA 12009); until planning exists, a typed APP reference is required; once on, it cannot be switched off. Planned, not built now.', DECIDED, '2026-11-30'),
