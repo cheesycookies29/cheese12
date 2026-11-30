@@ -456,7 +456,16 @@ export async function chatView(el, params = {}) {
     const n = Math.min(100, Math.max(40, state.messages.length));
     const r = await api.get(`/api/me/chat/${encodeURIComponent(openId)}?limit=${n}`);
     const first = !state.thread;
-    if (first && r.thread.unread) state.firstUnread = r.messages[Math.max(0, r.messages.length - r.thread.unread)]?.id || null;
+    if (first && r.thread.unread) {
+      // The first of the unread ones: counting back over others' messages (not removed), as the server counts.
+      let left = r.thread.unread;
+      for (let i = r.messages.length - 1; i >= 0 && left > 0; i--) {
+        const m = r.messages[i];
+        if (m.mine || m.removed) continue;
+        state.firstUnread = m.id;
+        left--;
+      }
+    }
     const headChanged = !state.thread || ['title', 'subtitle', 'canPost', 'muted', 'studentsCanPost', 'why'].some((k) => state.thread[k] !== r.thread[k]);
     state.thread = r.thread;
     state.messages = r.messages;
@@ -473,7 +482,7 @@ export async function chatView(el, params = {}) {
     if (!last || last.mine || !state.thread.unread) return;
     state.thread.unread = 0;
     try {
-      const r = await api.put(`/api/me/chat/${encodeURIComponent(openId)}/read`, {});
+      const r = await api.put(`/api/me/chat/${encodeURIComponent(openId)}/read`, { upTo: last.id }); // only what this screen showed
       showCount(r.unread);
       const row = state.list?.threads.find((x) => x.id === openId);
       if (row) row.unread = 0;

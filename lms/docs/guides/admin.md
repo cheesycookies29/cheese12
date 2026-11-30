@@ -743,7 +743,7 @@ Chat lets people write to each other in every system. Who may write to whom foll
 
 1. Choose **System → Chat** (in the Admin panel, People, Academic or Finance).
 2. Under **Who may chat**, tick or untick each kind: **Chat** itself, **Employees with each other**, **Employee groups**, **Teachers and their students**, **Teachers and parents**, **Parents and their students** and **Class chats**.
-3. Under **Offices people can write to**, choose the offices that take chats: the registrar's office, the cashier, the HR office and the accounting office. Whoever works there at the person's campus answers; a campus without that office: its administrators answer.
+3. Under **Offices people can write to**, choose the offices that take chats: the registrar's office, the cashier, the HR office and the accounting office. Whoever works there at the person's campus answers. An office is offered only to people whose campus has someone in it; administrators never answer for an office, so they do not see these chats either.
 4. Set **Minutes a sender may change or remove their own message** (0: never), then choose **Save**.
 
 ![System → Chat: reported messages and who may chat](admin-system-chat.jpg)

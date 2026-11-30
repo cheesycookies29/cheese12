@@ -122,6 +122,8 @@ const fail = (msg, status = 400) => {
 // options.chatWaitMs: how long a chat tab's waiting request is held (default 25 s; shorter in tests).
 // options.cloudflareFetch / options.cloudflareHelper: fetch for Cloudflare's API and the AWS instance
 // metadata, and where the server's Cloudflare helper is installed, for tests (default: fetch, /usr/local/sbin/ltdc-lms-cloudflare).
+// Addresses a page calls by itself while open (chat's waiting request and its count): not activity.
+const UNATTENDED = new Set(['/api/me/chat/wait', '/api/me/chat/count']);
 export function createApi(db, { clock = () => new Date(), setupCode = process.env.SETUP_CODE || '', ssoSecret, ssoFetch, cloudflareFetch, cloudflareHelper, ssoLookup, rateLimits = process.env.RATE_LIMITS || '', sealAtStart = true, secrets = createSecrets(db.dir), documentsDir, formsDir, applicantFilesDir, secureCookies = cookiesSecureByDefault(), chatWaitMs } = {}) {
   const sameCode = (given) => {
     const a = createHash('sha256').update(String(given ?? '')).digest();
@@ -179,6 +181,8 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
       sharePasswordFail: { limit: 10, windowMs: 15 * MIN }, // wrong link passwords, per address and link
       shareUpload: { limit: 60, windowMs: 60 * MIN }, // files sent through upload links, per address
       chat: { limit: 30, windowMs: MIN }, // chat messages sent, per person (server/chat.js)
+      chatOther: { limit: 120, windowMs: MIN }, // chat searches, new chats and typing signals, per person
+      chatReport: { limit: 10, windowMs: 60 * MIN }, // chat messages reported, per person
       publicForms: { limit: 60, windowMs: MIN }, // Document circulation: the public Forms page and its downloads, per address
     };
     // From a school network: the same rules, multiplied (a campus is many people at one address).
@@ -1096,12 +1100,14 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   // Every route's method, address and access (tests check who can reach what).
   handle.routes = () => routes.map(({ method, pattern, access, applicants, guardians }) => ({ method, pattern, access, applicants, guardians }));
   return handle;
-  // Who sent a request, from its session cookies (no body needed).
+  // Who sent a request, from its session cookies (no body needed). Requests a page makes by itself
+  // (UNATTENDED) do not count as activity for the idle sign-out.
   function whoIs(req) {
     const cookies = parseCookies(req.headers.cookie);
     const sso = new Set(); // accounts whose session here came through Keycloak
+    const quiet = UNATTENDED.has(String(req.url || '').split('?')[0]);
     const resolve = (side, token) => {
-      const s = sides[side].get(token);
+      const s = sides[side].get(token, { touch: !quiet });
       // A job applicant's session ends when their account closes (server/recruitment.js).
       const u = s && users().find((x) => x.id === s.userId && x.status === 'active' && !applicantExpired(x, clock().getTime()));
       if (u && s.sso) sso.add(u.id);

@@ -180,7 +180,8 @@ test('offices answer as help desks: anyone in the office at the person\'s campus
   const f = await school();
   const { s1, reg, admin, mom } = f;
   const list = await s1.get('/api/me/chat');
-  assert.deepEqual(list.offices.map((o) => o.id), ['registrar', 'cashier']);
+  assert.deepEqual(list.offices.map((o) => o.id), ['registrar'], 'only offices someone at the campus answers for (no cashier here)');
+  await assert.rejects(s1.post('/api/me/chat', { office: 'cashier' }), status(403));
   const th = await s1.post('/api/me/chat', { office: 'registrar' });
   assert.equal(th.id, officeThreadId('registrar', s1.id));
   assert.equal(th.title, 'Registrar\'s office');
@@ -195,7 +196,7 @@ test('offices answer as help desks: anyone in the office at the person\'s campus
   await assert.rejects(admin.get(`/api/me/chat/${th.id}`), status(404));
   // HR does not take chats from students; parents reach the registrar and the cashier.
   await assert.rejects(s1.post('/api/me/chat', { office: 'hr' }), status(403));
-  await mom.post('/api/me/chat', { office: 'cashier' });
+  await mom.post('/api/me/chat', { office: 'registrar' });
   // The registrar writes first to a student, for the office.
   const first = await reg.post('/api/me/chat', { office: 'registrar', person: f.students.s2.id });
   await send(reg, first.id, 'Please bring your Form 138.');
@@ -203,7 +204,7 @@ test('offices answer as help desks: anyone in the office at the person\'s campus
   await assert.rejects(f.s2.post('/api/me/chat', { office: 'registrar', person: s1.id }), status(403));
   // Switched off: no longer offered, no longer written to.
   await admin.put('/api/system/chat/settings', { offices: { registrar: false } });
-  assert.deepEqual((await s1.get('/api/me/chat')).offices.map((o) => o.id), ['cashier']);
+  assert.deepEqual((await s1.get('/api/me/chat')).offices.map((o) => o.id), []);
   await assert.rejects(send(s1, th.id, 'Hello?'), status(403));
 });
 
@@ -375,4 +376,36 @@ test('job applicants have no chat', async () => {
   const applicant = f.d().users.find((u) => u.id === f.s3.id);
   applicant.role = 'applicant';
   await assert.rejects(f.s3.get('/api/me/chat'), (err) => [401, 403].includes(err.status));
+});
+
+test('review fixes: administrators never answer for an office; edits are all or nothing; read marks stop where the screen did', async () => {
+  const f = await school();
+  const { s1, reg, admin, t1, dean, t2 } = f;
+  const th = await s1.post('/api/me/chat', { office: 'registrar' });
+  await send(s1, th.id, 'Hello?');
+  // The campus loses its registrar: nobody answers, the office is no longer offered, administrators still cannot read it.
+  f.d().users.find((u) => u.id === reg.id).status = 'inactive';
+  await assert.rejects(admin.get(`/api/me/chat/${th.id}`), status(404));
+  assert.ok(!(await s1.get('/api/me/chat')).offices.some((o) => o.id === 'registrar'));
+  await assert.rejects(f.s2.post('/api/me/chat', { office: 'registrar' }), status(403));
+  assert.ok(!f.d().chatThreads.some((x) => x.id === officeThreadId('registrar', f.s2.id)), 'nothing saved when refused');
+  // A refused group edit changes nothing.
+  const g = await t1.post('/api/me/chat', { title: 'Faculty', members: [dean.id, t2.id] });
+  await assert.rejects(t1.put(`/api/me/chat/${g.id}/group`, { title: 'Renamed', add: [s1.id] }), status(403));
+  assert.equal(f.d().chatThreads.find((x) => x.id === g.id).title, 'Faculty');
+  // Read up to the message shown: a later one stays unread.
+  const a = await send(dean, g.id, 'First');
+  await send(dean, g.id, 'Second');
+  await t1.put(`/api/me/chat/${g.id}/read`, { upTo: a.id });
+  assert.equal((await t1.get('/api/me/chat')).threads.find((x) => x.id === g.id).unread, 1);
+  // A message is reported once per person, even after the report is closed.
+  await t1.post(`/api/me/chat/messages/${a.id}/report`, {});
+  const r = (await admin.get('/api/system/chat')).reports[0];
+  await admin.put(`/api/system/chat/reports/${r.id}`, { decision: 'keep' });
+  await assert.rejects(t1.post(`/api/me/chat/messages/${a.id}/report`, {}), status(400));
+  // People are found by name, not by username.
+  f.d().users.find((u) => u.id === t2.id).name = 'Tina Cruz';
+  const byUsername = await t1.get('/api/me/chat/people?q=teach2');
+  assert.ok((await t1.get('/api/me/chat/people?q=Tina')).people.some((p) => p.id === t2.id));
+  assert.ok(!byUsername.people.some((p) => p.id === t2.id));
 });

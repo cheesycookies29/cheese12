@@ -55,7 +55,7 @@ export async function chatAdminView(el) {
           ${CHAT_SWITCHES.map(([key, label, help]) => html`<label class="check-row"><input type="checkbox" name="${key}" ${s[key] ? 'checked' : ''} /><span><strong>${label}</strong><small>${help}</small></span></label>`)}
         </div>
         <h3>Offices people can write to</h3>
-        <p class="muted small">An office answers as a help desk: whoever works there at the person's campus sees the chat and answers for the office. A campus without the office: its administrators answer.</p>
+        <p class="muted small">An office answers as a help desk: whoever works there at the person's campus sees the chat and answers for the office. It is offered only where someone at the person's campus works in it; administrators do not answer for offices.</p>
         <div class="chat-switches">
           ${CHAT_OFFICES.map((o) => html`<label class="check-row"><input type="checkbox" name="office:${o.id}" ${s.offices[o.id] ? 'checked' : ''} /><span><strong>${o.label}</strong><small>${o.about}</small></span></label>`)}
         </div>

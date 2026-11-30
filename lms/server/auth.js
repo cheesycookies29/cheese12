@@ -289,7 +289,9 @@ export function createSessions(ttl = () => SESSION_TTL, maxAge = () => SESSION_M
       sessions.set(token, { ...extra, userId, createdAt: at, lastSeen: at, expires: Math.min(at + ttl(), at + maxAge()) });
       return token;
     },
-    get(token) {
+    // touch: false for requests a page makes by itself (chat's waiting request and count), which must
+    // not keep an unattended session from ending after the idle time.
+    get(token, { touch = true } = {}) {
       const s = token && sessions.get(token);
       if (!s) return null;
       const t = Date.now();
@@ -297,6 +299,7 @@ export function createSessions(ttl = () => SESSION_TTL, maxAge = () => SESSION_M
         sessions.delete(token);
         return null;
       }
+      if (!touch) return s;
       s.lastSeen = t;
       s.expires = Math.min(t + ttl(), s.createdAt + maxAge());
       return s;

@@ -96,14 +96,14 @@ export function pairReason(d, a, b, s, today) {
   return null;
 }
 
-// The people who answer for an office at a campus: its staff there (not administrators), or the
-// school's administrators when the campus has none.
-export function officeStaff(d, office, campusId) {
-  const ok = (u) => u.status === 'active' && userCan(u, office.permission);
-  const staff = d.users.filter((u) => u.role !== 'admin' && ok(u) && (!campusId || inCampus(u, campusId)));
-  return staff.length ? staff : d.users.filter((u) => u.role === 'admin' && ok(u));
+// Who answers for an office to a person: the office's staff (its permission; never administrators,
+// who do not read conversations) at one of the person's campuses. A person with no campus, or whose
+// campuses have nobody in that office, has nobody: the office is not offered to them.
+const answers = (u, office, person) => u.status === 'active' && u.role !== 'admin' && userCan(u, office.permission)
+  && (person?.campusIds || []).some((c) => inCampus(u, c));
+export function officeStaff(d, office, person) {
+  return person ? d.users.filter((u) => u.id !== person.id && answers(u, office, person)) : [];
 }
-const answersFor = (d, u, office, campusId) => officeStaff(d, office, campusId).some((x) => x.id === u.id);
 const campusOfPerson = (p) => p?.campusIds?.[0] || null;
 
 // The people in a conversation now (active accounts).
@@ -117,14 +117,33 @@ export function memberIds(d, th) {
   }
   if (th.kind === 'office') {
     const office = officeOf(th.officeId);
-    if (!office) return [];
-    return [...new Set([th.personId, ...officeStaff(d, office, th.campusId).map((u) => u.id)])].filter((id) => activeUser(d, id));
+    const person = activeUser(d, th.personId);
+    if (!office || !person) return [];
+    return [person.id, ...officeStaff(d, office, person).map((u) => u.id)];
   }
   return [];
 }
-// May `u` open this conversation? Members of a direct or group chat who left it, and people who
-// were once in a class, keep reading what they took part in only while they are still members.
-const canSee = (d, u, th) => memberIds(d, th).includes(u.id);
+// May `u` open this conversation? Only while they are in it: a member of a direct or group chat, the
+// teacher or a student of the class, the person or someone answering for the office. Checked without
+// scanning the school (the conversation list runs it on every conversation).
+// mine: the sections `u` is in as a student (a Set), when the caller already has it.
+function canSee(d, u, th, mine = null) {
+  if (th.kind === 'direct' || th.kind === 'group') return (th.members || []).includes(u.id);
+  if (th.kind === 'class') {
+    const sec = d.sections.find((x) => x.id === th.sectionId);
+    if (!sec) return false;
+    if (sec.teacherId === u.id) return true;
+    return mine ? mine.has(sec.id) : d.enrollments.some((e) => e.sectionId === sec.id && e.studentId === u.id && IN_CLASS.includes(e.status));
+  }
+  if (th.kind === 'office') {
+    if (th.personId === u.id) return true;
+    const office = officeOf(th.officeId);
+    if (!office || u.role === 'admin' || !userCan(u, office.permission)) return false;
+    return answers(u, office, activeUser(d, th.personId));
+  }
+  return false;
+}
+const studentSections = (d, u) => new Set(d.enrollments.filter((e) => e.studentId === u.id && IN_CLASS.includes(e.status)).map((e) => e.sectionId));
 
 // Why `u` cannot write here now, or null when they can.
 function postBlock(d, u, th, s, today) {
@@ -197,9 +216,10 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
     const s = settings();
     const out = [];
     const have = new Set();
+    const mine = studentSections(d(), u);
     for (const th of d().chatThreads) {
       if (th.kind === 'class' && !s.classChats && !messagesOf(th.id).length) continue;
-      if (!canSee(d(), u, th)) continue;
+      if (!canSee(d(), u, th, mine)) continue;
       out.push(th);
       have.add(th.id);
     }
@@ -333,7 +353,7 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
     ensure();
     const s = settings();
     const threads = threadsOf(u).map((th) => view(u, th)).sort(order);
-    const offices = s.enabled ? CHAT_OFFICES.filter((o) => s.offices[o.id] && o.serves.includes(u.role)).map((o) => ({ id: o.id, label: o.label, about: o.about, threadId: officeThreadId(o.id, u.id) })) : [];
+    const offices = s.enabled ? CHAT_OFFICES.filter((o) => s.offices[o.id] && o.serves.includes(u.role) && officeStaff(d(), o, u).length).map((o) => ({ id: o.id, label: o.label, about: o.about, threadId: officeThreadId(o.id, u.id) })) : [];
     return {
       enabled: s.enabled, editMinutes: s.editMinutes,
       unread: threads.filter((x) => !x.muted).reduce((n, x) => n + x.unread, 0),
@@ -371,6 +391,8 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
         timer = setTimeout(wake, waitMs);
         set.add(wake);
       });
+    } else if (!ready()) {
+      await new Promise((r) => setTimeout(r, Math.min(3000, waitMs))); // too many tabs waiting: answer after a pause, not at once
     }
     return { at: Date.now(), changed: ready() };
   }, opts);
@@ -378,6 +400,7 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
   // People this person may start a chat with. q: part of a name (employees search the whole staff).
   route('GET', '/api/me/chat/people', 'me', ({ user: u, query }) => {
     noApplicants(u);
+    hit('chatOther', u.id, 'Too many chat requests. Wait a moment, then try again.');
     const s = settings();
     if (!s.enabled) return { people: [] };
     const q = String(query.q || '').trim().toLowerCase().slice(0, 60);
@@ -385,7 +408,7 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
     const people = [];
     const add = (p, why) => {
       if (!p || p.id === u.id || p.status !== 'active' || people.some((x) => x.id === p.id)) return;
-      if (q && !`${p.name} ${p.username || ''}`.toLowerCase().includes(q)) return;
+      if (q && !p.name.toLowerCase().includes(q)) return;
       people.push({ id: p.id, name: p.name, role: roleLabel(p), why, staff: isStaff(p), threadId: directId(u.id, p.id) });
     };
     // Teachers: their students and the students' parents. Students: their teachers and parents. Parents: their students and the students' teachers.
@@ -427,7 +450,7 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
     const asOffice = [];
     if (answering.length && q.length >= 2) {
       for (const p of d().users) {
-        if (p.status !== 'active' || p.id === u.id || !`${p.name} ${p.username || ''}`.toLowerCase().includes(q)) continue;
+        if (p.status !== 'active' || p.id === u.id || !p.name.toLowerCase().includes(q)) continue;
         for (const o of answering) {
           if (!o.serves.includes(p.role) || !(p.campusIds || []).some((c) => inCampus(u, c))) continue;
           asOffice.push({ id: p.id, name: p.name, role: roleLabel(p), officeId: o.id, office: o.label, threadId: officeThreadId(o.id, p.id) });
@@ -447,6 +470,7 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
   route('POST', '/api/me/chat', 'me', ({ user: u, body }) => {
     noApplicants(u);
     ensure();
+    hit('chatOther', u.id, 'Too many chat requests. Wait a moment, then try again.');
     const s = settings();
     if (!s.enabled) fail('Chat is switched off by the school.', 403);
     const at = nowIso();
@@ -470,10 +494,12 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
         person = activeUser(d(), body.person);
         if (!person || u.role === 'admin' || !userCan(u, office.permission) || !office.serves.includes(person.role) || !(person.campusIds || []).some((c) => inCampus(u, c))) fail('You cannot write to this person for that office.', 403);
       } else if (!office.serves.includes(u.role)) fail(`The ${office.label} does not take chats from your account type.`, 403);
+      if (!officeStaff(d(), office, person).length) fail(`Nobody at ${person.id === u.id ? 'your' : 'this person\'s'} campus answers for the ${office.label} in ATLAS yet.`, 403);
       const id = officeThreadId(office.id, person.id);
       let th = d().chatThreads.find((x) => x.id === id);
       if (!th) {
         th = { id, kind: 'office', officeId: office.id, personId: person.id, campusId: campusOfPerson(person), createdBy: u.id, createdAt: at, lastAt: null, reads: {}, muted: [] };
+        if (!canSee(d(), u, th)) fail('You cannot write to this person for that office.', 403);
         d().chatThreads.push(th);
         db.save();
       }
@@ -531,9 +557,10 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
     const text = cleanText(body.text);
     if (!text) fail('Write a message first.');
     if (text.length > CHAT_TEXT_MAX) fail(`A message is at most ${CHAT_TEXT_MAX} characters.`);
-    const th = persist(threadFor(u, params.id));
+    const th = threadFor(u, params.id);
     const block = postBlock(d(), u, th, s, today());
     if (block) fail(block, 403);
+    persist(th);
     // Each message in a conversation is later than the one before (read marks compare times).
     let at = nowIso();
     if (th.lastAt && at <= th.lastAt) at = new Date(Date.parse(th.lastAt) + 1).toISOString();
@@ -548,20 +575,21 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
     return messageView(u, th, m, s);
   }, { ...opts, body: { text: t.str(CHAT_TEXT_MAX * 2) } });
 
-  // Read up to now.
-  route('PUT', '/api/me/chat/:id/read', 'me', ({ user: u, params }) => {
+  // Read up to the message the screen showed last (upTo: its id), else up to the last one.
+  route('PUT', '/api/me/chat/:id/read', 'me', ({ user: u, params, body }) => {
     noApplicants(u);
     ensure();
     const th = threadFor(u, params.id);
-    const last = messagesOf(th.id).at(-1)?.at;
+    const list = messagesOf(th.id);
+    const last = (body.upTo ? list.find((m) => m.id === body.upTo) : list.at(-1))?.at;
     if (last && (th.reads?.[u.id] || '') < last) {
       persist(th);
-      th.reads = { ...(th.reads || {}), [u.id]: nowIso() > last ? nowIso() : last };
+      th.reads = { ...(th.reads || {}), [u.id]: last };
       db.save();
       touch(th.kind === 'direct' ? memberIds(d(), th) : [u.id]); // the other person sees "Seen"
     }
     return { unread: totalUnread(u) };
-  }, opts);
+  }, { ...opts, body: { upTo: t.str(80) } });
 
   route('PUT', '/api/me/chat/:id/mute', 'me', ({ user: u, params, body }) => {
     noApplicants(u);
@@ -579,6 +607,7 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
   // Someone is typing: shown to the others for a few seconds.
   route('POST', '/api/me/chat/:id/typing', 'me', ({ user: u, params }) => {
     noApplicants(u);
+    hit('chatOther', u.id, 'Too many chat requests. Wait a moment, then try again.');
     ensure();
     const th = threadFor(u, params.id);
     if (postBlock(d(), u, th, settings(), today())) return { ok: false };
@@ -620,16 +649,14 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
       return { left: true };
     }
     if (th.createdBy !== u.id) fail('Only the person who made the group changes it.', 403);
-    if (body.title != null) {
-      const title = clip(body.title, GROUP_TITLE_MAX);
-      if (!title) fail('Give the group a name.');
-      th.title = title;
-    }
+    const title = body.title != null ? clip(body.title, GROUP_TITLE_MAX) : th.title;
+    if (!title) fail('Give the group a name.');
     const add = (body.add || []).filter((id) => !before.has(id));
     for (const id of add) if (!isStaff(activeUser(d(), id))) fail('Groups are for employees only.', 403);
     const remove = new Set((body.remove || []).filter((id) => id !== u.id));
     const next = [...th.members.filter((id) => !remove.has(id)), ...new Set(add)];
     if (next.length > GROUP_MEMBERS_MAX) fail(`A group has at most ${GROUP_MEMBERS_MAX} people.`);
+    th.title = title; // everything checked: only now is anything changed
     th.members = next;
     db.save();
     touch([...before, ...next]);
@@ -678,9 +705,10 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
   route('POST', '/api/me/chat/messages/:mid/report', 'me', ({ user: u, params, body }) => {
     noApplicants(u);
     ensure();
+    hit('chatReport', u.id, 'You reported several messages just now. Wait a while, then try again.');
     const { m, th } = ownMessage(u, params.mid);
     if (m.userId === u.id || m.removedAt) fail('You cannot report this message.');
-    if (d().chatReports.some((r) => r.messageId === m.id && r.reporterId === u.id && r.status === 'open')) fail('You already reported this message. An administrator will look at it.');
+    if (d().chatReports.some((r) => r.messageId === m.id && r.reporterId === u.id)) fail('You already reported this message. An administrator looks at every report.');
     const list = messagesOf(th.id);
     const i = list.indexOf(m);
     const context = list.slice(Math.max(0, i - CONTEXT), i).map((x) => ({ author: name(x.userId), text: x.removedAt ? '(removed)' : x.text, at: x.at }));
@@ -861,11 +889,12 @@ export function restoreChat(data) {
     base.muted = Array.isArray(th.muted) ? th.muted.filter((id) => users.has(id)) : [];
     if (th.demo === true) base.demo = true;
     if (th.kind === 'direct') {
-      const members = Array.isArray(th.members) ? th.members.filter((id) => typeof id === 'string') : [];
-      if (members.length !== 2 || th.id !== directId(members[0], members[1])) continue;
+      // Two accounts, at least one still at the school (the other may have been deleted since).
+      const members = Array.isArray(th.members) ? th.members.filter((id) => typeof id === 'string' && ID_RE.test(id)) : [];
+      if (members.length !== 2 || !members.some((id) => users.has(id)) || th.id !== directId(members[0], members[1])) continue;
       base.members = members.slice().sort();
     } else if (th.kind === 'group') {
-      const members = Array.isArray(th.members) ? [...new Set(th.members.filter((id) => users.has(id)))].slice(0, GROUP_MEMBERS_MAX) : [];
+      const members = Array.isArray(th.members) ? [...new Set(th.members.filter((id) => isStaff(data.users.find((u) => u.id === id))))].slice(0, GROUP_MEMBERS_MAX) : [];
       const title = clip(th.title, GROUP_TITLE_MAX);
       if (!members.length || !title) continue;
       Object.assign(base, { members, title });
@@ -883,7 +912,7 @@ export function restoreChat(data) {
   const msgIds = new Set();
   const messages = [];
   for (const m of Array.isArray(data.chatMessages) ? data.chatMessages : []) {
-    if (!plainObj(m) || typeof m.id !== 'string' || !ID_RE.test(m.id) || msgIds.has(m.id) || !threadIds.has(m.threadId) || typeof m.userId !== 'string' || !isIso(m.at)) continue;
+    if (!plainObj(m) || typeof m.id !== 'string' || !ID_RE.test(m.id) || msgIds.has(m.id) || !threadIds.has(m.threadId) || typeof m.userId !== 'string' || !ID_RE.test(m.userId) || !isIso(m.at)) continue;
     const text = m.removedAt ? '' : cleanText(m.text).slice(0, CHAT_TEXT_MAX);
     if (!text && !m.removedAt) continue;
     const row = { id: m.id, threadId: m.threadId, userId: m.userId, text, at: m.at };
@@ -896,7 +925,7 @@ export function restoreChat(data) {
   }
   const reports = [];
   for (const r of Array.isArray(data.chatReports) ? data.chatReports : []) {
-    if (!plainObj(r) || typeof r.id !== 'string' || !ID_RE.test(r.id) || !users.has(r.reporterId) || !isIso(r.at) || !plainObj(r.snapshot)) continue;
+    if (!plainObj(r) || typeof r.id !== 'string' || !ID_RE.test(r.id) || !users.has(r.reporterId) || !isIso(r.at) || !plainObj(r.snapshot) || !msgIds.has(r.messageId)) continue;
     const s = r.snapshot;
     reports.push({
       id: r.id, messageId: String(r.messageId || ''), threadId: String(r.threadId || ''), reporterId: r.reporterId, reason: clip(r.reason, REPORT_REASON_MAX), at: r.at,
