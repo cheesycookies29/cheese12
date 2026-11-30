@@ -113,6 +113,14 @@ To follow it from your phone, choose **Subscribe → Make my calendar address** 
 
 Open **News & events** for the school's announcements and upcoming events. You can react to a post with **Like**, **Love** or **Celebrate**, and write a comment and choose **Post**.
 
+### Write to your child's teacher
+
+1. Choose the **chat** button in the top bar (the speech bubble beside the bell), then **New**.
+2. Choose the teacher: each shows as your child's teacher, with the class. Your child is in the list too.
+3. Type your message and press `Enter`.
+
+The registrar's office and the cashier are under **Write to an office**. See [Chat with someone](getting-started#chat-with-someone).
+
 ## Screens at a glance
 
 | Screen | What it is for |

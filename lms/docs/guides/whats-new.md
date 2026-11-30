@@ -9,6 +9,10 @@ order: 2
 
 ## November 2026
 
+### Chat: messages between people, in every system (30 November)
+- A **chat** button (the speech bubble) now sits beside the bell in every system and on the ATLAS home page, with the **Chat** page behind it: one-to-one chats, a **class chat** for each section, **groups** of employees, and the **registrar's office, cashier, HR office and accounting office** as help desks that whoever works there answers. Who may write to whom follows the school's links, never anyone to anyone: teachers and their students, parents and their children and the children's teachers, employees with each other. Students do not start chats with other students. Messages arrive without reloading, show *Seen*, and can be changed or removed for 15 minutes. See [Chat with someone](getting-started#chat-with-someone), [Use your class chat](teacher#use-your-class-chat) and [Write to your child's teacher](parent#write-to-your-child-s-teacher).
+- **Reporting:** **Report to the administrators** on any message sends it, with the five before it, to the administrators, who are told on the bell and choose **Keep the message** or **Remove it for everyone** under **System → Chat**. Administrators cannot read conversations. They also choose there who may chat and which offices take chats ([admin guide](admin#set-who-may-chat-and-decide-on-reported-messages)); the same switches are in the Settings center.
+
 ### Compact is the default view of Your systems (30 November)
 - The ATLAS home page now opens **Your systems** in **Compact**: every system at once, as small tiles. Choose **Cards** beside *Your systems* for the large cards; ATLAS remembers your choice in this browser ([getting started](getting-started#see-every-system-at-once)).
 

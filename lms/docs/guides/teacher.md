@@ -177,6 +177,17 @@ Open the class and choose **Class list**. It lists students by status: *Enrolled
 
 **Registration** is the student's status for the term in Academic: *Officially enrolled*, *Assessed* (fees worked out, not yet paid as required), *Enlisted* (not yet assessed) or *Not registered*. A note at the top says how many are not officially enrolled. You see it only for your own classes.
 
+### Use your class chat
+
+Each section you teach has a **class chat** for you and its enrolled students. It shows on the **Chat** page (the chat button in the top bar, then **Open chat**) when the term starts, and closes for writing when the term ends.
+
+1. Open the class chat, for example **IT201 A**, and write a welcome; press `Enter` to send.
+2. To post alone (announcement style), choose the gear at the top right, then **Only I can post**. Students still read it. Choose **Let students post** to open it again.
+3. To take down a student's message, choose **…** on it, then **Remove**. Everyone sees *Removed by the teacher* in its place.
+4. To raise a serious problem with the administrators, choose **…**, then **Report to the administrators**.
+
+You can also write one to one to your students and to their parents and guardians: **New chat**, then the person. See [Chat with someone](getting-started#chat-with-someone).
+
 ## Screens at a glance
 
 | App | Screen | What it is for |

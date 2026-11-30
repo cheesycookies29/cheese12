@@ -152,6 +152,16 @@ The Chief Accountant (or an administrator) keeps Finance's forms in Document cir
 
 Where a screen asks for a form, **Get the form** sits beside it: on **Cash advances** (the cash advance request and the Liquidation Report). If it says *Form not uploaded yet*, send your office's copy to the Chief Accountant or an administrator to upload under **Document circulation → Upload the file**.
 
+### Answer chats for the cashier
+
+People write to the cashier from the chat button (**New → Write to an office**). Everyone who works there at the person's campus sees the chat, and any of you can answer.
+
+1. Choose the **chat** button in the top bar. A chat for the office shows the person's name, with the office's name under it.
+2. Open it. The line *You answer for …* reminds you that the person sees your name and the office.
+3. Type the answer and press `Enter`.
+
+To write first to a student, parent or employee at your campus, choose **New**, type part of their name in **Find a person**, and choose them under **Write for your office**. See [Chat with someone](getting-started#chat-with-someone).
+
 ## Screens at a glance
 
 | Screen | What it is for |

@@ -47,6 +47,7 @@ export const AREAS = [
   ['financeRules', 'finance', 'Finance: numbering, taxes and rules', '/finance/#/control?tab=taxes'],
   ['documents', 'documents', 'Document control', '/admin#/documents'],
   ['forms', 'admin', 'Document circulation', '/admin#/system/forms'],
+  ['chat', 'admin', 'Chat', '/admin#/system/chat'],
 ];
 
 // [area, path, label, help, format]
@@ -263,6 +264,16 @@ export const SETTINGS = [
   // ----- Document circulation (every module's downloadable forms; server/forms.js) -----
   ['forms', 'maxUploadMB', 'Largest form file (MB)', 'The biggest file a form or download may be in Document circulation (1 to 100).'],
   ['forms', 'families', 'Form file types accepted', 'The kinds of file a form may be: PDF, Word, Excel, PowerPoint, Office 97–2003, OpenDocument, pictures and ZIP. Programs, scripts, web pages, Office files with macros and password-protected files are always refused.', 'list'],
+  // ----- Chat (messages between people; server/chat.js) -----
+  ['chat', 'enabled', 'Chat', 'Messages between people in every system. Off: the chat button goes; conversations are kept.', 'bool'],
+  ['chat', 'staff', 'Chat: employees with each other', 'Any employee may write to any other, one to one.', 'bool'],
+  ['chat', 'staffGroups', 'Chat: employee groups', 'Employees may make group chats with other employees.', 'bool'],
+  ['chat', 'teacherStudent', 'Chat: teachers and their students', 'A teacher and a student enrolled in a section they teach.', 'bool'],
+  ['chat', 'teacherGuardian', 'Chat: teachers and parents', 'A teacher and the parents and guardians of their students.', 'bool'],
+  ['chat', 'guardianStudent', 'Chat: parents and their students', 'A parent or guardian and the students linked to them.', 'bool'],
+  ['chat', 'classChats', 'Chat: class chats', 'A group chat for each section, for its teacher and enrolled students.', 'bool'],
+  ['chat', 'offices', 'Chat: offices people can write to', 'The registrar\'s office, the cashier, HR and accounting as help desks.', 'json'],
+  ['chat', 'editMinutes', 'Chat: minutes to change a message', 'How long a sender may change or remove their own message (0: never).'],
 ];
 
 // Names for the parts of a setting whose own label is not enough in the change history

@@ -137,6 +137,35 @@ ATLAS tells you when someone did something that concerns you: a request waiting 
 
 You are never told about your own actions. Notifications are kept for 60 days. Parents are told about a child's final grades only when their link to the student shares **Grades**.
 
+### Chat with someone
+
+Chat is for short messages to the people you study or work with, in every system. Who you can write to follows your links at the school: a teacher and the students in the sections they teach; a parent and their children, and their children's teachers; employees with each other. Students do not start chats with other students; they talk in their **class chat**.
+
+1. Choose the **chat** button in the top bar (the speech bubble, beside the bell). A red number shows how many messages you have not read.
+2. The latest conversations are listed. Choose one to open it, or choose **Open chat** for the **Chat** page.
+3. To start one, choose **New**, then a person from the list, or type part of a name in **Find a person**.
+4. Type your message and press `Enter` to send it. `Shift`+`Enter` starts a new line.
+
+![The Chat page, with a class chat open](getting-started-chat.jpg)
+
+Each section has a **class chat** for its teacher and enrolled students; it shows in your list when the term starts. New messages appear by themselves, and the other person sees *Seen* under your message once they read it. Web addresses in a message become links.
+
+### Write to an office
+
+The registrar's office, the cashier, the HR office and the accounting office answer chats like a help desk: whoever works there at your campus reads your message and answers for the office.
+
+1. Choose the **chat** button, then **New**.
+2. Under **Write to an office**, choose the office. Students and parents see the registrar's office and the cashier; employees also see HR and accounting.
+3. Type your question and press `Enter`. The answer shows the person's name and the office.
+
+### Change, remove or report a message
+
+1. Point at a message (on a phone, it has a **…** button already) and choose **…**.
+2. Choose **Edit** or **Remove** for your own message. You can do this for a few minutes after sending it (15 unless the school chose another time). Others see *edited*, or *Message removed* in its place.
+3. Choose **Report to the administrators** for a message that is abusive, a threat or otherwise unsafe, and say why if you like. The administrators see that message and the five before it, and decide whether it stays.
+
+To stop a busy conversation from counting on the chat button, choose the gear at its top right, then **Mute**.
+
 ### Turn on 2-step verification
 
 With 2-step verification, signing in needs your password and a code from an app on your phone, so a stolen password alone is not enough. You need an authenticator app, such as Google Authenticator, Microsoft Authenticator or 1Password.
@@ -290,6 +319,8 @@ Fill the form in and hand it in where it says. A form you cannot find may not be
 | Create Student Account | **Register account**: a new student's campus, title, name, email, mobile number, the school's fields (program, student type and year level, sex, birth date, citizenship, LRN, address, first degree) and password; then *Registration received* |
 | Bell (top bar) | Your notifications: the latest, **Mark all as read**, **Unread only** and **See all notifications** |
 | Notifications | The full list, by system and unread, with **Show more** |
+| Chat button (top bar) | The speech bubble beside the bell: unread messages, the latest conversations, **New** and **Open chat** |
+| Chat | Your conversations on the left (one to one, class chats, groups and offices, with **Find a conversation**), the open one on the right; **New chat**; the gear for **Mute**, **People** and, for a class's teacher, **Only I can post** |
 | ATLAS home page | Your greeting, account type and campus, **Your systems** (all at once in **Compact**, the default, or as **Cards** with figures from your work in a row with arrows and dots; a star to pin), **Tools** (PDF Studio, for the account types that have it), **Administration** (administrators and registrars: the Admin panel and shortcuts into it), **Announcements** and **Upcoming events** |
 | Academic tile | Academic records: student records, registration, grades and registrar services. For students, teachers, registrars, deans and administrators |
 | Learn tile | Classes, lessons, quizzes, attendance, grades and enrollment. For students, parents and guardians, and teachers; registrars and administrators open its admin panel |
@@ -310,6 +341,14 @@ Fill the form in and hand it in where it says. A form you cannot find may not be
 | Menu button | The three lines at the top left of each system: folds the side menu to icons on a computer, or opens it on a phone |
 
 ## Questions
+
+**Who can I chat with?** The people your school links you to: your teachers and the students you teach (while the class is on), a parent and their children and the children's teachers, and employees with each other. Students write to other students only in their class chat. Everyone can write to the offices listed under **Write to an office**. An administrator can switch any of these off.
+
+**Can administrators read my chats?** No. They see only a message someone reported, with the five messages before it. Messages stay on the school's own server, like the rest of ATLAS.
+
+**ATLAS says "You can no longer write to …"** The link between you ended: the student dropped the class, the term ended, a parent link was removed, or the school switched that kind of chat off. You can still read the conversation.
+
+**Why is there no chat button?** Your school has switched chat off, or your account is a job applicant's: chat is for the school's students, parents and employees.
 
 **Where do I download a form, such as a leave application or a clearance?** In the system it belongs to, under **Forms & downloads** in the side menu; school-wide forms are on the ATLAS home page. Where a screen asks for a form, **Get the form** is beside it. See [Get a form](#get-a-form).
 

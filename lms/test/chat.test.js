@@ -1,0 +1,378 @@
+// Chat (server/chat.js): who may write to whom follows the school's links; offices answer as help
+// desks; class chats per section; editing, removing and reporting; the administrators' switches;
+// the waiting request; accounts that go; backups; the demo school.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { setup, seed } from './support.js';
+import { cleanText, restoreChat, directId, classId, officeThreadId } from '../server/chat.js';
+import { mergeChatSettings, DEFAULT_CHAT_SETTINGS, CHAT_TEXT_MAX } from '../shared/chat.js';
+
+const PW = 'password123';
+const status = (code) => (err) => err.status === code;
+
+async function school(options = {}) {
+  const env = setup({ options: { chatWaitMs: 200, ...options } });
+  const s = await seed(env);
+  const signIn = async (username) => {
+    const c = env.client();
+    await c.post('/api/hub/login', { username, password: PW });
+    c.id = env.db.data.users.find((u) => u.username === username).id;
+    return c;
+  };
+  await s.admin.post('/api/admin/users', { role: 'registrar', username: 'reg', name: 'Rita Registrar', password: PW, mustChangePassword: false });
+  await s.admin.post('/api/admin/users', { role: 'dean', username: 'dean', name: 'Dan Dean', password: PW, mustChangePassword: false });
+  await s.admin.post('/api/admin/guardians', {
+    name: 'Mara Mom', username: 'mara', password: PW, mustChangePassword: false,
+    studentId: s.students.s1.id, relationship: 'Mother', views: { enrollment: true, schedule: true, grades: true, attendance: true, activities: true },
+  });
+  // stud1 is enrolled in PROG1 A (teach1); stud2 in MATH A (teach2).
+  const enroll = async (student, section) => {
+    const e = await (await signIn(student)).post('/api/enrollment', { sectionId: section.id });
+    if (e.status === 'pending') await s.admin.post(`/api/admin/enrollments/${e.id}/approve`, {});
+  };
+  await enroll('stud1', s.sections.prog1);
+  await enroll('stud2', s.sections.math);
+  s.admin.id = env.db.data.users.find((u) => u.username === 'admin').id;
+  return {
+    env, ...s, signIn, d: () => env.db.data,
+    reg: await signIn('reg'), dean: await signIn('dean'), t1: await signIn('teach1'), t2: await signIn('teach2'),
+    s1: await signIn('stud1'), s2: await signIn('stud2'), s3: await signIn('stud3'), mom: await signIn('mara'),
+  };
+}
+const start = (c, other) => c.post('/api/me/chat', { to: other.id });
+const send = (c, id, text) => c.post(`/api/me/chat/${id}/messages`, { text });
+const unread = async (c) => (await c.get('/api/me/chat/count')).unread;
+
+test('the school\'s links decide who may start a chat with whom', async () => {
+  const f = await school();
+  const { t1, t2, s1, s2, s3, mom, reg, dean } = f;
+  // A teacher and their student, both ways; a teacher and that student's mother; the mother and her child.
+  assert.equal((await start(t1, s1)).title, 'stud1'.length ? f.d().users.find((u) => u.id === s1.id).name : '');
+  assert.equal((await start(s1, t1)).id, directId(t1.id, s1.id), 'one conversation for the two of them');
+  await start(mom, t1);
+  await start(mom, s1);
+  // Employees with each other (teachers are employees).
+  await start(t1, t2);
+  await start(reg, dean);
+  await start(dean, t1);
+  // Not linked: another teacher's student, students with each other, a student and another's mother, a student and the registrar directly.
+  await assert.rejects(start(t1, s2), status(403));
+  await assert.rejects(start(s1, s2), status(403));
+  await assert.rejects(start(s3, s1), status(403));
+  await assert.rejects(start(mom, s2), status(403));
+  await assert.rejects(start(mom, t2), status(403));
+  await assert.rejects(start(s1, reg), status(403));
+  // The people each may pick from.
+  const names = async (c, q = '') => (await c.get(`/api/me/chat/people${q ? `?q=${q}` : ''}`)).people.map((p) => p.id);
+  assert.deepEqual((await names(s1)).sort(), [t1.id, mom.id].sort());
+  assert.ok((await names(t1)).includes(s1.id) && (await names(t1)).includes(mom.id) && !(await names(t1)).includes(s2.id));
+  assert.ok((await names(mom)).includes(t1.id) && (await names(mom)).includes(s1.id));
+  assert.ok((await names(reg, 'Dan')).includes(dean.id));
+  assert.ok(!(await names(reg, 'stud')).includes(s1.id), 'the registrar reaches students only for the office');
+  assert.ok((await reg.get('/api/me/chat/people?q=stud')).asOffice.some((p) => p.id === s1.id && p.officeId === 'registrar'));
+});
+
+test('messages, unread counts, read marks, "seen", typing, and the conversation list', async () => {
+  const f = await school();
+  const { t1, s1 } = f;
+  const th = await start(s1, t1);
+  await send(s1, th.id, 'Good morning po. Is the lab report due Friday?');
+  await send(s1, th.id, 'Thank you!');
+  assert.equal(await unread(t1), 2);
+  assert.equal(await unread(s1), 0, 'your own messages are not unread');
+  const list = await t1.get('/api/me/chat');
+  const row = list.threads.find((x) => x.id === th.id);
+  assert.equal(row.unread, 2);
+  assert.equal(row.lastMessage.text, 'Thank you!');
+  assert.equal(row.canPost, true);
+  // The teacher opens it: everything is there, oldest first; reading clears the count; the student sees "seen".
+  const open = await t1.get(`/api/me/chat/${th.id}`);
+  assert.deepEqual(open.messages.map((m) => m.text), ['Good morning po. Is the lab report due Friday?', 'Thank you!']);
+  assert.equal(open.messages[0].mine, false);
+  assert.equal((await t1.put(`/api/me/chat/${th.id}/read`, {})).unread, 0);
+  assert.ok((await s1.get(`/api/me/chat/${th.id}`)).thread.otherReadAt);
+  // Typing shows to the other person only.
+  await t1.post(`/api/me/chat/${th.id}/typing`, {});
+  assert.deepEqual((await s1.get(`/api/me/chat/${th.id}`)).typing, [f.d().users.find((u) => u.id === t1.id).name]);
+  assert.deepEqual((await t1.get(`/api/me/chat/${th.id}`)).typing, []);
+  // Older and newer pages.
+  for (let i = 0; i < 5; i++) await send(t1, th.id, `Note ${i}`);
+  const page = await s1.get(`/api/me/chat/${th.id}?limit=3`);
+  assert.deepEqual(page.messages.map((m) => m.text), ['Note 2', 'Note 3', 'Note 4']);
+  assert.equal(page.more, true);
+  const older = await s1.get(`/api/me/chat/${th.id}?limit=3&before=${page.messages[0].id}`);
+  assert.deepEqual(older.messages.map((m) => m.text), ['Thank you!', 'Note 0', 'Note 1']);
+  assert.deepEqual((await s1.get(`/api/me/chat/${th.id}?after=${page.messages[1].id}`)).messages.map((m) => m.text), ['Note 4']);
+  // Muted: still there, not counted in the badge.
+  await s1.put(`/api/me/chat/${th.id}/mute`, { muted: true });
+  await send(t1, th.id, 'One more');
+  assert.equal(await unread(s1), 0);
+  assert.equal((await s1.get('/api/me/chat')).threads.find((x) => x.id === th.id).unread, 6);
+  // Nobody else can open it.
+  await assert.rejects(f.s2.get(`/api/me/chat/${th.id}`), status(404));
+  await assert.rejects(send(f.t2, th.id, 'hi'), status(404));
+});
+
+test('text is cleaned and limited; sending is rate limited per person', async () => {
+  assert.equal(cleanText('  a\r\nb\n\n\n\nc ‮evil​  '), 'a\nb\n\nc evil');
+  assert.equal(cleanText(42), '');
+  const f = await school({ rateLimits: '' });
+  const th = await start(f.t1, f.t2);
+  await assert.rejects(send(f.t1, th.id, '   \n  '), status(400));
+  await assert.rejects(send(f.t1, th.id, 'x'.repeat(CHAT_TEXT_MAX + 1)), status(400));
+  assert.equal((await send(f.t1, th.id, 'x'.repeat(CHAT_TEXT_MAX))).text.length, CHAT_TEXT_MAX);
+  let refused = null;
+  for (let i = 0; i < 40 && !refused; i++) await send(f.t1, th.id, `m${i}`).catch((e) => (refused = e));
+  assert.equal(refused?.status, 429);
+});
+
+test('a conversation closes for writing when the link ends, and stays to be read', async () => {
+  const f = await school();
+  const { t1, s1, admin } = f;
+  const th = await start(s1, t1);
+  await send(s1, th.id, 'Hello po');
+  // stud1 leaves PROG1 A: no longer the teacher's student.
+  const e = f.d().enrollments.find((x) => x.studentId === s1.id && x.sectionId === f.sections.prog1.id);
+  e.status = 'dropped';
+  await assert.rejects(send(s1, th.id, 'Still there?'), (err) => err.status === 403 && /no longer write/.test(err.message));
+  const seen = await t1.get(`/api/me/chat/${th.id}`);
+  assert.equal(seen.thread.canPost, false);
+  assert.equal(seen.messages.length, 1, 'still readable');
+  // A closed account: the other side reads, cannot write.
+  e.status = 'enrolled';
+  await admin.put(`/api/admin/users/${s1.id}`, { status: 'inactive' }).catch(() => (f.d().users.find((u) => u.id === s1.id).status = 'inactive'));
+  f.d().users.find((u) => u.id === s1.id).status = 'inactive';
+  await assert.rejects(send(t1, th.id, 'Hello?'), status(403));
+});
+
+test('class chats: the teacher and enrolled students; the teacher can post alone and remove messages', async () => {
+  const f = await school();
+  const { t1, s1, s2, sections } = f;
+  const id = classId(sections.prog1.id);
+  // It is in the list before anything was written (not stored yet).
+  assert.ok((await s1.get('/api/me/chat')).threads.some((x) => x.id === id && x.kind === 'class'));
+  assert.ok((await t1.get('/api/me/chat')).threads.some((x) => x.id === id));
+  assert.ok(!(await s2.get('/api/me/chat')).threads.some((x) => x.id === id));
+  assert.ok(!f.d().chatThreads.some((x) => x.id === id));
+  await send(t1, id, 'Welcome to the class chat.');
+  const m = await send(s1, id, 'Thank you po!');
+  assert.equal(f.d().chatThreads.filter((x) => x.id === id).length, 1);
+  await assert.rejects(send(s2, id, 'hi'), status(404));
+  // Read marks on a class chat that exists only in the list do not make two of it.
+  const id2 = classId(sections.prog2.id);
+  await t1.put(`/api/me/chat/${id2}/mute`, { muted: true });
+  await t1.put(`/api/me/chat/${id2}/read`, {});
+  assert.equal(f.d().chatThreads.filter((x) => x.id === id2).length, 1);
+  // The teacher's moderation: remove a student's message; post alone.
+  const removed = await t1.del(`/api/me/chat/messages/${m.id}`);
+  assert.equal(removed.removed, true);
+  assert.equal(removed.removedBy, 'teacher');
+  await assert.rejects(s1.put(`/api/me/chat/${id}/class`, { studentsCanPost: false }), status(403));
+  await t1.put(`/api/me/chat/${id}/class`, { studentsCanPost: false });
+  await assert.rejects(send(s1, id, 'Can I ask?'), (err) => err.status === 403 && /Only the teacher/.test(err.message));
+  await send(t1, id, 'Quiz on Thursday.');
+  const view = await s1.get(`/api/me/chat/${id}`);
+  assert.equal(view.thread.canPost, false);
+  assert.deepEqual(view.members.map((x) => x.id).sort(), [t1.id, s1.id].sort());
+});
+
+test('offices answer as help desks: anyone in the office at the person\'s campus', async () => {
+  const f = await school();
+  const { s1, reg, admin, mom } = f;
+  const list = await s1.get('/api/me/chat');
+  assert.deepEqual(list.offices.map((o) => o.id), ['registrar', 'cashier']);
+  const th = await s1.post('/api/me/chat', { office: 'registrar' });
+  assert.equal(th.id, officeThreadId('registrar', s1.id));
+  assert.equal(th.title, 'Registrar\'s office');
+  await send(s1, th.id, 'When is my TOR ready?');
+  // The registrar sees it as the student's help-desk chat and answers for the office.
+  assert.equal(await unread(reg), 1);
+  const seen = (await reg.get('/api/me/chat')).threads.find((x) => x.id === th.id);
+  assert.equal(seen.answering, 'Registrar\'s office');
+  const reply = await send(reg, th.id, 'Next Monday.');
+  assert.equal(reply.office, 'Registrar\'s office');
+  // Administrators are not in it while the campus has a registrar.
+  await assert.rejects(admin.get(`/api/me/chat/${th.id}`), status(404));
+  // HR does not take chats from students; parents reach the registrar and the cashier.
+  await assert.rejects(s1.post('/api/me/chat', { office: 'hr' }), status(403));
+  await mom.post('/api/me/chat', { office: 'cashier' });
+  // The registrar writes first to a student, for the office.
+  const first = await reg.post('/api/me/chat', { office: 'registrar', person: f.students.s2.id });
+  await send(reg, first.id, 'Please bring your Form 138.');
+  assert.equal(await unread(f.s2), 1);
+  await assert.rejects(f.s2.post('/api/me/chat', { office: 'registrar', person: s1.id }), status(403));
+  // Switched off: no longer offered, no longer written to.
+  await admin.put('/api/system/chat/settings', { offices: { registrar: false } });
+  assert.deepEqual((await s1.get('/api/me/chat')).offices.map((o) => o.id), ['cashier']);
+  await assert.rejects(send(s1, th.id, 'Hello?'), status(403));
+});
+
+test('employee groups: made by employees, changed by their maker, left by anyone', async () => {
+  const f = await school();
+  const { t1, t2, reg, dean, s1 } = f;
+  await assert.rejects(s1.post('/api/me/chat', { title: 'Study group', members: [f.students.s2.id, f.students.s3.id] }), status(403));
+  await assert.rejects(reg.post('/api/me/chat', { title: 'Mixed', members: [t1.id, s1.id] }), status(403));
+  await assert.rejects(reg.post('/api/me/chat', { title: 'Too small', members: [t1.id] }), status(400));
+  const g = await reg.post('/api/me/chat', { title: 'Opening of classes', members: [t1.id, dean.id] });
+  assert.equal(g.subtitle, '3 people');
+  await send(dean, g.id, 'Schedule is final.');
+  assert.equal(await unread(t1), 1);
+  await assert.rejects(t1.put(`/api/me/chat/${g.id}/group`, { title: 'Mine now' }), status(403));
+  await reg.put(`/api/me/chat/${g.id}/group`, { add: [t2.id], remove: [t1.id], title: 'Opening, 2nd sem' });
+  await assert.rejects(t1.get(`/api/me/chat/${g.id}`), status(404));
+  assert.equal((await t2.get(`/api/me/chat/${g.id}`)).thread.title, 'Opening, 2nd sem');
+  await reg.put(`/api/me/chat/${g.id}/group`, { leave: true });
+  const after = f.d().chatThreads.find((x) => x.id === g.id);
+  assert.ok(!after.members.includes(reg.id));
+  assert.ok(after.members.includes(after.createdBy), 'the group passes to someone still in it');
+});
+
+test('editing and removing your own message within the school\'s minutes', async () => {
+  let now = new Date('2026-08-10T10:00:00Z');
+  const env = setup({ clock: () => now, options: { chatWaitMs: 100 } });
+  const s = await seed(env);
+  const c = async (u) => {
+    const x = env.client();
+    await x.post('/api/hub/login', { username: u, password: PW });
+    return x;
+  };
+  const t1 = await c('teach1');
+  const t2 = await c('teach2');
+  const th = await t1.post('/api/me/chat', { to: s.teachers.t2.id });
+  const m = await send(t1, th.id, 'Meeting at 3');
+  assert.equal(m.canEdit, true);
+  await assert.rejects(t2.put(`/api/me/chat/messages/${m.id}`, { text: 'Not mine' }), status(403));
+  const edited = await t1.put(`/api/me/chat/messages/${m.id}`, { text: 'Meeting at 4' });
+  assert.equal(edited.text, 'Meeting at 4');
+  assert.ok(edited.editedAt);
+  now = new Date('2026-08-10T10:16:00Z');
+  await assert.rejects(t1.put(`/api/me/chat/messages/${m.id}`, { text: 'Meeting at 5' }), status(403));
+  await assert.rejects(t1.del(`/api/me/chat/messages/${m.id}`), status(403));
+  const m2 = await send(t1, th.id, 'Oops');
+  const gone = await t1.del(`/api/me/chat/messages/${m2.id}`);
+  assert.equal(gone.text, '');
+  assert.equal((await t2.get(`/api/me/chat/${th.id}`)).messages.at(-1).removed, true);
+});
+
+test('reports go to the administrators, who keep or remove the message; they cannot read chats', async () => {
+  const f = await school();
+  const { t1, s1, admin } = f;
+  const th = await start(s1, t1);
+  await send(t1, th.id, 'Normal message');
+  const bad = await send(s1, th.id, 'Something abusive');
+  await assert.rejects(s1.post(`/api/me/chat/messages/${bad.id}/report`, { reason: 'mine' }), status(400));
+  await t1.post(`/api/me/chat/messages/${bad.id}/report`, { reason: 'Abusive language' });
+  await assert.rejects(t1.post(`/api/me/chat/messages/${bad.id}/report`, {}), status(400));
+  // The administrators: told on the bell; the report shows the message and what came before; the conversation itself stays closed to them.
+  const bell = (await admin.get('/api/me/notifications')).items[0];
+  assert.equal(bell.system, 'chat');
+  assert.equal(bell.link, '/admin#/system/chat');
+  await assert.rejects(admin.get(`/api/me/chat/${th.id}`), status(404));
+  await assert.rejects(t1.get('/api/system/chat'), status(401));
+  const sys = await admin.get('/api/system/chat');
+  assert.equal(sys.open, 1);
+  const r = sys.reports[0];
+  assert.equal(r.snapshot.text, 'Something abusive');
+  assert.deepEqual(r.snapshot.context.map((x) => x.text), ['Normal message']);
+  assert.equal(r.reporter, f.d().users.find((u) => u.id === t1.id).name);
+  const done = await admin.put(`/api/system/chat/reports/${r.id}`, { decision: 'remove', note: 'Against the code of conduct' });
+  assert.equal(done.status, 'removed');
+  const shown = (await t1.get(`/api/me/chat/${th.id}`)).messages.at(-1);
+  assert.equal(shown.removed, true);
+  assert.equal(shown.removedBy, 'admin');
+  assert.equal(shown.text, '');
+  assert.equal((await admin.get('/api/system/chat')).open, 0);
+});
+
+test('the administrators\' switches; Settings center; the chat button goes when chat is off', async () => {
+  const f = await school();
+  const { admin, t1, s1, t2 } = f;
+  await admin.put('/api/system/chat/settings', { teacherStudent: false, editMinutes: 5 });
+  await assert.rejects(start(t1, s1), status(403));
+  await start(t1, t2);
+  assert.equal((await t1.get('/api/me/chat')).editMinutes, 5);
+  await admin.put('/api/system/chat/settings', { classChats: false });
+  assert.ok(!(await s1.get('/api/me/chat')).threads.some((x) => x.kind === 'class'));
+  await admin.put('/api/system/chat/settings', { enabled: false });
+  assert.deepEqual(await t1.get('/api/me/chat/count'), { unread: 0, enabled: false });
+  await assert.rejects(start(t1, t2), status(403));
+  await assert.rejects(admin.put('/api/system/chat/settings', { editMinutes: 5000 }), status(400));
+  // The Settings center knows the area and its defaults.
+  assert.deepEqual(mergeChatSettings({}), DEFAULT_CHAT_SETTINGS);
+  assert.deepEqual(mergeChatSettings({ enabled: 'yes', offices: { cashier: false, bogus: true }, editMinutes: -3 }).offices, { registrar: true, cashier: false, hr: true, accounting: true });
+  assert.equal(mergeChatSettings({ editMinutes: -3 }).editMinutes, 0);
+});
+
+test('the waiting request answers when something changes for you, and after the wait otherwise', async () => {
+  const f = await school({ chatWaitMs: 400 });
+  const { t1, t2 } = f;
+  const th = await start(t1, t2);
+  const t0 = Date.now();
+  const idle = await t2.get(`/api/me/chat/wait?since=${Date.now()}`);
+  assert.equal(idle.changed, false);
+  assert.ok(Date.now() - t0 >= 350, 'held until the wait ran out');
+  const since = Date.now();
+  const waiting = t2.get(`/api/me/chat/wait?since=${since}`);
+  await new Promise((r) => setTimeout(r, 30));
+  const sentAt = Date.now();
+  await send(t1, th.id, 'Ping');
+  const woke = await waiting;
+  assert.equal(woke.changed, true);
+  assert.ok(Date.now() - sentAt < 300, 'answered at once');
+  // Something already changed since: answered without waiting.
+  assert.equal((await t2.get(`/api/me/chat/wait?since=${since}`)).changed, true);
+});
+
+test('accounts that go, backups and the demo school', async () => {
+  const f = await school();
+  const { reg, t1, dean, t2, admin } = f;
+  const g = await reg.post('/api/me/chat', { title: 'Team', members: [t1.id, dean.id, t2.id] });
+  const dm = await start(t1, t2);
+  await send(t2, dm.id, 'hello');
+  await admin.del(`/api/admin/users/${t2.id}`).catch(() => {});
+  if (f.d().users.some((u) => u.id === t2.id)) {
+    const { forgetChatUser } = await import('../server/chat.js');
+    f.d().users = f.d().users.filter((u) => u.id !== t2.id);
+    forgetChatUser(f.d(), t2.id);
+  }
+  assert.ok(!f.d().chatThreads.find((x) => x.id === g.id).members.includes(t2.id));
+  assert.equal((await t1.get(`/api/me/chat/${dm.id}`)).messages[0].name, 'Former account');
+  // A backup keeps well-formed rows and drops the rest.
+  const data = structuredClone(f.d());
+  data.chatThreads.push({ id: 'dm-x-y', kind: 'direct', members: ['a', 'b'] }, { id: '../../x', kind: 'group', members: [], title: 't' }, null);
+  data.chatMessages.push({ id: 'm1', threadId: 'nope', userId: 'a', text: 'x', at: '2026-01-01T00:00:00Z' }, { id: 'm2', threadId: dm.id, userId: t1.id, text: '‮ok', at: '2026-01-01T00:00:00.000Z', __proto__: { x: 1 } });
+  data.chatSettings = { enabled: 'no' };
+  restoreChat(data);
+  assert.ok(!data.chatThreads.some((x) => x.id === 'dm-x-y' || x.id === '../../x'));
+  assert.deepEqual(data.chatMessages.filter((m) => m.id.startsWith('m')).map((m) => [m.id, m.text]), [['m2', 'ok']]);
+  assert.equal(data.chatSettings.enabled, true);
+
+  // The demo school: conversations for the demo accounts, gone with the demo.
+  const env = setup();
+  const a = env.client();
+  await a.post('/api/admin/auth/setup', { name: 'Ada Admin', username: 'admin', password: PW });
+  await a.post('/api/admin/demo');
+  const as = async (username) => {
+    const c = env.client();
+    await c.post('/api/hub/login', { username, password: 'demo1234' });
+    return c;
+  };
+  const student = await as('student.demo');
+  const mine = await student.get('/api/me/chat');
+  assert.ok(mine.threads.some((x) => x.kind === 'direct' && x.lastMessage));
+  assert.ok(mine.threads.some((x) => x.kind === 'class' && x.lastMessage));
+  assert.ok(mine.threads.some((x) => x.kind === 'office' && x.lastMessage));
+  assert.ok(mine.unread > 0);
+  const hr = await as('hr.demo');
+  assert.ok((await hr.get('/api/me/chat')).threads.some((x) => x.kind === 'group'));
+  await a.del('/api/admin/demo');
+  assert.equal(env.db.data.chatThreads.length, 0);
+  assert.equal(env.db.data.chatMessages.length, 0);
+});
+
+test('job applicants have no chat', async () => {
+  const f = await school();
+  const applicant = f.d().users.find((u) => u.id === f.s3.id);
+  applicant.role = 'applicant';
+  await assert.rejects(f.s3.get('/api/me/chat'), (err) => [401, 403].includes(err.status));
+});

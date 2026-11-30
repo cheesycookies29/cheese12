@@ -1,4 +1,4 @@
-// The System group, as in CORE ERP: Users & Access, Document circulation, the Audit log and the Security monitor, shown to administrators in the
+// The System group, as in CORE ERP: Users & Access, Document circulation, Chat, the Audit log and the Security monitor, shown to administrators in the
 // sidebar of whichever ATLAS system is open (the Admin panel, People, Academic and Finance). Each app
 // adds these routes and sidebar items; the pages call /api/system/ (server/system.js) and /api/forms/
 // (server/forms.js). The people who keep a module's forms (the registrar, HR, the accountant, by
@@ -8,8 +8,9 @@ import { usersView } from './users.js';
 import { auditView } from './audit.js';
 import { monitorView } from './monitor.js';
 import { formsAdminView } from './forms.js';
+import { chatAdminView } from './chat.js';
 
-export { usersView, auditView, monitorView, formsAdminView };
+export { usersView, auditView, monitorView, formsAdminView, chatAdminView };
 const isAdmin = () => ctx.user?.role === 'admin';
 // The modules whose forms this account keeps (the server sends them with the account).
 export const keepsForms = () => isAdmin() || (ctx.user?.manageForms || []).length > 0;
@@ -17,6 +18,7 @@ export const keepsForms = () => isAdmin() || (ctx.user?.manageForms || []).lengt
 export const systemRoutes = () => [
   ['/system/users', usersView, isAdmin],
   ['/system/forms', formsAdminView, keepsForms],
+  ['/system/chat', chatAdminView, isAdmin],
   ['/system/audit', auditView, isAdmin],
   ['/system/monitor', monitorView, isAdmin],
 ];
@@ -31,6 +33,7 @@ export const systemNav = (extra = [], { forms = true } = {}) => {
     { href: '/system/users', label: 'Users & Access', icon: 'shield' },
     forms && formsItem,
     ...extra,
+    { href: '/system/chat', label: 'Chat', icon: 'comment' },
     { href: '/system/audit', label: 'Audit log', icon: 'search' },
     { href: '/system/monitor', label: 'Security monitor', icon: 'chart' },
   ].filter(Boolean);

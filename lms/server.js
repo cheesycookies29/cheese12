@@ -88,6 +88,7 @@ function sendFileReply(res, file, type = 'application/octet-stream', headers = {
 // System → Security monitor: each answer, once sent, is counted: its route template (never the
 // address with its ids or query), status, time, size and whether it was refused. The health check
 // is left out, as uptime checkers call it all day.
+const HELD_ROUTES = new Set(['/api/me/chat/wait']);
 function observe(req, res, startedAt) {
   try {
     const p = (req.url || '').split('?')[0];
@@ -97,6 +98,7 @@ function observe(req, res, startedAt) {
       method: req.method, route: req.atlasRoute, path: p,
       kind: isApi ? 'api' : res.atlasType === 'text/html' ? 'page' : 'file',
       status: res.statusCode, ms: Number(process.hrtime.bigint() - startedAt) / 1e6, out: res.atlasBytes || 0,
+      held: HELD_ROUTES.has(req.atlasRoute), // a request that waits on purpose (chat): not counted as slow
       https: Boolean(req.socket?.encrypted) || (['127.0.0.1', '::1'].includes(String(req.socket?.remoteAddress || '').replace(/^::ffff:/, '')) && String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https'),
       userId: req.atlasUser, ip: clientIp(req), signal: res.atlasSignal,
     });

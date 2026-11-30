@@ -234,7 +234,7 @@ export function createMonitor(dir, { sessions = () => [], now = () => Date.now()
       if (o.https) b.https += 1;
       else if (!isLoopback(o.ip)) b.plainNet += 1;
       b.out += Number(o.out) || 0;
-      if (o.kind === 'api') {
+      if (o.kind === 'api' && !o.held) {
         b.lat[histIndex(ms)] += 1;
         const r = (b.routes[routeKey] ||= { n: 0, e: 0, lat: Array(HIST).fill(0) });
         r.n += 1;

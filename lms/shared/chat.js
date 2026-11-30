@@ -1,0 +1,72 @@
+// Chat: messages between people in ATLAS (server/chat.js; public/js/account/chat.js). Shared by the
+// server and the browser: the kinds of conversation, the offices people can write to, and the
+// administrator's switches (System → Chat).
+//
+// Who may write to whom follows the school's own links, never "anyone to anyone":
+//  - employees with each other (one to one, and groups an employee makes);
+//  - a teacher with the students in the sections they teach, and with those students' parents and
+//    guardians; a parent or guardian with the students linked to them;
+//  - each class: one group chat per section, for its teacher and its enrolled students;
+//  - an office (the registrar, the cashier, HR, accounting) as a help desk: a person writes to the
+//    office, and whoever works there at the person's campus answers for it.
+// Students never start a chat with other students, and nobody outside the school (job applicants)
+// chats. Administrators switch each of these on or off; they cannot read conversations, only the
+// messages someone reported to them.
+// Patterns from n8n's chat (packages/frontend/@n8n/chat): a windowed list and a full page, a
+// welcome screen, day groups, a typing indicator, Enter to send and Shift+Enter for a new line.
+
+export const CHAT_TEXT_MAX = 2000;
+export const GROUP_TITLE_MAX = 80;
+export const GROUP_MEMBERS_MAX = 60;
+export const REPORT_REASON_MAX = 300;
+export const EDIT_MINUTES_RANGE = [0, 1440];
+
+// The kinds of conversation.
+export const CHAT_KINDS = {
+  direct: 'One to one',
+  group: 'Group',
+  class: 'Class',
+  office: 'Office',
+};
+
+// The offices people write to. permission: who answers for the office (shared/roles.js); serves: the
+// account types that may write to it. Employees are every account type of the school's staff.
+export const STAFF_ROLES = ['admin', 'registrar', 'dean', 'teacher', 'hr', 'payroll', 'staff', 'accountant', 'budget', 'cashier', 'supply', 'approver'];
+export const CHAT_OFFICES = [
+  { id: 'registrar', label: 'Registrar\'s office', permission: 'students.manage', serves: ['student', 'guardian', 'teacher'], about: 'Enrollment, records, grades on record and documents such as the TOR.' },
+  { id: 'cashier', label: 'Cashier', permission: 'finance.collect', serves: ['student', 'guardian', ...STAFF_ROLES.filter((r) => r !== 'admin')], about: 'Payments, orders of payment and official receipts.' },
+  { id: 'hr', label: 'HR office', permission: 'employees.edit', serves: STAFF_ROLES.filter((r) => r !== 'admin'), about: 'Employee records, leave, appointments and service records.' },
+  { id: 'accounting', label: 'Accounting office', permission: 'finance.accounts', serves: STAFF_ROLES.filter((r) => r !== 'admin'), about: 'Vouchers, liquidations, deductions and payroll accounting.' },
+];
+export const OFFICE_IDS = CHAT_OFFICES.map((o) => o.id);
+export const officeOf = (id) => CHAT_OFFICES.find((o) => o.id === id) || null;
+
+// The administrator's switches (System → Chat). editMinutes: how long a sender may change or remove
+// their own message (0: never).
+export const CHAT_SWITCHES = [
+  ['enabled', 'Chat', 'Messages between people in every system. Off: the chat button goes from every top bar; conversations are kept.'],
+  ['staff', 'Employees with each other', 'Any employee may write to any other, one to one.'],
+  ['staffGroups', 'Employee groups', 'Employees may make group chats with other employees (up to 60 people).'],
+  ['teacherStudent', 'Teachers and their students', 'A teacher and a student enrolled in a section they teach.'],
+  ['teacherGuardian', 'Teachers and parents', 'A teacher and the parents and guardians of their students.'],
+  ['guardianStudent', 'Parents and their students', 'A parent or guardian and the students linked to them.'],
+  ['classChats', 'Class chats', 'A group chat for each section: its teacher and enrolled students. The teacher can let only themself post.'],
+];
+export const DEFAULT_CHAT_SETTINGS = {
+  enabled: true, staff: true, staffGroups: true, teacherStudent: true, teacherGuardian: true, guardianStudent: true, classChats: true,
+  offices: Object.fromEntries(OFFICE_IDS.map((id) => [id, true])),
+  editMinutes: 15,
+};
+export function mergeChatSettings(s = {}) {
+  const src = s && typeof s === 'object' && !Array.isArray(s) ? s : {};
+  const out = {};
+  for (const [key] of CHAT_SWITCHES) out[key] = typeof src[key] === 'boolean' ? src[key] : DEFAULT_CHAT_SETTINGS[key];
+  const offices = src.offices && typeof src.offices === 'object' && !Array.isArray(src.offices) ? src.offices : {};
+  out.offices = Object.fromEntries(OFFICE_IDS.map((id) => [id, typeof offices[id] === 'boolean' ? offices[id] : true]));
+  const m = Math.round(Number(src.editMinutes));
+  out.editMinutes = Number.isFinite(m) ? Math.min(EDIT_MINUTES_RANGE[1], Math.max(EDIT_MINUTES_RANGE[0], m)) : DEFAULT_CHAT_SETTINGS.editMinutes;
+  return out;
+}
+
+// Links in a message become clickable when they are web addresses (http or https) or pages in ATLAS.
+export const LINK_RE = /\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/g;

@@ -8,6 +8,7 @@ import { accountRoutes } from './account/profile.js';
 import { forceTwoFactorView } from './account/two-factor.js';
 import { mountSystems, mountQuick, mountUserMenu, recordVisit } from './account/topbar.js';
 import { mountBell } from './account/notifications.js';
+import { mountChat } from './account/chat.js';
 import { setBrand, currentBrand, schoolBrand, brand, brandText } from './brand.js';
 import { inkOn, readableOn, buttonColours, BUTTON_VARS } from '/shared/themes.js';
 
@@ -431,6 +432,7 @@ export function startApp(config) {
         ],
       });
     }
+    mountChat(document.getElementById('help-btn'), { user: ctx.user, here: appPath() }); // Chat, then the bell, before Help
     mountBell(document.getElementById('help-btn'), { user: ctx.user, here: appPath() }); // after Quick access
   }
 

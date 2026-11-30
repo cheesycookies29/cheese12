@@ -27,6 +27,7 @@ import { cleanSettings as cleanDocSettings, DEFAULT_SETTINGS as DOC_DEFAULTS } f
 import { FORMS_PERMISSION_LABELS } from '../shared/roles.js';
 import { mergeFormSettings, DEFAULT_FORM_SETTINGS } from '../shared/forms.js';
 import { DEFAULT_FEE_SETTINGS, mergeFeeSettings, FEES_PERMISSION_LABELS } from '../shared/fees.js';
+import { DEFAULT_CHAT_SETTINGS, mergeChatSettings } from '../shared/chat.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -206,6 +207,12 @@ const DEFS = {
     defaults: () => clone(DEFAULT_FEE_SETTINGS),
     save: (v) => ['PUT', '/api/fees/settings', v],
     watch: [['PUT', /^\/api\/fees\/settings$/]],
+  },
+  chat: {
+    get: (d) => mergeChatSettings(d.chatSettings),
+    defaults: () => clone(DEFAULT_CHAT_SETTINGS),
+    save: (v) => ['PUT', '/api/system/chat/settings', v],
+    watch: [['PUT', /^\/api\/system\/chat\/settings$/]],
   },
   forms: {
     get: (d) => mergeFormSettings(d.formSettings),

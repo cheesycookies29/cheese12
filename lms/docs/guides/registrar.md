@@ -378,6 +378,16 @@ You keep the forms Academic and Learn give their people to download (an enrollme
 
 Each row shows its tag, and who uploaded the current version and when. See [Keep the school's forms](admin#keep-the-school-s-forms-document-circulation) for the details.
 
+### Answer chats for the registrar's office
+
+People write to the registrar's office from the chat button (**New → Write to an office**). Everyone who works there at the person's campus sees the chat, and any of you can answer.
+
+1. Choose the **chat** button in the top bar. A chat for the office shows the person's name, with the office's name under it.
+2. Open it. The line *You answer for …* reminds you that the person sees your name and the office.
+3. Type the answer and press `Enter`.
+
+To write first to a student, parent or teacher at your campus, choose **New**, type part of their name in **Find a person**, and choose them under **Write for your office**. See [Chat with someone](getting-started#chat-with-someone).
+
 ## Screens at a glance
 
 ### Admin panel (ATLAS Learn)

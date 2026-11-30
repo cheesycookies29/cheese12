@@ -885,6 +885,16 @@ The **Who can do what** table below lists which account type has which power in 
 
 The page reloads and every screen follows the campus. The current campus shows in the top bar.
 
+### Answer chats for the HR office
+
+People write to the HR office from the chat button (**New → Write to an office**). Everyone who works there at the person's campus sees the chat, and any of you can answer.
+
+1. Choose the **chat** button in the top bar. A chat for the office shows the person's name, with the office's name under it.
+2. Open it. The line *You answer for …* reminds you that the person sees your name and the office.
+3. Type the answer and press `Enter`.
+
+To write first to an employee at your campus, choose **New**, type part of their name in **Find a person**, and choose them under **Write for your office**. See [Chat with someone](getting-started#chat-with-someone).
+
 ## Screens at a glance
 
 | Screen | What it is for |

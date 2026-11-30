@@ -11,7 +11,7 @@ order: 80
 
 The **Admin panel** is the school side of ATLAS Learn. Administrators and registrars use it; deans work in ATLAS Academic instead. An **Administrator** can do everything in it. A **Registrar** uses most of the same pages: they can change enrollment, students, applicants, parents & guardians, the catalog and news, see teachers, and see the **Configuration** pages read-only. **Settings center** and **Demo data & backup** are for administrators only (an administrator can give registrars more under **Roles & permissions**). Day-to-day enrollment (approving requests, waitlists, adding and dropping students) is explained in [the registrar's guide](registrar).
 
-**System**, at the bottom of the sidebar, is for administrators only, as in CORE: **Users & Access** (every account in every system, and what each account type can do), **Document circulation** (every form and file the systems give their people to download, with its versions), the **Audit log** (sign-ins, failed sign-ins and every change) and the **Security monitor** (the server's health, refused requests, traffic and who is signed in). It is in the sidebar of whichever system you have open: the Admin panel, People, Academic and Finance. In the Admin panel it also has **Roles & permissions**, **Sign-in and passwords**, **Single sign-on** and **Cloudflare** (putting ATLAS behind Cloudflare at a name on the school's own domain). Nobody else sees System, whatever their permissions, except **Document circulation**: the people who keep a module's forms (the registrar, HR and the Chief Accountant, by default) see **System → Document circulation** alone in their systems.
+**System**, at the bottom of the sidebar, is for administrators only, as in CORE: **Users & Access** (every account in every system, and what each account type can do), **Document circulation** (every form and file the systems give their people to download, with its versions), **Chat** (who may write to whom, and reported messages), the **Audit log** (sign-ins, failed sign-ins and every change) and the **Security monitor** (the server's health, refused requests, traffic and who is signed in). It is in the sidebar of whichever system you have open: the Admin panel, People, Academic and Finance. In the Admin panel it also has **Roles & permissions**, **Sign-in and passwords**, **Single sign-on** and **Cloudflare** (putting ATLAS behind Cloudflare at a name on the school's own domain). Nobody else sees System, whatever their permissions, except **Document circulation**: the people who keep a module's forms (the registrar, HR and the Chief Accountant, by default) see **System → Document circulation** alone in their systems.
 
 To open it:
 
@@ -737,6 +737,19 @@ Administrators can change any guide on the **Help & guides** page, for example t
 
 Everyone now sees your school's version, marked *Edited by the school*. It is kept when ATLAS is updated. When an update changes the built-in guide, ATLAS says *ATLAS has updated this guide since it was edited here.*; choose **Compare and update it** to see the new built-in guide and copy in what you need. To drop your changes, open **Edit this guide** and choose **Restore the built-in guide**. **New guide** in the Help sidebar adds a guide of the school's own.
 
+### Set who may chat, and decide on reported messages
+
+Chat lets people write to each other in every system. Who may write to whom follows the school's links, never anyone to anyone: employees with each other, teachers with their students and the students' parents, parents with their children, a class chat per section, and the offices as help desks.
+
+1. Choose **System → Chat** (in the Admin panel, People, Academic or Finance).
+2. Under **Who may chat**, tick or untick each kind: **Chat** itself, **Employees with each other**, **Employee groups**, **Teachers and their students**, **Teachers and parents**, **Parents and their students** and **Class chats**.
+3. Under **Offices people can write to**, choose the offices that take chats: the registrar's office, the cashier, the HR office and the accounting office. Whoever works there at the person's campus answers; a campus without that office: its administrators answer.
+4. Set **Minutes a sender may change or remove their own message** (0: never), then choose **Save**.
+
+![System → Chat: reported messages and who may chat](admin-system-chat.jpg)
+
+When someone reports a message, you are told on the bell and it waits under **Reported messages** with the reason, the five messages before it and the reported one. Choose **Keep the message**, or **Remove it for everyone** (people see *Removed by an administrator*); a note is optional. You cannot open conversations themselves. Switching a kind of chat off keeps its conversations to read; they close for writing. The same settings are in the **Settings center** (Chat).
+
 ## Screens at a glance
 
 | Sidebar group | Screen | What it is for |
@@ -773,6 +786,7 @@ Everyone now sees your school's version, marked *Edited by the school*. It is ke
 | System | Single sign-on | Signing in with the school's Keycloak account |
 | System | Cloudflare | Putting ATLAS behind Cloudflare at a name on the school's own domain; only accepting visitors through Cloudflare; switching it off |
 | System | Document circulation | Every downloadable form of every system but Documents, with its tag: the forms awaiting a file (**Upload the file**, **Not used here**), upload, new versions with who and when, **Versions** to pick an earlier one and **Download** it, restore, publish, retire; also on the ATLAS home under **Tools** |
+| System | Chat | Who may chat (employees, teachers and students, parents, class chats, groups), the offices that take chats, the minutes to change a message, and the **Reported messages** to keep or remove |
 | System | Audit log | Sign-ins, failed sign-ins, every change (field by field) and refused requests, with a check that the log is intact; export |
 | System | Security monitor | The server's checks, refused requests and addresses to watch, the controls in force, traffic and response times, and who is signed in; the metrics token |
 | Elsewhere | ATLAS home | The ATLAS home page, in a new tab |

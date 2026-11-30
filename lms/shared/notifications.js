@@ -9,6 +9,7 @@ export const NOTIFY_SYSTEMS = [
   { id: 'hris', label: 'People', icon: 'users' },
   { id: 'fmis', label: 'Finance', icon: 'coins' },
   { id: 'dms', label: 'Documents', icon: 'folder' },
+  { id: 'chat', label: 'Chat', icon: 'comment' }, // a message reported to the administrators (server/chat.js)
   { id: 'account', label: 'Your account', icon: 'shield' }, // sign-in and security (e.g. 2-step verification reset)
 ];
 export const NOTIFY_SYSTEM_IDS = NOTIFY_SYSTEMS.map((s) => s.id);

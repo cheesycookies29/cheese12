@@ -1826,5 +1826,20 @@
   "file": "student-hold.jpg",
   "user": "paolo.demo",
   "url": "/academic/#/me/requests"
+ },
+ {
+  "file": "getting-started-chat.jpg",
+  "user": "student.demo",
+  "url": "/lms/#/messages",
+  "click": [
+   ".chat-row a"
+  ],
+  "wait": 1500
+ },
+ {
+  "file": "admin-system-chat.jpg",
+  "user": "admin",
+  "url": "/admin#/system/chat",
+  "wait": 1500
  }
 ]

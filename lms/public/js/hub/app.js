@@ -7,6 +7,7 @@ import { icon, iconSvg } from '../icons.js';
 import { roleLabel, userCan } from '/shared/roles.js';
 import { mountUserMenu, mountQuick, mountSystems, accountHref } from '../account/topbar.js';
 import { mountBell } from '../account/notifications.js';
+import { mountChat } from '../account/chat.js';
 import { orderSystems, canOpen } from '/shared/systems.js';
 import { codeStep, forceTwoFactorView } from '../account/two-factor.js';
 import { schoolBrand, brand, brandHome, brandText } from '../brand.js';
@@ -410,6 +411,7 @@ function userMenu(status) {
       { href: accountHref(status.user, 'security'), label: 'My security', icon: 'shield' },
     ],
   });
+  mountChat(document.getElementById('help-btn'), { user: status.user, here: '/' }); // Chat, then the bell
   mountBell(document.getElementById('help-btn'), { user: status.user, here: '/' }); // after Quick access
 }
 

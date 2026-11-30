@@ -23,6 +23,7 @@ import { mergeApplicantDocs } from '../shared/recruitment-docs.js';
 import { DEFAULT_PLANTILLA_SETTINGS, mergePlantillaSettings } from '../shared/plantilla.js';
 import { mergeAppointmentSettings } from '../shared/appointment.js';
 import { mergeDueSettings } from '../shared/due-dates.js';
+import { mergeChatSettings } from '../shared/chat.js';
 
 export const DEFAULT_SETTINGS = {
   schoolName: 'Lancaster Academy',
@@ -176,6 +177,10 @@ export function emptyData() {
     finAudit: [], // who did what in Finance
     pdfSignatures: [], // PDF Studio's signature records: who signed which file (its SHA-256), for Verify a signed PDF
     auditDemo: [], // the demo school's sample audit trail (the real one is in audit-log.jsonl, server/audit.js)
+    chatThreads: [], // Chat: conversations (one to one, groups, classes, office help desks; server/chat.js)
+    chatMessages: [], // Chat: their messages
+    chatReports: [], // Chat: messages reported to the administrators (System → Chat)
+    chatSettings: mergeChatSettings(), // Chat: the administrators' switches (shared/chat.js)
     notifications: [], // the bell: one row per person and event, 60 days and 200 per person at most (server/notifications.js)
     // ----- Documents (server/documents.js); the files themselves are encrypted in data/documents -----
     docFolders: [], // folders: shared, or a person's own (My files), with their grants
@@ -227,6 +232,7 @@ function normalize(data) {
   if (!data.hrSettings?.payrollSystem && (data.payrollRuns || []).some((r) => !r.system)) out.hrSettings.payrollSystem = 'private';
   out.academicSettings = mergeAcademicSettings(data.academicSettings);
   out.feeSettings = mergeFeeSettings(data.feeSettings);
+  out.chatSettings = mergeChatSettings(data.chatSettings);
   out.finSettings = mergeFinanceSettings(data.finSettings);
   out.finAccounts = mergeChart(data.finAccounts);
   out.finCounters = { ...(data.finCounters || {}) };

@@ -14,6 +14,7 @@ import { inCampus } from './campus.js';
 import { t } from './validate.js';
 import { NOTIFY_SYSTEM_IDS, isAtlasLink } from '../shared/notifications.js';
 import { DOCUMENT_TYPES } from '../shared/academic.js';
+import { forgetChatUser } from './chat.js';
 
 export const NOTIFY_KEEP = 200; // per person, newest kept
 export const NOTIFY_DAYS = 60; // older ones are removed
@@ -103,6 +104,7 @@ export const accountOfEmployee = (data, employeeId) => (employeeId && data.users
 export function forgetUser(data, userId) {
   data.notifications = (data.notifications || []).filter((n) => n.userId !== userId);
   for (const n of data.notifications) if (n.actorId === userId) n.actorId = null;
+  forgetChatUser(data, userId); // out of its chat groups; its messages stay (server/chat.js)
 }
 // After accounts were removed in bulk (the demo school): rows of accounts that are gone go, and
 // actors that are gone are no longer named.
