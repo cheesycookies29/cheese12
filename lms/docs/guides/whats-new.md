@@ -9,6 +9,9 @@ order: 2
 
 ## November 2026
 
+### The REX Bookstore e-Reader has its own colour (30 November)
+- On the ATLAS home page, the **REX Bookstore e-Reader** card is teal, in both Cards and Compact views, even while it is coming soon. It still can't be opened until an administrator switches it on.
+
 ### MERF: file missing time entries in ATLAS; the lunch break as four entries; reminders, never auto-approval (30 November)
 - **MERF (missing time entries):** under **Leave & requests → File a request**, employees choose *Missing time entries (MERF)*, the day, which entries are missing and their times, and a reason (a file is optional). HR approves it on **Leave & approvals → Requests** with **Approve**, **Return** (with a note: the employee corrects and resubmits) or **Disapprove**. Approval writes the times into the DTR, and the day keeps the MERF's number, who approved it and when; HR still edits the DTR directly. One per day, for the current and previous pay period (a setting), never for a day already paid. Each MERF has a number (**Settings → Numbering**, *MERF{YYYY}-{N4}*). The paper form (T-11) is on **Get the form**. See [File a MERF](employee#file-a-merf-for-missing-time-entries) and [Approve, return or disapprove a MERF](hr#approve-return-or-disapprove-a-merf).
 - **The lunch break (four entries a day):** **HR settings → Attendance and requests → Record the lunch break** (off by default) adds **Lunch out** and **Lunch in** to **My day**, the **Time clock** and the DTR, as on CS Form 48. With both lunch entries the break actually taken is deducted, and minutes beyond the schedule's break count as late; otherwise the fixed break applies, as before (to confirm with HR). See [Record the lunch break](hr#record-the-lunch-break-and-set-the-merf-rules) and [the payroll officer's guide](payroll#questions).

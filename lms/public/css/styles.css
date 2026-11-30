@@ -713,6 +713,19 @@ a.sys-card:hover { text-decoration: none; transform: translateY(-2px); box-shado
 .sys-card.soon .sys-name, .sys-card.soon .sys-open { color: var(--muted); }
 .sys-card.soon .sys-title { color: var(--text-2); }
 .sys-card.soon .sys-open { font-weight: 500; }
+/* REX Bookstore e-Reader: its own colour (teal), shown even while it is coming soon. */
+.sys-card[data-system='rex'], .sys-mini[data-system='rex'] { --sys: #0f8a7e; --sys-deep: #0b6b62; --sys-text: #0b6f66; }
+:root[data-theme='dark'] .sys-card[data-system='rex'], :root[data-theme='dark'] .sys-mini[data-system='rex'] { --sys-text: #5eead4; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .sys-card[data-system='rex'], :root:not([data-theme='light']) .sys-mini[data-system='rex'] { --sys-text: #5eead4; } }
+.sys-card[data-system='rex'] { border-color: color-mix(in srgb, var(--sys) 30%, var(--border)); background: radial-gradient(120% 70% at 100% 0%, color-mix(in srgb, var(--sys) 10%, transparent), transparent 60%), var(--surface); }
+.sys-card[data-system='rex']::before, .sys-card.soon[data-system='rex']::before { background: linear-gradient(90deg, var(--sys-deep), var(--sys), color-mix(in srgb, var(--sys) 45%, var(--surface))); }
+.sys-card[data-system='rex'] .sys-ic, .sys-card.soon[data-system='rex'] .sys-ic { background: linear-gradient(135deg, var(--sys), var(--sys-deep)); color: #fff; border: 0; filter: none; }
+.sys-card[data-system='rex'] .sys-name, .sys-card.soon[data-system='rex'] .sys-name { color: var(--sys-text); }
+.sys-card.soon[data-system='rex'] .sys-open { color: var(--sys-text); opacity: 0.85; }
+a.sys-card[data-system='rex']:hover { border-color: color-mix(in srgb, var(--sys) 50%, var(--border)); }
+.sys-mini[data-system='rex']::before, .sys-mini.soon[data-system='rex']::before { background: var(--sys); }
+.sys-mini[data-system='rex'] .sys-ic, .sys-mini.soon[data-system='rex'] .sys-ic { background: linear-gradient(135deg, var(--sys), var(--sys-deep)); color: #fff; border: 0; }
+.sys-mini[data-system='rex'] strong, .sys-mini.soon[data-system='rex'] strong { color: var(--sys-text); }
 /* Administration on the home page (as on CORE's): the admin panel, then shortcuts into it. */
 .admin-hero { display: flex; align-items: center; gap: 16px; padding: 18px 20px; background: var(--brand-softer); border: 1px solid var(--brand-line); border-radius: var(--radius); color: var(--text); box-shadow: var(--shadow); transition: box-shadow 0.14s, border-color 0.14s; }
 a.admin-hero:hover { text-decoration: none; box-shadow: var(--shadow-lg); border-color: var(--brand); }
