@@ -30,6 +30,13 @@
 //  4. Writes the JSON report (--report) and exits 0 when every gate passes, 1 when one fails, 2 when it
 //     refused to run.
 //
+// Check-in by name (0.76): with --check-in name (or an --event whose Guest check-in switch is on
+// "First and last name, anyone"), guest page users type their first and last name (some in another
+// case or with extra spaces, which must still match), and --strangers N people not on the list type
+// names that are not there: each is added by the page (checked in, waiting) and seated by the Super
+// Administrator from their queue. A made event then leaves N regular chairs free for them. The rules
+// scan also counts names added twice (a duplicate check-in, AC-189).
+//
 // Options: node scripts/event-load.mjs --help
 import http from 'node:http';
 import https from 'node:https';
@@ -60,7 +67,12 @@ const USAGE = `Event load test (staging only). Usage:
   --duration T           arrivals spread over T (default 10m; 250 arrivals of 20-30 minutes, compressed)
   --drain T              after the last arrival, wait up to T for everyone to be seated (default 3m)
   --self-share F         share of guests using the guest page (default 0.6; the rest at the desk)
-  --mistype-share F      share of guest page users who mistype their last 4 first (default 0.1)
+  --mistype-share F      share of guest page users who mistype their last 4 first (default 0.1); in name
+                         mode, who type their name in another case and with extra spaces instead
+  --check-in MODE        mobile (surname and last 4) or name (first and last name, anyone); sets the
+                         event's Guest check-in switch (default: a made event mobile, --event as it is)
+  --strangers N          name mode: people not on the list who add themselves on the guest page
+                         (default 10; a made event keeps that many regular chairs free for them)
   --think T              staff time between actions (default 2s, varied ±50%)
   --typing T             time a guest spends on the page before sending (default 4s)
   --kill-at M            minute of the kill -9 drill (prints KILL NOW; measures the recovery)
@@ -164,13 +176,20 @@ export function tablePlan(staffCount) {
     return { number: n, classification: n <= 2 ? 'preferred' : n === 25 ? 'employee' : 'regular', owner: owner(n) };
   });
 }
-export function syntheticGuests(count, staffCount, rand) {
+// freeRegular (check-in by name): that many regular chairs at tables nobody owns are left without a
+// guest, for the strangers the Super Administrator seats (so no staff member's guest loses a chair).
+export function syntheticGuests(count, staffCount, rand, { freeRegular = 0 } = {}) {
   const plan = tablePlan(staffCount);
-  const slots = [];
+  let slots = [];
   for (const t of plan) for (let c = 1; c <= 10; c++) slots.push({ table: t.number, seat: c, classification: t.classification, owner: t.owner });
   for (let i = slots.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
     [slots[i], slots[j]] = [slots[j], slots[i]];
+  }
+  if (freeRegular > 0) {
+    const spare = new Set(slots.filter((x) => x.classification === 'regular' && x.owner == null).slice(0, freeRegular));
+    for (const x of slots.filter((y) => y.classification === 'regular' && !spare.has(y))) if (spare.size < freeRegular) spare.add(x);
+    slots = slots.filter((x) => !spare.has(x));
   }
   return slots.slice(0, Math.min(count, slots.length)).map((s, i) => ({
     key: `LT-${String(i + 1).padStart(3, '0')}`, first: FIRST[i % FIRST.length], last: `${SURNAMES_A[i % 25]}-${SURNAMES_B[Math.floor(i / 25) % 10]}`,
@@ -179,6 +198,10 @@ export function syntheticGuests(count, staffCount, rand) {
     classification: s.classification, owner: s.owner, table: s.classification === 'preferred' ? s.table : null, seat: s.classification === 'preferred' ? s.seat : null,
   }));
 }
+// A stranger's name (check-in by name): never one of the synthetic list's (their surnames have a hyphen).
+export const strangerName = (i) => ({ first: FIRST[(i * 7) % FIRST.length], last: `Visitor${String(i + 1).padStart(3, '0')}` });
+// The same name as a guest might type it on a phone: another case, extra spaces (it must still match).
+export const sloppy = (v) => `  ${String(v).toUpperCase().split(' ').join('   ')} `;
 const csvCell = (v) => (/[",\r\n]/.test(String(v ?? '')) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? ''));
 export function guestCsv(guests, staffNames) {
   const rows = [['External key', 'First name', 'Surname', 'Company', 'Email', 'Mobile', 'Classification', 'Personnel', 'Table', 'Seat']];
@@ -358,6 +381,7 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
         duration: { type: 'string', default: '10m' }, drain: { type: 'string', default: '3m' }, 'self-share': { type: 'string', default: '0.6' },
         'mistype-share': { type: 'string', default: '0.1' }, think: { type: 'string', default: '2s' }, typing: { type: 'string', default: '4s' },
         'kill-at': { type: 'string' }, 'qr-key': { type: 'string' }, seed: { type: 'string', default: '1' }, report: { type: 'string' },
+        'check-in': { type: 'string' }, strangers: { type: 'string', default: '10' },
         cleanup: { type: 'boolean', default: false }, 'cleanup-only': { type: 'boolean', default: false }, [PROD_FLAG]: { type: 'boolean', default: false }, help: { type: 'boolean', default: false },
       },
     }));
@@ -390,7 +414,9 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
       guests: Math.max(1, Math.min(250, Number(o.guests) | 0)), staff: Math.max(0, Math.min(50, Number(o.staff) | 0)),
       duration: parseDuration(o.duration), drain: parseDuration(o.drain), selfShare: Number(o['self-share']), mistype: Number(o['mistype-share']),
       think: parseDuration(o.think, 'ms'), typing: parseDuration(o.typing, 'ms'), killAt: parseDuration(o['kill-at']), seed: Number(o.seed) || 1,
+      checkIn: o['check-in'] || null, strangers: Math.max(0, Math.min(100, Number(o.strangers) | 0)),
     };
+    if (cfg.checkIn && !['mobile', 'name'].includes(cfg.checkIn)) throw new Error(`--check-in is mobile or name, not "${cfg.checkIn}".`);
   } catch (err) {
     log(err.message);
     return 2;
@@ -504,7 +530,8 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
         const id = ev.tables.find((x) => x.number === t.number)?.id;
         must(await sa.call('POST', `${base}/commands`, { type: 'table.update', tableId: id, classification: t.classification, ownerUserId: t.owner == null ? null : staffIds[t.owner] }), `Setting up table ${t.number}`);
       }
-      const list = syntheticGuests(cfg.guests, cfg.staff, rand);
+      const byNameMade = cfg.checkIn === 'name';
+      const list = syntheticGuests(byNameMade ? Math.min(cfg.guests, 250 - cfg.strangers) : cfg.guests, cfg.staff, rand, { freeRegular: byNameMade ? cfg.strangers : 0 });
       const pv = must(await sa.call('POST', `${base}/import`, { format: 'csv', data: guestCsv(list, staffNames) }), 'Reading the guest list');
       if (pv.report.blocking) throw new Error(`The synthetic guest list has ${pv.report.blocking} problems: ${JSON.stringify(pv.report).slice(0, 400)}`);
       must(await sa.call('POST', `${base}/import/${pv.jobId}/apply`, {}), 'Importing the guest list');
@@ -514,13 +541,18 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
     ev = must(await sa.call('PATCH', base, { rev: ev.rev, status: 'live', window }), 'Making the event live with its window around now');
     must(await sa.call('POST', `${base}/commands`, { type: 'importAck' }), 'Acknowledging the import check');
     if (!ev.flags?.registrationOpen) must(await sa.call('POST', `${base}/commands`, { type: 'setFlag', flag: 'registrationOpen', value: true }), 'Opening self check-in');
+    if (cfg.checkIn) must(await sa.call('POST', `${base}/commands`, { type: 'setFlag', flag: 'guestCheckIn', value: cfg.checkIn }), `Setting Guest check-in to ${cfg.checkIn}`);
     ev = must(await sa.call('GET', base), 'Opening the event');
+    // Check-in by name (0.76): as the event's switch is now.
+    const byName = ev.flags?.guestCheckIn === 'name';
+    report.profile.checkIn = byName ? 'name' : 'mobile';
+    if (!byName) cfg.strangers = 0;
     if (!ev.flags?.emailPaused) throw new Error('Email paused went off during set-up: stopping.');
     if (ev.qrKey && !o['qr-key']) report.notes.push('The event has a presence key and --qr-key was not given: every guest goes to the desk.');
     // The guests, as the Super Administrator sees them (surname, last 4 of the mobile, owner, seat).
     const gl = must(await sa.call('GET', `${base}/guests?limit=300`), 'Reading the guest list');
     guests = gl.guests.filter((g) => g.active !== false && g.arrival?.state === 'expected' && g.classification !== 'unlisted').map((g) => ({
-      id: g.id, ref: g.ref, last: g.name?.last || '', last4: (String(g.mobile || '').match(/(\d{4})$/) || [])[1] || '', owner: g.ownerUserId,
+      id: g.id, ref: g.ref, first: g.name?.first || '', last: g.name?.last || '', last4: (String(g.mobile || '').match(/(\d{4})$/) || [])[1] || '', owner: g.ownerUserId,
     }));
     if (gl.total > 300) report.notes.push(`The event has ${gl.total} guests; the first 300 are used.`);
     guests = guests.slice(0, cfg.guests);
@@ -569,7 +601,9 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
     };
     const code = ev.code;
     const times = arrivalTimes(guests.length, cfg.duration, rand);
-    const tally = { arrived: 0, selfOk: 0, deskOk: 0, already: 0, referrals: {}, mistyped: 0, seatedByStaff: 0, seatConflicts: 0, noOption: 0, busy: 0 };
+    const tally = { arrived: 0, selfOk: 0, deskOk: 0, already: 0, referrals: {}, mistyped: 0, seatedByStaff: 0, seatConflicts: 0, noOption: 0, busy: 0, variants: 0 };
+    // Strangers (check-in by name): { name, sentAt, addedAt, seatedAt, referred }.
+    const strangers = [];
     const gstate = new Map(guests.map((g) => [g.id, { ...g, checkedInAt: null, seatedAt: null, ack: null }]));
     const jitter = (ms) => ms * (0.5 + rand());
     const foreign = (g) => Boolean(g?.owner) && !staffIds.includes(g.owner) && g.owner !== me.id;
@@ -610,8 +644,12 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
       const phone = { actor: 'guest' };
       await client.request({ path: `/api/public/event/${code}`, key: 'GET guest page', ...phone });
       await nap(cfg.typing * (0.5 + rand()));
-      const send = (last4) => client.request({ method: 'POST', path: `/api/public/event/${code}/verify`, body: { surname: g.last, last4, elapsedMs: Math.max(2000, cfg.typing), website: '', ...(o['qr-key'] ? { k: o['qr-key'] } : {}) }, key: 'POST verify', ...phone });
-      if (rand() < cfg.mistype) {
+      const extra = { elapsedMs: Math.max(2000, cfg.typing), website: '', ...(o['qr-key'] ? { k: o['qr-key'] } : {}) };
+      // By name: a mistype would add a stranger, so a share type the right name another way instead.
+      const variant = byName && rand() < cfg.mistype;
+      if (variant) tally.variants += 1;
+      const send = (last4) => client.request({ method: 'POST', path: `/api/public/event/${code}/verify`, body: byName ? { first: variant ? sloppy(g.first) : g.first, last: variant ? sloppy(g.last) : g.last, ...extra } : { surname: g.last, last4, ...extra }, key: 'POST verify', ...phone });
+      if (!byName && rand() < cfg.mistype) {
         tally.mistyped += 1;
         await send(String((Number(g.last4) + 1) % 10000).padStart(4, '0'));
         await nap(1500);
@@ -650,6 +688,46 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
         pollMs = st.data.pollMs || pollMs;
         seq = st.data.seq ?? seq;
         if (st.data.state === 'seated') markSeated(g);
+      }
+    }
+
+    // A stranger's phone (check-in by name): a name that is not on the list. Added by the page and
+    // waiting, then seated by the Super Administrator (from their queue: nobody owns them); the phone
+    // polls until it shows the table. Referred (the event full, a cap): counted, nothing more.
+    async function strangerPhone(i) {
+      const phone = { actor: 'guest' };
+      const st = { ...strangerName(i), sentAt: Date.now(), addedAt: null, seatedAt: null, referred: null };
+      strangers.push(st);
+      await client.request({ path: `/api/public/event/${code}`, key: 'GET guest page', ...phone });
+      await nap(cfg.typing * (0.5 + rand()));
+      let r;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        r = await client.request({ method: 'POST', path: `/api/public/event/${code}/verify`, body: { first: st.first, last: st.last, elapsedMs: Math.max(2000, cfg.typing), website: '', ...(o['qr-key'] ? { k: o['qr-key'] } : {}) }, key: 'POST verify (new name)', ...phone });
+        if (r.status !== 0 && r.status < 500) break;
+        await nap(3000);
+      }
+      if (!r.data?.token) {
+        let why = r.status ? 'unknown' : 'network';
+        if (r.data?.referral) why = (await sa.call('GET', `${base}/referral/${r.data.referral}`, undefined, 'GET referral')).data?.reason || why;
+        st.referred = why;
+        tally.referrals[`stranger:${why}`] = (tally.referrals[`stranger:${why}`] || 0) + 1;
+        if (why === 'busy') tally.busy += 1;
+        return;
+      }
+      st.addedAt = Date.now();
+      let seq = r.data.seq;
+      let pollMs = r.data.pollMs || 4000;
+      while (run.running && !st.seatedAt) {
+        await nap(pollMs);
+        if (!run.running) break;
+        const s2 = await client.request({ path: `/api/public/event/${code}/status?since=${seq}`, headers: { 'X-Event-Token': r.data.token }, key: 'GET status', ...phone });
+        if (!ok(s2)) {
+          pollMs = Math.min(15000, pollMs * 1.5);
+          continue;
+        }
+        pollMs = s2.data.pollMs || pollMs;
+        seq = s2.data.seq ?? seq;
+        if (s2.data.state === 'seated') st.seatedAt = Date.now();
       }
     }
 
@@ -785,16 +863,25 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
         if (!run.running) break;
         const g = gstate.get(guests[i].id);
         tally.arrived += 1;
-        const self = g.last4 && !(ev.qrKey && !o['qr-key']) && rand() < cfg.selfShare;
+        const self = (byName || g.last4) && !(ev.qrKey && !o['qr-key']) && rand() < cfg.selfShare;
         if (self) phones.push(guestPhone(g));
         else run.deskQueue.push(g);
+      }
+    })();
+    // The strangers arrive over the same time (check-in by name).
+    const strangerTimes = cfg.strangers ? arrivalTimes(cfg.strangers, cfg.duration, rand) : [];
+    const strangerArrivals = (async () => {
+      for (let i = 0; i < strangerTimes.length; i++) {
+        await nap(run.started + strangerTimes[i] - Date.now());
+        if (!run.running) break;
+        phones.push(strangerPhone(i));
       }
     })();
     const progress = setInterval(() => {
       const all = [...gstate.values()];
       const non2xx = {};
       for (const e of stats.endpoints.values()) for (const [st, n] of Object.entries(e.status)) if (!(st >= 200 && st < 300)) non2xx[st] = (non2xx[st] || 0) + n;
-      say(`arrived ${tally.arrived}/${guests.length} · checked in ${all.filter((g) => g.checkedInAt).length} · seated ${all.filter((g) => g.seatedAt).length} · at the desk ${run.deskQueue.length} · requests ${stats.events.length}${Object.keys(non2xx).length ? ` · non-2xx ${Object.entries(non2xx).map(([k, v]) => `${k === '0' ? 'network' : k}×${v}`).join(' ')}` : ''}`);
+      say(`arrived ${tally.arrived}/${guests.length}${cfg.strangers ? ` (+${strangers.filter((x) => x.addedAt).length} added at the door)` : ''} · checked in ${all.filter((g) => g.checkedInAt).length} · seated ${all.filter((g) => g.seatedAt).length} · at the desk ${run.deskQueue.length} · requests ${stats.events.length}${Object.keys(non2xx).length ? ` · non-2xx ${Object.entries(non2xx).map(([k, v]) => `${k === '0' ? 'network' : k}×${v}`).join(' ')}` : ''}`);
     }, 15000);
     progress.unref();
     let stopping = false;
@@ -806,13 +893,15 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
     };
     process.once('SIGINT', onSigint);
     await arrivals;
+    await strangerArrivals;
     const drainUntil = Date.now() + cfg.drain;
     while (run.running && Date.now() < drainUntil) {
       const all = [...gstate.values()];
       const arrivedAll = tally.arrived >= guests.length;
       // Everyone in and seated: as this script saw it, or as the server counts it (an answer lost in
       // the kill drill leaves the script unsure, the server is not).
-      const done = all.every((g) => g.checkedInAt && g.seatedAt) || Boolean(run.counts && run.counts.checkedIn >= countsAtStart.checkedIn + guests.length && run.counts.waiting === 0);
+      const strangersDone = strangers.length >= cfg.strangers && strangers.every((x) => x.referred || x.seatedAt);
+      const done = (all.every((g) => g.checkedInAt && g.seatedAt) || Boolean(run.counts && run.counts.checkedIn >= countsAtStart.checkedIn + guests.length && run.counts.waiting === 0)) && strangersDone;
       const killDone = cfg.killAt == null || (run.killAt && (run.recoveredAt || Date.now() - run.killAt > 5 * 60000));
       if (arrivedAll && done && !run.deskQueue.length && killDone) break;
       if (run.killAt && run.recoveredAt == null) {
@@ -866,16 +955,22 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
     const isSeated = (g) => (truth ? truth.get(g.id)?.seat?.status === 'confirmed' : Boolean(g.seatedAt));
     report.guests = {
       total: all.length, arrived: tally.arrived, checkedIn: all.filter(isIn).length, seated: all.filter(isSeated).length,
-      viaGuestPage: tally.selfOk, viaDesk: tally.deskOk, alreadyIn: tally.already, mistypedFirst: tally.mistyped, referrals: tally.referrals,
+      viaGuestPage: tally.selfOk, viaDesk: tally.deskOk, alreadyIn: tally.already, mistypedFirst: tally.mistyped, referrals: tally.referrals, typedAnotherWay: tally.variants,
       checkedInToSeatedSec: { p50: r1(percentile(toSeat, 50)), p90: r1(percentile(toSeat, 90)), max: r1(toSeat.at(-1)) },
     };
+    // Check-in by name: the strangers, as the server has them (added at the door) and as their phones saw them.
+    const addedInExport = ok(exp) ? exp.data.guests.filter((g) => g.source === 'guest-page') : null;
+    report.strangers = byName ? {
+      sent: strangers.length, added: strangers.filter((x) => x.addedAt).length, seatedOnTheirPhone: strangers.filter((x) => x.seatedAt).length,
+      referred: strangers.filter((x) => x.referred).length, addedAtTheDoor: addedInExport ? addedInExport.length : null,
+    } : null;
     report.staff = { accounts: staff.length, seatedByStaffOrSuper: tally.seatedByStaff, seatConflicts409: tally.seatConflicts, noTableOffered: tally.noOption };
     const perf = perfEnd && ok(perfEnd) ? perfEnd.data : null;
     report.server = { perf: perf ? { since: perf.since, save: perf.save, loop: { ...perf.loop, windows: perf.loop.windows.length } } : null, health: control.data?.board?.health || null };
 
     // The rules: GET …/invariants (the engine's own check) and the export (the change log).
     const violations = ok(inv) ? inv.data.violations : null;
-    const extra = { duplicateCheckIns: null, releasedWithoutActor: null, preferredWithoutSeat: null, superAdmins: null };
+    const extra = { duplicateCheckIns: null, releasedWithoutActor: null, preferredWithoutSeat: null, superAdmins: null, namesAddedTwice: null };
     if (ok(exp)) {
       const ins = new Map();
       for (const c of exp.data.changes) {
@@ -886,6 +981,9 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
       extra.releasedWithoutActor = exp.data.changes.filter((c) => c.type === 'release' && !c.actorId).length;
       extra.preferredWithoutSeat = created ? exp.data.guests.filter((g) => g.classification === 'preferred' && !g.seat).length : null;
       extra.superAdmins = typeof exp.data.event.superAdminUserId === 'string' && exp.data.event.superAdminUserId ? 1 : 0;
+      // Check-in by name: the same name added at the door twice is a duplicate check-in.
+      const addedNames = exp.data.guests.filter((g) => g.source === 'guest-page' && g.active !== false).map((g) => `${g.name?.first}|${g.name?.last}`.toLowerCase().replace(/\s+/g, ''));
+      extra.namesAddedTwice = addedNames.length - new Set(addedNames).size;
     }
     report.invariants = { violations, ...extra };
 
@@ -907,7 +1005,7 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
     gate('AC-186', 'No 429 (Too many requests) to guests or staff', in429('guest') + in429('staff') + in429('super') + tally.busy === 0, in429('guest') + in429('staff') + in429('super') + tally.busy, 0, `guests ${in429('guest')}, staff ${in429('staff')}, Super Administrator ${in429('super')}, guest page "busy" referrals ${tally.busy}`);
     gate('AC-187', 'save() p95 under 100 ms', perf && perf.save.count > 0 && perf.save.p95 < GATES.saveP95Ms, perf ? perf.save.p95 : null, GATES.saveP95Ms, perf ? `${perf.save.count} saves, p50 ${perf.save.p50} ms, max ${perf.save.max} ms` : 'not measured: GET /api/admin/perf needs a CORE administrator');
     gate('AC-188', 'Event-loop delay p99 under 200 ms', perf && perf.loop.count > 0 && perf.loop.p99 < GATES.loopP99Ms, perf ? perf.loop.p99 : null, GATES.loopP99Ms, perf ? `max ${perf.loop.max} ms, worst 10 s window p99 ${perf.loop.worstWindowP99} ms` : 'not measured');
-    const invBad = violations == null ? null : violations.length + (extra.duplicateCheckIns || 0) + (extra.releasedWithoutActor || 0) + (extra.preferredWithoutSeat || 0) + (extra.superAdmins === 1 ? 0 : 1);
+    const invBad = violations == null ? null : violations.length + (extra.duplicateCheckIns || 0) + (extra.namesAddedTwice || 0) + (extra.releasedWithoutActor || 0) + (extra.preferredWithoutSeat || 0) + (extra.superAdmins === 1 ? 0 : 1);
     gate('AC-189', 'Rules scan clean (no overbooked table, duplicate check-in, double seat or reservation released by expiry; one Super Administrator)', invBad === 0, invBad, 0, violations == null ? `the scan could not run (${inv.status})` : violations.map((v) => `${v.rule}: ${v.detail}`).join(' ').slice(0, 300));
     gate('ERR', 'No server errors (5xx or no answer) outside the kill drill', serverErrors === 0, serverErrors, 0);
     if (cfg.killAt != null) {
@@ -931,6 +1029,7 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
     }
     log('');
     log(`Guests: ${report.guests.checkedIn}/${all.length} checked in (${tally.selfOk} on the guest page, ${tally.deskOk} at the desk), ${report.guests.seated} seated; checked in to seated p50 ${report.guests.checkedInToSeatedSec.p50 ?? '-'} s, p90 ${report.guests.checkedInToSeatedSec.p90 ?? '-'} s.`);
+    if (report.strangers) log(`Check-in by name: ${report.strangers.added}/${report.strangers.sent} strangers added at the door, ${report.strangers.seatedOnTheirPhone} saw their table, ${report.strangers.referred} sent to the desk; ${tally.variants} guests typed their name another way.`);
     if (Object.keys(tally.referrals).length) log(`Guest page referrals to the desk: ${Object.entries(tally.referrals).map(([k, v]) => `${k} ${v}`).join(', ')} (after ${tally.mistyped} deliberate mistypes).`);
     for (const n of report.notes) log(`Note: ${n}`);
     log('');
@@ -955,6 +1054,7 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
   async function cleanup() {
     let cur = must(await sa.call('GET', base), 'Opening the event');
     if (cur.flags?.registrationOpen) await sa.call('POST', `${base}/commands`, { type: 'setFlag', flag: 'registrationOpen', value: false });
+    if (cur.flags?.guestCheckIn === 'name') await sa.call('POST', `${base}/commands`, { type: 'setFlag', flag: 'guestCheckIn', value: 'mobile' });
     cur = must(await sa.call('GET', base), 'Opening the event');
     must(await sa.call('PATCH', base, { rev: cur.rev, status: 'archived' }), 'Archiving the event');
     const users = await sa.call('GET', '/api/users');

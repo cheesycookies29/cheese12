@@ -49,6 +49,43 @@ export function canonSurname(v) {
     .replace(/(^|\s)(jr|sr|ii|iii|iv)\.?(?=\s|$)/g, ' ');
   return s.replace(/[\s.\-'’‘`]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
 }
+// A first name (or any part of a name) as matched in check-in by name (0.76): the same cleaning as
+// the surname (accents stripped, lower case, spaces, hyphens, periods and apostrophes dropped), but no
+// suffix is dropped. "  José-María " → "josemaria".
+export function canonName(v) {
+  const s = cleanText(v, 160).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  return s.replace(/[\s.,\-'’‘`]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+}
+// The keys a name is matched by (check-in by name): "first|surname" (the surname as canonSurname,
+// so "Dela Cruz Jr." is "delacruz"; each alternative surname too), and "*|" with the whole name run
+// together (first then last), for a list whose names were split differently ("Ana Dela" + "Cruz").
+// An exact match on one key, never a near one.
+export function nameKeysOf(first, lasts) {
+  const f = canonName(first);
+  const out = new Set();
+  for (const last of lasts) {
+    const l = canonSurname(last);
+    if (!l) continue;
+    if (f) out.add(`${f}|${l}`);
+    const whole = canonName(`${first || ''} ${last}`);
+    if (whole) out.add(`*|${whole}`);
+  }
+  return out;
+}
+// A guest's keys: their first name with their surname and alternative surnames, and the name as
+// displayed (when the list kept whole names).
+export function guestNameKeys(g) {
+  const keys = nameKeysOf(g.name?.first, [g.name?.last, ...(g.altSurnames || [])]);
+  const display = canonName(g.name?.display);
+  if (display) keys.add(`*|${display}`);
+  return keys;
+}
+// What a guest typed (first, last) matches g: one key in common.
+export function sameName(typedKeys, g) {
+  const keys = guestNameKeys(g);
+  for (const k of typedKeys) if (keys.has(k)) return true;
+  return false;
+}
 // The last 4 digits of a mobile number, digits only: "+63 917 123 4567", "09171234567" and
 // "917-123-4567" all give "4567"; fewer than 4 digits give "".
 export function last4(mobile) {
@@ -128,6 +165,8 @@ export function guestView(g, { role, userId, tables, industries, full = false })
     id: g.id, ref: g.ref, name: g.name, displayName: g.name?.display || `${g.name?.first || ''} ${g.name?.last || ''}`.trim(),
     company: g.company || '', industry: industry?.name || g.industryText || '', industryId: g.industryId || null,
     classification: g.classification, classLabel: classLabel(g.classification),
+    // Added at the door on the guest page (check-in by name, 0.76): shown to every staff member.
+    source: g.source || null, addedAtDoor: g.source === 'guest-page',
     arrival: { state: g.arrival?.state || 'expected', at: g.arrival?.at || null },
     seat: g.seat ? { tableId: g.seat.tableId, number: t?.number ?? null, seatNo: g.seat.seatNo ?? null, status: g.seat.status, label: seatLabel(g.seat) } : null,
     ownerUserId: g.ownerUserId || null, active: g.active !== false, rev: g.rev,

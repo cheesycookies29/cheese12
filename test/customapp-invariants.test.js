@@ -39,7 +39,7 @@ describe('US-007: commit() unit of work, claimsAt(), invariants and typed refusa
     }
   });
 
-  test('GIVEN a valid event state WHEN each of I1 to I10 is broken by hand THEN checkInvariants returns that rule with the ids involved', () => {
+  test('GIVEN a valid event state WHEN each of I1 to I11 is broken by hand THEN checkInvariants returns that rule with the ids involved', () => {
     assert.deepEqual(checkInvariants(stateOf(base())), [], 'the valid state is clean');
     const broken = (rule, mutate, opts) => {
       const db = base();
@@ -84,6 +84,16 @@ describe('US-007: commit() unit of work, claimsAt(), invariants and typed refusa
     // I10: a staffer's change touching a guest or table that is not theirs.
     broken('I10', () => {}, { write: { actor: { id: 'u-sam', role: 'staff' }, guests: [{ id: 'g-C', ownerUserId: null }], tables: [{ id: 't1', ownerUserId: 'u-sam' }] } });
     assert.deepEqual(rules(base(), { write: { actor: { id: 'u-lead', role: 'super' }, guests: [{ id: 'g-C', ownerUserId: null }] } }), [], 'the Super Administrator writes any');
+    // I11: an unlisted guest checked in without an approval, and an automatic approval for anyone but
+    // a guest added on the guest page (0.76).
+    assert.deepEqual(broken('I11', (d) => Object.assign(g(d, 'C'), { classification: 'unlisted', approval: { state: 'pending', kind: 'walkin' } })).ids, ['g-C']);
+    broken('I11', (d) => Object.assign(g(d, 'D'), { classification: 'unlisted', approval: { state: 'approved', kind: 'walkin', auto: true, by: 'system:guest-page', classification: 'regular' } }));
+    assert.deepEqual(rules((() => {
+      const db = base();
+      Object.assign(g(db.data, 'C'), { classification: 'unlisted', source: 'guest-page', approval: { state: 'approved', kind: 'self', auto: true, by: 'system:guest-page', classification: 'regular' } });
+      Object.assign(g(db.data, 'D'), { classification: 'unlisted', approval: { state: 'approved', kind: 'walkin', by: 'u-lead', classification: 'regular' }, arrival: { state: 'checked_in', at: '2026-12-09T10:40:00.000Z' } });
+      return db;
+    })()), [], 'a guest added at the door, approved automatically, and a walk-in the Super Administrator approved');
   });
 });
 

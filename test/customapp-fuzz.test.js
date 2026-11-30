@@ -29,7 +29,8 @@ function world(rand) {
     return { ref: `F${i}`, cls, owner: owners[Math.floor(rand() * 3)], arrived: rand() < 0.3, seat: cls === 'preferred' && i < 4 ? [1, i + 1, 'reserved'] : null };
   });
   for (const g of guests) if (g.seat && g.arrived) g.seat[2] = 'confirmed';
-  return fixture({ tables, guests, settings: { mixedTables: rand() < 0.5, releaseDelegable: rand() < 0.3, seatNumbers: rand() < 0.7 ? 'all' : 'preferred' } });
+  // Self check-in open and check-in by name on (0.76), so the guest page adds guests too.
+  return fixture({ tables, guests, settings: { mixedTables: rand() < 0.5, releaseDelegable: rand() < 0.3, seatNumbers: rand() < 0.7 ? 'all' : 'preferred' }, flags: { registrationOpen: true, guestCheckIn: 'name' } });
 }
 
 function randomCommand(rand, db) {
@@ -46,6 +47,8 @@ function randomCommand(rand, db) {
     () => ({ type: 'assign', placements: [{ guestId: g(), tableId: t(), seatNo: seat() }, { guestId: g(), tableId: t(), seatNo: seat() }], allowSplit: rand() < 0.5 }),
     // Tier 2: walk-ins, substitutes and their approval, groups sent to the Super Administrator, resend.
     () => ({ type: 'createUnlisted', guest: { first: 'Walk', last: `In${Math.floor(rand() * 99)}` } }),
+    // Check-in by name (0.76): the guest page adds a guest who is not on the list (as the page's actor).
+    () => ({ type: 'selfRegister', first: 'Door', last: `Guest${Math.floor(rand() * 40)}`, tokenHash: 'd'.repeat(64), asGuestPage: true }),
     () => ({ type: 'substitute', originalId: g(), newGuest: { first: 'Sub', last: `Stitute${Math.floor(rand() * 99)}` }, seat: rand() < 0.3 ? 'release' : 'transfer' }),
     () => ({ type: 'approve', guestId: g(), classification: pick(['preferred', 'regular', 'employee']), seat: rand() < 0.3 ? 'release' : 'transfer' }),
     () => ({ type: 'reject', guestId: g(), note: 'Not on the list' }),
@@ -73,7 +76,7 @@ function randomCommand(rand, db) {
   return cmd;
 }
 
-test('GIVEN 200 seeds WHEN random sequences of assign, check-in, release, transfer, swap, substitute, group, reclassify, deactivate and delegate run over reserved and confirmed guests with wrong scopes and stale revs THEN checkInvariants is [] after every step, no holds exist, nothing is released by expiry and every refusal is from the catalogue', () => {
+test('GIVEN 200 seeds WHEN random sequences of assign, check-in, release, transfer, swap, substitute, group, reclassify, deactivate, delegate and guests adding themselves at the door run over reserved and confirmed guests with wrong scopes and stale revs THEN checkInvariants is [] after every step, no holds exist, nothing is released by expiry and every refusal is from the catalogue', () => {
   const tally = { ok: 0, refused: 0, bad: 0, codes: new Set() };
   for (let seed = 1; seed <= SEEDS; seed++) {
     const rand = rng(seed);
@@ -81,8 +84,12 @@ test('GIVEN 200 seeds WHEN random sequences of assign, check-in, release, transf
     const ctx = newCtx(db);
     const actors = [USERS.lead, USERS.lead, USERS.sam, USERS.tess, USERS.ada];
     for (let step = 0; step < STEPS; step++) {
-      const actor = actors[Math.floor(rand() * actors.length)];
+      let actor = actors[Math.floor(rand() * actors.length)];
       const cmd = randomCommand(rand, db);
+      if (cmd.asGuestPage) {
+        delete cmd.asGuestPage;
+        actor = { synthetic: 'self', username: 'guest page' };
+      }
       const seatsBefore = new Map(db.data.caGuests.map((g) => [g.id, g.seat]));
       const where = `seed ${seed}, step ${step}: ${actor.username} ${JSON.stringify(cmd)}`;
       try {

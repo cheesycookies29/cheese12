@@ -4474,6 +4474,14 @@ a.dm-main:hover strong { color: var(--brand-text); }
 .ca-flags { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 10px; }
 .ca-flags .switch { min-height: 44px; }
 .ca-poll input { max-width: 160px; font-size: 16px; min-height: 44px; }
+/* Guest check-in (0.76): two choices, each with what it means; the open one in the warning colour. */
+.ca-mode { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px 12px; margin: 0; min-width: 0; }
+.ca-mode legend { font-weight: 500; padding: 0 4px; }
+.ca-mode-opt { margin: 8px 0 0; min-height: 44px; align-items: flex-start; }
+.ca-mode-opt input { margin-top: 4px; }
+.ca-mode-opt > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ca-mode-opt small { font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.ca-mode-warn { color: var(--warn); }
 .ca-form { display: grid; gap: 12px; }
 .ca-form input, .ca-form select, .ca-form textarea, #ca-ind textarea { font-size: 16px; }
 #ca-ind textarea { width: 100%; }
@@ -4588,6 +4596,7 @@ a.dm-main:hover strong { color: var(--brand-text); }
 .ca-room-guest { width: 100%; text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; min-height: 52px; cursor: pointer; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 2px 10px; align-items: center; }
 .ca-room-guest:hover { border-color: var(--brand-line); }
 .ca-room-guest[aria-pressed='true'] { border-color: var(--brand-text); border-width: 2px; background: var(--brand-soft); }
+.ca-room-guest .ca-door-b { grid-column: 2; justify-self: start; }
 .ca-av { grid-row: span 2; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--border); font-weight: 700; font-size: 12px; color: var(--text-2); }
 .ca-gn { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ca-gm { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

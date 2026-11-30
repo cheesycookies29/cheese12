@@ -8,13 +8,13 @@
 //   audit: { action, entityId, label, note }, result, noop? }
 // state: { event, tables, guests, users: [{ id, name, active, canUse }] }
 // actor: { id, name, role: 'super' | 'staff' | 'manager' | 'self' | 'system' | null, canManage }
-//   'self' is the guest page's surname check-in; 'system' (id RSVP_ACTOR, 'system:rsvp') is a guest's
+//   'self' is the guest page's check-in (and, in check-in by name, its selfRegister); 'system' (id RSVP_ACTOR, 'system:rsvp') is a guest's
 //   own invitation link: it can only record their reply (seating them on Yes) and that they opened it.
 // Refusals come only from shared/customapp/refusals.js (model.refusal); 400s are input mistakes.
 import { randomUUID } from 'node:crypto';
-import { refusal, bad, cleanText, lookupOf, guestLabel, seatsOnYes, earlierLinks } from './model.js';
+import { refusal, bad, cleanText, lookupOf, guestLabel, seatsOnYes, earlierLinks, nameKeysOf, sameName } from './model.js';
 import { seatMessage, invitationMessage, rsvpMessage, rsvpClosesAt } from './message.js';
-import { TABLE_CLASSES, GUEST_CLASSES, SEAT_NUMBERS, FLAGS, POLL_MS, HARD_LIMIT, EVENT_STATUSES, RSVP_ANSWERS, RSVP_ACTOR } from '../../../shared/customapp/statuses.js';
+import { TABLE_CLASSES, GUEST_CLASSES, SEAT_NUMBERS, FLAGS, POLL_MS, HARD_LIMIT, EVENT_STATUSES, RSVP_ANSWERS, RSVP_ACTOR, GUEST_CHECKIN, GUEST_CHECKIN_LABELS, GUEST_PAGE_ACTOR, guestCheckInOf } from '../../../shared/customapp/statuses.js';
 import { classOK, takenSeats, tableCounts, optionsFor, seatNoRequired, seatStatusFor, isReserved, isConfirmed, whyNot, recommend, firstFreeSeat } from '../../../shared/customapp/seating.js';
 import { cleanRoom, roomTables } from '../../../shared/customapp/room.js';
 import { toUtc } from '../../../shared/customapp/time.js';
@@ -143,9 +143,7 @@ const COMMANDS = {
   selfCheckIn(state, cmd, actor, now) {
     const ev = state.event;
     const g = mustGuest(state, cmd.guestId);
-    const w = ev.window || {};
-    const open = ev.status === 'live' && ev.flags?.registrationOpen && (!w.opensAt || now >= w.opensAt) && (!w.closesAt || now <= w.closesAt);
-    if (!open) throw refusal('registration_closed', undefined);
+    if (!guestPageOpen(ev, now)) throw refusal('registration_closed', undefined);
     // At the door by the personal invitation (0.74): the link's token proves who it is (its hash is
     // the one on the guest now), so no surname is asked and no status token is kept.
     if (cmd.inviteHash !== undefined) {
@@ -171,6 +169,47 @@ const COMMANDS = {
     const patch = { arrival: { state: 'checked_in', at: now, by: null, via: 'qr' }, statusTokens };
     if (isReserved(g.seat)) patch.seat = { ...g.seat, status: 'confirmed' };
     return arrivalPlan(state, g, patch, 'selfCheckIn', actor);
+  },
+
+  // Check-in by name (0.76): a guest whose first and last name are not on the list adds themselves on
+  // the guest page, which the event's Super Administrator allowed by switching Guest check-in to
+  // "First and last name, anyone". Only the guest page's actor, only in that mode and while the guest
+  // page is open. The guest is unlisted like a walk-in, marked source 'guest-page' ("Added at the
+  // door"), approved automatically (by GUEST_PAGE_ACTOR, no Super Administrator step: I11 allows that
+  // for them only), checked in at once, owned by nobody (the Super Administrator's queue) and never
+  // seated here. Only the first and last name are kept, with the times. Refused once the guests here
+  // would be more than the chairs in use (the event's capacity), and when the name is already a
+  // guest's (the route has matched it; a second registration of the same name finds the first).
+  selfRegister(state, cmd, actor, now) {
+    const ev = state.event;
+    if (actor.role !== 'self') throw refuse('needs_super_admin', state);
+    if (!guestPageOpen(ev, now) || guestCheckInOf(ev.flags) !== 'name') throw refusal('registration_closed', undefined);
+    if (!/^[0-9a-f]{64}$/.test(String(cmd.tokenHash || ''))) throw bad('The guest page sends a status token.');
+    const first = cleanText(cmd.first, 80);
+    const last = cleanText(cmd.last, 80);
+    if (!first || !last) throw bad('Write the first and the last name.');
+    const keys = nameKeysOf(first, [last]);
+    if (!keys.size) throw bad('Write the first and the last name.');
+    if (state.guests.some((g) => sameName(keys, g))) throw refuse('guest_moved', state, [], [], 'A guest of that name is already on the list.');
+    const capacity = state.tables.filter((t) => t.active !== false).reduce((n, t) => n + t.capacity, 0);
+    const here = state.guests.filter((g) => g.active !== false && g.arrival?.state === 'checked_in').length;
+    if (here + 1 > capacity) throw refuse('no_eligible_seat', state, [], [], `The event is full: ${here} guests are here for ${capacity} chairs.`);
+    const display = `${first} ${last}`;
+    const record = {
+      id: randomUUID(), eventId: ev.id, ref: unlistedRef(state, 'D'), externalKey: null, source: 'guest-page',
+      name: { first, last, display }, designation: '', company: '', industryId: null, industryText: '', email: '', mobile: '',
+      classification: 'unlisted', tags: [], rsvp: '', ownerUserId: null,
+      arrival: { state: 'checked_in', at: now, by: null, via: 'qr' },
+      approval: { state: 'approved', kind: 'self', auto: true, by: GUEST_PAGE_ACTOR, at: now, requestedBy: null, requestedAt: now, note: 'Added on the guest page (check-in by name)', classification: 'regular', industryId: null, identity: { name: display, company: '' } },
+      seat: null, statusTokens: [{ hash: cmd.tokenHash, issuedAt: now }], flags: [], notify: { state: 'none' }, deskOnly: false, altSurnames: [], active: true, rev: 0,
+    };
+    record.lookup = lookupOf(record);
+    return {
+      type: 'selfRegister', changes: [{ op: 'add', coll: 'caGuests', record }], guestIds: [record.id], tableIds: [],
+      diff: [{ id: record.id, f: 'source', from: null, to: 'guest-page' }, { id: record.id, f: 'approval', from: null, to: 'approved (automatic)' }, { id: record.id, f: 'arrival', from: null, to: 'checked_in' }],
+      audit: { action: 'self-register', entityId: record.id, label: guestLabel(record), note: 'Added themselves on the guest page (check-in by name, not on the list): checked in, approved automatically, waiting for a table' },
+      result: { guestId: record.id, ref: record.ref, route: 'super_admin', seat: null, by: null, source: 'guest-page' },
+    };
   },
 
   // A check-in made by mistake: the guest is expected again; a confirmed seat goes back to reserved
@@ -685,13 +724,17 @@ const COMMANDS = {
     if (flag === 'pollMs') {
       value = Number(value);
       if (!Number.isInteger(value) || value < POLL_MS.min || value > POLL_MS.max) throw bad(`The refresh interval is ${POLL_MS.min} to ${POLL_MS.max} ms.`);
+    } else if (flag === 'guestCheckIn') {
+      // How guests check in on the guest page (0.76): 'mobile' (the default) or 'name'.
+      if (!GUEST_CHECKIN.includes(value)) throw bad(`Guest check-in is ${GUEST_CHECKIN.map((k) => `"${GUEST_CHECKIN_LABELS[k]}"`).join(' or ')}.`);
     } else value = Boolean(value);
     // Self check-in opens only once the import check is clear, or its issues are acknowledged.
     if (flag === 'registrationOpen' && value) {
       const open = importIssues(state).total;
       if (open > (state.event.importAck?.count ?? -1) && open > 0) throw bad(`${open} import issue${open === 1 ? '' : 's'} to resolve first (Setup → Import check), or acknowledge them.`);
     }
-    const before = state.event.flags?.[flag];
+    const before = flag === 'guestCheckIn' ? guestCheckInOf(state.event.flags) : state.event.flags?.[flag];
+    if (flag === 'guestCheckIn' && before === value) return { type: 'setFlag', noop: true, changes: [], guestIds: [], tableIds: [], result: { flags: { ...state.event.flags, guestCheckIn: value } } };
     return { type: 'setFlag', changes: [setEvent(state.event, { flags: { ...state.event.flags, [flag]: value } })], guestIds: [], tableIds: [], diff: [{ id: state.event.id, f: `flags.${flag}`, from: before, to: value }], audit: { action: 'flag', entityId: state.event.id, label: state.event.name, note: `${flag}: ${before} → ${value}` }, result: { flags: { ...state.event.flags, [flag]: value } } };
   },
   importAck(state, cmd, actor, now) {
@@ -764,9 +807,19 @@ const COMMANDS = {
   },
   // Contact details, class, industry, owner and "desk only" (the import check's fixes).
   'guest.update'(state, cmd, actor) {
-    needSuper(actor, state);
     const g = mustGuest(state, cmd.guestId);
+    // The name (0.76: a guest added at the door who typed it oddly): the Super Administrator, or the
+    // guest's owner for a guest added at the door; every other change is the Super Administrator's.
+    const nameOnly = Object.keys(cmd).every((k) => ['type', 'guestId', 'first', 'last', 'opId', 'expect'].includes(k));
+    if (!(nameOnly && g.source === 'guest-page' && eventCan(actor, 'write', g))) needSuper(actor, state, g.id);
     const patch = {};
+    if (cmd.first !== undefined || cmd.last !== undefined) {
+      const first = cmd.first !== undefined ? cleanText(cmd.first, 80) : g.name?.first || '';
+      const last = cmd.last !== undefined ? cleanText(cmd.last, 80) : g.name?.last || '';
+      if (!last) throw bad('Write the guest\'s surname.');
+      if (g.source === 'guest-page' && !first) throw bad('Write the guest\'s first name.');
+      patch.name = { ...(g.name || {}), first, last, display: `${first} ${last}`.trim() };
+    }
     if (cmd.email !== undefined) {
       const e = cleanText(cmd.email, 254).toLowerCase();
       if (e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw bad('That email address is not valid.');
@@ -779,6 +832,8 @@ const COMMANDS = {
     if (cmd.altSurnames !== undefined) patch.altSurnames = (Array.isArray(cmd.altSurnames) ? cmd.altSurnames : String(cmd.altSurnames).split(/[;,]/)).map((s) => cleanText(s, 80)).filter(Boolean).slice(0, 5);
     if (cmd.classification !== undefined) {
       if (!GUEST_CLASSES.includes(cmd.classification)) throw bad('A guest is preferred, regular, employee or unlisted.');
+      // An unlisted guest is checked in only once approved (I11): a guest already here stays listed.
+      if (cmd.classification === 'unlisted' && g.classification !== 'unlisted' && g.arrival?.state === 'checked_in') throw bad('This guest is checked in: they cannot be made unlisted.');
       patch.classification = cmd.classification;
       const t = g.seat && tableOf(state, g.seat.tableId);
       if (t && !classOK(t.classification, { ...g, ...patch }, state.event.settings?.mixedTables)) throw refuse('not_eligible', state, [g.id], [t.id], 'The guest\'s table is not for that class. Move them first.');
@@ -798,8 +853,8 @@ const COMMANDS = {
     }
     if (cmd.clearFlags && (g.flags || []).length) patch.flags = [];
     if (!Object.keys(patch).length) throw bad('Nothing to change.');
-    if (patch.mobile !== undefined || patch.altSurnames !== undefined) patch.lookup = lookupOf({ ...g, ...patch });
-    return { type: 'guest.update', changes: [setGuest(g, patch)], guestIds: [g.id], tableIds: [], audit: { action: 'guest', entityId: g.id, label: guestLabel(g), note: `Changed: ${Object.keys(patch).filter((k) => k !== 'lookup').join(', ')}` }, result: { guestId: g.id } };
+    if (patch.mobile !== undefined || patch.altSurnames !== undefined || patch.name !== undefined) patch.lookup = lookupOf({ ...g, ...patch });
+    return { type: 'guest.update', changes: [setGuest(g, patch)], guestIds: [g.id], tableIds: [], write: actor.role === 'super' ? null : writeOf(actor, [g], []), audit: { action: 'guest', entityId: g.id, label: guestLabel(g), note: `Changed: ${Object.keys(patch).filter((k) => k !== 'lookup').join(', ')}` }, result: { guestId: g.id } };
   },
   // A guest list, read and checked by io.js (the preview), applied in one commit. New guests are
   // added; existing ones (matched by their key) get their details. Once the event is live, an
@@ -858,12 +913,8 @@ function newGuest(state, input, actor, now, kind, note, original = null) {
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw bad('That email address is not valid.');
   const industryId = input.industryId ? String(input.industryId) : original?.industryId || null;
   if (industryId && !(state.event.industries || []).some((i) => i.id === industryId)) throw bad('Choose an industry of this event.');
-  const n = state.guests.filter((g) => g.classification === 'unlisted').length + 1;
-  const prefix = state.event.refPrefix || 'G';
-  let ref = `${prefix}-${kind === 'substitute' ? 'S' : 'W'}${String(n).padStart(3, '0')}`;
-  for (let k = n + 1; state.guests.some((g) => g.ref === ref); k++) ref = `${prefix}-${kind === 'substitute' ? 'S' : 'W'}${String(k).padStart(3, '0')}`;
   const rec = {
-    id: randomUUID(), eventId: state.event.id, ref, externalKey: null,
+    id: randomUUID(), eventId: state.event.id, ref: unlistedRef(state, kind === 'substitute' ? 'S' : 'W'), externalKey: null,
     name: { first, last, display: `${first} ${last}`.trim() }, designation: cleanText(input.designation, 120),
     company: cleanText(input.company, 160) || original?.company || '', industryId, industryText: '',
     email, mobile: cleanText(input.mobile, 40), classification: 'unlisted', tags: [], rsvp: '',
@@ -875,6 +926,22 @@ function newGuest(state, input, actor, now, kind, note, original = null) {
   };
   rec.lookup = lookupOf(rec);
   return rec;
+}
+
+// The ref of a guest not on the list: the event's prefix, W (walk-in), S (substitute) or D (added at
+// the door on the guest page, 0.76), and the next number not in use ("TG-D003").
+function unlistedRef(state, letter) {
+  const n = state.guests.filter((g) => g.classification === 'unlisted').length + 1;
+  const prefix = state.event.refPrefix || 'G';
+  let ref = `${prefix}-${letter}${String(n).padStart(3, '0')}`;
+  for (let k = n + 1; state.guests.some((g) => g.ref === ref); k++) ref = `${prefix}-${letter}${String(k).padStart(3, '0')}`;
+  return ref;
+}
+
+// Whether the guest page takes check-ins now: live, self check-in open, inside the event's window.
+export function guestPageOpen(ev, now) {
+  const w = ev.window || {};
+  return ev.status === 'live' && Boolean(ev.flags?.registrationOpen) && (!w.opensAt || now >= w.opensAt) && (!w.closesAt || now <= w.closesAt);
 }
 
 // Approving g (a walk-in, or the substitute for o): one plan, used by approve and by the Super

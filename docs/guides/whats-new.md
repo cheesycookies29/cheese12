@@ -9,6 +9,9 @@ order: 2
 
 ## November 2026
 
+### Check-in by first and last name, for anyone (0.76)
+- Corp Comm YEP tool → **Event control** → **Switches** has **Guest check-in**: *Surname and mobile digits* (as before, and where every event starts) or *First and last name, anyone*. By name, guests type only their first and last name on the guest page: a name on the list checks that guest in; a name that is not there is **added at the door**, checked in at once with no approval, and waits for a table; a name two guests share goes to the desk. Anyone with the QR code can add themselves, so the switch says so, and turning it back stops it at once. Guests added at the door carry a badge in My queue, Find guest (with a filter), the room plan and their sheet (**Correct the name…**, **Remove from the list…**), are counted on Event control and are in the exports. The poster says what to type. See [The guest page](custom-app-events#the-guest-page).
+
 ### The CORE home starts in Compact (0.75.4)
 - **Your modules** on the CORE home now starts in the **Compact** view on every screen (before, only on phones): every module at once as a tile. Choose **Cards** for the larger cards in a sliding row; if you already chose one, your choice is kept. See [Getting started](getting-started#walkthrough).
 

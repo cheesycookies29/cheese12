@@ -1,5 +1,6 @@
-// CUSTOM APP → events: the runtime switches (US-011): registrationOpen, emailPaused, readOnly and
-// pollMs, changed by the event's Super Administrator alone, audited, applied on the next request.
+// CUSTOM APP → events: the runtime switches (US-011): registrationOpen, emailPaused, readOnly, pollMs
+// and (0.76) guestCheckIn, changed by the event's Super Administrator alone, audited, applied on the
+// next request.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,11 +9,12 @@ import { fixture, newCtx, commitAs, codeOf, USERS, company, eventWith } from './
 import { FLAGS } from '../shared/customapp/statuses.js';
 
 describe('US-011: Event Super Administrator and runtime flags', () => {
-  test('GIVEN a staffer and the Super Administrator WHEN each sends setFlag for registrationOpen, emailPaused, readOnly and pollMs THEN only the Super Administrator succeeds and each change is audited', async () => {
-    assert.deepEqual([...FLAGS], ['registrationOpen', 'emailPaused', 'readOnly', 'pollMs']);
+  test('GIVEN a staffer and the Super Administrator WHEN each sends setFlag for registrationOpen, emailPaused, readOnly, pollMs and guestCheckIn THEN only the Super Administrator succeeds and each change is audited', async () => {
+    assert.deepEqual([...FLAGS], ['registrationOpen', 'emailPaused', 'readOnly', 'pollMs', 'guestCheckIn']);
     const c = await company();
     const e = await eventWith(c);
-    const values = { registrationOpen: true, emailPaused: false, readOnly: true, pollMs: 4000 };
+    assert.equal(c.db.data.caEvents[0].flags.guestCheckIn, 'mobile', 'a new event checks guests in by surname and mobile digits');
+    const values = { registrationOpen: true, emailPaused: false, readOnly: true, pollMs: 4000, guestCheckIn: 'name' };
     const before = fs.readFileSync(path.join(c.dir, 'audit-log.jsonl'), 'utf8').split('\n').length;
     for (const [flag, value] of Object.entries(values)) {
       assert.equal((await e.cmd('sam', { type: 'setFlag', flag, value })).code, 'needs_super_admin', flag);
@@ -24,6 +26,8 @@ describe('US-011: Event Super Administrator and runtime flags', () => {
     assert.deepEqual(audit.map((a) => a.note.split(':')[0]), Object.keys(values));
     assert.equal((await e.cmd('lead', { type: 'setFlag', flag: 'pollMs', value: 50 })).status, 400, 'pollMs has bounds');
     assert.equal((await e.cmd('lead', { type: 'setFlag', flag: 'selfDestruct', value: true })).status, 400);
+    assert.equal((await e.cmd('lead', { type: 'setFlag', flag: 'guestCheckIn', value: true })).status, 400, 'guestCheckIn is mobile or name');
+    assert.equal((await e.cmd('lead', { type: 'setFlag', flag: 'guestCheckIn', value: 'phone' })).status, 400);
   });
 
   test('GIVEN each of the four flags WHEN its effect is traced THEN it is checked inside commit() or returned in the poll reply', () => {

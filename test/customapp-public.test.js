@@ -40,11 +40,12 @@ async function setup({ rows = ROWS } = {}) {
 const sansCode = (r) => JSON.stringify(r.body).replace(/"R-\d{4}"/, '"R-****"');
 
 describe('US-014: Public verify with a uniform referral reply', () => {
-  test('GIVEN a live event and an unknown code WHEN GET /api/public/event/:code is called THEN the live event returns only name, date, state and opensAt and nothing else', async () => {
+  test('GIVEN a live event and an unknown code WHEN GET /api/public/event/:code is called THEN the live event returns only name, date, state, opensAt and checkIn and nothing else', async () => {
     const { c, e, code } = await setup();
     const r = await pub(c, 'GET', `/api/public/event/${code}`);
-    assert.deepEqual(Object.keys(r.body).sort(), ['date', 'name', 'opensAt', 'state']);
+    assert.deepEqual(Object.keys(r.body).sort(), ['checkIn', 'date', 'name', 'opensAt', 'state']);
     assert.equal(r.body.state, 'open');
+    assert.equal(r.body.checkIn, 'mobile', 'which form the page shows (0.76): surname and mobile digits by default');
     assert.equal(r.headers['Cache-Control'], 'no-store');
     assert.equal((await pub(c, 'GET', '/api/public/event/no-such-event')).status, 404);
     // Answered only while live.
@@ -68,9 +69,10 @@ describe('US-014: Public verify with a uniform referral reply', () => {
     const p = await verify({ surname: 'SANTOS', email: 'Maria@Example.com' });
     assert.deepEqual([p.body.state, p.body.table, p.body.seat], ['seated', 1, 4]);
     assert.equal(e.guest('P1').seat.status, 'confirmed');
-    // The plan can only check in: the guest page never seats, moves or releases.
+    // The plan can only check in (and, in check-in by name, add a guest who is not on the list): the
+    // guest page never seats, moves or releases.
     const src = fs.readFileSync(path.join(ROOT, 'server/customapp/events/public.js'), 'utf8');
-    assert.deepEqual([...src.matchAll(/type: '([a-zA-Z.]+)'/g)].map((m) => m[1]), ['selfCheckIn']);
+    assert.deepEqual([...new Set([...src.matchAll(/type: '([a-zA-Z.]+)'/g)].map((m) => m[1]))], ['selfCheckIn', 'selfRegister']);
   });
 
   test('GIVEN no match, an ambiguous pair, a capped surname, a malformed body, an unlisted name, a window closed mid-request, registrationOpen false and readOnly WHEN each verifies THEN every reply has the same status and a byte-identical body apart from the R-xxx code', async () => {

@@ -12,7 +12,7 @@ import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { codeAt, stepAt } from '../server/totp.js';
-import { refusalOf, parseDuration, syntheticGuests, tablePlan, arrivalTimes, mulberry32, totpAt } from '../scripts/event-load.mjs';
+import { refusalOf, parseDuration, syntheticGuests, tablePlan, arrivalTimes, mulberry32, totpAt, strangerName, sloppy } from '../scripts/event-load.mjs';
 import { mergedPercentile, createPerf } from '../server/perf.js';
 import { company } from './support/customapp-kit.js';
 
@@ -164,6 +164,36 @@ test('a tiny ballroom against a real CORE with limits on and 2-step required: re
     assert.equal(again.code, 2, again.out);
     assert.match(again.out, /REFUSED: .*Email paused OFF/);
     assert.equal((await c.call('GET', evBase)).data.seq, seqBefore, 'nothing changed in the event');
+  } finally {
+    c.stop();
+  }
+});
+
+test('check-in by name (0.76): guests type their first and last name (some another way), strangers add themselves and are seated by the Super Administrator, and every gate still passes', async () => {
+  // A made event in name mode keeps regular chairs at unowned tables free for the strangers.
+  const list = syntheticGuests(240, 15, mulberry32(1), { freeRegular: 10 });
+  assert.equal(list.length, 240);
+  const used = new Map();
+  for (const g of list.filter((x) => x.classification === 'regular')) used.set(g.owner, (used.get(g.owner) || 0) + 1);
+  assert.ok(tablePlan(15).filter((t) => t.owner == null && t.classification === 'regular').length * 10 - used.get(null) >= 10, 'ten regular chairs nobody owns are left');
+  assert.ok(!list.some((g) => g.last === strangerName(0).last), 'a stranger\'s name is never on the list');
+  assert.equal(sloppy('Abad-Alba'), '  ABAD-ALBA ');
+  const c = await core();
+  try {
+    const report = path.join(c.dir, 'report.json');
+    const r = await runScript(['--url', c.base, '--user', 'admin', '--password-env', 'LT_PW', ...TINY, '--check-in', 'name', '--strangers', '3', '--mistype-share', '0.3', '--report', report]);
+    if (process.env.SHOW_LOAD) console.log(r.out);
+    assert.equal(r.code, 0, r.out);
+    const rep = JSON.parse(fs.readFileSync(report, 'utf8'));
+    assert.equal(rep.profile.checkIn, 'name');
+    assert.deepEqual(rep.gates.map((g) => [g.id, g.pass]), [['AC-186', true], ['AC-187', true], ['AC-188', true], ['AC-189', true], ['ERR', true]]);
+    assert.deepEqual([rep.guests.total, rep.guests.checkedIn, rep.guests.seated], [20, 20, 20]);
+    assert.ok(rep.guests.viaGuestPage > 0, 'guests checked in by name');
+    assert.equal(rep.guests.referrals.ambiguous_name, undefined);
+    assert.deepEqual(rep.strangers, { sent: 3, added: 3, seatedOnTheirPhone: 3, referred: 0, addedAtTheDoor: 3 });
+    assert.equal(rep.invariants.namesAddedTwice, 0);
+    assert.ok(rep.requests.endpoints.some((e) => e.key === 'POST verify (new name)'));
+    assert.match(r.out, /Check-in by name: 3\/3 strangers added at the door, 3 saw their table/);
   } finally {
     c.stop();
   }

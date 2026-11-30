@@ -3,7 +3,7 @@
 // one page of the right size whose only content is the image, which comes back byte for byte.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { imagePdf, POSTER_SIZES } from '../public/js/poster.js';
+import { imagePdf, POSTER_SIZES, POSTER_HOWTO } from '../public/js/poster.js';
 import { readPdf, pageJpeg } from '../server/pdf/reader.js';
 
 // A tiny but real baseline JPEG (1 x 1 pixel, white).
@@ -30,4 +30,9 @@ test('the poster PDF opens in CORE\'s PDF reader: one page, A4 or A5, the image 
     assert.ok(jpeg, 'the page is one JPEG image');
     assert.deepEqual(Buffer.from(jpeg), JPEG);
   }
+});
+
+test('the poster says what to type, by the event\'s Guest check-in switch (0.76)', () => {
+  assert.equal(POSTER_HOWTO.name, 'Type your first and last name, then see your table on your phone.');
+  assert.equal(POSTER_HOWTO.mobile, 'Type your surname and the last 4 digits of your mobile, then see your table on your phone.');
 });

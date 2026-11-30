@@ -1,7 +1,7 @@
 ---
 id: custom-app-events
 title: Running an event in Corp Comm YEP tool
-summary: For event staff, the event's Super Administrator and administrators: personal invitations by email with a QR code, the guest's Yes or No with the seat reserved at once on Yes, check-in at the door by the same link, Scan QR (staff scan the guest's invitation QR with the camera to open their sheet), My queue, the guest page guests check in on, the room plan, finding and checking in a guest (also by the code the guest page gives), seating at a table and chair with recommended tables, seating a group together, walk-ins and substitutes, seat emails, Event control (the exceptions inbox, health, staff and their queues, switches, the reception QR, exports, the printed plan and the offline pack, reconciling paper seating, handing over the Super Administrator), Setup (the room, tables, staff, the guest list import and its check), and what to do on the night if something fails.
+summary: For event staff, the event's Super Administrator and administrators: personal invitations by email with a QR code, the guest's Yes or No with the seat reserved at once on Yes, check-in at the door by the same link, Scan QR (staff scan the guest's invitation QR with the camera to open their sheet), My queue, the guest page guests check in on (by surname and mobile digits, or by first and last name, where anyone can add themselves), the room plan, finding and checking in a guest (also by the code the guest page gives), seating at a table and chair with recommended tables, seating a group together, walk-ins and substitutes, seat emails, Event control (the exceptions inbox, health, staff and their queues, switches, the reception QR, exports, the printed plan and the offline pack, reconciling paper seating, handing over the Super Administrator), Setup (the room, tables, staff, the guest list import and its check), and what to do on the night if something fails.
 roles: eventstaff, admin
 apps: customapp
 order: 45
@@ -12,7 +12,7 @@ order: 45
 **Corp Comm YEP tool** is CORE's module for apps made for a client. Its first app, **Events**, runs the registration desk of an event: the guest list, check-in, and seating by table and chair, within each table's limit of 10. Open it from **Tools** on the CORE home, or from the **modules** button at the top right, under **Tools**. Event staff accounts go straight to it when they sign in.
 
 - **Event staff** sign in with a CORE account of the type *Event staff*. It opens Corp Comm YEP tool and nothing else, on **My queue**. Your administrator makes the account; the event's Super Administrator puts you on the event's staff and gives you your tables and guests.
-- **Guests** get a personal **invitation** by email, with their own link and QR code. They answer **Yes** or **No** on it; on Yes their seat is reserved at once and emailed to them. On the night the same link (or its QR code) checks them in at the door. Guests can also check themselves in on their phone: they scan the reception QR code, which opens the event's **guest page** (*/event/…*), type their surname and the last 4 digits of their mobile (or their full email), and see their table as soon as it is chosen. Nobody needs an account for any of it.
+- **Guests** get a personal **invitation** by email, with their own link and QR code. They answer **Yes** or **No** on it; on Yes their seat is reserved at once and emailed to them. On the night the same link (or its QR code) checks them in at the door. Guests can also check themselves in on their phone: they scan the reception QR code, which opens the event's **guest page** (*/event/…*), type their surname and the last 4 digits of their mobile (or their full email), and see their table as soon as it is chosen. If the Super Administrator switches **Guest check-in** to *First and last name, anyone*, guests type only their first and last name, and someone whose name is not on the list is added and checked in at once (see **The guest page**). Nobody needs an account for any of it.
 - Each event has **exactly one Super Administrator**. They can do everything in that event: seat anyone anywhere, release reservations, set up the event and change its switches. Staff check in anyone, and seat only the guests and tables given to them.
 - **Administrators** create events (Corp Comm YEP tool → **Events** → **New event**) and can hand the Super Administrator over to someone else, with their password and a reason. That is their only power inside an event: being a CORE administrator does not let you seat guests.
 - Corp Comm YEP tool starts **off** for the company. An administrator turns it on under **Admin panel → Modules**.
@@ -256,7 +256,7 @@ Other things the sheet may say, and what to do:
 When the guest page cannot check someone in (a typing mistake, two guests it cannot tell apart, too many tries), it shows *Please see the registration desk and show this code: R-4821*. It never says why, so nobody can learn the guest list from it.
 
 1. Type the code in **Find guest** (on My queue or the Find guest page).
-2. CORE shows what the guest typed (the surname, and the last 2 of the digits), the real reason, and the guests on the list with that surname.
+2. CORE shows what the guest typed (the surname, and the last 2 of the digits; with check-in by name, the first name and the surname), the real reason, and the guests on the list with that surname.
 3. Tap **Check in**. If the reason is the cap (more than 8 different wrong numbers for one surname in 15 minutes), the button is **Clear cap and check in**: one tap does both.
 
 Codes are kept for 3 hours, and until CORE restarts; without the code, search by name.
@@ -280,11 +280,23 @@ Each event has its own guest page, */event/* and the event's code (shown on **Ev
 - Checking in again from another phone shows the same status, never a second check-in; the guest's sheet then says *Verified again from another device* (the Super Administrator taps **Seen**). **End it on every device** on the sheet (the guest's owner) stops the page on a lost phone.
 - After the doors, with **Self check-in open** turned off, the page sends everyone to the desk.
 
+**Check-in by name.** When the Super Administrator sets **Event control → Switches → Guest check-in** to *First and last name, anyone*, the page asks for the **First name** and the **Last name** only (the phone offers the name it knows), with the same window, switches, presence key and limits as before:
+
+- **One guest on the list has that name**: they are checked in, as above. Case, accents, extra spaces, hyphens and apostrophes do not matter (*jose maria* and *DELA-CRUZ* find *José María Dela Cruz*), but the name must be the one on the list: there is no "nearly".
+- **No guest has that name**: they are **added at the door**: a new guest with that first and last name (nothing else is asked or kept), checked in at once with no approval, waiting for a table in the Super Administrator's queue, marked **Added at the door**. Staff seat them like any guest waiting. Typing the same name again, on any phone, finds the same guest: nobody is added twice.
+- **Two or more guests have that name**: the desk code, as for any failure (the page never says why). Check them in at the desk.
+- A guest marked desk only, an invitee replaced by a substitute, a guest not admitted or taken off the list: the desk code.
+- When the guests here fill every chair in use (250 for a room of 25 tables of 10), nobody more can add themselves: the desk code.
+
+![The guest page in check-in by name, on a phone](custom-app-events-guest-name.jpg)
+
+**Guests added at the door** carry the badge **Added at the door** in My queue, Find guest (with its own filter, **Added at the door**), the room plan and their sheet. On the sheet, **Correct the name…** fixes a name typed oddly (the Super Administrator, or the guest's owner once given to someone), and **Remove from the list…** (the Super Administrator) takes a wrong entry off: they no longer count as here, and their phone says to see the desk. Someone who is on the list under another spelling: remove the added entry, then check in the guest on the list. The exports carry them, with *Added at the door (guest page)* in the **Source** column of **Guests (CSV)**.
+
 ### Event control (Super Administrator)
 
 Event control updates by itself, like My queue: the bar at the top says how old it is.
 
-The **counts**: *Invited* (the guest list), *Checked in*, *Not yet arrived*, *Waiting for table*, *Needs approval* (walk-ins and substitutes to decide), *RSVP* (once invitations have gone: yes, no, no reply, opened) and *Seats left* (with how many are seated and reserved).
+The **counts**: *Invited* (the guest list), *Checked in*, *Not yet arrived*, *Waiting for table*, *Needs approval* (walk-ins and substitutes to decide), *Added at the door* (while **Guest check-in** is by name, or once anyone was: people who typed a name not on the list; they are counted in *Checked in* too), *RSVP* (once invitations have gone: yes, no, no reply, opened) and *Seats left* (with how many are seated and reserved).
 
 **Invitations**: see **Send the invitations**.
 
@@ -300,12 +312,13 @@ The **counts**: *Invited* (the guest list), *Checked in*, *Not yet arrived*, *Wa
 | *No eligible seat left for …* | Every table of their type is full. Open a table, change one, or seat them as another class |
 | *… arrived after their reservation was released* | **Open** and seat them |
 | *Seat together (3): …* | A group sent by staff whose guests have different owners. **Seat together** |
-| *Guest page paused for the surname …* | Too many different wrong numbers for one surname. **Clear**, or clear it at the desk |
+| *Guest page paused for the surname …* | Too many different wrong numbers (in check-in by name, first names) for one surname in 15 minutes. **Clear**, or clear it at the desk |
 | *Seat email to … failed* | The seat is safe. Tell the guest, or **Resend** |
 | *… said Yes and has no seat yet* | No eligible chair was left, a preferred guest has no reservation, or **Seat on Yes** is off. **Open**, then **Reserve a seat…**: CORE emails them the table |
 | *… said No and still holds …* | A reservation CORE never releases by itself. **Open** and **Release reservation** if they are not coming |
 | *Invitation to … failed* | Check the address, then **Send again** |
 | *… failed guest page checks in 5 minutes* | Nobody is locked out; guests with a code are helped at the desk |
+| *N guests added themselves on the guest page in 5 minutes* (more than 10) | Check-in by name: if they are strangers, switch **Guest check-in** back to *Surname and mobile digits*, then **See them** and remove the wrong entries |
 
 The **room plan** on Event control works as on **Room plan**, for every table: choose a seated chair, then **Move** and an open chair to **transfer** the guest (*Move here*), or a seated guest's chair to **swap** them (*Swap seats*), **Back to waiting**, or, for a reserved chair, **Release reservation** (the confirm names the guest, the table and the chair). Every change shows on every device within a few seconds.
 
@@ -316,12 +329,15 @@ The **room plan** on Event control works as on **Room plan**, for every table: c
 **Switches** take effect on the next request, with no restart, and each change is in the audit log. Each asks you to confirm and says what it does:
 
 - **Self check-in open**: lets guests check themselves in on the guest page while the event's window is open. It cannot be opened while the import check has issues, unless you acknowledge them.
+- **Guest check-in**: how guests check in on the guest page. *Surname and mobile digits* (every event starts here): only guests on the list, by their surname and the last 4 digits of their mobile. *First and last name, anyone*: the first and last name only, and **anyone who has the QR code can check in or add themselves**, with no approval, to wait for a table (see **The guest page**). Each choice says this beside it, and the confirm says it again. If strangers appear, turn it back to *Surname and mobile digits*: the next check-in on every phone uses it. Print the poster again after changing it: it says what to type.
+
+  ![Guest check-in on Event control, set to first and last name](custom-app-events-checkin-switch.jpg)
 - **Email paused**: assignments are shown on screen and told by staff; messages wait.
 - **Read only**: nobody can check in or seat anyone until it is turned off. Use it while you reconcile paper.
 - **Refresh interval**: how often staff screens ask for changes (2,000 ms is 2 seconds); a guest's page waiting for a table asks half as often, and once seated a fifth as often. Raise it (for example to 4,000) if the server is slow: it applies on every screen's next request.
 - **Presence key on the reception QR**: off unless decided after the load test. When on, only a phone that scanned the reception QR printed with the key can check in; the key is shown once, so print **Reception QR sheet** (or download its poster) when you turn it on.
 
-**Reception QR sheet** prints the QR code of the guest page for the easel at reception, with *If this page doesn't open, please go to the registration desk.* It also makes a **poster** to download: choose **A4 poster (easel)** or **A5 card (desk)**, then **Download PDF** (to print, or to send to a print shop) or **Download PNG** (for a screen at the venue). The poster has the company name, *CHECK IN HERE*, the event's name, date, time and venue, the QR code, *Scan with your phone camera* with what to type, the desk line, and the guest page's address. With the presence key on, download the poster when the key is shown: the key is in the QR code and cannot be shown again.
+**Reception QR sheet** prints the QR code of the guest page for the easel at reception, with *If this page doesn't open, please go to the registration desk.* It also makes a **poster** to download: choose **A4 poster (easel)** or **A5 card (desk)**, then **Download PDF** (to print, or to send to a print shop) or **Download PNG** (for a screen at the venue). The poster has the company name, *CHECK IN HERE*, the event's name, date, time and venue, the QR code, *Scan with your phone camera* with what to type (*Type your surname and the last 4 digits of your mobile, then see your table on your phone.*, or with **Guest check-in** by name *Type your first and last name, then see your table on your phone.*), the desk line, and the guest page's address. With the presence key on, download the poster when the key is shown: the key is in the QR code and cannot be shown again.
 
 **Exports**: **Event export (JSON)** is the event's recovery copy (the format *customapp.event/1*, with its change number and a fingerprint); **Guests (CSV)** and **Seating (CSV)** open in Excel; **Printable seating plan** opens a page that prints cleanly: the room drawn as on the room plan, in black and white (the stage and tech booth, every table where it stands with its number, and its chairs with their numbers: a white chair is open, a hatched one reserved, a black one seated), then every table's chairs 1 to 10, stamped *As of* the time it was made. **Offline pack (print)** is what the desk works from if CORE cannot be reached (see **If the system is down**). Every download is in the audit log. **Seating rules check** checks every rule at once (no table over its chairs, no chair or guest counted twice, exactly one Super Administrator).
 
@@ -372,6 +388,7 @@ On the day (for the Super Administrator and the on-call developer; the on-call d
 - **Doors:** turn on **Self check-in open**.
 - **Act on any of these:** errors on event pages above 1% for 2 minutes; 2 failed uptime checks in a row; saving slower than 250 ms; a guest waiting for a table more than 3 minutes; more than 5 failed emails; the seating rules check not clean; under 1 GB of free disk.
 - **Step down, one step at a time** (each can be undone, none needs a deploy): a slower refresh interval; **Email paused**; self check-in closed (the desk checks everyone in); paper by table owner with **Read only** on; the standby, then the paper and the newest export entered as commands.
+- **If strangers start adding themselves** (check-in by name; *Added at the door* climbing, or the inbox item *… guests added themselves on the guest page in 5 minutes*): switch **Event control → Switches → Guest check-in** back to *Surname and mobile digits*. It applies to the next check-in on every phone, with no restart; guests on the list carry on with their surname and digits, or at the desk. Then **Find guest → Added at the door**: **Remove from the list…** anyone who should not be here (seat no one you have not checked), and print the poster again.
 - **Never run RESTORE.md §1 while an event is `live`.** CORE's own **Restore a backup** screen keeps a live event's data as it is, but copying an older data file over the server would roll back every check-in.
 - **Close:** turn self check-in off, download the final JSON and CSV exports, run an off-server backup, set the date the guest data is to be deleted.
 - **The next morning:** lift the freeze, archive the export, hand it to the client, start the clock for deleting the guest data.
@@ -383,10 +400,10 @@ On the day (for the Super Administrator and the on-call developer; the on-call d
 | **Events** | The events you are part of, with their counts; **New event** for administrators |
 | **My queue** | Where Event staff start: your guests waiting for a table (oldest first, with how long; tick several to **Seat together**), those seated, Find guest, **Scan QR** and **Add walk-in**; it updates by itself |
 | **Room plan** | The room with every table and chair; choose a waiting guest to see their best tables, then a chair, then **Seat here** |
-| **Find guest** | Search by name, company or ref, filter by who is waiting, not arrived, seated or reserved, and by the answer to the invitation (**Said Yes**, **Said No**, **No reply**, **Not invited**); tap a guest to check them in, seat them, reserve a seat or record a substitute; **Scan QR** reads a guest's invitation QR with the camera and opens their sheet; **Add walk-in** |
+| **Find guest** | Search by name, company or ref, filter by who is waiting, not arrived, seated or reserved, **Added at the door** (check-in by name), and by the answer to the invitation (**Said Yes**, **Said No**, **No reply**, **Not invited**); tap a guest to check them in, seat them, reserve a seat or record a substitute; **Scan QR** reads a guest's invitation QR with the camera and opens their sheet; **Add walk-in** |
 | **Tables** | Every table with its type, owner and meter of chairs; tap one for its chairs and who sits on them |
 | **Event control** | The counts, health, the **Exceptions** inbox (walk-ins, substitutes, groups, guests with no seat, failed emails, answers that need you), **Invitations** (settings, preview, test, send, every guest's RSVP), the room plan (move, swap, release), staff and their queues (**All to…**, **One by one…**), tables out of use, the switches and the reception QR, the exports, the printable seating plan and the offline pack, **Reconcile paper seating**, the seating rules check, handing over the Super Administrator |
-| **Guest page** (*/event/…*) | Guests check themselves in on their phone and see their table; with their invitation link (*…#i=…*) they answer Yes or No, see their reserved seat, and check in at the door; no account |
+| **Guest page** (*/event/…*) | Guests check themselves in on their phone (by surname and mobile digits, or by first and last name, as **Guest check-in** is set) and see their table; with their invitation link (*…#i=…*) they answer Yes or No, see their reserved seat, and check in at the door; no account |
 | **Setup** | The guest list import and the import check, the event's details and window, the room and tables, industries and staff (the Super Administrator's) |
 
 ## Questions
@@ -419,7 +436,13 @@ It is one of the three best tables for the guest you chose: same industry first,
 Yes. The seat and the check-in are saved before any email is sent, and nothing that happens to an email changes them. Tell the guest their table (or show them the guest page), and **Resend** when you can.
 
 **Can someone seat a walk-in before the Super Administrator approves them?**
-No. A walk-in or a substitute is not checked in, and no table takes them, until the Super Administrator approves; the guest page sends them to the desk.
+No. A walk-in or a substitute is not checked in, and no table takes them, until the Super Administrator approves; the guest page sends them to the desk. The one exception is a guest **added at the door** while **Guest check-in** is by name: the Super Administrator allowed that in advance by choosing *First and last name, anyone*, so they are approved automatically and wait for a table.
+
+**With check-in by name, can someone add themselves from home?**
+While the window is open and **Self check-in open** is on, yes: anyone with the guest page's address can type a name. That is why it says *anyone*. The presence key (only phones that scanned the reception QR) narrows it to people in the room; turning **Guest check-in** back to *Surname and mobile digits* stops it at once. Nobody is ever seated by the page: staff choose every table.
+
+**Two guests on the list have the same name. What happens with check-in by name?**
+Both get the desk code; the name alone cannot tell them apart. Find them at the desk by name or company and check the right one in.
 
 **Can paper seating overbook a table?**
 No. The Super Administrator enters the paper sheets through the same rules as the screens; a line that would put an eleventh guest at a table (or a second guest on a chair) is not entered and comes back as a card to resolve.
@@ -437,4 +460,4 @@ The one whose answer reached CORE first; the other was told *We will email your 
 The phone's camera app opens the guest's personal page in your browser: their link stays in your history, and there is no staff screen. **Scan QR** finds the guest inside CORE and opens their sheet; the link is never opened or kept.
 
 **Does a guest have to answer the invitation to be let in?**
-No. The answer is for planning. On the night anyone on the list is checked in, by their invitation link or by the surname check-in or at the desk.
+No. The answer is for planning. On the night anyone on the list is checked in, by their invitation link or on the guest page or at the desk.

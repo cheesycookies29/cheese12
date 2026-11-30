@@ -85,7 +85,7 @@ export function registerEventRoutes(route, db, { ctx, audit, requirePassword = (
         // Event control: who has how many waiting (and since when, and when they last did anything),
         // the exceptions inbox, the guest page alarm and the health strip.
         workload: workloadOf(db, state, users()),
-        exceptions: exceptionsOf(state, { gate, users: users(), outbox: db.data.caOutbox || [] }),
+        exceptions: exceptionsOf(state, { gate, users: users(), outbox: db.data.caOutbox || [], now: clock() }),
         alarm: gate?.alarmOf(ev.id) || null, health: healthOf(ev), qrKey: Boolean(ev.qrKeyHash),
       } : {}),
     };
@@ -148,6 +148,8 @@ export function registerEventRoutes(route, db, { ctx, audit, requirePassword = (
     const list = state.guests.filter((g) => g.active !== false).filter((g) => {
       if (q && !(`${g.name?.display} ${g.company} ${g.ref}`.toLowerCase().includes(q) || (qc && (g.lookup?.surnames || []).some((s) => s.includes(qc))))) return false;
       if (query.class && g.classification !== query.class) return false;
+      // Added at the door on the guest page (check-in by name, 0.76).
+      if (query.source === 'door' && g.source !== 'guest-page') return false;
       if (num && g.seat?.tableId !== t?.id) return false;
       if (query.mine === '1' && role === 'staff' && g.ownerUserId !== user.id) return false;
       if (status === 'expected' && g.arrival?.state !== 'expected') return false;
@@ -187,6 +189,10 @@ export function registerEventRoutes(route, db, { ctx, audit, requirePassword = (
       staff: role === 'super' ? (ev.staff || []).filter((x) => x.active !== false).map((x) => ({ userId: x.userId, name: nameOf(x.userId) })) : [],
       history: v.mine ? historyOf(db, ev.id, g.id, { users: users() }) : [],
       canSeat: Boolean(v.mine) && !(g.classification === 'unlisted' && g.approval?.state !== 'approved'), canRelease: role === 'super' || (Boolean(ev.settings?.releaseDelegable) && Boolean(v.mine)),
+      // Added at the door (check-in by name, 0.76): when, and what staff may do with a wrong entry:
+      // correct the name (the Super Administrator or the guest's owner), or take it off the list (the
+      // Super Administrator, while it holds no seat).
+      door: g.source === 'guest-page' ? { at: g.approval?.at || g.arrival?.at || null, active: g.active !== false, canRename: Boolean(v.mine), canRemove: role === 'super' && g.active !== false && !g.seat } : null,
       releasedNeedsSuper: Boolean(g.released && g.classification === 'preferred' && !g.seat),
       // Tier 2: walk-ins and substitutes, and the seat email (hidden while email is paused).
       approval: g.classification === 'unlisted' ? { state: g.approval?.state || 'pending', kind: g.approval?.kind || (g.substituteFor ? 'substitute' : 'walkin'), at: g.approval?.at || g.approval?.requestedAt || null, note: v.mine ? g.approval?.note || '' : '', classification: g.approval?.classification || null } : null,
@@ -205,7 +211,7 @@ export function registerEventRoutes(route, db, { ctx, audit, requirePassword = (
   route('POST', `${base}/commands`, 'customapp.use', mutation(({ user, params, body }) => {
     const ev = mustEvent(db, params.id);
     if (!roleOf(ev, user, canManage(user))) throw new HttpError(404, 'That event is not there, or you do not have access to it.');
-    if (['setSuperAdmin', 'import', 'selfCheckIn', 'setQrKey', 'invite', 'inviteOpened'].includes(body?.type)) throw bad('Use the screen made for that.');
+    if (['setSuperAdmin', 'import', 'selfCheckIn', 'selfRegister', 'setQrKey', 'invite', 'inviteOpened'].includes(body?.type)) throw bad('Use the screen made for that.');
     const r = commit(ctx, ev.id, user, body);
     const now = mustEvent(db, ev.id);
     const state = stateOf(db, now);
@@ -371,7 +377,7 @@ export function registerEventRoutes(route, db, { ctx, audit, requirePassword = (
   // The Super Administrator's exceptions inbox, on its own.
   route('GET', `${base}/exceptions`, 'customapp.use', ({ user, params }) => {
     const { ev } = access(user, params.id, 'super');
-    return { seq: ev.seq || 0, items: exceptionsOf(stateOf(db, ev), { gate, users: users(), outbox: db.data.caOutbox || [] }) };
+    return { seq: ev.seq || 0, items: exceptionsOf(stateOf(db, ev), { gate, users: users(), outbox: db.data.caOutbox || [], now: clock() }) };
   });
 
   route('GET', `${base}/invariants`, 'customapp.use', ({ user, params }) => {
@@ -387,7 +393,7 @@ export function registerEventRoutes(route, db, { ctx, audit, requirePassword = (
   // the workload and the health strip, refreshed by the same short poll as every screen.
   const controlBoard = (ev, user) => {
     const state = stateOf(db, ev);
-    return { event: { id: ev.id, name: ev.name, status: ev.status, flags: ev.flags }, counts: eventCounts(state), exceptions: exceptionsOf(state, { gate, users: users(), outbox: db.data.caOutbox || [] }), workload: workloadOf(db, state, users()), alarm: gate?.alarmOf(ev.id) || null, health: healthOf(ev), me: { id: user.id, role: 'super' } };
+    return { event: { id: ev.id, name: ev.name, status: ev.status, flags: ev.flags }, counts: eventCounts(state), exceptions: exceptionsOf(state, { gate, users: users(), outbox: db.data.caOutbox || [], now: clock() }), workload: workloadOf(db, state, users()), alarm: gate?.alarmOf(ev.id) || null, health: healthOf(ev), me: { id: user.id, role: 'super' } };
   };
 
   // Live sync (US-019): changes?since=<seq>. Unchanged: { seq, pollMs, unchanged } with no board

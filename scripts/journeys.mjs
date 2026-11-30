@@ -1079,6 +1079,92 @@ await journey('Event control: tables, workload moves, confirms, transfer, swap a
 // ----- CUSTOM APP (0.74): invitations, the guest's Yes, seat on confirmation, the door -----
 // CORE's outgoing email pointed at a fake SMTP server (test/support/mail-servers.js) for this one
 // journey, then turned off again.
+await journey('Event check-in by name: the switch, a name not on the list adds itself, staff seat them, the phone shows the table', async (pages) => {
+  const N = await journeyEvent('Name Gala', [evRow('A1', 'Ana', 'Dela Cruz', 'event.demo'), evRow('A2', 'Liza', 'Ocampo', ''), evRow('A3', 'Liza', 'Ocampo', '', { company: 'Harbor Life' })]);
+  // The Super Administrator switches Guest check-in to the name, with its consequence beside it.
+  const d = await signIn('eventlead.demo');
+  pages.push(d);
+  await d.goto(`${BASE}/#/customapp/control?e=${N.id}`);
+  await d.waitForSelector('[data-checkin-modes]');
+  const modes = await textOf(d, '[data-checkin-modes]');
+  for (const t of ['Guest check-in: Surname and mobile digits', 'First and last name, anyone', 'Anyone with the QR code can check in or add themselves', 'Turn it back to Surname and mobile digits if strangers appear']) if (!modes.includes(t)) throw new Error(`The switch lacks "${t}": ${modes}`);
+  await d.check('[data-checkin-mode][value="name"]');
+  await d.waitForSelector('.modal-backdrop:last-child .modal');
+  if (!/Anyone who has the reception QR code can then check in, or add themselves/.test(await textOf(d, '.modal-backdrop:last-child .modal'))) throw new Error('The confirm does not say who can check in.');
+  await d.click('.modal-backdrop:last-child button[type=submit]');
+  await d.waitForFunction(() => document.querySelector('[data-mode-state]')?.textContent === 'First and last name, anyone', null, { timeout: 6000 });
+  await noErrorToast(d, 'Guest check-in');
+  if ((await lead('GET', N.base)).flags.guestCheckIn !== 'name') throw new Error('The switch was not saved.');
+  // A phone at 390 px: two large, labelled fields with the browser's name autofill, nothing else.
+  const p = await guestPhone();
+  pages.push(p);
+  await p.goto(`${BASE}/event/${N.code}`);
+  await p.waitForSelector('#first');
+  if (await p.locator('#surname, #last4').count()) throw new Error('The surname and digits form is shown in name mode.');
+  for (const [id, label, ac] of [['first', 'First name', 'given-name'], ['last', 'Last name', 'family-name']]) {
+    if ((await textOf(p, `label[for="${id}"]`)).trim() !== label || (await p.getAttribute(`#${id}`, 'autocomplete')) !== ac) throw new Error(`#${id} is not labelled "${label}" with autocomplete ${ac}.`);
+    if (parseFloat(await p.$eval(`#${id}`, (e) => getComputedStyle(e).fontSize)) < 16 || (await p.$eval(`#${id}`, (e) => e.getBoundingClientRect().height)) < 48) throw new Error(`#${id} is too small for a phone.`);
+  }
+  if (await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) throw new Error('The name form scrolls sideways at 390 px.');
+  // An empty field is pointed out on the page, not sent.
+  await p.fill('#first', 'Maya');
+  await p.click('#go');
+  if (!/Type your last name\./.test(await textOf(p, '#nf-err'))) throw new Error('An empty last name is not pointed out.');
+  await p.fill('#last', 'Stranger');
+  await p.waitForTimeout(1600);
+  await p.click('#go');
+  await p.waitForFunction(() => /You're checked in, Maya\./.test(document.getElementById('box').textContent), null, { timeout: 8000 });
+  // Staff: the Super Administrator's queue has her, marked Added at the door; they seat her in two taps.
+  await d.goto(`${BASE}/#/customapp/queue?e=${N.id}`);
+  const maya = (await lead('GET', `${N.base}/guests?source=door`)).guests[0];
+  if (!maya || maya.displayName !== 'Maya Stranger') throw new Error('Find guest (Added at the door) does not list her.');
+  await d.waitForSelector(`.ca-qcard[data-guest="${maya.id}"]`, { timeout: 8000 });
+  if (!/Added at the door/.test(await textOf(d, `.ca-qcard[data-guest="${maya.id}"]`))) throw new Error('No Added at the door badge in My queue.');
+  await d.click(`.ca-qcard[data-guest="${maya.id}"]`);
+  await d.waitForSelector('.ca-sheet [data-door-step]');
+  if (!/Not on the list: they typed this name on the guest page/.test(await textOf(d, '.ca-sheet [data-door-step]'))) throw new Error('The sheet does not say she added herself.');
+  await d.click('.ca-sheet [data-recs] .ca-table');
+  await d.waitForSelector('.ca-sheet [data-confirm]');
+  const seatText = (await textOf(d, '.ca-sheet [data-confirm]')).trim();
+  await d.click('.ca-sheet [data-confirm]');
+  await d.waitForTimeout(700);
+  await noErrorToast(d, 'Seating the guest added at the door');
+  await d.keyboard.press('Escape');
+  // The phone shows the table by itself.
+  await p.waitForSelector('#table-no', { timeout: 12000 });
+  const table = (await textOf(p, '#table-no')).trim();
+  if (!seatText.includes(table)) throw new Error(`The phone shows ${table}; staff chose "${seatText}".`);
+  // Find guest's filter, and the counts on Event control.
+  await d.goto(`${BASE}/#/customapp/find?e=${N.id}`);
+  await d.click('[data-door]');
+  await d.waitForFunction(() => /Maya Stranger/.test(document.getElementById('ca-results').textContent) && !/Ana Dela Cruz/.test(document.getElementById('ca-results').textContent), null, { timeout: 6000 });
+  await d.goto(`${BASE}/#/customapp/control?e=${N.id}`);
+  await d.waitForSelector('[data-door-count]');
+  if (!/Added at the door\s*1/.test(await textOf(d, '[data-door-count]'))) throw new Error(`Counts: ${await textOf(d, '[data-door-count]')}`);
+  // A name two guests share: the desk's code, as for any failure.
+  const two = await guestPhone();
+  pages.push(two);
+  await two.goto(`${BASE}/event/${N.code}`);
+  await two.waitForSelector('#first');
+  await two.fill('#first', 'liza');
+  await two.fill('#last', 'OCAMPO');
+  await two.waitForTimeout(1600);
+  await two.click('#go');
+  await two.waitForFunction(() => !document.querySelector('#go'), null, { timeout: 8000 });
+  if (!/^Please see the registration desk and show this code: R-\d{4}$/.test((await textOf(two, '#box h1')).trim())) throw new Error(`Two of a name: ${await textOf(two, '#box h1')}`);
+  // Switched back: the next phone asks for the surname and the digits again.
+  await d.waitForSelector('[data-checkin-mode][value="mobile"]');
+  await d.check('[data-checkin-mode][value="mobile"]');
+  await d.click('.modal-backdrop:last-child button[type=submit]');
+  await d.waitForFunction(() => document.querySelector('[data-mode-state]')?.textContent === 'Surname and mobile digits', null, { timeout: 6000 });
+  const after = await guestPhone();
+  pages.push(after);
+  await after.goto(`${BASE}/event/${N.code}`);
+  await after.waitForSelector('#surname');
+  if (await after.locator('#first').count()) throw new Error('The name form is still shown after switching back.');
+  for (const x of [p, two, after]) if (GUEST_NEVER.test(await textOf(x))) throw new Error(`The guest page said: ${(await textOf(x)).match(GUEST_NEVER)[0]}`);
+});
+
 await journey('Event invitation: invite, open the link, Yes, seated at once, emails, door check-in by the link', async (pages) => {
   const { fakeSmtp } = await import('../test/support/mail-servers.js');
   const { parseMessage } = await import('../server/mail/mime.js');

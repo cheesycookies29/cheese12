@@ -2,10 +2,14 @@
 // signed-out requests. /api/public/event/:code/* answers only for a live event, is exempt from CORE's
 // signed-out limits (server/api.js gives it the event-ip bucket) and uses the event buckets here.
 //
-//   GET  /api/public/event/:code          { name, date, state: closed | open, opensAt } and nothing else
+//   GET  /api/public/event/:code          { name, date, state: closed | open, opensAt, checkIn: mobile | name } and nothing else
 //   POST /api/public/event/:code/verify   { surname, last4 | email, k?, website, elapsedMs }
 //        one exact match → commit(selfCheckIn) → { state, token, title, firstName, table, seat, seq, pollMs }
 //        anything else  → the referral reply, the same status and the same bytes apart from its code
+//      In check-in by name (0.76, the event's Guest check-in switch on "First and last name, anyone"):
+//        { first, last, k?, website, elapsedMs }: one guest of that name → commit(selfCheckIn); no guest
+//        of that name → commit(selfRegister), a new guest, checked in and waiting for a table; two or
+//        more → the referral reply. The other mode's fields get the referral reply (wrong_mode).
 //   GET  /api/public/event/:code/status   header X-Event-Token, ?since=seq
 //        { seq, pollMs, state: pending | seated | see_desk, title, firstName, table, seat } or { seq, pollMs, unchanged }
 //
@@ -14,6 +18,10 @@
 //    key when the event has one), then the input, then the soft cap, then the match.
 //  - Exact match on the normalised surname (shared with the import), plus the last 4 digits of the
 //    mobile or the full email. No fuzzy match, no candidate list, no first-name fallback.
+//  - Check-in by name: exact match of the normalised first and last name (case, accents, spaces,
+//    hyphens, apostrophes; model.js nameKeysOf) against every guest of the event, those taken off the
+//    list too. A name that is not there is added (selfRegister) unless the event is full; the soft cap
+//    counts the different first names tried for one surname that did not check in a guest on the list.
 //  - Every failure gets the same reply (status 200, the same body but for a random referral code
 //    R-1234 from one pool); staff read the real reason by the code (GET …/referral/:code).
 //  - Every reply, success or failure, is padded to the same time, so timing tells nothing.
@@ -30,7 +38,8 @@ import { HttpError } from '../../util.js';
 import { pollFor } from '../../../shared/customapp/statuses.js';
 import { isConfirmed } from '../../../shared/customapp/seating.js';
 import { commit } from './commit.js';
-import { eventsOf, guestsOf, tablesOf, canonSurname, cleanText, maskEmail } from './model.js';
+import { eventsOf, guestsOf, tablesOf, canonSurname, canonName, cleanText, maskEmail, nameKeysOf, sameName } from './model.js';
+import { guestCheckInOf } from '../../../shared/customapp/statuses.js';
 import { moduleName } from '../../../shared/modules.js';
 // The module's name as people see it (shared/modules.js), never written into the engine.
 const APP_NAME = moduleName('customapp');
@@ -48,10 +57,16 @@ export const REASONS = Object.freeze({
   registration_closed: 'Self check-in is closed (the Super Administrator\'s switch).',
   read_only: 'The event is read only.',
   presence_key: 'The page was not opened from the reception QR code (the presence key was missing or wrong).',
-  malformed: 'What was sent could not be read (a surname of 1 to 80 letters, and 4 digits or a full email).',
+  malformed: 'What was sent could not be read (a surname of 1 to 80 letters, and 4 digits or a full email; or, in check-in by name, a first and a last name of 1 to 80 letters each).',
+  // Check-in by name (0.76).
+  wrong_mode: 'The page sent the other kind of check-in: the Guest check-in switch changed while it was open. Ask the guest to reload the page, or check them in here.',
+  ambiguous_name: 'Two or more guests on the list have this first and last name, so the name alone cannot tell them apart. Check the guest in here.',
+  inactive: 'A guest of this name was taken off the list. Ask the Super Administrator.',
+  rejected: 'A guest of this name was not admitted by the Super Administrator.',
+  event_full: 'The event is full: as many guests are here as there are chairs in use, so the guest page could not add another guest. Refer them to the Super Administrator.',
   bot: 'It looked like a program, not a person (a hidden field was filled in, or the browser is a known program).',
   too_fast: 'The form was sent faster than a person types.',
-  capped: 'Too many different wrong numbers for this surname in 15 minutes (the soft cap). Clear the cap and check the guest in here.',
+  capped: 'Too many different tries for this surname in 15 minutes (the soft cap: wrong numbers, or in check-in by name different first names). Clear the cap and check the guest in here.',
   ambiguous: 'Two guests on the list have this surname and these last 4 digits. Check the guest in here.',
   no_match: 'The surname is on the list, but not with those digits or that email.',
   not_listed: 'No guest on the list has this surname.',
@@ -160,7 +175,8 @@ export function createPublicGate({ now = () => Date.now(), limits = { hit() {} }
     typedOf(body) {
       const last4 = typeof body?.last4 === 'string' ? body.last4.slice(0, 8) : '';
       const email = typeof body?.email === 'string' ? body.email.slice(0, 254) : '';
-      return { surname: cleanText(body?.surname, 80), last4: last4 ? `••${last4.slice(-2)}` : '', email: email ? maskEmail(email) : '' };
+      const first = cleanText(body?.first, 80);
+      return { surname: cleanText(body?.surname ?? body?.last, 80), ...(first ? { first } : {}), last4: last4 ? `••${last4.slice(-2)}` : '', email: email ? maskEmail(email) : '' };
     },
     // A wrong value for a surname (each different value once).
     addWrong(eventId, surnameKey, value) {
@@ -184,7 +200,8 @@ export function createPublicGate({ now = () => Date.now(), limits = { hit() {} }
 // (a confirmed seat) or see_desk (anything else: the check-in was undone, a released preferred guest).
 function statusOf(ev, g, tables) {
   const t = g.seat ? tables.find((x) => x.id === g.seat.tableId) : null;
-  const here = g.arrival?.state === 'checked_in';
+  // A guest taken off the list (a wrong entry added at the door, removed) is sent to the desk.
+  const here = g.arrival?.state === 'checked_in' && g.active !== false;
   const state = here && isConfirmed(g.seat) ? 'seated' : here && !g.seat && !(g.released && g.classification === 'preferred') ? 'pending' : 'see_desk';
   return {
     seq: ev.seq || 0, pollMs: pollFor(ev.flags, state === 'seated' ? 'seated' : 'pending'), state,
@@ -227,7 +244,7 @@ export function registerPublicRoutes(route, db, { ctx, gate, limits = { hit() {}
   route('GET', '/api/public/event/:code', 'public', ({ params }) => {
     const ev = liveOr404(params.code);
     const open = !closedWhy(ev, new Date(clock()).toISOString());
-    return { data: { name: ev.name, date: ev.date, state: open ? 'open' : 'closed', opensAt: ev.window?.opensAt || null }, headers: NO_STORE };
+    return { data: { name: ev.name, date: ev.date, state: open ? 'open' : 'closed', opensAt: ev.window?.opensAt || null, checkIn: guestCheckInOf(ev.flags) }, headers: NO_STORE };
   });
 
   // The check itself, synchronous from the first look to commit(): nothing is awaited before the
@@ -255,6 +272,11 @@ export function registerPublicRoutes(route, db, { ctx, gate, limits = { hit() {}
     if (body.website) return gate.refer(ev, 'bot', typed);
     if (UA_DENY.test(String(client?.ua || headers?.['user-agent'] || ''))) return gate.refer(ev, 'bot', typed);
     if (!(Number(body.elapsedMs) >= PUBLIC_LIMITS.minFillMs)) return gate.refer(ev, 'too_fast', typed);
+    // Check-in by name (0.76): first and last name only, on its own path; the other mode's fields
+    // (a page opened before the switch changed) get the referral reply.
+    const byName = guestCheckInOf(ev.flags) === 'name';
+    if (byName !== (body.first !== undefined || body.last !== undefined)) return gate.refer(ev, body.first !== undefined || body.last !== undefined || body.surname !== undefined ? 'wrong_mode' : 'malformed', typed);
+    if (byName) return byNameNow(ev, body, typed);
     const rawSurname = typeof body.surname === 'string' ? body.surname : '';
     const surnameKey = canonSurname(rawSurname);
     if (!surnameKey || cleanText(rawSurname, 200).length > PUBLIC_LIMITS.surnameMax || surnameKey.length > PUBLIC_LIMITS.surnameMax) return gate.refer(ev, 'malformed', typed);
@@ -292,6 +314,55 @@ export function registerPublicRoutes(route, db, { ctx, gate, limits = { hit() {}
     }
     const now = eventsOf(db).find((e) => e.id === ev.id);
     const fresh = guestsOf(db, ev.id).find((x) => x.id === g.id);
+    return { data: { ...statusOf(now, fresh, tablesOf(db, ev.id)), token }, headers: NO_STORE };
+  }
+
+  // Check-in by name: one guest of that name is checked in; no guest of that name is added
+  // (selfRegister: checked in, approved automatically, waiting for a table) while the event has a
+  // chair for them; two or more, or a guest who may not check in here, get the referral reply.
+  function byNameNow(ev, body, typed) {
+    const okText = (v) => typeof v === 'string' && cleanText(v, 200).length <= PUBLIC_LIMITS.surnameMax;
+    const surnameKey = okText(body.last) ? canonSurname(body.last) : '';
+    if (!okText(body.first) || !canonName(body.first) || !surnameKey || surnameKey.length > PUBLIC_LIMITS.surnameMax) return gate.refer(ev, 'malformed', typed, surnameKey);
+    const keys = nameKeysOf(body.first, [body.last]);
+    const tried = `n:${canonName(body.first)}`;
+    // The soft cap for this surname (different first names that did not check in a listed guest).
+    if (gate.isCapped(ev.id, surnameKey)) return gate.refer(ev, 'capped', typed, surnameKey);
+    const all = guestsOf(db, ev.id);
+    const hits = all.filter((g) => sameName(keys, g));
+    if (hits.length > 1) {
+      gate.addWrong(ev.id, surnameKey, tried);
+      return gate.refer(ev, 'ambiguous_name', typed, surnameKey);
+    }
+    const token = randomBytes(32).toString('base64url');
+    let guestId;
+    if (hits.length === 1) {
+      const g = hits[0];
+      const why = g.active === false ? 'inactive' : g.deskOnly ? 'desk_only' : g.substitutedBy || g.substituteFor ? 'substituted'
+        : g.approval?.state === 'rejected' || g.arrival?.state === 'cancelled' ? 'rejected' : g.classification === 'unlisted' && g.approval?.state !== 'approved' ? 'unlisted' : null;
+      if (why) {
+        gate.addWrong(ev.id, surnameKey, tried);
+        return gate.refer(ev, why, typed, surnameKey);
+      }
+      try {
+        commit(ctx, ev.id, { synthetic: 'self' }, { type: 'selfCheckIn', guestId: g.id, tokenHash: tokenHashOf(token) });
+      } catch (err) {
+        return gate.refer(ev, err.code === 'registration_closed' ? 'window' : err.code === 'read_only' ? 'read_only' : 'not_saved', typed, surnameKey);
+      }
+      guestId = g.id;
+    } else {
+      // Not on the list: a new guest, while a chair is left for everyone here (the engine checks again).
+      const capacity = tablesOf(db, ev.id).filter((t) => t.active !== false).reduce((n, t) => n + t.capacity, 0);
+      if (all.filter((g) => g.active !== false && g.arrival?.state === 'checked_in').length >= capacity) return gate.refer(ev, 'event_full', typed, surnameKey);
+      gate.addWrong(ev.id, surnameKey, tried);
+      try {
+        guestId = commit(ctx, ev.id, { synthetic: 'self' }, { type: 'selfRegister', first: body.first, last: body.last, tokenHash: tokenHashOf(token) }).guestIds[0];
+      } catch (err) {
+        return gate.refer(ev, err.code === 'registration_closed' ? 'window' : err.code === 'read_only' ? 'read_only' : err.code === 'no_eligible_seat' ? 'event_full' : 'not_saved', typed, surnameKey);
+      }
+    }
+    const now = eventsOf(db).find((e) => e.id === ev.id);
+    const fresh = guestsOf(db, ev.id).find((x) => x.id === guestId);
     return { data: { ...statusOf(now, fresh, tablesOf(db, ev.id)), token }, headers: NO_STORE };
   }
 

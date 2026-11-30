@@ -19,13 +19,28 @@ export const SEAT_NUMBERS = Object.freeze(['all', 'preferred', 'none']);
 export const STAGE_SIDES = Object.freeze(['left', 'right', 'top', 'bottom']);
 
 // The runtime switches (design O3): changed by the event's Super Administrator, with no deploy.
-export const FLAGS = Object.freeze(['registrationOpen', 'emailPaused', 'readOnly', 'pollMs']);
+export const FLAGS = Object.freeze(['registrationOpen', 'emailPaused', 'readOnly', 'pollMs', 'guestCheckIn']);
 export const FLAG_LABELS = Object.freeze({
   registrationOpen: 'Self check-in open',
   emailPaused: 'Email paused',
   readOnly: 'Read only',
   pollMs: 'Refresh interval (ms)',
+  guestCheckIn: 'Guest check-in',
 });
+// How guests check themselves in on the guest page (0.76, the guestCheckIn switch):
+//   mobile  their surname and the last 4 digits of their mobile (or their full email): the default,
+//           for every event made before 0.76 too (no value means mobile)
+//   name    their first and last name only, and anyone: a name on the list checks that guest in; a name
+//           that is not on the list adds a new guest, checked in at once with no approval, to be
+//           seated by staff (selfRegister); a name two guests share goes to the desk
+export const GUEST_CHECKIN = Object.freeze(['mobile', 'name']);
+export const GUEST_CHECKIN_LABELS = Object.freeze({ mobile: 'Surname and mobile digits', name: 'First and last name, anyone' });
+export const guestCheckInOf = (flags) => (flags?.guestCheckIn === 'name' ? 'name' : 'mobile');
+// Where a guest record came from, when not the imported list: 'guest-page' is a guest who added
+// themselves on the guest page in name mode ("Added at the door"). Their approval is automatic, by
+// this system actor (approval.by), recorded as { state: 'approved', auto: true }.
+export const SOURCE_LABELS = Object.freeze({ 'guest-page': 'Added at the door' });
+export const GUEST_PAGE_ACTOR = 'system:guest-page';
 export const POLL_MS = Object.freeze({ min: 1000, max: 30000, staff: 2000 });
 // How often each screen asks for changes (design A9), from the one pollMs switch (the staff
 // interval): staff boards at pollMs (2 s), a guest page waiting for a table at twice that (4 s), a
@@ -82,6 +97,9 @@ export const CHANGE_TYPES = Object.freeze([
   // Invitations (0.74): sent (a new personal link each time), a link revoked, and a guest's reply
   // (seated at once on Yes, by the system actor RSVP_ACTOR).
   'invite', 'revokeInvite', 'inviteOpened', 'rsvp',
+  // Check-in by name (0.76): a guest not on the list adds themselves on the guest page (the guest
+  // page's synthetic actor), checked in and approved automatically, waiting for a table.
+  'selfRegister',
 ]);
 
 // The hard limit per table (spec s.1): a table's capacity is 1 to this, whatever an event says.

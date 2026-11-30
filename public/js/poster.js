@@ -65,9 +65,16 @@ function wrap(ctx, text, width) {
   return lines;
 }
 
+// What to type, by the event's Guest check-in switch (0.76): the surname and the mobile's last 4
+// digits (the default), or the first and last name.
+export const POSTER_HOWTO = Object.freeze({
+  mobile: 'Type your surname and the last 4 digits of your mobile, then see your table on your phone.',
+  name: 'Type your first and last name, then see your table on your phone.',
+});
+
 // opts: { qr (qrcode-generator object, made), url (shown under the code), eventName, details: [lines],
-//   company, brand (colour), size: 'a4' | 'a5', font }
-export function drawPoster(canvas, { qr, url, eventName, details = [], company = '', brand = '#5d0013', size = 'a4', font = 'DM Sans, Arial, sans-serif' }) {
+//   company, brand (colour), size: 'a4' | 'a5', font, checkIn: 'mobile' | 'name' }
+export function drawPoster(canvas, { qr, url, eventName, details = [], company = '', brand = '#5d0013', size = 'a4', font = 'DM Sans, Arial, sans-serif', checkIn = 'mobile' }) {
   const [W, H] = POSTER_SIZES[size].px;
   canvas.width = W;
   canvas.height = H;
@@ -125,7 +132,7 @@ export function drawPoster(canvas, { qr, url, eventName, details = [], company =
   y += 6.4 * u;
   c.fillStyle = '#374151';
   c.font = f(500, 3 * u);
-  for (const line of ['Type your surname and the last 4 digits of your mobile,', 'then see your table on your phone.']) {
+  for (const line of wrap(c, POSTER_HOWTO[checkIn] || POSTER_HOWTO.mobile, 80 * u).slice(0, 3)) {
     c.fillText(line, W / 2, y);
     y += 4.2 * u;
   }

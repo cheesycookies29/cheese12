@@ -94,12 +94,16 @@ function autoDiff(state, changes) {
   return out.slice(0, 60);
 }
 
-// user: the signed-in account, { synthetic: 'self' } for the guest page's check-in (Tier 1), or
+// user: the signed-in account, { synthetic: 'self' } for the guest page's check-in (Tier 1; and its
+// selfRegister in check-in by name, 0.76), or
 // { synthetic: 'rsvp' } for a guest's own invitation link (0.74: the system actor RSVP_ACTOR,
 // 'system:rsvp', recorded as the actor in caChanges and the audit log; it can only record that the
 // link was opened and the guest's answer, which seats them on Yes). The door check-in by the same
 // link is the guest page's selfCheckIn, with the link's token hash as its proof.
 const SYSTEM_COMMANDS = new Set(['rsvp', 'inviteOpened']);
+// The guest page's two commands: a check-in, and (check-in by name, 0.76) a guest not on the list
+// adding themselves (selfRegister). Nobody else sends either.
+const SELF_COMMANDS = new Set(['selfCheckIn', 'selfRegister']);
 export function commit(ctx, eventId, user, cmd) {
   if (!cmd || typeof cmd !== 'object' || Array.isArray(cmd)) throw bad('Send a command.');
   const { db } = ctx;
@@ -110,7 +114,7 @@ export function commit(ctx, eventId, user, cmd) {
   const actor = self ? { id: null, name: 'Guest page', role: 'self', canManage }
     : sys ? { id: RSVP_ACTOR, name: 'Invitation reply', role: 'system', canManage }
       : { id: user?.id || null, name: user?.name || '', role: roleOf(ev, user, canManage), canManage };
-  if (self !== (cmd.type === 'selfCheckIn')) throw bad(self ? 'The guest page can only check a guest in.' : 'Use checkIn.');
+  if (self !== SELF_COMMANDS.has(cmd.type)) throw bad(self ? 'The guest page can only check a guest in.' : 'Use checkIn.');
   if (sys && !SYSTEM_COMMANDS.has(cmd.type)) throw bad('An invitation link can only record the guest\'s reply.');
   if (!sys && cmd.type === 'inviteOpened') throw bad('Only the guest\'s own link records that it was opened.');
   const reconcile = cmd.via === 'reconcile';
@@ -256,7 +260,9 @@ export function createEvent(ctx, user, input = {}) {
     // autoSeatOnConfirm (0.74): a guest who says Yes on their invitation is seated at once; on unless the
     // event's Super Administrator turns it off (model.js seatsOnYes; an event made before 0.74 seats on Yes too).
     settings: { hardLimit: HARD_LIMIT, seatNumbers, mixedTables: Boolean(input.settings?.mixedTables), releaseDelegable: Boolean(input.settings?.releaseDelegable), emailFrom: '', replyTo: '', autoSeatOnConfirm: input.settings?.autoSeatOnConfirm !== false, invitation: {} },
-    window, flags: { registrationOpen: false, emailPaused: true, readOnly: false, pollMs: 2000 }, room, refPrefix, importAck: null,
+    // guestCheckIn (0.76): guests check in by surname and mobile digits until the Super Administrator
+    // switches it to 'name' (Event control → Switches); an event made before 0.76 has no value: mobile.
+    window, flags: { registrationOpen: false, emailPaused: true, readOnly: false, pollMs: 2000, guestCheckIn: 'mobile' }, room, refPrefix, importAck: null,
     seq: 1, rev: 0, createdAt: now, createdBy: user.id, ...(input.demo ? { demo: true } : {}),
   };
   const tables = roomTables(room).map((p) => ({ id: randomUUID(), eventId: ev.id, number: p.number, classification: 'regular', capacity: room.chairsPerTable, ownerUserId: null, tags: [], active: true, row: p.row, col: p.col, rev: 0, ...(input.demo ? { demo: true } : {}) }));

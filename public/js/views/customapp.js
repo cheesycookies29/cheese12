@@ -17,19 +17,22 @@
 //  - roomPlanView (/customapp/room): the room plan (customapp-room.js), also on Event control.
 // 0.75: Scan QR on Find guest and My queue (customapp-scan.js): the camera reads the QR code in a
 //    guest's invitation and their sheet opens; with Keep scanning, the scanner opens again after Check in.
+// 0.76: check-in by name (Event control → Switches → Guest check-in): guests who added themselves on
+//    the guest page carry an "Added at the door" badge in My queue, Find guest (with its own filter),
+//    the guest sheet (correct the name, remove a wrong entry) and the room plan.
 // Every change is one command to the server (server/customapp/events), which decides: nothing is
 // shown as done before it answers, and a refusal redraws the sheet from the state in its reply.
 import { api } from '../api.js';
 import { ctx, can } from '../state.js';
 import { html, raw, mount, modal, toast, confirmDialog, badge } from '../ui.js';
 import { icon } from '../icons.js';
-import { CLASS_LABELS, FLAG_LABELS, STAGE_SIDES, GUEST_FLAGS, RSVP_LABELS } from '/shared/customapp/statuses.js';
+import { CLASS_LABELS, FLAG_LABELS, STAGE_SIDES, GUEST_FLAGS, RSVP_LABELS, GUEST_CHECKIN, GUEST_CHECKIN_LABELS, guestCheckInOf } from '/shared/customapp/statuses.js';
 import { fmtManila, toManilaInput } from '/shared/customapp/time.js';
 import { livePoll } from './customapp-live.js';
 import { mountRoomPlan } from './customapp-room.js';
 import qrcode from '../vendor/qrcode.js';
 import { richEditor, wireRichEditor } from '../richeditor.js';
-import { POSTER_SIZES, posterBlob, saveBlob } from '../poster.js';
+import { POSTER_SIZES, POSTER_HOWTO, posterBlob, saveBlob } from '../poster.js';
 import { openScanner, scanButton } from './customapp-scan.js';
 
 const STORE = 'core-ca-event';
@@ -74,6 +77,8 @@ function meter(t) {
   for (let i = 0; i < t.capacity; i++) dots.push(i < t.confirmed ? 'on' : i < t.confirmed + t.reserved ? 'res' : '');
   return html`<span class="ca-meter" aria-hidden="true">${dots.map((d) => html`<i class="${d}"></i>`)}</span><span class="ca-count">${t.confirmed} seated · ${t.reserved} reserved · ${t.free} free</span>`;
 }
+// A guest who added themselves on the guest page (check-in by name, 0.76): not on the list.
+const doorBadge = (g) => (g.addedAtDoor ? badge('Added at the door', 'gold') : '');
 const statusBadge = (g) => {
   if (g.seat) return badge(`${g.seat.status === 'reserved' ? 'Reserved' : 'Seated'}: T${g.seat.number}${g.seat.seatNo ? ` S${g.seat.seatNo}` : ''}`, g.seat.status === 'reserved' ? 'blue' : 'green');
   if (g.arrival?.state === 'checked_in') return badge('Waiting for a table', 'amber');
@@ -142,7 +147,7 @@ export async function myQueueView(el, params, query) {
   let board = null;
   const card = (g, extra = '', pick = false) => html`<li class="${pick ? 'ca-qli' : ''}">${pick ? pickBox(g) : ''}<button type="button" class="ca-qcard" data-guest="${g.id}">
       <span class="grow"><strong>${g.displayName}</strong><small>${g.company || ''}</small></span>
-      <span class="ca-tags">${g.industry ? html`<span class="ca-chip">${g.industry}</span>` : ''}${badge(g.classLabel, g.classification === 'preferred' ? 'brand' : '')}${extra}</span></button></li>`;
+      <span class="ca-tags">${g.industry ? html`<span class="ca-chip">${g.industry}</span>` : ''}${g.addedAtDoor ? doorBadge(g) : badge(g.classLabel, g.classification === 'preferred' ? 'brand' : '')}${extra}</span></button></li>`;
   function draw() {
     if (!board) return;
     const now = Date.now();
@@ -248,7 +253,7 @@ async function findOrReferral(eventId, q) {
       return {
         ref, guests: ref.guests,
         html: html`<div class="ca-ref" data-ref="${code}"><p><strong>${code}</strong> · ${fmtManila(ref.at, { date: false })}</p>
-          <p>${ref.reasonText}</p><p class="small">They typed: surname <strong>“${t.surname || '–'}”</strong>${t.last4 ? html`, last 4 digits <strong>${t.last4}</strong>` : ''}${t.email ? html`, email <strong>${t.email}</strong>` : ''}.</p>
+          <p>${ref.reasonText}</p><p class="small">They typed: ${t.first ? html`first name <strong>“${t.first}”</strong>, ` : ''}surname <strong>“${t.surname || '–'}”</strong>${t.last4 ? html`, last 4 digits <strong>${t.last4}</strong>` : ''}${t.email ? html`, email <strong>${t.email}</strong>` : ''}.</p>
           ${ref.guests.length ? html`<ul class="ca-list">${ref.guests.map((g) => html`<li class="ca-ref-g"><button type="button" class="ca-guest" data-guest="${g.id}"><span class="grow"><strong>${g.displayName}</strong><small>${[g.company, g.mine ? g.mobile : ''].filter(Boolean).join(' · ')}</small></span><span class="ca-tags">${statusBadge(g)}</span></button>
               ${g.arrival.state !== 'checked_in' ? html`<button type="button" class="btn primary ca-big" data-clear-checkin="${g.id}">${icon('check', 18)} ${ref.capped ? 'Clear cap and check in' : 'Check in'}</button>` : ref.capped ? html`<button type="button" class="btn ca-big" data-clear="${g.id}">Clear cap</button>` : ''}</li>`)}</ul>`
             : html`<p class="muted">No guest on the list has that surname. Ask for the name as on the invitation, or refer them to the Super Administrator (a walk-in).</p>`}</div>`,
@@ -258,7 +263,7 @@ async function findOrReferral(eventId, q) {
     }
   }
   const r = await api.get(`${base}/guests?q=${encodeURIComponent(q)}&limit=20`);
-  return { guests: r.guests, html: r.guests.length ? html`<ul class="ca-list">${r.guests.map((g) => html`<li><button type="button" class="ca-guest" data-guest="${g.id}"><span class="grow"><strong>${g.displayName}</strong><small>${[g.company, g.industry].filter(Boolean).join(' · ')}</small></span><span class="ca-tags">${badge(g.classLabel, g.classification === 'preferred' ? 'brand' : '')}${statusBadge(g)}</span></button></li>`)}</ul>` : html`<p class="muted ca-none">No guest matches “${q}”.</p>` };
+  return { guests: r.guests, html: r.guests.length ? html`<ul class="ca-list">${r.guests.map((g) => html`<li><button type="button" class="ca-guest" data-guest="${g.id}"><span class="grow"><strong>${g.displayName}</strong><small>${[g.company, g.industry].filter(Boolean).join(' · ')}</small></span><span class="ca-tags">${g.addedAtDoor ? doorBadge(g) : badge(g.classLabel, g.classification === 'preferred' ? 'brand' : '')}${statusBadge(g)}</span></button></li>`)}</ul>` : html`<p class="muted ca-none">No guest matches “${q}”.</p>` };
 }
 function wireFound(box, eventId, r, onChange) {
   const base = `/api/customapp/events/${eventId}`;
@@ -311,12 +316,14 @@ export async function findGuestView(el, params, query) {
   let status = query.status || '';
   let rsvp = query.rsvp || '';
   let mine = false;
+  let door = query.source === 'door';
   mount(el, html`${head(html`${icon('search', 22)} Find guest`, ev, events)}
     <div class="stats small ca-strip" id="ca-strip"></div>
     <div class="ca-search ca-search-scan"><input type="search" id="ca-q" placeholder="Name, company, ref or code (R-1234)" aria-label="Find a guest by name, company, ref or referral code" autocomplete="off" enterkeyhint="search" />${scanButton({ fab: true })}</div>
     <div class="chips ca-chips" role="group" aria-label="Show">
       ${[['', 'Everyone'], ['waiting', 'Waiting for a table'], ['expected', 'Not arrived'], ['seated', 'Seated'], ['reserved', 'Reserved']].map(([v, l]) => html`<button type="button" class="chip ${v === status ? 'on' : ''}" data-status="${v}" aria-pressed="${v === status}">${l}</button>`)}
       ${ev.role === 'staff' ? html`<button type="button" class="chip" data-mine aria-pressed="false">Mine only</button>` : ''}
+      ${guestCheckInOf(ev.flags) === 'name' || ev.counts?.addedAtDoor ? html`<button type="button" class="chip ${door ? 'on' : ''}" data-door aria-pressed="${door}">Added at the door${ev.counts?.addedAtDoor ? ` (${ev.counts.addedAtDoor})` : ''}</button>` : ''}
     </div>
     <div class="chips ca-chips ca-rsvp-chips" role="group" aria-label="RSVP">
       ${[['', 'Any RSVP'], ['yes', 'Said Yes'], ['no', 'Said No'], ['noreply', 'No reply'], ['not_invited', 'Not invited']].map(([v, l]) => html`<button type="button" class="chip ${v === rsvp ? 'on' : ''}" data-rsvp-f="${v}" aria-pressed="${v === rsvp}">${l}</button>`)}
@@ -345,14 +352,14 @@ export async function findGuestView(el, params, query) {
         strip((await api.get(`/api/customapp/events/${id}`)).counts);
       });
     }
-    const r = await api.get(`/api/customapp/events/${id}/guests?q=${encodeURIComponent(q)}&status=${status}${rsvp ? `&rsvp=${rsvp}` : ''}${mine ? '&mine=1' : ''}&limit=60`);
+    const r = await api.get(`/api/customapp/events/${id}/guests?q=${encodeURIComponent(q)}&status=${status}${rsvp ? `&rsvp=${rsvp}` : ''}${mine ? '&mine=1' : ''}${door ? '&source=door' : ''}&limit=60`);
     if (n !== seq) return;
     lastGuests = r.guests;
     mount(el.querySelector('#ca-results'), r.guests.length ? html`<ul class="ca-list">${r.guests.map((g) => html`<li class="${g.arrival?.state === 'checked_in' && !g.seat ? 'ca-qli' : ''}">${g.arrival?.state === 'checked_in' && !g.seat ? pickBox(g) : ''}<button type="button" class="ca-guest" data-guest="${g.id}">
         <span class="grow"><strong>${g.displayName}</strong><small>${[g.company, g.industry].filter(Boolean).join(' · ')}</small></span>
-        <span class="ca-tags">${badge(g.classLabel, g.classification === 'preferred' ? 'brand' : '')}${statusBadge(g)}${rsvp || g.rsvpStatus === 'yes' || g.rsvpStatus === 'no' ? badge(`RSVP: ${g.rsvpLabel}`, RSVP_BADGE[g.rsvpStatus] || 'gray') : ''}</span>
+        <span class="ca-tags">${g.addedAtDoor ? doorBadge(g) : badge(g.classLabel, g.classification === 'preferred' ? 'brand' : '')}${statusBadge(g)}${rsvp || g.rsvpStatus === 'yes' || g.rsvpStatus === 'no' ? badge(`RSVP: ${g.rsvpLabel}`, RSVP_BADGE[g.rsvpStatus] || 'gray') : ''}</span>
       </button></li>`)}</ul>${r.total > r.guests.length ? html`<p class="muted small">${r.total - r.guests.length} more: type more of the name.</p>` : ''}`
-      : html`<p class="muted ca-none">${q ? `No guest matches “${q}”. Check the spelling, try the company, or ask the Super Administrator about a walk-in.` : 'Nobody here.'}</p>`);
+      : html`<p class="muted ca-none">${q ? `No guest matches “${q}”. Check the spelling, try the company, or ask the Super Administrator about a walk-in.` : door ? 'Nobody has added themselves at the door.' : 'Nobody here.'}</p>`);
     el.querySelectorAll('[data-guest]').forEach((b) => b.addEventListener('click', () => openGuest(id, b.dataset.guest, async () => {
       search();
       strip((await api.get(`/api/customapp/events/${id}`)).counts);
@@ -383,6 +390,12 @@ export async function findGuestView(el, params, query) {
     mine = !mine;
     e.currentTarget.classList.toggle('on', mine);
     e.currentTarget.setAttribute('aria-pressed', String(mine));
+    search();
+  });
+  el.querySelector('[data-door]')?.addEventListener('click', (e) => {
+    door = !door;
+    e.currentTarget.classList.toggle('on', door);
+    e.currentTarget.setAttribute('aria-pressed', String(door));
     search();
   });
   wireScan(el, id, async () => {
@@ -457,11 +470,16 @@ export function openGuest(eventId, guestId, onChange = () => {}, opts = {}) {
         <span class="ca-tno">Table ${t.number}</span><span class="grow">${meter(t)}${t.reasons?.length && !full ? html`<small class="ca-why">${t.reasons.join(' · ')}</small>` : ''}<small>${CLASS_LABELS[t.classification]}${t.ownerName ? ` · ${t.ownerName}` : ''}${full ? ' · Full' : !t.mine ? ' · Not yours' : ''}</small></span></button>${pickT === t ? chairs(t) : ''}</li>`;
     };
     mount(box, html`
-      <div class="ca-who"><span>${badge(g.classLabel, g.classification === 'preferred' ? 'brand' : '')} <span class="muted">${g.ref}</span></span>
+      <div class="ca-who"><span>${g.addedAtDoor ? doorBadge(g) : badge(g.classLabel, g.classification === 'preferred' ? 'brand' : '')} <span class="muted">${g.ref}</span></span>
         <p>${[g.designation, g.company].filter(Boolean).join(', ')}${g.industry ? html`<br><span class="muted">${g.industry}</span>` : ''}</p>
         ${g.mine ? html`<p class="muted small">${[g.mobile && `Mobile ${g.mobile}`, g.email && `Email ${g.email}`].filter(Boolean).join(' · ') || 'No mobile or email on the list'}${g.deskOnly ? ' · Desk only' : ''}</p>` : html`<p class="muted small">Not your guest: you can check them in; their owner or the Super Administrator seats them.</p>`}</div>
       ${notice ? html`<p class="ca-notice" role="alert">${icon('alert', 16)} ${notice}</p>` : ''}
-      ${d.approval ? html`<section class="ca-step ca-approval"><h3>${d.approval.kind === 'substitute' ? 'Substitute' : 'Walk-in'}</h3>
+      ${d.door ? html`<section class="ca-step ca-approval" data-door-step><h3>Added at the door</h3>
+        <p>${d.door.active ? `Not on the list: they typed this name on the guest page${d.door.at ? ` at ${fmtManila(d.door.at, { date: false })}` : ''} and were checked in at once (check-in by name, no approval needed). Seat them like any guest waiting for a table.` : 'Removed from the list. Their phone says to see the registration desk.'}</p>
+        ${d.door.active && (d.door.canRename || d.door.canRemove) ? html`<div class="actions ca-actions">${d.door.canRename ? html`<button type="button" class="btn small-btn" data-rename>${icon('edit', 14)} Correct the name…</button>` : ''}${d.door.canRemove ? html`<button type="button" class="btn danger ghost small-btn" data-remove>Remove from the list…</button>` : ''}</div>
+          ${d.door.canRemove ? html`<p class="muted small">On the list after all (a spelling mistake)? Remove this entry, then check in the guest on the list. Someone who should not be here: remove them, and turn Guest check-in back to Surname and mobile digits (Event control → Switches).</p>` : ''}` : ''}
+        ${d.door.active && !d.door.canRemove && d.role !== 'super' ? html`<p class="muted small">A wrong entry, or someone who should not be here? Tell the Super Administrator: they remove it.</p>` : ''}</section>`
+      : d.approval ? html`<section class="ca-step ca-approval"><h3>${d.approval.kind === 'substitute' ? 'Substitute' : 'Walk-in'}</h3>
         ${d.substitute?.line ? html`<p><strong>${d.substitute.line}</strong></p>` : ''}
         ${d.approval.state === 'pending' ? html`<p class="ca-notice">${icon('flag', 16)} Waiting for the Super Administrator's approval. Until then they are not checked in and cannot be seated.</p>
             ${d.role === 'super' ? html`<div class="actions ca-actions"><button type="button" class="btn primary" data-approve>Approve…</button><button type="button" class="btn danger ghost" data-reject>Do not admit…</button></div>` : ''}`
@@ -541,6 +559,17 @@ export function openGuest(eventId, guestId, onChange = () => {}, opts = {}) {
       send({ type: 'checkIn', guestId }, `${g.displayName} checked in.`);
     });
     on('[data-flags-seen]', () => send({ type: 'guest.update', guestId, clearFlags: true }, 'Marked as seen.'));
+    // Added at the door (0.76): correct the name they typed, or take a wrong entry off the list.
+    on('[data-rename]', () => modal({
+      title: 'Correct the name',
+      subtitle: 'As the guest spells it. Their phone keeps working.',
+      body: html`<label class="field"><span>First name</span><input name="first" required maxlength="80" value="${g.name?.first || ''}" autocomplete="off" /></label><label class="field"><span>Last name</span><input name="last" required maxlength="80" value="${g.name?.last || ''}" autocomplete="off" /></label>`,
+      submitLabel: 'Save',
+      onSubmit: (f) => send({ type: 'guest.update', guestId, first: f.first.value, last: f.last.value }, 'Name corrected.'),
+    }));
+    on('[data-remove]', async () => {
+      if (await confirmDialog(`Remove ${g.displayName} from the list? They no longer count as here, and their phone says to see the registration desk. If they are on the list under another spelling, check that guest in next.`, { confirmLabel: 'Remove', danger: true, title: 'Remove from the list' })) send({ type: 'guest.update', guestId, active: false }, `${g.displayName} removed from the list.`);
+    });
     on('[data-revoke]', async () => {
       if (await confirmDialog(`End ${g.displayName}'s guest page on ${plural(d.devices, 'device')}? Their phone shows "Please see the registration desk" until they check in again.`, { confirmLabel: 'End guest page', danger: false })) send({ type: 'revokeTokens', guestId }, 'Guest page ended.');
     });
@@ -620,7 +649,7 @@ export function openGuest(eventId, guestId, onChange = () => {}, opts = {}) {
 const RSVP_BADGE = { yes: 'green', no: 'red', opened: 'blue', invited: 'amber', not_invited: 'gray' };
 const INVITE_TEXT = { none: 'Invitation not sent', queued: 'Invitation waiting to go', sending: 'Invitation sending', sent: 'Invitation sent', failed: 'Invitation failed', revoked: 'Invitation link revoked' };
 const EMAIL_TEXT = { none: 'No email sent yet', not_applicable: 'No email address', queued: 'Seat email waiting to go', sending: 'Seat email sending', sent: 'Seat email sent', failed: 'Seat email failed' };
-const HISTORY = { invite: 'Invitation sent', revokeInvite: 'Invitation link revoked', inviteOpened: 'Opened their invitation', rsvp: 'Answered the invitation', createUnlisted: 'Walk-in recorded', approve: 'Approved', reject: 'Not admitted', substitute: 'Substitute recorded', refer: 'Sent to the Super Administrator', notify: 'Seat email sent again', checkIn: 'Checked in', selfCheckIn: 'Checked in on their phone', undoCheckIn: 'Check-in undone', assign: 'Seated', transfer: 'Moved', swap: 'Seats swapped', unseat: 'Sent back to waiting', reserve: 'Seat reserved', release: 'Reservation released', 'guest.update': 'Details changed', import: 'Imported', 'table.relocate': 'Moved with their table' };
+const HISTORY = { selfRegister: 'Added themselves at the door (guest page)', invite: 'Invitation sent', revokeInvite: 'Invitation link revoked', inviteOpened: 'Opened their invitation', rsvp: 'Answered the invitation', createUnlisted: 'Walk-in recorded', approve: 'Approved', reject: 'Not admitted', substitute: 'Substitute recorded', refer: 'Sent to the Super Administrator', notify: 'Seat email sent again', checkIn: 'Checked in', selfCheckIn: 'Checked in on their phone', undoCheckIn: 'Check-in undone', assign: 'Seated', transfer: 'Moved', swap: 'Seats swapped', unseat: 'Sent back to waiting', reserve: 'Seat reserved', release: 'Reservation released', 'guest.update': 'Details changed', import: 'Imported', 'table.relocate': 'Moved with their table' };
 
 // ----- Groups (Tier 2, US-021) -----
 // A group arriving together: only tables with room for all of them are offered ("Seat together at
@@ -868,7 +897,16 @@ const FLAG_EFFECT = {
   emailPaused: ['Pause email? Assignments are shown on screen and told by staff; messages wait and go when email is on again.', 'Turn email on? Waiting seat emails go out now, from the event\'s own address.'],
   readOnly: ['Make the event read only? Nobody can check in or seat anyone until it is turned off (use it while reconciling paper).', 'Turn read only off? Check-in and seating work again.'],
 };
-const INBOX_KIND = { alarm: 'Guest page alarm', walkin: 'Walk-in', substitute: 'Substitute', no_seat_in_scope: 'No seat in scope', no_seat: 'No eligible seat', released_arrived: 'Released, arrived', group: 'Group', capped: 'Guest page paused', email_failed: 'Email failed', rsvp_no_seat: 'Yes, no seat', rsvp_no_reserved: 'No, seat held', invite_failed: 'Invitation failed' };
+// Guest check-in (0.76): what each choice means, next to the switch, and the confirm when changing.
+const CHECKIN_EFFECT = {
+  mobile: 'Guests type their surname and the last 4 digits of their mobile. Only guests on the list check in; anyone else gets a code for the desk.',
+  name: 'Guests type their first and last name only. Anyone with the QR code can check in or add themselves: a name not on the list is added at once, checked in with no approval, and waits for a table. Turn it back to Surname and mobile digits if strangers appear.',
+};
+const CHECKIN_CONFIRM = {
+  name: 'Switch guest check-in to first and last name? Anyone who has the reception QR code can then check in, or add themselves to the list with no approval and wait for a table. Two guests with the same name are sent to the desk. If strangers appear, switch back to Surname and mobile digits: it applies at once.',
+  mobile: 'Switch guest check-in back to surname and mobile digits? From the next check-in only guests on the list can check in on the guest page, and nobody can add themselves. Guests already added stay (Find guest → Added at the door).',
+};
+const INBOX_KIND = { alarm: 'Guest page alarm', added_burst: 'Added at the door', walkin: 'Walk-in', substitute: 'Substitute', no_seat_in_scope: 'No seat in scope', no_seat: 'No eligible seat', released_arrived: 'Released, arrived', group: 'Group', capped: 'Guest page paused', email_failed: 'Email failed', rsvp_no_seat: 'Yes, no seat', rsvp_no_reserved: 'No, seat held', invite_failed: 'Invitation failed' };
 // Event control (US-024): the counts, the exceptions inbox, the health strip, the room plan, the
 // staff and their queues, the switches, the exports, the offline pack and paper reconciliation. The
 // counts, inbox, health and workload refresh by the same short poll as every screen (tab=control).
@@ -909,6 +947,9 @@ export async function eventControlView(el, params, query) {
         const held = f === 'registrationOpen' && !ev.flags[f] && blockedIssues;
         return html`<li><label class="switch"><input type="checkbox" data-flag="${f}" ${ev.flags[f] ? 'checked' : ''} ${sa && !held ? '' : 'disabled'} /> <span>${FLAG_LABELS[f]}: <strong class="state">${ev.flags[f] ? 'On' : 'Off'}</strong>${held ? html` <small class="muted">· ${plural(blockedIssues, 'issue')} to resolve (<a href="#/customapp/setup?e=${id}">Setup → Import check</a>)</small>` : ''}${f === 'emailPaused' && sa && !ev.settings?.emailFrom ? html` <small class="muted">· no From address yet (<a href="#/customapp/setup?e=${id}">Setup → Event</a>)</small>` : ''}</span></label></li>`;
       })}
+        <li class="ca-mode-li"><fieldset class="ca-mode" data-checkin-modes ${sa ? '' : 'disabled'}><legend>${FLAG_LABELS.guestCheckIn}: <strong class="state" data-mode-state>${GUEST_CHECKIN_LABELS[guestCheckInOf(ev.flags)]}</strong></legend>
+          ${GUEST_CHECKIN.map((k) => html`<label class="field check ca-mode-opt"><input type="radio" name="ca-checkin" value="${k}" data-checkin-mode ${guestCheckInOf(ev.flags) === k ? 'checked' : ''} /><span><strong>${GUEST_CHECKIN_LABELS[k]}</strong><small class="${k === 'name' ? 'ca-mode-warn' : 'muted'}">${CHECKIN_EFFECT[k]}</small></span></label>`)}
+        </fieldset></li>
         <li><label class="field ca-poll"><span>${FLAG_LABELS.pollMs}</span><input type="number" min="1000" max="30000" step="500" value="${ev.flags.pollMs}" data-poll ${sa ? '' : 'disabled'} /></label><small class="muted">Staff screens ask this often; a guest's page waiting for a table twice as often, once seated five times.</small></li>
         <li><label class="switch"><input type="checkbox" data-qrkey ${ev.qrKey ? 'checked' : ''} ${sa ? '' : 'disabled'} /> <span>Presence key on the reception QR: <strong class="state">${ev.qrKey ? 'On' : 'Off'}</strong> <small class="muted">· only after load test 1 passes</small></span></label></li></ul>
       ${sa ? html`<p><button type="button" class="btn" id="ca-qr">${icon('grid', 16)} Reception QR sheet</button> <a class="small" href="/event/${ev.code}" target="_blank" rel="noopener">Guest page: /event/${ev.code}</a></p>` : ''}
@@ -943,6 +984,7 @@ export async function eventControlView(el, params, query) {
       <div class="card"><small>Not yet arrived</small><strong>${c.notArrived}</strong></div>
       <div class="card ${c.waiting ? 'attention' : ''}"><small>Waiting for table</small><strong>${c.waiting}</strong></div>
       <div class="card ${c.needsApproval ? 'attention' : ''}"><small>Needs approval</small><strong>${c.needsApproval ?? 0}</strong></div>
+      ${c.addedAtDoor || guestCheckInOf(board.event?.flags || ev.flags) === 'name' ? html`<div class="card" data-door-count><small>Added at the door</small><strong>${c.addedAtDoor || 0}</strong><small class="muted">typed a name not on the list</small></div>` : ''}
       ${c.rsvp && c.rsvp.sent + c.rsvp.queued + c.rsvp.failed ? html`<div class="card" data-rsvp-card><small>RSVP</small><strong>${c.rsvp.yes} yes</strong><small class="muted">${c.rsvp.no} no · ${c.rsvp.noReply} no reply · ${c.rsvp.opened} opened</small></div>` : ''}
       <div class="card"><small>Seats left</small><strong>${c.seatsLeft} of ${c.capacity}</strong><small class="muted">${c.seated} seated · ${c.reserved} reserved</small></div>`);
     mount(el.querySelector('[data-alarm]'), sa && board.alarm ? html`<p class="ca-notice" role="alert">${icon('alert', 16)} <span><strong>${board.alarm.failures} failed guest page checks in the last 5 minutes.</strong> Nobody is locked out. Guests who show a code (R-1234) are helped at the desk: Find guest, type the code.</span></p>` : '');
@@ -967,13 +1009,14 @@ export async function eventControlView(el, params, query) {
     if (!box) return;
     const items = board.exceptions || [];
     el.querySelector('[data-ninbox]').textContent = `(${items.length})`;
-    mount(box, items.length ? html`<ul class="ca-inbox-list">${items.map((it, i) => html`<li class="ca-inbox-item ca-k-${it.kind}" data-item="${i}"><span class="badge ${it.kind === 'alarm' || it.kind === 'no_seat' || it.kind === 'rsvp_no_seat' ? 'red' : 'amber'}">${INBOX_KIND[it.kind] || it.kind}</span>
+    mount(box, items.length ? html`<ul class="ca-inbox-list">${items.map((it, i) => html`<li class="ca-inbox-item ca-k-${it.kind}" data-item="${i}"><span class="badge ${it.kind === 'alarm' || it.kind === 'no_seat' || it.kind === 'rsvp_no_seat' || it.kind === 'added_burst' ? 'red' : 'amber'}">${INBOX_KIND[it.kind] || it.kind}</span>
         <span class="grow"><strong>${it.title}</strong><small>${it.detail}${it.at ? ` · ${fmtManila(it.at, { date: false })}` : ''}</small></span>
         <span class="actions">${it.kind === 'walkin' || it.kind === 'substitute' ? html`<button type="button" class="btn primary small-btn" data-ia="approve">Approve…</button><button type="button" class="btn small-btn" data-ia="reject">Do not admit…</button>`
           : it.kind === 'group' ? html`<button type="button" class="btn primary small-btn" data-ia="group">Seat together</button>`
           : it.kind === 'capped' ? html`<button type="button" class="btn small-btn" data-ia="clear">Clear</button>`
           : it.kind === 'email_failed' ? html`<button type="button" class="btn small-btn" data-ia="resend">Resend</button>`
           : it.kind === 'invite_failed' ? html`<button type="button" class="btn small-btn" data-ia="open">Open</button>`
+          : it.kind === 'added_burst' ? html`<a class="btn small-btn" href="#/customapp/find?e=${id}&source=door">See them</a>`
           : it.guestIds?.length ? html`<button type="button" class="btn small-btn" data-ia="open">Open</button>` : ''}</span></li>`)}</ul>`
       : html`<p class="ca-empty-q">${icon('checkCircle', 16)} Nothing needs you right now.</p>`);
     box.querySelectorAll('[data-ia]').forEach((b) => b.addEventListener('click', async () => {
@@ -1273,6 +1316,8 @@ export async function eventControlView(el, params, query) {
     }
   });
 
+  // The Guest check-in switch as it is now (it may have changed on this screen since it opened).
+  const mode = () => el.querySelector('[data-mode-state]')?.dataset.mode || guestCheckInOf(ev.flags);
   const qrSheet = (url, fresh) => {
     const q = qrcode(0, 'M');
     q.addData(url);
@@ -1280,11 +1325,11 @@ export async function eventControlView(el, params, query) {
     modal({
       title: 'Reception QR sheet',
       subtitle: fresh ? 'Print it now: the presence key is shown only this once (only its fingerprint is kept). Turning the key off and on again makes a new one.' : 'The guest page address. With the presence key on, print the sheet when you turn the key on.',
-      body: html`<div class="ca-qr">${raw(q.createSvgTag({ cellSize: 6, margin: 2, scalable: true, alt: 'QR code for the guest page' }))}<p><strong>${ev.name}</strong>: scan to check in.</p><p class="small muted">If this page doesn't open, please go to the registration desk.</p><p class="small mono">${url.replace(/#k=.*/, '#k=…')}</p></div>
+      body: html`<div class="ca-qr">${raw(q.createSvgTag({ cellSize: 6, margin: 2, scalable: true, alt: 'QR code for the guest page' }))}<p><strong>${ev.name}</strong>: scan to check in.</p><p data-howto>${POSTER_HOWTO[mode()]}</p><p class="small muted">If this page doesn't open, please go to the registration desk.</p><p class="small mono">${url.replace(/#k=.*/, '#k=…')}</p></div>
         <div class="ca-poster">
           <label class="field"><span>Poster</span><select data-poster-size>${Object.entries(POSTER_SIZES).map(([k, s]) => html`<option value="${k}">${s.label}</option>`)}</select></label>
           <div class="actions"><button type="button" class="btn" data-poster="pdf">${icon('download', 16)} Download PDF</button><button type="button" class="btn" data-poster="png">${icon('download', 16)} Download PNG</button></div>
-          <p class="small muted">The poster has the company, the event${ev.date || ev.venue ? ', its date and venue' : ''}, the QR code, how to check in, and the desk line. ${fresh ? 'With the presence key in it: download it now, it cannot be made again.' : ''}</p>
+          <p class="small muted">The poster has the company, the event${ev.date || ev.venue ? ', its date and venue' : ''}, the QR code, how to check in (as Guest check-in is set now: download it again if you change it), and the desk line. ${fresh ? 'With the presence key in it: download it now, it cannot be made again.' : ''}</p>
         </div>`,
       submitLabel: 'Print',
       onSubmit: () => window.print(),
@@ -1299,7 +1344,7 @@ export async function eventControlView(el, params, query) {
       try {
         const size = document.querySelector('[data-poster-size]')?.value || 'a4';
         const brand = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#5d0013';
-        saveBlob(await posterBlob({ qr: q, url: url.replace(/#k=.*/, ''), eventName: ev.name, details, company: ctx.settings?.companyName || '', brand, size, slug: ev.code }, b.dataset.poster));
+        saveBlob(await posterBlob({ qr: q, url: url.replace(/#k=.*/, ''), eventName: ev.name, details, company: ctx.settings?.companyName || '', brand, size, slug: ev.code, checkIn: mode() }, b.dataset.poster));
       } catch (err) {
         toast(`The poster could not be made: ${err.message}`, 'error');
       } finally {
@@ -1340,6 +1385,22 @@ export async function eventControlView(el, params, query) {
     }
   }));
   el.querySelector('[data-poll]')?.addEventListener('change', (e) => setFlag('pollMs', Number(e.target.value)).catch((err) => toast(err.message, 'error')));
+  el.querySelectorAll('[data-checkin-mode]').forEach((input) => input.addEventListener('change', async () => {
+    const was = el.querySelector('[data-mode-state]').dataset.mode || guestCheckInOf(ev.flags);
+    const back = () => el.querySelectorAll('[data-checkin-mode]').forEach((x) => (x.checked = x.value === was));
+    if (!(await confirmDialog(CHECKIN_CONFIRM[input.value], { confirmLabel: 'Confirm', danger: input.value === 'name', title: FLAG_LABELS.guestCheckIn }))) return back();
+    try {
+      await cmd({ type: 'setFlag', flag: 'guestCheckIn', value: input.value });
+      const state = el.querySelector('[data-mode-state]');
+      state.textContent = GUEST_CHECKIN_LABELS[input.value];
+      state.dataset.mode = input.value;
+      toast(`${FLAG_LABELS.guestCheckIn}: ${GUEST_CHECKIN_LABELS[input.value]}.`);
+      poll.reset();
+    } catch (err) {
+      back();
+      toast(err.message, 'error');
+    }
+  }));
   el.querySelector('[data-dl="json"]')?.addEventListener('click', async () => {
     const exp = await api.get(`${base}/export.json`);
     const url = URL.createObjectURL(new Blob([JSON.stringify(exp, null, 2)], { type: 'application/json' }));

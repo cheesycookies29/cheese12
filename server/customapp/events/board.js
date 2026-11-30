@@ -9,7 +9,7 @@
 // Who sees what follows the access policy (design A9): the owner and the Super Administrator see a
 // guest's record (contact details masked); other staff see name, company, industry and table only.
 import { isConfirmed, isReserved, tableCounts, whyNot, seatClassOf } from '../../../shared/customapp/seating.js';
-import { pollFor, CLASS_LABELS } from '../../../shared/customapp/statuses.js';
+import { pollFor, CLASS_LABELS, guestCheckInOf } from '../../../shared/customapp/statuses.js';
 import { guestView, changesOf, seatsOnYes } from './model.js';
 import { eventCounts, pendingApproval } from './counts.js';
 
@@ -75,6 +75,8 @@ export function roomOf(state, { role, userId, users = [] }) {
     industryId: g.industryId || null, classification: g.classification, status: isReserved(g.seat) ? 'reserved' : 'confirmed', rev: g.rev || 0,
     // A reservation made by the guest's own Yes on their invitation (0.74): shown as reserved.
     rsvp: g.seat?.via === 'rsvp',
+    // Added at the door on the guest page (check-in by name, 0.76).
+    addedAtDoor: g.source === 'guest-page',
     mine: role === 'super' || g.ownerUserId === userId,
   });
   const tables = [...state.tables].sort((a, b) => a.number - b.number).map((t) => {
@@ -147,6 +149,8 @@ export function pollReply(ev, since, build, kind = 'staff') {
 //   rsvp_no_reserved  a guest who said No and holds a reservation nobody releases automatically
 //   invite_failed     an invitation that could not be sent
 //   alarm             many failed guest page checks in 5 minutes
+//   added_burst       check-in by name (0.76): more than ADDED_ALARM guests added themselves on the
+//                     guest page in the last 5 minutes (strangers with the QR?), with the way back
 const nameOfG = (g) => g?.name?.display || `${g?.name?.first || ''} ${g?.name?.last || ''}`.trim();
 const seatWords = (state, seat) => {
   if (!seat) return 'No seat yet';
@@ -157,7 +161,8 @@ export function substituteLine(state, sub, original) {
   // The seat changing hands: the invitee's until the approval, the substitute's after it.
   return `${seatWords(state, original?.seat || sub?.seat)}: ${nameOfG(sub)} replaces ${nameOfG(original)}`;
 }
-export function exceptionsOf(state, { gate = null, users = [], outbox = [] } = {}) {
+export const ADDED_ALARM = Object.freeze({ count: 10, windowMs: 5 * 60000 });
+export function exceptionsOf(state, { gate = null, users = [], outbox = [], now = Date.now() } = {}) {
   const ev = state.event;
   const items = [];
   const byId = new Map(state.guests.map((g) => [g.id, g]));
@@ -214,13 +219,18 @@ export function exceptionsOf(state, { gate = null, users = [], outbox = [] } = {
   if (gate) {
     for (const c of gate.cappedOf(ev.id)) {
       const named = state.guests.filter((g) => g.active !== false && (g.lookup?.surnames || []).includes(c.surnameKey));
-      items.push({ kind: 'capped', at: c.at, guestIds: named.map((g) => g.id), guests: named.map(brief), surnameKey: c.surnameKey, title: `Guest page paused for the surname "${named[0]?.name?.last || c.surnameKey}"`, detail: `${c.values} different wrong numbers in 15 minutes. Clear it at the desk (Find guest), or here.` });
+      items.push({ kind: 'capped', at: c.at, guestIds: named.map((g) => g.id), guests: named.map(brief), surnameKey: c.surnameKey, title: `Guest page paused for the surname "${named[0]?.name?.last || c.surnameKey}"`, detail: `${c.values} different ${guestCheckInOf(ev.flags) === 'name' ? 'first names' : 'wrong numbers'} in 15 minutes. Clear it at the desk (Find guest), or here.` });
     }
     const a = gate.alarmOf(ev.id);
     if (a) items.unshift({ kind: 'alarm', at: a.at, guestIds: [], title: `${a.failures} failed guest page checks in 5 minutes`, detail: 'Nobody is locked out. Guests with a code (R-1234) are helped at the desk: Find guest, type the code.' });
   }
-  const top = items.filter((i) => i.kind === 'alarm');
-  return [...top, ...items.filter((i) => i.kind !== 'alarm').sort((a, b) => String(a.at).localeCompare(String(b.at)))];
+  // Check-in by name: many guests adding themselves at once (counted from the data, so a restart
+  // does not hide it), on top with the alarm.
+  const since = new Date(now - ADDED_ALARM.windowMs).toISOString();
+  const added = state.guests.filter((g) => g.source === 'guest-page' && g.active !== false && String(g.approval?.at || '') >= since);
+  if (added.length > ADDED_ALARM.count) items.unshift({ kind: 'added_burst', at: added.map((g) => g.approval.at).sort().at(-1), guestIds: added.map((g) => g.id), title: `${added.length} guests added themselves on the guest page in 5 minutes`, detail: guestCheckInOf(ev.flags) === 'name' ? 'If they are strangers (the QR code was shared), switch Guest check-in back to Surname and mobile digits (Switches, below): it applies at once. Then remove the wrong entries in Find guest (Added at the door).' : 'Guest check-in is back on Surname and mobile digits. Remove the wrong entries in Find guest (Added at the door).' });
+  const top = items.filter((i) => i.kind === 'alarm' || i.kind === 'added_burst');
+  return [...top, ...items.filter((i) => i.kind !== 'alarm' && i.kind !== 'added_burst').sort((a, b) => String(a.at).localeCompare(String(b.at)))];
 }
 
 // Each staff member's workload: waiting guests, the longest wait, when they last changed anything.

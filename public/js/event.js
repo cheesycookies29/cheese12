@@ -1,6 +1,9 @@
 // An event's guest page, /event/<code> (CUSTOM APP, 0.72): a guest types their surname and the last 4
 // digits of their mobile (or their full email) and is checked in; the page then shows their table and
-// seat as soon as staff choose it, and keeps showing it after a reload.
+// seat as soon as staff choose it, and keeps showing it after a reload. When the event's Guest check-in
+// switch is on "First and last name, anyone" (0.76), the guest types their first and last name only:
+// a name on the list checks that guest in, a name that is not adds them (checked in, waiting for a
+// table), and either way the page then waits for the table as above.
 //
 // States: closed ("Registration opens at 6:00 PM.", no inputs), verify, pending (after 4 minutes it
 // adds that the desk can help), seated (the table number in large type), referred (a code to show at
@@ -127,6 +130,62 @@ addEventListener('online', () => poll());
 addEventListener('offline', () => last && stamp(true));
 
 // ----- Verify -----
+// Send what the guest typed; a token (checked in) shows their status, anything else the desk's code.
+async function sendVerify(body, again) {
+  try {
+    const r = await fetch(`${api}/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store', referrerPolicy: 'no-referrer' });
+    const out = await r.json();
+    if (out.token) {
+      token = out.token;
+      store.set(STORE, token);
+      history.replaceState(null, '', `${location.pathname}#s=${token}`);
+      seq = out.seq;
+      render(out);
+      stamp();
+      schedule(out.pollMs || 4000);
+    } else {
+      show(`<h1 tabindex="-1">Please see the registration desk and show this code: <span class="code">${esc(out.referral || '')}</span></h1><p>A staff member will check you in.</p><button type="button" class="link" id="again">Try again</button>`);
+      document.getElementById('again').addEventListener('click', again);
+    }
+  } catch {
+    show('<h1 tabindex="-1">No connection</h1><p>Please try again in a moment, or go to the registration desk.</p><button type="button" id="again">Try again</button>');
+    document.getElementById('again').addEventListener('click', again);
+  }
+}
+const busy = () => {
+  const go = document.getElementById('go');
+  go.disabled = true;
+  go.textContent = 'Checking…';
+};
+const TRAP = '<div class="trap" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off" /></div>';
+
+// Check-in by name (0.76): the first and last name, nothing else.
+function nameForm() {
+  const shownAt = Date.now();
+  show(`<h1 tabindex="-1">Check in</h1><p>Type your first and last name.</p>
+    <form id="vf" novalidate>
+      <label for="first">First name</label><input id="first" name="first" required maxlength="80" autocomplete="given-name" autocapitalize="words" spellcheck="false" enterkeyhint="next" aria-describedby="nf-err" />
+      <label for="last">Last name</label><input id="last" name="last" required maxlength="80" autocomplete="family-name" autocapitalize="words" spellcheck="false" enterkeyhint="go" aria-describedby="nf-err" />
+      <p class="note" id="nf-err" role="alert" hidden></p>
+      ${TRAP}<button type="submit" id="go">Check in</button>
+    </form>`, { focus: false });
+  document.getElementById('first').focus();
+  document.getElementById('vf').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const empty = [f.first, f.last].find((x) => !x.value.trim());
+    if (empty) {
+      const err = document.getElementById('nf-err');
+      err.textContent = `Type your ${empty === f.first ? 'first' : 'last'} name.`;
+      err.hidden = false;
+      return empty.focus();
+    }
+    busy();
+    // Try again reads the event again: the switch may have changed back to the surname and digits.
+    sendVerify({ first: f.first.value, last: f.last.value, website: f.website.value, elapsedMs: Date.now() - shownAt, k: store.get(KEY, sessionStorage) || undefined }, start);
+  });
+}
+
 function verifyForm(useEmail = false) {
   const shownAt = Date.now();
   show(`<h1 tabindex="-1">Check in</h1><p>Type your surname and the last 4 digits of your mobile number.</p>
@@ -135,39 +194,19 @@ function verifyForm(useEmail = false) {
       ${useEmail ? '<label for="email">Your full email address</label><input id="email" name="email" type="email" inputmode="email" required maxlength="254" autocomplete="off" />'
         : '<label for="last4">Last 4 digits of your mobile</label><input id="last4" name="last4" inputmode="numeric" pattern="\\d{4}" maxlength="4" required autocomplete="off" />'}
       <button type="button" class="link" id="swap">${useEmail ? 'Use my mobile number instead' : 'Use email instead'}</button>
-      <div class="trap" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off" /></div>
+      ${TRAP}
       <button type="submit" id="go">Check in</button>
     </form>`, { focus: false });
   document.getElementById('surname').focus();
   document.getElementById('swap').addEventListener('click', () => verifyForm(!useEmail));
-  document.getElementById('vf').addEventListener('submit', async (e) => {
+  document.getElementById('vf').addEventListener('submit', (e) => {
     e.preventDefault();
     const f = e.target;
-    const go = document.getElementById('go');
-    go.disabled = true;
-    go.textContent = 'Checking…';
+    busy();
     const body = { surname: f.surname.value, website: f.website.value, elapsedMs: Date.now() - shownAt, k: store.get(KEY, sessionStorage) || undefined };
     if (useEmail) body.email = f.email.value;
     else body.last4 = f.last4.value.replace(/\D/g, '');
-    try {
-      const r = await fetch(`${api}/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store', referrerPolicy: 'no-referrer' });
-      const out = await r.json();
-      if (out.token) {
-        token = out.token;
-        store.set(STORE, token);
-        history.replaceState(null, '', `${location.pathname}#s=${token}`);
-        seq = out.seq;
-        render(out);
-        stamp();
-        schedule(out.pollMs || 4000);
-      } else {
-        show(`<h1 tabindex="-1">Please see the registration desk and show this code: <span class="code">${esc(out.referral || '')}</span></h1><p>A staff member will check you in.</p><button type="button" class="link" id="again">Try again</button>`);
-        document.getElementById('again').addEventListener('click', () => verifyForm(useEmail));
-      }
-    } catch {
-      show('<h1 tabindex="-1">No connection</h1><p>Please try again in a moment, or go to the registration desk.</p><button type="button" id="again">Try again</button>');
-      document.getElementById('again').addEventListener('click', () => verifyForm(useEmail));
-    }
+    sendVerify(body, () => start(useEmail));
   });
 }
 
@@ -251,7 +290,7 @@ async function inviteStart() {
 }
 
 // ----- Start -----
-async function start() {
+async function start(useEmail = false) {
   let ev = null;
   try {
     const r = await fetch(api, { cache: 'no-store', referrerPolicy: 'no-referrer' });
@@ -269,7 +308,7 @@ async function start() {
     return poll();
   }
   if (!ev) return desk();
-  if (ev.state === 'open') return verifyForm();
+  if (ev.state === 'open') return ev.checkIn === 'name' ? nameForm() : verifyForm(useEmail === true);
   // Closed: before the doors, when it opens; after (self check-in turned off), the desk.
   if (ev.opensAt && Date.now() < Date.parse(ev.opensAt)) return show(`<h1 tabindex="-1">Registration opens at ${esc(clock(new Date(ev.opensAt)))}.</h1><p>Come back then, or go to the registration desk.</p>`);
   return desk();

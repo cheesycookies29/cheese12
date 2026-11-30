@@ -13,7 +13,11 @@
 //   I8  a table with claims is never inactive, nor smaller than its claims
 //   I9  a reserved seat never expires (only known statuses, no hold or expiry fields)
 //   I10 the actor wrote only guests and tables they own (the Super Administrator writes any)
-import { SEAT_STATUSES, ARRIVAL, HARD_LIMIT } from './statuses.js';
+//   I11 an unlisted guest (a walk-in, a substitute, a guest added at the door) is checked in only once
+//       approved; an automatic approval (approval.auto) stands only for a guest who added themselves on
+//       the guest page (source 'guest-page', by GUEST_PAGE_ACTOR): everyone else is approved by the
+//       Super Administrator
+import { SEAT_STATUSES, ARRIVAL, HARD_LIMIT, GUEST_PAGE_ACTOR } from './statuses.js';
 import { claimsByTable, knownSeatStatus } from './seating.js';
 
 const plainObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -73,6 +77,14 @@ export function checkInvariants(state, { write = null } = {}) {
     if (g.externalKey && g.active !== false) {
       if (byKey.has(g.externalKey)) bad('I7', [byKey.get(g.externalKey), g.id], `Two records for the same invitee (${g.externalKey}).`);
       else byKey.set(g.externalKey, g.id);
+    }
+    // I11: not on the list, so checked in only once approved; approved automatically only when they
+    // added themselves on the guest page.
+    if (g.classification === 'unlisted') {
+      const ap = g.approval || {};
+      const selfAdded = g.source === 'guest-page' && ap.kind === 'self' && ap.by === GUEST_PAGE_ACTOR;
+      if (a.state === 'checked_in' && ap.state !== 'approved') bad('I11', [g.id], `${g.ref || g.id} is not on the list and is checked in without an approval.`);
+      if (ap.auto && !selfAdded) bad('I11', [g.id], `${g.ref || g.id} has an automatic approval, which only a guest added on the guest page can have.`);
     }
   }
 

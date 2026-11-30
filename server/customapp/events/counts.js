@@ -5,6 +5,8 @@
 //                 under needsApproval until decided, then approvedUnlisted)
 //   checkedIn     everyone here: invited and approved unlisted guests
 //   waiting       here, approved (or on the list), no seat yet
+//   addedAtDoor   guests who added themselves on the guest page (check-in by name, 0.76); they are
+//                 also counted in checkedIn (and approvedUnlisted), never in invited
 import { isConfirmed, isReserved } from '../../../shared/customapp/seating.js';
 import { rsvpStatusOf } from './model.js';
 
@@ -28,6 +30,7 @@ export function eventCounts(state) {
     approvedUnlisted: guests.filter((g) => isUnlisted(g) && g.approval?.state === 'approved').length,
     seated: guests.filter((g) => isConfirmed(g.seat)).length, reserved: guests.filter((g) => isReserved(g.seat)).length,
     capacity, seatsLeft: Math.max(0, capacity - claims), released: guests.filter((g) => g.released && !g.seat).length,
+    addedAtDoor: guests.filter((g) => g.source === 'guest-page').length,
     // RSVP-confirmed (spec s.199): a Yes on the invitation link (0.74), or, for a guest who has not
     // answered there, a yes in the imported list.
     rsvpYes: invited.filter((g) => (g.rsvpReply ? g.rsvpReply.answer === 'yes' : /^(yes|y|confirmed|attending)$/i.test(String(g.rsvp || '').trim()))).length, checkedInByClass: byClass,

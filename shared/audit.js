@@ -154,6 +154,7 @@ export const AUDIT_ACTIONS = {
   'customapp.alarm': 'Many failed guest page checks for an event',
   'customapp.selfcheck': 'The event seating rules check found a problem',
   'customapp.walkin': 'Recorded an event walk-in for approval',
+  'customapp.self-register': 'An event guest not on the list added themselves on the guest page',
   'customapp.substitute': 'Recorded an event substitute',
   'customapp.approve': 'Approved an event walk-in or substitute',
   'customapp.reject': 'Did not admit an event walk-in or substitute',

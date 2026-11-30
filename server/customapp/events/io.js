@@ -253,7 +253,8 @@ export function importIssues(state) {
 // Everything about the event that a recovery needs: the event, its tables, every guest with their
 // seat claim (reserved and confirmed), the change log and the outbox. Status tokens, lookup keys,
 // per-device flags and invitation link hashes (and sealed links waiting in the outbox) are left out. sha256 is the SHA-256 of this JSON with sha256 set to "".
-const GUEST_EXPORT = ['id', 'ref', 'externalKey', 'name', 'designation', 'company', 'industryId', 'industryText', 'email', 'mobile', 'classification', 'tags', 'rsvp', 'ownerUserId', 'arrival', 'approval', 'substituteFor', 'substitutedBy', 'groupId', 'seat', 'released', 'notify', 'deskOnly', 'altSurnames', 'active', 'rev'];
+// source (0.76): 'guest-page' for a guest who added themselves on the guest page (check-in by name).
+const GUEST_EXPORT = ['id', 'ref', 'externalKey', 'source', 'name', 'designation', 'company', 'industryId', 'industryText', 'email', 'mobile', 'classification', 'tags', 'rsvp', 'ownerUserId', 'arrival', 'approval', 'substituteFor', 'substitutedBy', 'groupId', 'seat', 'released', 'notify', 'deskOnly', 'altSurnames', 'active', 'rev'];
 const EVENT_EXPORT = ['id', 'app', 'code', 'name', 'venue', 'date', 'status', 'superAdminUserId', 'staff', 'industries', 'settings', 'window', 'flags', 'room', 'refPrefix', 'importAck', 'seq', 'rev', 'demo'];
 const only = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 
@@ -284,6 +285,9 @@ export function csvCell(v) {
 }
 const csv = (rows) => `${rows.map((r) => r.map(csvCell).join(',')).join('\r\n')}\r\n`;
 
+// Where a guest came from, in words: the imported list, a walk-in or substitute staff recorded, or
+// added at the door on the guest page (check-in by name, 0.76).
+const sourceText = (g) => (g.source === 'guest-page' ? 'Added at the door (guest page)' : g.classification !== 'unlisted' ? 'Guest list' : g.substituteFor || g.approval?.kind === 'substitute' ? 'Substitute' : 'Walk-in');
 export function exportCsv(exp, kind = 'guests', { names = {} } = {}) {
   const tables = new Map(exp.tables.map((t) => [t.id, t]));
   const industries = new Map((exp.event.industries || []).map((i) => [i.id, i.name]));
@@ -294,9 +298,9 @@ export function exportCsv(exp, kind = 'guests', { names = {} } = {}) {
     for (const g of seated) rows.push([tables.get(g.seat.tableId)?.number ?? '', g.seat.seatNo ?? '', g.ref, g.name?.display, g.company, CLASS_LABELS[g.classification], SEAT_LABELS[g.seat.status] || g.seat.status, arrival(g)]);
     return csv(rows);
   }
-  const rows = [['Ref', 'First name', 'Surname', 'Designation', 'Company', 'Industry', 'Class', 'RSVP', 'Email', 'Mobile', 'Owner', 'Arrival', 'Checked in at', 'Table', 'Seat', 'Seat status', 'Desk only']];
+  const rows = [['Ref', 'First name', 'Surname', 'Designation', 'Company', 'Industry', 'Class', 'RSVP', 'Email', 'Mobile', 'Owner', 'Arrival', 'Checked in at', 'Table', 'Seat', 'Seat status', 'Desk only', 'Source', 'Active']];
   for (const g of exp.guests) {
-    rows.push([g.ref, g.name?.first, g.name?.last, g.designation, g.company, industries.get(g.industryId) || g.industryText || '', CLASS_LABELS[g.classification], g.rsvp, g.email, g.mobile, names[g.ownerUserId] || '', arrival(g), g.arrival?.at ? fmtManila(g.arrival.at) : '', g.seat ? tables.get(g.seat.tableId)?.number ?? '' : '', g.seat?.seatNo ?? '', g.seat ? SEAT_LABELS[g.seat.status] || g.seat.status : '', g.deskOnly ? 'Yes' : '']);
+    rows.push([g.ref, g.name?.first, g.name?.last, g.designation, g.company, industries.get(g.industryId) || g.industryText || '', CLASS_LABELS[g.classification], g.rsvp, g.email, g.mobile, names[g.ownerUserId] || '', arrival(g), g.arrival?.at ? fmtManila(g.arrival.at) : '', g.seat ? tables.get(g.seat.tableId)?.number ?? '' : '', g.seat?.seatNo ?? '', g.seat ? SEAT_LABELS[g.seat.status] || g.seat.status : '', g.deskOnly ? 'Yes' : '', sourceText(g), g.active === false ? 'No (removed)' : 'Yes']);
   }
   return csv(rows);
 }
