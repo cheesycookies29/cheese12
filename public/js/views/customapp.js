@@ -29,6 +29,7 @@ import { livePoll } from './customapp-live.js';
 import { mountRoomPlan } from './customapp-room.js';
 import qrcode from '../vendor/qrcode.js';
 import { richEditor, wireRichEditor } from '../richeditor.js';
+import { POSTER_SIZES, posterBlob, saveBlob } from '../poster.js';
 import { openScanner, scanButton } from './customapp-scan.js';
 
 const STORE = 'core-ca-event';
@@ -1279,10 +1280,32 @@ export async function eventControlView(el, params, query) {
     modal({
       title: 'Reception QR sheet',
       subtitle: fresh ? 'Print it now: the presence key is shown only this once (only its fingerprint is kept). Turning the key off and on again makes a new one.' : 'The guest page address. With the presence key on, print the sheet when you turn the key on.',
-      body: html`<div class="ca-qr">${raw(q.createSvgTag({ cellSize: 6, margin: 2, scalable: true, alt: 'QR code for the guest page' }))}<p><strong>${ev.name}</strong>: scan to check in.</p><p class="small muted">If this page doesn't open, please go to the registration desk.</p><p class="small mono">${url.replace(/#k=.*/, '#k=…')}</p></div>`,
+      body: html`<div class="ca-qr">${raw(q.createSvgTag({ cellSize: 6, margin: 2, scalable: true, alt: 'QR code for the guest page' }))}<p><strong>${ev.name}</strong>: scan to check in.</p><p class="small muted">If this page doesn't open, please go to the registration desk.</p><p class="small mono">${url.replace(/#k=.*/, '#k=…')}</p></div>
+        <div class="ca-poster">
+          <label class="field"><span>Poster</span><select data-poster-size>${Object.entries(POSTER_SIZES).map(([k, s]) => html`<option value="${k}">${s.label}</option>`)}</select></label>
+          <div class="actions"><button type="button" class="btn" data-poster="pdf">${icon('download', 16)} Download PDF</button><button type="button" class="btn" data-poster="png">${icon('download', 16)} Download PNG</button></div>
+          <p class="small muted">The poster has the company, the event${ev.date || ev.venue ? ', its date and venue' : ''}, the QR code, how to check in, and the desk line. ${fresh ? 'With the presence key in it: download it now, it cannot be made again.' : ''}</p>
+        </div>`,
       submitLabel: 'Print',
       onSubmit: () => window.print(),
     });
+    // The downloadable poster (0.75.3), drawn in this browser from the same QR code.
+    const details = [
+      ev.date ? new Date(`${ev.date}T04:00:00Z`).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + (ev.settings?.invitation?.time ? ` · ${ev.settings.invitation.time}` : '') : '',
+      ev.venue || '',
+    ];
+    document.querySelectorAll('[data-poster]').forEach((b) => b.addEventListener('click', async () => {
+      b.disabled = true;
+      try {
+        const size = document.querySelector('[data-poster-size]')?.value || 'a4';
+        const brand = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#5d0013';
+        saveBlob(await posterBlob({ qr: q, url: url.replace(/#k=.*/, ''), eventName: ev.name, details, company: ctx.settings?.companyName || '', brand, size, slug: ev.code }, b.dataset.poster));
+      } catch (err) {
+        toast(`The poster could not be made: ${err.message}`, 'error');
+      } finally {
+        b.disabled = false;
+      }
+    }));
   };
   el.querySelector('#ca-qr')?.addEventListener('click', () => qrSheet(`${location.origin}/event/${ev.code}`, false));
   el.querySelector('[data-qrkey]')?.addEventListener('change', async (e) => {

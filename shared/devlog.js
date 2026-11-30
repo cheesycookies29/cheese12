@@ -29,6 +29,16 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.75.3-alpha',
+    date: '2026-11-30',
+    title: 'Reception QR poster, downloadable as PDF or PNG',
+    modules: ['customapp'],
+    notes: 'public/js/poster.js draws the poster on a canvas in the browser (so a presence key in the QR code never leaves it) and wraps it, for the PDF, in a one-page PDF around one JPEG with no library (imagePdf). Checked: CORE\'s PDF reader opens it and returns the image unchanged (test/poster.test.js); jsQR reads the drawn QR back to the exact link, key included, at A4 and A5.',
+    changes: [
+      ['new', 'customapp', 'Reception QR sheet: Poster, A4 (easel, 1654 x 2339 px) or A5 (desk, 1166 x 1654 px), Download PDF or Download PNG. The company in a band in the brand colour, CHECK IN HERE, the event\'s name (two lines at most), date and time and venue, the QR code with its quiet zone on a framed card, "Scan with your phone camera" and what to type, the desk line, and the guest page\'s address without the key. Fonts are loaded before drawing; files are named reception-qr-<event code>-<size>.'],
+    ],
+  },
+  {
     version: '0.75.2-alpha',
     date: '2026-11-30',
     title: 'Corp Comm YEP tool shown under Tools',

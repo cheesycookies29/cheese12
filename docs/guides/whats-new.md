@@ -9,6 +9,9 @@ order: 2
 
 ## November 2026
 
+### A reception QR poster to download (0.75.3)
+- Corp Comm YEP tool → **Event control** → **Reception QR sheet** now makes a poster: **A4 poster (easel)** or **A5 card (desk)**, as a **PDF** to print or a **PNG** for a screen, with the company, the event's name, date, time and venue, the QR code and how to check in. See [Running an event in Corp Comm YEP tool](custom-app-events).
+
 ### Corp Comm YEP tool moves to Tools (0.75.2)
 - **Corp Comm YEP tool** is now under **Tools** on the CORE home and in the **modules** button at the top right, beside PDF Studio, instead of under **Your modules**. It shows only to the people who can open it. Nothing else changes: its menu, events, permissions and the switch in Admin panel → Modules stay the same. See [Running an event in Corp Comm YEP tool](custom-app-events).
 
