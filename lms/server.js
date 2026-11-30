@@ -162,7 +162,7 @@ function sendFile(req, res, file, extra = {}) {
 }
 
 function serveStatic(req, url, res) {
-  // The single-page apps: the ATLAS home page (/), ATLAS Learn (/lms/), its admin panel (/admin), ATLAS People (/hris/), ATLAS Academic (/academic/), ATLAS Finance (/finance/), ATLAS Tools (/tools/), ATLAS Documents (/documents/) and Help (/help/).
+  // The single-page apps: the ATLAS home page (/), ATLAS Learn (/lms/), its admin panel (/admin), ATLAS People (/hris/), ATLAS Academic (/academic/), ATLAS Finance (/finance/), ATLAS Tools (/tools/), ATLAS Documents (/documents/), Help (/help/) and Chat (/chat/).
   if (url.pathname === '/admin' || url.pathname === '/admin/') return sendFile(req, res, path.join(PUBLIC, 'admin', 'index.html'));
   if (url.pathname === '/lms') return send(res, 302, '', 'text/plain', { Location: '/lms/' });
   if (url.pathname === '/lms/') return sendFile(req, res, path.join(PUBLIC, 'lms', 'index.html'));
@@ -181,6 +181,8 @@ function serveStatic(req, url, res) {
   // A link to documents for someone outside the school (ATLAS Documents): the page reads the token from its address.
   if (url.pathname.startsWith('/share/')) return sendFile(req, res, path.join(PUBLIC, 'share.html'), { 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow' });
   if (url.pathname === '/help') return send(res, 302, '', 'text/plain', { Location: '/help/' });
+  if (url.pathname === '/chat') return send(res, 302, '', 'text/plain', { Location: '/chat/' });
+  if (url.pathname === '/chat/') return sendFile(req, res, path.join(PUBLIC, 'chat', 'index.html'));
   if (url.pathname === '/help/') return sendFile(req, res, path.join(PUBLIC, 'help', 'index.html'));
   if (/^\/verify\/[A-Za-z0-9-]{4,40}$/.test(url.pathname)) return sendFile(req, res, path.join(PUBLIC, 'verify.html')); // a document's verification page
   for (const [prefix, dir] of Object.entries(STATIC_DIRS)) {

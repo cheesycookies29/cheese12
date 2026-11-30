@@ -744,7 +744,8 @@ Chat lets people write to each other in every system. Who may write to whom foll
 1. Choose **System → Chat** (in the Admin panel, People, Academic or Finance).
 2. Under **Who may chat**, tick or untick each kind: **Chat** itself, **Employees with each other**, **Employee groups**, **Teachers and their students**, **Teachers and parents**, **Parents and their students** and **Class chats**.
 3. Under **Offices people can write to**, choose the offices that take chats: the registrar's office, the cashier, the HR office and the accounting office. Whoever works there at the person's campus answers. An office is offered only to people whose campus has someone in it; administrators never answer for an office, so they do not see these chats either.
-4. Set **Minutes a sender may change or remove their own message** (0: never), then choose **Save**.
+4. Under **Files in chat**, set the **Largest file (MB)** (1 to 10) and tick the **Kinds of file accepted** (pictures, PDF, Word, Excel, PowerPoint, Office 97–2003, OpenDocument and text by default; also RTF, ZIP, audio and video). Untick **Files in chat** under **Who may chat** to stop files altogether.
+5. Set **Minutes a sender may change or remove their own message** (0: never), then choose **Save**.
 
 ![System → Chat: reported messages and who may chat](admin-system-chat.jpg)
 
@@ -786,7 +787,7 @@ When someone reports a message, you are told on the bell and it waits under **Re
 | System | Single sign-on | Signing in with the school's Keycloak account |
 | System | Cloudflare | Putting ATLAS behind Cloudflare at a name on the school's own domain; only accepting visitors through Cloudflare; switching it off |
 | System | Document circulation | Every downloadable form of every system but Documents, with its tag: the forms awaiting a file (**Upload the file**, **Not used here**), upload, new versions with who and when, **Versions** to pick an earlier one and **Download** it, restore, publish, retire; also on the ATLAS home under **Tools** |
-| System | Chat | Who may chat (employees, teachers and students, parents, class chats, groups), the offices that take chats, the minutes to change a message, and the **Reported messages** to keep or remove |
+| System | Chat | Who may chat (employees, teachers and students, parents, class chats, groups, files), the offices that take chats, the largest file and the kinds accepted, the minutes to change a message, and the **Reported messages** to keep or remove |
 | System | Audit log | Sign-ins, failed sign-ins, every change (field by field) and refused requests, with a check that the log is intact; export |
 | System | Security monitor | The server's checks, refused requests and addresses to watch, the controls in force, traffic and response times, and who is signed in; the metrics token |
 | Elsewhere | ATLAS home | The ATLAS home page, in a new tab |

@@ -120,11 +120,12 @@ const fail = (msg, status = 400) => {
 // options.formsDir: where Document circulation keeps its encrypted form files (default: data/forms).
 // options.applicantFilesDir: where job applicants' documents are kept, encrypted (default: data/applicant-files).
 // options.chatWaitMs: how long a chat tab's waiting request is held (default 25 s; shorter in tests).
+// options.chatFilesDir: where chat keeps its encrypted files (default: data/chat-files).
 // options.cloudflareFetch / options.cloudflareHelper: fetch for Cloudflare's API and the AWS instance
 // metadata, and where the server's Cloudflare helper is installed, for tests (default: fetch, /usr/local/sbin/ltdc-lms-cloudflare).
 // Addresses a page calls by itself while open (chat's waiting request and its count): not activity.
 const UNATTENDED = new Set(['/api/me/chat/wait', '/api/me/chat/count']);
-export function createApi(db, { clock = () => new Date(), setupCode = process.env.SETUP_CODE || '', ssoSecret, ssoFetch, cloudflareFetch, cloudflareHelper, ssoLookup, rateLimits = process.env.RATE_LIMITS || '', sealAtStart = true, secrets = createSecrets(db.dir), documentsDir, formsDir, applicantFilesDir, secureCookies = cookiesSecureByDefault(), chatWaitMs } = {}) {
+export function createApi(db, { clock = () => new Date(), setupCode = process.env.SETUP_CODE || '', ssoSecret, ssoFetch, cloudflareFetch, cloudflareHelper, ssoLookup, rateLimits = process.env.RATE_LIMITS || '', sealAtStart = true, secrets = createSecrets(db.dir), documentsDir, formsDir, applicantFilesDir, secureCookies = cookiesSecureByDefault(), chatWaitMs, chatFilesDir } = {}) {
   const sameCode = (given) => {
     const a = createHash('sha256').update(String(given ?? '')).digest();
     const b = createHash('sha256').update(setupCode).digest();
@@ -743,7 +744,9 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     addAuditDemo(db.data, clock().getTime());
     db.data.notifications = db.data.notifications.filter((n) => before.has(n.id));
     addNotificationsDemo(db.data, clock().getTime());
+    chat.removeDemoFiles(); // the old demo's chat files, before its messages go
     addChatDemo(db.data, clock().getTime()); // a few conversations between the demo accounts
+    chat.addDemoFiles(demoPdf); // and one file in a class chat (a generated PDF, encrypted like the rest)
     dueDates.sweep(); // the demo's due dates on HR's bell (demo: true, removed with it)
     hris.sweepReminders(); // the demo's requests waiting past the reminder day (demo: true, removed with it)
     db.save();
@@ -760,6 +763,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     recruitment.docs.removeDemo(); // after the demo accounts and openings are gone
     removeAuditDemo(db.data);
     removeNotificationsDemo(db.data);
+    chat.removeDemoFiles();
     removeChatDemo(db.data);
     tidyAvatars(db.data, avatars);
     dueDates.sweep(); // the bell's markers and the due-date marks of the demo employees go
@@ -1021,7 +1025,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   // ----- Notifications: the bell in every system's top bar (server/notifications.js) -----
   registerNotificationRoutes(route, { db, clock });
   // ----- Chat: messages between people, in every system (server/chat.js) -----
-  const chat = registerChatRoutes(route, { db, clock, today: () => ctx.today(), hit: (name, key, message) => limits.hit(name, key, message), waitMs: chatWaitMs });
+  const chat = registerChatRoutes(route, { db, clock, today: () => ctx.today(), hit: (name, key, message) => limits.hit(name, key, message), waitMs: chatWaitMs, secrets, dir: chatFilesDir, downloads });
   handle.chat = chat;
   // ----- System → Security monitor (administrators), and its metrics export -----
   registerMonitorRoutes(route, { db, monitor, audit, record: (e) => audit.record(e), sec: security, rateLimits: rateLimits !== 'off', routes, sessions: openSessions, version: APP_VERSION });

@@ -21,6 +21,23 @@ export const GROUP_MEMBERS_MAX = 60;
 export const REPORT_REASON_MAX = 300;
 export const EDIT_MINUTES_RANGE = [0, 1440];
 
+// Reactions on a message: one per person (choosing another replaces it; the same one again takes it off).
+export const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+export const REACTION_NAMES = { '👍': 'Like', '❤️': 'Love', '😂': 'Funny', '😮': 'Surprised', '😢': 'Sad', '🙏': 'Thank you' };
+
+// Files on a message: up to FILES_PER_MESSAGE, each at most settings.maxFileMB, of the kinds the school
+// allows (checked from the file's bytes, as in ATLAS Documents), kept encrypted on the server.
+export const FILES_PER_MESSAGE = 4;
+export const FILE_MB_RANGE = [1, 10];
+export const CHAT_FILE_CHOICES = [
+  ['pdf', 'PDF'], ['image', 'Pictures'], ['word', 'Word'], ['excel', 'Excel'], ['powerpoint', 'PowerPoint'],
+  ['legacy', 'Office 97–2003'], ['opendocument', 'OpenDocument'], ['rtf', 'Rich Text (RTF)'], ['text', 'Text and CSV'],
+  ['archive', 'ZIP archives'], ['audio', 'Audio'], ['video', 'Video'],
+];
+export const CHAT_FILE_DEFAULT = ['pdf', 'image', 'word', 'excel', 'powerpoint', 'legacy', 'opendocument', 'text'];
+// Pictures the browser shows in the conversation (others are a file card to download).
+export const PREVIEW_EXTS = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+
 // The kinds of conversation.
 export const CHAT_KINDS = {
   direct: 'One to one',
@@ -51,9 +68,11 @@ export const CHAT_SWITCHES = [
   ['teacherGuardian', 'Teachers and parents', 'A teacher and the parents and guardians of their students.'],
   ['guardianStudent', 'Parents and their students', 'A parent or guardian and the students linked to them.'],
   ['classChats', 'Class chats', 'A group chat for each section: its teacher and enrolled students. The teacher can let only themself post.'],
+  ['files', 'Files in chat', 'People may attach files to messages (pictures, PDFs, Office files…), up to 4 at a time. Files are encrypted on the server.'],
 ];
 export const DEFAULT_CHAT_SETTINGS = {
-  enabled: true, staff: true, staffGroups: true, teacherStudent: true, teacherGuardian: true, guardianStudent: true, classChats: true,
+  enabled: true, staff: true, staffGroups: true, teacherStudent: true, teacherGuardian: true, guardianStudent: true, classChats: true, files: true,
+  maxFileMB: 10, fileFamilies: [...CHAT_FILE_DEFAULT],
   offices: Object.fromEntries(OFFICE_IDS.map((id) => [id, true])),
   editMinutes: 15,
 };
@@ -65,6 +84,10 @@ export function mergeChatSettings(s = {}) {
   out.offices = Object.fromEntries(OFFICE_IDS.map((id) => [id, typeof offices[id] === 'boolean' ? offices[id] : true]));
   const m = Math.round(Number(src.editMinutes));
   out.editMinutes = Number.isFinite(m) ? Math.min(EDIT_MINUTES_RANGE[1], Math.max(EDIT_MINUTES_RANGE[0], m)) : DEFAULT_CHAT_SETTINGS.editMinutes;
+  const mb = Math.round(Number(src.maxFileMB));
+  out.maxFileMB = Number.isFinite(mb) ? Math.min(FILE_MB_RANGE[1], Math.max(FILE_MB_RANGE[0], mb)) : DEFAULT_CHAT_SETTINGS.maxFileMB;
+  const fams = Array.isArray(src.fileFamilies) ? CHAT_FILE_CHOICES.map(([id]) => id).filter((id) => src.fileFamilies.includes(id)) : [];
+  out.fileFamilies = fams.length ? fams : [...CHAT_FILE_DEFAULT];
   return out;
 }
 

@@ -142,13 +142,27 @@ You are never told about your own actions. Notifications are kept for 60 days. P
 Chat is for short messages to the people you study or work with, in every system. Who you can write to follows your links at the school: a teacher and the students in the sections they teach; a parent and their children, and their children's teachers; employees with each other. Students do not start chats with other students; they talk in their **class chat**.
 
 1. Choose the **chat** button in the top bar (the speech bubble, beside the bell). A red number shows how many messages you have not read.
-2. The latest conversations are listed. Choose one to open it, or choose **Open chat** for the **Chat** page.
+2. The latest conversations are listed. Choose one, or **Open chat**: the **Chat** page opens in its own tab, apart from the system you were in (like Help). Choosing **Open chat** again goes back to that tab. You can also go straight to `/chat/` on your school's ATLAS address.
 3. To start one, choose **New**, then a person from the list, or type part of a name in **Find a person**.
 4. Type your message and press `Enter` to send it. `Shift`+`Enter` starts a new line.
 
 ![The Chat page, with a class chat open](getting-started-chat.jpg)
 
 Each section has a **class chat** for its teacher and enrolled students; it shows in your list when the term starts. New messages appear by themselves, and the other person sees *Seen* under your message once they read it. Web addresses in a message become links.
+
+### Send a file or a picture
+
+1. In a conversation, choose the **paper clip** beside the message box and pick up to 4 files. You can also drop files on the conversation, or paste a picture.
+2. Each file shows above the message box while it is sent and checked. Choose its **×** to take it off.
+3. Add a message if you like, and press `Enter`.
+
+Pictures show in the conversation; choose one to see it in full. Other files show as a card: choose it to download. Files may be up to 10 MB (unless the school chose less), of the kinds the school allows: pictures, PDF and Office files by default. ATLAS checks each file from its contents, so a renamed program or an Office file with macros is refused. Files are kept encrypted on the school's server, and removing a message removes its files.
+
+### React to a message
+
+1. Point at a message and choose the **smiley** beside it (on a phone, it is always there).
+2. Choose 👍, ❤️, 😂, 😮, 😢 or 🙏. The reaction shows under the message with a count; point at it to see who reacted.
+3. To take it off, choose your reaction again (it is highlighted). Choosing another one replaces it: each person has one reaction per message.
 
 ### Write to an office
 
@@ -320,7 +334,7 @@ Fill the form in and hand it in where it says. A form you cannot find may not be
 | Bell (top bar) | Your notifications: the latest, **Mark all as read**, **Unread only** and **See all notifications** |
 | Notifications | The full list, by system and unread, with **Show more** |
 | Chat button (top bar) | The speech bubble beside the bell: unread messages, the latest conversations, **New** and **Open chat** |
-| Chat | Your conversations on the left (one to one, class chats, groups and offices, with **Find a conversation**), the open one on the right; **New chat**; the gear for **Mute**, **People** and, for a class's teacher, **Only I can post** |
+| Chat | A page of its own (`/chat/`, its own tab): your conversations on the left (one to one, class chats, groups and offices, with **Find a conversation**), the open one on the right with the **paper clip** for files; **New chat**; the smiley on a message for reactions; the gear for **Mute**, **People** and, for a class's teacher, **Only I can post** |
 | ATLAS home page | Your greeting, account type and campus, **Your systems** (all at once in **Compact**, the default, or as **Cards** with figures from your work in a row with arrows and dots; a star to pin), **Tools** (PDF Studio, for the account types that have it), **Administration** (administrators and registrars: the Admin panel and shortcuts into it), **Announcements** and **Upcoming events** |
 | Academic tile | Academic records: student records, registration, grades and registrar services. For students, teachers, registrars, deans and administrators |
 | Learn tile | Classes, lessons, quizzes, attendance, grades and enrollment. For students, parents and guardians, and teachers; registrars and administrators open its admin panel |

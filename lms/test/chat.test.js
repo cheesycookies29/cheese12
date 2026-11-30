@@ -409,3 +409,72 @@ test('review fixes: administrators never answer for an office; edits are all or 
   assert.ok((await t1.get('/api/me/chat/people?q=Tina')).people.some((p) => p.id === t2.id));
   assert.ok(!byUsername.people.some((p) => p.id === t2.id));
 });
+
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+const b64 = (buf) => Buffer.from(buf).toString('base64');
+
+test('files: checked from their bytes, sent with a message, opened only by the people in the conversation, gone with the message', async () => {
+  const { demoPdf } = await import('../server/demo.js');
+  const f = await school();
+  const { t1, s1, s2, admin } = f;
+  const th = await start(s1, t1);
+  // A picture and a PDF, each sent as it is picked.
+  const pic = await s1.post(`/api/me/chat/${th.id}/files`, { name: 'whiteboard.png', data: PNG });
+  assert.equal(pic.preview, true);
+  const pdf = await s1.post(`/api/me/chat/${th.id}/files`, { name: 'report.pdf', data: b64(demoPdf('Report')) });
+  assert.equal(pdf.family, 'pdf');
+  // Refused: a program called .pdf, a kind the school does not accept, nothing at all.
+  await assert.rejects(s1.post(`/api/me/chat/${th.id}/files`, { name: 'notes.pdf', data: b64(Buffer.concat([Buffer.from('MZ'), Buffer.alloc(200)])) }), status(400));
+  await assert.rejects(s1.post(`/api/me/chat/${th.id}/files`, { name: 'tool.exe', data: b64(Buffer.from('MZ....')) }), status(400));
+  await assert.rejects(s1.post(`/api/me/chat/${th.id}/files`, { name: 'x.png', data: '' }), status(400));
+  // A message of files only.
+  const m = await s1.post(`/api/me/chat/${th.id}/messages`, { text: '', files: [pic.id, pdf.id] });
+  assert.deepEqual(m.files.map((x) => x.name), ['whiteboard.png', 'report.pdf']);
+  assert.match((await t1.get('/api/me/chat')).threads.find((x) => x.id === th.id).lastMessage.text, /📎 whiteboard\.png and 1 more/);
+  // A sent file cannot be used again; another person's upload cannot be used at all.
+  await assert.rejects(s1.post(`/api/me/chat/${th.id}/messages`, { text: 'again', files: [pic.id] }), status(400));
+  const theirs = await t1.post(`/api/me/chat/${th.id}/files`, { name: 'a.png', data: PNG });
+  await assert.rejects(s1.post(`/api/me/chat/${th.id}/messages`, { text: 'x', files: [theirs.id] }), status(400));
+  // The teacher opens the picture: the same bytes, as a download that never runs.
+  const got = await t1.get(m.files[0].url);
+  assert.deepEqual(Buffer.from(got.raw), Buffer.from(PNG, 'base64'));
+  assert.match(got.headers['Content-Disposition'], /^attachment/);
+  assert.equal(got.headers['X-Content-Type-Options'], 'nosniff');
+  // Nobody outside the conversation, administrators included.
+  await assert.rejects(s2.get(m.files[0].url), status(404));
+  await assert.rejects(admin.get(m.files[0].url), status(404));
+  // Removed: its files go from the server too.
+  await s1.del(`/api/me/chat/messages/${m.id}`);
+  await assert.rejects(t1.get(m.files[0].url), status(404));
+  // Switched off, or a smaller limit.
+  await admin.put('/api/system/chat/settings', { maxFileMB: 1 });
+  await assert.rejects(s1.post(`/api/me/chat/${th.id}/files`, { name: 'big.txt', data: b64(Buffer.alloc(1100000, 97)) }), (err) => err.status === 400 && /larger than 1 MB/.test(err.message));
+  await admin.put('/api/system/chat/settings', { fileFamilies: ['pdf'] });
+  await assert.rejects(s1.post(`/api/me/chat/${th.id}/files`, { name: 'p.png', data: PNG }), status(400));
+  await admin.put('/api/system/chat/settings', { files: false });
+  await assert.rejects(s1.post(`/api/me/chat/${th.id}/files`, { name: 'r.pdf', data: b64(demoPdf('R')) }), status(403));
+  assert.equal((await s1.get('/api/me/chat')).files, false);
+});
+
+test('reactions: one per person, the same again takes it off, shown with who reacted', async () => {
+  const f = await school();
+  const { t1, s1, admin } = f;
+  const th = await start(s1, t1);
+  const m = await send(t1, th.id, 'Quiz moved to Friday.');
+  let v = await s1.put(`/api/me/chat/messages/${m.id}/react`, { emoji: '👍' });
+  assert.deepEqual(v.reactions.map((r) => [r.emoji, r.count, r.mine]), [['👍', 1, true]]);
+  v = await t1.put(`/api/me/chat/messages/${m.id}/react`, { emoji: '👍' });
+  assert.deepEqual(v.reactions.map((r) => [r.emoji, r.count, r.mine]), [['👍', 2, true]]);
+  assert.equal(v.reactions[0].names.length, 2);
+  v = await s1.put(`/api/me/chat/messages/${m.id}/react`, { emoji: '🙏' });
+  assert.deepEqual(v.reactions.map((r) => [r.emoji, r.count]), [['👍', 1], ['🙏', 1]], 'choosing another replaces');
+  v = await s1.put(`/api/me/chat/messages/${m.id}/react`, { emoji: '🙏' });
+  assert.deepEqual(v.reactions.map((r) => r.emoji), ['👍'], 'the same again takes it off');
+  await assert.rejects(s1.put(`/api/me/chat/messages/${m.id}/react`, { emoji: '💩' }), status(400));
+  await assert.rejects(f.s2.put(`/api/me/chat/messages/${m.id}/react`, { emoji: '👍' }), status(404));
+  await assert.rejects(admin.put(`/api/me/chat/messages/${m.id}/react`, { emoji: '👍' }), status(404));
+  // A removed message keeps no reactions.
+  await t1.del(`/api/me/chat/messages/${m.id}`);
+  assert.deepEqual((await s1.get(`/api/me/chat/${th.id}`)).messages[0].reactions, []);
+  await assert.rejects(s1.put(`/api/me/chat/messages/${m.id}/react`, { emoji: '👍' }), status(400));
+});

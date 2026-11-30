@@ -8,7 +8,7 @@ import { ctx, openChangePassword } from '../shell.js';
 import { avatar, editMyAvatar, loadAvatars } from './avatars.js';
 import { twoFactorCard, wireTwoFactorCard } from './two-factor.js';
 import { notificationsView } from './notifications.js';
-import { chatView } from './chat.js';
+import { chatHref } from './chat.js';
 
 const row = (label, value) => html`<div><dt>${label}</dt><dd>${value || html`<span class="muted">—</span>`}</dd></div>`;
 // The change-password address for this system (each system checks its own session).
@@ -155,6 +155,7 @@ export const accountRoutes = () => [
   ['/profile/:id', profileView, (u) => u.role === 'admin'],
   ['/security', securityView],
   ['/notifications', notificationsView], // the bell's full list (public/js/account/notifications.js)
-  ['/messages', chatView, (u) => u.role !== 'applicant'], // Chat (public/js/account/chat.js)
-  ['/messages/:id', chatView, (u) => u.role !== 'applicant'],
+  // Chat is its own page (/chat/); addresses from before it moved there still lead to it.
+  ['/messages', () => location.replace(chatHref())],
+  ['/messages/:id', (_el, p) => location.replace(chatHref(p.id))],
 ];

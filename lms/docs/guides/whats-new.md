@@ -9,6 +9,11 @@ order: 2
 
 ## November 2026
 
+### Chat: its own page, files and reactions (30 November)
+- **Chat is a page of its own** at `/chat/`, like Help: the chat button's **Open chat** opens it in its own tab, whatever system you are in, instead of inside Learn or People ([Chat with someone](getting-started#chat-with-someone)).
+- **Files:** the paper clip sends up to 4 files on a message (or drop them, or paste a picture). Pictures show in the conversation; other files download. Each is checked from its contents and kept encrypted; removing a message removes its files ([Send a file or a picture](getting-started#send-a-file-or-a-picture)). Administrators set the largest file and the kinds accepted under **System → Chat** ([admin guide](admin#set-who-may-chat-and-decide-on-reported-messages)).
+- **Reactions:** the smiley on a message adds 👍, ❤️, 😂, 😮, 😢 or 🙏, one per person, with who reacted on hover ([React to a message](getting-started#react-to-a-message)).
+
 ### Chat: messages between people, in every system (30 November)
 - A **chat** button (the speech bubble) now sits beside the bell in every system and on the ATLAS home page, with the **Chat** page behind it: one-to-one chats, a **class chat** for each section, **groups** of employees, and the **registrar's office, cashier, HR office and accounting office** as help desks that whoever works there answers. Who may write to whom follows the school's links, never anyone to anyone: teachers and their students, parents and their children and the children's teachers, employees with each other. Students do not start chats with other students. Messages arrive without reloading, show *Seen*, and can be changed or removed for 15 minutes. See [Chat with someone](getting-started#chat-with-someone), [Use your class chat](teacher#use-your-class-chat) and [Write to your child's teacher](parent#write-to-your-child-s-teacher).
 - **Reporting:** **Report to the administrators** on any message sends it, with the five before it, to the administrators, who are told on the bell and choose **Keep the message** or **Remove it for everyone** under **System → Chat**. Administrators cannot read conversations. They also choose there who may chat and which offices take chats ([admin guide](admin#set-who-may-chat-and-decide-on-reported-messages)); the same switches are in the Settings center.

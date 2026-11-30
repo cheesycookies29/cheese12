@@ -6,7 +6,7 @@ import { api } from '../api.js';
 import { html, mount, toast, modal, badge, fmtDateTime } from '../ui.js';
 import { icon } from '../icons.js';
 import { pageHead } from '../shell.js';
-import { CHAT_SWITCHES, CHAT_OFFICES, CHAT_KINDS } from '/shared/chat.js';
+import { CHAT_SWITCHES, CHAT_OFFICES, CHAT_KINDS, CHAT_FILE_CHOICES, FILE_MB_RANGE } from '/shared/chat.js';
 
 const STATUS = { open: ['Open', 'amber'], kept: ['Kept', 'gray'], removed: ['Removed', 'red'] };
 
@@ -59,6 +59,12 @@ export async function chatAdminView(el) {
         <div class="chat-switches">
           ${CHAT_OFFICES.map((o) => html`<label class="check-row"><input type="checkbox" name="office:${o.id}" ${s.offices[o.id] ? 'checked' : ''} /><span><strong>${o.label}</strong><small>${o.about}</small></span></label>`)}
         </div>
+        <h3>Files in chat</h3>
+        <p class="muted small">Each file is checked from its contents (a renamed program is refused, as are Office files with macros) and kept encrypted on the server. Removing a message removes its files.</p>
+        <label class="field chat-minutes"><span>Largest file (MB)</span><input type="number" name="maxFileMB" min="${FILE_MB_RANGE[0]}" max="${FILE_MB_RANGE[1]}" value="${s.maxFileMB}" /><span class="hint">${FILE_MB_RANGE[0]} to ${FILE_MB_RANGE[1]} MB; up to 4 files on one message.</span></label>
+        <fieldset class="chat-kinds"><legend>Kinds of file accepted</legend>
+          ${CHAT_FILE_CHOICES.map(([id, label]) => html`<label class="check-inline"><input type="checkbox" name="kind:${id}" ${s.fileFamilies.includes(id) ? 'checked' : ''} /><span>${label}</span></label>`)}
+        </fieldset>
         <label class="field chat-minutes"><span>Minutes a sender may change or remove their own message</span><input type="number" name="editMinutes" min="0" max="1440" value="${s.editMinutes}" /><span class="hint">0: messages cannot be changed. A class's teacher can always remove messages in its chat.</span></label>
         <p class="form-error" hidden></p>
         <div class="form-actions"><button type="submit" class="btn primary">Save</button></div>
@@ -98,6 +104,13 @@ export async function chatAdminView(el) {
     const body = Object.fromEntries(CHAT_SWITCHES.map(([key]) => [key, form.elements[key].checked]));
     body.offices = Object.fromEntries(CHAT_OFFICES.map((o) => [o.id, form.elements[`office:${o.id}`].checked]));
     body.editMinutes = Number(form.elements.editMinutes.value);
+    body.maxFileMB = Number(form.elements.maxFileMB.value);
+    body.fileFamilies = CHAT_FILE_CHOICES.map(([id]) => id).filter((id) => form.elements[`kind:${id}`].checked);
+    if (!body.fileFamilies.length) {
+      err.textContent = 'Tick at least one kind of file, or switch Files in chat off.';
+      err.hidden = false;
+      return;
+    }
     try {
       d.settings = await api.put('/api/system/chat/settings', body);
       toast('Chat settings saved.');

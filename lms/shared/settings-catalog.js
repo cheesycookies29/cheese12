@@ -274,6 +274,9 @@ export const SETTINGS = [
   ['chat', 'classChats', 'Chat: class chats', 'A group chat for each section, for its teacher and enrolled students.', 'bool'],
   ['chat', 'offices', 'Chat: offices people can write to', 'The registrar\'s office, the cashier, HR and accounting as help desks.', 'json'],
   ['chat', 'editMinutes', 'Chat: minutes to change a message', 'How long a sender may change or remove their own message (0: never).'],
+  ['chat', 'files', 'Chat: files', 'People may attach files to messages, up to 4 at a time, kept encrypted.', 'bool'],
+  ['chat', 'maxFileMB', 'Chat: largest file (MB)', 'The biggest file one message may carry (1 to 10).'],
+  ['chat', 'fileFamilies', 'Chat: kinds of file accepted', 'Pictures, PDF, Office files and the others ticked under System → Chat. Programs, scripts and Office files with macros are always refused.', 'list'],
 ];
 
 // Names for the parts of a setting whose own label is not enough in the change history

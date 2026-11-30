@@ -1830,7 +1830,7 @@
  {
   "file": "getting-started-chat.jpg",
   "user": "student.demo",
-  "url": "/lms/#/messages",
+  "url": "/chat/",
   "click": [
    ".chat-row a"
   ],
