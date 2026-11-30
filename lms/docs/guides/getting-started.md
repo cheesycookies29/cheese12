@@ -25,7 +25,7 @@ This guide is for everyone. The guides for your own job are listed on the **Help
 This tour uses the demo school. Sign in as `teacher.demo` with the password `demo1234`.
 
 1. Open the ATLAS home page. Type `teacher.demo` under **Username or email** and `demo1234` under **Password**, then choose **Sign in**.
-2. The home page greets you by name. Under the greeting are your account type (*Teacher*) and your campus (*Main Campus*). Below that, **Your systems** shows a card for each system your account may use, how many are available, and a few figures from your own work on each card (for example *2 sections you teach* and *8 to grade*; they can be up to a minute old). When there are more cards than fit across the screen, they move in a row: choose the arrows beside *… available to you* or the dots under the cards, swipe the row on a phone or tablet, or press `Tab` until the row itself is selected and then the left and right arrow keys. Choose **Compact** to see every system at once instead.
+2. The home page greets you by name. Under the greeting are your account type (*Teacher*) and your campus (*Main Campus*). Below that, **Your systems** shows every system your account may use as a small tile (**Compact**, the default), with how many are available and the first figure from your own work under each name (for example *8 to grade*; figures can be up to a minute old). Choose **Cards** for large cards with more figures, in a row: choose the arrows beside *… available to you* or the dots under the cards, swipe the row on a phone or tablet, or press `Tab` until the row itself is selected and then the left and right arrow keys.
 
 ![The ATLAS home page after signing in](getting-started-home.jpg)
 
@@ -91,10 +91,12 @@ Pinned systems come first in the order you pinned them, and follow you to any co
 
 ### See every system at once
 
-1. Beside **Your systems**, choose **Compact**. Every system shows as a small tile, in the same order, with its first figure (or what it is for) under its name.
-2. Choose **Cards** for the large cards again.
+ATLAS starts in **Compact**: every system shows as a small tile, with its first figure (or what it is for) under its name.
 
-ATLAS remembers your choice in this browser. On a phone, ATLAS starts in **Compact**.
+1. Beside **Your systems**, choose **Cards** for large cards with more figures from your work, in a sliding row.
+2. Choose **Compact** to see every system at once again.
+
+ATLAS remembers your choice in this browser.
 
 ### See your profile
 
@@ -288,7 +290,7 @@ Fill the form in and hand it in where it says. A form you cannot find may not be
 | Create Student Account | **Register account**: a new student's campus, title, name, email, mobile number, the school's fields (program, student type and year level, sex, birth date, citizenship, LRN, address, first degree) and password; then *Registration received* |
 | Bell (top bar) | Your notifications: the latest, **Mark all as read**, **Unread only** and **See all notifications** |
 | Notifications | The full list, by system and unread, with **Show more** |
-| ATLAS home page | Your greeting, account type and campus, **Your systems** (cards with figures from your work and a star to pin, in a row with arrows and dots, or all at once in **Compact**), **Tools** (PDF Studio, for the account types that have it), **Administration** (administrators and registrars: the Admin panel and shortcuts into it), **Announcements** and **Upcoming events** |
+| ATLAS home page | Your greeting, account type and campus, **Your systems** (all at once in **Compact**, the default, or as **Cards** with figures from your work in a row with arrows and dots; a star to pin), **Tools** (PDF Studio, for the account types that have it), **Administration** (administrators and registrars: the Admin panel and shortcuts into it), **Announcements** and **Upcoming events** |
 | Academic tile | Academic records: student records, registration, grades and registrar services. For students, teachers, registrars, deans and administrators |
 | Learn tile | Classes, lessons, quizzes, attendance, grades and enrollment. For students, parents and guardians, and teachers; registrars and administrators open its admin panel |
 | People tile | HR: employee records, time clock, attendance, leave and payslips. For every employee; not for students or parents |

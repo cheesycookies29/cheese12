@@ -569,9 +569,9 @@ async function homeView(status) {
   let figures = {};
   const trackItems = () => html`${ordered().map((s) => cardSlot(s, status.side, figures[s.id] || [], pinned().includes(s.id)))}`;
   const compactItems = () => html`${ordered().map((s) => miniTile(s, figures[s.id] || [], pinned().includes(s.id)))}`;
-  // Cards (the sliding row) or Compact (all at once), kept in this browser; a phone starts in Compact.
+  // Compact (all at once, the default) or Cards (the sliding row with live figures), kept in this browser.
   const VIEW_KEY = 'atlas-home-view';
-  let view = matchMedia('(max-width: 760px)').matches ? 'compact' : 'cards';
+  let view = 'compact';
   try {
     const chosen = localStorage.getItem(VIEW_KEY);
     if (chosen === 'compact' || chosen === 'cards') view = chosen;

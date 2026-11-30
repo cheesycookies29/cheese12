@@ -9,6 +9,9 @@ order: 2
 
 ## November 2026
 
+### Compact is the default view of Your systems (30 November)
+- The ATLAS home page now opens **Your systems** in **Compact**: every system at once, as small tiles. Choose **Cards** beside *Your systems* for the large cards; ATLAS remembers your choice in this browser ([getting started](getting-started#see-every-system-at-once)).
+
 ### The REX Bookstore e-Reader has its own colour (30 November)
 - On the ATLAS home page, the **REX Bookstore e-Reader** card is teal, in both Cards and Compact views, even while it is coming soon. It still can't be opened until an administrator switches it on.
 
