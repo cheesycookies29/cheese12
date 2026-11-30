@@ -293,6 +293,8 @@ await journey('Module pinned to the front', async (pages) => {
   const admin = await signIn(ADMIN.username, ADMIN.password);
   pages.push(admin);
   await go(admin, '/launcher');
+  // The home starts in Compact (0.75.4); the pins are checked on the Cards row.
+  await admin.click('[data-view=cards]');
   const before = await order(admin);
   if (!before.includes('csuite')) throw new Error('C-suite is not on the CORE home.');
   if (!(await admin.locator('.sys-card.soon[data-module=csuite]').count())) throw new Error('C-suite is not marked Coming soon.');
@@ -310,6 +312,7 @@ await journey('Module pinned to the front', async (pages) => {
   const again = await signIn(ADMIN.username, ADMIN.password);
   pages.push(again);
   await go(again, '/launcher');
+  await again.click('[data-view=cards]');
   if ((await order(again))[0] !== last) throw new Error(`${last} is not first after signing in again.`);
   await again.click(`[data-pin="${last}"]`);
   await again.waitForTimeout(700);

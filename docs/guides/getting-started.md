@@ -37,13 +37,13 @@ This tour uses the demo data. Sign in as `employee.demo` with the password `demo
 
 ![The CORE sign-in page](getting-started-signin.jpg)
 
-2. The **CORE home** greets you by name, with today's date and your account type. **Your modules** has a card for each module. A module you may open shows a few live figures (for Juan: the equipment assigned to him and his open ticket) and **Open** with its name. A locked card says *No access · ask your administrator*. The cards sit in one row that slides sideways: swipe it on a phone, or use the arrows or dots beside **Your modules** (or the arrow keys once the row is selected). Modules you have pinned come first (see [Pin your modules to the front](#pin-your-modules-to-the-front)), then the other modules you may open, then the locked ones, then the modules still in development, greyed out and marked *Coming soon*, such as **C-suite**, the executive dashboard. A module your company has turned off is not shown at all.
+2. The **CORE home** greets you by name, with today's date and your account type. **Your modules** shows every module at once as small tiles in a grid, all the same size, each with its short name (*HR Management*, *IT Assets*, *Documents*; point at a tile for its full name), its first figure (for Juan: the equipment assigned to him, his open ticket) and its star. Modules you have pinned come first (see [Pin your modules to the front](#pin-your-modules-to-the-front)), then the other modules you may open, then the locked ones (*No access*), then the modules still in development, greyed out and marked *Coming soon*, such as **C-suite**, the executive dashboard. A module your company has turned off is not shown at all.
 
-![The CORE home, with a card per module](getting-started-home.jpg)
+![The CORE home, with every module as a tile](getting-started-home.jpg)
 
-To see every module at once, choose **Compact** beside **Your modules**: the modules become small tiles in a grid, all the same size, in the same order, each with its short name (*HR Management*, *IT Assets*, *Documents*; point at a tile for its full name), its first figure and its star. **Cards** brings back the sliding row. On a phone the CORE home starts in **Compact**; on a computer or tablet, in **Cards**. Once you choose, your choice is kept in this browser.
+For larger cards, choose **Cards** beside **Your modules**: each module gets a card with a few live figures and **Open** with its name (a locked card says *No access · ask your administrator*). The cards sit in one row that slides sideways: swipe it on a phone, or use the arrows or dots beside **Your modules** (or the arrow keys once the row is selected). **Compact** brings the tiles back. The CORE home starts in **Compact**; once you choose, your choice is kept in this browser.
 
-![The CORE home in the compact view](getting-started-compact.jpg)
+![The CORE home with the larger cards](getting-started-compact.jpg)
 
 Under your modules, **Integrations** lists the services CORE will connect to, all marked **Coming soon**: **Microsoft 365** (sign-in, Outlook and Teams), **Google Cloud** (sign-in, Google Drive and Cloud Storage) **CodeRabbit** (AI code review on project tasks) and **PhilGEPS** (government bid notices brought into Sales & CRM as bids, with their deadlines, documents and awards). Each card shows CORE's mark linked to the service, in the service's own colour, with what it will bring under the description. They are on the roadmap and cannot be opened or turned on yet. They follow the same **Cards | Compact** choice as your modules.
 
@@ -282,7 +282,7 @@ The company's downloadable forms are kept in one place, **Document circulation**
 | Screen | What it is for |
 |---|---|
 | Sign-in page | Your username and password; the 2-step code; choosing your own password the first time |
-| CORE home | Your modules in a sliding row of cards, or all at once in the **Compact** view (the ones you pinned first, then the others you may open, with live figures, then the ones coming soon); for administrators, the **Admin panel** card and shortcuts |
+| CORE home | Your modules all at once as tiles (**Compact**, how CORE starts), or in a sliding row of larger **Cards** (the ones you pinned first, then the others you may open, with live figures, then the ones coming soon); for administrators, the **Admin panel** card and shortcuts |
 | Admin panel | For administrators: users, roles, modules, settings, records and backups (see [the administrator's guide](admin)) |
 | Modules menu (grid button) | Switching modules from anywhere |
 | Notifications (the bell) | What others did that concerns you, from every module; the number of unread ones; open one to go to it |

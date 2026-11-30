@@ -29,6 +29,16 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.75.4-alpha',
+    date: '2026-11-30',
+    title: 'The CORE home starts in the Compact view',
+    modules: ['system'],
+    notes: 'public/js/views/launcher.js: the view is compact until someone chooses (localStorage core-home-view); a choice already made in a browser is kept.',
+    changes: [
+      ['improved', 'system', 'Your modules (and Integrations and Tools with it) start in Compact on every screen, not only on phones (0.47). The pinning journey switches to Cards first; the guide screenshots of the cards, integrations and tools click Cards; Getting started rewritten for the new default.'],
+    ],
+  },
+  {
     version: '0.75.3-alpha',
     date: '2026-11-30',
     title: 'Reception QR poster, downloadable as PDF or PNG',

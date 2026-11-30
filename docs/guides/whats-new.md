@@ -9,6 +9,9 @@ order: 2
 
 ## November 2026
 
+### The CORE home starts in Compact (0.75.4)
+- **Your modules** on the CORE home now starts in the **Compact** view on every screen (before, only on phones): every module at once as a tile. Choose **Cards** for the larger cards in a sliding row; if you already chose one, your choice is kept. See [Getting started](getting-started#walkthrough).
+
 ### A reception QR poster to download (0.75.3)
 - Corp Comm YEP tool → **Event control** → **Reception QR sheet** now makes a poster: **A4 poster (easel)** or **A5 card (desk)**, as a **PDF** to print or a **PNG** for a screen, with the company, the event's name, date, time and venue, the QR code and how to check in. See [Running an event in Corp Comm YEP tool](custom-app-events).
 

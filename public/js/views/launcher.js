@@ -182,9 +182,9 @@ export async function launcherView(el) {
     </a>`;
   const toolMini = (t) => html`<a class="sys-mini int-mini tool-mini int-${t.accent}" href="#${t.home}" data-tool="${t.id}"><span class="sys-ic">${icon(t.glyph, 20)}</span><span class="grow"><strong>${t.short || t.name}</strong><small>${moduleOn(t.id) ? t.tagline : 'Off for the company'}</small></span></a>`;
   // Cards (the sliding row) or Compact (all at once): kept in this browser, like the theme. Until
-  // someone chooses, a phone starts in Compact (0.47) and a larger screen in Cards.
+  // someone chooses, every screen starts in Compact (0.75.4; before, only phones did).
   const VIEW_KEY = 'core-home-view';
-  let view = window.matchMedia('(max-width: 760px)').matches ? 'compact' : 'cards';
+  let view = 'compact';
   try {
     const chosen = localStorage.getItem(VIEW_KEY);
     if (chosen === 'compact' || chosen === 'cards') view = chosen;
