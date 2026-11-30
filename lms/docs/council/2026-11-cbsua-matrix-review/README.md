@@ -180,3 +180,18 @@ Still open: **PL-040 (MERF)**, decision 7.
 5. **CSC leave preset and ledger,** plus **CS Form 48 and Form 6 prints** (needs decision 1).
 6. **Shared kits:** the reports kit (closes about 9 rows) and one numbering engine (about 7).
 7. **The cashier's register pack** (8 rows), then **procurement planning** in four steps (office budgets → PPMP/APP → PR within the PPMP → RFQ to NOD), timed for the FY 2028 indicative PPMP in early 2027.
+
+## Deferred by the owner, 2026-11-30: the safeguards (step 2)
+
+The owner said "not yet; keep note of the safeguards for later". They are **not built**, and remain a condition before any real CBSUA data goes into ATLAS:
+
+1. **Storage:** move to `node:sqlite`, with one transaction across modules. Today a failed receipt step can leave an order of payment marked paid.
+2. **Audit logs that are never trimmed.** Today Academic keeps 20,000 entries and Finance 30,000.
+3. **Separation of duties in code:**
+   - administrators lose transactional powers (approving their own leave and requisitions, cancelling any O.R., deleting a finalised payroll);
+   - a second person finalises payroll;
+   - grades are approved and posted by different people.
+4. **A "prescribed" settings level** that locks rules set by law, starting with the FHE rules (owner decision 5).
+5. **The F1–F9 defects** from the first council.
+
+Raise these again before the pilot, and before every build that adds new data.
