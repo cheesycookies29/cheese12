@@ -1,0 +1,324 @@
+{
+  "profile": {
+    "brand_name": "ATLAS Learn (direction: Register)",
+    "industry": "edtech",
+    "primary_purpose": "The learning management system of Lancaster ATLAS for a Philippine state university: classes, class work, hand-ins, quizzes, grades, attendance, schedule and calendar for students, teachers, parents and registrars.",
+    "main_cta": "One primary action per screen, named for what it does: Hand in, Start quiz, Save final grades, Open.",
+    "copy_tone": [
+      "plain public-service English, sentence case everywhere",
+      "says what is due, when, and what happens next",
+      "no greetings as headlines, no exclamation marks, no middle-dot meta lines",
+      "status is a word (To do, Handed in, Scored, Not open yet), never a colour alone"
+    ],
+    "brand_signature": "A class register: every screen is one ruled sheet on tinted stock. Work is listed as ruled rows with the status word at the right edge of the row; titles are set in Newsreader over a double rule; figures are set in Newsreader's tabular numerals; ATLAS Gold is the focus colour.",
+    "visual_language": "Loud systems, two at most: (1) the ruled row with a right-edge status, used for every list in the product [GOVUK task-list]; (2) the Newsreader title over a 3px double rule, the bookplate rule of the ATLAS sign-in carried into the app [SE h1, BRAND.md bookplate]. Everything else is quiet: square corners, hairlines, no shadows, no icons in navigation, no motion on load.",
+    "strategy": "Product UI system, not a single page. Evidence note: Taste Engine search and extraction were unavailable (0 credits), so the references below were hand-picked and captured live with Playwright (screenshots, computed styles and stylesheet rules in study/refs). They are not ranked by the engine. Citation keys: [GOVUK <component>] GOV.UK Design System, the master; [WIKI] Wikipedia Vector 2022 wikitable; [HN] Hacker News; [USWDS] U.S. Web Design System; [SE] Standard Ebooks; [OCW] MIT OpenCourseWare; [MOODLE] Moodle 5.3 Boost; [BRAND.md] lms/docs/BRAND.md; [ALMANAC] lms/docs/design-drafts/2026-11-hallmark tokens and stylesheets; [AUDIT] study/audit measurements of today's Learn.",
+    "style_classification": "institutional, document-like, ruled; public-service utilitarian with one editorial serif"
+  },
+  "layout": {
+    "description": "App shell of three parts: a 64px top bar on the stock, a 260px text-only side navigation on desktop, and one sheet for the content. Spacing scale is the master's: 5, 10, 15, 20, 30, 40, 50px [GOVUK: row padding 10px, cell gap 20px, panel padding 30px 20px, section margins 20/30/50px]. Compact data adds 3px and 6px [WIKI cell padding 3.2px 6.4px, rounded].",
+    "grid": {
+      "container_max_width": "1100px for reading and task screens [GOVUK ds-page: content sits between x=170 and x=1270 at 1440]; data screens (gradebook, attendance, class list, quiz results) run the full width beside the side navigation [WIKI content width 1132px in its wide setting]",
+      "columns": "side navigation 260px including 15px right padding [GOVUK app-subnav w260, padding-right 15px]; content column begins 30px after it [GOVUK ds-page: subnav ends 430, content starts 460]",
+      "measure": "prose and forms hold a 720px measure [GOVUK ds-page h1 and p max-width 720px]; notification text 605px [GOVUK notification-banner__content > * max-width 605px]",
+      "gutter_phone": "15px each side; the sheet runs edge to edge under 641px [GOVUK breakpoint 40.0625em]",
+      "breakpoint": "one: 40.0625em (641px) [GOVUK, every captured component]"
+    },
+    "density": [
+      { "name": "comfortable", "row_height": "46px single line, 47px with top rule", "cell_padding": "10px 20px 10px 0", "type": "19px/25px", "use": "student, parent and phone screens; every task list and summary list", "notes": "[GOVUK table__cell padding 10px 20px 10px 0, row h46; task-list__item padding 10px 0, h47]" },
+      { "name": "compact", "row_height": "33px", "cell_padding": "3px 6px", "type": "16px/26px", "use": "teacher and registrar matrices at 641px and wider: gradebook, attendance sheet, class list, quiz results", "notes": "[WIKI wikitable td 16px/26px, padding 3.2px 6.4px, row h33]. Today's gradebook row is 65px and shows 6 of 10 students at 1440x900 [AUDIT]; at 33px the same space shows 12." }
+    ],
+    "phone": "Under 641px: side navigation and class sections collapse behind a text button reading Menu [GOVUK service-navigation__toggle]; summary lists stack key over value [GOVUK summary-list at 390: row h111]; buttons go full width [GOVUK button width 100%]; matrices keep the first column fixed and scroll sideways at the comfortable row height, they are never restacked into label and value cards; calendar opens on the agenda list.",
+    "composition": "Left-aligned, flush to the content column's left edge on every screen; titles never centred; status and figures right-aligned at the row's right edge [GOVUK task-list__status text-align right; table__cell--numeric text-align right]."
+  },
+  "colors": {
+    "baseline": [
+      { "name": "Brand", "hex": "#5D0013", "shades": ["#4A0005", "#310000", "#F5DAD9"], "rules": { "when_to_use": ["the one primary button's fill", "link and current-item text (through Brand text)", "the 4px current bar in the side navigation and the 5px current bar under a class section", "the double rule under a page title", "never as a card stripe, never as a full-width band"] } },
+      { "name": "Brand text", "hex": "#5D0013", "rules": { "when_to_use": ["links, the current navigation item, the Menu button; computed as oklch(from --brand min(l, 0.42) c h) so a light school colour still reads on the sheet"] } },
+      { "name": "Brand wash", "hex": "#F5DAD9", "rules": { "when_to_use": ["the To do tag's ground", "the selected day in the calendar", "row hover is NOT this: hover is Sheet 2"] } },
+      { "name": "Ink on brand", "hex": "#F2F6F9", "rules": { "when_to_use": ["text on the primary button; flips to #0B0E10 when the school's colour is light"] } },
+      { "name": "Stock", "hex": "#C4CCD2", "shades": ["#BBC2C8"], "rules": { "when_to_use": ["page ground behind the sheet on desktop", "top bar ground", "side navigation ground uses the shade #BBC2C8"] } },
+      { "name": "Sheet", "hex": "#E5EAEF", "shades": ["#DBE0E5"], "rules": { "when_to_use": ["the one working surface of each screen", "#DBE0E5 (Sheet 2) for table header cells, row hover, the secondary button and unselected in-page tabs"] } },
+      { "name": "Ink", "hex": "#060E15", "shades": ["#182027"], "rules": { "when_to_use": ["all body text, table text, input borders (2px), the focus underline"] } },
+      { "name": "Muted", "hex": "#3B434B", "rules": { "when_to_use": ["hints under a row's name, meta lines, cannot-start-yet status"] } },
+      { "name": "Rule", "hex": "#A1A9AF", "shades": ["#2B343B"], "rules": { "when_to_use": ["1px row rules and cell grid", "#2B343B (Rule strong) for the top bar's bottom rule and the 2px rule over a sheet"] } }
+    ],
+    "secondary": [
+      { "name": "Gold", "hex": "#C28618", "rules": { "when_to_use": ["the focus ground behind focused links and buttons, always with a 4px Ink underline", "the 3px focus outline of inputs", "the thin rule between mark and wordmark", "never as text on the sheet (2.6:1)"] } },
+      { "name": "Done", "hex": "#064425", "shades": ["#C8E7D1"], "rules": { "when_to_use": ["tag text #064425 on #C8E7D1: Scored, Passed, Present"] } },
+      { "name": "Wait", "hex": "#623600", "shades": ["#F6DFA8"], "rules": { "when_to_use": ["tag text #623600 on #F6DFA8: To grade, Pending approval, Late"] } },
+      { "name": "Stop", "hex": "#6F1916", "shades": ["#FBD3CE", "#B00C15"], "rules": { "when_to_use": ["tag text #6F1916 on #FBD3CE: Overdue, Absent, Failed", "#B00C15 for error text, the error summary's 5px border and an input's error border"] } },
+      { "name": "Neutral tag", "hex": "#CCD2D7", "rules": { "when_to_use": ["tag ground with Ink text: Not open yet, Draft, Closed"] } },
+      { "name": "Night sheet", "hex": "#11171C", "shades": ["#080E13", "#181E23", "#E7ECF0", "#9EA6AD", "#2A3137", "#EA9797", "#832B31"], "rules": { "when_to_use": ["dark mode: stock #080E13, sheet #11171C, sheet 2 #181E23, ink #E7ECF0, muted #9EA6AD, rule #2A3137, brand text #EA9797, brand fill #832B31"] } }
+    ],
+    "insights": [
+      "Brand #5D0013 and Gold #C28618 are the client's own [BRAND.md]; they are not reference values.",
+      "Stock, Sheet, Ink, Muted and Rule are the Almanac tokens converted to hex: oklch(84% .012 245), oklch(93.5% .008 245), oklch(16% .02 245), oklch(38% .016 245), oklch(73% .013 240) [ALMANAC home/tokens.css]. Their role (a pale tinted surface with a hairline) matches the master's service-navigation surface #F4F8FB with border #8EB8DC [GOVUK service-nav].",
+      "Brand text takes the role of the master's link colour #1A65A6; primary fill takes the role of its start button #0F7A52 with shadow #083D29, here Brand #5D0013 with shadow #310000 (brand lightness minus 0.14) [GOVUK button].",
+      "Sheet 2 #DBE0E5 takes the role of the master's #F3F3F3 (row hover, secondary button, unselected tab) [GOVUK task-list hover, button--secondary, tabs__list-item] and of the wikitable header #EAECF0 [WIKI th].",
+      "Gold as focus ground with an Ink bar takes the role of the master's #FFDD00 with #0B0C0C: box-shadow 0 -2px ground, 0 4px ink [GOVUK service-navigation__link:focus]. Ink on Gold is 6.2:1.",
+      "Tag pairs follow the master's rule of dark text on a tint of the same hue (its green #083D29 on #CFE4DC, red #651B1B on #F4D7D7, yellow #7A3C1C on #FFEE80, grey #0B0C0C on #CECECE) [GOVUK tag], re-derived in OKLCH at the Almanac hue set: text L 34 to 38%, ground L 90 to 91%. Measured contrast 7.8:1 to 8.5:1.",
+      "Brand wash is oklch(from --brand 91% 0.03 h) [ALMANAC --color-accent-wash].",
+      "Every brand-derived role is computed from --brand alone; tested with #1D4ED8, #166534, #0E7490 and #F2B705: brand text on Sheet stays between 6.6:1 and 11.8:1 and ink on the primary fill between 4.9:1 and 13.1:1.",
+      "Calendar categories lose their six hues (#2563EB-like blue, orange, red, green, purple in today's Learn [AUDIT student-calendar-1440]); kind is carried by a word and a mark shape, as the Almanac issue line does with rings and squares [ALMANAC circulation]."
+    ]
+  },
+  "typography": {
+    "families": [
+      { "name": "DM Sans", "role": "interface and body: navigation, rows, labels, buttons, form text", "source": "bundled in lms/public/fonts (Regular, Medium, Bold) [BRAND.md]", "notes": "Takes the role of GDS Transport in the master. Its bundled files have no tabular figures (ten 1s measure 49.9px, ten 8s 97.3px at 16px, with or without tabular-nums), so it does not set columns of numbers." },
+      { "name": "Newsreader", "role": "titles of things that are read (page title, class name, activity title, announcement title) and every figure in a table", "source": "bundled in lms/public/fonts (Regular, Medium, Italic) [BRAND.md]", "notes": "Serif title at regular weight over a rule is the [WIKI] h1 (Linux Libertine 28.8px/39.6px weight 400) and the [SE] h1. Its bundled figures are tabular by default (ten 1s and ten 8s both measure 90.6px at 16px), so no third face is loaded; the Almanac's IBM Plex Mono is dropped." }
+    ],
+    "scale": [
+      { "name": "title-xl", "specs": { "font_family": "Newsreader", "font_size": "48px", "line_height": "50px", "font_weight": "400", "phone": "32px/35px" }, "usage": "none in Learn; reserved for sign-in [GOVUK heading-xl 3rem/1.04167, 2rem/1.09375 on phone]" },
+      { "name": "title-l", "specs": { "font_family": "Newsreader", "font_size": "36px", "line_height": "40px", "font_weight": "400", "phone": "27px/30px" }, "usage": "page title, quiz question [GOVUK fieldset__heading 36px/40px; caption-l 1.6875rem on phone]" },
+      { "name": "title-m", "specs": { "font_family": "Newsreader", "font_size": "24px", "line_height": "30px", "font_weight": "500", "phone": "21px/25px" }, "usage": "section heading on a sheet, table caption, error summary title [GOVUK table__caption 24px/30px; caption-m 1.3125rem on phone]" },
+      { "name": "body", "specs": { "font_family": "DM Sans", "font_size": "19px", "line_height": "25px", "font_weight": "400" }, "usage": "rows, prose, inputs, tags at the comfortable density [GOVUK 1.1875rem/1.31579 at both widths]" },
+      { "name": "body-strong", "specs": { "font_family": "DM Sans", "font_size": "19px", "line_height": "25px", "font_weight": "700" }, "usage": "table headers, summary-list keys, current navigation item [GOVUK table__header and summary-list__key weight 700]" },
+      { "name": "small", "specs": { "font_family": "DM Sans", "font_size": "16px", "line_height": "20px", "font_weight": "400" }, "usage": "side navigation links, breadcrumbs, top-bar links [GOVUK app-subnav 1rem/1.25]" },
+      { "name": "compact", "specs": { "font_family": "DM Sans", "font_size": "16px", "line_height": "26px", "font_weight": "400" }, "usage": "names and words in compact matrices [WIKI td 16px/26px]" },
+      { "name": "figure", "specs": { "font_family": "Newsreader", "font_size": "19px comfortable, 17px compact", "line_height": "25px comfortable, 26px compact", "font_weight": "400", "font_variant_numeric": "tabular-nums lining-nums" }, "usage": "scores, points, percentages, units, counts, dates in columns; right-aligned [GOVUK table__cell--numeric]. 17px in the compact tier matches DM Sans 16px by x-height; set at compose and checked against the pair." }
+    ],
+    "rules": "Root font size 16px (today 14px [AUDIT]). No uppercase, no letter-spacing anywhere except the ATLAS wordmark [BRAND.md]; table headers are bold sentence case [GOVUK table__header]. Smallest text on any screen is 16px. Links are underlined 1px with offset 0.1578em, 3px on hover [GOVUK service-navigation__link]; row names in a task list are links."
+  },
+  "surfaces": {
+    "description": "Two materials only: stock and sheet. The sheet has square corners, no shadow, no border on its sides, and a 2px Rule strong line across its top [ALMANAC --radius-card 0, --shadow-card none, --rule-bar 2px]. Inside a sheet, separation is by 1px rules and spacing, never by nested cards.",
+    "radius": "0 for sheets, buttons, inputs, tabs [GOVUK button and input border-radius 0; ALMANAC]; 2px for tags [ALMANAC --radius-pill; the master's tag is 1px]; 50% only for the radio's 40px circle [GOVUK radios__label::before]",
+    "borders": "1px Rule under every row [GOVUK #CECECE role]; full 1px grid in compact matrices [WIKI 1px solid #A2A9B1 on every cell side]; 2px Ink on inputs [GOVUK input border-width 2px]; 5px on error summary and notification banner [GOVUK]; 10px Rule on the left of inset text [GOVUK inset-text]",
+    "textures": "none; no gradients, no glow, no washes behind headings",
+    "notes": "The 12px-radius white card with 1px grey border and 0 1px 2px shadow on #F5F5F5 [AUDIT: .card on 16 of 21 screens] is retired."
+  },
+  "elevation": {
+    "description": "Flat. The only shadows are structural: the primary button's 0 2px 0 #310000 ledge and the focus bars [GOVUK button box-shadow 0 2px 0; :focus box-shadow 0 -2px, 0 4px]. Menus and the phone navigation open in flow, pushing content down, not floating [GOVUK service navigation list].",
+    "levels": [
+      { "name": "none", "value": "none", "usage": "sheet, rows, tables, tags, inputs" },
+      { "name": "ledge", "value": "0 2px 0 #310000", "usage": "primary button; secondary uses 0 2px 0 #A1A9AF [GOVUK button--secondary shadow #858686 role]" }
+    ]
+  },
+  "interactions": {
+    "easing": "none: the master's captured stylesheets contain no transition or animation rule [GOVUK, study/refs/css]. Where a state must ease (the phone menu's disclosure is not one of them) use cubic-bezier(0.16, 1, 0.3, 1) [ALMANAC --ease-out]; that is this run's decision, not a harvested value.",
+    "durations": { "links_buttons": "0ms; state changes are instant [GOVUK]", "reveals": "0ms; details, menu and tab panels switch without movement [GOVUK]" },
+    "animations": [
+      { "name": "press", "description": "primary and secondary buttons move down 2px while active (top: 2px), the ledge disappears under them [GOVUK button:active]" },
+      { "name": "focus", "description": "focused link or button: Gold ground, Ink text, box-shadow 0 -2px Gold, 0 4px Ink, underline removed [GOVUK link:focus]; focused input: 3px Gold outline, offset 0, plus inset 0 0 0 2px Ink [GOVUK input:focus]" },
+      { "name": "saved banner", "description": "after Hand in, Save final grades or a quiz answer saved: a notification banner is inserted at the top of the sheet in flow and receives focus; nothing slides or fades [GOVUK notification-banner]" }
+    ],
+    "entrance_choreography": [
+      { "order": 1, "element": "shell (top bar, side navigation) and sheet with its title", "offset": "0ms", "motion": "none" },
+      { "order": 2, "element": "rows as their data arrives", "offset": "when loaded", "motion": "none; while waiting, the sheet shows the title and the line Loading, in Muted, left-aligned. No skeleton shimmer, no spinner graphic" }
+    ],
+    "stage": "The sheet is the stage and never moves. The top bar is sticky. Completion contract: no classes are added or removed for entrance and no transforms remain, because none are applied.",
+    "reduced_motion": "Nothing to quiet: the only movement is the 2px button press, which stays.",
+    "slow_connections": "No icon font, no images beyond the mark, two bundled families already cached by the sign-in page; lists render as soon as their JSON arrives; a failed load shows the error summary with Try again."
+  },
+  "actions": {
+    "button_list": [
+      {
+        "name": "Primary",
+        "usage": "one per screen: Hand in, Start quiz, Save final grades, Submit quiz, Request section",
+        "specs": { "radius": "0", "sizes": [
+          { "name": "Default", "font": "DM Sans 400", "size": "19px/19px", "padding": "8px 10px 7px, 2px transparent border, height 38px" },
+          { "name": "Compact", "font": "DM Sans 400", "size": "16px/16px", "padding": "6px 10px 5px, height 31px; teacher matrices only" }
+        ] },
+        "visuals": {
+          "default": { "background": "#5D0013", "text_color": "#F2F6F9", "shadow": "0 2px 0 #310000" },
+          "hover": { "background": "#4A0005", "text_color": "#F2F6F9" },
+          "focus": { "outline": "3px solid transparent; border 2px #C28618; ground #C28618, text #060E15, box-shadow 0 2px 0 #060E15" },
+          "active": { "background": "#4A0005", "text_color": "#F2F6F9", "transform": "top: 2px, shadow hidden" },
+          "disabled": { "background": "#5D0013 at opacity 0.5", "text_color": "#F2F6F9", "cursor": "not-allowed" }
+        },
+        "notes": "Anatomy and every state from [GOVUK button]: padding 8px 10px 7px, 2px transparent border, radius 0, 0 2px 0 ledge, hover darker, active top 2px, disabled opacity .5, ::before enlarges the hit area by 2px and 4px below. Full width under 641px. No icon inside the button (today: arrow icons in Hand in, Open, Start quiz [AUDIT]). The Compact size is this system's addition for 33px rows; the master ships one size."
+      },
+      {
+        "name": "Secondary",
+        "usage": "Export CSV, Fill empty finals from running %, Print, Subscribe, Try again",
+        "specs": { "radius": "0", "sizes": [
+          { "name": "Default", "font": "DM Sans 400", "size": "19px/19px", "padding": "8px 10px 7px" },
+          { "name": "Compact", "font": "DM Sans 400", "size": "16px/16px", "padding": "6px 10px 5px" }
+        ] },
+        "visuals": {
+          "default": { "background": "#DBE0E5", "text_color": "#060E15", "shadow": "0 2px 0 #A1A9AF" },
+          "hover": { "background": "#CCD2D7", "text_color": "#060E15" },
+          "focus": { "outline": "as Primary: Gold ground, Ink text, 0 2px 0 Ink" },
+          "active": { "background": "#CCD2D7", "text_color": "#060E15", "transform": "top: 2px" },
+          "disabled": { "background": "#DBE0E5 at opacity 0.5", "text_color": "#060E15" }
+        },
+        "notes": "[GOVUK button--secondary: #F3F3F3, shadow #858686, hover #CECECE] mapped to Sheet 2, Rule and Neutral tag."
+      },
+      {
+        "name": "Link action",
+        "usage": "row-level actions and everything that navigates: Change, Open, Results, See my enrollment, Week, All",
+        "specs": { "radius": "0", "sizes": [ { "name": "Default", "font": "DM Sans 400", "size": "inherits the row", "padding": "0" } ] },
+        "visuals": {
+          "default": { "background": "transparent", "text_color": "#5D0013", "underline": "1px, offset 0.1578em" },
+          "hover": { "background": "transparent", "text_color": "#4A0005", "underline": "3px" },
+          "focus": { "outline": "Gold ground, Ink text, box-shadow 0 -2px Gold, 0 4px Ink, no underline" },
+          "active": { "background": "transparent", "text_color": "#060E15" },
+          "disabled": { "background": "transparent", "text_color": "#3B434B" }
+        },
+        "notes": "[GOVUK link and summary-list__actions]. Replaces today's ghost buttons, chevron links (All >, Week >, Calendar >) and chip links (Grades, Attendance, Activities & quizzes on the parent card) [AUDIT]."
+      }
+    ],
+    "forms": {
+      "label": "above the field, 19px/25px, weight 400; 700 when several fields share a sheet; margin-bottom 5px [GOVUK label, label--s]",
+      "hint": "Muted, between label and field: File, up to 10 MB [GOVUK hint]. Optional is said in the label in words; required fields carry no asterisk.",
+      "input": "height 40px, padding 5px, 2px solid Ink, radius 0; the field keeps the sheet's own colour and the 2px border does the work [GOVUK input height 2.5rem, padding 5px, border 2px]",
+      "textarea": "as input, min 5 rows",
+      "file": "the native file input, padding 5px, no dashed drop zone [GOVUK file-upload]; today's dashed drop zone with an upload icon is retired [AUDIT student-assignment-1440]",
+      "radio_checkbox": "40px control inside a 44px touch target, 2px Ink border, label padding 7px 15px, checked dot is a 10px border circle [GOVUK radios]",
+      "error": "field: 2px #B00C15 border, a bold #B00C15 message above it; sheet: an error summary at the top, 5px solid #B00C15, padding 20px (15px on phone), title 24px/30px, each error a link to its field [GOVUK error-summary, input--error]",
+      "disabled": "opacity 0.5, cursor not-allowed [GOVUK input:disabled]",
+      "notes": "Width of a field tells its content: score inputs are 4 characters wide and right-aligned in Newsreader figures; the gradebook's Final grade column is a 5ch input in the compact tier, 2px Ink border only on focus and hover, 1px Rule at rest so 10 inputs do not read as 10 boxes [this run's decision; the master has no in-cell input]."
+    }
+  },
+  "navigation": {
+    "top_bar": {
+      "description": "64px, Stock ground, 1px Rule strong beneath, sticky [ALMANAC .topbar]. Left: the ATLAS mark, a thin Gold rule, ATLAS (bold, spaced) and Learn in small grey type [BRAND.md lockup and wordmark]. Then the school, campus and term as one plain line. Right, as underlined text links in small (16px/20px): Systems, Messages 7, Notifications 1, Help, then the account name as the menu button. Dark mode moves into the account menu.",
+      "notes": "Links as words, counts as figures after the word [GOVUK header and service navigation carry text links, no icon buttons]. Replaces six 40px circular outlined icon buttons with red count bubbles and an initials avatar [AUDIT every screen]. On phone: mark, ATLAS, and one bold Brand text button reading Menu with a 5px by 8.66px CSS triangle [GOVUK service-navigation__toggle]; everything else is in the menu."
+    },
+    "side_navigation": {
+      "description": "260px column on Stock 2 (#BBC2C8) with a 1px Rule on its right [ALMANAC .side]. Text links only, small (16px/20px), each item padding 5px 0 with 5px between, 30px pitch [GOVUK app-subnav__section-item h30]. Current item: margin-left -14px, padding-left 10px, 4px solid Brand on its left, weight 700, Sheet ground [GOVUK app-subnav__section-item--current]. Group labels (Students, School in the parent view) are bold sentence case, not tracked capitals.",
+      "items_student": ["Home", "My classes", "Enrollment", "Calendar", "Schedule", "Grades", "News & events", "Parents & guardians", "Forms & downloads"],
+      "notes": "No icons. Today every item carries a 20px outline icon and the current item is a tinted rounded pill with a left bar [AUDIT]. On phone the list opens under the top bar in flow; the current item keeps a 5px left bar with margin-left -15px, padding-left 10px [GOVUK service-navigation__item--active under 40.0625em]."
+    },
+    "class_sections": {
+      "description": "Announcements, Lessons, Resources, Activities, Attendance, Grades (and Class list for teachers) are a service navigation directly under the class title: links in body size, 30px apart, each padded 15px 0; the current one has padding-bottom 10px and a 5px Brand bar beneath, and is bold; one 1px Rule under the whole row [GOVUK service-navigation__item, __item--active].",
+      "phone": "The row collapses to the current section's name as a Menu-style button (Activities, with the triangle); opened, it lists all sections in flow, so none is hidden off-screen as three of six are today at 390 [AUDIT student-class-activities-390]."
+    },
+    "breadcrumbs": "small (16px/20px), underlined links separated by a CSS-drawn chevron, above the title [GOVUK ds-page breadcrumbs: Home > Components]. The chevron's exact border values were not harvested; read them from the master's breadcrumbs stylesheet at compose.",
+    "in_page_tabs": "Month, Week, List on the calendar and the two views of a gradebook use the master's tabs: unselected items Sheet 2, padding 10px 20px, 5px apart; selected item Sheet, 1px Rule on three sides, margin-top -5px, margin-bottom -1px, padding 14px 19px 16px, no underline; panel 1px Rule on three sides, padding 30px 20px [GOVUK tabs]. Under 641px the calendar shows the List panel only.",
+    "footer": "One line at the foot of the side navigation: ATLAS, Education platform by Lancaster [BRAND.md]. No footer in the content column."
+  },
+  "data_display": {
+    "task_list": {
+      "description": "The system's main component: class work, the home to-do list, the teacher's to-grade list, quiz attempts, enrollment requests. Each item is display: table, padding 10px 0, 1px Rule beneath, the first item also above. Left cell: the name as a link (its ::after covers the whole row, so the row is the target) and a Muted hint line under it. Right cell: the status, padding-left 10px, text-align right, vertical-align top. Row hover: Sheet 2.",
+      "status_rule": "A tag appears only where something is asked of the reader. Finished states are plain Ink text (Scored 18/20, Handed in, Completed); states that cannot start are plain Muted text (Not open yet) [GOVUK task-list: Completed is plain, Incomplete is a tag, cannot-start-yet is secondary text].",
+      "snippet": ".task-list__item{display:table;position:relative;width:100%;padding-top:10px;padding-bottom:10px;border-bottom:1px solid var(--rule)}.task-list__item:first-child{border-top:1px solid var(--rule)}.task-list__item--with-link:hover{background:var(--sheet-2)}.task-list__name-and-hint,.task-list__status{display:table-cell;vertical-align:top}.task-list__status{padding-left:10px;text-align:right}.task-list__status--cannot-start-yet{color:var(--muted)}.task-list__link::after{content:\"\";display:block;position:absolute;inset:0}",
+      "notes": "Snippet trimmed from study/refs/css/govuk-task-list.css, colours renamed to this file's roles. Replaces rows that open with an icon in a 36px rounded tinted tile and close with one or two pastel pills [AUDIT student-class-activities-1440: 4 tiles, 8 pills in 4 rows]."
+    },
+    "summary_list": {
+      "description": "Facts about one thing: an assignment (Class, Due, Points, Late work), a quiz (Questions, Points, Time limit, Attempts, Opens, Closes), a child in the parent view (Running grade, Attendance, Enrolled, Activities due). Rows with 1px Rule beneath; key 30% wide and bold; value; an optional action link 20% wide, right-aligned. Cell padding 10px 20px 10px 0, row 46px. Under 641px key, value and action stack, each row followed by 15px.",
+      "snippet": ".summary-list{display:table;width:100%;table-layout:fixed;border-collapse:collapse;margin:0 0 30px}.summary-list__row{display:table-row;border-bottom:1px solid var(--rule)}.summary-list__key,.summary-list__value,.summary-list__actions{display:table-cell;padding:10px 20px 10px 0;vertical-align:top}.summary-list__key{width:30%;font-weight:700}.summary-list__actions{width:20%;text-align:right}@media(max-width:40.0525em){.summary-list,.summary-list__row,.summary-list__key,.summary-list__value,.summary-list__actions{display:block;width:auto;padding:0}.summary-list__row{margin-bottom:15px}.summary-list__key{margin-bottom:5px}.summary-list__value{margin-bottom:15px}}",
+      "notes": "[GOVUK summary-list]. Replaces the stat blocks: small grey label over a big bold number, in a bordered card inside a card [AUDIT parent-home-1440, student-grades-1440, student-quiz-1440]."
+    },
+    "table": {
+      "description": "Comfortable tables (a student's grades, enrollment sections, quiz results on phone): header bold sentence case, cells padding 10px 20px 10px 0, 1px Rule beneath, text left and top aligned, numeric columns right-aligned in Newsreader tabular figures, the caption is the table's title in title-m.",
+      "snippet": ".table{width:100%;border-spacing:0;border-collapse:collapse}.table__header{font-weight:700}.table__header,.table__cell{padding:10px 20px 10px 0;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}.table__cell--numeric{font-family:var(--font-figure);font-variant-numeric:tabular-nums}.table__cell--numeric,.table__header--numeric{text-align:right}.table__cell:last-child,.table__header:last-child{padding-right:0}.table__caption{font-weight:700;display:table-caption;text-align:left}",
+      "notes": "[GOVUK table]. Today's tables: 14px text in 62 to 65px rows, uppercase tracked 12px grey headers, the whole table inside a 12px-radius card [AUDIT]."
+    },
+    "matrix": {
+      "description": "Compact register for teachers: gradebook, attendance sheet, class list. A full 1px Rule grid, cells padding 3px 6px, 16px/26px, rows 33px, header cells Sheet 2 and bold, first column (student name with the student number after it in Muted figures) sticky. Scores right-aligned in Newsreader figures; an empty score is an em dash; a score waiting to be marked is the word to grade as a Wait tag at 16px, the only tag in the matrix. Enrollment status is not a pill on every row: students who are not officially enrolled are listed in the inset text above the matrix and marked with a dagger after the name.",
+      "snippet": ".matrix{border-collapse:collapse;border:1px solid var(--rule)}.matrix th,.matrix td{border:1px solid var(--rule);padding:3px 6px;font-size:16px;line-height:26px}.matrix th{background:var(--sheet-2);font-weight:700;text-align:center}.matrix td.num{font-family:var(--font-figure);font-size:17px;font-variant-numeric:tabular-nums;text-align:right}",
+      "notes": "[WIKI wikitable: border 1px solid #A2A9B1 on table and cells, padding 0.2em 0.4em (3.2px 6.4px), th background #EAECF0 bold centred, row h33]. The dagger is this run's glyph decision; no reference uses one. Today: 65px rows, a green outlined pill under every name, 10 empty 84 by 40px inputs [AUDIT teacher-gradebook-1440: 15 pills on a screen of 10 students]."
+    },
+    "tag": {
+      "description": "inline-block, padding 2px 8px 3px, radius 2px, max-width 160px, body size and weight 400, margin -2px 0 -3px so it does not grow the row; dark text on a tint of the same hue; five kinds: To do (Brand text on Brand wash), Done, Wait, Stop, Neutral.",
+      "snippet": ".tag{display:inline-block;max-width:160px;margin-top:-2px;margin-bottom:-3px;padding:2px 8px 3px;border-radius:2px;overflow-wrap:break-word;color:var(--tag-ink);background:var(--tag-ground)}",
+      "notes": "[GOVUK tag: padding 2px 8px 3px, radius 1px, max-width 160px, weight 400]. Today: 999px-radius pills at 12px, in pink, green, amber, blue and outlined variants, up to 15 on one screen [AUDIT]."
+    },
+    "quiz_progress": {
+      "description": "Question 3 of 5 as text (the number in Newsreader figures), over a row of segments, one per question: flex 1 1 0, 8px high, 1px margin each side; answered #310000 (Brand shade), current Brand, unanswered Rule. The time left is a plain line beside it: 6 minutes left.",
+      "snippet": ".step__segments{display:flex;list-style:none;margin:0;padding:0}.step__segment{flex:1 1 0%;margin-left:1px;margin-right:1px;min-height:.5rem;position:relative}.step__segment::after{background:var(--rule);content:\"\";display:block;height:.5rem;left:0;position:absolute;right:0;top:0}.step__segment--complete::after{background:var(--brand-shadow)}.step__segment--current::after{background:var(--brand)}",
+      "notes": "The one borrowed device outside the master [USWDS step-indicator: segments flex 1 1 0%, height 0.5rem, margins 1px, complete #162E51, current #005EA2, pending #919191, counter in tnum]. Its circular 2.5rem counter is not taken."
+    },
+    "notification": {
+      "description": "Toasts become an in-flow banner at the top of the sheet: 5px solid border in the banner's colour; header strip in that colour, padding 2px 20px 5px, title bold in Ink on brand; content padding 20px (15px on phone), text held to 605px. Neutral banner uses Brand; success uses Done text #064425.",
+      "notes": "[GOVUK notification-banner]. Replaces the tinted rounded alert bars (amber Waiting on enrollment, blue 2 students are not officially enrolled) and floating toasts [AUDIT student-home-1440, teacher-gradebook-1440]. Standing notes that are not events (the grade weights, You can follow, not change, these records) are inset text: padding 15px, 10px solid Rule on the left [GOVUK inset-text]."
+    },
+    "empty_state": {
+      "description": "One sentence in Ink at the place the rows would start, left-aligned, then one link if there is something to do: No classes today. See the week. No heading, no icon, no card.",
+      "notes": "This is how today's inline empties already read (No classes today., You haven't taken this quiz yet.) [AUDIT]; it replaces the shared .empty block: centred, 36px 20px padding, a 40px icon, an h2 and muted text [lms/public/css/styles.css line 179, lms/public/js/shell.js lines 248 to 251]."
+    },
+    "calendar": {
+      "description": "Phone and default: an agenda, a task list grouped by day, the day as a title-m heading (Tuesday 8 December), each entry a row with the time in figures at the left, the name, and the kind as a word at the right (Class, Due, Examination, Holiday, Term date). Desktop Month view: a full 1px Rule grid like the matrix, day number in figures top left, entries as plain 16px lines prefixed with a mark: hollow ring for a class, filled square for something due, open square for an examination; holidays tint the cell Sheet 2 and term dates are underlined text. Today is the Brand wash cell with a bold figure.",
+      "notes": "Agenda rows are [GOVUK task-list]; the grid is the [WIKI] matrix; ring and square marks are the [ALMANAC circulation issue line] vocabulary. Six category hues are dropped [AUDIT]."
+    }
+  },
+  "structure": {
+    "description": "Every screen: breadcrumbs, one Newsreader title over the double rule, one line of standing facts in body text, then the work. No greeting headline, no dashboard of cards. On home the title is the date and the first block is what is due.",
+    "title_rule": "border-bottom: 3px double; colour Brand; padding-bottom 15px; margin-bottom 30px. [SE h1: border-bottom 3px double #666666, padding-bottom 33px] recoloured to Brand, as the sign-in bookplate's double rule already is [BRAND.md]. Padding scaled to the master's 15px step.",
+    "home_order_student": ["what is due (task list)", "today's classes (task list with times)", "your classes (ruled index)", "school news and class announcements (two ruled lists)"],
+    "notes": "The work leads, as in the Almanac home docket [ALMANAC]."
+  },
+  "icons": {
+    "description": "No icon set in Learn's navigation, rows, buttons, headings or empty states. Glyphs in use, each cited: the Menu triangle (CSS, 5px by 8.66px) [GOVUK service-navigation__toggle::after]; the breadcrumb chevron (CSS) [GOVUK ds-page]; the em dash for an empty cell [GOVUK tabs list-item::before content, and today's Learn]; the details marker triangle [GOVUK details]; ring and square calendar marks [ALMANAC]; the dagger for not officially enrolled (this run's decision).",
+    "notes": "Today a page carries 23 to 59 inline SVGs [AUDIT measurements.json]."
+  },
+  "assets": {
+    "logos": [
+      { "url": "lms/public/img/brand/atlas-mark.svg", "origin_url": "lms/scripts/brand-mark.py", "description": "top bar, light mode [BRAND.md]" },
+      { "url": "lms/public/img/brand/atlas-mark-dark.svg", "origin_url": "lms/scripts/brand-mark.py", "description": "top bar, dark mode [BRAND.md]" }
+    ],
+    "media": [],
+    "fonts": [
+      { "url": "lms/public/fonts/DMSans-Regular.ttf, DMSans-Medium.ttf, DMSans-Bold.ttf", "description": "interface and body" },
+      { "url": "lms/public/fonts/Newsreader-Regular.ttf, Newsreader-Medium.ttf", "description": "titles and figures; no new font files" }
+    ]
+  },
+  "sections": [
+    {
+      "name": "Shell",
+      "composition": "Top bar across the full width; side navigation flush left; sheet to its right, content flush to the sheet's left padding of 30px (15px on phone) [GOVUK ds-page: left navigation column, content column to its right, both left-aligned; ALMANAC circulation shell]",
+      "components": ["top_bar", "side_navigation", "breadcrumbs"],
+      "skeleton": "body > header.topbar > (a.wordmark > img.mark + span.rule + b{ATLAS} + small{Learn}) + p.where{Lancaster Academy, Main Campus, Demo: Current Term} + nav.tools > (a{Systems} + a{Messages} > span.num + a{Notifications} > span.num + a{Help} + button.account) + button.menu[aria-expanded] ; div.shell > nav.side > ul > li[.is-current] > a ; main.sheet > nav.crumbs > ol > li > a ; h1.title ; (content)",
+      "states": "phone: nav.tools and nav.side hidden, button.menu shown; opened menu lists side items then tools, in flow",
+      "responsive": "641px"
+    },
+    {
+      "name": "Home, student (the day)",
+      "composition": "One column at the 720px measure for due work and today's classes; at 1100px a second column of 340px to the right holds dates ahead. Left-aligned [GOVUK ds-page two-thirds measure; ALMANAC home: day sheet beside the dates ahead]",
+      "components": ["notification", "task_list", "table"],
+      "skeleton": "main.sheet > h1.title{Tuesday 1 December} + p.lede{Demo: Current Term. 2 things to do, no classes today.} + div.banner?{Waiting on enrollment} + section > h2{To do} + ul.task-list > li.task-list__item > (div.task-list__name-and-hint > a.task-list__link + div.hint) + div.task-list__status > (strong.tag | text) ; section > h2{Opening soon} + ul.task-list ; section > h2{Your classes} + ul.task-list.index ; aside > h2{Dates ahead} + ul.task-list.dates ; section > h2{School news} + ul.task-list ; section > h2{Class announcements} + ul.task-list",
+      "content": "To do: Quiz 1: Classes and objects, IT201, quiz, 10 minutes, 10 points, closes Sunday 11:59 PM; Exercise 2: Word counter, IT201, assignment, 30 points, due Monday 11:59 PM. Opening soon: Midterm examination, opens 15 December, 8:00 AM. Classes: IT201 A Computer Programming 2 (1 of 4 activities done, 90%), GE102 A Mathematics in the Modern World (3 of 3, 95%). Dates: 8, 10 to 12, 15 to 19 and 21 December.",
+      "states": "loading (title, then Loading), nothing due (You have nothing due. plus the next opening), error summary"
+    },
+    {
+      "name": "Class page with sections",
+      "composition": "Title block left: code and section as a plain line above the Newsreader class name, then one line of facts (schedule, room, units, term, teacher, students) as running text with commas; class sections row beneath, left-aligned; the section's content below [GOVUK service navigation under a page heading]",
+      "components": ["class_sections", "task_list", "tag"],
+      "skeleton": "main.sheet > nav.crumbs + p.code{IT201, Section A} + h1.title{Computer Programming 2} + p.facts + nav.sections > (button.sections__toggle + ul > li[.is-current] > a) + section.panel > (Activities: table.table.work > thead > tr > th*5 + tbody > tr > td.name > a + div.hint ; td{kind} ; td{window} ; td.num{points} ; td.status) | (Announcements: ol.stream > li > article > h2 > a + p.byline + div.body)",
+      "content": "Activities for IT201 A: Exercise 1: A BankAccount class, assignment, 1 day overdue, 20, Scored 18/20 (plain); Quiz 1: Classes and objects, short quiz, closes Sunday 11:59 PM, 10, To do (tag); Exercise 2: Word counter, assignment, due Monday 11:59 PM, 30, To do (tag); Midterm examination, opens 15 December 8:00 AM, 12, Not open yet (muted). Stream: Lab 1 moved to Room 204; Welcome to Programming 2.",
+      "states": "phone: the work table becomes a task list (name and hint left, status right; kind and points join the hint line), sections collapse to the toggle",
+      "notes": "The stream is a ruled list of announcements: Newsreader title-m, a byline in small Muted (Maria Santos, yesterday), body text at the 720px measure, 1px Rule between items; no avatar circle, no card per post."
+    },
+    {
+      "name": "Assignment and hand-in",
+      "composition": "Single column at the 720px measure, left-aligned: title, summary list of facts, instructions as prose, then the form with the primary button at the left edge under the last field [GOVUK question pages: one column, button left]",
+      "components": ["summary_list", "forms", "Primary", "notification", "error summary"],
+      "skeleton": "main.sheet > nav.crumbs + h1.title{Exercise 2: Word counter} + dl.summary-list > div.summary-list__row > dt.summary-list__key + dd.summary-list__value ; section > h2{Instructions} + div.prose ; form > h2{Hand in your work} + div.field > label + textarea ; div.field > label + div.hint + input[type=file] ; div.field > label + div.hint + input[type=url] ; button.button{Hand in}",
+      "content": "Class Computer Programming 2; Due Monday 11:59 PM; Points 30. Instructions: Read a paragraph and print each word with how many times it appears, most frequent first. Fields: Answer; File (optional, up to 10 MB); Link to your work (optional).",
+      "states": "empty form, error (nothing to hand in: error summary plus field message), handed in (success banner, summary list gains Handed in and the time, the form becomes the submitted answer with a Change link), scored (Score 18/20 in figures, the teacher's feedback as inset text), overdue with late work accepted"
+    },
+    {
+      "name": "Quiz",
+      "composition": "Before starting: title, summary list, one inset text about the clock, Start quiz at the left. During: one question per screen on every width, the question as the title-l legend, large radios beneath, Save and continue at the left, progress segments above the question [GOVUK radios example: fieldset heading 36px/40px as the page's question; USWDS step-indicator above]",
+      "components": ["summary_list", "quiz_progress", "radio_checkbox", "Primary", "Link action"],
+      "skeleton": "main.sheet > nav.crumbs + div.step > (p.step__label{Question 3 of 5} + p.step__time{6 minutes left} + ol.step__segments > li.step__segment[--complete|--current]) + form > fieldset > legend > h1.title + div.radios > div.radios__item > input.radios__input + label.radios__label ; button.button{Save and continue} + a{Previous question}",
+      "content": "Quiz 1: Classes and objects: 5 questions, 10 points, 10 minutes, 2 attempts (2 left), opens 29 November 8:00 AM, closes 6 December 11:59 PM. Ten minutes, two attempts. Your best score counts. The clock starts when you start the quiz and keeps running if you close the page. Answers save as you go, and the quiz submits itself when time is up.",
+      "states": "not open yet, ready, in progress, answer saved (plain line Saved under the button, no toast), connection lost (banner: Your answers so far are saved on this phone and will be sent when you are back online, only if the build can honour it; otherwise the error summary), time up, submitted with score, no attempts left"
+    },
+    {
+      "name": "Gradebook, teacher",
+      "composition": "Full width beside the side navigation; the matrix starts at the sheet's left padding; the three actions sit above the matrix at its left edge, primary first, so they are reachable without scrolling past 10 or 40 students [WIKI: table flush left under its caption; GOVUK button group left-aligned]",
+      "components": ["class_sections", "matrix", "tag", "Primary", "Secondary", "inset text"],
+      "skeleton": "main.sheet.sheet--wide > (class title block) + nav.sections + div.inset{weights and passing rule} + div.inset{2 students are not officially enrolled} + div.actions > button.button{Save final grades} + button.button--secondary{Fill empty finals from running %} + button.button--secondary{Export CSV} ; div.matrix-wrap > table.matrix > caption + thead > tr > th.student + th.activity*4 > (span.name + span.max.num) + th{Running %} + th{Final grade} ; tbody > tr > th.student[scope=row] > (a + span.num{DEMO-0001}) + td.num*4 + td.num + td > input.final",
+      "content": "IT201 A, 10 students: Aileen De Guzman, Angela Cruz, Bea Mendoza, Carlo Reyes, Elijah Gonzaga, Lovely Gutierrez, Miguel Bautista, Nicole Panganiban, Paolo Garcia, Renz Soriano. Columns: Exercise 1 /20, Exercise 2 /30, Quiz 1 /10, Midterm examination /12, Running %, Final grade. Weights: Assignment 30%, Short quiz 20%, Long quiz 20%, Examination 30%.",
+      "states": "loading, unsaved changes (the changed cell's border is 2px Ink and the line 3 unsaved final grades appears beside Save), saved (banner), a cell to grade (Wait tag linking to the submission), phone (comfortable rows, sticky first column, sideways scroll, a hint line Scroll sideways for more columns)"
+    },
+    {
+      "name": "Parent, a student's overview",
+      "composition": "One column at the 720px measure per student, left-aligned: the student's name as title-m, a summary list of four figures each with its link at the right, then the note about read-only access as inset text [GOVUK summary list with actions]",
+      "components": ["summary_list", "Link action", "inset text", "table"],
+      "skeleton": "main.sheet > h1.title{Your students} + p.lede + section.student > h2 > a{Carlo Reyes} + p.facts{BSIT, Year 2, DEMO-0001, Main Campus. You are listed as mother.} + dl.summary-list > div.summary-list__row > dt + dd > span.num + span.hint ; dd.summary-list__actions > a ; div.inset{You can follow, not change, these records.}",
+      "content": "Carlo Reyes: Running grade 92.5% across classes this term (Grades); Attendance 100%, 0 absent, 0 late (Attendance); Enrolled 6 units, 2 classes, 1 pending (Enrollment); Activities 2 due, nothing past due (Activities & quizzes); 1 enrollment request waiting for the registrar. Kevin Navarro: 100%, 100% with 2 late, 1 due.",
+      "states": "one student, two students, no student linked (empty state sentence with the link to the guide), a student with something past due (Stop tag on that row)"
+    },
+    {
+      "name": "Calendar and schedule",
+      "composition": "Agenda list at the 720px measure on phone; Month grid full width on desktop with the view tabs at the top left [GOVUK tabs left-aligned; WIKI grid]",
+      "components": ["in_page_tabs", "calendar", "Secondary"],
+      "skeleton": "main.sheet > h1.title{December 2026} + div.tabs > ul.tabs__list > li.tabs__list-item[--selected] > a ; section.tabs__panel > (ol.agenda > li > h2.day + ul.task-list > li.task-list__item > span.num.time + a + span.kind) | (table.matrix.month > thead > tr > th*7 + tbody > tr > td[.is-today|.is-holiday] > span.num.day + ul.entries > li > span.mark + span.num.time + a)",
+      "content": "December 2026 from the demo: classes IT201 A Mon and Wed 9:00 AM, GE102 A Fri 8:00 AM; due Quiz 1 and Exercise 2; Feast of the Immaculate Conception 8 December; University intramurals 10 to 12 December; Midterm examinations week 15 to 19 December; Enrollment closes and last day to request sections 21 December; Christmas Eve, Christmas Day, Rizal Day, last day of the year, New Year's Day.",
+      "states": "a day with nothing (the day is omitted from the agenda; in the grid the cell is empty), today, phone agenda"
+    }
+  ]
+}
