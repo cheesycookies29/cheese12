@@ -7,6 +7,13 @@ apps: home
 order: 2
 ---
 
+## December 2026
+
+### People: proportional deductions for faculty, and Learning & development (1 December)
+- **Teachers are charged by their teaching load.** HR sets a teacher's **Teaching load** on the employee record (**Load from Academic**, plus consultation hours). Lateness, undertime and absences then count only inside the load: a missed class costs its minutes at the daily rate ÷ 480, not a whole day. The payslip shows the load scheduled and missed. **HR settings → Attendance and requests → Deductions for faculty** switches back to the old rule. To confirm with HR. See [Set a teacher's teaching load](hr#set-a-teacher-s-teaching-load-proportional-deductions).
+- **Learning & development** (HR): trainings with slots, training applications to approve, return or disapprove, attendance, completion with hours and a certificate, training records to verify, and the hours per employee for the year with a CSV export. See [Run a training and its applications](hr#run-a-training-and-its-applications).
+- **My development** (every employee): write your yearly **IDP** and submit it to HR; apply for a training, citing an item of your approved IDP; add past trainings. See [Write your IDP and apply for a training](employee#write-your-idp-and-apply-for-a-training).
+
 ## November 2026
 
 ### Chat: safer files and backups (1 December)
