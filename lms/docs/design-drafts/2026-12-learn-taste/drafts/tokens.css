@@ -1,0 +1,91 @@
+/* Tokens: Register, the ATLAS Learn direction of December 2026. Source of every value: ../BRAND.json.
+ * A school sets --brand (and, if it has a second colour, --gold). Everything marked "from --brand" follows it.
+ * Each derived token has a plain value first (ATLAS Burgundy's own result) for browsers without relative
+ * colour syntax (before Chrome and Edge 119, Safari 18, Firefox 128); the @supports block then derives it.
+ * Dark mode is [data-theme="dark"]; the script in each page's head sets it from ?theme=, the saved choice or
+ * the system setting. Without JavaScript the pages stay light. */
+@font-face { font-family: "DM Sans"; src: url("../../../../public/fonts/DMSans-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "DM Sans"; src: url("../../../../public/fonts/DMSans-Medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "DM Sans"; src: url("../../../../public/fonts/DMSans-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Newsreader"; src: url("../../../../public/fonts/Newsreader-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Newsreader"; src: url("../../../../public/fonts/Newsreader-Medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+
+:root {
+  color-scheme: light;
+  --brand: #5D0013;            /* ATLAS Burgundy; the one value a school changes */
+  --gold: #C28618;             /* ATLAS Gold: focus ground, the rule in the lockup */
+
+  /* from --brand (plain values; derived below) */
+  --brand-fill: #5D0013;       /* primary button, neutral banner */
+  --brand-hover: #4A0005;
+  --brand-shadow: #310000;     /* button ledge */
+  --brand-ink: #F2F6F9;        /* text on the fill; flips dark on a light brand */
+  --brand-text: #5D0013;       /* links, current bars, title rule, current quiz segment */
+  --brand-text-hover: #4A0005;
+  --brand-deep: #310000;       /* answered quiz segments */
+  --brand-wash: #F5DAD9;       /* To do tag, today's cell */
+  --wash-ink: #5D0013;
+
+  /* the Almanac's stock and sheet */
+  --stock: #C4CCD2; --stock-2: #BBC2C8;
+  --sheet: #E5EAEF; --sheet-2: #DBE0E5; --sheet-3: #CCD2D7;
+  --ink: #060E15; --ink-2: #182027; --muted: #3B434B;
+  --rule: #A1A9AF; --rule-strong: #2B343B;
+  --ledge: #A1A9AF;            /* secondary button ledge */
+  --focus-ink: #060E15;        /* text on the gold focus ground, in both modes */
+
+  /* status pairs: dark text on a tint */
+  --done-ink: #064425; --done: #C8E7D1;
+  --wait-ink: #623600; --wait: #F6DFA8;
+  --stop-ink: #6F1916; --stop: #FBD3CE;
+  --neutral-ink: #060E15; --neutral: #CCD2D7;
+  --error: #B00C15;
+  --on-banner: #F2F6F9;
+
+  --font-body: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-title: "Newsreader", ui-serif, Georgia, serif;
+  --font-figure: "Newsreader", ui-serif, Georgia, serif;
+  --measure: 720px;
+}
+@supports (color: oklch(from red l c h)) {
+  :root {
+    --brand-fill: var(--brand);
+    --brand-hover: oklch(from var(--brand) calc(l - 0.06) c h);
+    --brand-shadow: oklch(from var(--brand) calc(l - 0.14) c h);
+    --brand-ink: oklch(from var(--brand) clamp(0.16, (0.62 - l) * 100, 0.97) 0.006 245);
+    --brand-text: oklch(from var(--brand) min(l, 0.42) c h);
+    --brand-text-hover: oklch(from var(--brand) calc(min(l, 0.42) - 0.06) c h);
+    --brand-deep: oklch(from var(--brand) calc(min(l, 0.42) - 0.14) c h);
+    --brand-wash: oklch(from var(--brand) 91% 0.03 h);
+    --wash-ink: var(--brand-text);
+  }
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --brand-fill: #832B31; --brand-hover: #5D0013; --brand-shadow: #310000; --brand-ink: #F2F6F9;
+  --brand-text: #EA9797; --brand-text-hover: #E7ECF0; --brand-deep: #832B31;
+  --brand-wash: #181E23; --wash-ink: #EA9797;
+  --stock: #080E13; --stock-2: #080E13;
+  --sheet: #11171C; --sheet-2: #181E23; --sheet-3: #2A3137;
+  --ink: #E7ECF0; --ink-2: #E7ECF0; --muted: #9EA6AD;
+  --rule: #2A3137; --rule-strong: #9EA6AD; --ledge: #9EA6AD;
+  --done-ink: #C8E7D1; --done: #064425;
+  --wait-ink: #F6DFA8; --wait: #623600;
+  --stop-ink: #FBD3CE; --stop: #6F1916;
+  --neutral-ink: #E7ECF0; --neutral: #2A3137;
+  --error: #FBD3CE;
+  --on-banner: #060E15;
+}
+@supports (color: oklch(from red l c h)) {
+  [data-theme="dark"] {
+    --brand-fill: oklch(from var(--brand) calc(l + 0.12) c h);
+    --brand-hover: oklch(from var(--brand) calc(l + 0.06) c h);
+    --brand-shadow: oklch(from var(--brand) calc(l - 0.02) c h);
+    --brand-ink: oklch(from var(--brand) clamp(0.16, (0.5 - l) * 100, 0.97) 0.006 245);
+    --brand-text: oklch(from var(--brand) 76% 0.1 h);
+    --brand-deep: oklch(from var(--brand) calc(l + 0.12) c h);
+    --brand-wash: oklch(from var(--brand) 24% 0.04 h);
+    --wash-ink: var(--brand-text);
+  }
+}

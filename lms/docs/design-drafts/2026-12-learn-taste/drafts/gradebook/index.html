@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gradebook, IT201 A, ATLAS Learn draft (Register)</title>
+<meta name="description" content="The teacher gradebook as a compact register: ten students, four activities, running percentage and final grade, with the attendance sheet on the same matrix.">
+<script>(function(){var d=document.documentElement,q=new URLSearchParams(location.search),n={burgundy:'5D0013',blue:'1D4ED8',green:'166534',teal:'0E7490',yellow:'F2B705'},b=(q.get('brand')||'').replace('#','');b=n[b.toLowerCase()]||b;if(/^[0-9a-fA-F]{6}$/.test(b))d.style.setProperty('--brand','#'+b);var t=q.get('theme');if(t!=='dark'&&t!=='light'){try{t=localStorage.getItem('lms-theme')}catch(e){}}if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.dataset.theme=t;})();</script>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../base.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="topbar">
+  <a class="wordmark" href="../student-home/index.html" aria-label="ATLAS Learn, home">
+    <img class="mark mark--light" src="../../../../../public/img/brand/atlas-mark.svg" alt="" width="41" height="30">
+    <img class="mark mark--dark" src="../../../../../public/img/brand/atlas-mark-dark.svg" alt="" width="41" height="30">
+    <span class="rule"></span>
+    <b>ATLAS</b>
+    <small>Learn</small>
+  </a>
+  <p class="where">Lancaster Academy, Main Campus, Demo: Current Term</p>
+  <nav class="tools" aria-label="Tools">
+    <a href="#">Systems</a>
+    <a href="#">Messages</a>
+    <a href="#">Notifications <span class="num">1</span></a>
+    <a href="#">Help</a>
+    <button class="account" type="button" aria-expanded="false" aria-controls="account">Maria Santos</button>
+  </nav>
+  <button class="menu" type="button" aria-expanded="false" aria-controls="side" data-open-in="menu">Menu</button>
+</header>
+<div class="account-panel" id="account">
+  <p>Teacher, Main Campus</p>
+  <button class="linkbtn" type="button" data-theme-toggle>Dark mode</button>
+  <a href="#">Sign out</a>
+</div>
+<div class="shell">
+  <nav class="side" id="side" aria-label="Learn">
+      <ul>
+        <li><a href="#">Home</a></li>
+        <li class="is-current"><a href="../gradebook/index.html">My sections</a></li>
+        <li><a href="#">Calendar</a></li>
+        <li><a href="#">Schedule</a></li>
+        <li><a href="#">News & events</a></li>
+        <li><a href="#">Forms & downloads</a></li>
+      </ul>
+      <ul class="side__tools">
+        <li><a href="#">Systems</a></li>
+        <li><a href="#">Messages</a></li>
+        <li><a href="#">Notifications <span class="num">1</span></a></li>
+        <li><a href="#">Help</a></li>
+        <li><button class="linkbtn" type="button" data-theme-toggle>Dark mode</button></li>
+        <li>Maria Santos, <a href="#">sign out</a></li>
+      </ul>
+      <p class="side__foot">ATLAS, Education platform by Lancaster</p>
+  </nav>
+  <main class="sheet sheet--wide" id="main">
+    <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="#">My sections</a></li><li><a href="../class-page/index.html">IT201 A</a></li></ol></nav>
+    <p class="code">IT201, Section A</p>
+    <h1 class="title">Computer Programming 2</h1>
+    <p class="facts">Monday and Wednesday, 9:00 to 10:30 AM, Lab 1. 3 units, Demo: Current Term. 10 students.</p>
+    <nav class="sections" id="class-sections" aria-label="Class sections">
+      <button class="sections__toggle" type="button" aria-expanded="false" aria-controls="class-sections" data-label='{"*":"Grades","attendance":"Attendance"}'>Grades</button>
+      <ul>
+        <li><a href="#">Announcements</a></li>
+        <li><a href="#">Lessons</a></li>
+        <li><a href="#">Resources</a></li>
+        <li><a href="#">Activities</a></li>
+        <li data-current-in="attendance"><a href="#attendance">Attendance</a></li>
+        <li data-current-in="default unsaved saved loading"><a href="#default">Grades</a></li>
+        <li><a href="#">Class list</a></li>
+      </ul>
+    </nav>
+    <p class="loading" data-show="loading" role="status">Loading</p>
+    <div data-show="default unsaved saved">
+      <div class="banner banner--done" role="alert" data-show="saved">
+        <div class="banner__header"><h2 class="banner__title">Final grades saved</h2></div>
+        <div class="banner__content"><p>2 final grades were saved for IT201 A. When every student has one, <a href="#">submit the grade sheet in Academic</a>.</p></div>
+      </div>
+      <div class="actions">
+        <button class="button button--compact" type="button">Save final grades</button>
+        <button class="button button--secondary button--compact" type="button">Fill empty finals from running %</button>
+        <button class="button button--secondary button--compact" type="button">Export CSV</button>
+        <p class="note" data-show="unsaved" role="status">2 unsaved final grades</p>
+      </div>
+      <p class="phone-only hint">Scroll sideways for more columns.</p>
+      <div class="matrix-wrap" tabindex="0" role="region" aria-label="Gradebook, IT201 A">
+        <table class="matrix">
+          <thead><tr>
+            <th class="student" scope="col">Student</th>
+            <th class="activity" scope="col"><span class="name">Exercise 1</span><span class="max">/20</span></th>
+            <th class="activity" scope="col"><span class="name">Exercise 2</span><span class="max">/30</span></th>
+            <th class="activity" scope="col"><span class="name">Quiz 1</span><span class="max">/10</span></th>
+            <th class="activity" scope="col"><span class="name">Midterm examination</span><span class="max">/12</span></th>
+            <th scope="col">Running %</th>
+            <th scope="col">Final grade</th>
+          </tr></thead>
+          <tbody>
+            <tr><th class="student" scope="row"><a href="#">Aileen De Guzman</a><span class="num">DEMO-0060</span></th><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="final"><input class="final__input" type="text" inputmode="decimal" aria-label="Final grade, Aileen De Guzman"></td></tr>
+            <tr><th class="student" scope="row"><a href="#">Angela Cruz</a><span class="num">DEMO-0006</span></th><td class="num"><a class="tag tag--wait" href="#">to grade</a></td><td class="num">—</td><td class="num"><a class="tag tag--wait" href="#">to grade</a></td><td class="num">—</td><td class="num">—</td><td class="final"><input class="final__input" type="text" inputmode="decimal" aria-label="Final grade, Angela Cruz"></td></tr>
+            <tr><th class="student" scope="row"><a href="#">Bea Mendoza</a><span class="num">DEMO-0002</span></th><td class="num">20</td><td class="num"><a class="tag tag--wait" href="#">to grade</a></td><td class="num">10</td><td class="num">—</td><td class="num">100%</td><td class="final"><input class="final__input" type="text" inputmode="decimal" aria-label="Final grade, Bea Mendoza" data-value="100" data-value-in="unsaved saved" data-changed-in="unsaved"></td></tr>
+            <tr><th class="student" scope="row"><a href="#">Carlo Reyes</a><span class="num">DEMO-0001</span></th><td class="num">18</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">90%</td><td class="final"><input class="final__input" type="text" inputmode="decimal" aria-label="Final grade, Carlo Reyes" data-value="90" data-value-in="unsaved saved" data-changed-in="unsaved"></td></tr>
+            <tr><th class="student" scope="row"><a href="#">Elijah Gonzaga</a><span class="num">DEMO-0037</span></th><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="final"><input class="final__input" type="text" inputmode="decimal" aria-label="Final grade, Elijah Gonzaga"></td></tr>
+            <tr><th class="student" scope="row"><a href="#">Lovely Gutierrez</a><span aria-hidden="true"> †</span><span class="skip"> (not officially enrolled)</span><span class="num">DEMO-0040</span></th><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="final"><input class="final__input" type="text" inputmode="decimal" aria-label="Final grade, Lovely Gutierrez"></td></tr>
+            <tr><th class="student" scope="row"><a href="#">Miguel Bautista</a><span aria-hidden="true"> †</span><span class="skip"> (not officially enrolled)</span><span class="num">DEMO-0005</span></th><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="final"><input class="final__input" type="text" inputmode="decimal" aria-label="Final grade, Miguel Bautista"></td></tr>
+            <tr><th class="student" scope="row"><a href="#">Nicole Panganiban</a><span class="num">DEMO-0054</span></th><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="final"><input class="final__input" type="text" inputmode="decimal" aria-label="Final grade, Nicole Panganiban"></td></tr>
+            <tr><th class="student" scope="row"><a href="#">Paolo Garcia</a><span class="num">DEMO-0003</span></th><td class="num"><a class="tag tag--wait" href="#">to grade</a></td><td class="num">—</td><td class="num"><a class="tag tag--wait" href="#">to grade</a></td><td class="num">—</td><td class="num">—</td><td class="final"><input class="final__input" type="text" inputmode="decimal" aria-label="Final grade, Paolo Garcia"></td></tr>
+            <tr><th class="student" scope="row"><a href="#">Renz Soriano</a><span class="num">DEMO-0057</span></th><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="final"><input class="final__input" type="text" inputmode="decimal" aria-label="Final grade, Renz Soriano"></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="inset inset--wide after-matrix">
+        <p>2 students are not officially enrolled, marked †: Lovely Gutierrez (assessed) and Miguel Bautista (enlisted). They can attend and be graded as usual; the registrar posts their final grades to the record once they are officially enrolled.</p>
+      </div>
+      <p class="wide-note after-matrix-2">Weighted: Assignment 30%, Short quiz 20%, Long quiz 20%, Examination 30%. Running % counts scored work only. Final grades are percentages; 75 or higher passes and completes the class for prerequisites. When every student has one, <a href="#">submit the grade sheet in Academic</a> for the dean's approval and the registrar's posting.</p>
+    </div>
+    <div data-show="attendance">
+      <div class="actions">
+        <button class="button button--compact" type="button">Save attendance</button>
+        <button class="button button--secondary button--compact" type="button">Mark everyone present</button>
+        <button class="button button--secondary button--compact" type="button">Export CSV</button>
+        <p class="note">Not taken yet for Tuesday 1 December.</p>
+      </div>
+      <p class="phone-only hint">Scroll sideways for more columns.</p>
+      <div class="matrix-wrap" tabindex="0" role="region" aria-label="Attendance, IT201 A">
+        <table class="matrix">
+          <thead><tr>
+            <th class="student" scope="col">Student</th>
+            <th scope="col">Today, 1 December</th>
+            <th scope="col">30 Nov</th><th scope="col">25 Nov</th><th scope="col">23 Nov</th><th scope="col">18 Nov</th>
+            <th scope="col">Rate</th>
+          </tr></thead>
+          <tbody>
+            <tr><th class="student" scope="row"><a href="#">Aileen De Guzman</a><span class="num">DEMO-0060</span></th><td class="words"><fieldset class="marks"><legend class="skip">Aileen De Guzman, today</legend><label><input type="radio" name="att-0" value="Present">Present</label><label><input type="radio" name="att-0" value="Late">Late</label><label><input type="radio" name="att-0" value="Absent">Absent</label><label><input type="radio" name="att-0" value="Excused">Excused</label></fieldset></td><td class="words">Present</td><td class="words">Present</td><td class="words"><strong class="tag tag--stop">Absent</strong></td><td class="words">Present</td><td class="num">75%</td></tr>
+            <tr><th class="student" scope="row"><a href="#">Angela Cruz</a><span class="num">DEMO-0006</span></th><td class="words"><fieldset class="marks"><legend class="skip">Angela Cruz, today</legend><label><input type="radio" name="att-1" value="Present">Present</label><label><input type="radio" name="att-1" value="Late">Late</label><label><input type="radio" name="att-1" value="Absent">Absent</label><label><input type="radio" name="att-1" value="Excused">Excused</label></fieldset></td><td class="words">Present</td><td class="words">Present</td><td class="words"><strong class="tag tag--stop">Absent</strong></td><td class="words">Present</td><td class="num">75%</td></tr>
+            <tr><th class="student" scope="row"><a href="#">Bea Mendoza</a><span class="num">DEMO-0002</span></th><td class="words"><fieldset class="marks"><legend class="skip">Bea Mendoza, today</legend><label><input type="radio" name="att-2" value="Present">Present</label><label><input type="radio" name="att-2" value="Late">Late</label><label><input type="radio" name="att-2" value="Absent">Absent</label><label><input type="radio" name="att-2" value="Excused">Excused</label></fieldset></td><td class="words">Present</td><td class="words">Present</td><td class="words">Present</td><td class="words">Present</td><td class="num">100%</td></tr>
+            <tr><th class="student" scope="row"><a href="#">Carlo Reyes</a><span class="num">DEMO-0001</span></th><td class="words"><fieldset class="marks"><legend class="skip">Carlo Reyes, today</legend><label><input type="radio" name="att-3" value="Present">Present</label><label><input type="radio" name="att-3" value="Late">Late</label><label><input type="radio" name="att-3" value="Absent">Absent</label><label><input type="radio" name="att-3" value="Excused">Excused</label></fieldset></td><td class="words">Present</td><td class="words">Present</td><td class="words">Present</td><td class="words">Present</td><td class="num">100%</td></tr>
+            <tr><th class="student" scope="row"><a href="#">Elijah Gonzaga</a><span class="num">DEMO-0037</span></th><td class="words"><fieldset class="marks"><legend class="skip">Elijah Gonzaga, today</legend><label><input type="radio" name="att-4" value="Present">Present</label><label><input type="radio" name="att-4" value="Late">Late</label><label><input type="radio" name="att-4" value="Absent">Absent</label><label><input type="radio" name="att-4" value="Excused">Excused</label></fieldset></td><td class="words">Present</td><td class="words">Present</td><td class="words">Present</td><td class="words">Present</td><td class="num">100%</td></tr>
+            <tr><th class="student" scope="row"><a href="#">Lovely Gutierrez</a><span aria-hidden="true"> †</span><span class="skip"> (not officially enrolled)</span><span class="num">DEMO-0040</span></th><td class="words"><fieldset class="marks"><legend class="skip">Lovely Gutierrez, today</legend><label><input type="radio" name="att-5" value="Present">Present</label><label><input type="radio" name="att-5" value="Late">Late</label><label><input type="radio" name="att-5" value="Absent">Absent</label><label><input type="radio" name="att-5" value="Excused">Excused</label></fieldset></td><td class="words">Present</td><td class="words">Present</td><td class="words">Present</td><td class="words">Present</td><td class="num">100%</td></tr>
+            <tr><th class="student" scope="row"><a href="#">Miguel Bautista</a><span aria-hidden="true"> †</span><span class="skip"> (not officially enrolled)</span><span class="num">DEMO-0005</span></th><td class="words"><fieldset class="marks"><legend class="skip">Miguel Bautista, today</legend><label><input type="radio" name="att-6" value="Present">Present</label><label><input type="radio" name="att-6" value="Late">Late</label><label><input type="radio" name="att-6" value="Absent">Absent</label><label><input type="radio" name="att-6" value="Excused">Excused</label></fieldset></td><td class="words">Present</td><td class="words">Present</td><td class="words">Present</td><td class="words">Present</td><td class="num">100%</td></tr>
+            <tr><th class="student" scope="row"><a href="#">Nicole Panganiban</a><span class="num">DEMO-0054</span></th><td class="words"><fieldset class="marks"><legend class="skip">Nicole Panganiban, today</legend><label><input type="radio" name="att-7" value="Present">Present</label><label><input type="radio" name="att-7" value="Late">Late</label><label><input type="radio" name="att-7" value="Absent">Absent</label><label><input type="radio" name="att-7" value="Excused">Excused</label></fieldset></td><td class="words">Present</td><td class="words">Present</td><td class="words">Present</td><td class="words">Present</td><td class="num">100%</td></tr>
+            <tr><th class="student" scope="row"><a href="#">Paolo Garcia</a><span class="num">DEMO-0003</span></th><td class="words"><fieldset class="marks"><legend class="skip">Paolo Garcia, today</legend><label><input type="radio" name="att-8" value="Present">Present</label><label><input type="radio" name="att-8" value="Late">Late</label><label><input type="radio" name="att-8" value="Absent">Absent</label><label><input type="radio" name="att-8" value="Excused">Excused</label></fieldset></td><td class="words">Present</td><td class="words">Present</td><td class="words">Present</td><td class="words">Present</td><td class="num">100%</td></tr>
+            <tr><th class="student" scope="row"><a href="#">Renz Soriano</a><span class="num">DEMO-0057</span></th><td class="words"><fieldset class="marks"><legend class="skip">Renz Soriano, today</legend><label><input type="radio" name="att-9" value="Present">Present</label><label><input type="radio" name="att-9" value="Late">Late</label><label><input type="radio" name="att-9" value="Absent">Absent</label><label><input type="radio" name="att-9" value="Excused">Excused</label></fieldset></td><td class="words">Present</td><td class="words"><strong class="tag tag--stop">Absent</strong></td><td class="words">Present</td><td class="words">Present</td><td class="num">75%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="more">Excused: the excuse letter a parent or guardian fills in. <a href="#">Get the form</a></p>
+    </div>
+  </main>
+</div>
+<nav class="draft" aria-label="Draft states">
+  <b>Draft states</b>
+  <a href="#default" data-state="default">Gradebook</a>
+  <a href="#unsaved" data-state="unsaved">Unsaved</a>
+  <a href="#saved" data-state="saved">Saved</a>
+  <a href="#attendance" data-state="attendance">Attendance</a>
+  <a href="#loading" data-state="loading">Loading</a>
+  <a href="../index.html">All drafts</a>
+</nav>
+<script>(function(){
+  var d=document.documentElement,b=document.body,ids=[].map.call(document.querySelectorAll('.draft a[data-state]'),function(a){return a.dataset.state});
+  function has(el,name,s){return (el.getAttribute(name)||'').split(' ').indexOf(s)>-1}
+  function show(){
+    var s=location.hash.slice(1); if(ids.indexOf(s)<0) s=ids[0]; b.dataset.state=s;
+    document.querySelectorAll('[data-show]').forEach(function(el){el.hidden=!has(el,'data-show',s)});
+    document.querySelectorAll('[data-hide]').forEach(function(el){el.hidden=has(el,'data-hide',s)});
+    document.querySelectorAll('.draft a[data-state]').forEach(function(a){if(a.dataset.state===s)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')});
+    document.querySelectorAll('[data-open-in]').forEach(function(btn){set(btn,has(btn,'data-open-in',s))});
+    document.querySelectorAll('[data-current-in]').forEach(function(el){el.classList.toggle(el.dataset.currentClass||'is-current',has(el,'data-current-in',s))});
+    document.querySelectorAll('[data-check-in]').forEach(function(el){el.checked=has(el,'data-check-in',s)});
+    document.querySelectorAll('[data-value-in]').forEach(function(el){var on=has(el,'data-value-in',s);el.value=on?el.dataset.value:'';el.parentNode.classList.toggle('is-changed',has(el,'data-changed-in',s))});
+    document.querySelectorAll('[data-label]').forEach(function(el){var m=JSON.parse(el.dataset.label);el.textContent=m[s]||m['*']});
+  }
+  function set(btn,open){btn.setAttribute('aria-expanded',open?'true':'false');var t=document.getElementById(btn.getAttribute('aria-controls'));if(t)t.classList.toggle('is-open',open)}
+  document.querySelectorAll('button[aria-controls]').forEach(function(btn){btn.addEventListener('click',function(){set(btn,btn.getAttribute('aria-expanded')!=='true')})});
+  document.querySelectorAll('[data-theme-toggle]').forEach(function(btn){
+    function draw(){btn.textContent=d.dataset.theme==='dark'?'Light mode':'Dark mode'}
+    btn.addEventListener('click',function(){d.dataset.theme=d.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('lms-theme',d.dataset.theme)}catch(e){}document.querySelectorAll('[data-theme-toggle]').forEach(function(x){x.textContent=d.dataset.theme==='dark'?'Light mode':'Dark mode'})});draw();
+  });
+  document.querySelectorAll('a[href]').forEach(function(a){var h=a.getAttribute('href');if(h==='#'){a.addEventListener('click',function(e){e.preventDefault()});return}if(/index\.html/.test(h)&&location.search){var p=h.split('#');a.setAttribute('href',p[0]+location.search+(p[1]?'#'+p[1]:''))}});
+  document.querySelectorAll('form').forEach(function(f){f.addEventListener('submit',function(e){e.preventDefault()})});
+  addEventListener('hashchange',show); show();
+})();</script>
+</body>
+</html>

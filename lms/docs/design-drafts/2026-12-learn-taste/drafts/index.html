@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ATLAS Learn drafts, December 2026 (Register)</title>
+<meta name="description" content="Six draft screens for the ATLAS Learn redesign study, direction Register, with their states and a brand colour control.">
+<script>(function(){var d=document.documentElement,q=new URLSearchParams(location.search),n={burgundy:'5D0013',blue:'1D4ED8',green:'166534',teal:'0E7490',yellow:'F2B705'},b=(q.get('brand')||'').replace('#','');b=n[b.toLowerCase()]||b;if(/^[0-9a-fA-F]{6}$/.test(b))d.style.setProperty('--brand','#'+b);var t=q.get('theme');if(t!=='dark'&&t!=='light'){try{t=localStorage.getItem('lms-theme')}catch(e){}}if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.dataset.theme=t;})();</script>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="base.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="wordmark" href="index.html" aria-label="ATLAS Learn drafts">
+    <img class="mark mark--light" src="../../../../public/img/brand/atlas-mark.svg" alt="" width="41" height="30">
+    <img class="mark mark--dark" src="../../../../public/img/brand/atlas-mark-dark.svg" alt="" width="41" height="30">
+    <span class="rule"></span>
+    <b>ATLAS</b>
+    <small>Learn</small>
+  </a>
+  <p class="where">Design drafts, December 2026</p>
+</header>
+<div class="shell">
+  <main class="sheet" id="main">
+    <h1 class="title">Register: six draft screens</h1>
+    <p class="lede">Drafts for the owner to approve. Nothing here is in ATLAS yet. Each screen opens from disk; its states are chosen with the bar at the foot of the page, or by the links below.</p>
+    <section>
+      <h2>Brand colour</h2>
+      <p class="measure">A school sets one colour. The button, links, current bars, title rule and To do tag are all computed from it. Choose one, then open any screen.</p>
+      <ul class="task-list measure" id="brands">
+        <li class="task-list__item task-list__item--with-link"><div class="task-list__name-and-hint"><a class="task-list__link" href="index.html?brand=5D0013" data-brand="5D0013">Burgundy</a></div><div class="task-list__status"><span class="num">#5D0013</span> <span class="chip" style="background:#5D0013"></span></div></li>
+        <li class="task-list__item task-list__item--with-link"><div class="task-list__name-and-hint"><a class="task-list__link" href="index.html?brand=1D4ED8" data-brand="1D4ED8">Blue</a></div><div class="task-list__status"><span class="num">#1D4ED8</span> <span class="chip" style="background:#1D4ED8"></span></div></li>
+        <li class="task-list__item task-list__item--with-link"><div class="task-list__name-and-hint"><a class="task-list__link" href="index.html?brand=166534" data-brand="166534">Green</a></div><div class="task-list__status"><span class="num">#166534</span> <span class="chip" style="background:#166534"></span></div></li>
+        <li class="task-list__item task-list__item--with-link"><div class="task-list__name-and-hint"><a class="task-list__link" href="index.html?brand=0E7490" data-brand="0E7490">Teal</a></div><div class="task-list__status"><span class="num">#0E7490</span> <span class="chip" style="background:#0E7490"></span></div></li>
+        <li class="task-list__item task-list__item--with-link"><div class="task-list__name-and-hint"><a class="task-list__link" href="index.html?brand=F2B705" data-brand="F2B705">Yellow</a></div><div class="task-list__status"><span class="num">#F2B705</span> <span class="chip" style="background:#F2B705"></span></div></li>
+      </ul>
+      <p class="more">Mode: <a href="#" data-theme-set="light">Light</a>, <a href="#" data-theme-set="dark">Dark</a></p>
+    </section>
+    <section>
+      <h2>Screens and states</h2>
+      <ul class="task-list">
+        <li class="task-list__item"><div class="task-list__name-and-hint"><a href="student-home/index.html">Student home</a><div class="hint">Carlo Reyes, phone first. Proves the shell: top bar, side navigation, phone menu.</div><div><a href="student-home/index.html#default">Default</a>, <a href="student-home/index.html#menu">Phone menu open</a>, <a href="student-home/index.html#loading">Loading</a>, <a href="student-home/index.html#empty">Nothing due</a>, <a href="student-home/index.html#error">Error</a></div></div></li>
+        <li class="task-list__item"><div class="task-list__name-and-hint"><a href="class-page/index.html">Class page, IT201 A</a><div class="hint">Title block, class sections, activities in four states, announcements.</div><div><a href="class-page/index.html#default">Activities</a>, <a href="class-page/index.html#announcements">Announcements</a>, <a href="class-page/index.html#sections">Phone sections open</a>, <a href="class-page/index.html#loading">Loading</a>, <a href="class-page/index.html#empty">No activities</a>, <a href="class-page/index.html#error">Error</a></div></div></li>
+        <li class="task-list__item"><div class="task-list__name-and-hint"><a href="assignment/index.html">Assignment, Exercise 2: Word counter</a><div class="hint">Facts as a summary list, instructions, the hand-in form and what follows it.</div><div><a href="assignment/index.html#default">Default</a>, <a href="assignment/index.html#error">Validation error</a>, <a href="assignment/index.html#handed-in">Handed in</a>, <a href="assignment/index.html#scored">Scored</a>, <a href="assignment/index.html#overdue">Overdue</a>, <a href="assignment/index.html#loading">Loading</a></div></div></li>
+        <li class="task-list__item"><div class="task-list__name-and-hint"><a href="quiz/index.html">Quiz 1: Classes and objects</a><div class="hint">Start page, then one question per screen with progress and time left.</div><div><a href="quiz/index.html#default">Start page</a>, <a href="quiz/index.html#question">Question</a>, <a href="quiz/index.html#saved">Saved</a>, <a href="quiz/index.html#offline">Connection lost</a>, <a href="quiz/index.html#time-up">Time up</a>, <a href="quiz/index.html#result">Result</a></div></div></li>
+        <li class="task-list__item"><div class="task-list__name-and-hint"><a href="gradebook/index.html">Teacher gradebook, IT201 A</a><div class="hint">The compact register: ten students in 33px rows, and the attendance sheet.</div><div><a href="gradebook/index.html#default">Gradebook</a>, <a href="gradebook/index.html#unsaved">Unsaved</a>, <a href="gradebook/index.html#saved">Saved</a>, <a href="gradebook/index.html#attendance">Attendance</a>, <a href="gradebook/index.html#loading">Loading</a></div></div></li>
+        <li class="task-list__item"><div class="task-list__name-and-hint"><a href="parent-calendar/index.html">Parent overview and calendar</a><div class="hint">Two students as summary lists; December 2026 as a month grid or an agenda.</div><div><a href="parent-calendar/index.html#default">Overview</a>, <a href="parent-calendar/index.html#past-due">Something past due</a>, <a href="parent-calendar/index.html#empty">No student linked</a>, <a href="parent-calendar/index.html#calendar">Calendar, month</a>, <a href="parent-calendar/index.html#list">Calendar, list</a></div></div></li>
+      </ul>
+    </section>
+    <section>
+      <h2>Sample of the brand parts</h2>
+      <p><a class="button" role="button" href="student-home/index.html">Open the student home</a></p>
+      <p><strong class="tag">To do</strong> <a href="class-page/index.html">A link in the brand colour</a></p>
+      <p class="more"><a href="README.md">README: what each screen proves, and the open questions</a></p>
+    </section>
+  </main>
+</div>
+<style>.chip { display: inline-block; width: 20px; height: 20px; margin-left: 10px; vertical-align: -3px; border: 1px solid var(--rule-strong); }</style>
+<script>
+(function(){
+  var d=document.documentElement,q=new URLSearchParams(location.search);
+  function relink(){var s=q.toString();document.querySelectorAll('a[href*="index.html"]').forEach(function(a){if(a.dataset.brand){var b=new URLSearchParams(q);b.set('brand',a.dataset.brand);a.setAttribute('href','index.html?'+b.toString());if((q.get('brand')||'5D0013').toUpperCase()===a.dataset.brand)a.setAttribute('aria-current','true');return}var p=a.getAttribute('href').split('#'),base=p[0].split('?')[0];a.setAttribute('href',base+(s?'?'+s:'')+(p[1]?'#'+p[1]:''))})}
+  document.querySelectorAll('[data-theme-set]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();d.dataset.theme=a.dataset.themeSet;try{localStorage.setItem('lms-theme',d.dataset.theme)}catch(x){}q.set('theme',d.dataset.theme);history.replaceState(null,'','?'+q.toString());relink()})});
+  relink();
+})();
+</script>
+</body>
+</html>
