@@ -43,6 +43,7 @@ export const AREAS = [
   ['plantilla', 'people', 'Plantilla: PSIPOP signatories', '/hris/#/plantilla'],
   ['appointmentPapers', 'people', 'Appointment papers', '/hris/#/settings?section=appointment-papers'],
   ['dueDates', 'people', 'Alerts and due dates', '/hris/#/settings?section=due-dates'],
+  ['ld', 'people', 'Learning and development', '/hris/#/ld?tab=settings'],
   ['finance', 'finance', 'Finance: entity, funds, offices and banks', '/finance/#/control'],
   ['financeRules', 'finance', 'Finance: numbering, taxes and rules', '/finance/#/control?tab=taxes'],
   ['documents', 'documents', 'Document control', '/admin#/documents'],
@@ -80,6 +81,7 @@ export const SETTINGS = [
   ['numbering', 'orderOfPayment', 'Order of payment numbers', 'The format of new order of payment numbers (Academic and the cashier), e.g. OP{YYYY}-{N5} gives OP2026-00001.'],
   ['numbering', 'appointment', 'Appointment paper numbers', 'The format of the reference number each appointment paper gets when it is issued in People (appointment form, oath of office, certificate of assumption).'],
   ['numbering', 'merf', 'MERF numbers', 'The format of the number each request for missing time entries (MERF) gets when an employee files it in People, e.g. MERF{YYYY}-{N4} gives MERF2026-0001.'],
+  ['numbering', 'ldApplication', 'Training application numbers', 'The format of the number each training application gets when an employee applies in People (Learning & development), e.g. LD{YYYY}-{N4} gives LD2026-0001.'],
   ['systems', '', 'Other systems on the home page', 'Which other systems the ATLAS home page shows, and their addresses.', 'json'],
   ['sso', 'enabled', 'Single sign-on with Keycloak', 'People sign in with the school\'s Keycloak account.', 'bool'],
   ['sso', 'issuer', 'Keycloak issuer address', 'The realm address, e.g. https://sso.school.edu.ph/realms/school.'],
@@ -222,6 +224,7 @@ export const SETTINGS = [
   ['dueDates', 'step', 'Due dates: step increment', 'Due every 3 years (by default) of service in the same position, from the last step increment or appointment; HR is told 30 days before. A reminder only: it never changes the step or the pay.', 'json'],
   ['dueDates', 'retirement', 'Due dates: compulsory retirement', 'The birthday at 65 (by default), from the birth date on the record; HR is told 180 days before, and the employee too if ticked (off by default).', 'json'],
   ['dueDates', 'optionalRetirement', 'Due dates: optional retirement eligibility', 'The birthday at 60 (by default). Off by default.', 'json'],
+  ['ld', 'requireIdp', 'Training needs an IDP item', 'On (the default): a training application must cite an item of the employee\'s approved IDP for the year the training starts (PL-054). Off: citing an IDP item is optional. Checked when the employee applies and again when HR approves. To confirm with CBSUA.', 'bool'],
   // ----- Finance -----
   ['finance', 'entity.name', 'Entity name', 'On every Finance form; blank uses the school name.'],
   ['finance', 'entity.agencyCode', 'UACS agency code', ''],

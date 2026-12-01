@@ -798,6 +798,61 @@ Leave a date blank when it does not apply. ATLAS never guesses a date: when **Da
 
 ![HR settings → Alerts and due dates](hr-due-dates-settings.jpg)
 
+### Run a training and its applications
+
+Trainings belong to the campus you are looking at: its employees see the open ones under **My development** and apply there, citing the item of their IDP that the training serves.
+
+1. Open **Learning & development → Trainings** and choose **Record a training**.
+2. Type the **Title**, pick the **Type** (Managerial, Supervisory, Technical, Foundation or Other, as on the PDS), and type who it is **Conducted or sponsored by**.
+3. Pick the **Mode**, type the **Venue** (or the platform), and pick the **Start date** and **End date**.
+4. Type the **Hours** each participant gets, the **Slots** (the number of places) and the **Cost per participant**.
+5. Leave the **Status** at **Open** so employees can apply, and choose **Record**.
+6. When applications come in, open **Learning & development → Applications**. Each row shows the employee, the training, the **IDP item** cited and the reason.
+7. Choose **Approve**, **Return** or **Disapprove**, write a note (required to return), and confirm. The employee hears of it on their bell.
+8. From the training's start date, open the training (choose its row under **Trainings**) and mark each approved participant **Attended** or **Did not attend**.
+9. Choose **Complete** on a participant who attended. The **Hours** are the training's unless you type others (for example, they attended half of it). Attach the **Certificate** if you have it (a PDF or a photo), and choose **Complete**.
+
+Completing writes a verified training record for the employee, and the IDP item their application cites shows **Done**. An item is never marked Done any other way.
+
+| Rule | What ATLAS does |
+|---|---|
+| Slots | Approved, attended and completed participants never exceed the slots. **Approve** is refused when they are all taken; raise the **Slots** or disapprove. A participant marked **Did not attend** frees a place |
+| Training needs an IDP item | When it is on, the application must cite an item of the employee's *approved* IDP for the year the training starts. It is checked when they apply and again when you approve (the IDP may have been returned since) |
+| Your own | You cannot decide your own application: another HR officer or an administrator does |
+| Closed | No more applications; you still decide the ones waiting |
+| Cancelled | The applications still open are cancelled with it, and the employees are told |
+
+An employee can also apply for an **outside training** (one the school does not run), describing its title, provider, dates, hours and cost; it shows **Outside** and has no slots. A training nobody applied for can be removed; otherwise set it to **Cancelled** or **Done**.
+
+### Approve an IDP
+
+Each employee writes one Individual Development Plan (IDP) a year under **My development**: the competencies to develop, the objective, the development activity and a target date for each, then submits it to you.
+
+1. Open **Learning & development → IDPs**. Pick the **Year**; submitted IDPs are first.
+2. Choose **Review** on an IDP. Read its items.
+3. Choose **Approve**, or type a note and choose **Return** to send it back for changes.
+
+The employee hears of it on their bell. Only an item of an approved IDP can be cited by a training application. To let someone change an approved IDP, open it and choose **Return** with a note; items that a training application cites stay in it. You cannot approve your own IDP.
+
+### Verify training records and see the hours report
+
+A training record is written when you complete an application. Employees also add trainings they attended before (**Add a past training**); those show **Not verified** until you verify them.
+
+1. Open **Learning & development → Records and report** and pick the **Year**.
+2. Under **Training records**, pick **Not verified**. Open a record's **Certificate** if it has one.
+3. Choose **Verify**. The employee is told, and the hours count from then on.
+4. Read the table above: the trainings and hours of each employee, by type, with the totals.
+5. Choose **Export CSV** for a spreadsheet of the same table.
+
+The hours count only **verified** records, each in the year its training **started** (a training from December 30 to January 2 counts in December's year). **Take back** undoes a verification of a record the employee added; records from trainings completed in ATLAS stay verified.
+
+### Set whether a training needs an IDP item
+
+1. Open **Learning & development → Settings**.
+2. Tick or untick **Training needs an IDP item**, and choose **Save**.
+
+On (the default), every training application must cite an item of the employee's approved IDP for the year the training starts. Off, citing an item is optional; an item cited must still be of an approved IDP. The setting is also in the Settings center, under **ATLAS People → Learning and development**.
+
 ### Find people in the pool of applicants
 
 People who ticked *Keep me in the school's pool of applicants* enter the pool when an application of theirs ends **Not selected** or **Not qualified**. They stay 12 months unless the school changed it.
@@ -930,6 +985,7 @@ To write first to an employee at your campus, choose **New**, type part of their
 | Time clock | The shared clock-in computer for the campus (clock in, lunch out and in, clock out) |
 | Clock-in locations | Where each clock-in was made, flags for clock-ins away from campus, and the campus location |
 | Leave & approvals | Requests to approve (leave, remote work and MERFs: approve, return, disapprove; reminded and escalated ones marked), leave balances, one employee's leave, and leave types |
+| Learning & development | Trainings at your campus (record, edit, slots, participants' attendance and completion), training applications (approve, return, disapprove), employees' IDPs (approve, return), training records (verify) and the hours per employee per year with CSV export, and **Settings** (Training needs an IDP item) |
 | Payroll | Payroll runs and payslips (view only; the payroll officer prepares them) |
 | Payroll setup | Pay rules, contributions, tax tables and the salary schedule, shared with the payroll officer |
 | Job openings (Recruitment) | Post job openings at the campus with their documents checklist, open and close them, name each one's **Selection board**, and follow the applications to each by stage: **Move** one or several, **Rate** and the board consensus, each applicant's documents, **History**, the **Comparative list**, each applicant's profile and Work Experience Sheet, **Appoint** a selected applicant (the appointment papers, confirming, the assumption), export them as CSV |

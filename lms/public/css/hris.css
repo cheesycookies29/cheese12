@@ -926,3 +926,7 @@ td.merf-fixed { box-shadow: inset 3px 0 0 var(--warn); }
 #attendance-requests .stack-text { display: flex; flex-direction: column; gap: 2px; }
 #attendance-requests .stack-text .hint { color: var(--muted); }
 #attendance-requests .grid { margin-top: 12px; }
+
+/* Learning & development: the items of an IDP in its form (public/js/hris/views/development.js). */
+.idp-item { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--border); }
+.idp-item .actions { margin-top: 6px; }

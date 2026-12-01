@@ -24,6 +24,7 @@ import { DEFAULT_PLANTILLA_SETTINGS, mergePlantillaSettings } from '../shared/pl
 import { mergeAppointmentSettings } from '../shared/appointment.js';
 import { mergeDueSettings } from '../shared/due-dates.js';
 import { mergeChatSettings } from '../shared/chat.js';
+import { mergeLdSettings } from '../shared/ld.js';
 
 export const DEFAULT_SETTINGS = {
   schoolName: 'Lancaster Academy',
@@ -141,6 +142,12 @@ export function emptyData() {
     jobDocuments: [], // applicants' documents against each opening's checklist; the files themselves are encrypted in data/applicant-files (server/recruitment-docs.js)
     plantillaItems: [], // the plantilla register: one record per position (item) as DBM issued it (server/plantilla.js)
     dueMarks: [], // Due dates: an occurrence marked done, snoozed or reopened, with who, when and the note; kept while the employee exists (server/due-dates.js)
+    // Learning and development (server/hris-ld.js; shared/ld.js; PL-054, PL-055)
+    ldTrainings: [], // trainings HR records at a campus: type, provider, dates, hours, slots, cost, status
+    ldIdps: [], // one Individual Development Plan per employee per year: items; draft → submitted → approved or returned
+    ldApplications: [], // training applications citing an IDP item: pending → approved / returned / disapproved; attended, completed
+    ldRecords: [], // an employee's training records (PDS Section VII): from completed applications, or past trainings they add (verified by HR)
+    ldSettings: mergeLdSettings(), // Training needs an IDP item (requireIdp)
     dueAlertsSent: {}, // Due dates: the lead days already sent to the bell, per occurrence and recipient group ({ key: { hr: [days], employee: [days] } }); pruned when it is done or gone
     guideEdits: [], // administrators' versions of the Help & guides pages (server/guides.js)
     // ----- Academic (server/academic.js) -----
@@ -233,6 +240,7 @@ function normalize(data) {
   out.academicSettings = mergeAcademicSettings(data.academicSettings);
   out.feeSettings = mergeFeeSettings(data.feeSettings);
   out.chatSettings = mergeChatSettings(data.chatSettings);
+  out.ldSettings = mergeLdSettings(data.ldSettings);
   out.finSettings = mergeFinanceSettings(data.finSettings);
   out.finAccounts = mergeChart(data.finAccounts);
   out.finCounters = { ...(data.finCounters || {}) };

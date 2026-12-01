@@ -29,6 +29,8 @@ import { appointView, paperView, myPaperView } from './views/appointment.js';
 import { myWorkExperienceView, workExperienceSheetView } from './work-experience.js';
 import { formsView } from '../forms.js';
 import { dueDatesView } from './views/due-dates.js';
+import { ldView, ldTrainingView } from './views/ld.js';
+import { myDevelopmentView } from './views/development.js';
 
 const perm = (p) => () => can(p);
 const emp = () => isEmployee();
@@ -48,6 +50,8 @@ const routes = [
   ['/employees/:id/edit', employeeFormView, perm('employees.edit')],
   ['/employees/:id/sheet', (el, { id }) => workExperienceSheetView(el, { url: `/api/hris/employees/${id}/work-experience/sheet`, back: [['/employees', 'Employees'], [`/employees/${id}`, 'Employee record']], edit: `/employees/${id}` }), perm('employees.view')],
   ['/due-dates', dueDatesView, perm('hris.due')],
+  ['/ld', ldView, perm('hris.ld')],
+  ['/ld/trainings/:id', ldTrainingView, perm('hris.ld')],
   ['/plantilla', plantillaListView, plantilla],
   ['/plantilla/new', (el) => plantillaFormView(el, {}), perm('hris.plantilla')],
   ['/plantilla/psipop', psipopView, plantilla],
@@ -94,6 +98,7 @@ const routes = [
   ['/me/profile', meProfileView, emp],
   ['/me/profile/sheet', (el) => workExperienceSheetView(el, { url: '/api/hris/me/work-experience/sheet', back: [['/me/profile', 'My HR record']], edit: '/me/profile' }), emp],
   ['/me/papers/:paperId', myPaperView, emp],
+  ['/me/development', myDevelopmentView, emp],
   ['/not-linked', notLinkedView, staffOnly(() => !isEmployee())],
   ['/forms', (el) => formsView(el, 'hris')], // Forms & downloads (Document circulation)
   ...systemRoutes(),
@@ -109,7 +114,7 @@ function nav() {
       { href: '/jobs/experience', label: 'My work experience', icon: 'layers' },
     ];
   }
-  const hrScreens = ['hris.dashboard', 'employees.view', 'hris.due', 'hris.plantilla', 'attendance.view', 'clock.kiosk', 'leave.manage', 'payroll.view'].some(can);
+  const hrScreens = ['hris.dashboard', 'employees.view', 'hris.due', 'hris.plantilla', 'attendance.view', 'clock.kiosk', 'leave.manage', 'payroll.view', 'hris.ld'].some(can);
   return [
     isEmployee() && { heading: 'Me' },
     isEmployee() && { href: '/me', label: 'My day', icon: 'clock', exact: true },
@@ -117,6 +122,7 @@ function nav() {
     isEmployee() && { href: '/me/requests', label: 'Leave & requests', icon: 'inbox' },
     isEmployee() && { href: '/me/payslips', label: 'My payslips', icon: 'wallet' },
     isEmployee() && { href: '/me/profile', label: 'My HR record', icon: 'user' },
+    isEmployee() && { href: '/me/development', label: 'My development', icon: 'star' },
     isEmployee() && { href: '/jobs', label: 'Job openings', icon: 'briefcase' },
     { href: '/forms', label: 'Forms & downloads', icon: 'download' },
     !isEmployee() && !hrScreens && !assessor() && { href: '/not-linked', label: 'Getting started', icon: 'flag' },
@@ -129,6 +135,7 @@ function nav() {
     can('clock.kiosk') && { href: '/clock', label: 'Time clock', icon: 'grid' },
     can('attendance.location') && { href: '/clock-locations', label: 'Clock-in locations', icon: 'mapPin' },
     can('leave.manage') && { href: '/leave', label: 'Leave & approvals', icon: 'clipboard', badge: 'requests' },
+    can('hris.ld') && { href: '/ld', label: 'Learning & development', icon: 'book', badge: 'ld' },
     can('payroll.view') && { href: '/payroll', label: 'Payroll', icon: 'wallet' },
     can('hris.recruitment') && { heading: 'Recruitment' },
     can('hris.recruitment') && { href: '/recruitment', label: 'Job openings', icon: 'briefcase' },
@@ -175,6 +182,8 @@ startApp({
     requests: async () => (can('leave.approve') ? (await api.get('/api/hris/requests/summary')).pending : 0),
     // Due dates: overdue and due in the next 30 days at their campuses (PL-053).
     due: async () => (can('hris.due') ? (await api.get('/api/hris/due-dates/summary')).total : 0),
+    // Learning & development: IDPs and applications waiting for HR, and past trainings to verify.
+    ld: async () => (can('hris.ld') ? (await api.get('/api/hris/ld/summary')).total : 0),
     // Applicants still to rate on the boards this person is on.
     ratings: async () => (assessor() ? (await api.get('/api/hris/assess')).openings.filter((o) => o.status !== 'closed').reduce((n, o) => n + o.toDo, 0) : 0),
   },

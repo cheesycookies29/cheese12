@@ -25,6 +25,7 @@ import { registerPayrollFinanceRoutes } from './hris-finance.js';
 import { computeGovPayslip, computeGovBonus, DEFAULT_GOV, BONUS_KINDS, APPOINTMENTS, DEDUCTION_TYPES, monthlySalary, salaryFor, stepsIn, isJobOrder } from '../shared/gov-pay.js';
 import { itemOf, itemSummary, linkIncumbent, unlinkIncumbent, reconcileEmployee, vacateFor, makeLog, plantillaItems } from './plantilla.js';
 import { offPlantilla } from '../shared/plantilla.js';
+import { forgetLdEmployees } from './hris-ld.js';
 import { RECORD_DATE_FIELDS, RECORD_DATE_KEYS, isDate } from '../shared/due-dates.js';
 import { recordDatesView, dueSummary } from './due-dates.js';
 import { entryOrderProblem, mergeReminders, MERF_PERIODS_BACK_MAX, REMINDER_LIMITS } from '../shared/merf.js';
@@ -331,6 +332,7 @@ function validatePayrollConfig(s, data, prev) {
 export function deleteEmployees(data, ids, removeFile = () => {}) {
   const gone = new Set(ids);
   vacateFor(data, gone); // their plantilla items become vacant
+  forgetLdEmployees(data, gone, removeFile); // their IDPs, training applications and records, with the certificates (server/hris-ld.js)
   data.workExperience = (data.workExperience || []).filter((e) => !(e.ownerKind === 'employee' && gone.has(e.ownerId))); // their work experience entries
   data.timeEntries = data.timeEntries.filter((e) => !gone.has(e.employeeId));
   for (const r of data.requests) if (gone.has(r.employeeId) && r.attachment) removeFile(r.attachment.id);

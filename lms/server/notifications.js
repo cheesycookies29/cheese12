@@ -15,6 +15,7 @@ import { t } from './validate.js';
 import { NOTIFY_SYSTEM_IDS, isAtlasLink } from '../shared/notifications.js';
 import { DOCUMENT_TYPES } from '../shared/academic.js';
 import { forgetChatUser } from './chat.js';
+import { forgetLdUser } from '../shared/ld.js';
 
 export const NOTIFY_KEEP = 200; // per person, newest kept
 export const NOTIFY_DAYS = 60; // older ones are removed
@@ -105,6 +106,7 @@ export function forgetUser(data, userId) {
   data.notifications = (data.notifications || []).filter((n) => n.userId !== userId);
   for (const n of data.notifications) if (n.actorId === userId) n.actorId = null;
   forgetChatUser(data, userId); // out of its chat groups; its messages stay (server/chat.js)
+  forgetLdUser(data, userId); // no longer named by id on L&D rows; the names written stay (shared/ld.js)
 }
 // After accounts were removed in bulk (the demo school): rows of accounts that are gone go, and
 // actors that are gone are no longer named.

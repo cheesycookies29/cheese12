@@ -161,6 +161,32 @@ Only pending requests, and MERFs returned to you, can be withdrawn. To undo an a
 
 ![Leave balances and your requests](employee-requests.jpg)
 
+### Write your IDP and apply for a training
+
+Your Individual Development Plan (IDP) lists what you will develop this year. HR approves it, and each training you apply for cites the item of your IDP it serves.
+
+1. Open **My development**. Under **My IDP**, pick the year.
+2. Choose **Write my IDP** (or **Edit my IDP**).
+3. For each item, type the **Competency to develop**, the **Objective**, the **Development activity** (a training, coaching, a course) and pick a **Target date**. Choose **Add an item** for another.
+4. Choose **Save draft**. You can change it as often as you like.
+5. Choose **Submit to HR** and confirm. It shows *Submitted*; HR approves it or returns it with a note.
+6. Once it shows *Approved*, choose **Apply** beside an open training under **Open trainings** (or **Apply for a training** at the top).
+7. Pick the **IDP item** the training serves and type **Why you want to attend**.
+8. Choose **Apply**. The application shows *Pending* under **My applications** until HR decides.
+
+The IDP items offered are those of your approved IDP for the year the training **starts**: a training in January needs next year's IDP. For a training the school does not run, pick **An outside training (describe it)** and type its title, provider, dates, hours and cost.
+
+When HR returns an application, choose **Correct and resubmit**, change what the note asks, and choose **Resubmit**. To cancel one, choose **Withdraw** (possible until an approved training starts). When HR completes your training, its hours are on your training record and the IDP item shows **Done**.
+
+### Add a past training
+
+1. Open **My development** and choose **Add a past training**.
+2. Type the **Title**, pick the **Type**, and type who it was **Conducted or sponsored by**.
+3. Pick the **Start date** and **End date**, and type the **Hours**.
+4. Attach the **Certificate** if you have it (a PDF or a photo), and choose **Add**.
+
+It shows *Not verified* under **My training records** until HR verifies it. Until then you can **Edit** or **Remove** it, and its hours do not count. Hours count in the year the training started.
+
 ### Get your payslips
 
 1. Open **My payslips**. Each finalized payroll has a row with gross pay, deductions and net pay. Bonus payslips (mid-year bonus, year-end bonus and cash gift, PEI, clothing allowance) are listed with their name.
@@ -287,6 +313,7 @@ Groups are for employees only. See [Chat with someone](getting-started#chat-with
 | Leave & requests | Your leave balances; file leave, remote work or a MERF (missing time entries); attach a medical certificate or a file; correct and resubmit a returned MERF; withdraw a pending request |
 | My payslips | Your finalized payslips, including bonuses, to print or save as PDF |
 | My HR record | Your record as HR keeps it, **Coming up** (when your appointment ends or you reach retirement age, if HR tells employees), **Change password**, your **Work experience** with the Work Experience Sheet, and your **Appointment papers** and appointment history |
+| My development | Your IDP for the year (write it, submit it to HR), the open trainings at your campus and **Apply** (or apply for an outside training), your applications (correct a returned one, withdraw), and your training records with **Add a past training** and your training hours this year |
 | Job openings | Openings you may apply for (including those for employees only), **Apply**, and **My applications** with the progress of each through the recruitment stages and your place in the pool of applicants |
 | Getting started | Shown when your account is not linked to an employee record yet |
 | Ratings to do | Only when HR names you on a job opening's selection board: the applicants you rate (see [the assessor's guide](assessor)) |

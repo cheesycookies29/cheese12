@@ -90,6 +90,7 @@ import { registerRecruitmentRoutes } from './recruitment.js';
 import { registerPlantillaRoutes } from './plantilla.js';
 import { registerWorkExperienceRoutes } from './work-experience.js';
 import { registerDueDateRoutes } from './due-dates.js';
+import { registerLdRoutes, restoreLd } from './hris-ld.js';
 import { applicantExpired } from '../shared/recruitment.js';
 import { demoPdf, demoDocx } from './demo.js';
 import { MAX_ATTACH_PIECE_BODY } from './recruitment-docs.js';
@@ -721,6 +722,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     tidyAvatars(db.data, avatars); // pictures only when their file is on this server (a backup has no files)
     restoreNotifications(db.data, clock().getTime()); // valid rows of accounts in the backup only
     restoreChat(db.data); // conversations, messages and reports of the right shape only
+    restoreLd(db.data); // learning and development: trainings, IDPs, applications and records of the right shape, for employees in the backup
     chat.afterRestore(); // only messages that open with this server's key; files on one message; stray files go
     db.save();
     setRoleOverrides(db.data.roleOverrides);
@@ -809,6 +811,8 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   registerWorkExperienceRoutes(route, ctx);
   // Due dates: renewals, probation evaluations, step increments and retirements (People → Due dates; server/due-dates.js).
   const dueDates = registerDueDateRoutes(route, ctx);
+  // Learning and development: trainings, IDPs, training applications and records (People → Learning & development; server/hris-ld.js).
+  registerLdRoutes(route, ctx);
 
   // ----- Academic (/academic/): staff with their admin-panel session, teachers and students with the portal's -----
   const academicUser = (adminUser, portalUser) => adminUser || portalUser || null;
