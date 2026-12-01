@@ -142,7 +142,7 @@ You are never told about your own actions. Notifications are kept for 60 days. P
 Chat is for short messages to the people you study or work with, in every system. Who you can write to follows your links at the school: a teacher and the students in the sections they teach; a parent and their children, and their children's teachers; employees with each other. Students do not start chats with other students; they talk in their **class chat**.
 
 1. Choose the **chat** button in the top bar (the speech bubble, beside the bell). A red number shows how many messages you have not read.
-2. The latest conversations are listed. Choose one, or **Open chat**: the **Chat** page opens in its own tab, apart from the system you were in (like Help). Choosing **Open chat** again goes back to that tab. You can also go straight to `/chat/` on your school's ATLAS address.
+2. The latest conversations are listed. Choose one, or **Open chat**: the **Chat** page opens in its own tab, apart from the system you were in (like Help). Choosing **Open chat** again goes back to that tab, at the list of conversations. You can also go straight to `/chat/` on your school's ATLAS address.
 3. To start one, choose **New**, then a person from the list, or type part of a name in **Find a person**.
 4. Type your message and press `Enter` to send it. `Shift`+`Enter` starts a new line.
 
@@ -156,7 +156,7 @@ Each section has a **class chat** for its teacher and enrolled students; it show
 2. Each file shows above the message box while it is sent and checked. Choose its **×** to take it off.
 3. Add a message if you like, and press `Enter`.
 
-Pictures show in the conversation; choose one to see it in full. Other files show as a card: choose it to download. Files may be up to 10 MB (unless the school chose less), of the kinds the school allows: pictures, PDF and Office files by default. ATLAS checks each file from its contents, so a renamed program or an Office file with macros is refused. Files are kept encrypted on the school's server, and removing a message removes its files.
+Pictures show in the conversation; choose one to see it in full in a new tab. Other files show as a card: choose it to download. Files may be up to 10 MB (unless the school chose less), of the kinds the school allows: pictures, PDF and Office files by default. ATLAS checks each file from its contents, so a renamed program or an Office file with macros is refused. Files are kept encrypted on the school's server, and removing a message removes its files.
 
 ### React to a message
 
@@ -169,7 +169,7 @@ Pictures show in the conversation; choose one to see it in full. Other files sho
 The registrar's office, the cashier, the HR office and the accounting office answer chats like a help desk: whoever works there at your campus reads your message and answers for the office.
 
 1. Choose the **chat** button, then **New**.
-2. Under **Write to an office**, choose the office. Students and parents see the registrar's office and the cashier; employees also see HR and accounting.
+2. Under **Write to an office**, choose the office. Students and parents see the registrar's office and the cashier; teachers see the registrar's office, the cashier, the HR office and the accounting office; other employees see the cashier, the HR office and the accounting office. An office shows only when someone at your campus works in it (other than you).
 3. Type your question and press `Enter`. The answer shows the person's name and the office.
 
 ### Change, remove or report a message

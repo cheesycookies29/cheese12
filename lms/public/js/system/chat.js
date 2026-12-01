@@ -23,7 +23,7 @@ export async function chatAdminView(el) {
         <div><strong>${d.open}</strong><span>Open report${d.open === 1 ? '' : 's'}</span></div>
         <div><strong>${d.totals.conversations}</strong><span>Conversations</span></div>
         <div><strong>${d.totals.messages}</strong><span>Messages</span></div>
-        <div><strong>${Object.entries(CHAT_KINDS).map(([id, label]) => `${label}: ${k[id] || 0}`).join(' · ')}</strong><span>By kind</span></div>
+        <div class="chat-kinds-stat"><ul>${Object.entries(CHAT_KINDS).map(([id, label]) => html`<li>${label} <strong>${k[id] || 0}</strong></li>`)}</ul><span>By kind</span></div>
       </div>
       <section class="card">
         <div class="card-head"><h2>Reported messages</h2>
@@ -112,6 +112,14 @@ export async function chatAdminView(el) {
     body.filesPerDayMB = Number(form.elements.filesPerDayMB.value);
     body.filesTotalGB = Number(form.elements.filesTotalGB.value);
     body.fileFamilies = CHAT_FILE_CHOICES.map(([id]) => id).filter((id) => form.elements[`kind:${id}`].checked);
+    const ranges = [['maxFileMB', 'Largest file (MB)', FILE_MB_RANGE], ['filesPerDayMB', 'Files one person may send a day (MB)', DAY_MB_RANGE], ['filesTotalGB', 'All chat files together (GB)', TOTAL_GB_RANGE], ['editMinutes', 'Minutes a sender may change or remove their own message', [0, 1440]]];
+    const off = ranges.find(([k, , [lo, hi]]) => !Number.isInteger(body[k]) || body[k] < lo || body[k] > hi);
+    if (off) {
+      err.textContent = `${off[1]}: a whole number from ${off[2][0]} to ${off[2][1]}.`;
+      err.hidden = false;
+      form.elements[off[0]].focus();
+      return;
+    }
     if (!body.fileFamilies.length) {
       err.textContent = 'Tick at least one kind of file, or switch Files in chat off.';
       err.hidden = false;

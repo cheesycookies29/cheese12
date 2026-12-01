@@ -9,11 +9,12 @@ import { chatView } from '../account/chat.js';
 import { mountBell } from '../account/notifications.js';
 
 const appEl = document.getElementById('app');
-const SIGN_IN = `/?next=${encodeURIComponent('/chat/')}`;
+// Signed out: sign in, then back to this page (and the conversation that was asked for).
+const signIn = () => `/?next=${encodeURIComponent(/^#\/[A-Za-z0-9-]{1,120}$/.test(location.hash) ? `/chat/${location.hash}` : '/chat/')}`;
 document.getElementById('theme-btn').addEventListener('click', () => setTheme(!isDark()));
 document.getElementById('home-btn').innerHTML = iconSvg('grid');
 document.getElementById('help-btn').innerHTML = iconSvg('help');
-window.addEventListener('auth:expired', () => location.replace(SIGN_IN));
+window.addEventListener('auth:expired', () => location.replace(signIn()));
 
 let cleanup = null;
 let seq = 0;
@@ -21,12 +22,16 @@ async function render() {
   const mine = ++seq;
   if (typeof cleanup === 'function') cleanup();
   cleanup = null;
-  const id = decodeURIComponent(location.hash.replace(/^#\/?/, '').split('?')[0]);
+  let id = '';
+  try {
+    id = decodeURIComponent(location.hash.replace(/^#\/?/, '').split('?')[0]);
+  } catch {
+    id = '-'; // a broken address: shown as a conversation that is not there
+  }
   const done = await chatView(appEl, id ? { id } : {});
   if (mine === seq) cleanup = done;
   else if (typeof done === 'function') done();
-  const title = appEl.querySelector('.chat-head-text h2')?.textContent;
-  document.title = title ? `${title} · Chat · ATLAS` : 'Chat · ATLAS';
+  if (!appEl.querySelector('.chat-head-text h2')) document.title = 'Chat · ATLAS'; // a conversation sets its own title
 }
 
 async function boot() {
@@ -38,7 +43,7 @@ async function boot() {
     return mount(appEl, failureNotice(err));
   }
   // Not signed in, or a first password or 2-step verification still to set up: the home page first.
-  if (!status.user) return location.replace(SIGN_IN);
+  if (!status.user) return location.replace(signIn());
   if (status.user.mustChangePassword || status.user.twoFactorSetupRequired) return location.replace('/');
   ctx.info = status;
   ctx.user = status.user;

@@ -69,7 +69,7 @@ export function cleanText(v) {
   if (typeof v !== 'string') return '';
   return v
     .replace(/\r\n?/g, '\n')
-    .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f​-‏‪-‮⁠-⁤⁦-⁩﻿]/g, '')
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, '') // the joiners U+200C/U+200D stay (they build emoji)
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
@@ -300,6 +300,8 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
     const mine = studentSections(d(), u);
     for (const th of d().chatThreads) {
       if (th.kind === 'class' && !s.classChats && !messagesOf(th.id).length) continue;
+      // A one-to-one or office chat someone opened but wrote nothing in yet: only they see it.
+      if ((th.kind === 'direct' || th.kind === 'office') && th.createdBy !== u.id && !messagesOf(th.id).length) continue;
       if (!canSee(d(), u, th, mine)) continue;
       out.push(th);
       have.add(th.id);
@@ -513,9 +515,11 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
       }
     }
     if (u.role === 'student') {
-      for (const e of d().enrollments.filter((x) => x.studentId === u.id)) {
+      // The section that makes the link: enrolled now, or finished in a term still open (not an earlier term's).
+      const linking = (e) => e.status === 'enrolled' || (e.status === 'completed' && termOpen(d(), section(e.sectionId)?.termId, t0));
+      for (const e of d().enrollments.filter((x) => x.studentId === u.id && linking(x))) {
         const sec = section(e.sectionId);
-        if (sec && s.teacherStudent && teachesStudent(d(), sec.teacherId, u.id, t0)) add(activeUser(d(), sec.teacherId), `Teacher · ${sectionTitle(sec)}`);
+        if (sec && s.teacherStudent) add(activeUser(d(), sec.teacherId), `Teacher · ${sectionTitle(sec)}`);
       }
       if (s.guardianStudent) for (const l of d().guardianLinks.filter((x) => x.studentId === u.id && x.status === 'active')) add(activeUser(d(), l.guardianId), 'Your parent or guardian');
     }
@@ -524,9 +528,9 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
         const st = activeUser(d(), sid);
         if (!st) continue;
         if (s.guardianStudent) add(st, 'Your student');
-        if (s.teacherGuardian) for (const e of d().enrollments.filter((x) => x.studentId === sid)) {
+        if (s.teacherGuardian) for (const e of d().enrollments.filter((x) => x.studentId === sid && (x.status === 'enrolled' || (x.status === 'completed' && termOpen(d(), section(x.sectionId)?.termId, t0))))) {
           const sec = section(e.sectionId);
-          if (sec && teachesStudent(d(), sec.teacherId, sid, t0)) add(activeUser(d(), sec.teacherId), `${st.name}'s teacher · ${sectionTitle(sec)}`);
+          if (sec) add(activeUser(d(), sec.teacherId), `${st.name}'s teacher · ${sectionTitle(sec)}`);
         }
       }
     }
@@ -710,7 +714,7 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
     if (mine + buf.length > s.filesPerDayMB * 1048576) fail(`You have sent ${Math.round(mine / 1048576)} MB of files in the last 24 hours; the school allows ${s.filesPerDayMB} MB a day. Try again later, or share a big file from ATLAS Documents.`, 429);
     if (total + buf.length > s.filesTotalGB * 1073741824) fail('Chat has no room for more files on the server. Tell an administrator.', 507);
     const c = checkFile(buf, name, s.fileFamilies);
-    if (!c.ok) fail(String(c.reason).replace(/\bCORE\b/g, 'ATLAS').replace(/ An administrator can allow them in Document control\./, ' An administrator can allow them under System → Chat.'));
+    if (!c.ok) fail(String(c.reason).replace(/web pages and svg, and office files/, 'web pages and SVG, and Office files').replace(/\bCORE\b/g, 'ATLAS').replace(/ An administrator can allow them in Document control\./, ' An administrator can allow them under System → Chat.'));
     const { blobId, sha256, size } = blobs.put(buf);
     const id = randomUUID();
     const file = { id: blobId, name: c.name, ext: c.ext, family: c.family, mime: c.mime, size, sha256 };
@@ -725,7 +729,7 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
   }, opts);
   // A file of a message in a conversation this person is in. Pictures are shown in the conversation;
   // every file is sent as a download, never run, and kept by the browser only for this person.
-  route('GET', '/api/me/chat/files/:mid/:fid', 'me', ({ user: u, params, ip }) => {
+  route('GET', '/api/me/chat/files/:mid/:fid', 'me', ({ user: u, params, ip, query }) => {
     noApplicants(u);
     ensure();
     const m = d().chatMessages.find((x) => x.id === params.mid);
@@ -739,7 +743,8 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
       return {
         raw: data, type: f.mime, release,
         headers: {
-          'Content-Disposition': contentDisposition('attachment', f.name),
+          // A picture opened in full (view=1) shows in the tab; every other file, and every other way, downloads.
+          'Content-Disposition': contentDisposition(query.view === '1' && PREVIEW_EXTS.includes(f.ext) && f.family === 'image' ? 'inline' : 'attachment', f.name),
           'Content-Security-Policy': "sandbox; default-src 'none'",
           'X-Content-Type-Options': 'nosniff', 'X-Download-Options': 'noopen', 'Cache-Control': 'private, no-store', // never kept by the browser: shared computers, and files removed later 'Cross-Origin-Resource-Policy': 'same-origin',
         },

@@ -118,6 +118,19 @@ function richText(text) {
   if (last < text.length) out.push(text.slice(last));
   return out;
 }
+// Arrow keys move between a menu's items (Home and End too); Escape closes it.
+function menuKeys(menu, close) {
+  menu.addEventListener('keydown', (e) => {
+    const items = [...menu.querySelectorAll('button:not([disabled]), a[href]')];
+    const i = items.indexOf(document.activeElement);
+    const go = (j) => (e.preventDefault(), items[(j + items.length) % items.length]?.focus());
+    if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), close());
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') go(i + 1);
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') go(i - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(items.length - 1);
+  });
+}
 // The reactions to choose from (one per person; the same one again takes it off).
 const reactionBar = (m) => html`<div class="chat-react-bar" role="group" aria-label="React">${REACTIONS.map((e) => {
   const mine = m.reactions?.some((r) => r.emoji === e && r.mine);
@@ -126,7 +139,7 @@ const reactionBar = (m) => html`<div class="chat-react-bar" role="group" aria-la
 // A file on a message: a picture shown in place (choosing it opens it in full), else a card to download.
 const FILE_ICON = { pdf: 'filePdf', image: 'image', word: 'file', excel: 'table', powerpoint: 'slides', text: 'file', audio: 'music', video: 'video', archive: 'box' };
 function fileView(f) {
-  if (f.preview) return html`<a class="chat-pic" href="${f.url}" target="_blank" rel="noopener" title="${f.name}"><img src="${f.url}" alt="${f.name}" loading="lazy" /></a>`;
+  if (f.preview) return html`<a class="chat-pic" href="${f.url}?view=1" target="_blank" rel="noopener" title="${f.name}: open in full"><img src="${f.url}" alt="${f.name}" loading="lazy" /></a>`;
   return html`<a class="chat-file" href="${f.url}" download="${f.name}"><span class="chat-file-ic" aria-hidden="true">${icon(FILE_ICON[f.family] || 'file', 20)}</span><span class="chat-file-text"><strong>${f.name}</strong><small>${fmtSize(f.size)} · ${f.ext.toUpperCase()}</small></span>${icon('download', 16)}</a>`;
 }
 const clock = (iso) => new Date(iso).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' });
@@ -152,7 +165,7 @@ function threadRow(th, { active = false, href, target = '' }) {
         <span class="chat-row-top"><span class="chat-row-title">${th.title}</span>${th.lastAt ? html`<time datetime="${th.lastAt}">${relTime(th.lastAt)}</time>` : ''}</span>
         <span class="chat-row-sub">${th.muted ? html`<span class="chat-muted" title="Muted">${icon('eyeOff', 13)}</span> ` : ''}${preview(th)}</span>
       </span>
-      ${th.unread && !th.muted ? html`<span class="chat-unread" aria-label="${th.unread} unread">${badgeText(th.unread)}</span>` : ''}
+      ${th.unread && !th.muted ? html`<span class="chat-unread" aria-hidden="true">${badgeText(th.unread)}</span><span class="sr-only">, ${th.unread} unread</span>` : ''}
     </a>
   </li>`;
 }
@@ -201,8 +214,7 @@ export function mountChat(beforeEl, opts) {
   }
   const close = popover(btn, pop, {
     onOpen() {
-      render();
-      requestAnimationFrame(() => !pop.hidden && (pop.querySelector('.chat-rows a') || pop.querySelector('#chat-pop-new'))?.focus());
+      render().then(() => !pop.hidden && (pop.querySelector('.chat-rows a') || pop.querySelector('#chat-pop-new'))?.focus());
     },
   });
   pop.addEventListener('click', (e) => {
@@ -354,7 +366,7 @@ async function groupDialog(th, onDone, members = []) {
 // ----- The Chat page (/chat/): #/ and #/<conversation> -----
 export async function chatView(el, params = {}) {
   const openId = params.id || null;
-  const state = { list: null, filter: '', thread: null, messages: [], members: null, more: false, typing: [], firstUnread: null };
+  const state = { list: null, filter: '', thread: null, messages: [], members: null, more: false, typing: [], firstUnread: null, attach: [], typingTimer: 0 };
   mount(el, html`<div class="chat-page${openId ? ' has-open' : ''}">
     <aside class="chat-side" aria-label="Conversations">
       <div class="chat-side-head"><h1>Chat</h1><button type="button" class="btn primary sm" id="ch-new">${icon('plus', 16)} New chat</button></div>
@@ -375,6 +387,12 @@ export async function chatView(el, params = {}) {
   }
   async function loadList({ background = false } = {}) {
     const [r] = await Promise.all([background ? bgGet('/api/me/chat') : api.get('/api/me/chat'), loadAvatars()]);
+    el.querySelector('#ch-new').hidden = !r.enabled;
+    // Files switched on or off while a conversation is open: its composer follows (when nothing is being written).
+    if (state.list && state.thread && (state.list.files !== r.files || state.list.maxFileMB !== r.maxFileMB) && !main.querySelector('#ch-text')?.value && !state.attach.length) {
+      state.list = r;
+      drawThread();
+    }
     state.list = r;
     showCount(r.unread);
     drawList();
@@ -418,12 +436,13 @@ export async function chatView(el, params = {}) {
       out.push(html`<li class="chat-msg${m.mine ? ' mine' : ''}${joined ? ' joined' : ''}${m.removed ? ' removed' : ''}" data-id="${m.id}">
         ${!m.mine && showNames ? (joined ? html`<span class="chat-msg-pad"></span>` : avatar(m.userId, m.name, { size: 'sm' })) : ''}
         <div class="chat-msg-body">
-          ${!m.mine && showNames && !joined ? html`<span class="chat-msg-who">${who}</span>` : ''}
+          <span class="sr-only">${m.mine ? 'You' : who} said:</span>
+          ${!m.mine && showNames && !joined ? html`<span class="chat-msg-who" aria-hidden="true">${who}</span>` : ''}
           ${m.mine && m.office && !joined ? html`<span class="chat-msg-who">You · ${m.office}</span>` : ''}
           ${m.removed || m.text ? html`<div class="chat-bubble">${m.removed ? html`<em>${removedText}</em>` : richText(m.text)}</div>` : ''}
           ${m.files?.length ? html`<div class="chat-files">${m.files.map(fileView)}</div>` : ''}
-          ${m.reactions?.length ? html`<div class="chat-reacts">${m.reactions.map((r) => html`<button type="button" class="chat-react${r.mine ? ' mine' : ''}" data-react="${r.emoji}" data-mid="${m.id}" title="${REACTION_NAMES[r.emoji]}: ${r.names.join(', ')}${r.count > r.names.length ? ` and ${r.count - r.names.length} more` : ''}" aria-pressed="${r.mine}" aria-label="${REACTION_NAMES[r.emoji]}, ${r.count}${r.mine ? ', including you' : ''}">${r.emoji} <span>${r.count}</span></button>`)}</div>` : ''}
-          <span class="chat-msg-meta"><time datetime="${m.at}" title="${new Date(m.at).toLocaleString('en-PH')}">${clock(m.at)}</time>${m.editedAt ? ' · edited' : ''}${seen ? ' · Seen' : ''}</span>
+          ${m.reactions?.length ? html`<div class="chat-reacts">${m.reactions.map((r) => html`<button type="button" class="chat-react${r.mine ? ' mine' : ''}" ${state.thread.canPost ? html`data-react="${r.emoji}" data-mid="${m.id}"` : 'disabled'} title="${REACTION_NAMES[r.emoji]}: ${r.names.join(', ')}${r.count > r.names.length ? ` and ${r.count - r.names.length} more` : ''}" aria-pressed="${r.mine}" aria-label="${REACTION_NAMES[r.emoji]}, ${r.count}${r.mine ? ', including you' : ''}">${r.emoji} <span>${r.count}</span></button>`)}</div>` : ''}
+          <span class="chat-msg-meta"><time datetime="${m.at}" title="${new Date(m.at).toLocaleString('en-PH')}">${clock(m.at)}</time>${m.editedAt && !m.removed ? ' · edited' : ''}${seen ? ' · Seen' : ''}</span>
         </div>
         ${m.removed ? '' : html`<span class="chat-msg-tools">${state.thread.canPost ? html`<button type="button" class="icon-btn chat-msg-react" data-pick="${m.id}" aria-label="React to this message" title="React">${icon('smile', 16)}</button>` : ''}<button type="button" class="icon-btn chat-msg-more" data-more="${m.id}" aria-label="More for this message" title="More">${icon('more', 16)}</button></span>`}
       </li>`);
@@ -439,7 +458,7 @@ export async function chatView(el, params = {}) {
     // Pictures already shown are moved into the new list, not fetched again (files are never cached).
     const shown = new Map([...box.querySelectorAll('.chat-pic img')].map((img) => [img.getAttribute('src'), img]));
     mount(box, html`${state.more ? html`<li class="chat-earlier"><button type="button" class="btn sm" id="ch-earlier">Show earlier messages</button></li>` : ''}
-      ${state.messages.length ? bubbles() : html`<li class="chat-first">${state.thread.kind === 'office' ? 'Ask your question here. Whoever works in the office answers.' : 'No messages yet. Write the first one.'}</li>`}`);
+      ${state.messages.length ? bubbles() : html`<li class="chat-first">${!state.thread.canPost ? 'No messages.' : state.thread.kind === 'office' ? 'Ask your question here. Whoever works in the office answers.' : 'No messages yet. Write the first one.'}</li>`}`);
     for (const img of box.querySelectorAll('.chat-pic img')) {
       const old = shown.get(img.getAttribute('src'));
       if (old) img.replaceWith(old);
@@ -447,8 +466,18 @@ export async function chatView(el, params = {}) {
     if (keepPlace) box.scrollTop = box.scrollHeight - fromBottom;
     else if (bottom || !box.dataset.ready) box.scrollTop = box.scrollHeight;
     box.dataset.ready = '1';
+    // Pictures arrive after the scroll: while the view is at the newest message, it stays there.
+    if (isAtBottom(box)) {
+      for (const img of box.querySelectorAll('.chat-pic img')) {
+        if (!img.complete) img.addEventListener('load', () => box.dataset.stick !== '0' && (box.scrollTop = box.scrollHeight), { once: true });
+      }
+      box.dataset.stick = '1';
+      box.onscroll = () => (box.dataset.stick = isAtBottom(box) ? '1' : '0');
+    }
     const t = main.querySelector('#ch-typing');
     t.textContent = state.typing.length ? `${state.typing.join(', ')} ${state.typing.length === 1 ? 'is' : 'are'} typing…` : '';
+    clearTimeout(state.typingTimer);
+    if (state.typing.length) state.typingTimer = setTimeout(() => ((state.typing = []), (t.textContent = '')), 7000);
   }
   function headActions(th) {
     const items = [];
@@ -461,6 +490,7 @@ export async function chatView(el, params = {}) {
   }
   function drawThread() {
     const th = state.thread;
+    if (document.body.classList.contains('chat-app')) document.title = `${th.title} · Chat · ATLAS`;
     mount(main, html`
       <header class="chat-head">
         <a class="icon-btn chat-back" href="#/" aria-label="All conversations">${icon('chevronLeft', 20)}</a>
@@ -485,7 +515,10 @@ export async function chatView(el, params = {}) {
           </form>
           <p class="chat-hint">Enter sends · Shift+Enter starts a new line${state.list?.files ? ` · Files up to ${state.list.maxFileMB} MB: attach, drop or paste` : ''}</p>`
         : html`<p class="chat-closed">${icon('lock', 15)} ${th.why}</p>`}`);
-    popover(main.querySelector('#ch-menu'), main.querySelector('#ch-menu-pop'));
+    const menuBtn = main.querySelector('#ch-menu');
+    const menuPop = main.querySelector('#ch-menu-pop');
+    const closeHead = popover(menuBtn, menuPop, { onOpen: () => requestAnimationFrame(() => menuPop.querySelector('[role=menuitem]')?.focus()) });
+    menuBtn.addEventListener('keydown', (e) => e.key === 'Escape' && !menuPop.hidden && closeHead(true));
     drawMessages();
     wireComposer();
   }
@@ -523,7 +556,7 @@ export async function chatView(el, params = {}) {
     if (document.visibilityState !== 'visible' || !state.thread) return;
     if (quiet && Date.now() - lastInput > 120000) return;
     const last = state.messages.at(-1);
-    if (!last || last.mine || !state.thread.unread) return;
+    if (!last || !state.thread.unread) return;
     state.thread.unread = 0;
     try {
       const r = await api.put(`/api/me/chat/${encodeURIComponent(openId)}/read`, { upTo: last.id }); // only what this screen showed
@@ -542,7 +575,8 @@ export async function chatView(el, params = {}) {
     const tray = main.querySelector('#ch-attached');
     let lastTyping = 0;
     // Files picked for this message: each is sent (and checked) at once, then goes with the message.
-    const files = []; // { key, name, size, id?, error?, busy }
+    // Kept with the page, so a redraw of the conversation (its header changed) does not lose them.
+    const files = state.attach; // { key, name, size, id?, error?, busy }
     const ready = () => files.length && files.every((f) => f.id);
     const grow = () => {
       box.style.height = 'auto';
@@ -580,6 +614,7 @@ export async function chatView(el, params = {}) {
         drawTray();
       }
     }
+    if (files.length) drawTray();
     const input = form.querySelector('#ch-file');
     form.querySelector('#ch-attach')?.addEventListener('click', () => input.click());
     input?.addEventListener('change', () => {
@@ -638,6 +673,7 @@ export async function chatView(el, params = {}) {
         const m = await api.post(`/api/me/chat/${encodeURIComponent(openId)}/messages`, { text, files: ids });
         box.value = '';
         files.length = 0;
+        lastTyping = 0; // the next words typed tell the others again
         drawTray();
         state.firstUnread = null;
         if (!state.messages.some((x) => x.id === m.id)) state.messages.push(m);
@@ -677,7 +713,8 @@ export async function chatView(el, params = {}) {
     };
     setTimeout(() => document.addEventListener('click', closeMenu, true));
     menu.querySelector('button')?.focus();
-    menu.addEventListener('keydown', (e) => e.key === 'Escape' && (closeMenu(), btn.focus()));
+    menuKeys(menu, () => (closeMenu(), btn.focus()));
+    menu.addEventListener('focusout', (e) => !menu.contains(e.relatedTarget) && setTimeout(() => !menu.contains(document.activeElement) && closeMenu(), 0));
     menu.addEventListener('click', async (e) => {
       const act = e.target.closest('[data-mact]')?.dataset.mact;
       if (!act) return;

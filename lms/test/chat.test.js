@@ -114,7 +114,7 @@ test('messages, unread counts, read marks, "seen", typing, and the conversation 
 });
 
 test('text is cleaned and limited; sending is rate limited per person', async () => {
-  assert.equal(cleanText('  a\r\nb\n\n\n\nc ‮evil​  '), 'a\nb\n\nc evil');
+  assert.equal(cleanText('  a\r\nb\n\n\n\nc \u202eevil\u200b  '), 'a\nb\n\nc evil');
   assert.equal(cleanText(42), '');
   const f = await school({ rateLimits: '' });
   const th = await start(f.t1, f.t2);
@@ -341,7 +341,7 @@ test('accounts that go, backups and the demo school', async () => {
   // A backup keeps well-formed rows and drops the rest.
   const data = structuredClone(f.d());
   data.chatThreads.push({ id: 'dm-x-y', kind: 'direct', members: ['a', 'b'] }, { id: '../../x', kind: 'group', members: [], title: 't' }, null);
-  data.chatMessages.push({ id: 'm1', threadId: 'nope', userId: 'a', text: 'x', at: '2026-01-01T00:00:00Z' }, { id: 'm2', threadId: dm.id, userId: t1.id, text: '‮ok', at: '2026-01-01T00:00:00.000Z', __proto__: { x: 1 } });
+  data.chatMessages.push({ id: 'm1', threadId: 'nope', userId: 'a', text: 'x', at: '2026-01-01T00:00:00Z' }, { id: 'm2', threadId: dm.id, userId: t1.id, text: '\u202eok', at: '2026-01-01T00:00:00.000Z', __proto__: { x: 1 } });
   data.chatSettings = { enabled: 'no' };
   restoreChat(data);
   assert.ok(!data.chatThreads.some((x) => x.id === 'dm-x-y' || x.id === '../../x'));
@@ -522,4 +522,31 @@ test('security pass 2: sealed messages in backups; forged rows dropped; quotas; 
   forgetChatUser(f.d(), f.s2.id);
   assert.ok(!f.d().chatThreads.some((x) => x.id === desk.id));
   assert.ok(!f.d().chatMessages.some((x) => x.threadId === desk.id));
+});
+
+test('QA pass: joiners kept in emoji, empty chats hidden from the other person, pictures open in full, refusal wording', async () => {
+  const { cleanText } = await import('../server/chat.js');
+  const zwj = String.fromCharCode(0x200d);
+  const family = `👨${zwj}👩${zwj}👧`;
+  assert.equal(cleanText(`Hi ${family}`), `Hi ${family}`);
+  const f = await school();
+  const { t1, t2, s1 } = f;
+  // Opened, nothing written: only the one who opened it sees it.
+  const th = await start(t1, t2);
+  assert.ok((await t1.get('/api/me/chat')).threads.some((x) => x.id === th.id));
+  assert.ok(!(await t2.get('/api/me/chat')).threads.some((x) => x.id === th.id));
+  await send(t1, th.id, 'Hello');
+  assert.ok((await t2.get('/api/me/chat')).threads.some((x) => x.id === th.id));
+  // A picture opens in the tab with view=1; a PDF always downloads.
+  const { demoPdf } = await import('../server/demo.js');
+  const dm = await start(s1, t1);
+  const pic = await s1.post(`/api/me/chat/${dm.id}/files`, { name: 'p.png', data: PNG });
+  const pdf = await s1.post(`/api/me/chat/${dm.id}/files`, { name: 'd.pdf', data: b64(demoPdf('D')) });
+  const m = await s1.post(`/api/me/chat/${dm.id}/messages`, { text: '', files: [pic.id, pdf.id] });
+  assert.match((await t1.get(`${m.files[0].url}?view=1`)).headers['Content-Disposition'], /^inline/);
+  assert.match((await t1.get(`${m.files[1].url}?view=1`)).headers['Content-Disposition'], /^attachment/);
+  assert.match((await t1.get(m.files[0].url)).headers['Content-Disposition'], /^attachment/);
+  // Kinds the school does not take are named plainly.
+  await f.admin.put('/api/system/chat/settings', { fileFamilies: ['pdf'] });
+  await assert.rejects(s1.post(`/api/me/chat/${dm.id}/files`, { name: 'p.png', data: PNG }), (err) => /^Pictures are not accepted here/.test(err.message));
 });

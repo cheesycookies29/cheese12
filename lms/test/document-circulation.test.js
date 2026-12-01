@@ -682,7 +682,7 @@ test('restore checks the earlier version against today\'s file types and size li
   const f = await upload(admin, 'bundle.zip', zip([{ name: 'a.txt', data: 'hello' }]), { title: 'Bundle', module: 'home', audience: ['student'] });
   await upload(admin, 'bundle.pdf', V1, { formId: f.id });
   await admin.put('/api/forms/settings', { families: ['pdf'] });
-  await fails(admin.post(`/api/forms/manage/${f.id}/restore`, { no: 1 }), 400, /^Version 1 cannot be restored: ZIP archives files are not accepted here/);
+  await fails(admin.post(`/api/forms/manage/${f.id}/restore`, { no: 1 }), 400, /^Version 1 cannot be restored: ZIP archives are not accepted here/);
   assert.ok(trail().some((e) => e.action === 'Restore refused' && e.outcome === 'refused' && /bundle\.zip/.test(e.detail)));
   // The size limit too.
   await admin.put('/api/forms/settings', { families: ['pdf', 'archive'], maxUploadMB: 20 });

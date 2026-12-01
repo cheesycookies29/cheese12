@@ -490,12 +490,14 @@ export function checkFile(buf, name, acceptedFamilies = DEFAULT_FAMILIES) {
   if (nameExt && nameFamily && nameFamily !== family && !(family === 'text' && nameFamily === 'text')) {
     return { ok: false, code: 'mismatch', reason: `The file is called .${nameExt} but it is ${article(FAMILY[family].label)} file. Check that it is the right file, and upload it with its real extension.` };
   }
-  if (!acceptedFamilies.includes(family)) return { ok: false, code: 'type', reason: `${FAMILY[family].label} files are not accepted here. An administrator can allow them in Document control.` };
+  if (!acceptedFamilies.includes(family)) return { ok: false, code: 'type', reason: `${kindName(FAMILY[family].label)} are not accepted here. An administrator can allow them in Document control.` };
   // A text file named only by the bytes keeps its own extension when it is a text one.
   const ext = nameFamily === family ? nameExt : s.kind;
   const finalName = nameExt === ext ? clean : `${clean}.${ext}`;
   return { ok: true, name: finalName, ext, family, mime: mimeOf(ext), inline: Boolean(FAMILY[family].inline) };
 }
+// "PDF files", "Pictures", "ZIP archives": a label that already names files is not followed by "files".
+const kindName = (label) => (/(s|data|\))$/.test(label) ? label : `${label} files`);
 const article = (label) => (/^[AEIOU]/i.test(label) ? `an ${label}` : `a ${label}`);
 
 // Families that open in the browser (passive content); everything else downloads.

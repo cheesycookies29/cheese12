@@ -710,7 +710,9 @@ async function boot() {
   // A job applicant has only People's jobs area (and Help).
   if (status.user.role === 'applicant') return location.replace(next === '/help/' ? next : '/hris/#/jobs');
   // Came from a system that needed a sign-in: go straight back there.
-  if (next && NEXT_OK[status.side]?.includes(next)) return location.replace(next);
+  // A chat conversation (/chat/#/<id>) is a return address too, for everyone who has chat.
+  const chatNext = typeof next === 'string' && /^\/chat\/#\/[A-Za-z0-9-]{1,120}$/.test(next) && status.side;
+  if (next && (NEXT_OK[status.side]?.includes(next) || chatNext)) return location.replace(next);
   document.body.classList.remove('auth-mode', 'booting');
   mount(authEl, '');
   mount(document.getElementById('school-name'), atlasWord());
