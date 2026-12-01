@@ -5,7 +5,7 @@
 import { api } from '../../api.js';
 import { pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
-import { html, mount, fmtDate, money, badge, toast, modal, confirmDialog, option, formData } from '../../ui.js';
+import { html, raw, mount, fmtDate, money, badge, toast, modal, confirmDialog, option, formData } from '../../ui.js';
 import { prepareUpload, viewAttachment, ACCEPT } from '../attachments.js';
 import { TRAINING_TYPES, TRAINING_MODES, IDP_EDITABLE, yearOf } from '/shared/ld.js';
 import { appBadge, idpBadge, idpItemsTable, historyList, range, hoursText } from './ld.js';
@@ -128,16 +128,22 @@ export async function myDevelopmentView(el, _params, query) {
 }
 
 // ----- My IDP: its items (competency, objective, development activity, target date) -----
+// A Done item (a completed training application cites it) is locked: its competency, objective and
+// activity stay as they were when the training was completed; only its target date can change.
 function idpForm(year, idp, done) {
-  const itemHtml = (it = {}) => html`<fieldset class="card idp-item" data-id="${it.id || ''}">
+  const itemHtml = (it = {}) => {
+    const lock = it.done ? 'readonly aria-readonly="true"' : '';
+    return html`<fieldset class="card idp-item" data-id="${it.id || ''}">
+    ${it.done ? html`<p class="small">${badge('Done', 'green')} ${icon('lock', 14)} <span class="muted">Locked: ${it.doneBy?.no || 'a training'} was completed for this item, so its competency, objective and activity stay as they are. You can change its target date.</span></p>` : ''}
     <div class="grid two">
-      <label class="field"><span>Competency to develop</span><input name="competency" value="${it.competency || ''}" maxlength="300" required /></label>
+      <label class="field"><span>Competency to develop</span><input name="competency" value="${it.competency || ''}" maxlength="300" required ${raw(lock)} /></label>
       <label class="field"><span>Target date</span><input type="date" name="targetDate" value="${it.targetDate || ''}" /></label>
-      <label class="field"><span>Objective</span><input name="objective" value="${it.objective || ''}" maxlength="500" /></label>
-      <label class="field"><span>Development activity</span><input name="activity" value="${it.activity || ''}" maxlength="500" placeholder="e.g. a training, coaching, a course" required /></label>
+      <label class="field"><span>Objective</span><input name="objective" value="${it.objective || ''}" maxlength="500" ${raw(lock)} /></label>
+      <label class="field"><span>Development activity</span><input name="activity" value="${it.activity || ''}" maxlength="500" placeholder="e.g. a training, coaching, a course" required ${raw(lock)} /></label>
     </div>
-    <div class="actions"><button type="button" class="link danger" data-remove-item>Remove this item</button></div>
+    ${it.done ? '' : html`<div class="actions"><button type="button" class="link danger" data-remove-item>Remove this item</button></div>`}
   </fieldset>`;
+  };
   const { form } = modal({
     title: `My IDP for ${year}`,
     subtitle: 'One item per competency you will develop this year. Save it as a draft; submit it to HR when it is ready.',
@@ -184,7 +190,7 @@ function applyForm({ me, approvedIdp, trainingId = '', app = null, done }) {
           <label class="field"><span>Venue (or platform)</span><input name="venue" value="${v.venue || ''}" maxlength="200" /></label>
           <label class="field"><span>Start date</span><input type="date" name="startDate" value="${v.startDate || ''}" /></label>
           <label class="field"><span>End date</span><input type="date" name="endDate" value="${v.endDate || ''}" /></label>
-          <label class="field"><span>Hours</span><input type="number" name="hours" value="${v.hours ?? ''}" min="0.5" step="0.5" /></label>
+          <label class="field"><span>Hours</span><input type="number" name="hours" value="${v.hours ?? ''}" min="0.01" step="0.01" /></label>
           <label class="field"><span>Cost (₱)</span><input type="number" name="cost" value="${v.cost ?? 0}" min="0" step="0.01" /></label>
         </div>
       </div>
@@ -237,7 +243,7 @@ function recordForm(r, done) {
       <label class="field"><span>Conducted or sponsored by</span><input name="provider" value="${v.provider || ''}" maxlength="200" required /></label>
       <label class="field"><span>Start date</span><input type="date" name="startDate" value="${v.startDate || ''}" required /></label>
       <label class="field"><span>End date</span><input type="date" name="endDate" value="${v.endDate || ''}" required /></label>
-      <label class="field"><span>Hours</span><input type="number" name="hours" value="${v.hours ?? ''}" min="0.5" step="0.5" required /></label>
+      <label class="field"><span>Hours</span><input type="number" name="hours" value="${v.hours ?? ''}" min="0.01" step="0.01" required /><span class="hint">At most 24 a day, from the start date to the end date.</span></label>
       <label class="field"><span>Certificate (optional)</span><input type="file" name="file" accept="${ACCEPT}" />${r?.certificate ? html`<span class="hint">On file: ${r.certificate.name}. Choose a file to replace it.</span>` : html`<span class="hint">A PDF or a photo, up to 5 MB.</span>`}</label>
     </div>`,
     async onSubmit(f) {

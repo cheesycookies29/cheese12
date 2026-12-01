@@ -92,8 +92,19 @@ export function trainingOf(app, trainings) {
 // The completed application linked to an IDP item, or null: an item is Done only by one.
 export const itemDoneBy = (applications, idpId, itemId) => applications.find((a) => a.status === 'completed' && a.idpId === idpId && a.idpItemId === itemId) || null;
 
-// Hours rounded to hundredths (1.5 + 2.25 = 3.75, never 3.7499999).
-export const roundHours = (h) => Math.round((Number(h) || 0) * 100) / 100;
+// Hours rounded to hundredths (1.5 + 2.25 = 3.75, never 3.7499999; 1.005 → 1.01, not 1 through float
+// error). Every rounding of hours goes through it.
+export const roundHours = (h) => Math.round(((Number(h) || 0) + Number.EPSILON) * 100) / 100;
+
+// The days of a span, start to end inclusive (a one-day training is 1), and the most hours it can hold:
+// 24 a day. Hours above that (100 h on a one-day training) are a typing error.
+export function spanDays(startDate, endDate) {
+  const a = Date.parse(`${String(startDate || '').slice(0, 10)}T00:00:00Z`);
+  const b = Date.parse(`${String(endDate || startDate || '').slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(a) || Number.isNaN(b) || b < a) return 1;
+  return Math.round((b - a) / 86400000) + 1;
+}
+export const maxHoursFor = (startDate, endDate) => 24 * spanDays(startDate, endDate);
 
 // The hours report: per employee, the verified records whose training started in `year`.
 // Returns Map employeeId → { trainings, hours, byType: { Managerial: h, … } }.

@@ -176,13 +176,15 @@ Your Individual Development Plan (IDP) lists what you will develop this year. HR
 
 The IDP items offered are those of your approved IDP for the year the training **starts**: a training in January needs next year's IDP. For a training the school does not run, pick **An outside training (describe it)** and type its title, provider, dates, hours and cost.
 
-When HR returns an application, choose **Correct and resubmit**, change what the note asks, and choose **Resubmit**. To cancel one, choose **Withdraw** (possible until an approved training starts). When HR completes your training, its hours are on your training record and the IDP item shows **Done**.
+When HR returns an application, choose **Correct and resubmit**, change what the note asks, and choose **Resubmit**. To cancel one, choose **Withdraw** (possible until an approved training starts). When HR completes your training, its hours are on your training record and the IDP item shows **Done**. HR may later correct those hours, or undo a completion entered by mistake; you are told on the bell.
+
+An item that is **Done** is locked: if HR returns your IDP, you can change its target date, but not its competency, objective or activity. For another goal, add an item.
 
 ### Add a past training
 
 1. Open **My development** and choose **Add a past training**.
 2. Type the **Title**, pick the **Type**, and type who it was **Conducted or sponsored by**.
-3. Pick the **Start date** and **End date**, and type the **Hours**.
+3. Pick the **Start date** and **End date**, and type the **Hours** (at most 24 a day, from the start date to the end date).
 4. Attach the **Certificate** if you have it (a PDF or a photo), and choose **Add**.
 
 It shows *Not verified* under **My training records** until HR verifies it. Until then you can **Edit** or **Remove** it, and its hours do not count. Hours count in the year the training started.

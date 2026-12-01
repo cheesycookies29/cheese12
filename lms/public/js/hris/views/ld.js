@@ -9,7 +9,7 @@ import { html, mount, fmtDate, money, badge, toast, modal, confirmDialog, option
 import { clickableRows } from '../state.js';
 import { prepareUpload, viewAttachment, ACCEPT } from '../attachments.js';
 import {
-  TRAINING_TYPES, TRAINING_MODES, TRAINING_STATUSES, IDP_STATUSES, APPLICATION_STATUSES, REPORT_COLUMNS, reportCell, trainingStatusLabel,
+  TRAINING_TYPES, TRAINING_MODES, TRAINING_STATUSES, IDP_STATUSES, APPLICATION_STATUSES, REPORT_COLUMNS, reportCell, trainingStatusLabel, roundHours, maxHoursFor,
 } from '/shared/ld.js';
 
 const BACK = ['/ld', 'Learning & development'];
@@ -112,7 +112,7 @@ export function trainingForm(x, done) {
       <label class="field"><span>Venue (or platform)</span><input name="venue" value="${v.venue || ''}" maxlength="200" /></label>
       <label class="field"><span>Start date</span><input type="date" name="startDate" value="${v.startDate || ''}" required /></label>
       <label class="field"><span>End date</span><input type="date" name="endDate" value="${v.endDate || ''}" required /></label>
-      <label class="field"><span>Hours</span><input type="number" name="hours" value="${v.hours ?? ''}" min="0.5" step="0.5" required /><span class="hint">The hours each participant gets when they complete it (HR can give others at completion).</span></label>
+      <label class="field"><span>Hours</span><input type="number" name="hours" value="${v.hours ?? ''}" min="0.01" step="0.01" required /><span class="hint">The hours each participant gets when they complete it (HR can give others at completion). At most 24 a day, from the start date to the end date.</span></label>
       <label class="field"><span>Slots</span><input type="number" name="slots" value="${v.slots ?? ''}" min="1" step="1" required /><span class="hint">Places: approved, attended and completed participants never exceed it.</span></label>
       <label class="field"><span>Cost per participant (₱)</span><input type="number" name="cost" value="${v.cost ?? 0}" min="0" step="0.01" /></label>
       <label class="field"><span>Status</span><select name="status">${TRAINING_STATUSES.filter(([k]) => x || ['open', 'closed'].includes(k)).map(([k, l]) => option(k, l, v.status === k))}</select>${x && x.status !== 'cancelled' ? html`<span class="hint">Cancelled: the applications still open are cancelled with it, and the employees told.</span>` : ''}</label>
@@ -187,7 +187,7 @@ function applicationsTable(list, { training = true, today: day = today() } = {})
         ? html`<button class="btn primary sm" data-act="approve" data-id="${a.id}">Approve</button> <button class="btn sm" data-act="return" data-id="${a.id}">Return</button> <button class="btn sm" data-act="disapprove" data-id="${a.id}">Disapprove</button>`
         : ['approved', 'attended', 'not-attended'].includes(a.status) && started
           ? html`${a.status !== 'attended' ? html`<button class="btn sm" data-act="attended" data-id="${a.id}">Attended</button> ` : ''}${a.status !== 'not-attended' ? html`<button class="btn sm" data-act="absent" data-id="${a.id}">Did not attend</button> ` : ''}${a.status !== 'not-attended' ? html`<button class="btn primary sm" data-act="complete" data-id="${a.id}">Complete</button>` : ''}`
-          : a.status === 'completed' && a.certificate ? html`<button class="link" data-act="cert" data-id="${a.id}">📎 Certificate</button>` : ''}</td>
+          : a.status === 'completed' ? html`${a.certificate ? html`<button class="link" data-act="cert" data-id="${a.id}">📎 Certificate</button> ` : ''}<button class="btn sm" data-act="hours" data-id="${a.id}">Correct hours</button> <button class="link danger" data-act="undo" data-id="${a.id}">Undo completion</button>` : ''}</td>
     </tr>`;
     })}</tbody>
   </table></div>`;
@@ -210,12 +210,45 @@ function wireApplications(root, list, reload) {
         return toast(err.message, 'error');
       }
     }
+    const maxHours = a.training?.startDate ? maxHoursFor(a.training.startDate, a.training.endDate) : '';
+    if (act === 'hours') {
+      return modal({
+        title: 'Correct the hours',
+        subtitle: `${a.employeeName} · ${title} · ${a.no}`,
+        submitLabel: 'Save hours',
+        body: html`<label class="field"><span>Hours</span><input type="number" name="hours" value="${a.completion?.hours ?? ''}" min="0.01" step="0.01" max="${maxHours}" required /><span class="hint">Now ${hoursText(a.completion?.hours ?? 0)}.${maxHours ? ` At most ${maxHours} (24 a day of the training).` : ''}</span></label>
+          <label class="field"><span>Reason (optional)</span><input name="note" maxlength="500" placeholder="e.g. They left after the first day" /></label>
+          <p class="muted small">The hours change on the completion and on ${a.employeeName}'s training record. The change is kept in the application's history, and the employee is told.</p>`,
+        async onSubmit(form) {
+          const d = new FormData(form);
+          await api.post(`/api/hris/ld/applications/${a.id}/hours`, { hours: d.get('hours'), note: d.get('note') });
+          toast('Hours corrected.');
+          reload();
+        },
+      });
+    }
+    if (act === 'undo') {
+      const { form } = modal({
+        title: 'Undo the completion',
+        subtitle: `${a.employeeName} · ${title} · ${a.no}`,
+        submitLabel: 'Undo completion',
+        body: html`<p>For a completion entered by mistake. The application goes back to <strong>Attended</strong>, and the training record it wrote is removed${a.certificate ? ', with its certificate' : ''}${a.idpItem ? html`; the IDP item <strong>${a.idpItem.competency}</strong> is no longer Done` : ''}. The employee is told.</p>
+          <label class="field"><span>Reason (optional)</span><input name="note" maxlength="500" /></label>`,
+        async onSubmit(f) {
+          await api.post(`/api/hris/ld/applications/${a.id}/undo-completion`, { note: new FormData(f).get('note') });
+          toast('Completion undone: the application is back to Attended.');
+          reload();
+        },
+      });
+      form.querySelector('[type=submit]').classList.add('danger');
+      return;
+    }
     if (act === 'complete') {
       return modal({
         title: 'Complete the training',
         subtitle: `${a.employeeName} · ${title}`,
         submitLabel: 'Complete',
-        body: html`<label class="field"><span>Hours</span><input type="number" name="hours" value="${a.training?.hours ?? ''}" min="0.5" step="0.5" /><span class="hint">The training's hours unless you give others (e.g. they attended part of it).</span></label>
+        body: html`<label class="field"><span>Hours</span><input type="number" name="hours" value="${a.training?.hours ?? ''}" min="0.01" step="0.01" max="${maxHours}" /><span class="hint">The training's hours unless you give others (e.g. they attended part of it).${maxHours ? ` At most ${maxHours} (24 a day of the training).` : ''}</span></label>
           <label class="field"><span>Certificate (optional)</span><input type="file" name="file" accept="${ACCEPT}" /><span class="hint">A PDF or a photo, up to 5 MB.</span></label>
           <p class="muted small">This writes a verified training record for ${a.employeeName}${a.idpItem ? html`, and marks the IDP item <strong>${a.idpItem.competency}</strong> Done` : ''}.</p>`,
         async onSubmit(form) {
@@ -367,7 +400,7 @@ async function recordsTab(el, query) {
         <div class="scroll-x"><table class="table compact">
           <thead><tr>${cols.map(([k, l]) => html`<th class="${['trainings', 'hours'].includes(k) || k.startsWith('type:') ? 'num' : ''}">${l}</th>`)}</tr></thead>
           <tbody>${rep.rows.map((r) => html`<tr class="${r.trainings ? '' : 'muted-row'}">${cols.map(([k]) => (k === 'name' ? html`<td><strong>${r.name}</strong><small class="block muted">${r.employeeNo}${r.position ? ` · ${r.position}` : ''}</small></td>` : html`<td class="${['trainings', 'hours'].includes(k) || k.startsWith('type:') ? 'num' : ''}">${reportCell(r, k) || (k === 'department' ? '' : html`<span class="muted">0</span>`)}</td>`))}</tr>`)}</tbody>
-          <tfoot><tr><td><strong>Total</strong> · ${t.employees} employees</td><td></td><td class="num"><strong>${t.trainings}</strong></td><td class="num"><strong>${t.hours}</strong></td>${cols.filter(([k]) => k.startsWith('type:')).map(([k]) => html`<td class="num">${Math.round(rep.rows.reduce((n, r) => n + reportCell(r, k), 0) * 100) / 100}</td>`)}</tr></tfoot>
+          <tfoot><tr><td><strong>Total</strong> · ${t.employees} employees</td><td></td><td class="num"><strong>${t.trainings}</strong></td><td class="num"><strong>${t.hours}</strong></td>${cols.filter(([k]) => k.startsWith('type:')).map(([k]) => html`<td class="num">${roundHours(rep.rows.reduce((n, r) => n + reportCell(r, k), 0))}</td>`)}</tr></tfoot>
         </table></div>
       </section>
       <section class="card">
@@ -415,7 +448,7 @@ async function settingsTab(el) {
   mount(el, html`<section class="card">
     <h2>${icon('settings')} Learning and development settings</h2>
     <form id="ld-settings">
-      <label class="field check"><input type="checkbox" name="requireIdp" ${s.requireIdp ? 'checked' : ''} /><span><strong>Training needs an IDP item</strong><small class="block muted">On: a training application must cite an item of the employee's approved IDP for the year the training starts (checked when they apply and again when you approve). Off: citing an item is optional.</small></span></label>
+      <label class="field check"><input type="checkbox" name="requireIdp" ${s.requireIdp ? 'checked' : ''} /><span><strong>Training needs an IDP item</strong> ${badge('School-wide', 'gray')}<small class="block muted">School-wide: this setting applies to every campus, and HR at any campus can change it. On: a training application must cite an item of the employee's approved IDP for the year the training starts (checked when they apply and again when you approve). Off: citing an item is optional.</small></span></label>
       <div class="actions" style="margin-top:12px"><button class="btn primary" type="submit">Save</button></div>
     </form>
     <p class="hint-line">Also in the Settings center (Admin panel), with its change history.</p>

@@ -31,7 +31,7 @@ import { parseCertificate } from './hris-leave.js';
 import { formatSerial, DEFAULT_NUMBERING } from '../shared/numbering.js';
 import {
   TRAINING_TYPES, TRAINING_MODES, TRAINING_STATUSES, IDP_STATUSES, IDP_EDITABLE, APPLICATION_STATUSES, ACTIVE_STATUSES,
-  LD_LIMITS, mergeLdSettings, yearOf, slotsTaken, itemDoneBy, roundHours, hoursByEmployee, reportCsv,
+  LD_LIMITS, mergeLdSettings, yearOf, slotsTaken, itemDoneBy, roundHours, spanDays, maxHoursFor, hoursByEmployee, reportCsv,
   trainingStatusLabel, idpStatusLabel, applicationStatusLabel, modeLabel,
 } from '../shared/ld.js';
 
@@ -57,6 +57,8 @@ const OUTSIDE = {
 export const TRAINING_BODY = { ...OUTSIDE, slots: t.num(-1e7, 1e7), status: t.str(20), description: t.str(2000) };
 const ITEM = t.obj({ id: t.str(100), competency: t.str(600), objective: t.str(1000), activity: t.str(1000), targetDate: t.str(20) });
 const NOTE_BODY = { note: t.str(1000) };
+// The words of a Done IDP item, which stay as they were when the training was completed.
+const LOCKED_ITEM_FIELDS = [['competency', 'competency'], ['objective', 'objective'], ['activity', 'development activity']];
 const APPLY_BODY = { trainingId: t.str(100), outside: t.obj(OUTSIDE), idpItemId: t.str(100), reason: t.str(1000) };
 const RECORD_BODY = { title: t.str(400), type: t.str(40), provider: t.str(400), startDate: t.str(20), endDate: t.str(20), hours: t.num(-1e7, 1e7), certificate: CERTIFICATE, removeCertificate: t.bool() };
 
@@ -70,10 +72,17 @@ function cleanDates(m, what) {
   if (daysBetween(startDate, endDate) > 366) fail(`A ${what} lasts a year at most.`);
   return { startDate, endDate };
 }
-function cleanHours(v, what = 'Hours') {
+// Hours: more than 0, two decimals, and at most 24 a day of the span (start to end, inclusive), so
+// 100 hours on a one-day training is refused.
+function cleanHours(v, span = null, what = 'Hours') {
   const hours = roundHours(v);
   if (v === '' || v == null || !(Number(v) > 0) || hours <= 0) fail(`${what}: give the number of hours (more than 0).`);
   if (hours > LD_LIMITS.hours) fail(`${what}: at most ${LD_LIMITS.hours}.`);
+  if (span) {
+    const days = spanDays(span.startDate, span.endDate);
+    const max = maxHoursFor(span.startDate, span.endDate);
+    if (hours > max) fail(`${what}: at most ${max} for ${days === 1 ? 'a training of 1 day' : `a training of ${days} days`} (24 hours a day, from the start date to the end date). Check the hours, or the dates.`);
+  }
   return hours;
 }
 function cleanCost(v) {
@@ -91,9 +100,10 @@ export function cleanTraining(m, { outside = false } = {}) {
   if (!title) fail('Give the title of the training.');
   const provider = text(m.provider, LD_LIMITS.provider);
   if (!provider) fail('Say who conducts or sponsors the training.');
+  const dates = cleanDates(m, 'training');
   const out = {
     title, type: cleanType(m.type), provider, mode: cleanMode(m.mode), venue: text(m.venue, LD_LIMITS.venue),
-    ...cleanDates(m, 'training'), hours: cleanHours(m.hours), cost: cleanCost(m.cost),
+    ...dates, hours: cleanHours(m.hours, dates), cost: cleanCost(m.cost),
   };
   if (outside) return out;
   const slots = Number(m.slots);
@@ -490,7 +500,7 @@ export function registerLdRoutes(route, ctx) {
   route('POST', '/api/hris/ld/applications/:id/complete', 'hris:hris.ld', ({ params, body, user, campusId, ip, agent }) => {
     const { a, course } = startedApp(campusId, params.id, user, 'complete a training');
     if (!['approved', 'attended'].includes(a.status)) fail(`Only an approved participant who attended can complete the training; this application is ${applicationStatusLabel(a.status).toLowerCase()}.`);
-    const hours = body.hours === '' || body.hours == null ? course.hours : cleanHours(body.hours);
+    const hours = body.hours === '' || body.hours == null ? course.hours : cleanHours(body.hours, course);
     const certificate = body.certificate ? certificates.save(body.certificate, user) : null;
     const done = stampOf(user);
     const rec = {
@@ -508,6 +518,49 @@ export function registerLdRoutes(route, ctx) {
     save();
     return appView(a);
   }, { audit: false, body: { hours: t.num(-1e7, 1e7), certificate: CERTIFICATE } });
+  // A completed application HR corrects: its hours (the completion's and the training record's), or the
+  // completion itself, undone when it was entered by mistake.
+  const completedApp = (campusId, id, user, verb) => {
+    const a = inScope(apps(), campusId, id, 'Application');
+    notOwn(user, a.employeeId, verb);
+    if (a.status !== 'completed') fail(`Only a completed training can be corrected; this application is ${applicationStatusLabel(a.status).toLowerCase()}.`);
+    const rec = a.recordId ? records().find((r) => r.id === a.recordId) || null : null;
+    const course = courseOf(a) || rec || fail('The training no longer exists.');
+    return { a, rec, course };
+  };
+  route('POST', '/api/hris/ld/applications/:id/hours', 'hris:hris.ld', ({ params, body, user, campusId, ip, agent }) => {
+    const { a, rec, course } = completedApp(campusId, params.id, user, 'correct a completion');
+    const hours = cleanHours(body.hours, course);
+    const was = a.completion?.hours ?? rec?.hours ?? 0;
+    const note = text(body.note, 500);
+    if (hours === was) return appView(a);
+    a.completion = { ...(a.completion || stampOf(user)), hours };
+    if (rec) Object.assign(rec, { hours, updatedAt: iso() });
+    history(a, user, 'hours corrected', `${was} → ${hours} hours${note ? ` · ${note}` : ''}`);
+    log(user, 'corrected the hours of a completed training', appTarget(a), { ip, agent, detail: `${was} → ${hours} hours${note ? ` · Reason: ${note}` : ''}` });
+    toEmployee(a.employeeId, user, 'hours.corrected', `${user.name} corrected the hours of ${course.title}`, `${a.no} · ${plural(was, 'hour')} → ${plural(hours, 'hour')} on your training record${note ? ` · Reason: ${note}` : ''}`);
+    save();
+    return appView(a);
+  }, { audit: false, body: { hours: t.num(-1e7, 1e7), note: t.str(1000) } });
+  route('POST', '/api/hris/ld/applications/:id/undo-completion', 'hris:hris.ld', ({ params, body, user, campusId, ip, agent }) => {
+    const { a, rec, course } = completedApp(campusId, params.id, user, 'undo a completion');
+    const note = text(body.note, 500);
+    const was = a.completion?.hours ?? rec?.hours ?? 0;
+    const item = itemOf(a);
+    // The record the completion wrote goes, with its certificate's file; the item it made Done is no
+    // longer Done (Done is computed from the completed application).
+    if (rec) {
+      certificates.remove(rec.certificate);
+      data().ldRecords = records().filter((r) => r.id !== rec.id);
+    }
+    Object.assign(a, { status: 'attended', completion: null, recordId: null });
+    if (!a.attendance) a.attendance = stampOf(user);
+    history(a, user, 'completion undone', `${was} hours taken off the training record${note ? ` · ${note}` : ''}`);
+    log(user, 'undid the completion of a training', appTarget(a), { ip, agent, detail: `${was} hours${rec?.certificate ? ` · Certificate removed: ${rec.certificate.name}` : ''}${item ? ` · IDP item no longer done: ${item.competency}` : ''}${note ? ` · Reason: ${note}` : ''}` });
+    toEmployee(a.employeeId, user, 'completion.undone', `${user.name} undid the completion of ${course.title}`, `${a.no} · It is no longer on your training record; your application is back to Attended${item ? ` · IDP item no longer done: ${item.competency}` : ''}${note ? ` · Reason: ${note}` : ''}`);
+    save();
+    return appView(a);
+  }, { audit: false, body: NOTE_BODY });
 
   // ----- HR: IDPs -----
   route('GET', '/api/hris/ld/idps', 'hris:hris.ld', ({ query, campusId }) => {
@@ -631,6 +684,15 @@ export function registerLdRoutes(route, ctx) {
       const kept = new Set(items.map((x) => x.id));
       const cited = i.items.filter((it) => !kept.has(it.id) && apps().some((a) => a.idpItemId === it.id && ACTIVE_STATUSES.includes(a.status)));
       if (cited.length) fail(`"${cited[0].competency}" is cited by a training application, so it stays in the IDP. Change its words instead, or withdraw the application.`);
+      // A Done item (a completed application cites it) keeps its words: the completion was for that
+      // competency, objective and activity. Its target date may change.
+      for (const it of items) {
+        const was = i.items.find((x) => x.id === it.id);
+        const done = was && itemDoneBy(apps(), i.id, was.id);
+        if (!done) continue;
+        const changed = LOCKED_ITEM_FIELDS.find(([k]) => it[k] !== was[k]);
+        if (changed) fail(`"${was.competency}" is Done (${done.no} was completed for it): its ${changed[1]} cannot change. Only its target date can; for another goal, add an item.`);
+      }
     }
     const at = iso();
     if (!i) {

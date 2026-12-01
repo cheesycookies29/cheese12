@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup } from './support.js';
-import { hoursByEmployee, slotsTaken, itemDoneBy, mergeLdSettings, reportCsv } from '../shared/ld.js';
+import { hoursByEmployee, slotsTaken, itemDoneBy, mergeLdSettings, reportCsv, roundHours, spanDays, maxHoursFor } from '../shared/ld.js';
 import { restoreLd } from '../server/hris-ld.js';
 
 const PW = 'password123';
@@ -481,4 +481,108 @@ test('the demo school: trainings, IDPs and applications in every status, records
   assert.ok(me.idps.length && me.applications.length && me.records.length);
   await admin.del('/api/admin/demo');
   assert.deepEqual([d.ldTrainings.length, d.ldIdps.length, d.ldApplications.length, d.ldRecords.length], [0, 0, 0, 0]);
+});
+
+test('QA L1: hours are capped at 24 a day of the span (trainings, past records, completion)', async () => {
+  const s = await school();
+  // A training of 1 day holds at most 24 hours; of 2 days, 48.
+  await assert.rejects(s.training({ startDate: '2026-12-10', endDate: '2026-12-10', hours: 2000 }), /Hours: at most 24 for a training of 1 day \(24 hours a day, from the start date to the end date\)/);
+  await assert.rejects(s.training({ hours: 48.01 }), /Hours: at most 48 for a training of 2 days/);
+  const x = await s.training({ hours: 48, slots: 5 });
+  assert.equal(x.hours, 48);
+  // Changing the dates re-checks the hours it has.
+  await assert.rejects(s.hr.put(`/api/hris/ld/trainings/${x.id}`, { endDate: '2026-12-10' }), /at most 24 for a training of 1 day/);
+  await s.hr.put(`/api/hris/ld/trainings/${x.id}`, { hours: 16 });
+  // An outside training an employee describes.
+  const i = await s.idp(s.nora);
+  await assert.rejects(s.apply(s.nora, { outside: { title: 'Seminar', type: 'Technical', provider: 'X', startDate: '2026-12-20', endDate: '2026-12-20', hours: 100 }, idpItemId: i.items[0].id }), /at most 24 for a training of 1 day/);
+  // A past record: 500 hours for one day is refused, on adding and on changing.
+  const past = { title: 'First aid', type: 'Foundation', provider: 'Red Cross', startDate: '2026-06-01', endDate: '2026-06-01' };
+  await assert.rejects(s.nora.post('/api/hris/me/ld/records', { ...past, hours: 500 }), /at most 24 for a training of 1 day/);
+  const r = await s.nora.post('/api/hris/me/ld/records', { ...past, hours: 24 });
+  await assert.rejects(s.nora.put(`/api/hris/me/ld/records/${r.id}`, { hours: 24.5 }), /at most 24/);
+  // Completion: 100 hours on a 2-day training is refused; 48 is the most.
+  const a = await s.apply(s.nora, { trainingId: x.id, idpItemId: i.items[0].id });
+  await s.hr.post(`/api/hris/ld/applications/${a.id}/approve`, {});
+  s.clock.set('2026-12-11T16:00:00');
+  await assert.rejects(s.hr.post(`/api/hris/ld/applications/${a.id}/complete`, { hours: 100 }), /Hours: at most 48 for a training of 2 days/);
+  assert.equal(s.data.ldApplications.find((r2) => r2.id === a.id).status, 'approved');
+  assert.equal((await s.hr.post(`/api/hris/ld/applications/${a.id}/complete`, { hours: 48 })).completion.hours, 48);
+});
+
+test('QA L2: hours are rounded to hundredths without float error (1.005 → 1.01)', async () => {
+  assert.equal(roundHours(1.005), 1.01);
+  assert.equal(roundHours(8.125), 8.13);
+  assert.equal(roundHours(0.1 + 0.2), 0.3);
+  assert.equal(roundHours('2.675'), 2.68);
+  assert.deepEqual([spanDays('2026-12-30', '2027-01-02'), spanDays('2026-12-10', '2026-12-10'), maxHoursFor('2026-12-10', '2026-12-11')], [4, 1, 48]);
+  const s = await school();
+  const r = await s.nora.post('/api/hris/me/ld/records', { title: 'First aid', type: 'Foundation', provider: 'Red Cross', startDate: '2026-06-01', endDate: '2026-06-01', hours: 1.005 });
+  assert.equal(r.hours, 1.01);
+});
+
+test('QA L3: a Done IDP item keeps its competency, objective and activity after the IDP is returned; its target date may change', async () => {
+  const s = await school();
+  const x = await s.training({ slots: 5 });
+  const i = await s.idp(s.nora);
+  const a = await s.apply(s.nora, { trainingId: x.id, idpItemId: i.items[0].id });
+  await s.hr.post(`/api/hris/ld/applications/${a.id}/approve`, {});
+  s.clock.set('2026-12-11T16:00:00');
+  await s.hr.post(`/api/hris/ld/applications/${a.id}/complete`, {});
+  await s.hr.post(`/api/hris/ld/idps/${i.id}/return`, { note: 'Add an item.' });
+  const mine = (await s.nora.get('/api/hris/me/ld/idps'))[0];
+  assert.deepEqual([mine.items[0].done, mine.items[0].doneBy.no], [true, a.no]);
+  const base = mine.items.map(({ id, competency, objective, activity, targetDate }) => ({ id, competency, objective, activity, targetDate }));
+  for (const [k, label] of [['competency', 'competency'], ['objective', 'objective'], ['activity', 'development activity']]) {
+    const items = base.map((it, n) => (n === 0 ? { ...it, [k]: 'Something else entirely' } : it));
+    await assert.rejects(s.nora.put('/api/hris/me/ld/idps/2026', { items }), new RegExp(`"Records management" is Done \\(${a.no} was completed for it\\): its ${label} cannot change\\. Only its target date can`), k);
+  }
+  assert.equal(s.data.ldIdps[0].items[0].competency, 'Records management');
+  // The target date, and the items not Done, may change.
+  const ok = await s.nora.put('/api/hris/me/ld/idps/2026', { items: base.map((it, n) => (n === 0 ? { ...it, targetDate: '2026-12-15' } : { ...it, competency: 'Client service' })) });
+  assert.deepEqual([ok.items[0].targetDate, ok.items[0].done, ok.items[1].competency], ['2026-12-15', true, 'Client service']);
+  // Nor can it be removed.
+  await assert.rejects(s.nora.put('/api/hris/me/ld/idps/2026', { items: [base[1]] }), /is cited by a training application, so it stays/);
+});
+
+test('QA L4: HR corrects a completion\'s hours, or undoes a completion entered by mistake', async () => {
+  const s = await school();
+  const x = await s.training({ slots: 5 });
+  const i = await s.idp(s.nora);
+  const a = await s.apply(s.nora, { trainingId: x.id, idpItemId: i.items[0].id });
+  await s.hr.post(`/api/hris/ld/applications/${a.id}/approve`, {});
+  // Only a completed application.
+  await assert.rejects(s.hr.post(`/api/hris/ld/applications/${a.id}/hours`, { hours: 8 }), /Only a completed training can be corrected; this application is approved/);
+  await assert.rejects(s.hr.post(`/api/hris/ld/applications/${a.id}/undo-completion`, {}), /Only a completed training can be corrected/);
+  s.clock.set('2026-12-11T16:00:00');
+  await s.hr.post(`/api/hris/ld/applications/${a.id}/complete`, { certificate: { name: 'certificate.pdf', data: PDF } });
+  const rec = () => s.data.ldRecords.find((r) => r.applicationId === a.id);
+  const certId = rec().certificate.id;
+  // Correct hours: the completion's and the record's; history, audit, bell.
+  await assert.rejects(s.hr.post(`/api/hris/ld/applications/${a.id}/hours`, { hours: 100 }), /at most 48 for a training of 2 days/);
+  await assert.rejects(s.hr.post(`/api/hris/ld/applications/${a.id}/hours`, { hours: 0 }), /give the number of hours/);
+  await assert.rejects(s.nils.post(`/api/hris/ld/applications/${a.id}/hours`, { hours: 8 }), (e) => e.status === 404);
+  await assert.rejects(s.nora.post(`/api/hris/ld/applications/${a.id}/hours`, { hours: 8 }), (e) => e.status === 403);
+  const c = await s.hr.post(`/api/hris/ld/applications/${a.id}/hours`, { hours: 12.5, note: 'Left at noon on day 2.' });
+  assert.deepEqual([c.status, c.completion.hours, rec().hours], ['completed', 12.5, 12.5]);
+  assert.deepEqual([c.history.at(-1).action, c.history.at(-1).note], ['hours corrected', '16 → 12.5 hours · Left at noon on day 2.']);
+  assert.match(s.trail(/^L&D: corrected the hours of a completed training$/)[0].detail, /16 → 12\.5 hours · Reason: Left at noon/);
+  assert.match(s.bell('nora', 'ld.hours.corrected')[0].body, /16 hours → 12\.5 hours on your training record/);
+  assert.equal((await s.hr.get('/api/hris/ld/report?year=2026')).rows.find((r) => r.employeeId === s.noraEmp.id).hours, 12.5);
+  // Undo: back to Attended, the record and its certificate file gone, the IDP item no longer Done.
+  assert.equal((await s.nora.get('/api/hris/me/ld/idps'))[0].items[0].done, true);
+  const u = await s.hr.post(`/api/hris/ld/applications/${a.id}/undo-completion`, { note: 'Wrong employee.' });
+  assert.deepEqual([u.status, u.completion, u.recordId, u.certificate], ['attended', null, null, null]);
+  assert.equal(rec(), undefined);
+  assert.ok(!s.data.files.some((f) => f.id === certId));
+  assert.equal((await s.nora.get('/api/hris/me/ld/idps'))[0].items[0].done, false);
+  assert.equal(itemDoneBy(s.data.ldApplications, i.id, i.items[0].id), null);
+  assert.equal((await s.hr.get('/api/hris/ld/report?year=2026')).rows.find((r) => r.employeeId === s.noraEmp.id).hours, 0);
+  assert.equal(slotsTaken(s.data.ldApplications, x.id), 1); // attended still holds its place
+  assert.equal(u.history.at(-1).action, 'completion undone');
+  assert.match(s.trail(/^L&D: undid the completion of a training$/)[0].detail, /12\.5 hours · Certificate removed: certificate\.pdf · IDP item no longer done: Records management · Reason: Wrong employee/);
+  assert.match(s.bell('nora', 'ld.completion.undone')[0].body, /back to Attended · IDP item no longer done: Records management/);
+  // It can be completed again, with the right hours.
+  assert.equal((await s.hr.post(`/api/hris/ld/applications/${a.id}/complete`, { hours: 8 })).completion.hours, 8);
+  assert.equal(s.data.ldRecords.filter((r) => r.applicationId === a.id).length, 1);
 });

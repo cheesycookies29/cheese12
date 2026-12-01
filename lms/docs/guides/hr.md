@@ -805,7 +805,7 @@ Trainings belong to the campus you are looking at: its employees see the open on
 1. Open **Learning & development → Trainings** and choose **Record a training**.
 2. Type the **Title**, pick the **Type** (Managerial, Supervisory, Technical, Foundation or Other, as on the PDS), and type who it is **Conducted or sponsored by**.
 3. Pick the **Mode**, type the **Venue** (or the platform), and pick the **Start date** and **End date**.
-4. Type the **Hours** each participant gets, the **Slots** (the number of places) and the **Cost per participant**.
+4. Type the **Hours** each participant gets (at most 24 a day, from the start date to the end date), the **Slots** (the number of places) and the **Cost per participant**.
 5. Leave the **Status** at **Open** so employees can apply, and choose **Record**.
 6. When applications come in, open **Learning & development → Applications**. Each row shows the employee, the training, the **IDP item** cited and the reason.
 7. Choose **Approve**, **Return** or **Disapprove**, write a note (required to return), and confirm. The employee hears of it on their bell.
@@ -813,6 +813,8 @@ Trainings belong to the campus you are looking at: its employees see the open on
 9. Choose **Complete** on a participant who attended. The **Hours** are the training's unless you type others (for example, they attended half of it). Attach the **Certificate** if you have it (a PDF or a photo), and choose **Complete**.
 
 Completing writes a verified training record for the employee, and the IDP item their application cites shows **Done**. An item is never marked Done any other way.
+
+Hours have up to two decimals, and are at most 24 for each day of the training (start to end, inclusive): 48 for a training of two days. ATLAS refuses more, on the training, on completion and on a past training an employee adds.
 
 | Rule | What ATLAS does |
 |---|---|
@@ -824,6 +826,15 @@ Completing writes a verified training record for the employee, and the IDP item 
 
 An employee can also apply for an **outside training** (one the school does not run), describing its title, provider, dates, hours and cost; it shows **Outside** and has no slots. A training nobody applied for can be removed; otherwise set it to **Cancelled** or **Done**.
 
+### Correct or undo a completion
+
+When a completion has the wrong hours, or was entered for the wrong person, correct it from the participant's row (on the training's page, or under **Learning & development → Applications**, status **Completed**).
+
+1. To change the hours, choose **Correct hours**, type the **Hours** and, if you like, the **Reason**, and choose **Save hours**. The completion and the employee's training record both change, and the change is kept in the application's history.
+2. To take back a completion entered by mistake, choose **Undo completion**, type the **Reason** if you like, and choose **Undo completion**. The application goes back to **Attended**, the training record it wrote is removed with its certificate, and the IDP item it made **Done** is no longer Done. You can then complete it again.
+
+Both are in the audit log, and the employee is told on the bell. You cannot correct your own.
+
 ### Approve an IDP
 
 Each employee writes one Individual Development Plan (IDP) a year under **My development**: the competencies to develop, the objective, the development activity and a target date for each, then submits it to you.
@@ -832,7 +843,7 @@ Each employee writes one Individual Development Plan (IDP) a year under **My dev
 2. Choose **Review** on an IDP. Read its items.
 3. Choose **Approve**, or type a note and choose **Return** to send it back for changes.
 
-The employee hears of it on their bell. Only an item of an approved IDP can be cited by a training application. To let someone change an approved IDP, open it and choose **Return** with a note; items that a training application cites stay in it. You cannot approve your own IDP.
+The employee hears of it on their bell. Only an item of an approved IDP can be cited by a training application. To let someone change an approved IDP, open it and choose **Return** with a note; items that a training application cites stay in it. An item that is **Done** is locked: the employee can change only its target date, not its competency, objective or activity. You cannot approve your own IDP.
 
 ### Verify training records and see the hours report
 
@@ -851,7 +862,7 @@ The hours count only **verified** records, each in the year its training **start
 1. Open **Learning & development → Settings**.
 2. Tick or untick **Training needs an IDP item**, and choose **Save**.
 
-On (the default), every training application must cite an item of the employee's approved IDP for the year the training starts. Off, citing an item is optional; an item cited must still be of an approved IDP. The setting is also in the Settings center, under **ATLAS People → Learning and development**.
+On (the default), every training application must cite an item of the employee's approved IDP for the year the training starts. Off, citing an item is optional; an item cited must still be of an approved IDP. The setting is **school-wide**: it applies to every campus, and HR at any campus can change it, so agree on it before you change it. The setting is also in the Settings center, under **ATLAS People → Learning and development**.
 
 ### Find people in the pool of applicants
 
@@ -911,7 +922,7 @@ A faculty member's lateness, undertime and absences are counted against their **
 
 1. Open **Employees**, then the teacher. A **Teaching load** card shows under the employee details.
 2. Choose **Set the teaching load** (or **Change**).
-3. Choose **Load from Academic**: the teacher's class meetings this term at their campus fill the list. Their teacher account must be linked to the employee record (the **Sign-in account** card).
+3. Choose **Load from Academic**: the teacher's class meetings this term fill the list, at every campus they teach (another campus's classes are named with it). Their teacher account must be linked to the employee record (the **Sign-in account** card).
 4. Choose **Add a block** for consultation or office hours that count as official time: a day, a start and an end, and what it is.
 5. Choose **Save the teaching load**. The card shows the hours a week and where the load came from. Reload it when a new term starts.
 
@@ -922,11 +933,11 @@ How it is counted, for each day with blocks:
 | Late to the first class | the minutes of the load before the time in (the grace period covers the first class only) |
 | Left before the last class ends | the minutes of the load after the time out |
 | Lunch out during a class | the minutes of the load inside the break (late from lunch) |
-| No record at all that day | that day's scheduled minutes of the load, not a whole day |
+| No record that day, or clocked in but every class missed | an absence of that day's scheduled minutes of the load, not a whole day (PERA loses 1/22) |
 | Leave without pay | a whole day, as for staff |
-| A day without blocks | nothing: it is not a work day |
+| A weekday without classes | nothing: a regular work day (not a rest day, so work on it is not rest-day overtime) |
 
-Each minute is charged at the daily rate ÷ 480, the same rate as for staff, and vacation leave is used first when payroll is set up that way. The payslip shows the load scheduled and missed under **Attendance**. To go back to the old rule for every teacher, choose **HR settings → Attendance and requests → Deductions for faculty → Like other staff (the work schedule)**. The rule is to confirm with CBSUA's HR, as are which blocks count (classes only, or consultation hours too).
+Each minute is charged at the daily rate ÷ 480 (an 8-hour day), the same rate as for staff, and vacation leave is used first, in whole minutes, when payroll is set up that way. Leave is counted in working days as for staff. This applies to government payroll; private-sector payroll keeps the work schedule. The payslip shows the load scheduled and missed under **Attendance**. To go back to the old rule for every teacher, choose **HR settings → Attendance and requests → Deductions for faculty → Like other staff (the work schedule)**. The rule is to confirm with CBSUA's HR, as are which blocks count (classes only, or consultation hours too).
 
 ### Record the lunch break and set the MERF rules
 
@@ -985,7 +996,7 @@ To write first to an employee at your campus, choose **New**, type part of their
 | Time clock | The shared clock-in computer for the campus (clock in, lunch out and in, clock out) |
 | Clock-in locations | Where each clock-in was made, flags for clock-ins away from campus, and the campus location |
 | Leave & approvals | Requests to approve (leave, remote work and MERFs: approve, return, disapprove; reminded and escalated ones marked), leave balances, one employee's leave, and leave types |
-| Learning & development | Trainings at your campus (record, edit, slots, participants' attendance and completion), training applications (approve, return, disapprove), employees' IDPs (approve, return), training records (verify) and the hours per employee per year with CSV export, and **Settings** (Training needs an IDP item) |
+| Learning & development | Trainings at your campus (record, edit, slots, participants' attendance and completion, **Correct hours** and **Undo completion**), training applications (approve, return, disapprove), employees' IDPs (approve, return), training records (verify) and the hours per employee per year with CSV export, and **Settings** (Training needs an IDP item) |
 | Payroll | Payroll runs and payslips (view only; the payroll officer prepares them) |
 | Payroll setup | Pay rules, contributions, tax tables and the salary schedule, shared with the payroll officer |
 | Job openings (Recruitment) | Post job openings at the campus with their documents checklist, open and close them, name each one's **Selection board**, and follow the applications to each by stage: **Move** one or several, **Rate** and the board consensus, each applicant's documents, **History**, the **Comparative list**, each applicant's profile and Work Experience Sheet, **Appoint** a selected applicant (the appointment papers, confirming, the assumption), export them as CSV |
