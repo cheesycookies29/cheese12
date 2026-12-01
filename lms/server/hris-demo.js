@@ -398,15 +398,16 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
     if (today >= `${year}-11-01`) bonus('year-end', `${year}-11-15`, false);
   }
 
-  // ----- A faculty member's teaching load (PL-047): Maria's classes this term at the main campus, plus
+  // ----- A faculty member's teaching load (PL-047): Maria's classes this term at every campus, plus
   // consultation hours. Set after the runs above, so finished payslips stay as they were computed.
   const maria = byName('Maria');
   const mariaAccount = userByName('teacher.demo');
   if (maria && mariaAccount) {
     const blocks = [];
-    for (const sec of data.sections.filter((x) => x.teacherId === mariaAccount.id && x.termId === data.settings.currentTermId && x.campusId === main.id && x.status !== 'cancelled')) {
+    for (const sec of data.sections.filter((x) => x.teacherId === mariaAccount.id && x.termId === data.settings.currentTermId && x.status !== 'cancelled')) {
       const course = data.courses.find((c) => c.id === sec.courseId);
-      for (const m of sec.meetings || []) blocks.push({ day: Number(m.day), start: m.start, end: m.end, label: `${course?.code || 'Class'} ${sec.name}${sec.room ? ` · ${sec.room}` : ''}` });
+      const where = sec.campusId !== main.id ? ` · ${data.campuses.find((c) => c.id === sec.campusId)?.name || ''}` : '';
+      for (const m of sec.meetings || []) blocks.push({ day: Number(m.day), start: m.start, end: m.end, label: `${course?.code || 'Class'} ${sec.name}${sec.room ? ` · ${sec.room}` : ''}${where}` });
     }
     blocks.push({ day: 2, start: '13:00', end: '15:00', label: 'Consultation' }, { day: 4, start: '13:00', end: '15:00', label: 'Consultation' });
     maria.teachingLoad = { blocks: blocks.sort((a, b) => a.day - b.day || a.start.localeCompare(b.start)), source: 'academic', termId: data.settings.currentTermId, termName: data.terms.find((t) => t.id === data.settings.currentTermId)?.name || '', updatedAt: `${today}T01:00:00.000Z`, updatedBy: 'Josefina Dimaculangan' };

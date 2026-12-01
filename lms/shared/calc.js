@@ -108,7 +108,7 @@ export function currentPeriod(today, frequency) {
 export const TEACHING_BLOCKS_MAX = 60;
 export function dayBlocks(blocks, day) {
   const list = (blocks || [])
-    .filter((b) => Number(b.day) === day)
+    .filter((b) => Number.isInteger(Number(b.day)) && Number(b.day) >= 0 && Number(b.day) <= 6 && Number(b.day) === day)
     .map((b) => [toMinutes(b.start), toMinutes(b.end)])
     .filter(([s, e]) => s != null && e != null && e > s)
     .sort((a, b) => a[0] - b[0]);
@@ -123,19 +123,23 @@ export function dayBlocks(blocks, day) {
 const blockMinutes = (blocks) => blocks.reduce((n, [s, e]) => n + (e - s), 0);
 // Minutes of the blocks inside [from, to).
 export const minutesWithin = (blocks, from, to) => blocks.reduce((n, [s, e]) => n + Math.max(0, Math.min(e, to) - Math.max(s, from)), 0);
-// Whether this employee is paid by the teaching load: Teaching category, a load on record, and the
-// HR setting not switched to "like other staff".
-export const byTeachingLoad = (employee, settings) => employee?.category === 'teaching' && settings?.facultyDeductions !== 'staff' && (employee.teachingLoad?.blocks || []).some((b) => dayBlocks([b], Number(b.day)).length);
+// Whether this employee is paid by the teaching load: Teaching category, a load on record with a valid
+// block, the HR setting not switched to "like other staff", and government payroll (private-sector
+// payroll keeps the work schedule).
+export const byTeachingLoad = (employee, settings) => employee?.category === 'teaching' && settings?.facultyDeductions !== 'staff' && settings?.payrollSystem !== 'private'
+  && (employee.teachingLoad?.blocks || []).some((b) => dayBlocks([b], Number(b.day)).length);
 
 // flex: the employee is on flexible time (FLEX), so start and end times don't affect pay.
-// faculty: paid by the teaching load (byTeachingLoad); its work days are the days with blocks, and
-// the shift times stay those of the work schedule (they set the hourly rate of private payroll).
+// faculty: paid by the teaching load (byTeachingLoad). Its work days stay those of the work schedule
+// (faculty are 40-hour employees: a weekday without classes is a regular day, never a rest day, and
+// leave counts working days as for staff), plus any day with classes outside them (loadDays).
 export function scheduleFor(employee, settings) {
   const base = { ...settings.schedule, ...(employee.schedule || {}), flex: Boolean(employee.flexTime) };
   if (!byTeachingLoad(employee, settings)) return base;
   const blocks = employee.teachingLoad.blocks;
-  const workDays = [...new Set(blocks.map((b) => Number(b.day)).filter((d) => dayBlocks(blocks, d).length))].sort();
-  return { ...base, flex: false, faculty: true, blocks, workDays };
+  const loadDays = [0, 1, 2, 3, 4, 5, 6].filter((d) => dayBlocks(blocks, d).length);
+  const workDays = [...new Set([...(base.workDays || []), ...loadDays])].sort();
+  return { ...base, flex: false, faculty: true, blocks, loadDays, workDays };
 }
 // Scheduled minutes of the teaching load on a date (0 when the day has no blocks).
 export const facultyMinutesOn = (schedule, ymd) => (schedule.faculty ? blockMinutes(dayBlocks(schedule.blocks, dayOfWeek(ymd))) : 0);
@@ -197,18 +201,22 @@ export function computeEntry(entry, schedule, settings) {
   r.actualBreak = Boolean(lunch);
   r.workedMinutes = Math.max(0, span - breakMinutes);
 
-  if (!schedule.workDays.includes(dayOfWeek(entry.date)) || (blocks && !blocks.length)) {
+  if (!schedule.workDays.includes(dayOfWeek(entry.date))) {
     r.restDay = true;
     r.overtimeMinutes = r.workedMinutes;
     return r;
   }
+  // Faculty on a work day without classes: a regular day; nothing is late or under, and no overtime.
+  if (blocks && !blocks.length) return r;
 
   // Faculty (PL-047): only the minutes of the day's teaching load count. Missed before the time in is
   // late (the grace period applies to the first block), after the time out is undertime, inside a
   // recorded lunch break is late from lunch; the gaps between blocks are never counted. No overtime
   // on a teaching day (overload is a separate rule).
   if (blocks) {
-    const grace = Number(settings.gracePeriodMinutes) || 0;
+    // The grace period covers the first class only, and never more than that class (a 10-minute class
+    // missed entirely is late even with 15 minutes of grace).
+    const grace = Math.min(Number(settings.gracePeriodMinutes) || 0, blocks[0][1] - blocks[0][0]);
     const from = inM <= blocks[0][0] + grace ? Math.min(inM, blocks[0][0]) : inM;
     const late = minutesWithin(blocks, -Infinity, from);
     const under = minutesWithin(blocks, outM, Infinity);

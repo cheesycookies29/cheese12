@@ -203,13 +203,20 @@ const attendanceOf = (employee, entries, periodStart, periodEnd, settings) => {
   // faculty (PL-047): paid by the teaching load: scheduledMinutes of the load on scheduled days,
   // absentMinutes of it on days with no record (charged instead of whole days), missedMinutes late
   // or undertime against it.
-  const att = { flex: schedule.flex, faculty: Boolean(schedule.faculty), scheduledMinutes: 0, absentMinutes: 0, missedMinutes: 0, scheduledDays: 0, daysPresent: 0, remoteDays: 0, leaveDays: 0, unpaidLeaveDays: 0, absentDays: 0, lateMinutes: 0, undertimeMinutes: 0, overtimeMinutes: 0, restDayMinutes: 0, openEntries: 0, unapprovedOvertimeMinutes: 0 };
+  const wholeMiss = new Set(); // faculty: days with a record on which no class was taught
+  const att = { flex: schedule.flex, faculty: Boolean(schedule.faculty), loadDays: 0, scheduledMinutes: 0, absentMinutes: 0, missedMinutes: 0, scheduledDays: 0, daysPresent: 0, remoteDays: 0, leaveDays: 0, unpaidLeaveDays: 0, absentDays: 0, lateMinutes: 0, undertimeMinutes: 0, overtimeMinutes: 0, restDayMinutes: 0, openEntries: 0, unapprovedOvertimeMinutes: 0 };
   for (const e of inPeriod) {
     const c = computeEntry(e, schedule, settings);
     if (c.open) att.openEntries += 1;
     if (c.restDay) {
       if (e.otApproved) att.restDayMinutes += c.overtimeMinutes;
       else att.unapprovedOvertimeMinutes += c.overtimeMinutes;
+      continue;
+    }
+    // Faculty: a day on which none of the load was taught (clocked in but every class missed) is an
+    // absence, as a day with no record is, not lateness (CSC: no service rendered).
+    if (schedule.faculty && c.facultyMinutes > 0 && c.lateMinutes + c.undertimeMinutes >= c.facultyMinutes) {
+      wholeMiss.add(e.date);
       continue;
     }
     att.lateMinutes += c.lateMinutes;
@@ -224,12 +231,18 @@ const attendanceOf = (employee, entries, periodStart, periodEnd, settings) => {
     att.scheduledDays += 1;
     const load = facultyMinutesOn(schedule, date);
     att.scheduledMinutes += load;
+    if (load) att.loadDays += 1;
     const e = byDate.get(date);
-    if (!e) {
+    // Faculty: a work day without classes is never an absence; a class day with no record, or with
+    // every class missed, is an absence of its scheduled minutes.
+    if (schedule.faculty && !load && (!e || e.type !== 'leave')) {
+      if (e) att.daysPresent += 1;
+      continue;
+    }
+    if (!e || wholeMiss.has(date)) {
       att.absentDays += 1;
       att.absentMinutes += load;
-    }
-    else if (e.type === 'leave' && e.paid === false) att.unpaidLeaveDays += 1;
+    } else if (e.type === 'leave' && e.paid === false) att.unpaidLeaveDays += 1;
     else if (e.type === 'leave') att.leaveDays += 1;
     else {
       att.daysPresent += 1;
@@ -309,15 +322,20 @@ export function computeGovPayslip({ employee, entries, periodStart, periodEnd, s
   const periodShare = !perDay && employee.hireDate > periodStart ? Math.min(1, basePay / (monthly / divisor)) : 1;
   // Faculty (PL-047): a day with no record costs its scheduled teaching minutes, not a whole day; unpaid
   // leave stays a whole day. With no paid day in the period at all, nothing is paid (as for staff).
-  const absenceDeduction = perDay ? 0 : !paidDays ? basePay : att.faculty
+  const absenceDeduction = perDay ? 0 : att.faculty
     ? Math.min(basePay, att.unpaidLeaveDays * daily + att.absentMinutes * perMinute)
-    : Math.min(basePay, unpaidDays * daily);
+    : !paidDays ? basePay : Math.min(basePay, unpaidDays * daily);
 
   // Tardiness and undertime: vacation leave credits first, the rest from pay.
   const lateMinutes = att.flex ? 0 : att.lateMinutes + att.undertimeMinutes;
   let leaveChargedDays = 0;
-  if (lateMinutes && g.tardiness === 'leave' && !jo && !excluded) leaveChargedDays = Math.min(Math.round((lateMinutes / 480) * 1000) / 1000, Math.max(0, Math.floor((Number(vlRemaining) || 0) * 1000) / 1000));
-  const salaryMinutes = Math.max(0, lateMinutes - Math.round(leaveChargedDays * 480));
+  // Whole minutes go to leave, as many as the credits cover; the days charged are those minutes ÷ 480.
+  let leaveMinutes = 0;
+  if (lateMinutes && g.tardiness === 'leave' && !jo && !excluded) {
+    leaveMinutes = Math.min(lateMinutes, Math.floor(Math.max(0, Number(vlRemaining) || 0) * 480 + 1e-9));
+    leaveChargedDays = Math.round((leaveMinutes / 480) * 1000) / 1000;
+  }
+  const salaryMinutes = Math.max(0, lateMinutes - leaveMinutes);
   const tardinessDeduction = Math.min(Math.max(0, basePay - absenceDeduction), salaryMinutes * perMinute);
   const basicPay = excluded ? 0 : Math.max(0, basePay - absenceDeduction - tardinessDeduction);
   const anyPay = basicPay > 0;

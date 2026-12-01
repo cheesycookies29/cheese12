@@ -3,7 +3,7 @@
 import { api } from '../../api.js';
 import { ctx, pageHead, openChangePassword } from '../../shell.js';
 import { icon } from '../../icons.js';
-import { computeEntry, scheduleFor, currentPeriod } from '/shared/calc.js';
+import { computeEntry, scheduleFor, currentPeriod, dayBlocks } from '/shared/calc.js';
 import { workDates, needsCertificate } from '/shared/leave.js';
 import { html, mount, money, fmtDate, fmtTime, fmtMinutes, badge, toast, today, WEEKDAYS, modal, confirmDialog, initials, addDays } from '../../ui.js';
 import { hr, leaveName, can, clickableRows } from '../state.js';
@@ -94,6 +94,12 @@ export async function meHomeView(el) {
     const latest = payslips[0];
     const sched = scheduleFor(emp, hr.settings);
     const workDay = sched.workDays.includes(new Date().getDay());
+    // Faculty paid by the teaching load: today's first class, or no class today.
+    const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const firstClass = sched.faculty ? dayBlocks(sched.blocks, new Date().getDay())[0] : null;
+    const notIn = sched.faculty
+      ? firstClass ? html`${badge('Not clocked in', 'amber')} Your first class today starts at ${fmtTime(hm(firstClass[0]))}.` : html`${badge('No classes today', 'gray')} Your teaching load has none today.`
+      : html`${badge('Not clocked in', 'amber')} Your shift starts at ${fmtTime(sched.shiftStart)}.`;
     const status = open
       ? html`${badge(open.lunchOut && !open.lunchIn ? 'On lunch break' : 'Working', open.lunchOut && !open.lunchIn ? 'blue' : 'green')} since ${open.date === today() ? '' : fmtDate(open.date) + ' '}${fmtTime(open.lunchOut && !open.lunchIn ? open.lunchOut : open.timeIn)}`
       : todays?.type === 'leave'
@@ -102,7 +108,7 @@ export async function meHomeView(el) {
           ? html`${badge('Remote work today', 'blue')} Clock in to record your hours, or leave it as a full day.`
           : todays
             ? html`${badge('Done for today', 'gray')} ${fmtTime(todays.timeIn)} – ${fmtTime(todays.timeOut)}`
-            : workDay ? html`${badge('Not clocked in', 'amber')} Your shift starts at ${fmtTime(sched.shiftStart)}.` : badge('Rest day', 'gray');
+            : workDay ? notIn : badge('Rest day', 'gray');
 
     mount(el, html`
       ${pageHead(`${greeting()}, ${emp.firstName}`, `${emp.position || 'Employee'} · ${emp.department || ''}${emp.department ? ' · ' : ''}${emp.employeeNo} · ${emp.campusName}`)}
@@ -118,7 +124,7 @@ export async function meHomeView(el) {
             <button class="btn big" id="btn-lunchIn" ${open && !open.lunchIn ? '' : 'disabled'}>Lunch in</button>` : ''}
             <button class="btn big" id="btn-out" ${open ? '' : 'disabled'}>${icon('check', 16)} Clock out</button>
           </div>
-          <p class="muted small">Schedule: ${sched.flex ? 'flexible time' : `${fmtTime(sched.shiftStart)} – ${fmtTime(sched.shiftEnd)}`}, ${sched.workDays.map((d) => WEEKDAYS[d]).join(', ')}</p>
+          <p class="muted small">Schedule: ${sched.faculty ? `your teaching load, classes on ${sched.loadDays.map((d) => WEEKDAYS[d]).join(', ')}` : sched.flex ? 'flexible time' : `${fmtTime(sched.shiftStart)} – ${fmtTime(sched.shiftEnd)}`}${sched.faculty ? '' : `, ${sched.workDays.map((d) => WEEKDAYS[d]).join(', ')}`}</p>
           <p class="geo-notice">${icon('mapPin', 13)} ${LOCATION_NOTICE}</p>
         </section>
         <div class="stack">
@@ -261,7 +267,7 @@ export async function meProfileView(el) {
       <section class="card"><h2>Employment</h2><dl class="info-grid">
         ${info('Campus', emp.campusName)}${info('Date hired', fmtDate(emp.hireDate))}${info('Employment status', emp.employmentStatus)}
         ${info('Department', emp.department)}${info('Position', emp.position)}
-        ${info('Schedule', `${sched.flex ? 'Flexible time' : `${fmtTime(sched.shiftStart)} – ${fmtTime(sched.shiftEnd)}`}, ${sched.workDays.map((d) => WEEKDAYS[d]).join(', ')}`)}
+        ${info('Schedule', sched.faculty ? `Teaching load: classes on ${sched.loadDays.map((d) => WEEKDAYS[d]).join(', ')} (deductions are proportional to it)` : `${sched.flex ? 'Flexible time' : `${fmtTime(sched.shiftStart)} – ${fmtTime(sched.shiftEnd)}`}, ${sched.workDays.map((d) => WEEKDAYS[d]).join(', ')}`)}
       </dl></section>
       <section class="card"><h2>Government IDs &amp; bank</h2><dl class="info-grid">
         ${info('TIN', emp.tin)}${hr.settings.payrollSystem === 'government' ? info('GSIS BP no.', emp.gsisNo) : info('SSS', emp.sssNo)}${info('PhilHealth', emp.philhealthNo)}${info('Pag-IBIG', emp.pagibigNo)}

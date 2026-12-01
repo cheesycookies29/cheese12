@@ -11,7 +11,7 @@
 //  - non-teaching staff, HR managers and payroll officers get HRIS-only accounts.
 import { randomUUID } from 'node:crypto';
 import { HttpError, localDate, localTime, text } from './util.js';
-import { computePayslip, toMinutes, scheduleFor, dayOfWeek, dayBlocks, TEACHING_BLOCKS_MAX, DEFAULT_SETTINGS as HR_DEFAULTS, DEFAULT_RATES } from '../shared/calc.js';
+import { computePayslip, computeEntry, facultyMinutesOn, toMinutes, scheduleFor, dayOfWeek, dayBlocks, TEACHING_BLOCKS_MAX, DEFAULT_SETTINGS as HR_DEFAULTS, DEFAULT_RATES } from '../shared/calc.js';
 import { ROLES, HRIS_ROLES, userCan } from '../shared/roles.js';
 import { nextNumber } from './numbering.js';
 import { newPasswordHash } from './auth.js';
@@ -466,16 +466,24 @@ export function registerHrisRoutes(route, ctx) {
     const ids = new Set(active.map((e) => e.id));
     const todays = data().timeEntries.filter((e) => e.date === date && ids.has(e.employeeId));
     const s = data().hrSettings;
-    const scheduledToday = active.filter((e) => scheduleFor(e, s).workDays.includes(new Date(`${date}T00:00`).getDay()) && e.hireDate <= date);
+    // Faculty paid by their teaching load are expected only on days with classes.
+    const expectedOn = (e) => {
+      const sc = scheduleFor(e, s);
+      return sc.workDays.includes(new Date(`${date}T00:00`).getDay()) && (!sc.faculty || facultyMinutesOn(sc, date) > 0);
+    };
+    const scheduledToday = active.filter((e) => expectedOn(e) && e.hireDate <= date);
     const byId = new Map(active.map((e) => [e.id, e]));
     // Late today: clocked in after the shift start plus the grace period, on a scheduled work
     // day (rest-day work is never late) and not on flexible time.
     const lateBy = (t) => {
       const sched = scheduleFor(byId.get(t.employeeId), s);
       if (t.type !== 'work' || !t.timeIn || sched.flex || !sched.workDays.includes(dayOfWeek(t.date))) return 0;
-      const first = sched.faculty ? dayBlocks(sched.blocks, dayOfWeek(t.date))[0]?.[0] : toMinutes(sched.shiftStart); // faculty: the first class of the day
-      if (first == null) return 0;
-      const mins = toMinutes(t.timeIn) - first;
+      // Faculty: the class time missed before the time in, exactly as the DTR and payroll count it.
+      if (sched.faculty) {
+        const c = computeEntry({ ...t, timeOut: t.timeOut || '23:59' }, sched, s);
+        return c.lateMinutes - c.lunchLateMinutes;
+      }
+      const mins = toMinutes(t.timeIn) - toMinutes(sched.shiftStart);
       return mins > (Number(s.gracePeriodMinutes) || 0) ? mins : 0;
     };
     const late = todays.filter((t) => lateBy(t) > 0);
@@ -551,18 +559,20 @@ export function registerHrisRoutes(route, ctx) {
     });
     return out.sort((a, b) => a.day - b.day || a.start.localeCompare(b.start));
   }
-  // What Academic says this teacher teaches in the current term at the employee's campus (to load).
+  // What Academic says this teacher teaches in the current term, at every campus (faculty teach at
+  // several; another campus's classes are named with it).
   function loadFromAcademic(emp) {
     const teacher = teacherOf(emp);
     if (!teacher) return { teacher: null, term: null, blocks: [] };
     const termId = data().settings.currentTermId;
     const term = data().terms.find((t) => t.id === termId) || null;
     const blocks = [];
-    for (const sec of data().sections.filter((x) => x.teacherId === teacher.id && x.termId === termId && x.status !== 'cancelled' && (!emp.campusId || !x.campusId || x.campusId === emp.campusId))) {
+    for (const sec of data().sections.filter((x) => x.teacherId === teacher.id && x.termId === termId && x.status !== 'cancelled')) {
       const course = data().courses.find((c) => c.id === sec.courseId);
+      const where = sec.campusId && sec.campusId !== emp.campusId ? ` · ${campusName(data(), sec.campusId)}` : '';
       for (const m of sec.meetings || []) {
         if (!TIME_RE.test(m.start || '') || !TIME_RE.test(m.end || '') || toMinutes(m.end) <= toMinutes(m.start)) continue;
-        blocks.push({ day: Number(m.day), start: m.start, end: m.end, label: `${course?.code || 'Class'} ${sec.name}${sec.room ? ` · ${sec.room}` : ''}`.slice(0, 80) });
+        blocks.push({ day: Number(m.day), start: m.start, end: m.end, label: `${course?.code || 'Class'} ${sec.name}${sec.room ? ` · ${sec.room}` : ''}${where}`.slice(0, 80) });
       }
     }
     return { teacher: { id: teacher.id, name: teacher.name }, term: term && { id: term.id, name: term.name }, blocks: blocks.sort((a, b) => a.day - b.day || a.start.localeCompare(b.start)) };

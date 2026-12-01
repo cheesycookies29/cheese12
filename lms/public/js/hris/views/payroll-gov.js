@@ -231,7 +231,7 @@ export function govPayslipCard(run, p, settings, { slipNumber, pesosInWords, per
               : html`
                 ${row('Basic salary', p.earnings.basePay, { note: e.payType === 'daily' ? `${a.daysPresent} day/s at ${amount(p.rates.daily)}` : '' })}
                 ${optional('Less: absences without pay', -p.earnings.absenceDeduction, { sub: true, note: a.faculty
-                  ? [a.absentMinutes ? `${fmtMinutes(a.absentMinutes)} of teaching load on ${a.absentDays} day/s with no record, at ${amount(p.rates.daily)} ÷ 480 a minute` : '', a.unpaidLeaveDays ? `${a.unpaidLeaveDays} day/s of leave without pay at ${amount(p.rates.daily)}` : ''].filter(Boolean).join('; ')
+                  ? [a.absentMinutes ? `${fmtMinutes(a.absentMinutes)} of teaching load on ${a.absentDays} class day/s missed, at ${amount(p.rates.daily)} ÷ 480 a minute (8-hour day)` : '', a.unpaidLeaveDays ? `${a.unpaidLeaveDays} day/s of leave without pay at ${amount(p.rates.daily)}` : ''].filter(Boolean).join('; ')
                   : `${a.absentDays + a.unpaidLeaveDays} day/s at ${amount(p.rates.daily)}` })}
                 ${optional('Less: tardiness and undertime', -p.earnings.tardinessDeduction, { sub: true, note: `${fmtMinutes(p.leave.salaryMinutes)} not covered by leave credits` })}
                 ${optional('PERA', p.earnings.pera)}
@@ -268,7 +268,7 @@ export function govPayslipCard(run, p, settings, { slipNumber, pesosInWords, per
         <table class="ps-table">
           <thead><tr><th>Attendance</th><th class="num">Count</th></tr></thead>
           <tbody>
-            <tr><td>Scheduled work days${a.faculty ? html`<small>days with classes or duties in the teaching load</small>` : ''}</td><td class="num">${a.scheduledDays}</td></tr>
+            <tr><td>Scheduled work days${a.faculty ? html`<small>${a.loadDays} with classes or duties in the teaching load</small>` : ''}</td><td class="num">${a.scheduledDays}</td></tr>
             ${a.faculty ? html`<tr><td>Teaching load scheduled</td><td class="num">${fmtMinutes(a.scheduledMinutes) || '—'}</td></tr>
             <tr><td>Teaching load missed<small>absent ${fmtMinutes(a.absentMinutes) || '0 min'} · late or undertime ${fmtMinutes(a.missedMinutes) || '0 min'}</small></td><td class="num">${fmtMinutes(a.absentMinutes + a.missedMinutes) || '—'}</td></tr>` : ''}
             <tr><td>Days present${a.remoteDays ? html`<small>incl. ${a.remoteDays} remote</small>` : ''}</td><td class="num">${a.daysPresent}</td></tr>

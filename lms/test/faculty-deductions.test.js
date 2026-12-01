@@ -31,7 +31,14 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 0.006, `${a} ≠ ${b}`);
 test('the teaching load: merged blocks, work days, and when it applies', () => {
   assert.deepEqual(dayBlocks([{ day: 5, start: '08:00', end: '10:00' }, { day: 5, start: '09:00', end: '11:00' }, { day: 5, start: '13:00', end: '14:00' }], 5), [[480, 660], [780, 840]]);
   const s = settings();
-  assert.deepEqual(scheduleFor(faculty(), s).workDays, [1, 3]);
+  // Work days stay the schedule's (Mon–Fri): a weekday without classes is a regular day; the class days are loadDays.
+  assert.deepEqual(scheduleFor(faculty(), s).workDays, [1, 2, 3, 4, 5]);
+  assert.deepEqual(scheduleFor(faculty(), s).loadDays, [1, 3]);
+  // Saturday classes add Saturday as a work day.
+  assert.deepEqual(scheduleFor(faculty({ teachingLoad: { blocks: [...LOAD, { day: 6, start: '08:00', end: '11:00' }] } }), s).workDays, [1, 2, 3, 4, 5, 6]);
+  // Private-sector payroll keeps the work schedule; a block on day 7 is not a block.
+  assert.equal(byTeachingLoad(faculty(), settings({ payrollSystem: 'private' })), false);
+  assert.equal(byTeachingLoad(faculty({ teachingLoad: { blocks: [{ day: 7, start: '08:00', end: '09:00' }] } }), s), false);
   assert.equal(byTeachingLoad(faculty(), s), true);
   assert.equal(byTeachingLoad(faculty({ category: 'non-teaching' }), s), false, 'non-teaching staff never');
   assert.equal(byTeachingLoad(faculty({ teachingLoad: null }), s), false, 'no load on record: the work schedule');
@@ -57,9 +64,14 @@ test('a faculty day: only the minutes of the load count', () => {
   // A lunch out over a class (Wed 13:00–16:00): 14:00 to 14:45 away = 45 min late from lunch.
   c = day(work('2026-11-04', '12:55', '16:05', { lunchOut: '14:00', lunchIn: '14:45' }));
   assert.deepEqual([c.lunchLateMinutes, c.lateMinutes, c.undertimeMinutes], [45, 45, 0]);
-  // A day without blocks (Tuesday) is not a work day: no late, no undertime.
+  // A weekday without classes (Tuesday) is a regular day: nothing late or under, no overtime, not a rest day.
   c = day(work('2026-11-03', '10:00', '11:00'));
-  assert.deepEqual([c.restDay, c.lateMinutes, c.undertimeMinutes], [true, 0, 0]);
+  assert.deepEqual([c.restDay, c.lateMinutes, c.undertimeMinutes, c.overtimeMinutes], [false, 0, 0, 0]);
+  // Sunday is a rest day.
+  assert.equal(day(work('2026-11-01', '09:00', '12:00')).restDay, true);
+  // The grace period never covers more than the first class: a 10-minute first class missed with 15 min of grace is 10 late.
+  const short = faculty({ teachingLoad: { blocks: [{ day: 1, start: '08:00', end: '08:10' }, { day: 1, start: '09:00', end: '10:00' }] } });
+  assert.equal(day(work('2026-11-02', '08:12', '10:00'), settings({ gracePeriodMinutes: 15 }), short).lateMinutes, 10);
   // Remote work without clock times counts the day's load as worked.
   assert.equal(day({ ...work('2026-11-04', null, null), remote: true }).workedMinutes, 180);
   // Staff rule switched on: the same day is measured against 08:00–17:00 (20 late, 330 undertime).
@@ -72,7 +84,8 @@ test('the payslip: a missed day costs its scheduled minutes, not a whole day; la
   const entries = [work('2026-11-02', '07:55', '11:35'), work('2026-11-09', '08:20', '11:30'), work('2026-11-11', '12:50', '16:10')];
   const p = computeGovPayslip({ employee: faculty(), entries, periodStart: '2026-11-01', periodEnd: '2026-11-15', settings: settings() });
   const a = p.attendance;
-  assert.deepEqual([a.faculty, a.scheduledDays, a.absentDays, a.absentMinutes, a.scheduledMinutes, a.missedMinutes], [true, 4, 1, 180, 720, 20]);
+  // 10 weekdays in 1–15 Nov are work days; 4 of them have classes.
+  assert.deepEqual([a.faculty, a.scheduledDays, a.loadDays, a.absentDays, a.absentMinutes, a.scheduledMinutes, a.missedMinutes], [true, 10, 4, 1, 180, 720, 20]);
   assert.equal(p.earnings.basePay, 22000);
   // Absent: 180 × 2,000 ÷ 480 = 750.00 (a whole day would be 2,000.00).
   assert.equal(p.earnings.absenceDeduction, 750);
@@ -97,9 +110,11 @@ test('the payslip: leave days, vacation leave first, unpaid leave, and nothing w
   const late = [work('2026-11-02', '08:20', '11:30'), work('2026-11-04', '13:00', '16:00'), work('2026-11-09', '08:00', '11:30'), work('2026-11-11', '13:00', '16:00')];
   p = computeGovPayslip({ employee: faculty(), entries: late, periodStart: '2026-11-01', periodEnd: '2026-11-15', settings: { ...s, gov: { ...s.gov, tardiness: 'leave' } }, vlRemaining: 5 });
   assert.deepEqual([p.leave.tardinessMinutes, p.leave.chargedToLeaveDays, p.leave.salaryMinutes, p.earnings.tardinessDeduction], [20, 0.042, 0, 0]);
-  // No paid day in the whole period: nothing is paid (as for staff).
+  // No record at all in the period: the four class days cost their minutes, 720 × 2,000 ÷ 480 = 3,000 (not the whole half-month).
   p = computeGovPayslip({ employee: faculty(), entries: [], periodStart: '2026-11-01', periodEnd: '2026-11-15', settings: s });
-  assert.equal(p.earnings.basicPay, 0);
+  assert.deepEqual([p.earnings.absenceDeduction, p.earnings.basicPay], [3000, 19000]);
+  // PERA: 4 days without pay: 1,000 − 4 × 90.909 = 636.36.
+  assert.equal(p.earnings.pera, 636.36);
   // Missed minutes never take more than the period's basic pay.
   const huge = faculty({ teachingLoad: { blocks: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ day: d, start: '00:00', end: '23:59' })) } });
   p = computeGovPayslip({ employee: huge, entries: [work('2026-11-02', '08:00', '09:00')], periodStart: '2026-11-01', periodEnd: '2026-11-15', settings: s });
@@ -128,4 +143,22 @@ test('HR sets the teaching load: loaded from Academic, checked, only for teachin
   await admin.put('/api/hris/settings', { facultyDeductions: 'staff' });
   assert.equal(env.db.data.hrSettings.facultyDeductions, 'staff');
   await assert.rejects(admin.put('/api/hris/settings', { facultyDeductions: 'half' }), (e) => e.status === 400);
+});
+
+test('QA fixes: a day with every class missed is an absence; a mid-period hire; vacation leave in whole minutes; leave counts working days', async () => {
+  const s = settings();
+  // Clocked in on 2 Nov after both classes (12:00–13:00): no class taught, so an absence of 180 min (750), not lateness; PERA loses a day.
+  const entries = [work('2026-11-02', '12:00', '13:00'), work('2026-11-04', '13:00', '16:00'), work('2026-11-09', '08:00', '11:30'), work('2026-11-11', '13:00', '16:00')];
+  let p = computeGovPayslip({ employee: faculty(), entries, periodStart: '2026-11-01', periodEnd: '2026-11-15', settings: s });
+  assert.deepEqual([p.attendance.absentDays, p.attendance.absentMinutes, p.leave.tardinessMinutes, p.earnings.absenceDeduction, p.earnings.pera], [1, 180, 0, 750, 909.09]);
+  // Hired 9 Nov: in service for the 5 weekdays 9–13 Nov, so paid 5 × 2,000 = 10,000, PERA 1,000 × 5/11 = 454.55.
+  p = computeGovPayslip({ employee: faculty({ hireDate: '2026-11-09' }), entries: [work('2026-11-09', '08:00', '11:30'), work('2026-11-11', '13:00', '16:00')], periodStart: '2026-11-01', periodEnd: '2026-11-15', settings: s });
+  assert.deepEqual([p.earnings.basePay, p.earnings.basicPay, p.earnings.pera], [10000, 10000, 454.55]);
+  // Vacation leave first, in whole minutes: 0.01 day of credit covers 4 minutes (4.8 rounds down); 16 of 20 come from pay.
+  const late = [work('2026-11-02', '08:20', '11:30'), work('2026-11-04', '13:00', '16:00'), work('2026-11-09', '08:00', '11:30'), work('2026-11-11', '13:00', '16:00')];
+  p = computeGovPayslip({ employee: faculty(), entries: late, periodStart: '2026-11-01', periodEnd: '2026-11-15', settings: { ...s, gov: { ...s.gov, tardiness: 'leave' } }, vlRemaining: 0.01 });
+  assert.deepEqual([p.leave.salaryMinutes, p.leave.chargedToLeaveDays, p.earnings.tardinessDeduction], [16, 0.008, 66.67]);
+  // Leave days are working days, as for staff: a week of vacation leave is 5 days, not just the 2 class days.
+  const { workDates } = await import('../shared/leave.js');
+  assert.equal(workDates(faculty(), s, '2026-12-07', '2026-12-11').length, 5);
 });
