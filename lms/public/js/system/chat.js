@@ -6,7 +6,7 @@ import { api } from '../api.js';
 import { html, mount, toast, modal, badge, fmtDateTime } from '../ui.js';
 import { icon } from '../icons.js';
 import { pageHead } from '../shell.js';
-import { CHAT_SWITCHES, CHAT_OFFICES, CHAT_KINDS, CHAT_FILE_CHOICES, FILE_MB_RANGE } from '/shared/chat.js';
+import { CHAT_SWITCHES, CHAT_OFFICES, CHAT_KINDS, CHAT_FILE_CHOICES, FILE_MB_RANGE, DAY_MB_RANGE, TOTAL_GB_RANGE } from '/shared/chat.js';
 
 const STATUS = { open: ['Open', 'amber'], kept: ['Kept', 'gray'], removed: ['Removed', 'red'] };
 
@@ -62,6 +62,10 @@ export async function chatAdminView(el) {
         <h3>Files in chat</h3>
         <p class="muted small">Each file is checked from its contents (a renamed program is refused, as are Office files with macros) and kept encrypted on the server. Removing a message removes its files.</p>
         <label class="field chat-minutes"><span>Largest file (MB)</span><input type="number" name="maxFileMB" min="${FILE_MB_RANGE[0]}" max="${FILE_MB_RANGE[1]}" value="${s.maxFileMB}" /><span class="hint">${FILE_MB_RANGE[0]} to ${FILE_MB_RANGE[1]} MB; up to 4 files on one message.</span></label>
+        <div class="chat-quota">
+          <label class="field"><span>Files one person may send a day (MB)</span><input type="number" name="filesPerDayMB" min="${DAY_MB_RANGE[0]}" max="${DAY_MB_RANGE[1]}" value="${s.filesPerDayMB}" /></label>
+          <label class="field"><span>All chat files together (GB)</span><input type="number" name="filesTotalGB" min="${TOTAL_GB_RANGE[0]}" max="${TOTAL_GB_RANGE[1]}" value="${s.filesTotalGB}" /><span class="hint">When full, new files are refused until messages with files are removed.</span></label>
+        </div>
         <fieldset class="chat-kinds"><legend>Kinds of file accepted</legend>
           ${CHAT_FILE_CHOICES.map(([id, label]) => html`<label class="check-inline"><input type="checkbox" name="kind:${id}" ${s.fileFamilies.includes(id) ? 'checked' : ''} /><span>${label}</span></label>`)}
         </fieldset>
@@ -105,6 +109,8 @@ export async function chatAdminView(el) {
     body.offices = Object.fromEntries(CHAT_OFFICES.map((o) => [o.id, form.elements[`office:${o.id}`].checked]));
     body.editMinutes = Number(form.elements.editMinutes.value);
     body.maxFileMB = Number(form.elements.maxFileMB.value);
+    body.filesPerDayMB = Number(form.elements.filesPerDayMB.value);
+    body.filesTotalGB = Number(form.elements.filesTotalGB.value);
     body.fileFamilies = CHAT_FILE_CHOICES.map(([id]) => id).filter((id) => form.elements[`kind:${id}`].checked);
     if (!body.fileFamilies.length) {
       err.textContent = 'Tick at least one kind of file, or switch Files in chat off.';

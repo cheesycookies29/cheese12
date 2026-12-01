@@ -9,6 +9,10 @@ order: 2
 
 ## November 2026
 
+### Chat: safer files and backups (1 December)
+- Each chat message is now kept encrypted with the server's key, so a backup no longer holds readable conversations, and a message changed or added by hand in a backup is not restored. Chat files are never kept by the browser, so they cannot be opened from a shared computer after signing out.
+- New limits under **System → Chat**: what one person may send in files a day (100 MB) and room for all chat files (20 GB). When a parent's or student's account is deleted, their chats with the offices go with it ([admin guide](admin#set-who-may-chat-and-decide-on-reported-messages)).
+
 ### Chat: its own page, files and reactions (30 November)
 - **Chat is a page of its own** at `/chat/`, like Help: the chat button's **Open chat** opens it in its own tab, whatever system you are in, instead of inside Learn or People ([Chat with someone](getting-started#chat-with-someone)).
 - **Files:** the paper clip sends up to 4 files on a message (or drop them, or paste a picture). Pictures show in the conversation; other files download. Each is checked from its contents and kept encrypted; removing a message removes its files ([Send a file or a picture](getting-started#send-a-file-or-a-picture)). Administrators set the largest file and the kinds accepted under **System → Chat** ([admin guide](admin#set-who-may-chat-and-decide-on-reported-messages)).

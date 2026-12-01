@@ -29,6 +29,9 @@ export const REACTION_NAMES = { '👍': 'Like', '❤️': 'Love', '😂': 'Funny
 // allows (checked from the file's bytes, as in ATLAS Documents), kept encrypted on the server.
 export const FILES_PER_MESSAGE = 4;
 export const FILE_MB_RANGE = [1, 10];
+// Quotas: what one person may send in a day, and all chat files together on the server.
+export const DAY_MB_RANGE = [10, 2000];
+export const TOTAL_GB_RANGE = [1, 1000];
 export const CHAT_FILE_CHOICES = [
   ['pdf', 'PDF'], ['image', 'Pictures'], ['word', 'Word'], ['excel', 'Excel'], ['powerpoint', 'PowerPoint'],
   ['legacy', 'Office 97–2003'], ['opendocument', 'OpenDocument'], ['rtf', 'Rich Text (RTF)'], ['text', 'Text and CSV'],
@@ -72,7 +75,7 @@ export const CHAT_SWITCHES = [
 ];
 export const DEFAULT_CHAT_SETTINGS = {
   enabled: true, staff: true, staffGroups: true, teacherStudent: true, teacherGuardian: true, guardianStudent: true, classChats: true, files: true,
-  maxFileMB: 10, fileFamilies: [...CHAT_FILE_DEFAULT],
+  maxFileMB: 10, fileFamilies: [...CHAT_FILE_DEFAULT], filesPerDayMB: 100, filesTotalGB: 20,
   offices: Object.fromEntries(OFFICE_IDS.map((id) => [id, true])),
   editMinutes: 15,
 };
@@ -88,6 +91,9 @@ export function mergeChatSettings(s = {}) {
   out.maxFileMB = Number.isFinite(mb) ? Math.min(FILE_MB_RANGE[1], Math.max(FILE_MB_RANGE[0], mb)) : DEFAULT_CHAT_SETTINGS.maxFileMB;
   const fams = Array.isArray(src.fileFamilies) ? CHAT_FILE_CHOICES.map(([id]) => id).filter((id) => src.fileFamilies.includes(id)) : [];
   out.fileFamilies = fams.length ? fams : [...CHAT_FILE_DEFAULT];
+  const clamp = (v, [lo, hi], dflt) => (Number.isFinite(Math.round(Number(v))) && v !== null && v !== '' ? Math.min(hi, Math.max(lo, Math.round(Number(v)))) : dflt);
+  out.filesPerDayMB = clamp(src.filesPerDayMB, DAY_MB_RANGE, DEFAULT_CHAT_SETTINGS.filesPerDayMB);
+  out.filesTotalGB = clamp(src.filesTotalGB, TOTAL_GB_RANGE, DEFAULT_CHAT_SETTINGS.filesTotalGB);
   return out;
 }
 

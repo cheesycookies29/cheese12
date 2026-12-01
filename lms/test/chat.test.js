@@ -345,7 +345,7 @@ test('accounts that go, backups and the demo school', async () => {
   data.chatSettings = { enabled: 'no' };
   restoreChat(data);
   assert.ok(!data.chatThreads.some((x) => x.id === 'dm-x-y' || x.id === '../../x'));
-  assert.deepEqual(data.chatMessages.filter((m) => m.id.startsWith('m')).map((m) => [m.id, m.text]), [['m2', 'ok']]);
+  assert.ok(!data.chatMessages.some((m) => m.id === 'm1' || m.id === 'm2'), 'readable text in a backup is never taken');
   assert.equal(data.chatSettings.enabled, true);
 
   // The demo school: conversations for the demo accounts, gone with the demo.
@@ -477,4 +477,49 @@ test('reactions: one per person, the same again takes it off, shown with who rea
   await t1.del(`/api/me/chat/messages/${m.id}`);
   assert.deepEqual((await s1.get(`/api/me/chat/${th.id}`)).messages[0].reactions, []);
   await assert.rejects(s1.put(`/api/me/chat/messages/${m.id}/react`, { emoji: '👍' }), status(400));
+});
+
+test('security pass 2: sealed messages in backups; forged rows dropped; quotas; no caching; deleted accounts; odd addresses', async () => {
+  const { demoPdf } = await import('../server/demo.js');
+  const f = await school();
+  const { t1, s1, admin, reg } = f;
+  const th = await start(s1, t1);
+  await send(s1, th.id, 'My secret question about my grade');
+  const g = await reg.post('/api/me/chat', { title: 'Staff', members: [t1.id, f.dean.id] });
+  // At rest and in a backup: no readable text.
+  assert.ok(!JSON.stringify(f.d().chatMessages).includes('secret question'));
+  const backup = await admin.get('/api/admin/backup');
+  assert.ok(!JSON.stringify(backup.chatMessages).includes('secret question'));
+  // A doctored backup: a message moved into another conversation, a message "written" as the teacher in readable text.
+  const real = backup.chatMessages.find((m) => m.threadId === th.id);
+  backup.chatMessages.push({ ...real, id: 'forged-1', threadId: g.id });
+  backup.chatMessages.push({ id: 'forged-2', threadId: th.id, userId: t1.id, text: 'Re-enter your password at https://evil.example', at: new Date().toISOString() });
+  await admin.post('/api/admin/restore', backup);
+  const ids = f.d().chatMessages.map((m) => m.id);
+  assert.ok(ids.includes(real.id), 'real messages come back');
+  assert.ok(!ids.includes('forged-1') && !ids.includes('forged-2'));
+  const after = await (await f.signIn('stud1')).get(`/api/me/chat/${th.id}`);
+  assert.deepEqual(after.messages.map((m) => m.text), ['My secret question about my grade']);
+
+  // Files: never cached by the browser; a person's daily quota.
+  const s1b = await f.signIn('stud1');
+  const up = await s1b.post(`/api/me/chat/${th.id}/files`, { name: 'a.pdf', data: Buffer.from(demoPdf('A')).toString('base64') });
+  const m = await s1b.post(`/api/me/chat/${th.id}/messages`, { text: '', files: [up.id] });
+  const got = await (await f.signIn('teach1')).get(m.files[0].url);
+  assert.equal(got.headers['Cache-Control'], 'private, no-store');
+  f.d().chatSettings = { ...f.d().chatSettings, filesPerDayMB: 10 };
+  const big = Buffer.alloc(6 * 1048576, 97).toString('base64');
+  await s1b.post(`/api/me/chat/${th.id}/files`, { name: 'one.txt', data: big });
+  await assert.rejects(s1b.post(`/api/me/chat/${th.id}/files`, { name: 'two.txt', data: big }), (err) => err.status === 429 && /a day/.test(err.message));
+  // XHTML or SVG inside an .xml file is refused.
+  await assert.rejects(s1b.post(`/api/me/chat/${th.id}/files`, { name: 'x.xml', data: Buffer.from('<?xml version="1.0"?><!-- c --><svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>').toString('base64') }), status(400));
+  // A broken %-escape in an address is "not found", not a server error.
+  await assert.rejects(s1b.get('/api/me/chat/%E0'), status(404));
+  // A deleted account's help desks with the offices go with it.
+  const desk = await f.s2.post('/api/me/chat', { office: 'registrar' });
+  await send(f.s2, desk.id, 'My account number is 1234');
+  const { forgetChatUser } = await import('../server/chat.js');
+  forgetChatUser(f.d(), f.s2.id);
+  assert.ok(!f.d().chatThreads.some((x) => x.id === desk.id));
+  assert.ok(!f.d().chatMessages.some((x) => x.threadId === desk.id));
 });

@@ -22,6 +22,18 @@ const PANEL_SIZE = 8;
 const TYPING_EVERY_MS = 3000;
 const GROUP_GAP_MS = 5 * 60000;
 
+// A fetch the page makes by itself to stay current: marked so it does not count as the person being
+// active (the idle sign-out still happens on an open chat page nobody uses).
+async function bgGet(url) {
+  const res = await fetch(url, { headers: { 'Content-Type': 'application/json', 'X-Atlas-Background': '1' } });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401) window.dispatchEvent(new Event('auth:expired'));
+    throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status });
+  }
+  return data;
+}
+
 // ----- The count and the live connection -----
 let unread = 0;
 let enabled = true;
@@ -175,7 +187,7 @@ export function mountChat(beforeEl, opts) {
     }
     let data;
     try {
-      [data] = await Promise.all([api.get('/api/me/chat'), loadAvatars()]);
+      [data] = await Promise.all([bgGet('/api/me/chat'), loadAvatars()]);
     } catch (err) {
       if (mine === seq) mount(pop.querySelector('.notif-list'), html`<p class="notif-empty">${err.message}</p>`);
       return;
@@ -361,8 +373,8 @@ export async function chatView(el, params = {}) {
       ? rows.map((th) => threadRow(th, { active: th.id === openId, href: `#/${encodeURIComponent(th.id)}` }))
       : html`<li class="notif-empty">${q ? 'No conversation matches.' : 'No conversations yet.'}</li>`);
   }
-  async function loadList() {
-    const [r] = await Promise.all([api.get('/api/me/chat'), loadAvatars()]);
+  async function loadList({ background = false } = {}) {
+    const [r] = await Promise.all([background ? bgGet('/api/me/chat') : api.get('/api/me/chat'), loadAvatars()]);
     state.list = r;
     showCount(r.unread);
     drawList();
@@ -424,8 +436,14 @@ export async function chatView(el, params = {}) {
     if (!box) return;
     const bottom = isAtBottom(box);
     const fromBottom = box.scrollHeight - box.scrollTop;
+    // Pictures already shown are moved into the new list, not fetched again (files are never cached).
+    const shown = new Map([...box.querySelectorAll('.chat-pic img')].map((img) => [img.getAttribute('src'), img]));
     mount(box, html`${state.more ? html`<li class="chat-earlier"><button type="button" class="btn sm" id="ch-earlier">Show earlier messages</button></li>` : ''}
       ${state.messages.length ? bubbles() : html`<li class="chat-first">${state.thread.kind === 'office' ? 'Ask your question here. Whoever works in the office answers.' : 'No messages yet. Write the first one.'}</li>`}`);
+    for (const img of box.querySelectorAll('.chat-pic img')) {
+      const old = shown.get(img.getAttribute('src'));
+      if (old) img.replaceWith(old);
+    }
     if (keepPlace) box.scrollTop = box.scrollHeight - fromBottom;
     else if (bottom || !box.dataset.ready) box.scrollTop = box.scrollHeight;
     box.dataset.ready = '1';
@@ -474,7 +492,7 @@ export async function chatView(el, params = {}) {
 
   async function loadThread({ quiet = false } = {}) {
     const n = Math.min(100, Math.max(40, state.messages.length));
-    const r = await api.get(`/api/me/chat/${encodeURIComponent(openId)}?limit=${n}`);
+    const r = await (quiet ? bgGet : api.get)(`/api/me/chat/${encodeURIComponent(openId)}?limit=${n}`);
     const first = !state.thread;
     if (first && r.thread.unread) {
       // The first of the unread ones: counting back over others' messages (not removed), as the server counts.
@@ -494,10 +512,16 @@ export async function chatView(el, params = {}) {
     state.typing = r.typing || [];
     if (headChanged && !(quiet && main.querySelector('#ch-text')?.value)) drawThread();
     else drawMessages();
-    markRead();
+    markRead({ quiet });
   }
-  async function markRead() {
+  // A message that arrives by itself is marked read only when the person used the page lately: an open
+  // page nobody looks at leaves it unread (and does not keep the session from signing out).
+  let lastInput = Date.now();
+  const used = () => (lastInput = Date.now());
+  for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) el.addEventListener(ev, used, { passive: true });
+  async function markRead({ quiet = false } = {}) {
     if (document.visibilityState !== 'visible' || !state.thread) return;
+    if (quiet && Date.now() - lastInput > 120000) return;
     const last = state.messages.at(-1);
     if (!last || last.mine || !state.thread.unread) return;
     state.thread.unread = 0;
@@ -781,7 +805,7 @@ export async function chatView(el, params = {}) {
     if (busy) return void (again = true);
     busy = true;
     try {
-      await Promise.all([loadList(), openId ? loadThread({ quiet: true }) : null]);
+      await Promise.all([loadList({ background: true }), openId ? loadThread({ quiet: true }) : null]);
     } catch {}
     busy = false;
     if (again) (again = false), onChange();

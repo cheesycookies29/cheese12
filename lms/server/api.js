@@ -160,6 +160,8 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   // Downloads of stored files at once (server/download-gate.js): per person, per address (more on a
   // school network) and in all.
   const downloads = createDownloadGate({ scaleFor: (ip) => (atSchool(ip) ? schoolFactor() : 1) });
+  // Chat's files have places of their own, so busy class chats never hold up Documents' or the forms' downloads.
+  const chatDownloads = createDownloadGate({ scaleFor: (ip) => (atSchool(ip) ? schoolFactor() : 1), perKey: 4, maxCount: 24, maxBytes: 128 * 1024 * 1024 });
   const limits = createRateLimiter(() => {
     if (rateLimits === 'off') return {};
     const perMinute = Number(security().requestsPerMinute) || 300;
@@ -719,6 +721,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     tidyAvatars(db.data, avatars); // pictures only when their file is on this server (a backup has no files)
     restoreNotifications(db.data, clock().getTime()); // valid rows of accounts in the backup only
     restoreChat(db.data); // conversations, messages and reports of the right shape only
+    chat.afterRestore(); // only messages that open with this server's key; files on one message; stray files go
     db.save();
     setRoleOverrides(db.data.roleOverrides);
     forms.ensureCatalog(); // a backup from before the forms catalog: its forms listed as Awaiting file
@@ -747,6 +750,8 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     chat.removeDemoFiles(); // the old demo's chat files, before its messages go
     addChatDemo(db.data, clock().getTime()); // a few conversations between the demo accounts
     chat.addDemoFiles(demoPdf); // and one file in a class chat (a generated PDF, encrypted like the rest)
+    chat.sealAll(); // the demo's messages, sealed like everyone's
+    chat.sweepOrphans();
     dueDates.sweep(); // the demo's due dates on HR's bell (demo: true, removed with it)
     hris.sweepReminders(); // the demo's requests waiting past the reminder day (demo: true, removed with it)
     db.save();
@@ -765,6 +770,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     removeNotificationsDemo(db.data);
     chat.removeDemoFiles();
     removeChatDemo(db.data);
+    chat.sweepOrphans(); // files of real messages in the demo's conversations
     tidyAvatars(db.data, avatars);
     dueDates.sweep(); // the bell's markers and the due-date marks of the demo employees go
     db.save();
@@ -1025,7 +1031,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   // ----- Notifications: the bell in every system's top bar (server/notifications.js) -----
   registerNotificationRoutes(route, { db, clock });
   // ----- Chat: messages between people, in every system (server/chat.js) -----
-  const chat = registerChatRoutes(route, { db, clock, today: () => ctx.today(), hit: (name, key, message) => limits.hit(name, key, message), waitMs: chatWaitMs, secrets, dir: chatFilesDir, downloads });
+  const chat = registerChatRoutes(route, { db, clock, today: () => ctx.today(), hit: (name, key, message) => limits.hit(name, key, message), waitMs: chatWaitMs, secrets, dir: chatFilesDir, downloads: chatDownloads });
   handle.chat = chat;
   // ----- System → Security monitor (administrators), and its metrics export -----
   registerMonitorRoutes(route, { db, monitor, audit, record: (e) => audit.record(e), sec: security, rateLimits: rateLimits !== 'off', routes, sessions: openSessions, version: APP_VERSION });
@@ -1109,7 +1115,8 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   function whoIs(req) {
     const cookies = parseCookies(req.headers.cookie);
     const sso = new Set(); // accounts whose session here came through Keycloak
-    const quiet = UNATTENDED.has(String(req.url || '').split('?')[0]);
+    // Also anything a page fetches by itself to stay current (it says so: X-Atlas-Background: 1, GET only).
+    const quiet = UNATTENDED.has(String(req.url || '').split('?')[0]) || (req.method === 'GET' && req.headers?.['x-atlas-background'] === '1');
     const resolve = (side, token) => {
       const s = sides[side].get(token, { touch: !quiet });
       // A job applicant's session ends when their account closes (server/recruitment.js).
@@ -1261,7 +1268,12 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
         // The open routes (news, guides, …) see such an account as signed out, apart from those marked
         // duringPasswordChange: the status each page starts from, and signing out.
         const seen = r.access === 'public' && !r.duringPasswordChange ? signedInAs : (x) => x;
-        const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));
+        let params;
+        try {
+          params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));
+        } catch {
+          fail('Not found.', 404); // a broken %-escape in the address
+        }
         if (r.limit) {
           if (r.limit === 'password') limits.hit('password', user.id);
           else if (r.limitBy) limits.hit(r.limit, String(r.limitBy({ params, ip })).slice(0, 200));

@@ -276,6 +276,8 @@ export const SETTINGS = [
   ['chat', 'editMinutes', 'Chat: minutes to change a message', 'How long a sender may change or remove their own message (0: never).'],
   ['chat', 'files', 'Chat: files', 'People may attach files to messages, up to 4 at a time, kept encrypted.', 'bool'],
   ['chat', 'maxFileMB', 'Chat: largest file (MB)', 'The biggest file one message may carry (1 to 10).'],
+  ['chat', 'filesPerDayMB', 'Chat: files per person a day (MB)', 'What one person may send in 24 hours (10 to 2000).'],
+  ['chat', 'filesTotalGB', 'Chat: all chat files (GB)', 'Room for all chat files on the server; new files are refused when it is full (1 to 1000).'],
   ['chat', 'fileFamilies', 'Chat: kinds of file accepted', 'Pictures, PDF, Office files and the others ticked under System → Chat. Programs, scripts and Office files with macros are always refused.', 'list'],
 ];
 

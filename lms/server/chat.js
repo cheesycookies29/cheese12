@@ -12,8 +12,13 @@
 //                  Ids: direct "dm-<a>-<b>" (the two account ids, sorted), class "class-<sectionId>",
 //                  office "office-<officeId>-<personId>", group a random id. A class's chat and an
 //                  office's help desk exist from their first message, read mark or mute.
-//  chatMessages  { id, threadId, userId, text, at, editedAt?, removedAt?, removedBy?, office?, demo?,
-//                  files?: [{ id, name, ext, family, mime, size, sha256 }], reactions?: { emoji: [userId] } }
+//  chatMessages  { id, threadId, userId, sealed, bytes?, at, editedAt?, removedAt?, removedBy?, office?, demo?,
+//                  reactions?: { emoji: [userId] } }
+//                  sealed: the message's text and its files ({ text, files: [{ id, name, ext, family, mime,
+//                  size, sha256 }] }), encrypted (AES-256-GCM, a key derived from the server key) and bound to
+//                  the message's id, conversation and sender: a backup carries no readable conversation, and a
+//                  row moved or written into a backup does not open, so a restore drops it. bytes: the size
+//                  of its files (for the quotas).
 //                  A file is kept encrypted in data/chat-files (server/dms/blobs.js, a key of its own derived
 //                  from the server key); it goes when its message is removed. Files are not in a backup.
 //                  office: the office a reply was written for (its staff answer as the office).
@@ -28,11 +33,12 @@
 // New messages reach an open page within a second or two without a socket: each tab keeps one
 // request waiting (GET /api/me/chat/wait, up to 25 s) that answers as soon as something changes for
 // that person. The waits are in memory, so a restart only makes each tab ask again.
-import { randomUUID } from 'node:crypto';
+import { randomUUID, randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createBlobStore, BlobError } from './dms/blobs.js';
-import { checkFile, contentDisposition, FAMILY } from './dms/types.js';
+import { checkFile, contentDisposition, FAMILY, mimeOf } from './dms/types.js';
 import { HttpError } from './util.js';
 import { t } from './validate.js';
 import { ROLES, userCan } from '../shared/roles.js';
@@ -40,7 +46,7 @@ import { inCampus } from './campus.js';
 import { notify, clip } from './notifications.js';
 import {
   CHAT_TEXT_MAX, GROUP_TITLE_MAX, GROUP_MEMBERS_MAX, REPORT_REASON_MAX, STAFF_ROLES, CHAT_OFFICES, OFFICE_IDS, officeOf,
-  mergeChatSettings, CHAT_SWITCHES, REACTIONS, FILES_PER_MESSAGE, PREVIEW_EXTS, CHAT_FILE_CHOICES,
+  mergeChatSettings, CHAT_SWITCHES, REACTIONS, FILES_PER_MESSAGE, PREVIEW_EXTS, CHAT_FILE_CHOICES, DAY_MB_RANGE, TOTAL_GB_RANGE,
 } from '../shared/chat.js';
 
 export const WAIT_MS = 25000;
@@ -184,13 +190,62 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
   // Files: encrypted at rest, in data/chat-files beside db.json (a temporary folder for a database in memory).
   const filesDir = dir || (db.dir ? path.join(db.dir, 'chat-files') : path.join(os.tmpdir(), `atlas-chat-${randomUUID()}`));
   const blobs = secrets ? createBlobStore(filesDir, secrets.derive('chat.master-key')) : null;
+  const textKey = secrets ? secrets.derive('chat.text-key') : null;
+  // ----- A message's content: sealed in db.json, opened when shown -----
+  const aad = (m) => Buffer.from(`${m.id}|${m.threadId}|${m.userId}`);
+  const opened = new WeakMap(); // row -> { sealed, content }
+  function content(m) {
+    if (!m.sealed) return { text: typeof m.text === 'string' ? m.text : '', files: Array.isArray(m.files) ? m.files : [] }; // not sealed yet (demo rows, before sealAll)
+    const hit0 = opened.get(m);
+    if (hit0 && hit0.sealed === m.sealed) return hit0.content;
+    let c = { text: '', files: [], broken: true };
+    try {
+      const raw = Buffer.from(m.sealed, 'base64');
+      const dec = createDecipheriv('aes-256-gcm', textKey, raw.subarray(0, 12));
+      dec.setAAD(aad(m));
+      dec.setAuthTag(raw.subarray(12, 28));
+      const v = JSON.parse(Buffer.concat([dec.update(raw.subarray(28)), dec.final()]).toString('utf8'));
+      c = { text: typeof v.text === 'string' ? v.text : '', files: Array.isArray(v.files) ? v.files : [] };
+    } catch {}
+    opened.set(m, { sealed: m.sealed, content: c });
+    return c;
+  }
+  function setContent(m, { text = '', files = [] }) {
+    m.bytes = files.reduce((n, f) => n + (Number(f.size) || 0), 0);
+    if (!m.bytes) delete m.bytes;
+    if (!textKey) {
+      m.text = text;
+      if (files.length) m.files = files;
+      else delete m.files;
+      return;
+    }
+    const iv = randomBytes(12);
+    const enc = createCipheriv('aes-256-gcm', textKey, iv);
+    enc.setAAD(aad(m));
+    const body = Buffer.concat([enc.update(JSON.stringify({ text, files }), 'utf8'), enc.final()]);
+    m.sealed = Buffer.concat([iv, enc.getAuthTag(), body]).toString('base64');
+    delete m.text;
+    delete m.files;
+  }
+  // Rows not sealed yet (made by the demo, or from before sealing) are sealed in place.
+  function sealAll() {
+    let n = 0;
+    for (const m of d().chatMessages || []) if (!m.sealed && textKey) (setContent(m, content(m)), n++);
+    return n;
+  }
   const dropFiles = (m) => {
-    for (const f of m.files || []) {
+    const c = content(m);
+    for (const f of c.files) {
       try {
         blobs?.remove(f.id);
       } catch {}
     }
-    if (m.files) m.files = [];
+    if (c.files.length && m.id) setContent(m, { text: c.text, files: [] });
+  };
+  const dropFile = (f) => {
+    try {
+      blobs?.remove(f.id);
+    } catch {}
   };
   // Files sent but not yet on a message (the composer uploads each as it is picked): kept 30 minutes.
   const pending = new Map(); // id -> { id, owner, threadId, file, at }
@@ -198,7 +253,7 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
   const PENDING_PER_PERSON = 12;
   function sweepPending() {
     const old = Date.now() - PENDING_MS;
-    for (const [id, x] of pending) if (x.at < old) (pending.delete(id), dropFiles({ files: [x.file] }));
+    for (const [id, x] of pending) if (x.at < old) (pending.delete(id), dropFile(x.file));
   }
   const nowIso = () => clock().toISOString();
   const settings = () => mergeChatSettings(d().chatSettings);
@@ -296,7 +351,8 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
     const m = list[list.length - 1];
     if (!m) return null;
     const byOffice = Boolean(m.office && m.userId !== th.personId);
-    return { id: m.id, userId: m.userId, byOffice, name: byOffice ? officeOf(m.office)?.label || name(m.userId) : name(m.userId), text: m.removedAt ? '' : clip(m.text || (m.files?.length ? `📎 ${m.files[0].name}${m.files.length > 1 ? ` and ${m.files.length - 1} more` : ''}` : ''), 120), removed: Boolean(m.removedAt), at: m.at };
+    const c = content(m);
+    return { id: m.id, userId: m.userId, byOffice, name: byOffice ? officeOf(m.office)?.label || name(m.userId) : name(m.userId), text: m.removedAt ? '' : clip(c.text || (c.files.length ? `📎 ${c.files[0].name}${c.files.length > 1 ? ` and ${c.files.length - 1} more` : ''}` : ''), 120), removed: Boolean(m.removedAt), at: m.at };
   }
 
   // A conversation as the screens show it to `u`.
@@ -356,13 +412,14 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
     const mine = m.userId === u.id;
     const editable = mine && !m.removedAt && s.editMinutes > 0 && Date.parse(nowIso()) - Date.parse(m.at) <= s.editMinutes * 60000;
     const sec = th.kind === 'class' ? section(th.sectionId) : null;
+    const c = content(m);
     return {
-      id: m.id, userId: m.userId, name: name(m.userId), at: m.at, text: m.removedAt ? '' : m.text,
+      id: m.id, userId: m.userId, name: name(m.userId), at: m.at, text: m.removedAt ? '' : c.text,
       editedAt: m.editedAt || null, removed: Boolean(m.removedAt), removedBy: m.removedAt ? m.removedBy || 'sender' : null,
       office: m.office ? officeOf(m.office)?.label || '' : '', mine, canEdit: editable,
       canRemove: !m.removedAt && (editable || (sec && sec.teacherId === u.id)),
       canReport: !mine && !m.removedAt,
-      files: m.removedAt ? [] : (m.files || []).map((f) => ({ id: f.id, name: f.name, size: f.size, family: f.family, ext: f.ext, preview: PREVIEW_EXTS.includes(f.ext), url: `/api/me/chat/files/${m.id}/${f.id}` })),
+      files: m.removedAt ? [] : c.files.map((f) => ({ id: f.id, name: f.name, size: f.size, family: f.family, ext: f.ext, preview: PREVIEW_EXTS.includes(f.ext), url: `/api/me/chat/files/${m.id}/${f.id}` })),
       reactions: m.removedAt ? [] : REACTIONS.map((emoji) => {
         const ids = m.reactions?.[emoji] || [];
         return { emoji, count: ids.length, mine: ids.includes(u.id), names: ids.slice(0, 8).map(name) };
@@ -607,8 +664,8 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
     // Each message in a conversation is later than the one before (read marks compare times).
     let at = nowIso();
     if (th.lastAt && at <= th.lastAt) at = new Date(Date.parse(th.lastAt) + 1).toISOString();
-    const m = { id: randomUUID(), threadId: th.id, userId: u.id, text, at };
-    if (files.length) m.files = files.map((x) => x.file);
+    const m = { id: randomUUID(), threadId: th.id, userId: u.id, at };
+    setContent(m, { text, files: files.map((x) => x.file) });
     if (th.kind === 'office' && th.personId !== u.id) m.office = th.officeId;
     d().chatMessages.push(m);
     th.lastAt = at;
@@ -638,6 +695,20 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
     const buf = Buffer.from(data, 'base64');
     if (!buf.length) fail(`${name} is empty.`);
     if (buf.length > s.maxFileMB * 1048576) fail(`${name} is larger than ${s.maxFileMB} MB, the most a chat file may be.`);
+    // Quotas: this person's files in the last 24 hours, and all chat files on the server.
+    const dayAgo = new Date(Date.now() - 86400000).toISOString();
+    let mine = 0;
+    let total = 0;
+    for (const x of pending.values()) {
+      total += x.file.size;
+      if (x.owner === u.id) mine += x.file.size;
+    }
+    for (const m of d().chatMessages) {
+      total += m.bytes || 0;
+      if (m.userId === u.id && m.at > dayAgo) mine += m.bytes || 0;
+    }
+    if (mine + buf.length > s.filesPerDayMB * 1048576) fail(`You have sent ${Math.round(mine / 1048576)} MB of files in the last 24 hours; the school allows ${s.filesPerDayMB} MB a day. Try again later, or share a big file from ATLAS Documents.`, 429);
+    if (total + buf.length > s.filesTotalGB * 1073741824) fail('Chat has no room for more files on the server. Tell an administrator.', 507);
     const c = checkFile(buf, name, s.fileFamilies);
     if (!c.ok) fail(String(c.reason).replace(/\bCORE\b/g, 'ATLAS').replace(/ An administrator can allow them in Document control\./, ' An administrator can allow them under System → Chat.'));
     const { blobId, sha256, size } = blobs.put(buf);
@@ -649,7 +720,7 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
   // Taken off before sending.
   route('DELETE', '/api/me/chat/uploads/:pid', 'me', ({ user: u, params }) => {
     const x = pending.get(params.pid);
-    if (x && x.owner === u.id) (pending.delete(x.id), dropFiles({ files: [x.file] }));
+    if (x && x.owner === u.id) (pending.delete(x.id), dropFile(x.file));
     return { ok: true };
   }, opts);
   // A file of a message in a conversation this person is in. Pictures are shown in the conversation;
@@ -660,7 +731,7 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
     const m = d().chatMessages.find((x) => x.id === params.mid);
     if (!m || m.removedAt) fail('File not found.', 404);
     threadFor(u, m.threadId);
-    const f = (m.files || []).find((x) => x.id === params.fid);
+    const f = content(m).files.find((x) => x.id === params.fid);
     if (!f || !blobs) fail('File not found.', 404);
     const release = downloads ? downloads.enter({ user: u, ip }, f.size) : () => {};
     try {
@@ -670,7 +741,7 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
         headers: {
           'Content-Disposition': contentDisposition('attachment', f.name),
           'Content-Security-Policy': "sandbox; default-src 'none'",
-          'X-Content-Type-Options': 'nosniff', 'X-Download-Options': 'noopen', 'Cache-Control': 'private, max-age=86400, immutable', 'Cross-Origin-Resource-Policy': 'same-origin',
+          'X-Content-Type-Options': 'nosniff', 'X-Download-Options': 'noopen', 'Cache-Control': 'private, no-store', // never kept by the browser: shared computers, and files removed later 'Cross-Origin-Resource-Policy': 'same-origin',
         },
       };
     } catch (err) {
@@ -710,6 +781,7 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
   // Read up to the message the screen showed last (upTo: its id), else up to the last one.
   route('PUT', '/api/me/chat/:id/read', 'me', ({ user: u, params, body }) => {
     noApplicants(u);
+    hit('chatOther', u.id, 'Too many chat requests. Wait a moment, then try again.');
     ensure();
     const th = threadFor(u, params.id);
     const list = messagesOf(th.id);
@@ -725,14 +797,17 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
 
   route('PUT', '/api/me/chat/:id/mute', 'me', ({ user: u, params, body }) => {
     noApplicants(u);
+    hit('chatOther', u.id, 'Too many chat requests. Wait a moment, then try again.');
     ensure();
     const th = persist(threadFor(u, params.id));
     const set = new Set(th.muted || []);
-    if (body.muted) set.add(u.id);
-    else set.delete(u.id);
-    th.muted = [...set];
-    db.save();
-    touch([u.id]);
+    if (Boolean(body.muted) !== set.has(u.id)) {
+      if (body.muted) set.add(u.id);
+      else set.delete(u.id);
+      th.muted = [...set];
+      db.save();
+      touch([u.id]);
+    }
     return view(u, th);
   }, { ...opts, body: { muted: t.bool() } });
 
@@ -749,26 +824,32 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
     for (const [id, until] of map) if (until <= now) map.delete(id);
     const fresh = (map.get(u.id) || 0) - now < TYPING_MS - 2500; // tell the others at most every 2.5 s
     map.set(u.id, now + TYPING_MS);
-    if (fresh) touch(memberIds(d(), th).filter((id) => id !== u.id));
+    // Shown to the others in chats of up to 12 people; a big class chat does not wake every tab for it.
+    const others = memberIds(d(), th).filter((id) => id !== u.id);
+    if (fresh && others.length < 12) touch(others);
     return { ok: true };
   }, opts);
 
   // A class chat: the teacher lets students post, or posts alone.
   route('PUT', '/api/me/chat/:id/class', 'me', ({ user: u, params, body }) => {
     noApplicants(u);
+    hit('chatOther', u.id, 'Too many chat requests. Wait a moment, then try again.');
     ensure();
     const th = threadFor(u, params.id);
     if (th.kind !== 'class' || section(th.sectionId)?.teacherId !== u.id) fail('Only the class\'s teacher changes this.', 403);
-    persist(th);
-    th.studentsCanPost = body.studentsCanPost !== false;
-    db.save();
-    touch(memberIds(d(), th));
+    if ((th.studentsCanPost !== false) !== (body.studentsCanPost !== false)) {
+      persist(th);
+      th.studentsCanPost = body.studentsCanPost !== false;
+      db.save();
+      touch(memberIds(d(), th));
+    }
     return view(u, th);
   }, { ...opts, body: { studentsCanPost: t.bool() } });
 
   // A group: its maker renames it and adds or removes people; anyone may leave.
   route('PUT', '/api/me/chat/:id/group', 'me', ({ user: u, params, body }) => {
     noApplicants(u);
+    hit('chatOther', u.id, 'Too many chat requests. Wait a moment, then try again.');
     ensure();
     const th = threadFor(u, params.id);
     if (th.kind !== 'group') fail('This is not a group.');
@@ -803,6 +884,7 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
   };
   route('PUT', '/api/me/chat/messages/:mid', 'me', ({ user: u, params, body }) => {
     noApplicants(u);
+    hit('chatOther', u.id, 'Too many chat requests. Wait a moment, then try again.');
     ensure();
     const s = settings();
     const { m, th } = ownMessage(u, params.mid);
@@ -810,8 +892,9 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
     const text = cleanText(body.text);
     if (!text) fail('Write a message first.');
     if (text.length > CHAT_TEXT_MAX) fail(`A message is at most ${CHAT_TEXT_MAX} characters.`);
-    if (text !== m.text) {
-      m.text = text;
+    const was = content(m);
+    if (text !== was.text) {
+      setContent(m, { text, files: was.files });
       m.editedAt = nowIso();
       db.save();
       touch(memberIds(d(), th));
@@ -821,15 +904,16 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
   // Removed: the sender (within the edit time), or a class's teacher in its chat.
   route('DELETE', '/api/me/chat/messages/:mid', 'me', ({ user: u, params }) => {
     noApplicants(u);
+    hit('chatOther', u.id, 'Too many chat requests. Wait a moment, then try again.');
     ensure();
     const s = settings();
     const { m, th } = ownMessage(u, params.mid);
     if (!messageView(u, th, m, s).canRemove) fail('You cannot remove this message.', 403);
     m.removedAt = nowIso();
     m.removedBy = m.userId === u.id ? 'sender' : 'teacher';
-    m.text = '';
     delete m.reactions;
     dropFiles(m); // its files go from the server too
+    setContent(m, { text: '', files: [] });
     db.save();
     touch(memberIds(d(), th));
     return messageView(u, th, m, s);
@@ -845,12 +929,12 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
     if (d().chatReports.some((r) => r.messageId === m.id && r.reporterId === u.id)) fail('You already reported this message. An administrator looks at every report.');
     const list = messagesOf(th.id);
     const i = list.indexOf(m);
-    const context = list.slice(Math.max(0, i - CONTEXT), i).map((x) => ({ author: name(x.userId), text: x.removedAt ? '(removed)' : [x.text, ...(x.files || []).map((f) => `📎 ${f.name}`)].filter(Boolean).join('\n'), at: x.at }));
+    const context = list.slice(Math.max(0, i - CONTEXT), i).map((x) => ({ author: name(x.userId), text: x.removedAt ? '(removed)' : [content(x).text, ...content(x).files.map((f) => `📎 ${f.name}`)].filter(Boolean).join('\n'), at: x.at }));
     const reason = clip(body.reason, REPORT_REASON_MAX);
     const at = nowIso();
     const r = {
       id: randomUUID(), messageId: m.id, threadId: th.id, reporterId: u.id, reason, at, status: 'open',
-      snapshot: { author: name(m.userId), authorId: m.userId, text: [m.text, ...(m.files || []).map((f) => `📎 ${f.name}`)].filter(Boolean).join('\n'), at: m.at, where: view(u, th).title, kind: th.kind, context },
+      snapshot: { author: name(m.userId), authorId: m.userId, text: [content(m).text, ...content(m).files.map((f) => `📎 ${f.name}`)].filter(Boolean).join('\n'), at: m.at, where: view(u, th).title, kind: th.kind, context },
     };
     d().chatReports.push(r);
     const admins = d().users.filter((x) => x.role === 'admin' && x.status === 'active').map((x) => x.id);
@@ -872,7 +956,7 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
     for (const th of d().chatThreads) kinds[th.kind] = (kinds[th.kind] || 0) + 1;
     return { settings: settings(), reports, open: reports.filter((r) => r.status === 'open').length, totals: { conversations: d().chatThreads.length, messages: d().chatMessages.length, kinds } };
   }, opts);
-  const SETTINGS_BODY = { ...Object.fromEntries(CHAT_SWITCHES.map(([k]) => [k, t.bool()])), offices: t.obj(Object.fromEntries(OFFICE_IDS.map((id) => [id, t.bool()]))), editMinutes: t.int(0, 1440), maxFileMB: t.int(1, 10), fileFamilies: t.arr(t.oneOf(...CHAT_FILE_CHOICES.map(([id]) => id)), CHAT_FILE_CHOICES.length) };
+  const SETTINGS_BODY = { ...Object.fromEntries(CHAT_SWITCHES.map(([k]) => [k, t.bool()])), offices: t.obj(Object.fromEntries(OFFICE_IDS.map((id) => [id, t.bool()]))), editMinutes: t.int(0, 1440), maxFileMB: t.int(1, 10), filesPerDayMB: t.int(DAY_MB_RANGE[0], DAY_MB_RANGE[1]), filesTotalGB: t.int(TOTAL_GB_RANGE[0], TOTAL_GB_RANGE[1]), fileFamilies: t.arr(t.oneOf(...CHAT_FILE_CHOICES.map(([id]) => id)), CHAT_FILE_CHOICES.length) };
   route('PUT', '/api/system/chat/settings', 'admin', ({ user: u, body }) => {
     adminOnly(u);
     d().chatSettings = mergeChatSettings({ ...settings(), ...body, offices: { ...settings().offices, ...(body.offices || {}) } });
@@ -892,9 +976,9 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
       if (m && !m.removedAt) {
         m.removedAt = at;
         m.removedBy = 'admin';
-        m.text = '';
         delete m.reactions;
         dropFiles(m);
+        setContent(m, { text: '', files: [] });
         const th = d().chatThreads.find((x) => x.id === m.threadId);
         if (th) touch(memberIds(d(), th));
       }
@@ -906,9 +990,67 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
     return { ...r, reporter: name(r.reporterId), closedByName: name(u.id) };
   }, { body: { decision: t.oneOf('keep', 'remove'), note: t.str(REPORT_REASON_MAX * 2) } });
 
+  // Files on disk that no message (or pending upload) refers to: left by a restart with uploads not yet
+  // sent, a restore, the demo going, or an account that went. Removed at start-up and every hour.
+  function sweepOrphans() {
+    if (!blobs || !fs.existsSync(filesDir)) return 0;
+    const used = new Set([...pending.values()].map((x) => x.file.id));
+    for (const m of d().chatMessages || []) for (const f of content(m).files) used.add(f.id);
+    let n = 0;
+    for (const sub of fs.readdirSync(filesDir)) {
+      const subDir = path.join(filesDir, sub);
+      if (!/^[0-9a-f]{2}$/.test(sub) || !fs.statSync(subDir).isDirectory()) continue;
+      for (const f of fs.readdirSync(subDir)) {
+        const id = f.replace(/\.part$/, '');
+        if (/^[0-9a-f]{32}$/.test(id) && !used.has(id) && (f === id || Date.now() - fs.statSync(path.join(subDir, f)).mtimeMs > 3600000)) {
+          try {
+            fs.rmSync(path.join(subDir, f), { force: true });
+            n++;
+          } catch {}
+        }
+      }
+    }
+    return n;
+  }
+  if (sealAll()) db.save(); // rows from before sealing
+  setTimeout(() => {
+    try {
+      sweepOrphans();
+    } catch {}
+  }, 5000).unref?.();
+  setInterval(() => {
+    try {
+      sweepPending();
+      sweepOrphans();
+    } catch {}
+  }, 3600000).unref?.();
+
   return {
     touch,
     pending: () => [...waiters.values()].reduce((n, s) => n + s.size, 0),
+    sealAll,
+    // After a restore: messages whose sealed content does not open here (written into the backup, moved
+    // from another conversation or sender, or from another server) go; a file is kept on one message only,
+    // and only while it is on this server; its type comes from its name. Then files nobody refers to go.
+    afterRestore() {
+      const seenBlobs = new Set();
+      const keep = [];
+      for (const m of d().chatMessages || []) {
+        const c = content(m);
+        if (c.broken) continue;
+        const files = c.files.filter((f) => plainObj(f) && /^[0-9a-f]{32}$/.test(f.id) && !seenBlobs.has(f.id) && fs.existsSync(path.join(filesDir, f.id.slice(0, 2), f.id)))
+          .slice(0, FILES_PER_MESSAGE).map((f) => ({ ...f, mime: mimeOf(String(f.ext || '').toLowerCase()) || 'application/octet-stream' }));
+        files.forEach((f) => seenBlobs.add(f.id));
+        if (files.length !== c.files.length || files.some((f, i) => f.mime !== c.files[i]?.mime)) setContent(m, { text: c.text, files });
+        if (!m.removedAt && !c.text && !files.length) continue;
+        keep.push(m);
+      }
+      d().chatMessages = keep;
+      const ids = new Set(keep.map((m) => m.id));
+      d().chatReports = (d().chatReports || []).filter((r) => ids.has(r.messageId));
+      sweepOrphans();
+    },
+    sweepOrphans,
     // The demo school's files: removed with the demo (before its messages go).
     removeDemoFiles() {
       for (const m of d().chatMessages || []) if (m.demo) dropFiles(m);
@@ -921,8 +1063,8 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
       const buf = Buffer.from(pdf('Lab report guide', ['Computer Programming 2', 'Format: PDF, your name and section on page 1.', 'Due: Friday, 5 PM.']));
       const c = checkFile(buf, 'Lab report guide.pdf', ['pdf']);
       const { blobId, sha256, size } = blobs.put(buf);
-      m.files = [{ id: blobId, name: c.name, ext: c.ext, family: c.family, mime: c.mime, size, sha256 }];
       delete m.demoFile;
+      setContent(m, { text: content(m).text, files: [{ id: blobId, name: c.name, ext: c.ext, family: c.family, mime: c.mime, size, sha256 }] });
     },
   };
 }
@@ -931,6 +1073,14 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
 // An account that goes: out of every group, its read marks and mutes go; its messages stay in the
 // conversations they were part of (shown as "Former account").
 export function forgetChatUser(data, userId) {
+  // Their help-desk conversations with the offices go whole (their files are removed by the next sweep).
+  const theirs = new Set((data.chatThreads || []).filter((th) => th.kind === 'office' && th.personId === userId).map((th) => th.id));
+  if (theirs.size) {
+    data.chatThreads = data.chatThreads.filter((th) => !theirs.has(th.id));
+    data.chatMessages = (data.chatMessages || []).filter((m) => !theirs.has(m.threadId));
+    const left = new Set(data.chatMessages.map((m) => m.id));
+    data.chatReports = (data.chatReports || []).filter((r) => left.has(r.messageId));
+  }
   for (const th of data.chatThreads || []) {
     if (th.kind === 'group') th.members = (th.members || []).filter((id) => id !== userId);
     if (th.reads) delete th.reads[userId];
@@ -1076,17 +1226,15 @@ export function restoreChat(data) {
   const messages = [];
   for (const m of Array.isArray(data.chatMessages) ? data.chatMessages : []) {
     if (!plainObj(m) || typeof m.id !== 'string' || !ID_RE.test(m.id) || msgIds.has(m.id) || !threadIds.has(m.threadId) || typeof m.userId !== 'string' || !ID_RE.test(m.userId) || !isIso(m.at)) continue;
-    const text = m.removedAt ? '' : cleanText(m.text).slice(0, CHAT_TEXT_MAX);
-    const row = { id: m.id, threadId: m.threadId, userId: m.userId, text, at: m.at };
+    // Only sealed content is taken (the server checks it opens, after the restore: registerChatRoutes
+    // afterRestore); readable text or file lists in a backup are never trusted.
+    if (typeof m.sealed !== 'string' || m.sealed.length > 60000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(m.sealed)) continue;
+    const row = { id: m.id, threadId: m.threadId, userId: m.userId, sealed: m.sealed, at: m.at };
+    if (Number.isInteger(m.bytes) && m.bytes > 0) row.bytes = m.bytes;
     if (isIso(m.editedAt)) row.editedAt = m.editedAt;
     if (isIso(m.removedAt)) Object.assign(row, { removedAt: m.removedAt, removedBy: ['sender', 'teacher', 'admin'].includes(m.removedBy) ? m.removedBy : 'sender' });
     if (OFFICE_IDS.includes(m.office)) row.office = m.office;
     if (m.demo === true) row.demo = true;
-    const families = CHAT_FILE_CHOICES.map(([id]) => id);
-    const files = (Array.isArray(m.files) && !m.removedAt ? m.files : []).filter((f) => plainObj(f) && /^[0-9a-f]{32}$/.test(f.id) && /^[0-9a-f]{64}$/.test(f.sha256) && families.includes(f.family) && Number.isInteger(f.size) && f.size > 0)
-      .slice(0, FILES_PER_MESSAGE).map((f) => ({ id: f.id, name: clip(f.name, 200) || 'file', ext: clip(f.ext, 10).toLowerCase(), family: f.family, mime: clip(f.mime, 100) || 'application/octet-stream', size: f.size, sha256: f.sha256 }));
-    if (files.length) row.files = files;
-    if (!row.text && !files.length && !row.removedAt) continue;
     if (plainObj(m.reactions) && !m.removedAt) {
       const r = {};
       for (const e of REACTIONS) {

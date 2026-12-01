@@ -2111,3 +2111,6 @@ form#sec .grid + h2 { margin-top: 24px; padding-top: 18px; border-top: 1px solid
 }
 .chat-kinds { border: 0; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .chat-kinds legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+.chat-quota { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.chat-quota .field { max-width: 320px; }
+.chat-quota input { max-width: 120px; }

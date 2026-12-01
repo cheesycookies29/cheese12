@@ -466,7 +466,7 @@ export function sniff(buf, nameExt = '') {
   const utf16Bom = (b[0] === 0xff && b[1] === 0xfe) || (b[0] === 0xfe && b[1] === 0xff);
   if (utf16Bom || isText(b)) {
     const head = (utf16Bom ? b.subarray(2, 8192).toString(b[0] === 0xff ? 'utf16le' : 'latin1') : b.subarray(0, 8192).toString('utf8')).trimStart().toLowerCase();
-    if (/^(<!doctype html|<html|<svg|<\?xml[^>]*>\s*<svg|<script)/.test(head)) return { refuse: 'The file is a web page or SVG drawing, which can run code in a browser, so it is never accepted. Save it as PDF and upload that.' };
+    if (/^(<!doctype html|<html|<svg|<\?xml[^>]*>\s*<svg|<script)/.test(head) || /xmlns(:[\w-]+)?\s*=\s*["']http:\/\/www\.w3\.org\/(1999\/xhtml|2000\/svg)/.test(head)) return { refuse: 'The file is a web page or SVG drawing, which can run code in a browser, so it is never accepted. Save it as PDF and upload that.' };
     if (nameExt === 'eml' || looksLikeMail(b)) return { kind: 'eml' };
     if (nameExt === 'dxf' && /^\s*0\s*\r?\n\s*section/.test(head)) return { kind: 'dxf' };
     if (['txt', 'csv', 'tsv', 'md', 'log', 'json', 'xml'].includes(nameExt)) return { kind: nameExt };
