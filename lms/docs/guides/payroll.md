@@ -209,6 +209,8 @@ Changes apply to new runs and to drafts when you recompute; finalized runs keep 
 
 ## Questions
 
+**Why is a teacher charged less than a whole day for a day they did not come in?** Teachers with a teaching load on record are paid by it (HR guide: [Set a teacher's teaching load](hr#set-a-teacher-s-teaching-load-proportional-deductions)). A day with no record costs that day's scheduled minutes of the load at the daily rate ÷ 480, and lateness and undertime count only inside the load's blocks. The payslip shows **Teaching load scheduled** and **Teaching load missed** under **Attendance**. Leave without pay is still a whole day, and PERA still loses 1/22 for each day with no record at all.
+
 **Where is the plantilla item on a payslip from?**
 From the plantilla register (**Plantilla**), which HR keeps: the payslip and the General Payroll print the number of the item the employee holds. You can read the register, export it and print the PSIPOP; HR records items and links incumbents (see [the HR guide](hr#link-or-unlink-an-incumbent)).
 

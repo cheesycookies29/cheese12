@@ -51,6 +51,9 @@ export const DEFAULT_SETTINGS = {
   // period and merfPeriodsBack before it; requests waiting this many days are reminded, then escalated.
   recordLunch: false,
   merfPeriodsBack: 1,
+  // Faculty (HRIS PL-047; to confirm with HR): 'proportional' = a teacher with a teaching load is
+  // charged only for the scheduled minutes of that load they missed; 'staff' = like other staff.
+  facultyDeductions: 'proportional',
   requestReminders: { remindDays: 3, escalateDays: 5 },
 };
 
@@ -99,10 +102,43 @@ export function currentPeriod(today, frequency) {
 
 // ---------- Schedules & rates ----------
 
-// flex: the employee is on flexible time (FLEX), so start and end times don't affect pay.
-export function scheduleFor(employee, settings) {
-  return { ...settings.schedule, ...(employee.schedule || {}), flex: Boolean(employee.flexTime) };
+// The teaching load of a faculty member (HRIS PL-047): weekly blocks { day (0 Sun … 6 Sat), start,
+// end, label } kept on the employee record (employee.teachingLoad.blocks). A day's blocks, as
+// [startMinute, endMinute] pairs, sorted and with overlaps merged.
+export const TEACHING_BLOCKS_MAX = 60;
+export function dayBlocks(blocks, day) {
+  const list = (blocks || [])
+    .filter((b) => Number(b.day) === day)
+    .map((b) => [toMinutes(b.start), toMinutes(b.end)])
+    .filter(([s, e]) => s != null && e != null && e > s)
+    .sort((a, b) => a[0] - b[0]);
+  const out = [];
+  for (const [s, e] of list) {
+    const last = out[out.length - 1];
+    if (last && s <= last[1]) last[1] = Math.max(last[1], e);
+    else out.push([s, e]);
+  }
+  return out;
 }
+const blockMinutes = (blocks) => blocks.reduce((n, [s, e]) => n + (e - s), 0);
+// Minutes of the blocks inside [from, to).
+export const minutesWithin = (blocks, from, to) => blocks.reduce((n, [s, e]) => n + Math.max(0, Math.min(e, to) - Math.max(s, from)), 0);
+// Whether this employee is paid by the teaching load: Teaching category, a load on record, and the
+// HR setting not switched to "like other staff".
+export const byTeachingLoad = (employee, settings) => employee?.category === 'teaching' && settings?.facultyDeductions !== 'staff' && (employee.teachingLoad?.blocks || []).some((b) => dayBlocks([b], Number(b.day)).length);
+
+// flex: the employee is on flexible time (FLEX), so start and end times don't affect pay.
+// faculty: paid by the teaching load (byTeachingLoad); its work days are the days with blocks, and
+// the shift times stay those of the work schedule (they set the hourly rate of private payroll).
+export function scheduleFor(employee, settings) {
+  const base = { ...settings.schedule, ...(employee.schedule || {}), flex: Boolean(employee.flexTime) };
+  if (!byTeachingLoad(employee, settings)) return base;
+  const blocks = employee.teachingLoad.blocks;
+  const workDays = [...new Set(blocks.map((b) => Number(b.day)).filter((d) => dayBlocks(blocks, d).length))].sort();
+  return { ...base, flex: false, faculty: true, blocks, workDays };
+}
+// Scheduled minutes of the teaching load on a date (0 when the day has no blocks).
+export const facultyMinutesOn = (schedule, ymd) => (schedule.faculty ? blockMinutes(dayBlocks(schedule.blocks, dayOfWeek(ymd))) : 0);
 
 export function hoursPerDay(schedule) {
   let span = toMinutes(schedule.shiftEnd) - toMinutes(schedule.shiftStart);
@@ -141,8 +177,10 @@ export function lunchBreak(entry, inM = toMinutes(entry.timeIn), outM = toMinute
 export function computeEntry(entry, schedule, settings) {
   const r = { workedMinutes: 0, lateMinutes: 0, undertimeMinutes: 0, overtimeMinutes: 0, restDay: false, leave: false, paidLeave: false, remote: Boolean(entry.remote), open: false, breakMinutes: 0, actualBreak: false, lunchLateMinutes: 0 };
   if (entry.type === 'leave') return { ...r, leave: true, paidLeave: entry.paid !== false };
-  // An approved remote-work day with no clock times counts as a full scheduled day.
-  if (entry.remote && !entry.timeIn) return { ...r, workedMinutes: Math.round(hoursPerDay(schedule) * 60) };
+  const blocks = schedule.faculty ? dayBlocks(schedule.blocks, dayOfWeek(entry.date)) : null;
+  if (blocks) r.facultyMinutes = blockMinutes(blocks);
+  // An approved remote-work day with no clock times counts as a full scheduled day (a faculty member's: its teaching load).
+  if (entry.remote && !entry.timeIn) return { ...r, workedMinutes: blocks ? r.facultyMinutes : Math.round(hoursPerDay(schedule) * 60) };
   if (!entry.timeOut) return { ...r, open: true };
 
   const inM = toMinutes(entry.timeIn);
@@ -159,9 +197,26 @@ export function computeEntry(entry, schedule, settings) {
   r.actualBreak = Boolean(lunch);
   r.workedMinutes = Math.max(0, span - breakMinutes);
 
-  if (!schedule.workDays.includes(dayOfWeek(entry.date))) {
+  if (!schedule.workDays.includes(dayOfWeek(entry.date)) || (blocks && !blocks.length)) {
     r.restDay = true;
     r.overtimeMinutes = r.workedMinutes;
+    return r;
+  }
+
+  // Faculty (PL-047): only the minutes of the day's teaching load count. Missed before the time in is
+  // late (the grace period applies to the first block), after the time out is undertime, inside a
+  // recorded lunch break is late from lunch; the gaps between blocks are never counted. No overtime
+  // on a teaching day (overload is a separate rule).
+  if (blocks) {
+    const grace = Number(settings.gracePeriodMinutes) || 0;
+    const from = inM <= blocks[0][0] + grace ? Math.min(inM, blocks[0][0]) : inM;
+    const late = minutesWithin(blocks, -Infinity, from);
+    const under = minutesWithin(blocks, outM, Infinity);
+    const away = lunch ? minutesWithin(blocks, Math.max(lunch.out, from), Math.min(lunch.in, outM)) : 0;
+    r.lunchLateMinutes = away;
+    r.lateMinutes = late + away;
+    r.undertimeMinutes = under;
+    r.overtimeMinutes = 0;
     return r;
   }
 

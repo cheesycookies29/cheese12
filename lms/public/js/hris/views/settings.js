@@ -61,6 +61,10 @@ export async function hrSettingsView(el, _params = {}, query = {}) {
         <h2>Attendance and requests</h2>
         <p class="muted small">How the DTR records a day, how far back a MERF (missing time entries) may go, and when waiting requests are followed up. The defaults are to confirm with HR.</p>
         <label class="field check"><input type="checkbox" name="recordLunch" ${s.recordLunch ? 'checked' : ''} /> <span class="stack-text"><strong>Record the lunch break (four entries a day)</strong><small class="hint muted">Time in, lunch out, lunch in and time out, as on CS Form 48. With both lunch entries, the break actually taken is deducted, and a break longer than the schedule's counts as late. Off: one time in and out a day, with the schedule's fixed break.</small></span></label>
+        <label class="field"><span>Deductions for faculty</span><select name="facultyDeductions">
+          <option value="proportional" ${s.facultyDeductions !== 'staff' ? 'selected' : ''}>Proportional to the teaching load</option>
+          <option value="staff" ${s.facultyDeductions === 'staff' ? 'selected' : ''}>Like other staff (the work schedule)</option>
+        </select><span class="hint">Proportional: a teacher with a teaching load on record (employee record → Teaching load) is charged only for the scheduled minutes missed, late, undertime or absent, at the daily rate ÷ 480 a minute, not a whole day for a missed class. To confirm with HR.</span></label>
         <div class="grid">
           <label class="field"><span>MERF: pay periods back</span><input type="number" name="merfPeriodsBack" min="0" max="${MERF_PERIODS_BACK_MAX}" step="1" value="${s.merfPeriodsBack ?? 1}" /><span class="hint">1: the current and the previous pay period. Never for a day in a finalized payroll.</span></label>
           <label class="field"><span>Remind the approvers after (days)</span><input type="number" name="remindDays" min="1" max="${REMINDER_LIMITS.remindMax}" step="1" value="${mergeReminders(s.requestReminders).remindDays}" /></label>
@@ -93,7 +97,7 @@ export async function hrSettingsView(el, _params = {}, query = {}) {
       await api.put('/api/hris/settings', {
         employerAddress: fd.get('employerAddress'), employerTin: fd.get('employerTin'),
         schedule: { shiftStart: fd.get('shiftStart'), shiftEnd: fd.get('shiftEnd'), breakMinutes: fd.get('breakMinutes'), workDays: fd.getAll('workDays').map(Number) },
-        recordLunch: fd.has('recordLunch'), merfPeriodsBack: Number(fd.get('merfPeriodsBack')),
+        recordLunch: fd.has('recordLunch'), merfPeriodsBack: Number(fd.get('merfPeriodsBack')), facultyDeductions: fd.get('facultyDeductions'),
         requestReminders: { remindDays: Number(fd.get('remindDays')), escalateDays: Number(fd.get('escalateDays')) },
       });
       await hr.refreshSettings();

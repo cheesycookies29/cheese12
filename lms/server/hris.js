@@ -11,12 +11,13 @@
 //  - non-teaching staff, HR managers and payroll officers get HRIS-only accounts.
 import { randomUUID } from 'node:crypto';
 import { HttpError, localDate, localTime, text } from './util.js';
-import { computePayslip, toMinutes, scheduleFor, dayOfWeek, DEFAULT_SETTINGS as HR_DEFAULTS, DEFAULT_RATES } from '../shared/calc.js';
+import { computePayslip, toMinutes, scheduleFor, dayOfWeek, dayBlocks, TEACHING_BLOCKS_MAX, DEFAULT_SETTINGS as HR_DEFAULTS, DEFAULT_RATES } from '../shared/calc.js';
 import { ROLES, HRIS_ROLES, userCan } from '../shared/roles.js';
 import { nextNumber } from './numbering.js';
 import { newPasswordHash } from './auth.js';
 import { campusesFor, campusName } from './campus.js';
 import { validateUserFields } from './admin.js';
+import { t } from './validate.js';
 import { registerLeaveRoutes, findLeaveType, leaveBalances, notOwnRecord } from './hris-leave.js';
 import { accountOfEmployee, fmtRange, fmtDay } from './notifications.js';
 import { clockInLocation, forViewer, locationSettings, purgeOldLocations, registerGeoRoutes } from './hris-geo.js';
@@ -47,6 +48,7 @@ export function mergeHrSettings(s = {}) {
     recordLunch: s.recordLunch === true,
     merfPeriodsBack: Number.isInteger(s.merfPeriodsBack) && s.merfPeriodsBack >= 0 && s.merfPeriodsBack <= MERF_PERIODS_BACK_MAX ? s.merfPeriodsBack : HR_DEFAULTS.merfPeriodsBack,
     requestReminders: mergeReminders(s.requestReminders),
+    facultyDeductions: s.facultyDeductions === 'staff' ? 'staff' : 'proportional', // PL-047
     contributions: { gsis: true, ...HR_DEFAULTS.contributions, ...(s.contributions || {}) },
     // Each group is merged on its own, so an older or partial group still gets every field.
     rates: {
@@ -428,6 +430,11 @@ export function registerHrisRoutes(route, ctx) {
       if (!Number.isInteger(n) || n < 0 || n > MERF_PERIODS_BACK_MAX) fail(`A MERF may go back 0 to ${MERF_PERIODS_BACK_MAX} pay periods before the current one.`);
       s.merfPeriodsBack = n;
     }
+    // Faculty (PL-047): proportional to the teaching load, or like other staff.
+    if ('facultyDeductions' in body) {
+      if (!['proportional', 'staff'].includes(body.facultyDeductions)) fail('Deductions for faculty: proportional to the teaching load, or like other staff.');
+      s.facultyDeductions = body.facultyDeductions;
+    }
     if (body.requestReminders) {
       const r = { ...mergeReminders(s.requestReminders), ...body.requestReminders };
       const remind = Number(r.remindDays);
@@ -464,7 +471,9 @@ export function registerHrisRoutes(route, ctx) {
     const lateBy = (t) => {
       const sched = scheduleFor(byId.get(t.employeeId), s);
       if (t.type !== 'work' || !t.timeIn || sched.flex || !sched.workDays.includes(dayOfWeek(t.date))) return 0;
-      const mins = toMinutes(t.timeIn) - toMinutes(sched.shiftStart);
+      const first = sched.faculty ? dayBlocks(sched.blocks, dayOfWeek(t.date))[0]?.[0] : toMinutes(sched.shiftStart); // faculty: the first class of the day
+      if (first == null) return 0;
+      const mins = toMinutes(t.timeIn) - first;
       return mins > (Number(s.gracePeriodMinutes) || 0) ? mins : 0;
     };
     const late = todays.filter((t) => lateBy(t) > 0);
@@ -521,6 +530,70 @@ export function registerHrisRoutes(route, ctx) {
   // ----- Employees -----
   route('GET', '/api/hris/employees', 'hris:employees.view', ({ campusId }) => campusEmployees(campusId).map(employeeView));
   route('GET', '/api/hris/employees/:id', 'hris:employees.view', ({ params, campusId }) => employeeView(employeeIn(campusId, params.id)));
+
+  // ----- Teaching load (PL-047): the weekly blocks a faculty member's deductions are measured against -----
+  // The teacher account linked to the employee record, if any.
+  const teacherOf = (emp) => data().users.find((u) => u.employeeId === emp.id && u.role === 'teacher' && u.status === 'active') || null;
+  const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  function validateBlocks(list) {
+    if (!Array.isArray(list)) fail('Send the teaching load as a list of blocks.');
+    if (list.length > TEACHING_BLOCKS_MAX) fail(`A teaching load has at most ${TEACHING_BLOCKS_MAX} blocks.`);
+    const out = list.map((b, i) => {
+      const day = Number(b?.day);
+      const start = String(b?.start || '');
+      const end = String(b?.end || '');
+      if (!Number.isInteger(day) || day < 0 || day > 6) fail(`Block ${i + 1}: pick a day.`);
+      if (!TIME_RE.test(start) || !TIME_RE.test(end)) fail(`Block ${i + 1}: start and end as HH:MM.`);
+      if (toMinutes(end) <= toMinutes(start)) fail(`Block ${i + 1} (${DAY_NAMES[day]} ${start}–${end}): it must end after it starts, on the same day.`);
+      return { day, start, end, label: text(b?.label || '', 80) };
+    });
+    return out.sort((a, b) => a.day - b.day || a.start.localeCompare(b.start));
+  }
+  // What Academic says this teacher teaches in the current term at the employee's campus (to load).
+  function loadFromAcademic(emp) {
+    const teacher = teacherOf(emp);
+    if (!teacher) return { teacher: null, term: null, blocks: [] };
+    const termId = data().settings.currentTermId;
+    const term = data().terms.find((t) => t.id === termId) || null;
+    const blocks = [];
+    for (const sec of data().sections.filter((x) => x.teacherId === teacher.id && x.termId === termId && x.status !== 'cancelled' && (!emp.campusId || !x.campusId || x.campusId === emp.campusId))) {
+      const course = data().courses.find((c) => c.id === sec.courseId);
+      for (const m of sec.meetings || []) {
+        if (!TIME_RE.test(m.start || '') || !TIME_RE.test(m.end || '') || toMinutes(m.end) <= toMinutes(m.start)) continue;
+        blocks.push({ day: Number(m.day), start: m.start, end: m.end, label: `${course?.code || 'Class'} ${sec.name}${sec.room ? ` · ${sec.room}` : ''}`.slice(0, 80) });
+      }
+    }
+    return { teacher: { id: teacher.id, name: teacher.name }, term: term && { id: term.id, name: term.name }, blocks: blocks.sort((a, b) => a.day - b.day || a.start.localeCompare(b.start)) };
+  }
+  const loadView = (emp) => {
+    const tl = emp.teachingLoad || null;
+    const minutes = [0, 1, 2, 3, 4, 5, 6].reduce((n, d) => n + dayBlocks(tl?.blocks || [], d).reduce((m, [a, b]) => m + (b - a), 0), 0);
+    return {
+      category: emp.category, rule: data().hrSettings.facultyDeductions === 'staff' ? 'staff' : 'proportional',
+      load: tl, weeklyMinutes: minutes, teacher: teacherOf(emp) ? { id: teacherOf(emp).id, name: teacherOf(emp).name } : null,
+    };
+  };
+  route('GET', '/api/hris/employees/:id/teaching-load', 'hris:employees.view', ({ params, campusId }) => {
+    const emp = employeeIn(campusId, params.id);
+    return { ...loadView(emp), academic: loadFromAcademic(emp) };
+  });
+  route('PUT', '/api/hris/employees/:id/teaching-load', 'hris:employees.edit', ({ params, body, user, campusId }) => {
+    const emp = employeeIn(campusId, params.id);
+    notOwnRecord(user, emp.id, 'change the teaching load pay is measured against');
+    if (emp.category !== 'teaching') fail('Only teaching employees have a teaching load. Set the category to Teaching first.');
+    const blocks = validateBlocks(body.blocks || []);
+    const fromAcademic = body.source === 'academic' ? loadFromAcademic(emp) : null;
+    emp.teachingLoad = blocks.length ? {
+      blocks,
+      source: fromAcademic ? 'academic' : 'manual',
+      termId: fromAcademic?.term?.id || emp.teachingLoad?.termId || null,
+      termName: fromAcademic?.term?.name || emp.teachingLoad?.termName || '',
+      updatedAt: new Date().toISOString(), updatedBy: user.name,
+    } : null;
+    emp.updatedAt = new Date().toISOString();
+    save();
+    return loadView(emp);
+  }, { body: { blocks: t.arr(t.obj({ day: t.int(0, 6), start: t.str(5), end: t.str(5), label: t.str(160) }), TEACHING_BLOCKS_MAX), source: t.oneOf('academic', 'manual') } });
   route('POST', '/api/hris/employees', 'hris:employees.edit', ({ body, user, campusId, ip, agent }) => {
     const emp = { id: randomUUID(), ...validateEmployee(body, data()), campusId: targetCampus(user, body.campusId, campusId), createdAt: new Date().toISOString() };
     const linkTo = body.linkUserId ? linkable(user, emp, body.linkUserId) : null;

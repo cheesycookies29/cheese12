@@ -441,10 +441,11 @@ export async function employeeProfileView(el, { id }) {
           ${isGov() && !isJobOrder(emp) ? info('PERA and RATA', [emp.pera !== false ? `PERA ${money(hr.settings.gov.pera)}` : 'No PERA', emp.rataRepresentation || emp.rataTransportation ? `RATA ${money(emp.rataRepresentation)} + ${money(emp.rataTransportation)}` : ''].filter(Boolean).join(' · ')) : ''}
           ${info(isGov() ? 'Other allowance' : 'Allowance', `${money(emp.allowance)} / month`)}
           ${info('Tax', emp.minimumWageEarner ? 'Minimum wage earner (exempt)' : 'Regular withholding')}
-          ${info('Schedule', `${sched.shiftStart}–${sched.shiftEnd}, ${sched.workDays.map((d) => WEEKDAYS[d]).join(', ')}`)}
+          ${info('Schedule', emp.category === 'teaching' && emp.teachingLoad?.blocks?.length && hr.settings.facultyDeductions !== 'staff' ? 'The teaching load (below): deductions are proportional to it' : `${sched.shiftStart}–${sched.shiftEnd}, ${sched.workDays.map((d) => WEEKDAYS[d]).join(', ')}`)}
           ${info('Time', emp.flexTime ? html`${badge('FLEX', 'blue')} Flexible time: no late or undertime deductions` : 'Fixed schedule')}
         </dl>
       </section>
+      ${emp.category === 'teaching' ? html`<section class="card span-all" id="teaching-load"></section>` : ''}
       ${accountCard(emp)}
       <section class="card">
         <h2>Government IDs &amp; bank</h2>
@@ -470,6 +471,7 @@ export async function employeeProfileView(el, { id }) {
 
   wireAccount(el, emp, () => employeeProfileView(el, { id }));
   if (el.querySelector('#loans')) loansCard(el.querySelector('#loans'), emp);
+  if (el.querySelector('#teaching-load')) teachingLoadCard(el.querySelector('#teaching-load'), emp);
   workExperienceCard(el.querySelector('#wx'), { base: `/api/hris/employees/${emp.id}/work-experience`, sheetHref: `/employees/${emp.id}/sheet`, importable: true });
   employeeAppointmentsCard(el.querySelector('#appointments'), emp);
   el.querySelector('#delete')?.addEventListener('click', async () => {
@@ -477,6 +479,84 @@ export async function employeeProfileView(el, { id }) {
     await api.del(`/api/hris/employees/${id}`);
     toast('Employee deleted.');
     location.hash = '#/employees';
+  });
+}
+
+// ----- Teaching load (PL-047): the weekly blocks a faculty member's deductions are measured against -----
+const minutesOf = (b) => {
+  const [sh, sm] = b.start.split(':').map(Number);
+  const [eh, em] = b.end.split(':').map(Number);
+  return Math.max(0, eh * 60 + em - (sh * 60 + sm));
+};
+const hoursText = (m) => `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+async function teachingLoadCard(box, emp) {
+  const v = await api.get(`/api/hris/employees/${emp.id}/teaching-load`);
+  const blocks = v.load?.blocks || [];
+  const editable = can('employees.edit');
+  const days = [1, 2, 3, 4, 5, 6, 0].filter((d) => blocks.some((b) => b.day === d));
+  mount(box, html`
+    <div class="card-head"><h2>${icon('calendar')} Teaching load</h2>${editable ? html`<button class="btn sm" id="tl-edit">${icon('edit', 14)} ${blocks.length ? 'Change' : 'Set the teaching load'}</button>` : ''}</div>
+    <p class="muted small">${v.rule === 'staff'
+      ? 'HR settings: deductions for faculty are like other staff (the work schedule). The teaching load is kept, but not used for pay.'
+      : 'Lateness, undertime and absences are counted only against these blocks: a missed class costs its minutes at the per-minute rate (daily rate ÷ 480), not a whole day. Days without blocks are not work days. HR settings → Attendance and requests.'}</p>
+    ${blocks.length ? html`<div class="table-scroll"><table class="table compact">
+      <thead><tr><th>Day</th><th>Time</th><th>Class or duty</th><th class="num">Minutes</th></tr></thead>
+      <tbody>${days.flatMap((d) => blocks.filter((b) => b.day === d).map((b) => html`<tr><td>${WEEKDAYS[d]}</td><td class="nowrap">${b.start}–${b.end}</td><td>${b.label || '—'}</td><td class="num">${minutesOf(b)}</td></tr>`))}</tbody>
+      <tfoot><tr><td colspan="3">A week (overlaps counted once)</td><td class="num">${hoursText(v.weeklyMinutes)}</td></tr></tfoot>
+    </table></div>
+    <p class="muted small">${v.load.source === 'academic' ? `Loaded from Academic${v.load.termName ? ` (${v.load.termName})` : ''}` : 'Entered by hand'} · ${v.load.updatedBy || ''} · ${fmtDate(v.load.updatedAt?.slice(0, 10))}</p>`
+      : html`<div class="notice">${icon('alert', 18)}<p>No teaching load on record: this teacher is paid against the work schedule like other staff. ${v.teacher ? 'Load it from Academic, then add consultation hours.' : 'Link their teacher account first (Sign-in account card) to load it from Academic, or enter it by hand.'}</p></div>`}`);
+  box.querySelector('#tl-edit')?.addEventListener('click', () => {
+    let rows = blocks.map((b) => ({ ...b }));
+    let source = v.load?.source || 'manual';
+    const rowHtml = (b, i) => html`<tr data-i="${i}">
+      <td><select name="day" aria-label="Day">${[1, 2, 3, 4, 5, 6, 0].map((d) => html`<option value="${d}" ${Number(b.day) === d ? 'selected' : ''}>${WEEKDAYS[d]}</option>`)}</select></td>
+      <td><input type="time" name="start" value="${b.start || ''}" aria-label="Start" required /></td>
+      <td><input type="time" name="end" value="${b.end || ''}" aria-label="End" required /></td>
+      <td><input name="label" value="${b.label || ''}" maxlength="80" placeholder="e.g. Consultation" aria-label="Class or duty" /></td>
+      <td><button type="button" class="icon-btn" data-drop="${i}" aria-label="Remove this block">${icon('x', 16)}</button></td></tr>`;
+    const { form } = modal({
+      title: `Teaching load: ${fullName(emp)}`, wide: true,
+      subtitle: 'The classes from Academic, plus consultation or office hours that count as official time. Overlapping blocks are counted once. Reload it when a new term starts.',
+      body: html`<p><button type="button" class="btn sm" id="tl-academic" ${v.academic.teacher ? '' : 'disabled'}>${icon('download', 14)} Load from Academic${v.academic.term ? ` (${v.academic.term.name})` : ''}</button>
+          <span class="muted small">${v.academic.teacher ? `${v.academic.blocks.length} class meeting${v.academic.blocks.length === 1 ? '' : 's'} for ${v.academic.teacher.name} this term. Replaces the list below.` : 'No teacher account is linked to this employee.'}</span></p>
+        <div class="table-scroll"><table class="table compact"><thead><tr><th>Day</th><th>Start</th><th>End</th><th>Class or duty</th><th></th></tr></thead><tbody id="tl-rows"></tbody></table></div>
+        <p><button type="button" class="btn sm" id="tl-add">${icon('plus', 14)} Add a block</button></p>`,
+      submitLabel: 'Save the teaching load',
+      onSubmit: async () => {
+        read();
+        await api.put(`/api/hris/employees/${emp.id}/teaching-load`, { blocks: rows, source });
+        toast(rows.length ? 'Teaching load saved.' : 'Teaching load removed: paid against the work schedule.');
+        teachingLoadCard(box, emp);
+      },
+    });
+    const tbody = form.querySelector('#tl-rows');
+    const read = () => {
+      rows = [...tbody.querySelectorAll('tr')].map((tr) => ({ day: Number(tr.querySelector('[name=day]').value), start: tr.querySelector('[name=start]').value, end: tr.querySelector('[name=end]').value, label: tr.querySelector('[name=label]').value.trim() }));
+    };
+    const draw = () => mount(tbody, rows.length ? rows.map(rowHtml) : html`<tr><td colspan="5" class="muted">No blocks. Saving an empty list removes the teaching load.</td></tr>`);
+    draw();
+    form.querySelector('#tl-add').addEventListener('click', () => {
+      read();
+      rows.push({ day: 1, start: '', end: '', label: '' });
+      source = 'manual';
+      draw();
+      tbody.querySelector('tr:last-child [name=start]')?.focus();
+    });
+    form.querySelector('#tl-academic').addEventListener('click', () => {
+      rows = v.academic.blocks.map((b) => ({ ...b }));
+      source = 'academic';
+      draw();
+      toast(rows.length ? `${rows.length} class meeting${rows.length === 1 ? '' : 's'} loaded. Add consultation hours if they count, then save.` : 'Academic has no classes for this teacher this term.');
+    });
+    tbody.addEventListener('click', (e) => {
+      const i = e.target.closest('[data-drop]')?.dataset.drop;
+      if (i == null) return;
+      read();
+      rows.splice(Number(i), 1);
+      source = 'manual';
+      draw();
+    });
   });
 }
 

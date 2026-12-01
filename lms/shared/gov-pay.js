@@ -33,7 +33,7 @@
 //  - Tax (TRAIN law tables): mandatory contributions are excluded from taxable pay; 13th-month pay
 //    and other benefits (mid-year and year-end bonuses, cash gift, PEI) are exempt up to P90,000 a
 //    year. PERA is treated as not taxable (BIR RR 3-98 as amended); a setting changes that.
-import { round2, computeEntry, scheduleFor, dayOfWeek, eachDate, philhealthContribution, pagibigContribution, withholdingTax, DEFAULT_RATES } from './calc.js';
+import { round2, computeEntry, scheduleFor, facultyMinutesOn, dayOfWeek, eachDate, philhealthContribution, pagibigContribution, withholdingTax, DEFAULT_RATES } from './calc.js';
 
 // ----- Salary schedules (monthly, pesos; steps 1 to 8, SG 33 has two) -----
 const T2026 = {
@@ -200,7 +200,10 @@ const attendanceOf = (employee, entries, periodStart, periodEnd, settings) => {
   const schedule = scheduleFor(employee, settings);
   const inPeriod = entries.filter((e) => e.employeeId === employee.id && e.date >= periodStart && e.date <= periodEnd);
   const byDate = new Map(inPeriod.map((e) => [e.date, e]));
-  const att = { flex: schedule.flex, scheduledDays: 0, daysPresent: 0, remoteDays: 0, leaveDays: 0, unpaidLeaveDays: 0, absentDays: 0, lateMinutes: 0, undertimeMinutes: 0, overtimeMinutes: 0, restDayMinutes: 0, openEntries: 0, unapprovedOvertimeMinutes: 0 };
+  // faculty (PL-047): paid by the teaching load: scheduledMinutes of the load on scheduled days,
+  // absentMinutes of it on days with no record (charged instead of whole days), missedMinutes late
+  // or undertime against it.
+  const att = { flex: schedule.flex, faculty: Boolean(schedule.faculty), scheduledMinutes: 0, absentMinutes: 0, missedMinutes: 0, scheduledDays: 0, daysPresent: 0, remoteDays: 0, leaveDays: 0, unpaidLeaveDays: 0, absentDays: 0, lateMinutes: 0, undertimeMinutes: 0, overtimeMinutes: 0, restDayMinutes: 0, openEntries: 0, unapprovedOvertimeMinutes: 0 };
   for (const e of inPeriod) {
     const c = computeEntry(e, schedule, settings);
     if (c.open) att.openEntries += 1;
@@ -211,6 +214,7 @@ const attendanceOf = (employee, entries, periodStart, periodEnd, settings) => {
     }
     att.lateMinutes += c.lateMinutes;
     att.undertimeMinutes += c.undertimeMinutes;
+    if (schedule.faculty) att.missedMinutes += c.lateMinutes + c.undertimeMinutes;
     if (e.otApproved) att.overtimeMinutes += c.overtimeMinutes;
     else att.unapprovedOvertimeMinutes += c.overtimeMinutes;
   }
@@ -218,8 +222,13 @@ const attendanceOf = (employee, entries, periodStart, periodEnd, settings) => {
   for (const date of eachDate(periodStart, periodEnd)) {
     if (date < hireDate || !schedule.workDays.includes(dayOfWeek(date))) continue;
     att.scheduledDays += 1;
+    const load = facultyMinutesOn(schedule, date);
+    att.scheduledMinutes += load;
     const e = byDate.get(date);
-    if (!e) att.absentDays += 1;
+    if (!e) {
+      att.absentDays += 1;
+      att.absentMinutes += load;
+    }
     else if (e.type === 'leave' && e.paid === false) att.unpaidLeaveDays += 1;
     else if (e.type === 'leave') att.leaveDays += 1;
     else {
@@ -298,7 +307,11 @@ export function computeGovPayslip({ employee, entries, periodStart, periodEnd, s
   if (!perDay && employee.hireDate > periodStart) basePay = Math.min(basePay, daily * att.scheduledDays); // started mid-period
   // Share of the period in service (a new hire): PERA and contributions are for that share only.
   const periodShare = !perDay && employee.hireDate > periodStart ? Math.min(1, basePay / (monthly / divisor)) : 1;
-  const absenceDeduction = perDay ? 0 : paidDays ? Math.min(basePay, unpaidDays * daily) : basePay;
+  // Faculty (PL-047): a day with no record costs its scheduled teaching minutes, not a whole day; unpaid
+  // leave stays a whole day. With no paid day in the period at all, nothing is paid (as for staff).
+  const absenceDeduction = perDay ? 0 : !paidDays ? basePay : att.faculty
+    ? Math.min(basePay, att.unpaidLeaveDays * daily + att.absentMinutes * perMinute)
+    : Math.min(basePay, unpaidDays * daily);
 
   // Tardiness and undertime: vacation leave credits first, the rest from pay.
   const lateMinutes = att.flex ? 0 : att.lateMinutes + att.undertimeMinutes;

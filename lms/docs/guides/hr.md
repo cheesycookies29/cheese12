@@ -850,6 +850,29 @@ An applicant in the pool of applicants keeps their account open until the end of
 
 ![Recruitment → Applicant accounts](hr-applicant-accounts.jpg)
 
+### Set a teacher's teaching load (proportional deductions)
+
+A faculty member's lateness, undertime and absences are counted against their **teaching load**, not an 8-to-5 shift. A missed class costs its minutes, not a whole day. This applies to employees whose category is **Teaching** and who have a teaching load on record.
+
+1. Open **Employees**, then the teacher. A **Teaching load** card shows under the employee details.
+2. Choose **Set the teaching load** (or **Change**).
+3. Choose **Load from Academic**: the teacher's class meetings this term at their campus fill the list. Their teacher account must be linked to the employee record (the **Sign-in account** card).
+4. Choose **Add a block** for consultation or office hours that count as official time: a day, a start and an end, and what it is.
+5. Choose **Save the teaching load**. The card shows the hours a week and where the load came from. Reload it when a new term starts.
+
+How it is counted, for each day with blocks:
+
+| Situation | What is charged |
+|---|---|
+| Late to the first class | the minutes of the load before the time in (the grace period covers the first class only) |
+| Left before the last class ends | the minutes of the load after the time out |
+| Lunch out during a class | the minutes of the load inside the break (late from lunch) |
+| No record at all that day | that day's scheduled minutes of the load, not a whole day |
+| Leave without pay | a whole day, as for staff |
+| A day without blocks | nothing: it is not a work day |
+
+Each minute is charged at the daily rate ÷ 480, the same rate as for staff, and vacation leave is used first when payroll is set up that way. The payslip shows the load scheduled and missed under **Attendance**. To go back to the old rule for every teacher, choose **HR settings → Attendance and requests → Deductions for faculty → Like other staff (the work schedule)**. The rule is to confirm with CBSUA's HR, as are which blocks count (classes only, or consultation hours too).
+
 ### Record the lunch break and set the MERF rules
 
 1. Open **HR settings** and go to **Attendance and requests**.
