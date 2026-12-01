@@ -1841,5 +1841,27 @@
   "user": "admin",
   "url": "/admin#/system/chat",
   "wait": 1500
+ },
+ {
+  "file": "hr-teaching-load.jpg",
+  "user": "hr.demo",
+  "url": "/hris/#/employees",
+  "click": [
+   "tr:has-text(\"Maria\")"
+  ],
+  "scroll": "#teaching-load",
+  "wait": 1800
+ },
+ {
+  "file": "hr-learning-development.jpg",
+  "user": "hr.demo",
+  "url": "/hris/#/ld",
+  "wait": 1500
+ },
+ {
+  "file": "employee-my-development.jpg",
+  "user": "teacher.demo",
+  "url": "/hris/#/me/development",
+  "wait": 1500
  }
 ]

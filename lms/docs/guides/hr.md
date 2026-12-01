@@ -812,6 +812,8 @@ Trainings belong to the campus you are looking at: its employees see the open on
 8. From the training's start date, open the training (choose its row under **Trainings**) and mark each approved participant **Attended** or **Did not attend**.
 9. Choose **Complete** on a participant who attended. The **Hours** are the training's unless you type others (for example, they attended half of it). Attach the **Certificate** if you have it (a PDF or a photo), and choose **Complete**.
 
+![Learning & development: trainings, applications, IDPs and records](hr-learning-development.jpg)
+
 Completing writes a verified training record for the employee, and the IDP item their application cites shows **Done**. An item is never marked Done any other way.
 
 Hours have up to two decimals, and are at most 24 for each day of the training (start to end, inclusive): 48 for a training of two days. ATLAS refuses more, on the training, on completion and on a past training an employee adds.
@@ -925,6 +927,8 @@ A faculty member's lateness, undertime and absences are counted against their **
 3. Choose **Load from Academic**: the teacher's class meetings this term fill the list, at every campus they teach (another campus's classes are named with it). Their teacher account must be linked to the employee record (the **Sign-in account** card).
 4. Choose **Add a block** for consultation or office hours that count as official time: a day, a start and an end, and what it is.
 5. Choose **Save the teaching load**. The card shows the hours a week and where the load came from. Reload it when a new term starts.
+
+![A teacher's teaching load on the employee record](hr-teaching-load.jpg)
 
 How it is counted, for each day with blocks:
 

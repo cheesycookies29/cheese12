@@ -498,7 +498,7 @@ async function teachingLoadCard(box, emp) {
     <div class="card-head"><h2>${icon('calendar')} Teaching load</h2>${editable ? html`<button class="btn sm" id="tl-edit">${icon('edit', 14)} ${blocks.length ? 'Change' : 'Set the teaching load'}</button>` : ''}</div>
     <p class="muted small">${v.rule === 'staff'
       ? 'HR settings: deductions for faculty are like other staff (the work schedule). The teaching load is kept, but not used for pay.'
-      : 'Lateness, undertime and absences are counted only against these blocks: a missed class costs its minutes at the per-minute rate (daily rate ÷ 480), not a whole day. Days without blocks are not work days. HR settings → Attendance and requests.'}</p>
+      : 'Lateness, undertime and absences are counted only against these blocks: a missed class costs its minutes at the per-minute rate (daily rate ÷ 480), not a whole day; a class day with no class taught is an absence of its minutes. Weekdays without classes stay regular work days with nothing charged. HR settings → Attendance and requests.'}</p>
     ${blocks.length ? html`<div class="table-scroll"><table class="table compact">
       <thead><tr><th>Day</th><th>Time</th><th>Class or duty</th><th class="num">Minutes</th></tr></thead>
       <tbody>${days.flatMap((d) => blocks.filter((b) => b.day === d).map((b) => html`<tr><td>${WEEKDAYS[d]}</td><td class="nowrap">${b.start}–${b.end}</td><td>${b.label || '—'}</td><td class="num">${minutesOf(b)}</td></tr>`))}</tbody>

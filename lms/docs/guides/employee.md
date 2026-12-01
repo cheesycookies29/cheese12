@@ -174,6 +174,8 @@ Your Individual Development Plan (IDP) lists what you will develop this year. HR
 7. Pick the **IDP item** the training serves and type **Why you want to attend**.
 8. Choose **Apply**. The application shows *Pending* under **My applications** until HR decides.
 
+![My development: the IDP, applications and training records](employee-my-development.jpg)
+
 The IDP items offered are those of your approved IDP for the year the training **starts**: a training in January needs next year's IDP. For a training the school does not run, pick **An outside training (describe it)** and type its title, provider, dates, hours and cost.
 
 When HR returns an application, choose **Correct and resubmit**, change what the note asks, and choose **Resubmit**. To cancel one, choose **Withdraw** (possible until an approved training starts). When HR completes your training, its hours are on your training record and the IDP item shows **Done**. HR may later correct those hours, or undo a completion entered by mistake; you are told on the bell.
