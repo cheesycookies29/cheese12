@@ -140,7 +140,7 @@ means nothing needs to be built; an estimate in brackets ("— (later: M)") is f
 |---|---|---|---|---|---|---|
 | People (HRIS) | 24 | 3 | 31 | 3 | 6 | 67 |
 
-Updated 2026-12-01: PL-047 (proportional deductions for faculty), PL-054 (the IDP in training applications) and PL-055 (the Learning & development module) moved from Missing to Has, after an analysis of People written before the build (`analysis/2026-12-01-hris-pl047-pl054-pl055.md`).
+Updated 2026-12-01: PL-047 (proportional deductions for faculty), PL-054 (the IDP in training applications) and PL-055 (the Learning & development module) moved from Missing to Has, after an analysis of People written before the build (`analysis/2026-12-01-hris-pl047-pl054-pl055.md`) and a QA check of the computations; its findings were fixed the same day (faculty: weekdays without classes stay work days, a class day with no class taught is an absence, every campus's classes; L&D: hours caps, Done items locked, correcting a completion).
 
 Updated 2026-11-30 (council review applied): PL-001, PL-026, PL-036, PL-038 and PL-062 moved from Configurable to Partly, and
 PL-029 from Has to Partly (not yet walked through with users). PL-025 stays Has (papers), with its open defects written in.
