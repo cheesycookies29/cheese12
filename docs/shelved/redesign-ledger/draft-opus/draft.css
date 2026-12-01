@@ -1,0 +1,399 @@
+/* CORE re-skin draft "Ledger" (opus). One override sheet, loaded after public/css/styles.css.
+   Values and their sources: BRAND.json. GOVUK = GOV.UK Design System, STRIPE = Stripe API docs,
+   ARENA = Are.na. No markup or script changes.
+   Fonts: IBM Plex Sans (OFL 1.1) from Google Fonts for the draft only; ship it self-hosted as woff2
+   beside the IBM Plex Mono that public/fonts already has. */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap');
+@font-face { font-family: 'IBM Plex Mono'; src: url('/fonts/IBMPlexMono-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'IBM Plex Mono'; src: url('/fonts/IBMPlexMono-Medium.woff2') format('woff2'); font-weight: 500 700; font-display: swap; }
+
+/* ============================== 1. Tokens ============================== */
+:root {
+  /* brand stays whatever Settings & branding sets (--brand, --accent); everything else derives */
+  --bg: #F9F7F6;
+  --surface: #FFFFFF;
+  --surface-2: #F5F2F0;
+  --border: #E3DEDD;
+  --border-strong: #D0CBC9;
+  --text: #191513;
+  --text-2: #393432;
+  --muted: #69615F;
+  --brand-soft: color-mix(in oklch, var(--brand) 8%, #fff);
+  --brand-softer: color-mix(in oklch, var(--brand) 4%, #fff);
+  --brand-line: color-mix(in oklch, var(--brand) 30%, #fff);
+  --brand-fill: var(--brand);
+  --brand-keel: color-mix(in oklch, var(--brand) 62%, #000);
+  --accent-soft: color-mix(in oklch, var(--accent) 16%, #fff);
+  --focus: color-mix(in oklch, var(--accent) 90%, #000);  /* 3.6:1 on the canvas; the ink ring beside it carries the rest */
+  --success: #0E492A; --success-soft: #DAF3E1;
+  --warn: #703F0E;    --warn-soft: #FBE9C6;
+  --danger: #7C2529;  --danger-soft: #FFDFDE;
+  --info: #1D4371;    --info-soft: #D9EAFC;
+  --danger-fill: #A4262C;
+  --radius: 4px;
+  --radius-sm: 4px;
+  --radius-tag: 2px;
+  --radius-float: 8px;
+  --shadow: none;
+  --shadow-lg: 0 1px 2px rgba(25, 21, 19, .06), 0 12px 32px -8px rgba(25, 21, 19, .24);
+  --topbar: 56px;
+  --sidebar: 248px;
+  --sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --display: var(--sans);
+  font-family: var(--sans);
+  font-size: 14px;
+}
+:root[data-theme='dark'] {
+  --bg: #110D0C;
+  --surface: #191514;
+  --surface-2: #221D1B;
+  --border: #322D2B;
+  --border-strong: #47413F;
+  --text: #ECE7E5;
+  --text-2: #D3CCCA;
+  --muted: #A7A09D;
+  --brand-soft: color-mix(in oklch, var(--brand) 34%, #191514);
+  --brand-softer: color-mix(in oklch, var(--brand) 18%, #191514);
+  --brand-line: color-mix(in oklch, var(--brand) 60%, #191514);
+  --brand-text: #EBA0A8;
+  --brand-fill: color-mix(in oklch, var(--brand) 80%, #fff);
+  --brand-keel: color-mix(in oklch, var(--brand) 70%, #000);
+  --accent-soft: color-mix(in oklch, var(--accent) 22%, #191514);
+  --gold-text: #EFBA64;
+  --success: #98E2B1; --success-soft: #173523;
+  --warn: #F5CF7D;    --warn-soft: #422F13;
+  --danger: #FEB9B8;  --danger-soft: #472021;
+  --info: #AFD1FC;    --info-soft: #1C2F46;
+  --danger-fill: #B33A40;
+  --shadow-lg: 0 1px 2px rgba(0, 0, 0, .5), 0 16px 40px -8px rgba(0, 0, 0, .6);
+}
+body { line-height: 20px; font-feature-settings: 'kern'; }
+body, button, input, select, textarea { font-family: var(--sans); }
+.mono, code, kbd { font-family: var(--mono); }
+
+/* ============================== 2. Type ============================== */
+h1 { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 16px; line-height: 24px; font-weight: 600; }
+h3 { font-size: 13px; line-height: 20px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text-2); }
+.hint, .small { line-height: 18px; }
+code { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); border-radius: var(--radius-tag); padding: 0 4px; font-size: 12px; }
+/* Titles carry no icons (GOVUK, STRIPE, ARENA): the leading icon of a page or section title goes. */
+.page-head h1 > .ic:first-child, .card-head h2 > .ic:first-child, .card > h2 > .ic:first-child, .dash-section h2 > .ic:first-child { display: none; }
+
+/* Links in running text are underlined like GOVUK (1px, offset 3px). Links that are navigation (nav,
+   tabs, rows, table titles, cards) are not. :where() keeps this at zero specificity. */
+:where(main p, main li, main dd, main .muted, main .hint, main .notice, main .small, main .crumbs, main small, .modal-body p) a:not(.btn):not(.sys-mini):not(.sys-card),
+.link { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in oklch, currentColor 45%, transparent); }
+:where(main p, main li, main dd, main .muted, main .hint, main .notice, main .small, main .crumbs, main small) a:hover, .link:hover { text-decoration-thickness: 2px; text-decoration-color: currentColor; }
+:where(.tabs, #nav, .chat-row, .dash-list, .chat-rows, .sys-figs) a { text-decoration-line: none; }
+
+/* Focus (GOVUK anatomy in CORE gold): a gold field with an ink bar under links; a gold outline with an
+   ink ring on controls. */
+:where(a:not(.btn)):focus-visible { outline: none; background: var(--focus); color: #191513 !important; box-shadow: 0 -2px var(--focus), 0 4px #191513; text-decoration: none; border-radius: 0; }
+:where(button, .btn, input, select, textarea, [tabindex]):focus-visible,
+.sys-pin:focus-visible, .sys-track:focus-visible, .chat-row a:focus-visible, #nav a:focus-visible, .tabs a:focus-visible {
+  outline: 3px solid var(--focus); outline-offset: 0; box-shadow: inset 0 0 0 2px var(--text); }
+/* Buttons take GOVUK's focused-button anatomy: the gold fill, ink text, an ink keel. */
+.btn:focus-visible, .btn.primary:focus-visible, .btn.danger:focus-visible { outline: 3px solid transparent; background: var(--focus); border-color: var(--focus); color: #191513; box-shadow: 0 2px 0 #191513; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--focus); outline-offset: 0; border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+
+/* ============================== 3. Shell ============================== */
+.topbar { height: var(--topbar); gap: 6px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.topbar .brand { gap: 10px; }
+.topbar .brand img.core-mark { height: 28px; width: 28px; }
+.topbar .brand .core-word { gap: 8px; }
+.topbar .brand .core-word strong { font-size: 15px; font-weight: 600; letter-spacing: 0.16em; line-height: 18px; }
+.topbar .brand .core-word em { font-size: 12px; font-weight: 400; }
+.topbar .brand small { font-size: 12px; line-height: 16px; }
+/* Utilities: square ghost buttons (was a row of bordered circles). */
+.round-btn { width: 36px; height: 36px; border-radius: var(--radius); border-color: transparent; background: transparent; color: var(--text-2); }
+.round-btn:hover { background: var(--surface-2); border-color: var(--border); }
+.notif-btn .notif-count { top: 0; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--radius-tag); background: var(--brand-fill); color: #fff; font: 500 10.5px/16px var(--mono); border: 0; box-shadow: 0 0 0 2px var(--surface); }
+.round-btn .dot, #menu-btn .dot { border-radius: 1px; }
+.icon-btn { border-radius: var(--radius); }
+.user-btn { border-radius: var(--radius); padding: 3px 8px 3px 3px; }
+.user-btn strong { font-weight: 600; }
+.avatar { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); font-weight: 600; font-size: 12px; width: 32px; height: 32px; }
+.avatar.lg { width: 52px; height: 52px; font-size: 17px; }
+.menu-pop { border-radius: var(--radius-float); padding: 4px; }
+.menu-pop button, .menu-pop a { border-radius: var(--radius); padding: 8px 10px; }
+.menu-label, .nav-heading { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; }
+.menu-pop .mod-tile { border-radius: var(--radius); }
+.mod-tile .mod-ic, .mod-row .mod-ic { background: none !important; border: 0 !important; box-shadow: none !important; color: var(--brand-text); width: 28px; height: 28px; }
+.menu-pop a.mod-tile.on .mod-ic { background: none; color: var(--brand-text); }
+.mod-tile.locked .mod-ic, .mod-tile.soon .mod-ic { color: var(--muted); }
+.mod-tile.accent-gold .mod-ic { color: var(--gold-text); }
+.mod-tile .mod-tag { border-radius: var(--radius-tag); text-transform: none; letter-spacing: 0; font-weight: 500; border: 0; }
+
+/* Sidebar (STRIPE anatomy): tinted active item, no side bar, sentence-case headings. */
+.sidebar { background: var(--bg); padding: 10px 10px; }
+#nav a { gap: 10px; padding: 6px 10px; border-radius: var(--radius); margin-bottom: 1px; color: var(--text-2); font-weight: 400; }
+#nav a .ic { color: var(--muted); }
+#nav a:hover { background: var(--surface-2); }
+#nav a.active { background: var(--brand-soft); color: var(--brand-text); font-weight: 600; }
+#nav a.active .ic { color: var(--brand-text); }
+#nav a.active::before { display: none; }
+.nav-heading { margin: 18px 10px 4px; color: var(--muted); }
+.nav-badge { min-width: 18px; padding: 0 5px; border-radius: var(--radius-tag); background: var(--accent-soft); color: var(--gold-text); font: 500 11px/18px var(--mono); }
+.nav-soon { border-radius: var(--radius-tag); text-transform: none; letter-spacing: 0; font-weight: 500; }
+.nav-module { margin: 2px 0 8px; padding: 6px 10px 12px; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; }
+.nav-module .mod-ic { width: 22px; height: 22px; background: none; color: var(--brand-text); border-radius: 0; }
+.nav-module strong { font-size: 14px; font-weight: 600; line-height: 18px; }
+.nav-module small { font-family: var(--mono); font-size: 11px; }
+.side-foot { line-height: 16px; }
+@media (min-width: 961px) { body.nav-mini .nav-module { border-bottom: 0; } }
+
+main { padding: 20px 28px 56px; }
+.crumbs { font-size: 12.5px; gap: 4px; }
+.crumbs a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border-strong); }
+.page-head { margin-bottom: 18px; }
+.page-head p { color: var(--muted); }
+
+/* ============================== 4. Surfaces ============================== */
+.card { border-radius: var(--radius); box-shadow: none; padding: 20px; border-color: var(--border); }
+.card-head { margin-bottom: 10px; }
+.card.empty, .empty { text-align: left; padding: 24px 20px; }
+.empty .ic { display: none; }
+.notice { border-radius: var(--radius); border: 0; }
+.tile { border-radius: var(--radius); box-shadow: none; }
+.tile::before { display: none; }
+a.tile:hover { box-shadow: none; transform: none; border-color: var(--border-strong); }
+.tile .code { font-family: var(--mono); font-weight: 500; }
+.item-ic, .admin-tile .ic-box, .dash-list .mod-ic, .chat-file-ic, .form-ic, .soon-ic { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; color: var(--brand-text); width: 24px !important; height: 24px !important; }
+.admin-tile { border-radius: var(--radius); box-shadow: none; }
+.admin-tile .count { border-radius: var(--radius-tag); font-family: var(--mono); font-weight: 500; }
+.date-box { border-radius: var(--radius); }
+.date-box b { background: var(--surface-2); color: var(--text-2); letter-spacing: 0; text-transform: none; font-weight: 600; }
+
+/* ============================== 5. Buttons and inputs ============================== */
+/* GOVUK button anatomy: a fill and a 2px keel; pressed, it sinks onto the keel. STRIPE 4px corners. */
+.btn { border-radius: var(--radius); padding: 7px 14px; min-height: 36px; font-weight: 500; gap: 6px;
+  background: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text); box-shadow: 0 1px 0 var(--border-strong); }
+.btn:hover { background: color-mix(in oklch, var(--surface-2) 70%, var(--border-strong)); }
+.btn:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+.btn.primary { background: var(--brand-fill); border-color: var(--brand-fill); color: #fff; box-shadow: 0 2px 0 var(--brand-keel); }
+.btn.primary:hover { background: var(--brand-keel); border-color: var(--brand-keel); }
+.btn.primary:active:not(:disabled) { transform: translateY(2px); }
+.btn.gold { background: var(--accent); border-color: var(--accent); color: #191513; box-shadow: 0 2px 0 color-mix(in oklch, var(--accent) 55%, #000); }
+.btn.danger { background: var(--danger-fill); border-color: var(--danger-fill); color: #fff; box-shadow: 0 2px 0 color-mix(in oklch, var(--danger-fill) 60%, #000); }
+.btn.danger.ghost, .btn.ghost.danger { background: var(--surface); color: var(--danger); box-shadow: none; }
+.btn.quiet { box-shadow: none; }
+.btn.sm, .btn.small-btn { min-height: 30px; padding: 4px 10px; font-size: 13px; }
+.btn:disabled { box-shadow: none; }
+.link { font-weight: 500; }
+input, select, textarea { border-radius: var(--radius); padding: 8px 10px; border-color: var(--border-strong); }
+input[type='checkbox'], input[type='radio'] { border-radius: 2px; }
+.field { gap: 5px; }
+.field > span:first-child { font-size: 13px; font-weight: 600; color: var(--text); }
+.form-error { border-radius: var(--radius); }
+.chip { border-radius: var(--radius); padding: 4px 10px; font-weight: 400; }
+.chip.on { background: var(--brand-soft); border-color: var(--brand-line); color: var(--brand-text); font-weight: 600; }
+.seg-btns { border-radius: var(--radius); font-family: var(--sans); }
+.seg-btns button { font-family: var(--sans); font-size: 12.5px; padding: 4px 10px; color: var(--text-2); }
+.seg-btns button.active { background: var(--brand-soft); color: var(--brand-text); font-weight: 600; }
+.progress { border-radius: 0; height: 4px; border: 0; background: var(--border); }
+.progress i { border-radius: 0; background: var(--brand-fill); }
+
+/* ============================== 6. Tables, tags, figures ============================== */
+.table th { background: transparent; text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 600; color: var(--text-2); padding: 10px 14px; border-bottom: 1px solid var(--border-strong); }
+.table td { padding: 10px 14px; border-bottom-color: var(--border); }
+.table tbody tr:hover { background: var(--surface-2); }
+.table td small { line-height: 16px; }
+.table td small:only-of-type, .table td .mono { font-family: var(--mono); font-size: 11.5px; }
+.num, .table .num { font-variant-numeric: tabular-nums; }
+.scroll-x > h2 { padding: 16px 20px 0; }
+.tabs { gap: 0; border-bottom: 1px solid var(--border-strong); }
+.tabs a { padding: 10px 12px 8px; border-bottom: 4px solid transparent; margin-bottom: -1px; font-weight: 400; color: var(--text-2); }
+.tabs a.active { color: var(--text); border-bottom-color: var(--brand-fill); font-weight: 600; }
+.tabs .count { border-radius: var(--radius-tag); border: 0; font-family: var(--mono); }
+
+/* Tags (GOVUK): tint fill, dark text, nearly square, sentence case. */
+.badge { border-radius: var(--radius-tag); padding: 1px 6px; font-size: 12px; font-weight: 500; line-height: 18px; border: 0; background: var(--surface-2); color: var(--text-2); }
+.badge.gold { border: 0; }
+.pm-task-key, .pm-key-chip { border-radius: var(--radius-tag); font-family: var(--mono); font-weight: 500; }
+
+/* Figures (ARENA labels over a rule): no boxes, a ruled strip. */
+.stats { gap: 0 20px; }
+/* 12px sides: CORE's fitFigures (ui.js) widens a figure that overflows its cell minus 24px. */
+.stats .card, .stats a.card { background: transparent; border: 0; border-top: 1px solid var(--border-strong); border-radius: 0; padding: 10px 12px 14px; box-shadow: none; }
+.stats a.card:hover { background: transparent; border-top-color: var(--text); }
+.stats a.card:hover strong { color: var(--brand-text); }
+.stats small { font-size: 12.5px; font-weight: 400; color: var(--muted); margin-bottom: 4px; line-height: 16px; }
+.stats strong { font-size: 28px; line-height: 32px; font-weight: 500; letter-spacing: -0.01em; }
+.stats .card.attention, .stats a.card.attention { background: var(--accent-soft); border-top: 1px solid var(--accent); }
+.stats .card.attention strong, .stats a.card.attention strong { color: var(--text); }
+.stats.small { border-radius: var(--radius); }
+.info dt { font-size: 12.5px; }
+
+/* ============================== 7. Dialogs and toast ============================== */
+.modal-backdrop { background: rgba(25, 21, 19, .45); }
+.modal { border-radius: var(--radius-float); box-shadow: var(--shadow-lg); }
+.modal header { padding: 16px 20px 14px; }
+.modal header h2 { font-size: 17px; font-weight: 600; }
+.modal footer { background: var(--surface); }
+#toast { border-radius: var(--radius); }
+
+/* ============================== 8. CORE home ============================== */
+/* Masthead: left-aligned on the page, ruled off; no gradient band, no watermark, no rings. */
+.hub-hero { background: var(--surface); color: var(--text); padding: 36px 0 28px; border-bottom: 1px solid var(--border); }
+.hub-hero::after, .hub-hero .hero-mark { display: none; }
+.hub-hero h1 { color: var(--text); font-size: 36px; line-height: 40px; font-weight: 600; letter-spacing: -0.015em; margin: 6px 0 10px; }
+.hub-hero p { color: var(--text-2); opacity: 1; font-size: 15px; line-height: 22px; max-width: 620px; }
+.hub-kicker { font-family: var(--mono); font-size: 12px !important; letter-spacing: 0; text-transform: none; color: var(--muted) !important; }
+.hub-role, a.hub-role { margin-top: 14px; padding: 0; border-radius: 0; background: none; color: var(--brand-text); font-weight: 500; min-height: 0; }
+a.hub-role:hover { background: none; }
+.hub-role .ic { color: var(--muted); }
+.hub-role > :not(.ic) { text-decoration: underline; }
+a.hub-role { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--brand-line); }
+section.hub-wrap { margin-top: 32px; }
+.hub-wrap > .card-head { border-bottom: 1px solid var(--border-strong); padding-bottom: 8px; margin-bottom: 14px; }
+.hub-wrap > .card-head h2 { font-size: 16px; }
+.hub-foot { background: transparent; border-top: 8px solid var(--brand-fill); }  /* GOVUK footer: 10px brand rule on top (SCALE -> 7.4, rounded to 8) */
+
+/* Module cards (sliding row) */
+.sys-card { border-radius: var(--radius); box-shadow: none; padding: 18px 18px 16px; min-height: 220px; gap: 4px; }
+.sys-card::before { display: none; }
+a.sys-card:hover, .sys-slot:hover > a.sys-card { transform: none; box-shadow: none; border-color: var(--border-strong); background: var(--surface); }
+.sys-slot:hover .sys-pin { transform: none; }
+.sys-ic { width: 24px; height: 24px; border-radius: 0; background: none; color: var(--brand-text); }
+.sys-ic .ic, .sys-mini .sys-ic .ic { width: 22px; height: 22px; }
+.sys-code { font-family: var(--mono); font-size: 11.5px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+.sys-name, .sys-card .sys-name { font-size: 19px !important; line-height: 24px; font-weight: 600; letter-spacing: -0.005em; color: var(--text); margin-top: 6px; }
+.sys-card p { color: var(--text-2); font-size: 13px; line-height: 19px; }
+.sys-figs { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 8px; gap: 2px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.sys-figs li::before { display: none; }
+.sys-open { font-weight: 500; color: var(--brand-text); padding-top: 14px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--brand-line); }
+.sys-card.soon, .sys-card.locked { background: transparent; border-style: dashed; }
+.sys-card.soon .sys-ic, .sys-card.locked .sys-ic { background: none; border: 0; color: var(--muted); filter: none; }
+.sys-pin { border-radius: var(--radius); }
+.sys-arrows .icon-btn { border-radius: var(--radius); }
+.sys-dots button::before { border-radius: 0; height: 3px; width: 14px; }
+.sys-dots button[aria-current='true']::before { width: 28px; background: var(--brand-fill); }
+
+/* Compact view: an index under rules (ARENA), not a wall of boxes with a side stripe. */
+.sys-section.compact .sys-compact { gap: 0 24px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.sys-mini { border: 0; border-top: 1px solid var(--border-strong); border-radius: 0; background: transparent; box-shadow: none; padding: 12px 2px 14px; min-height: 64px; gap: 12px; }
+.sys-mini::before { display: none; }
+a.sys-mini:hover, .sys-mini-slot:hover > a.sys-mini { box-shadow: none; border-color: var(--text); background: transparent; }
+a.sys-mini:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.sys-mini .sys-ic { width: 24px; height: 24px; background: none; border-radius: 0; color: var(--brand-text); }
+.sys-mini strong { color: var(--text); font-weight: 600; font-size: 14px; }
+.sys-mini small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.sys-mini.locked, .sys-mini.soon { background: transparent; border-top-style: dashed; border-top-color: var(--border-strong); }
+.sys-mini.locked .sys-ic, .sys-mini.soon .sys-ic { background: none; border: 0; color: var(--muted); }
+.sys-mini.locked strong, .sys-mini.soon strong { color: var(--muted); font-weight: 500; }
+.sys-mini-slot.pinned > .sys-mini { border-top-color: var(--accent); }
+/* C-suite: gold stays its mark, without gradients or glow. */
+.sys-mini.soon.accent-gold, .sys-card.soon.accent-gold { background: transparent; box-shadow: none; }
+.sys-mini.soon.accent-gold { border-top: 1px dashed var(--accent); }
+.sys-card.soon.accent-gold { border: 1px dashed var(--accent); }
+.sys-mini.soon.accent-gold::before, .sys-card.soon.accent-gold::before { display: none; }
+.sys-mini.soon.accent-gold .sys-ic, .sys-card.soon.accent-gold .sys-ic { background: none; color: var(--gold-text); box-shadow: none; }
+
+/* Integrations and Tools: the service's colour lives on its glyph only. */
+.sys-card.int-card { background: var(--surface); border: 1px solid var(--border); box-shadow: none; }
+.sys-card.int-card.soon { background: transparent; border-style: dashed; border-color: var(--border-strong); }
+.sys-card.int-card::before, .sys-card.int-card::after { display: none; }
+.sys-card.int-card .sys-ic { width: 24px; height: 24px; border-radius: 0; background: none; box-shadow: none; color: var(--int-text); }
+.int-core { width: 24px; height: 24px; border: 0; box-shadow: none; background: none; border-radius: 0; }
+.int-core img { width: 20px; height: 20px; }
+.int-wire { width: 24px; height: 1px; margin: 0 6px; background: repeating-linear-gradient(90deg, var(--border-strong) 0 3px, transparent 3px 6px); }
+.int-dot { display: none; }
+.int-card .int-badge { background: var(--surface-2); color: var(--text-2); border: 0; }
+.int-feats { display: block; margin-top: 10px; font-size: 12.5px; line-height: 18px; color: var(--muted); }
+.int-feats li { display: inline; padding: 0; border: 0; border-radius: 0; background: none; color: var(--muted); font-weight: 400; font-size: 12.5px; }
+.int-feats li + li::before { content: ' · '; }
+.sys-card.int-card .sys-open { color: var(--muted); text-decoration: none; font-weight: 400; }
+.sys-card.tool-card .sys-open { color: var(--brand-text); text-decoration: underline; font-weight: 500; }
+.sys-card.tool-card .badge.int-badge { font-family: var(--mono); font-weight: 400; }
+.sys-card.tool-card:hover { transform: none; box-shadow: none; border-color: var(--border-strong); }
+.sys-mini.int-mini { background: transparent; border-top-color: var(--border-strong); }
+.sys-mini.int-mini::before { display: none; }
+.sys-mini.int-mini .sys-ic { background: none; color: var(--int-text); }
+.sys-mini.int-mini small { color: var(--muted); }
+
+/* Forms & downloads */
+.fm-card { border-radius: var(--radius); box-shadow: none !important; padding: 16px; }
+.fm-card::before { display: none; }
+.form-code, .fm-code { font-family: var(--mono); font-weight: 400; border-radius: var(--radius-tag); border: 0; letter-spacing: 0; }
+.fm-card-cat { font-weight: 400; letter-spacing: 0; }
+#forms-section .form-groups .card { box-shadow: none; }
+
+/* ============================== 9. Admin panel dashboard ============================== */
+.dash-section > .card-head { border-bottom: 1px solid var(--border-strong); padding-bottom: 6px; }
+.dash-role { border-radius: var(--radius-tag); border: 0; background: var(--surface-2); padding: 2px 8px; }
+.dash-role strong { font-family: var(--mono); font-weight: 500; color: var(--brand-text); }
+.dash-list li { min-height: 40px; padding: 8px 0; }
+.ok-text { font-weight: 500; }
+:root[data-theme='dark'] .form-ic { background: none; }
+
+/* ============================== 10. Event control (Corp Comm YEP tool) ============================== */
+.ca-sticky { background: var(--bg); border: 0; border-bottom: 1px solid var(--border-strong); border-radius: 0; padding: 8px 0; margin: -4px 0 18px; box-shadow: none; }
+.ca-sticky [data-age], .ca-live-bar [data-age] { font-family: var(--mono); font-size: 12px; }
+.ca-sticky.stale { background: var(--warn-soft); padding-left: 10px; padding-right: 10px; }
+.ca-stats { grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr)); gap: 0 8px; margin-bottom: 22px; }
+.ca-stats strong { font-size: 24px; line-height: 30px; white-space: nowrap; }
+.ca-health-row { gap: 0 24px; }
+.ca-health-row span { border-top: 1px solid var(--border); padding-top: 8px; padding-bottom: 8px; }
+.ca-health-row small { font-size: 12.5px; }
+.ca-health-row strong { font-weight: 500; font-variant-numeric: tabular-nums; }
+.ca-inbox-item { padding: 12px 0; }
+.ca-notice { border-radius: var(--radius); }
+.ca-n { font-family: var(--mono); font-weight: 400; color: var(--muted); }
+
+/* ============================== 11. Chat ============================== */
+.chat-page { background: var(--surface); }
+.chat-side { background: var(--surface); }
+.chat-side-head h1 { font-size: 20px; line-height: 28px; }
+.chat-row a { padding: 10px 14px; }
+.chat-row.active a { background: var(--brand-soft); }
+.chat-row-title { font-weight: 500; }
+.chat-row-top time { font-family: var(--mono); font-size: 11px; }
+.chat-unread { border-radius: var(--radius-tag); background: var(--brand-fill); font: 500 11px/20px var(--mono); }
+.avatar.chat-kind { background: var(--surface); }
+.chat-main { background: var(--bg); }
+.chat-day, .chat-new-line { text-transform: none; letter-spacing: 0; font-weight: 500; font-family: var(--mono); font-size: 11.5px; }
+.chat-bubble { border-radius: var(--radius-float) var(--radius-float) var(--radius-float) 2px; padding: 8px 12px; }
+.chat-msg.mine .chat-bubble { background: var(--brand-fill); border-color: var(--brand-fill); color: #fff; border-radius: var(--radius-float) var(--radius-float) 2px var(--radius-float); }
+.chat-msg-who { font-weight: 600; }
+.chat-msg-meta { font-family: var(--mono); font-size: 10.5px; }
+.chat-file, .chat-pic { border-radius: var(--radius); }
+.chat-react { border-radius: var(--radius); }
+.chat-compose textarea { border-radius: var(--radius); padding: 10px 12px; }
+.chat-send { border-radius: var(--radius); }
+.chat-chip-file, .chat-chip, .chat-office-chip { border-radius: var(--radius); }
+.chat-welcome-ic { border-radius: 0; background: none; }
+.chat-msg-menu.chat-react-menu { border-radius: var(--radius-float); }
+
+/* ============================== 12. Phones ============================== */
+@media (max-width: 960px) {
+  .topbar { padding: 0 8px; gap: 2px; }
+  .topbar .brand img.core-mark { height: 26px; width: 26px; }
+}
+@media (max-width: 560px) {
+  .hub-hero { padding: 26px 0 20px; }
+  .hub-hero h1 { font-size: 28px; line-height: 34px; }
+  .hub-hero p { font-size: 14px; line-height: 21px; }
+  .sys-section.compact .sys-compact { gap: 0 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sys-mini { padding: 10px 0 12px; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+  .stats strong { font-size: 24px; line-height: 28px; }
+  main { padding: 16px 16px 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .btn:active:not(:disabled) { transform: none; } }
+
+/* ============================== 13. Second pass (after lookup_slop on the new choices) ============================== */
+/* Bars: one flat ink, square ends (was a maroon-to-gold gradient in a pill). */
+.bar { border-radius: 0; height: 6px; background: var(--border); }
+.bar i, .bars.stacked i b, .crm-funnel-bar i { background: var(--brand-fill); border-radius: 0; }
+/* Components adapt their shape to their content (slop 05 "great"): modules stay tall cards to scan in a
+   row; integrations and tools are wide, two to a row, so their paragraphs read as lines. */
+.int-grid { grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr)); }
+.int-grid .sys-card p { max-width: 62ch; }
+/* On the CORE home the top bar aligns to the content column beneath it (slop 08 "good": nav on the page grid). */
+@media (min-width: 961px) {
+  body.launcher-mode .topbar { padding-left: max(16px, calc((100% - 1180px) / 2 + 24px)); padding-right: max(16px, calc((100% - 1180px) / 2 + 24px)); }
+}
+/* Phone tables: the row labels in sentence case, like the table heads on desktop. */
+.table.stackable td::before, .table.stack-md td::before, .tax-table td::before, .premium-table td[data-label]::before { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12.5px; }

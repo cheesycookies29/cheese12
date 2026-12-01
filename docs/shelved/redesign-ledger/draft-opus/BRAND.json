@@ -1,0 +1,129 @@
+{
+  "$comment": "Design system for the CORE re-skin draft ('Ledger'), in the shape of a Taste Engine design_system. Every value carries `src`. Sources: CORE = CORE's own brand (Admin panel > Settings & branding; public/css/styles.css); GOVUK = GOV.UK Design System, captured 2026-12-01 (study/govuk-ds-*.png/.json, values read from computed CSS of the component examples); STRIPE = Stripe API reference docs.stripe.com/api/charges/object (study/stripe-docs.*); ARENA = Are.na about/explore (study/arena*.*), the cross-industry reference (an archive / collections tool). DERIVED = computed from a cited value (OKLCH, see tools/palette.mjs). SCALE = GOV.UK value multiplied by 14/19 (CORE body 14px vs GOV.UK body 19px), one consistent factor. OWN = a decision of this draft with no reference value, stated as such. NOTE: the Taste Engine search and extraction tools returned 'insufficient credits', so the references were chosen by the director and captured with Playwright instead of the corpus search (see NOTES.md).",
+  "profile": {
+    "name": "CORE, ERP by Lancaster (draft re-skin 'Ledger')",
+    "product": "Internal ERP for Lancaster Technology and Development Corporation (Philippines): HR and payroll, IT assets, service desk, projects, documents, chat, an event tool, an admin panel.",
+    "audience": "Employees, managers, HR, event staff and administrators who use it daily, on desktop and phone.",
+    "feel": "A well-kept company register: paper sheets ruled with hairlines, ink-dark type, maroon used as the ink of action, gold kept for 'look here'. Calm, dense, trustworthy; nothing decorative that does not carry information.",
+    "master_reference": {"src": "GOVUK", "why": "The closest system to 'dense, trustworthy, calm' for a service people must use rather than admire: square silhouettes, hairline-ruled tables and summary lists, underlined links, a keel under buttons, a focus state you cannot miss. Its 19px base is too large for an ERP, so its values are taken through SCALE and its density is taken from STRIPE."},
+    "evidence_sets": {
+      "product_query": ["GOVUK (rank 1, master)", "STRIPE (rank 2: density, type scale, radii, sidebar)"],
+      "cross_industry_query": ["ARENA (rank 1: labels over hairline rules, slash breadcrumbs, 3px small buttons, near-black on white)"]
+    }
+  },
+  "colors": {
+    "brand": {"value": "#5D0013", "role": "ink of action: primary button fill, links, active place, my chat messages", "src": "CORE"},
+    "accent": {"value": "#C28618", "role": "'look here': focus outline, attention cells, pinned star, counts that need you. Never decoration.", "src": "CORE; role from GOVUK focus yellow #FFDD00 (one bright colour reserved for focus)"},
+    "light": {
+      "bg":            {"value": "#F9F7F6", "role": "canvas around sheets", "src": "DERIVED oklch(0.977 0.003 40): STRIPE canvas #F4F7FA idea (tinted canvas, white sheets) turned warm to share the maroon's undertone"},
+      "surface":       {"value": "#FFFFFF", "role": "sheets, tables, dialogs", "src": "GOVUK / ARENA page white"},
+      "surface_2":     {"value": "#F5F2F0", "role": "secondary button fill, row hover, quiet wells", "src": "DERIVED from GOVUK secondary button #F3F3F3, warmed"},
+      "border":        {"value": "#E3DEDD", "role": "hairline between rows and around sheets", "src": "DERIVED from ARENA rule #DEDEDE, warmed"},
+      "border_strong": {"value": "#D0CBC9", "role": "table head rule, input border, label rules", "src": "DERIVED from GOVUK table rule #CECECE, warmed"},
+      "text":          {"value": "#191513", "role": "ink", "src": "DERIVED from GOVUK text #0B0C0C, warmed; 18.1:1 on white"},
+      "text_2":        {"value": "#393432", "role": "secondary ink", "src": "DERIVED from ARENA body #333333; 12.3:1"},
+      "muted":         {"value": "#69615F", "role": "labels, meta, timestamps", "src": "DERIVED from ARENA muted #696969; 6.0:1 on white, 5.4:1 on surface_2"},
+      "brand_soft":    {"value": "color-mix(in oklch, var(--brand) 8%, #fff)", "role": "active nav item, selected chip", "src": "STRIPE sidebar active item (tinted fill, 4px radius)"},
+      "brand_keel":    {"value": "color-mix(in oklch, var(--brand) 62%, #000)", "role": "2px keel under primary buttons", "src": "GOVUK button keel rgb(8,61,41) = darker shade of its fill"}
+    },
+    "dark": {
+      "bg":            {"value": "#110D0C", "src": "DERIVED oklch(0.165 0.006 40)"},
+      "surface":       {"value": "#191514", "src": "DERIVED oklch(0.20 0.007 40)"},
+      "surface_2":     {"value": "#221D1B", "src": "DERIVED oklch(0.235 0.008 40)"},
+      "border":        {"value": "#322D2B", "src": "DERIVED oklch(0.30 0.008 40)"},
+      "border_strong": {"value": "#47413F", "src": "DERIVED oklch(0.38 0.009 40)"},
+      "text":          {"value": "#ECE7E5", "src": "DERIVED; 14.8:1 on surface"},
+      "text_2":        {"value": "#D3CCCA", "src": "DERIVED; 11.4:1"},
+      "muted":         {"value": "#A7A09D", "src": "DERIVED; 7.0:1 on surface"},
+      "brand_text":    {"value": "#EBA0A8", "role": "maroon as text on dark", "src": "DERIVED oklch(0.78 0.09 12) on the brand hue; 8.7:1 on surface"},
+      "brand_fill":    {"value": "color-mix(in oklch, var(--brand) 80%, #fff)", "role": "primary button fill on dark, so it separates from the dark sheet", "src": "DERIVED; white text on it 8.5:1"}
+    },
+    "status_tags": {
+      "$comment": "GOVUK tag anatomy: dark text on a light tint of the same hue, no border. GOVUK red rgb(101,27,27) on rgb(244,215,215); green rgb(8,61,41) on rgb(207,228,220); yellow rgb(122,60,28) on rgb(255,238,128). Re-derived in OKLCH so all tints share one lightness.",
+      "green": {"bg": "#DAF3E1", "fg": "#0E492A", "contrast": 8.9, "dark": {"bg": "#173523", "fg": "#98E2B1", "contrast": 8.8}},
+      "amber": {"bg": "#FBE9C6", "fg": "#703F0E", "contrast": 7.3, "dark": {"bg": "#422F13", "fg": "#F5CF7D", "contrast": 8.6}},
+      "red":   {"bg": "#FFDFDE", "fg": "#7C2529", "contrast": 7.8, "dark": {"bg": "#472021", "fg": "#FEB9B8", "contrast": 8.6}},
+      "blue":  {"bg": "#D9EAFC", "fg": "#1D4371", "contrast": 8.2, "dark": {"bg": "#1C2F46", "fg": "#AFD1FC", "contrast": 8.6}},
+      "brand": {"bg": "#FBE0E2", "fg": "#5D0013", "contrast": 11.4, "dark": {"bg": "#472026", "fg": "#EBA0A8", "contrast": 6.7}},
+      "gray":  {"bg": "#F5F2F0", "fg": "#393432", "contrast": 11.0}
+    }
+  },
+  "typography": {
+    "families": {
+      "sans": {"value": "IBM Plex Sans", "weights": [400, 500, 600], "licence": "SIL Open Font License 1.1 (github.com/IBM/plex); self-hostable as woff2 like the Plex Mono CORE already ships", "src": "OWN choice within the evidence: GOVUK, STRIPE and ARENA all use one neo-grotesque sans for everything (GDS Transport, system UI, 'areal'). DM Sans is a geometric face that reads as the template default; Plex is a grotesque with tabular figures and a technical, institutional voice that fits a technology company's register."},
+      "mono": {"value": "IBM Plex Mono", "weights": [400, 500], "licence": "SIL OFL 1.1; already self-hosted in public/fonts (IBMPlexMono-*.woff2, IBMPlexMono-OFL.txt)", "role": "record codes (MOD-01, DEMO-0004, GEN-F-011, LEA-7), dates in the home masthead, counts", "src": "STRIPE sets identifiers in a mono (Source Code Pro 12px 500) inline with sans text"}
+    },
+    "scale": [
+      {"role": "display (CORE home greeting only)", "size": "36px", "line": "40px", "weight": 600, "tracking": "-0.015em", "src": "SCALE GOVUK h1 48/50 -> 35.4/36.8, rounded"},
+      {"role": "h1 page title", "size": "24px", "line": "32px", "weight": 600, "src": "STRIPE h1 24px/32px (700 there; 600 in Plex reads the same weight)"},
+      {"role": "h2 section / card title", "size": "16px", "line": "24px", "weight": 600, "src": "STRIPE h3 16px 600"},
+      {"role": "h3 sub-label", "size": "13px", "line": "20px", "weight": 600, "case": "sentence", "src": "ARENA column labels (sentence case over a rule); replaces CORE's uppercase tracked h3"},
+      {"role": "body", "size": "14px", "line": "20px", "weight": 400, "src": "STRIPE 14px/20px (also GOVUK 19/25 x SCALE = 14/18.4)"},
+      {"role": "small / meta", "size": "12px", "line": "16px", "weight": 400, "src": "STRIPE 12px/16px"},
+      {"role": "table head", "size": "12.5px", "line": "16px", "weight": 600, "case": "sentence", "color": "text_2", "src": "GOVUK th: bold, sentence case, 1px rule; ARENA 12.5px label size"},
+      {"role": "stat figure", "size": "28px", "line": "32px", "weight": 500, "numerals": "tabular", "src": "SCALE GOVUK 36/40 bold -> 26.5/29.5; GOVUK numeric cells tabular-nums"}
+    ],
+    "links": {"decoration": "underline 1px, offset 3px, colour brand_text; hover thickness 2px", "src": "GOVUK link: underline, thickness 1px, underline-offset 2.9982px"}
+  },
+  "layout": {
+    "density": {"row_padding": "10px 14px", "src": "SCALE GOVUK table cell 10px 20px 10px 0 -> 7/15; STRIPE td 12px; settled at 10/14 to keep CORE's 44px touch rows"},
+    "top_bar": {"height": "56px", "src": "OWN (was 64px); slop dimension 06 'slim ribbon': mark 28px, buttons 36px, all centred"},
+    "sidebar": {"width": "248px", "item": "6px 10px, radius 4px", "active": "brand_soft fill, brand text, weight 600, no side bar", "headings": "12px 600 muted, sentence case", "src": "STRIPE sidebar link padding 4px 8px 4px 16px, radius 4px, tinted active item"},
+    "content_max": {"value": "1360px", "src": "CORE"}
+  },
+  "surfaces": {
+    "radius": {
+      "tag": {"value": "2px", "src": "GOVUK tag 1px, rounded up to the nearest even pixel for crisp rendering"},
+      "control": {"value": "4px", "role": "buttons, inputs, chips, segmented controls, nav items", "src": "STRIPE radius census: 4px x223 (dominant)"},
+      "sheet": {"value": "4px", "role": "cards, panels, module and form entries", "src": "STRIPE 4px"},
+      "dialog": {"value": "8px", "role": "modals, popovers, chat bubbles", "src": "STRIPE 8px x119 (containers)"},
+      "person": {"value": "50%", "role": "avatars only", "src": "CORE"}
+    },
+    "borders": {"hairline": "1px solid border", "rule": "1px solid border_strong", "src": "GOVUK table rule 1px #CECECE; ARENA label rule 1px #DEDEDE"}
+  },
+  "elevation": {
+    "sheets": {"value": "none", "src": "GOVUK and ARENA: no shadows on content; hierarchy from rules and type"},
+    "popover_dialog": {"value": "0 1px 2px rgba(25,21,19,.06), 0 12px 32px -8px rgba(25,21,19,.24)", "src": "OWN: the only shadow in the system, for things that float"},
+    "button_keel": {"value": "0 2px 0 brand_keel (primary), 0 2px 0 border_strong (secondary)", "src": "GOVUK button box-shadow 0 2px 0 rgb(8,61,41); secondary 0 2px 0 rgb(133,134,134)"}
+  },
+  "interactions": {
+    "focus": {"buttons_inputs": "outline 3px solid accent, offset 0, plus inset 0 0 0 2px text", "links": "background accent, text ink, box-shadow 0 -2px accent, 0 4px text; no underline", "src": "GOVUK focus: yellow #FFDD00 fill/outline 3px with a 4px black bar under links and a 2px black inset on inputs; CORE gold replaces the yellow (3.1:1 on white, 5.8:1 on dark sheet, with the ink ring always beside it)"},
+    "button_press": {"value": "translateY(2px), keel removed", "src": "GOVUK button :active"},
+    "hover": {"rows": "surface_2 background", "sheets": "border to border_strong, no lift", "src": "OWN; the lift-on-hover (translateY -2px + big shadow) is removed"},
+    "motion": {"value": "120ms ease on colour only; the integration 'travelling dot' animation is stopped", "reduced_motion": "nothing moves", "src": "OWN"}
+  },
+  "actions": {
+    "primary": {"fill": "brand (dark: brand_fill)", "text": "#FFFFFF", "radius": "4px", "keel": "0 2px 0 brand_keel", "padding": "7px 14px", "min_height": "36px", "weight": 500, "src": "GOVUK button anatomy (fill + keel, 8px 10px 7px padding scaled), STRIPE radius"},
+    "secondary": {"fill": "surface_2", "border": "1px solid border_strong", "keel": "0 1px 0 border_strong", "src": "GOVUK secondary (#F3F3F3 + grey keel); a 1px border added because CORE puts these on white sheets AND on the canvas (override recorded)"},
+    "quiet": {"fill": "transparent", "src": "CORE"},
+    "chip_filter": {"radius": "4px", "on": "brand_soft fill, brand text, border brand_line", "src": "STRIPE 4px controls; replaces 999px pills"}
+  },
+  "navigation": {
+    "tabs": {"active": "4px bottom border brand, text ink, weight 600", "src": "GOVUK service navigation active item: 5px bottom border (SCALE -> 3.7, rounded to 4px)"},
+    "breadcrumbs": {"links": "muted, underlined", "src": "GOVUK breadcrumbs: underlined links, 16px (SCALE -> 12-13px)"}
+  },
+  "data_display": {
+    "tables": {"head": "transparent fill, sentence-case 12.5px 600 text_2, 1px border_strong under", "rows": "1px border hairline, hover surface_2", "numbers": "tabular, right aligned", "src": "GOVUK table (numbers example): th bold, 1px #CECECE rules, numeric cells tabular-nums and right-aligned"},
+    "stats": {"anatomy": "no boxes: each figure is a label and a number under a 1px rule (border_strong); attention = accent tint behind the cell, figure in brand", "src": "ARENA 'View' / 'Sort' column labels: 12.5px label over a 1px rule, content beneath; replaces CORE's boxed KPI cards"},
+    "tags": {"anatomy": "2px radius, 1px 6px padding, 12px 500, tint fill, no border, sentence case", "src": "GOVUK tag: 1px radius, 2px 8px 3px padding, no uppercase, tinted fill + dark text"},
+    "lists_inline": {"anatomy": "feature lists as plain text separated by a middle dot instead of pills", "src": "STRIPE attribute meta ('nullable string · Expandable' set as inline text)"}
+  },
+  "icons": {
+    "style": "CORE's existing 1.75 stroke line icons, bare: no tinted rounded squares, no gradients; brand_text or muted", "src": "STRIPE and GOVUK use icons bare and sparingly; headings carry no icons",
+    "headings": "leading icons in h1 and section h2 hidden", "src": "GOVUK, STRIPE, ARENA titles have no icons"
+  },
+  "assets": {"logo": "public/img/core-mark-brand.svg (light), core-mark.svg (dark), 28px in the top bar; the large faded watermark in the home hero is removed", "src": "CORE"},
+  "sections": {
+    "top_bar": {"skeleton": "header.topbar > #menu-btn, a.brand(img.core-mark + .core-word), spacer, .round-btn x5, .user-menu", "composition": "logo left, utilities right, 56px, white with 1px rule", "src": "GOVUK header (one slim band, logo left, utility right)"},
+    "home_masthead": {"skeleton": "section.hub-hero > .hub-wrap > p.hub-kicker, h1, p, a.hub-role", "composition": "left-aligned on white, date in Plex Mono, greeting 36px ink, intro 15px text_2, role as an underlined link; 1px rule under; no gradient, no watermark, no rings", "src": "GOVUK page head (left-aligned h1 over lead paragraph on white); ARENA 'Are.na / Explore' head on white"},
+    "home_modules_compact": {"skeleton": ".sys-compact > .sys-mini-slot > a.sys-mini(.sys-ic, .grow > strong + small) + .sys-pin", "composition": "an index: four columns, each entry under a 1px rule, no box, bare icon, name in ink, figure in muted", "src": "ARENA column labels over rules"},
+    "home_modules_cards": {"skeleton": ".sys-track > .sys-slot > a.sys-card(.sys-top(.sys-ic,.sys-code), .sys-name, p, ul.sys-figs, .sys-open)", "composition": "white sheet, 4px radius, 1px border, no top bar, bare icon, mono code, 20px name in ink, figures as a ruled list, 'Open ...' as underlined link", "src": "STRIPE panels (4px, hairline), GOVUK links"},
+    "integrations_tools": {"composition": "same sheet as module cards; service colour kept only on its icon glyph; feature list as dotted inline text; static dashed wire", "src": "STRIPE inline meta; slop audit"},
+    "forms_downloads": {"composition": "same sheet; no top bar; bare icon; code in mono", "src": "STRIPE"},
+    "page_head": {"composition": "crumbs, h1 24/32 left, actions right-aligned on the baseline", "src": "STRIPE page head"},
+    "stats_strip": {"composition": "grid of ruled figures (see data_display.stats)", "src": "ARENA"},
+    "event_control": {"composition": "status bar as a ruled line on the canvas; counts as a ruled strip; health as label/value columns; exceptions as a ruled list with tags", "src": "ARENA + GOVUK summary list"},
+    "chat": {"composition": "list rows ruled; active row brand_soft; bubbles 8px with a 2px tail corner; composer and send as 4px controls", "src": "STRIPE 8px containers, 4px controls"}
+  },
+  "responsive": {"phone": "390px: no sideways scroll; masthead 28px greeting; stats two per row; topbar buttons 36px", "src": "brief accessibility floor"}
+}

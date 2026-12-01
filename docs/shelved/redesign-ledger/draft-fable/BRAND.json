@@ -1,0 +1,537 @@
+{
+ "profile": {
+  "brand_name": "CORE · ERP by Lancaster (draft re-skin \"the ledger\")",
+  "industry": "Enterprise ERP / internal operations software, Lancaster Technology and Development Corporation (Philippines)",
+  "primary_purpose": "Daily operational work: HR, assets, service desk, projects, documents, events, chat, administration",
+  "main_cta": "One maroon primary button per screen (Add employee, Save changes, Submit for approval)",
+  "copy_tone": [
+   "plain",
+   "sentence case",
+   "no uppercase labels",
+   "codes and reference numbers set in mono"
+  ],
+  "brand_signature": "A slim maroon ribbon with the CORE mark, then black-ruled section heads over grey tiles and hairline tables; gold appears only where something needs the reader.",
+  "visual_language": "Square corners, hairlines instead of shadows, grey fill for what you can open and an outline for what you cannot, light-weight figures, IBM Plex Sans with Plex Mono for codes. Loud systems (two at most): the maroon ribbon; the gold attention tint.",
+  "strategy": "Re-skin by override stylesheet only (no markup or script changes). Master reference: IBM Carbon (shell, density, tables, tiles, fields, type scale). Second reference: GOV.UK Design System (tags, status rows, brand-coloured header). The Taste Engine search and extraction could not run (0 credits), so the two references were chosen by hand and measured directly; see NOTES.md.",
+  "style_classification": "Enterprise product UI, Swiss/utilitarian, dense and calm"
+ },
+ "layout": {
+  "description": "App shell kept: 48px top ribbon [carbon header 48px], 256px side menu [carbon side nav 256px], content max 1360px (CORE). Spacing scale 4/8/12/16/20/24/32 on CORE's existing paddings (panel padding stays 20px: an override of Carbon's 16px, kept because CORE rules depend on it). Home wrap 1180px (CORE). Grids of tiles and figure cells share 1px gaps or overlapping hairlines instead of 12-16px gutters [carbon tile groups].",
+  "grid_step": "4px",
+  "breakpoints": [
+   "560px",
+   "760px",
+   "960px",
+   "1100px (CORE's own, unchanged)"
+  ],
+  "responsive": "At <=760px the ribbon drops the company name and its actions narrow to 40px; the home masthead stacks; tables keep CORE's stacked rows. Checked at 390px: no sideways scroll on all ten screens (renders/report.txt)."
+ },
+ "colors": {
+  "baseline": [
+   {
+    "name": "Maroon (brand)",
+    "hex": "#5D0013",
+    "rules": {
+     "when_to_use": [
+      "Top ribbon ground",
+      "Primary button",
+      "Links and the icon of the current menu item",
+      "Never as a gradient"
+     ]
+    },
+    "shades": [
+     "#4C0010 (hover, 82% on black)",
+     "#C19EA5 (text/links in dark mode, 38% on white)"
+    ]
+   },
+   {
+    "name": "Ink",
+    "hex": "#161616",
+    "rules": {
+     "when_to_use": [
+      "Body and heading text",
+      "Section-head rule on the home",
+      "Selected segment of a segmented control"
+     ]
+    },
+    "shades": [
+     "#393939",
+     "#525252"
+    ]
+   },
+   {
+    "name": "Page",
+    "hex": "#FFFFFF",
+    "rules": {
+     "when_to_use": [
+      "Canvas and panels in light mode: panels are outlined, not raised"
+     ]
+    }
+   },
+   {
+    "name": "Tile",
+    "hex": "#F4F4F4",
+    "rules": {
+     "when_to_use": [
+      "Clickable tiles, row hover, chat message ground"
+     ]
+    },
+    "shades": [
+     "#E8E8E8 (tile and button hover)"
+    ]
+   },
+   {
+    "name": "Band",
+    "hex": "#E0E0E0",
+    "rules": {
+     "when_to_use": [
+      "Table header band, hairlines, neutral tags"
+     ]
+    },
+    "shades": [
+     "#8D8D8D (field and button outlines)"
+    ]
+   }
+  ],
+  "secondary": [
+   {
+    "name": "Gold (accent)",
+    "hex": "#C28618",
+    "rules": {
+     "when_to_use": [
+      "Only for \"needs you\": unread counts, menu badges, the attention cell of a figure strip"
+     ]
+    },
+    "shades": [
+     "#F2E4CC (attention tint, 22% on white)",
+     "#7A3C1C (text on the tint)"
+    ]
+   },
+   {
+    "name": "Success",
+    "hex": "#0E6027",
+    "rules": {
+     "when_to_use": [
+      "Status text and tags"
+     ]
+    },
+    "shades": [
+     "#CFE4DC"
+    ]
+   },
+   {
+    "name": "Danger",
+    "hex": "#A2191F",
+    "rules": {
+     "when_to_use": [
+      "Destructive buttons, errors"
+     ]
+    },
+    "shades": [
+     "#F4D7D7"
+    ]
+   },
+   {
+    "name": "Info",
+    "hex": "#0F385C",
+    "rules": {
+     "when_to_use": [
+      "Informational tags and notices"
+     ]
+    },
+    "shades": [
+     "#D2E2F1"
+    ]
+   },
+   {
+    "name": "Selected",
+    "hex": "#8D8D8D",
+    "rules": {
+     "when_to_use": [
+      "Current menu item and current conversation"
+     ]
+    },
+    "alpha": 0.2
+   },
+   {
+    "name": "Scrim",
+    "hex": "#000000",
+    "rules": {
+     "when_to_use": [
+      "Behind dialogs"
+     ]
+    },
+    "alpha": 0.6
+   },
+   {
+    "name": "Dark page",
+    "hex": "#161616",
+    "rules": {
+     "when_to_use": [
+      "Dark mode canvas"
+     ]
+    },
+    "shades": [
+     "#262626 (panels)",
+     "#333333 (tiles)",
+     "#393939 (table band)",
+     "#474747 (hairlines)",
+     "#F4F4F4 / #C6C6C6 (text)"
+    ]
+   }
+  ],
+  "insights": [
+   "Maroon #5D0013 and gold #C28618 are CORE's own brand (public/css/styles.css :root --brand/--accent; set under Admin panel > Settings & branding); the draft reads them as variables, so a changed brand colour still flows through.",
+   "Ink #161616, #393939, #525252, tile #F4F4F4, band #E0E0E0, outline #8D8D8D, hover #E8E8E8: IBM Carbon Design System, react.carbondesignsystem.com storybook, measured 2026-12-01 (study/measured.json) (body text, text-secondary, tile, th, field border).",
+   "Selected rgba(141,141,141,.2): Carbon side-nav current item. Scrim rgba(0,0,0,.6): Carbon modal.",
+   "Tag tints #CFE4DC, #F4D7D7, #D2E2F1: GOV.UK Design System, design-system.service.gov.uk, measured 2026-12-01 (study/measured.json) (govuk-tag green/red/blue). Tag text #0E6027 and #A2191F: Carbon tag green/red. Text #7A3C1C: GOV.UK yellow tag text. Info text #0F385C: GOV.UK blue tag text.",
+   "Dark values #161616/#262626/#393939/#F4F4F4/#C6C6C6/#8D8D8D: Carbon gray-100 theme tokens (from Carbon's published theme, not measured in this run); #333333 and #474747 are steps between them chosen for the draft.",
+   "Brand-coloured header with white type: GOV.UK header (measured #1D70B8 ground, white text), applied with CORE's maroon.",
+   "All text pairs computed in contrast.json: lowest text pair 5.77:1; field outline 3.32:1."
+  ]
+ },
+ "typography": {
+  "families": [
+   {
+    "name": "IBM Plex Sans",
+    "role": "Everything in the interface",
+    "weights": [
+     "300",
+     "400",
+     "500",
+     "600"
+    ],
+    "licence": "SIL Open Font License 1.1 (IBM); self-hostable",
+    "notes": "The master reference's own face (IBM Carbon Design System, react.carbondesignsystem.com storybook, measured 2026-12-01 (study/measured.json)). Replaces DM Sans (also OFL). Draft loads it from Google Fonts."
+   },
+   {
+    "name": "IBM Plex Mono",
+    "role": "Codes and reference numbers (MOD-01, GEN-F-011, DEMO-0004), the date on the home",
+    "weights": [
+     "400",
+     "500"
+    ],
+    "licence": "SIL Open Font License 1.1; already in public/fonts (IBMPlexMono-OFL.txt)",
+    "notes": "CORE already ships it for the dev log."
+   }
+  ],
+  "scale": [
+   {
+    "name": "Greeting",
+    "specs": {
+     "font_size": "32px",
+     "line_height": "40px",
+     "font_weight": "400"
+    },
+    "notes": "Carbon heading-05; 28/36 on phones"
+   },
+   {
+    "name": "Page title (h1)",
+    "specs": {
+     "font_size": "28px",
+     "line_height": "36px",
+     "font_weight": "400"
+    },
+    "notes": "Carbon heading-04; regular weight as in the measured Carbon modal heading (20/28, 400)"
+   },
+   {
+    "name": "Figure",
+    "specs": {
+     "font_size": "28px",
+     "line_height": "36px",
+     "font_weight": "300"
+    },
+    "notes": "Carbon sets large figures light; the attention cell uses 500"
+   },
+   {
+    "name": "Tile and dialog title",
+    "specs": {
+     "font_size": "20px",
+     "line_height": "28px",
+     "font_weight": "400"
+    },
+    "notes": "Carbon modal heading, measured"
+   },
+   {
+    "name": "Section head (h2)",
+    "specs": {
+     "font_size": "16px",
+     "line_height": "22px",
+     "font_weight": "600"
+    },
+    "notes": "Carbon heading-compact-02"
+   },
+   {
+    "name": "Body, table cell, button",
+    "specs": {
+     "font_size": "14px",
+     "line_height": "20px",
+     "font_weight": "400"
+    },
+    "notes": "Carbon body 14px, measured; buttons 500 (override: reads better on maroon)"
+   },
+   {
+    "name": "Table header",
+    "specs": {
+     "font_size": "13px",
+     "line_height": "20px",
+     "font_weight": "600"
+    },
+    "notes": "Carbon th 600, sentence case; 13px keeps CORE's column widths"
+   },
+   {
+    "name": "Label, helper, tag, menu heading",
+    "specs": {
+     "font_size": "12px",
+     "line_height": "16px",
+     "font_weight": "400",
+     "letter_spacing": "0.32px"
+    },
+    "notes": "Carbon label-01, measured"
+   }
+  ],
+  "notes": "No uppercase-and-tracked labels anywhere (they were CORE's loudest generated-UI habit). Carbon's 0.16px body tracking is not applied: an override, to keep widths safe at 390px."
+ },
+ "surfaces": {
+  "radius": "0 on panels, tiles, fields, buttons, tags, menus, dialogs, chat messages [carbon: 0px measured on every component; govuk tag 1px]. Circles stay circles: avatars, switches, the room plan.",
+  "borders": "1px #E0E0E0 hairlines; 1px #8D8D8D on fields and secondary buttons; 1px #161616 rule under home section heads. No single-side coloured stripes.",
+  "panels": "Outlined white panel on white page; tiles are borderless #F4F4F4 [carbon tile, measured: #F4F4F4, padding 16px, no border].",
+  "texture": "None. No gradients, dot fields or watermarks."
+ },
+ "elevation": {
+  "resting": "none",
+  "overlays": "0 2px 6px rgba(0,0,0,.3) on menus and dialogs [carbon overlay shadow]; dark mode .6",
+  "notes": "Hover never lifts or casts a shadow; it changes the fill."
+ },
+ "interactions": {
+  "easing": "cubic-bezier(0.2, 0, 0.38, 0.9), Carbon productive standard easing",
+  "durations": {
+   "links_buttons": "70ms (Carbon fast-01)",
+   "reveals": "unchanged from CORE"
+  },
+  "animations": [
+   {
+    "name": "fill change on hover",
+    "description": "Background colour only, 70ms; replaces the 2px lift and the growing shadow. The integration card's travelling dot is removed."
+   }
+  ],
+  "focus": "2px solid maroon (light) or #C19EA5 (dark), 2px outside buttons and links, inset on fields; white inside the ribbon [carbon 2px focus ring]",
+  "reduced_motion": "No transitions at all outside prefers-reduced-motion: no-preference."
+ },
+ "actions": {
+  "button_list": [
+   {
+    "name": "Primary",
+    "usage": "The one main action of a screen or dialog",
+    "specs": {
+     "radius": "0",
+     "sizes": [
+      {
+       "name": "Default",
+       "font": "IBM Plex Sans 500",
+       "size": "14px",
+       "padding": "8px 14px (36px high)"
+      },
+      {
+       "name": "Small",
+       "font": "IBM Plex Sans 500",
+       "size": "13px",
+       "padding": "4px 10px (30px high)"
+      },
+      {
+       "name": "Block",
+       "font": "IBM Plex Sans 500",
+       "size": "15px",
+       "padding": "11px 16px"
+      }
+     ]
+    },
+    "visuals": {
+     "default": {
+      "background": "#5D0013",
+      "text_color": "#FFFFFF"
+     },
+     "hover": {
+      "background": "#4C0010",
+      "text_color": "#FFFFFF"
+     },
+     "focus": {
+      "outline": "2px solid #5D0013, offset 2px"
+     },
+     "active": {
+      "background": "#4C0010",
+      "text_color": "#FFFFFF"
+     },
+     "disabled": {
+      "background": "#5D0013 at 45% opacity",
+      "text_color": "#FFFFFF"
+     }
+    },
+    "notes": "Carbon button anatomy (square, flat, 14px); CORE's heights kept instead of Carbon's 40/32 so no layout moves."
+   },
+   {
+    "name": "Secondary",
+    "usage": "Everything else (Cancel, Export CSV, Download)",
+    "specs": {
+     "radius": "0",
+     "sizes": [
+      {
+       "name": "Default",
+       "font": "IBM Plex Sans 500",
+       "size": "14px",
+       "padding": "8px 14px"
+      },
+      {
+       "name": "Small",
+       "font": "IBM Plex Sans 500",
+       "size": "13px",
+       "padding": "4px 10px"
+      }
+     ]
+    },
+    "visuals": {
+     "default": {
+      "background": "#FFFFFF",
+      "text_color": "#161616"
+     },
+     "hover": {
+      "background": "#E8E8E8",
+      "text_color": "#161616"
+     },
+     "focus": {
+      "outline": "2px solid #5D0013, offset 2px"
+     },
+     "active": {
+      "background": "#E8E8E8",
+      "text_color": "#161616"
+     },
+     "disabled": {
+      "background": "#FFFFFF at 45% opacity",
+      "text_color": "#161616"
+     }
+    },
+    "notes": "1px #8D8D8D outline: Carbon field/tertiary line weight; GOV.UK secondary button is likewise neutral, never brand-coloured."
+   },
+   {
+    "name": "Danger",
+    "usage": "Delete, withdraw",
+    "specs": {
+     "radius": "0",
+     "sizes": [
+      {
+       "name": "Default",
+       "font": "IBM Plex Sans 500",
+       "size": "14px",
+       "padding": "8px 14px"
+      },
+      {
+       "name": "Small",
+       "font": "IBM Plex Sans 500",
+       "size": "13px",
+       "padding": "4px 10px"
+      }
+     ]
+    },
+    "visuals": {
+     "default": {
+      "background": "#A2191F",
+      "text_color": "#FFFFFF"
+     },
+     "hover": {
+      "background": "#8A151A",
+      "text_color": "#FFFFFF"
+     },
+     "focus": {
+      "outline": "2px solid #5D0013, offset 2px"
+     },
+     "active": {
+      "background": "#8A151A",
+      "text_color": "#FFFFFF"
+     },
+     "disabled": {
+      "background": "#A2191F at 45% opacity",
+      "text_color": "#FFFFFF"
+     }
+    },
+    "notes": "Carbon red-70 (measured as tag text)."
+   }
+  ]
+ },
+ "navigation": {
+  "top_bar": "48px maroon ribbon: 24px CORE mark (the on-dark version already in the markup), CORE wordmark 14px/600 tracked .12em, \"ERP by Lancaster\" and the company or module name at 12px in 78% white, divided by a hairline; actions are 44x48 square, borderless, white icons; counts are small gold squares with ink numerals. [carbon header 48px, name 14px/600, 48px square actions; govuk brand-coloured header]",
+  "side_menu": "256px, white, hairline at right; module name at top with its code in mono over a hairline; rows full width, 8px 16px, 14px regular #393939; current row = grey fill rgba(141,141,141,.2), 600, ink, maroon icon; no accent bar; group headings 12px sentence case. [carbon side nav, measured]",
+  "tabs": "Underline tabs kept; current tab ink and 600."
+ },
+ "data_display": {
+  "table": "Header band #E0E0E0, 13px/600 sentence case; rows divided by #E0E0E0 hairlines; row hover #F4F4F4; unread/flagged rows carry a tint across the row instead of a 3px edge stripe. [carbon data table, measured]",
+  "figures": "One ruled strip: cells share hairlines (no gaps, no shadows), label 12px, figure 28px light; the cell that needs action is tinted gold with a 500 figure.",
+  "tags": "Square, no border, 12px/16px 500, tinted ground with dark text of the same hue; neutral = #E0E0E0. [govuk tag, measured; carbon tag sizes]",
+  "status_rows": "Label left, value or tag right, hairline between rows (Admin panel lists). [govuk task list / summary list, measured]",
+  "chat": "Messages are square blocks: others white with a hairline on a #F4F4F4 ground, own in maroon; current conversation = grey fill; unread count = gold square."
+ },
+ "structure": {
+  "forms": "Label 12px/16px #525252 above the field; field 1px #8D8D8D, square, white; focus 2px maroon inset; helper 12px. [carbon label and helper measured; full outline instead of Carbon's bottom line because CORE fields sit on white panels - govuk input is fully outlined]",
+  "dialog": "Square, hairline, title 20/28 regular, scrim rgba(0,0,0,.6). [carbon modal, measured]",
+  "empty_states": "Left-aligned text; no large tinted icon disc."
+ },
+ "icons": {
+  "style": "CORE's existing line icons, drawn bare in maroon or grey at their natural size; the tinted rounded icon squares and the gradient icon boxes are removed. Status-coloured icon squares (.item-ic.warn and the like) keep their tint because the colour carries meaning."
+ },
+ "assets": {
+  "logos": [
+   {
+    "url": "/img/core-mark.svg and its on-dark version already in the top bar markup",
+    "origin_url": "public/img/core-mark*.svg",
+    "description": "CORE mark, unchanged; the ribbon shows the on-dark version in both themes."
+   }
+  ],
+  "media": []
+ },
+ "sections": [
+  {
+   "name": "Top ribbon",
+   "composition": "Mark and names left, actions right, one 48px line [carbon header]",
+   "skeleton": "header.topbar > a.brand(img.core-mark, span(.core-word(strong, em), small#brand-sub)) + .round-btn* + .user-menu (unchanged markup)"
+  },
+  {
+   "name": "CORE home masthead",
+   "composition": "Left-aligned on the page ground; date in mono above the greeting; the welcome sentence sits beside the title in a second column, bottom-aligned; hairline below. Replaces the gradient banner and faded mark.",
+   "skeleton": "section.hub-hero > .hub-wrap(p.hub-kicker, h1, p, a.hub-role) (unchanged markup; grid placement by CSS)"
+  },
+  {
+   "name": "Your modules / Integrations / Tools",
+   "composition": "Section head with a 1px ink rule; tiles in a grid with 1px gaps; grey fill = can open, outline = cannot [carbon clickable tile]",
+   "skeleton": "section.sys-section > .card-head + .sys-carousel|.sys-compact|.int-grid > .sys-card|.sys-mini"
+  },
+  {
+   "name": "Forms & downloads",
+   "composition": "Outlined cells; form code in a mono tag under the title",
+   "skeleton": "ul.fm-track > li.fm-card"
+  },
+  {
+   "name": "Module list page",
+   "composition": "Title 28px regular with count beneath, actions right; one outlined panel: filters, then the banded table",
+   "skeleton": "header.page-head + .card > .toolbar + table.table"
+  },
+  {
+   "name": "Form and dialog",
+   "composition": "Outlined groups with a 16px/600 heading; three-column field grid kept",
+   "skeleton": ".card > h2 + .grid > label.field; .modal > header + .modal-body + footer"
+  },
+  {
+   "name": "Event control",
+   "composition": "Status line ruled in ink under the title; figure strip; outlined panels",
+   "skeleton": ".ca-sticky + .stats.ca-stats > .card(.attention) + section.card*"
+  },
+  {
+   "name": "Chat",
+   "composition": "List left (380px), conversation right on #F4F4F4",
+   "skeleton": ".chat-page > aside.chat-side + section.chat-main"
+  },
+  {
+   "name": "Admin panel dashboard",
+   "composition": "Figure strips under plain section heads; three status-row panels",
+   "skeleton": ".stats > .card* ; .card > .list"
+  }
+ ]
+}
