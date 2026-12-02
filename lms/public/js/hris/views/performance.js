@@ -54,7 +54,7 @@ async function ratingsTab(el, query, reload) {
             <td><a href="#/employees/${r.employeeId}"><strong>${r.employeeName}</strong></a><small class="block muted">${[r.position, r.department].filter(Boolean).join(' · ')}</small></td>
             <td>${r.rating ? html`${ratingBadge(r.rating)}${r.rating.below ? html`<small class="block warn-text">Below ${res.requiredLabel}</small>` : ''}` : html`<span class="muted">Not rated</span>`}</td>
             <td>${r.rating ? html`${r.rating.rater}<small class="block muted">${fmtDate(r.rating.ratedOn)}${r.rating.form ? html` · <button type="button" class="link" data-form="${r.rating.id}">Signed IPCR</button>` : ' · no signed form'}</small>` : ''}</td>
-            <td>${r.rating?.need ? html`${r.rating.need.competency}<small class="block muted">IDP ${r.rating.idpItem?.year || idpYearFor(r.rating.period)}${r.rating.idpItem?.done ? ' · Done' : ''}</small>` : html`<span class="muted">—</span>`}</td>
+            <td>${r.rating?.need ? html`${r.rating.need.competency}<small class="block muted">${r.rating.idpItem ? `IDP ${r.rating.idpItem.year}${r.rating.idpItem.done ? ' · Done' : ''}` : 'No longer in the IDP'}</small>` : html`<span class="muted">—</span>`}</td>
             <td class="row-actions"><button class="btn sm ${r.rating ? '' : 'primary'}" data-rate="${r.employeeId}">${r.rating ? 'Change' : 'Record'}</button></td>
           </tr>`)}</tbody>
         </table>`
@@ -64,7 +64,7 @@ async function ratingsTab(el, query, reload) {
     <div class="stats">
       <div class="card"><small>Rated</small><strong>${res.rated} of ${res.rows.length}</strong><span class="muted small">${res.periodLabel}</span></div>
       <div class="card"><small>Not rated</small><strong>${res.notRated}</strong></div>
-      <div class="card ${res.below ? 'accent' : ''}"><small>Below ${res.requiredLabel}</small><strong>${res.settings.requiredRating === 'off' ? '—' : res.below}</strong><span class="muted small">${res.settings.requiredRating === 'off' ? 'The rule is off (Settings)' : 'Each has a development need in the IDP'}</span></div>
+      <div class="card ${res.below ? 'accent' : ''}"><small>Below ${res.requiredLabel}</small><strong>${res.settings.requiredRating === 'off' ? '—' : res.below}</strong><span class="muted small">${res.settings.requiredRating === 'off' ? 'The rule is off (Settings)' : `${res.withNeed} with a development need in the IDP`}</span></div>
     </div>
     <section class="card">
       <div class="toolbar">
@@ -114,7 +114,7 @@ export function ratingForm({ employee, rating = null, period, periods, settings,
       <div class="grid two">
         <label class="field"><span>Competency to develop</span><input name="competency" value="${need.competency || ''}" maxlength="300" /></label>
         <label class="field"><span>Target date (optional)</span><input type="date" name="targetDate" value="${need.targetDate || ''}" /></label>
-        <label class="field" style="grid-column:1/-1"><span>Development activity</span><input name="activity" value="${need.activity || ''}" maxlength="600" placeholder="e.g. coaching by the supervisor, then a training on it" /></label>
+        <label class="field" style="grid-column:1/-1"><span>Development activity</span><input name="activity" value="${need.activity || ''}" maxlength="500" placeholder="e.g. coaching by the supervisor, then a training on it" /></label>
       </div>
     </fieldset>
     ${rating ? html`<label class="field"><span>Reason for the change</span><input name="note" maxlength="500" placeholder="e.g. Corrected from the signed form" /><span class="hint">Needed when the rating or the development need changes. The employee is told.</span></label>` : ''}

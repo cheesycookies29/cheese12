@@ -19,8 +19,9 @@ const EXE = Buffer.from('MZ\x90\x00\x03\x00\x00\x00').toString('base64');
 
 // 1 December 2026, 10:00: the current rating period is July–December 2026.
 async function school() {
-  const now = Date.parse('2026-12-01T10:00:00');
+  let now = Date.parse('2026-12-01T10:00:00');
   const env = setup({ clock: () => new Date(now), options: { rateLimits: 'off' } });
+  const clock = { set: (local) => (now = Date.parse(local)) };
   const admin = env.client();
   await admin.post('/api/admin/auth/setup', { name: 'Ada Admin', username: 'admin', password: PW });
   const other = await admin.post('/api/admin/campuses', { name: 'North Campus', code: 'NOR' });
@@ -49,7 +50,7 @@ async function school() {
   const bell = (username, kind = null) => data.notifications.filter((n) => n.userId === user(username).id && (!kind || n.kind === kind));
   const rate = (emp, extra = {}) => hr.post('/api/hris/perf/ratings', { employeeId: emp.id, period: '2026-1', rating: 4.25, rater: 'Dean of the college', ratedOn: '2026-07-15', ...extra });
   const trail = (re) => env.api.audit.entries().filter((e) => re.test(e.action));
-  return { env, admin, other, hr, nora, ben, nils, hrEmp, noraEmp, benEmp, nilsEmp, data, user, bell, rate, trail, signIn };
+  return { env, clock, admin, other, hr, nora, ben, nils, hrEmp, noraEmp, benEmp, nilsEmp, data, user, bell, rate, trail, signIn };
 }
 
 test('the rating scale and periods (CSC SPMS)', () => {
@@ -74,8 +75,8 @@ test('ratings: HR records them at its campus; checked; one per period; nobody ra
   await assert.rejects(s.rate(s.noraEmp, { rating: 4.1234 }), /three decimals at most/);
   await assert.rejects(s.rate(s.noraEmp, { rater: '' }), /Say who rated/);
   await assert.rejects(s.rate(s.noraEmp, { ratedOn: '2026-12-02' }), /cannot be in the future/);
-  await assert.rejects(s.rate(s.noraEmp, { period: '2024-1' }), /current rating period and the four before it/);
-  await assert.rejects(s.rate(s.noraEmp, { period: '2027-1' }), /current rating period and the four before it|has not started/);
+  await assert.rejects(s.rate(s.noraEmp, { period: '2024-1' }), /Ratings are recorded for these rating periods/);
+  await assert.rejects(s.rate(s.noraEmp, { period: '2027-1' }), /Ratings are recorded for these rating periods|has not started/);
   await assert.rejects(s.rate(s.noraEmp, { form: { name: 'x.exe', data: EXE } }), /Attach a PDF or a photo/);
   const r = await s.rate(s.noraEmp, { form: { name: 'ipcr.pdf', data: PDF } });
   assert.deepEqual([r.ratingText, r.adjectivalLabel, r.periodLabel, r.below, r.need], ['4.25', 'Very Satisfactory', 'January–June 2026', false, null]);
@@ -290,7 +291,7 @@ test('backups keep only well-formed rows; deleting an employee removes their rat
   await s.hr.post('/api/hris/rewards', { employeeId: s.noraEmp.id, kind: 'Other', title: 'Thanks', date: '2026-10-01', certificate: { name: 'c.pdf', data: PDF } });
   const c = await s.hr.post(`/api/hris/employees/${s.noraEmp.id}/clearance`, { separationDate: '2026-12-31', reason: 'Resignation', offices: ['Library'] });
   await s.hr.post(`/api/hris/clearances/${c.id}/files`, { file: { name: 'x.pdf', data: PDF } });
-  // restore: bad rows go; a second open clearance for one employee goes; an IDP item of a rating not kept is unmarked.
+  // restore: bad rows go; a second open clearance for one employee is kept as cancelled; an IDP item of a rating not kept is unmarked.
   const copy = structuredClone(s.data);
   copy.perfRatings.push({ id: 'bad', employeeId: s.noraEmp.id, period: '2026-1', rating: 4 }, { id: 'x2', employeeId: 'nobody', period: '2026-2', rating: 3 }, { id: 'x3', employeeId: s.benEmp.id, period: 'soon', rating: 3 });
   copy.clearances.push({ ...structuredClone(copy.clearances[0]), id: 'second' });
@@ -298,7 +299,8 @@ test('backups keep only well-formed rows; deleting an employee removes their rat
   restoreLd(copy);
   restorePerf(copy);
   restoreClearances(copy);
-  assert.deepEqual([copy.perfRatings.length, copy.clearances.length, copy.rewards.length], [1, 1, 1]);
+  assert.deepEqual([copy.perfRatings.length, copy.clearances.length, copy.rewards.length], [1, 2, 1]);
+  assert.deepEqual(copy.clearances.map((c) => c.status), ['open', 'cancelled'], 'a second open clearance is kept, cancelled');
   const lost = structuredClone(s.data);
   lost.perfRatings = [];
   restorePerf(lost);
@@ -348,4 +350,91 @@ test('PL-058 loyalty award due date: 10 years of service, then every 5; the next
   assert.equal(loyalty({ hireDate: '2015-06-01', originalAppointmentDate: '2001-01-15' }, '2026-12-01').due, '2026-01-15', 'from the original appointment');
   assert.equal(loyalty({ hireDate: '2020-01-06' }, ''), undefined, 'without today: nothing');
   assert.equal(occurrencesOf({ id: 'e', status: 'Active' }, on, { today: '2026-12-01' }).missing.some((m) => m.kind === 'loyalty'), true);
+});
+
+test('after the QA check: a refused change changes nothing; the employee\'s activity and a Done item survive HR\'s edits; no overlapping periods; the rule applies only when the rating or need changes; repeated item ids', async () => {
+  const s = await school();
+  const r = await s.rate(s.benEmp, { period: '2026-2', rating: 2, ratedOn: '2026-11-30', need: { competency: 'Filing', activity: 'Mentoring' } });
+  const idpOf = () => s.data.ldIdps.find((i) => i.id === r.need.idpId);
+  // A bad file: refused, and the rating, its need and the IDP are as they were, with nothing in the audit log.
+  await assert.rejects(s.hr.put(`/api/hris/perf/ratings/${r.id}`, { rating: 4, note: 'fix', form: { name: 'x.exe', data: EXE } }), /Attach a PDF or a photo/);
+  const stored = s.data.perfRatings.find((x) => x.id === r.id);
+  assert.deepEqual([stored.rating, Boolean(stored.need), idpOf().items.length, stored.updated], [2, true, 1, null]);
+  assert.equal(s.trail(/^Performance: changed/).length, 0);
+  // The employee changes the activity; HR's edit of the remarks leaves it (and sends the old need back harmlessly).
+  const item = idpOf().items[0];
+  await s.ben.put('/api/hris/me/ld/idps/2027', { items: [{ ...item, activity: 'A cataloguing course' }] });
+  let v = await s.hr.put(`/api/hris/perf/ratings/${r.id}`, { remarks: 'Seen', need: { competency: 'Filing', activity: 'A cataloguing course', targetDate: '' } });
+  assert.equal(idpOf().items[0].activity, 'A cataloguing course');
+  assert.equal(v.need.activity, 'A cataloguing course', 'the rating shows the need as it is in the IDP');
+  v = await s.hr.put(`/api/hris/perf/ratings/${r.id}`, { rater: 'Chief Librarian' });
+  assert.equal(idpOf().items[0].activity, 'A cataloguing course');
+  // The rule off, then a form-only edit: the need stays; raised again, a remarks edit of a rating with no need works.
+  await s.hr.put('/api/hris/perf/settings', { requiredRating: 'off' });
+  await s.hr.put(`/api/hris/perf/ratings/${r.id}`, { form: { name: 'f.pdf', data: PDF } });
+  assert.equal(idpOf().items.length, 1);
+  await s.hr.put('/api/hris/perf/settings', { requiredRating: 'very-satisfactory' });
+  const r2 = await s.rate(s.noraEmp, { rating: 3.6 });
+  await s.hr.put('/api/hris/perf/settings', { requiredRating: 'outstanding' }).catch(() => null);
+  await s.hr.put('/api/hris/perf/settings', { requiredRating: 'satisfactory' });
+  const r3 = await s.rate(s.hrEmp.id === s.noraEmp.id ? s.benEmp : s.noraEmp, { period: '2025-2', rating: 3.2, ratedOn: '2026-01-10' });
+  await s.hr.put('/api/hris/perf/settings', { requiredRating: 'very-satisfactory' });
+  assert.equal((await s.hr.put(`/api/hris/perf/ratings/${r3.id}`, { remarks: 'Noted', need: { competency: '', activity: '', targetDate: '' } })).need, null);
+  assert.ok(r2);
+  // No overlapping periods: a yearly rating over a half-year one is refused (and yearly mode offers only years).
+  await s.hr.put('/api/hris/perf/settings', { periods: 'year', requiredRating: 'satisfactory' });
+  await assert.rejects(s.rate(s.benEmp, { period: '2026', rating: 4, ratedOn: '2026-11-30' }), /overlaps 2026|already has a rating for July–December 2026, which overlaps/);
+  await assert.rejects(s.rate(s.benEmp, { period: '2023', rating: 4, ratedOn: '2026-11-30' }), /Ratings are recorded for these rating periods/);
+  // An id given twice by the employee: the second is a new, ordinary item.
+  const locked = idpOf().items[0];
+  const twice = await s.ben.put('/api/hris/me/ld/idps/2027', { items: [locked, { ...locked, activity: 'Copy' }] });
+  assert.equal(new Set(twice.items.map((x) => x.id)).size, 2);
+  assert.deepEqual(twice.items.map((x) => Boolean(x.fromRating)), [true, false]);
+  // Awards are not dated in the future; an office does not sign before the date hired.
+  await assert.rejects(s.hr.post('/api/hris/rewards', { employeeId: s.noraEmp.id, kind: 'Other', title: 'Soon', date: '2027-01-01' }), /cannot be in the future/);
+  const c = await s.hr.post(`/api/hris/employees/${s.noraEmp.id}/clearance`, { separationDate: '2027-01-31', reason: 'Resignation', offices: ['Library'] });
+  await assert.rejects(s.hr.post(`/api/hris/clearances/${c.id}/offices/${c.offices[0].id}`, { status: 'cleared', signedBy: 'X', date: '2019-05-01' }), /before the date hired/);
+});
+
+test('after the QA check: a Done item does not block HR\'s other edits; a completed clearance with a future date closes the record on that date; restore checks a rating and its item point at each other', async () => {
+  const s = await school();
+  // Done: Nora's need is cited by a training that is completed.
+  let idp = await s.nora.put('/api/hris/me/ld/idps/2026', { items: [{ competency: 'Customer service', activity: 'Coaching' }] });
+  await s.nora.post('/api/hris/me/ld/idps/2026/submit');
+  await s.hr.post(`/api/hris/ld/idps/${idp.id}/approve`, {});
+  const r = await s.rate(s.noraEmp, { rating: 2, need: { competency: 'Filing', activity: 'Coaching' } });
+  const x = await s.hr.post('/api/hris/ld/trainings', { title: 'Filing', type: 'Foundation', provider: 'HR', startDate: '2026-12-01', endDate: '2026-12-01', hours: 8, slots: 5 });
+  const a = await s.nora.post('/api/hris/me/ld/applications', { trainingId: x.id, idpItemId: r.need.itemId, reason: 'Need.' });
+  await s.hr.post(`/api/hris/ld/applications/${a.id}/approve`, {});
+  await s.hr.post(`/api/hris/ld/applications/${a.id}/complete`, {});
+  idp = s.data.ldIdps.find((i) => i.id === idp.id);
+  const objective = idp.items.find((it) => it.id === r.need.itemId).objective;
+  await s.hr.put('/api/hris/perf/settings', { requiredRating: 'very-satisfactory' });
+  const v = await s.hr.put(`/api/hris/perf/ratings/${r.id}`, { remarks: 'Trained', need: { competency: 'Filing', activity: 'Coaching', targetDate: '2026-12-31' } });
+  assert.equal(v.idpItem.done, true);
+  assert.equal(idp.items.find((it) => it.id === r.need.itemId).objective, objective, 'a Done item keeps its objective');
+  // A clearance completed before its date: Active until the date, then Inactive (the sweep, or looking at it).
+  let c = await s.hr.post(`/api/hris/employees/${s.benEmp.id}/clearance`, { separationDate: '2026-12-31', reason: 'Resignation', offices: ['Library'] });
+  c = await s.hr.post(`/api/hris/clearances/${c.id}/offices/${c.offices[0].id}`, { status: 'cleared', signedBy: 'Chief Librarian', date: '2026-12-01' });
+  c = await s.hr.post(`/api/hris/clearances/${c.id}/files`, { file: { name: 'f.pdf', data: PDF } });
+  await s.hr.post(`/api/hris/clearances/${c.id}/complete`, {});
+  const ben = () => s.data.employees.find((e) => e.id === s.benEmp.id);
+  assert.equal(ben().status, 'Active');
+  s.clock.set('2026-12-31T08:00:00');
+  await s.hr.get('/api/hris/clearances');
+  assert.deepEqual([ben().status, ben().separationDate], ['Inactive', '2026-12-31']);
+  assert.equal(s.data.clearances.find((y) => y.id === c.id).history.at(-1).action, 'record closed');
+  // Restore: a need is kept only when its item points back; a stray fromRating is unmarked; a second open clearance is cancelled.
+  const copy = structuredClone(s.data);
+  copy.perfRatings.push({ ...structuredClone(copy.perfRatings[0]), id: 'twin', period: '2025-2' });
+  const benIdp = { id: 'benidp', employeeId: s.benEmp.id, year: 2026, status: 'draft', items: [{ id: 'stray', competency: 'X', activity: 'Y', fromRating: r.id }] };
+  copy.ldIdps.push(benIdp);
+  copy.clearances.push({ ...structuredClone(copy.clearances[0]), id: 'open1', status: 'open' }, { ...structuredClone(copy.clearances[0]), id: 'open2', status: 'open' });
+  restoreLd(copy);
+  restorePerf(copy);
+  restoreClearances(copy);
+  assert.equal(copy.perfRatings.find((y) => y.id === r.id).need.itemId, r.need.itemId);
+  assert.equal(copy.perfRatings.find((y) => y.id === 'twin').need.itemId, null);
+  assert.equal(copy.ldIdps.find((i) => i.id === 'benidp').items[0].fromRating, undefined);
+  assert.deepEqual(copy.clearances.filter((y) => y.id.startsWith('open')).map((y) => y.status), ['open', 'cancelled']);
 });

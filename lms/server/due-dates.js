@@ -20,6 +20,7 @@
 //  - My HR record: the employee sees their own upcoming date for the rules that tell the employee.
 //  - Mark done, snooze and reopen are in the audit log; settings changes in the Settings history.
 //  - ATLAS does not link an employee to a head of office or supervisor, so nobody else is told.
+import { sweepSeparations } from './hris-clearance.js';
 import { randomUUID } from 'node:crypto';
 import { HttpError, text } from './util.js';
 import { t } from './validate.js';
@@ -268,7 +269,9 @@ export function registerDueDateRoutes(route, ctx) {
   };
 
   function sweep() {
-    const changed = sweepDueDates(data(), today(), { notify: (ids, entry, opts) => ctx.notify(ids, entry, opts) });
+    // A completed clearance whose date of separation has come closes the record (server/hris-clearance.js, PL-060).
+    const closed = sweepSeparations(data(), today(), ctx.now().toISOString());
+    const changed = sweepDueDates(data(), today(), { notify: (ids, entry, opts) => ctx.notify(ids, entry, opts) }) || closed;
     if (changed) save();
     return changed;
   }

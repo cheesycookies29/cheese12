@@ -118,6 +118,7 @@ function cleanItems(items, existing = []) {
   if (!Array.isArray(items)) fail('The IDP needs its items.');
   if (items.length > LD_LIMITS.items) fail(`An IDP has at most ${LD_LIMITS.items} items.`);
   const ids = new Set(existing.map((i) => i.id));
+  const seen = new Set(); // an id given twice: the second is a new item (and never a locked one)
   return items.map((raw, n) => {
     const i = raw || {};
     const competency = text(i.competency, 300);
@@ -127,8 +128,10 @@ function cleanItems(items, existing = []) {
     const targetDate = text(i.targetDate, 10);
     if (targetDate && (!DATE_RE.test(targetDate) || Number.isNaN(Date.parse(targetDate)))) fail(`Item ${n + 1}: the target date is not a date.`);
     // An item added from an IPCR rating (server/hris-perf.js, PL-056) keeps its mark.
-    const was = existing.find((x) => x.id === i.id);
-    return { id: ids.has(i.id) ? i.id : randomUUID(), competency, objective: text(i.objective, LD_LIMITS.text), activity, targetDate, ...(was?.fromRating ? { fromRating: was.fromRating } : {}) };
+    const repeat = seen.has(i.id);
+    seen.add(i.id);
+    const was = repeat ? null : existing.find((x) => x.id === i.id);
+    return { id: ids.has(i.id) && !repeat ? i.id : randomUUID(), competency, objective: text(i.objective, LD_LIMITS.text), activity, targetDate, ...(was?.fromRating ? { fromRating: was.fromRating } : {}) };
   });
 }
 

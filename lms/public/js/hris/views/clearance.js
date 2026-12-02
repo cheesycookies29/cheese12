@@ -124,7 +124,7 @@ export async function clearanceCard(box, emp) {
   }));
   box.querySelector('#cl-complete')?.addEventListener('click', () => modal({
     title: 'Complete the clearance',
-    subtitle: `Every office has cleared ${emp.firstName}. The separation date (${fmtDate(c.separationDate)}) goes on the record, which becomes Inactive ${c.separationDate <= v.today ? 'now' : 'once you set it on that date'}.`,
+    subtitle: `Every office has cleared ${emp.firstName}. The separation date (${fmtDate(c.separationDate)}) goes on the record, which becomes Inactive ${c.separationDate <= v.today ? 'now' : 'on that date'}.`,
     submitLabel: 'Complete',
     body: html`<label class="field"><span>Note (optional)</span><input name="note" maxlength="500" placeholder="e.g. All accountabilities settled" /></label>`,
     async onSubmit(f) {

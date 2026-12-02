@@ -79,12 +79,15 @@ export function restorePerf(data) {
   const seen = new Set();
   const pairs = new Set();
   const demo = (x) => (x.demo === true ? { demo: true } : {});
-  const items = new Map((data.ldIdps || []).flatMap((i) => (i.items || []).map((it) => [it.id, i])));
+  const items = new Map((data.ldIdps || []).flatMap((i) => (i.items || []).map((it) => [it.id, { idp: i, item: it }])));
+  const claimed = new Set();
   data.perfRatings = (Array.isArray(data.perfRatings) ? data.perfRatings : []).filter((x) => isObj(x) && okId(x.id) && !seen.has(x.id) && employees.has(x.employeeId) && isPeriod(x.period)
     && Number(x.rating) >= RATING_MIN && Number(x.rating) <= RATING_MAX && !pairs.has(`${x.employeeId}|${x.period}`) && seen.add(x.id) && pairs.add(`${x.employeeId}|${x.period}`))
     .map((x) => {
       const n = isObj(x.need) ? x.need : null;
-      const idp = n && okId(n.itemId) ? items.get(n.itemId) : null;
+      // The item must be this employee's and point back at this rating, and no other rating may have it.
+      const hit = n && okId(n.itemId) ? items.get(n.itemId) : null;
+      const idp = hit && hit.idp.employeeId === x.employeeId && hit.item.fromRating === x.id && !claimed.has(n.itemId) && claimed.add(n.itemId) ? hit.idp : null;
       return {
         id: x.id, employeeId: x.employeeId, period: x.period, rating: roundRating(x.rating), rater: str(x.rater, 200), ratedOn: okDate(x.ratedOn) ? x.ratedOn : '', remarks: str(x.remarks, PERF_LIMITS.text),
         form: file(x.form), need: n && typeof n.competency === 'string' && n.competency.trim()
@@ -93,9 +96,8 @@ export function restorePerf(data) {
         recorded: stamp(x.recorded), updated: stamp(x.updated), history: hist(x.history), ...demo(x),
       };
     });
-  // An IDP item still marked as coming from a rating that is not in the backup is an ordinary item.
-  const ratings = new Set(data.perfRatings.map((r) => r.id));
-  for (const i of data.ldIdps || []) for (const it of i.items || []) if (it.fromRating && !ratings.has(it.fromRating)) delete it.fromRating;
+  // An IDP item marked as coming from a rating that does not point back at it is an ordinary item.
+  for (const i of data.ldIdps || []) for (const it of i.items || []) if (it.fromRating && !claimed.has(it.id)) delete it.fromRating;
   const ids = new Set();
   data.rewards = (Array.isArray(data.rewards) ? data.rewards : []).filter((x) => isObj(x) && okId(x.id) && !ids.has(x.id) && employees.has(x.employeeId) && typeof x.title === 'string' && x.title.trim() && okDate(x.date) && ids.add(x.id))
     .map((x) => ({
@@ -195,13 +197,18 @@ export function registerPerfRoutes(route, ctx) {
     const item = idp?.items.find((it) => it.id === r.need.itemId);
     if (!item) return null;
     const done = itemDoneBy(apps(), idp.id, item.id);
-    return { idpId: idp.id, year: idp.year, idpStatus: idp.status, itemId: item.id, competency: item.competency, done: Boolean(done), doneBy: done?.no || '' };
+    return { idpId: idp.id, year: idp.year, idpStatus: idp.status, itemId: item.id, competency: item.competency, activity: item.activity, targetDate: item.targetDate || '', done: Boolean(done), doneBy: done?.no || '' };
   };
   const ratingView = (r) => {
     const [key, label] = adjectivalOf(r.rating);
-    return { ...r, ...empFields(employee(r.employeeId)), periodLabel: periodLabel(r.period), ratingText: ratingText(r.rating), adjectival: key, adjectivalLabel: label, below: belowRequired(r.rating, settings().requiredRating), idpItem: itemOfNeed(r) };
+    const item = itemOfNeed(r);
+    const need = r.need ? { ...r.need, ...(item ? { competency: item.competency, activity: item.activity, targetDate: item.targetDate } : {}) } : null;
+    return { ...r, need, ...empFields(employee(r.employeeId)), periodLabel: periodLabel(r.period), ratingText: ratingText(r.rating), adjectival: key, adjectivalLabel: label, below: belowRequired(r.rating, settings().requiredRating), idpItem: item };
   };
-  const allowedPeriods = () => [...new Set([...recentPeriods(today(), settings().periods, 4), ...recentPeriods(today(), settings().periods === 'year' ? 'semester' : 'year', settings().periods === 'year' ? 4 : 2)])];
+  // The periods HR may record: of the kind in the settings, the current one and those before it (four
+  // half-years, or two years), so the IDP a development need goes to is one the employee can still change.
+  const periodsBack = () => (settings().periods === 'year' ? 2 : 4);
+  const allowedPeriods = () => recentPeriods(today(), settings().periods, periodsBack());
   const periodParam = (p) => {
     const s = settings();
     // By default the last period that ended: ratings are recorded after a period ends.
@@ -222,8 +229,8 @@ export function registerPerfRoutes(route, ctx) {
     const counts = Object.fromEntries(ADJECTIVAL.map(([k]) => [k, 0]));
     for (const r of out) if (r.rating) counts[r.rating.adjectival] += 1;
     return {
-      period, periodLabel: periodLabel(period), periods: recentPeriods(today(), s.periods, 4).map((p) => ({ id: p, label: periodLabel(p) })), settings: s, requiredLabel: requiredLabel(s.requiredRating),
-      rows: out, counts, rated: out.filter((r) => r.rating).length, notRated: out.filter((r) => !r.rating).length, below: out.filter((r) => r.rating?.below).length,
+      period, periodLabel: periodLabel(period), periods: allowedPeriods().map((p) => ({ id: p, label: periodLabel(p) })), settings: s, requiredLabel: requiredLabel(s.requiredRating),
+      rows: out, counts, rated: out.filter((r) => r.rating).length, notRated: out.filter((r) => !r.rating).length, below: out.filter((r) => r.rating?.below).length, withNeed: out.filter((r) => r.rating?.need).length,
       campusName: campusName(data(), campusId), today: today(), scale: ADJECTIVAL,
     };
   });
@@ -242,7 +249,7 @@ export function registerPerfRoutes(route, ctx) {
     return {
       ratings: ratings().filter((r) => r.employeeId === emp.id).sort((a, b) => b.period.localeCompare(a.period)).map(ratingView),
       awards: awards().filter((r) => r.employeeId === emp.id).sort((a, b) => b.date.localeCompare(a.date)).map(awardView),
-      settings: settings(), periods: recentPeriods(today(), settings().periods, 4).map((p) => ({ id: p, label: periodLabel(p) })), requiredLabel: requiredLabel(settings().requiredRating),
+      settings: settings(), periods: allowedPeriods().map((p) => ({ id: p, label: periodLabel(p) })), requiredLabel: requiredLabel(settings().requiredRating),
     };
   });
 
@@ -251,7 +258,7 @@ export function registerPerfRoutes(route, ctx) {
     if (!belowRequired(rating, settings().requiredRating)) return null;
     const n = raw || {};
     const competency = text(n.competency, 300);
-    const activity = text(n.activity, PERF_LIMITS.text);
+    const activity = text(n.activity, LD_LIMITS.text); // an IDP item holds 500 characters
     const label = requiredLabel(settings().requiredRating);
     if (!competency) fail(`${ratingText(rating)} (${adjectivalOf(rating)[1]}) is below the required rating (${label}): say which competency the employee should develop. It goes to their IDP.`);
     if (!activity) fail('Say the development activity for it (e.g. coaching by the supervisor, a training).');
@@ -272,7 +279,7 @@ export function registerPerfRoutes(route, ctx) {
       idps().push(idp);
       history(idp, user, 'drafted', `Started by HR with a development need. ${note}`);
     } else {
-      if (idp.items.length >= LD_LIMITS.items) fail(`${plainName(emp)}'s IDP for ${year} already has ${LD_LIMITS.items} items, the most it can hold. Ask them to remove one, then record the rating.`);
+      if (idp.items.length >= LD_LIMITS.items) fail(`${plainName(emp)}'s IDP for ${year} already has ${LD_LIMITS.items} items, the most it can hold. An item must come off first: the employee removes one while the IDP is a draft or returned (return it to them if it is submitted or approved); then record the rating.`);
       idp.items.push(item);
       idp.updatedAt = iso();
       history(idp, user, 'development need added', note);
@@ -293,7 +300,9 @@ export function registerPerfRoutes(route, ctx) {
     }
     idp.items = idp.items.filter((it) => it.id !== item.id);
     idp.updatedAt = iso();
-    history(idp, user, 'development need removed', `${why}: "${item.competency}" is taken off.`);
+    // A draft left empty (HR started it for this need) goes with it.
+    if (!idp.items.length && idp.status === 'draft') data().ldIdps = idps().filter((i) => i.id !== idp.id);
+    else history(idp, user, 'development need removed', `${why}: "${item.competency}" is taken off.`);
     return 'removed';
   }
   // A development need changed on a rating that stays below: the item follows, unless it is Done.
@@ -302,9 +311,11 @@ export function registerPerfRoutes(route, ctx) {
     const item = idp?.items.find((it) => it.id === r.need.itemId);
     if (!item) return addNeed(r, need, user);
     const done = itemDoneBy(apps(), idp.id, item.id);
-    if (done && (item.competency !== need.competency || item.activity !== need.activity)) fail(`"${item.competency}" is Done in the IDP (${done.no} was completed for it): its words stay. Only its target date can change.`);
-    if (item.competency !== need.competency || item.activity !== need.activity || item.targetDate !== need.targetDate) {
-      Object.assign(item, { competency: need.competency, activity: need.activity, targetDate: need.targetDate || '', objective: needObjective(settings().requiredRating, r.period).slice(0, LD_LIMITS.text) });
+    const words = item.competency !== need.competency || item.activity !== need.activity;
+    if (done && words) fail(`"${item.competency}" is Done in the IDP (${done.no} was completed for it): its words stay. Only its target date can change.`);
+    if (words || (item.targetDate || '') !== (need.targetDate || '')) {
+      // The objective follows a new competency only (a Done item keeps it).
+      Object.assign(item, { competency: need.competency, activity: need.activity, targetDate: need.targetDate || '', ...(item.competency !== need.competency ? { objective: needObjective(settings().requiredRating, r.period).slice(0, LD_LIMITS.text) } : {}) });
       idp.updatedAt = iso();
       history(idp, user, 'development need changed', `From the IPCR rating for ${periodLabel(r.period)}: ${need.competency}`);
     }
@@ -331,10 +342,12 @@ export function registerPerfRoutes(route, ctx) {
     notOwn(user, emp.id, 'record an IPCR rating');
     const period = text(body.period, 10);
     if (!isPeriod(period)) fail('Pick the rating period.');
-    if (!allowedPeriods().includes(period)) fail(`Ratings are recorded for the current rating period and the four before it (${recentPeriods(today(), settings().periods, 4).map(periodLabel).join('; ')}).`);
+    if (!allowedPeriods().includes(period)) fail(`Ratings are recorded for these rating periods: ${allowedPeriods().map(periodLabel).join('; ')}.`);
     if (periodRange(period).start > today()) fail('That rating period has not started.');
-    const dup = ratings().find((r) => r.employeeId === emp.id && r.period === period);
-    if (dup) fail(`${plainName(emp)} already has a rating for ${periodLabel(period)} (${ratingText(dup.rating)}): change that one instead.`);
+    // One rating for any stretch of time: a yearly rating cannot overlap a semestral one.
+    const range = periodRange(period);
+    const dup = ratings().find((r) => r.employeeId === emp.id && periodRange(r.period).start <= range.end && periodRange(r.period).end >= range.start);
+    if (dup) fail(dup.period === period ? `${plainName(emp)} already has a rating for ${periodLabel(period)} (${ratingText(dup.rating)}): change that one instead.` : `${plainName(emp)} already has a rating for ${periodLabel(dup.period)}, which overlaps ${periodLabel(period)}.`);
     if (ratings().length >= PERF_LIMITS.ratings * 20) fail('Too many ratings are stored.');
     const fields = cleanRatingFields(body);
     const need = cleanNeed(body.need, fields.rating);
@@ -360,40 +373,57 @@ export function registerPerfRoutes(route, ctx) {
     const fields = cleanRatingFields({ ...r, ...body, rating: body.rating ?? r.rating }, r);
     const note = text(body.note, 500);
     const was = ratingBody(r);
-    const need = cleanNeed(body.need ?? r.need, fields.rating);
+    // The need as it stands in the IDP now (the employee may have changed its activity or target date).
+    const item = itemOfNeed(r);
+    const current = r.need ? { competency: item?.competency ?? r.need.competency, activity: item?.activity ?? r.need.activity, targetDate: item?.targetDate ?? r.need.targetDate ?? '' } : null;
+    const ratingChanged = fields.rating !== r.rating;
+    const asked = body.need && typeof body.need === 'object' ? { competency: text(body.need.competency, 300), activity: text(body.need.activity, LD_LIMITS.text), targetDate: text(body.need.targetDate, 10) } : null;
+    // An empty need box (the rating had none) is no change.
+    const askedAny = asked && (asked.competency || asked.activity || asked.targetDate);
+    const needChanged = Boolean(askedAny && (!current || asked.competency !== current.competency || asked.activity !== current.activity || asked.targetDate !== (current.targetDate || '')));
+    // The rule applies again only when the rating or the need changes: an edit of the remarks or the form keeps
+    // the need as it is, whatever the required rating is now.
+    const reapply = ratingChanged || needChanged;
+    const need = reapply ? cleanNeed(asked || current, fields.rating) : undefined;
     const changes = ['rating', 'rater', 'ratedOn', 'remarks'].filter((k) => String(fields[k]) !== String(r[k] ?? ''));
-    if ((changes.includes('rating') || need?.competency !== r.need?.competency) && !note) fail('Say why the rating or the development need changes (e.g. "Corrected from the signed form").');
-    // The development need first (it may refuse), then the form, then the rating.
+    const newCompetency = reapply && (need?.competency || null) !== (current?.competency || null);
+    if ((ratingChanged || newCompetency) && !note) fail('Say why the rating or the development need changes (e.g. "Corrected from the signed form").');
+    // The new file first: a file that is refused changes nothing.
+    const newForm = body.form ? files.save(body.form, user, 'ipcr') : null;
     let needNote = '';
-    const before = { ...r };
-    Object.assign(r, fields);
+    const before = structuredClone({ r, idps: idps() });
     try {
-      if (need) r.need = changeNeed(r, need, user);
-      else if (r.need) {
-        const how = dropNeed(r, user, `The rating for ${periodLabel(r.period)} is now ${ratingText(fields.rating)} (${adjectivalOf(fields.rating)[1]})`);
-        needNote = how === 'kept' ? ' · The development need stays in the IDP (an application cites it)' : how === 'removed' ? ' · The development need was taken off the IDP' : '';
-        r.need = null;
+      Object.assign(r, fields);
+      if (reapply) {
+        if (need) r.need = r.need ? changeNeed(r, need, user) : addNeed(r, need, user);
+        else if (r.need) {
+          const how = dropNeed(r, user, `The rating for ${periodLabel(r.period)} is now ${ratingText(fields.rating)} (${adjectivalOf(fields.rating)[1]})`);
+          needNote = how === 'kept' ? ' · The development need stays in the IDP (an application cites it)' : how === 'removed' ? ' · The development need was taken off the IDP' : '';
+          r.need = null;
+        }
       }
     } catch (err) {
-      Object.assign(r, before);
+      files.remove(newForm);
+      Object.assign(r, before.r);
+      data().ldIdps = before.idps;
       throw err;
     }
-    if (body.form) {
-      const old = r.form;
-      r.form = files.save(body.form, user, 'ipcr');
-      files.remove(old);
+    if (newForm) {
+      files.remove(r.form);
+      r.form = newForm;
       changes.push('signed IPCR');
     } else if (body.removeForm && r.form) {
       files.remove(r.form);
       r.form = null;
       changes.push('signed IPCR removed');
     }
-    if (!changes.length && !needNote && need?.competency === before.need?.competency && need?.activity === before.need?.activity && need?.targetDate === before.need?.targetDate) return ratingView(r);
+    if (!changes.length && !needNote && !needChanged) return ratingView(r);
     r.updated = stampOf(user);
     history(r, user, 'changed', `${was} → ${ratingBody(r)}${note ? ` · ${note}` : ''}`);
-    log(user, 'Performance: changed an IPCR rating', ratingTarget(r), { ip, agent, detail: `${was} → ${ratingBody(r)}${changes.length ? ` · Changed: ${changes.join(', ')}` : ''}${needNote}${note ? ` · Reason: ${note}` : ''}` });
-    if (changes.includes('rating') || needNote || need?.competency !== before.need?.competency) {
-      tell(r.employeeId, user, 'perf.changed', `${user.name} changed your IPCR rating for ${periodLabel(r.period)}`, `${ratingText(r.rating)}, ${adjectivalOf(r.rating)[1]}${needNote}${need && need.competency !== before.need?.competency ? ` · Development need in your IDP: ${need.competency}` : ''}${note ? ` · Reason: ${note}` : ''}`, '/hris/#/me/development');
+    const needText = needChanged && need ? ` · Development need: ${need.competency}` : '';
+    log(user, 'Performance: changed an IPCR rating', ratingTarget(r), { ip, agent, detail: `${was} → ${ratingBody(r)}${changes.length ? ` · Changed: ${changes.join(', ')}` : ''}${needText}${needNote}${note ? ` · Reason: ${note}` : ''}` });
+    if (ratingChanged || needNote || needChanged) {
+      tell(r.employeeId, user, 'perf.changed', `${user.name} changed your IPCR rating for ${periodLabel(r.period)}`, `${ratingText(r.rating)}, ${adjectivalOf(r.rating)[1]}${needNote}${needChanged && need ? ` · Development need in your IDP: ${need.competency}` : ''}${note ? ` · Reason: ${note}` : ''}`, '/hris/#/me/development');
     }
     save();
     return ratingView(r);
@@ -409,7 +439,7 @@ export function registerPerfRoutes(route, ctx) {
     files.remove(r.form);
     data().perfRatings = ratings().filter((x) => x.id !== r.id);
     log(user, 'Performance: removed an IPCR rating', ratingTarget(r), { ip, agent, detail: `${ratingBody(r)} · Reason: ${note}${how === 'kept' ? ' · The development need stays in the IDP (an application cites it)' : how === 'removed' ? ' · The development need was taken off the IDP' : ''}` });
-    tell(r.employeeId, user, 'perf.removed', `${user.name} removed your IPCR rating for ${periodLabel(r.period)}`, `Reason: ${note}`, '/hris/#/me/development');
+    tell(r.employeeId, user, 'perf.removed', `${user.name} removed your IPCR rating for ${periodLabel(r.period)}`, `Reason: ${note}${how === 'removed' ? ' · Its development need was taken off your IDP' : how === 'kept' ? ' · Its development need stays in your IDP (a training application cites it)' : ''}`, '/hris/#/me/development');
     save();
     return { ok: true };
   }, { audit: false, body: { note: t.str(1000) } });
@@ -423,7 +453,8 @@ export function registerPerfRoutes(route, ctx) {
     const title = text(body.title ?? existing?.title, PERF_LIMITS.title);
     if (!title) fail('Give the award as written on the certificate (e.g. "Loyalty award, 15 years of service").');
     const date = text(body.date ?? existing?.date, 10);
-    if (!okDate(date) || date < '1950-01-01' || date > '2100-12-31') fail('Pick the date the award was given.');
+    if (!okDate(date) || date < '1950-01-01') fail('Pick the date the award was given.');
+    if (date > today()) fail('The date given cannot be in the future: record an award once it is given.');
     const v = body.amount ?? existing?.amount;
     const amount = v === '' || v == null ? 0 : Math.round(Number(v) * 100) / 100;
     if (!(amount >= 0) || amount > PERF_LIMITS.amount) fail('Cash amount: an amount in pesos, 0 or more (0 for a non-cash award).');

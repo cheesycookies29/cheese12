@@ -196,7 +196,7 @@ export function occurrencesOf(emp, settings, { gov = true, stepsIn = () => 8, as
       const from = addDays(today, -365);
       let n = s.loyalty.years;
       while (addYears(base, n) < from && n < 80) n += LOYALTY_EVERY;
-      if (n < 80) add('loyalty', addYears(base, n), base, `${n} years of service from ${shortDate(base)}${base === emp.hireDate && !dates.originalAppointmentDate.value ? ' (date hired)' : ''}`);
+      if (n < 80) add('loyalty', addYears(base, n), base, `${n} year${n === 1 ? '' : 's'} of service from ${shortDate(base)}${base === emp.hireDate && !dates.originalAppointmentDate.value ? ' (date hired)' : ''}`);
     } else missing.push({ kind: 'loyalty', reason: 'No date of original appointment or date hired' });
   }
   return { list: out, missing };

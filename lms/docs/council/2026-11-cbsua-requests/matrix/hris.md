@@ -140,7 +140,7 @@ means nothing needs to be built; an estimate in brackets ("— (later: M)") is f
 |---|---|---|---|---|---|---|
 | People (HRIS) | 27 | 3 | 31 | 0 | 6 | 67 |
 
-Updated 2026-12-02: PL-056 (IPCR ratings linked to the IDP), PL-058 (rewards and recognition, with a loyalty award due date) and PL-060 (the offboarding clearance) moved from Missing to Has, after an analysis of People written before the build (`analysis/2026-12-02-hris-pl056-pl058-pl060.md`) and a QA check. No HRIS item is Missing now.
+Updated 2026-12-02: PL-056 (IPCR ratings linked to the IDP), PL-058 (rewards and recognition, with a loyalty award due date) and PL-060 (the offboarding clearance) moved from Missing to Has, after an analysis of People written before the build (`analysis/2026-12-02-hris-pl056-pl058-pl060.md`) and a QA check, whose 12 findings were fixed the same day (a refused change no longer half-applies; the employee's changes to a development need are kept; no overlapping rating periods; a completed clearance closes the record on the date of separation). No HRIS item is Missing now.
 
 Updated 2026-12-01: PL-047 (proportional deductions for faculty), PL-054 (the IDP in training applications) and PL-055 (the Learning & development module) moved from Missing to Has, after an analysis of People written before the build (`analysis/2026-12-01-hris-pl047-pl054-pl055.md`) and a QA check of the computations; its findings were fixed the same day (faculty: weekdays without classes stay work days, a class day with no class taught is an absence, every campus's classes; L&D: hours caps, Done items locked, correcting a completion).
 

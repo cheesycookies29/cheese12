@@ -35,6 +35,22 @@ const plainName = (e) => (e ? `${e.firstName} ${e.lastName}` : 'An employee');
 // The open clearance of an employee, or null (server/hris.js: no Inactive by Edit while one is open).
 export const openClearanceOf = (data, employeeId) => rows(data).find((c) => c.employeeId === employeeId && c.status === 'open') || null;
 
+// A completed clearance whose date of separation has come: the record becomes Inactive that day (checked by the
+// due-dates sweep four times a day, and whenever the clearances are looked at). Returns how many changed.
+export function sweepSeparations(data, today, at = new Date().toISOString()) {
+  let n = 0;
+  for (const c of rows(data)) {
+    if (c.status !== 'completed' || c.separationDate > today) continue;
+    const emp = (data.employees || []).find((e) => e.id === c.employeeId);
+    if (!emp || emp.status !== 'Active' || emp.separationDate !== c.separationDate) continue;
+    emp.status = 'Inactive';
+    emp.updatedAt = at;
+    c.history = [...(c.history || []), { action: 'record closed', at, by: null, byName: 'ATLAS', note: `The date of separation (${c.separationDate}) came: the employee record is now Inactive.` }].slice(-200);
+    n += 1;
+  }
+  return n;
+}
+
 // ----- Tidying -----
 export function forgetClearanceEmployees(data, gone, removeFile = () => {}) {
   for (const c of rows(data)) if (gone.has(c.employeeId)) for (const f of c.files || []) removeFile(f.id);
@@ -56,9 +72,14 @@ export function restoreClearances(data) {
   const seen = new Set();
   const open = new Set();
   data.clearances = (Array.isArray(data.clearances) ? data.clearances : []).filter((c) => isObj(c) && okId(c.id) && !seen.has(c.id) && employees.has(c.employeeId) && okDate(c.separationDate)
-    && CLEARANCE_STATUSES.some(([k]) => k === c.status) && Array.isArray(c.offices) && !(c.status === 'open' && open.has(c.employeeId)) && seen.add(c.id) && (c.status !== 'open' || open.add(c.employeeId)))
+    && CLEARANCE_STATUSES.some(([k]) => k === c.status) && Array.isArray(c.offices) && seen.add(c.id))
     .map((c) => {
       const ids = new Set();
+      // A second open clearance for one employee, or an open one without a valid office, is kept as Cancelled
+      // (with its files), never dropped and never completable.
+      const validOffices = c.offices.filter((o) => isObj(o) && okId(o.id) && typeof o.office === 'string' && o.office.trim()).length;
+      const extra = c.status === 'open' && (open.has(c.employeeId) || !validOffices);
+      if (c.status === 'open' && !extra) open.add(c.employeeId);
       return {
         id: c.id, employeeId: c.employeeId, separationDate: c.separationDate, reason: str(c.reason, CLEARANCE_LIMITS.reason), status: c.status,
         offices: c.offices.filter((o) => isObj(o) && okId(o.id) && typeof o.office === 'string' && o.office.trim() && !ids.has(o.id) && ids.add(o.id)).slice(0, CLEARANCE_LIMITS.offices).map((o) => ({
@@ -66,7 +87,8 @@ export function restoreClearances(data) {
           date: okDate(o.date) ? o.date : '', remarks: str(o.remarks, CLEARANCE_LIMITS.remarks), recorded: stamp(o.recorded),
         })),
         files: (Array.isArray(c.files) ? c.files : []).filter((f) => isObj(f) && okId(f.id)).slice(0, CLEARANCE_LIMITS.files).map((f) => ({ id: f.id, name: str(f.name, 200) || 'file', type: str(f.type, 80), size: Number(f.size) || 0, label: str(f.label, 120), uploadedAt: okIso(f.uploadedAt) ? f.uploadedAt : null, uploadedBy: by(f.uploadedBy), uploadedByName: str(f.uploadedByName, 200) })),
-        started: stamp(c.started), closed: stamp(c.closed), closeNote: str(c.closeNote, CLEARANCE_LIMITS.note),
+        started: stamp(c.started), closed: extra ? null : stamp(c.closed), closeNote: extra ? 'Restored from a backup as cancelled: another clearance of this employee was open, or it had no office.' : str(c.closeNote, CLEARANCE_LIMITS.note),
+        ...(extra ? { status: 'cancelled' } : {}),
         history: (Array.isArray(c.history) ? c.history : []).filter((h) => isObj(h) && typeof h.action === 'string' && okIso(h.at)).slice(-200).map((h) => ({ action: str(h.action, 60), at: h.at, by: by(h.by), byName: str(h.byName, 200), note: str(h.note, 500) })),
         ...(c.demo === true ? { demo: true } : {}),
       };
@@ -168,7 +190,11 @@ export function registerClearanceRoutes(route, ctx) {
   }, { body: { offices: t.arr(t.str(300), 60), reasons: t.arr(t.str(300), 60) } });
 
   // ----- HR -----
+  const settle = () => {
+    if (sweepSeparations(data(), today(), iso())) save();
+  };
   route('GET', '/api/hris/clearances', 'hris:employees.view', ({ query, campusId }) => {
+    settle();
     const all = rows(data()).filter((c) => employee(c.employeeId)?.campusId === campusId);
     const status = CLEARANCE_STATUSES.some(([k]) => k === query.status) ? query.status : '';
     return {
@@ -177,6 +203,7 @@ export function registerClearanceRoutes(route, ctx) {
     };
   });
   route('GET', '/api/hris/employees/:id/clearance', 'hris:employees.view', ({ params, campusId }) => {
+    settle();
     const emp = employeeAt(campusId, params.id);
     const mine = rows(data()).filter((c) => c.employeeId === emp.id).sort((a, b) => (b.status === 'open') - (a.status === 'open') || String(b.started?.at || '').localeCompare(String(a.started?.at || '')));
     return { clearances: mine.map(view), settings: settings(), today: today(), employeeStatus: emp.status, separationDate: emp.separationDate || '' };
@@ -188,10 +215,10 @@ export function registerClearanceRoutes(route, ctx) {
     const fields = cleanStart(body, emp);
     const offices = cleanOffices(body.offices ?? settings().offices);
     const c = { id: randomUUID(), employeeId: emp.id, ...fields, status: 'open', offices, files: [], started: stampOf(user), closed: null, closeNote: '', history: [] };
-    history(c, user, 'started', `${fields.reason} · separation on ${fmtDay(fields.separationDate)} · ${offices.length} offices`);
+    history(c, user, 'started', `${fields.reason} · separation on ${fmtDay(fields.separationDate)} · ${offices.length === 1 ? '1 office' : `${offices.length} offices`}`);
     rows(data()).push(c);
     log(user, 'started a clearance', c, { ip, agent, detail: `${fields.reason} · ${fields.separationDate} · Offices: ${offices.map((o) => o.office).join(', ')}` });
-    tell(emp.id, user, 'started', 'HR started your clearance', `${fields.reason} · Separation on ${fmtDay(fields.separationDate)} · ${offices.length} offices to clear you · My HR record shows which are left`);
+    tell(emp.id, user, 'started', 'HR started your clearance', `${fields.reason} · Separation on ${fmtDay(fields.separationDate)} · ${offices.length === 1 ? '1 office' : `${offices.length} offices`} to clear you · My HR record shows which are left`);
     save();
     return view(c);
   }, { audit: false, body: START_BODY });
@@ -225,6 +252,8 @@ export function registerClearanceRoutes(route, ctx) {
       const date = text(body.date, 10);
       if (!okDate(date)) fail('Pick the date the office signed.');
       if (date > today()) fail('The date signed cannot be in the future.');
+      const emp = employee(c.employeeId);
+      if (emp?.hireDate && date < emp.hireDate) fail(`The date signed cannot be before the date hired (${fmtDay(emp.hireDate)}).`);
       Object.assign(o, { status, signedBy, date, remarks, recorded: stampOf(user) });
       history(c, user, 'office cleared', `${o.office} · ${signedBy} · ${fmtDay(date)}${remarks ? ` · ${remarks}` : ''}`);
       log(user, 'an office cleared the employee', c, { ip, agent, detail: `${o.office} · signed by ${signedBy} on ${date}` });
@@ -275,7 +304,7 @@ export function registerClearanceRoutes(route, ctx) {
     emp.separationDate = c.separationDate;
     if (c.separationDate <= today()) emp.status = 'Inactive';
     emp.updatedAt = iso();
-    history(c, user, 'completed', `${note ? `${note} · ` : ''}The record: separated on ${fmtDay(c.separationDate)}${emp.status === 'Inactive' ? ', Inactive' : ' (still Active until then)'}`);
+    history(c, user, 'completed', `${note ? `${note} · ` : ''}The record: separated on ${fmtDay(c.separationDate)}${emp.status === 'Inactive' ? ', Inactive' : ' (Active until then; ATLAS makes it Inactive on that date)'}`);
     log(user, 'completed a clearance', c, { ip, agent, detail: `${c.reason} · ${c.separationDate} · record was ${was}, now ${emp.status}${note ? ` · ${note}` : ''}` });
     tell(emp.id, user, 'completed', 'Your clearance is complete', `Every office has cleared you · Separation on ${fmtDay(c.separationDate)}`);
     save();

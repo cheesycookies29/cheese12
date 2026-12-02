@@ -870,7 +870,7 @@ On (the default), every training application must cite an item of the employee's
 
 The IPCR itself stays on your school's form, filled and rated by the supervisor. In ATLAS you record its **final rating** for each rating period, with the signed form. A rating below the **required rating** adds a development need to the employee's IDP.
 
-1. Open **Performance (IPCR)**. Pick the **Rating period** (January–June or July–December; the current one and the four before it).
+1. Open **Performance (IPCR)**. Pick the **Rating period**: January–June or July–December, the current one and the four before it (once a year: this year and the two before it). It opens on the last period that ended.
 2. On an employee's row, choose **Record** (or **Change** for one already rated).
 3. Type the **Final rating** as the form gives it, from 1 to 5 with up to three decimals (e.g. `4.25`). The adjectival rating shows under it.
 4. Type who it was **Rated by** (the immediate supervisor, as signed) and pick the **Date rated**. Type **Remarks** if you like.
@@ -890,7 +890,7 @@ The IPCR itself stays on your school's form, filled and rated by the supervisor.
 
 The development need goes to the employee's IDP for the year the **next** rating period starts: a rating for January–June 2026 goes to the IDP for 2026; one for July–December 2026 goes to the IDP for 2027. If they have no IDP for that year, a draft is started with it. The item is marked **From the IPCR**: the employee cannot remove it or change its competency and objective, but can change the activity and target date, and cites it in a training application like any other item. The employee is told on the bell, and sees their ratings, with the signed form, under **My development**.
 
-To correct a rating, choose **Change**, type the new rating and a **Reason for the change**, and choose **Save**. A rating that now meets the required rating takes the development need off the IDP again, unless a training application cites it (then it stays, as an ordinary item). **Remove this rating** (with a reason) does the same. You cannot record or change your own rating. **Export CSV** gives the period's list as a spreadsheet; the same ratings, and the awards, are on each employee record under **Performance and rewards**.
+To correct a rating, choose **Change**, type the new rating and a **Reason for the change**, and choose **Save**. Changing only the remarks or the signed form leaves the development need as it is, even if the required rating has changed since. A rating cannot overlap another of the same employee (a yearly rating and a half-year one). A rating that now meets the required rating takes the development need off the IDP again, unless a training application cites it (then it stays, as an ordinary item). **Remove this rating** (with a reason) does the same. You cannot record or change your own rating. **Export CSV** gives the period's list as a spreadsheet; the same ratings, and the awards, are on each employee record under **Performance and rewards**.
 
 ### Set the rating periods and the required rating
 
@@ -927,7 +927,7 @@ When an employee resigns, retires or leaves, their clearance records which offic
 
 ![Separation & clearance on the employee record](hr-clearance.jpg)
 
-Completing writes the date of separation on the employee record and makes it **Inactive** once that date has come (before then, set it to Inactive on the day). While a clearance is open, the record cannot be set to Inactive with **Edit**: complete the clearance, or **Cancel the clearance** with a reason if the separation does not happen. Use **Change** to move the date, change the reason, or add or drop an office (an office that has cleared stays). **Clearances** lists every clearance at the campus, with the offices still to clear; the sidebar counts the open ones. You cannot work on your own clearance.
+Completing writes the date of separation on the employee record and makes it **Inactive**: at once if the date has passed, otherwise on that date (ATLAS does it; payroll leaves Inactive employees out, as always). While a clearance is open, the record cannot be set to Inactive with **Edit**: complete the clearance, or **Cancel the clearance** with a reason if the separation does not happen. Use **Change** to move the date, change the reason, or add or drop an office (an office that has cleared stays). **Clearances** lists every clearance at the campus, with the offices still to clear; the sidebar counts the open ones. You cannot work on your own clearance.
 
 The offices offered and the reasons are under **Clearances → Settings** (for those who can change HR settings) and in the Settings center, under **ATLAS People → Separation and clearance**.
 
