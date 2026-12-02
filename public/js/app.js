@@ -547,7 +547,7 @@ function renderNav(module, force = false) {
   const items = visible.filter((n, i) => !n.heading || (visible[i + 1] && !visible[i + 1].heading));
   mount(document.getElementById('nav'), html`
     ${panel ? html`<div class="nav-module" title="Admin panel"><span class="mod-ic">${glyph('shield-check', 18)}</span><span><strong>Admin panel</strong><small>CORE · Administration</small></span></div>` : ''}
-    ${m ? html`<div class="nav-module" title="${m.name}"><span class="mod-ic">${glyph(m.glyph, 18)}</span><span><strong>${m.name}</strong><small>${m.code}${moduleOn(m.id) ? '' : ' · Off for the company'}</small></span></div>` : ''}
+    ${m ? html`<div class="nav-module" title="${m.name}"><span class="mod-ic">${glyph(m.glyph, 18)}</span><span><strong>${m.name}</strong>${moduleOn(m.id) ? '' : html`<small>Off for the company</small>`}</span></div>` : ''}
     ${items.map((n) =>
       n.favorites
         ? html`<div id="nav-favs" class="nav-favs"></div>`

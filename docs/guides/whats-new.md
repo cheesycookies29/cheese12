@@ -9,6 +9,10 @@ order: 2
 
 ## December 2026
 
+### A darker top bar, and no more module codes (0.81)
+- The **top bar** is now a dark charcoal, so it stands apart from the light page below it; in dark mode it is a lighter slate than the page. Your company's colour shows in the line under a button you point at. The menus that open from the bar (Modules, Notifications, the one under your name) look as before. The **Chat** and **Help & guides** pages have the same bar.
+- The codes **MOD-01**, **MOD-02**… are gone from the CORE home, the top of each module's side menu and Admin panel → Modules, and **INT-** and **TOOL-** from the integration and tool cards. Admin panel → Modules shows what each module is for instead.
+
 ### Chat on phones (0.80.1)
 - On a phone, the **New chat** button on the Chat page is on screen again: the list of conversations was wider than the screen and pushed it off to the right. Long last messages now end in "…", as on a computer.
 

@@ -4952,3 +4952,30 @@ a.dm-main:hover strong { color: var(--brand-text); }
 .ic-duo .t { fill: var(--ic-tone); opacity: var(--ic-tone-o); }
 :is(.sys-mini.locked, .sys-mini.soon:not(.accent-gold), .sys-card.locked, .sys-card.soon:not(.accent-gold), .mod-tile.locked, .mod-tile.soon:not(.accent-gold), .access-list li.shut) .ic-duo .t { fill: currentColor; opacity: 0.25; }
 :is(.nav-module .mod-ic, .admin-panel-card .ic-box) { --ic-tone-o: 0.9; }
+
+/* Ink (0.81): the top bar is a warm near-black, so it stands apart from the light page and its white
+   cards; in dark mode it is lighter than the page instead. The company colour stays in the hover
+   line and focus ring (a light tint of --brand, so any company colour works). The menus that open
+   from the bar stay light: only the bar's own words, icons and rules take the ink colours. Also on
+   the Chat and Help pages, which share the bar. At the end of the file so it wins over the earlier
+   top bar rules; nothing is set on .topbar's text colour, so the menus inside it keep theirs. */
+:root { --hd-bg: #1f1b1d; --hd-text: #d6d2d4; --hd-strong: #ffffff; --hd-muted: #b3adb0; --hd-rule: rgba(255, 255, 255, 0.18); --hd-hover: rgba(255, 255, 255, 0.08); --hd-line: color-mix(in srgb, var(--brand) 35%, #ffffff); --hd-chip: rgba(255, 255, 255, 0.13); }
+:root[data-theme='dark'] { --hd-bg: #1c2537; --hd-text: #d3dae5; --hd-muted: #a7b2c3; --hd-hover: rgba(255, 255, 255, 0.07); --hd-chip: rgba(255, 255, 255, 0.11); }
+.topbar { background: var(--hd-bg); border-bottom-color: var(--hd-bg); }
+.topbar .brand, .topbar .brand strong, .topbar .brand .core-word strong { color: var(--hd-strong); }
+.topbar .brand small, .topbar .brand .core-word em { color: var(--hd-muted); }
+.topbar .brand img.core-mark.on-light { display: none; }
+.topbar .brand img.core-mark.on-dark { display: block; }
+.topbar .top-act { color: var(--hd-text); }
+.topbar .top-act:is(:hover, :focus-visible, [aria-expanded='true']) { color: var(--hd-strong); background: var(--hd-hover); box-shadow: inset 0 -2px 0 var(--hd-line); }
+.topbar .top-act:focus-visible::after { border-color: var(--hd-line); }
+.topbar .user-menu::before { background: var(--hd-rule); }
+.topbar .user-btn { color: var(--hd-strong); }
+.topbar .user-btn:hover, .topbar .user-btn[aria-expanded='true'] { background: var(--hd-hover); }
+.topbar .user-btn small, .topbar .user-btn > .ic { color: var(--hd-muted); }
+.topbar .user-btn:focus-visible { outline-color: var(--hd-line); }
+.topbar .user-btn .avatar:not(:has(img)) { background: var(--hd-chip); color: var(--hd-strong); }
+.topbar .icon-btn, .topbar .round-btn { color: var(--hd-text); background: transparent; border-color: var(--hd-rule); }
+.topbar .icon-btn:hover, .topbar .round-btn:hover { color: var(--hd-strong); background: var(--hd-hover); }
+.topbar :is(.icon-btn, .round-btn):focus-visible { outline: 2px solid var(--hd-line); outline-offset: 2px; }
+#menu-btn .dot, .topbar .notif-count { border-color: var(--hd-bg); }

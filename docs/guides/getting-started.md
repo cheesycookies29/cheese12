@@ -54,7 +54,7 @@ Below them, **Tools** holds what anyone can use, whatever their module. **PDF St
 ![Tools on the CORE home](getting-started-tools.jpg)
 
 3. Choose **Open Human Resource Management**. The module opens on your own page, **My Home**.
-4. Look at the left: the **side menu** of the module. At the top is the module's name and code (*Human Resource Management · MOD-01*). Under **My account** are your own pages. Juan also sees **Approvals**, because he supervises two people. At the bottom is **Send feedback**.
+4. Look at the left: the **side menu** of the module. At the top is the module's name (*Human Resource Management*). Under **My account** are your own pages. Juan also sees **Approvals**, because he supervises two people. At the bottom is **Send feedback**.
 
 ![A module: the side menu on the left, and the top bar](getting-started-module.jpg)
 

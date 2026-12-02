@@ -152,3 +152,27 @@ test('with reduced motion the actions do not animate', () => {
   assert.ok(anim.length);
   for (const b of anim) assert.equal(b.query, '(prefers-reduced-motion: no-preference)');
 });
+
+// Ink (0.81): the bar is a warm near-black (lighter than the page in dark mode); its words, the muted
+// lines and the hover line stay readable on it, whatever the company colour.
+test('the Ink top bar: readable words on it in light and dark, a brand-tinted hover line for every preset', () => {
+  const line = (sel) => css.split('\n').find((l) => l.startsWith(`${sel} { --hd-bg:`)) || '';
+  const tok = (sel, name) => line(sel).match(new RegExp(`--${name}: (#[0-9a-f]{6})`, 'i'))?.[1];
+  for (const sel of [':root', ":root[data-theme='dark']"]) {
+    const bg = tok(sel, 'hd-bg');
+    assert.ok(bg, `--hd-bg in ${sel}`);
+    for (const name of ['hd-text', 'hd-muted']) {
+      const fg = tok(sel, name) || tok(':root', name);
+      assert.ok(contrast(fg, bg) >= 4.5, `${name} on ${bg}: ${contrast(fg, bg).toFixed(2)}`);
+    }
+    assert.ok(contrast('#ffffff', bg) >= 4.5, `white on ${bg}`);
+  }
+  // The hover line is 35% of the company colour mixed with white: at least 3 : 1 on the ink bar.
+  const mix = (hex) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.35 + 255 * 0.65).toString(16).padStart(2, '0')).join('');
+  const presets = Object.values(THEMES).map((t) => t.brand).filter(Boolean);
+  assert.ok(presets.length > 0);
+  for (const b of presets) assert.ok(contrast(mix(b), '#1f1b1d') >= 3, `hover line for ${b}`);
+  // The menus opened from the bar keep their own colours: nothing sets the bar's text colour.
+  assert.doesNotMatch(css, /\.topbar \{ background: var\(--hd-bg\);[^}]*[;{] *color:/);
+  assert.match(css, /\.topbar \.brand img\.core-mark\.on-light \{ display: none; \}/);
+});

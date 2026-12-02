@@ -47,7 +47,9 @@ const freePort = () => new Promise((resolve) => {
 // ----- A throw-away CORE with the demo data -----
 const port = await freePort();
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'core-journeys-'));
-const server = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', DB_FILE: path.join(dir, 'db.json'), RATE_LIMITS: 'off', OPEN_BROWSER: '' }, stdio: ['ignore', 'ignore', 'inherit'] });
+// The server runs in Philippine time, as production does (deploy/aws sets Asia/Manila): between
+// midnight and 8 AM Manila a UTC server would still be on the previous day.
+const server = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, TZ: 'Asia/Manila', PORT: String(port), HOST: '127.0.0.1', DB_FILE: path.join(dir, 'db.json'), RATE_LIMITS: 'off', OPEN_BROWSER: '' }, stdio: ['ignore', 'ignore', 'inherit'] });
 const BASE = `http://127.0.0.1:${port}`;
 for (let i = 0; i < 150; i++) {
   try {

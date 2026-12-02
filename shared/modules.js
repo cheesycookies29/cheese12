@@ -94,8 +94,8 @@ export const MODULE_PARTS = {
 // gone from the CORE home, the modules menu and the side menu, for everyone (administrators too);
 // shown again with the same switch. `where`: where it shows.
 export const ROADMAP = [
-  ...MODULES.filter((m) => m.status !== 'live').map((m) => ({ id: m.id, kind: 'module', name: m.name, code: m.code, glyph: m.glyph, accent: m.accent || null, where: 'The CORE home and the modules menu' })),
-  ...INTEGRATIONS.map((i) => ({ id: i.id, kind: 'integration', name: i.name, code: i.code, glyph: i.glyph, accent: null, where: 'Integrations on the CORE home' })),
+  ...MODULES.filter((m) => m.status !== 'live').map((m) => ({ id: m.id, kind: 'module', name: m.name, code: m.code, tagline: m.tagline || '', glyph: m.glyph, accent: m.accent || null, where: 'The CORE home and the modules menu' })),
+  ...INTEGRATIONS.map((i) => ({ id: i.id, kind: 'integration', name: i.name, code: i.code, tagline: i.tagline || '', glyph: i.glyph, accent: null, where: 'Integrations on the CORE home' })),
   { id: 'replication', kind: 'feature', name: 'Data replication', code: 'IT Asset Management', glyph: 'database', accent: null, where: 'The IT Asset Management side menu' },
 ];
 export const ROADMAP_KINDS = { module: 'Modules', integration: 'Integrations', feature: 'Pages in a module' };

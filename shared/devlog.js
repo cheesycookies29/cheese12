@@ -29,6 +29,19 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.81.0-alpha',
+    date: '2026-12-02',
+    title: 'Ink top bar, and no more module codes on screen',
+    modules: ['system'],
+    notes: 'Draft 2 ("Ink") of the header colour drafts of 2 December: the white bar blended into the near-white page and white cards. The codes stay in shared/modules.js (data), not on screen.',
+    changes: [
+      ['improved', 'system', 'Top bar (styles.css, last block): --hd-* tokens; a warm near-black bar (#1f1b1d) in light mode, a slate lighter than the page (#1c2537) in dark mode. Words and icons #d6d2d4 / white, muted lines #b3adb0 (all at least 4.5 : 1); hover and keyboard focus: a faint light tint and a line in 35 % of the company colour mixed with white (at least 3 : 1 for every preset). The CORE mark uses its light version on the bar. Nothing sets the bar\'s text colour, so the menus that open from it keep theirs. The Chat and Help pages share it (their round buttons take the ink colours).'],
+      ['improved', 'system', 'Module codes off the screen: MOD-0n on the CORE home cards, TOOL-0n and INT-0n on the tool and integration cards, MOD-0n under the module name at the top of the side menu (now only "Off for the company" when it is) and in Admin panel → Modules (now the module\'s one-line description; ROADMAP entries carry it too).'],
+      ['fixed', 'system', 'The browser journeys start their server in Philippine time, as production runs (deploy/aws sets Asia/Manila): between midnight and 8 AM Manila a UTC server was still on the previous day, and "Clock in from the CORE home" failed.'],
+      ['improved', 'system', 'Tests: test/topbar.test.js checks the ink bar\'s contrast in light and dark and the hover line for every brand preset, and that the bar does not set the text colour of its menus. Getting started updated; every guide screenshot retaken.'],
+    ],
+  },
+  {
     version: '0.80.1-alpha',
     date: '2026-12-02',
     title: 'Chat on phones: New chat is on screen',

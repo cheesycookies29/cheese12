@@ -136,7 +136,7 @@ export async function launcherView(el) {
     const home = ctx.moduleHome(m.id);
     const figures = stats[m.id] || [];
     const off = !moduleOn(m.id);
-    const top = html`<span class="sys-top"><span class="sys-ic">${glyph(m.glyph, 26)}</span>${off ? html`<span class="badge gray" title="Turned off for the company: only administrators see it">${icon('lock', 12)} Off</span>` : html`<span class="sys-code">${m.code}</span>`}</span>`;
+    const top = html`<span class="sys-top"><span class="sys-ic">${glyph(m.glyph, 26)}</span>${off ? html`<span class="badge gray" title="Turned off for the company: only administrators see it">${icon('lock', 12)} Off</span>` : ''}</span>`;
     return home
       ? html`<a class="sys-card" href="#${home}" data-module="${m.id}">
           ${top}
@@ -209,7 +209,7 @@ export async function launcherView(el) {
   // Tools (0.64): work anyone can do, whatever their module (PDF Studio), as cards like the
   // integrations', but they open.
   const toolCard = (t) => html`<a class="sys-card int-card tool-card" href="#${t.home}" data-tool="${t.id}">
-      <span class="sys-top"><span class="sys-ic">${glyph(t.glyph, 24)}</span>${moduleOn(t.id) ? html`<span class="badge int-badge">${t.code}</span>` : html`<span class="badge gray" title="Turned off for the company: only administrators see it">${icon('lock', 12)} Off</span>`}</span>
+      <span class="sys-top"><span class="sys-ic">${glyph(t.glyph, 24)}</span>${moduleOn(t.id) ? '' : html`<span class="badge gray" title="Turned off for the company: only administrators see it">${icon('lock', 12)} Off</span>`}</span>
       <strong class="sys-name" style="font-size:20px">${t.name}</strong>
       <p>${t.description}</p>
       <ul class="int-feats" aria-label="What it does">${t.features.map((f) => html`<li>${f}</li>`)}</ul>
