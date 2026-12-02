@@ -4924,7 +4924,11 @@ a.dm-main:hover strong { color: var(--brand-text); }
 .chat-settings .form-actions { margin-top: 12px; }
 
 @media (max-width: 760px) {
-  .chat-page { grid-template-columns: 1fr; }
+  /* minmax(0, 1fr), not 1fr (0.80.1): a 1fr column is at least as wide as its content, and each
+     conversation's one-line preview made the list 646 px wide on a 390 px phone, with New chat
+     off-screen. The previews now end in an ellipsis, as on a computer. */
+  .chat-page { grid-template-columns: minmax(0, 1fr); }
+  .chat-side, .chat-main { min-width: 0; }
   .chat-page.has-open .chat-side { display: none; }
   .chat-page:not(.has-open) .chat-main { display: none; }
   .chat-side { border-right: 0; }

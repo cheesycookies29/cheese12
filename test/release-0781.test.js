@@ -74,3 +74,10 @@ test('the guest check-in form checks the surname and the 4 digits (or the email)
   assert.match(form, /verifyForm\(!useEmail, sn\.value\)/, 'switching keeps the surname');
   assert.ok(form.indexOf("return fail(") < form.indexOf('busy();'), 'checked before sending');
 });
+
+test('Chat on a phone: the conversation list may not grow past the screen (0.80.1)', () => {
+  const phone = css.slice(css.indexOf('.chat-page { grid-template-columns: minmax(0, 1fr); }') - 400, css.indexOf('.chat-page { grid-template-columns: minmax(0, 1fr); }') + 200);
+  assert.match(phone, /@media \(max-width: 760px\)/);
+  assert.match(phone, /\.chat-side, \.chat-main \{ min-width: 0; \}/);
+  assert.doesNotMatch(css, /\.chat-page \{ grid-template-columns: 1fr; \}/);
+});

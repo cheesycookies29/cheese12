@@ -9,6 +9,9 @@ order: 2
 
 ## December 2026
 
+### Chat on phones (0.80.1)
+- On a phone, the **New chat** button on the Chat page is on screen again: the list of conversations was wider than the screen and pushed it off to the right. Long last messages now end in "…", as on a computer.
+
 ### Today on the CORE home (0.80)
 - The big coloured banner at the top of the **CORE home** is now one short line, so your modules move up. It greets you by name with today's date, in Philippine time whatever your computer's clock says. See [Getting started](getting-started#walkthrough).
 - If you keep attendance, the line shows where you stand (*Not clocked in*, *In since 8:44 AM · 3 h 10 min*, *Clocked out at 6:01 PM*) with a **Clock in** or **Clock out** button. It works exactly like the one on **My Home**. See [Clock in and out](employee#clock-in-and-out).

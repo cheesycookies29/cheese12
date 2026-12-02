@@ -383,6 +383,19 @@ await journey('Clock in from the CORE home', async (pages) => {
 // Chat (0.77): two people on their Chat pages; one sends a message and a picture, the other sees
 // them (the chat button's count first), opens the picture and reacts; the first sees the reaction
 // arrive by itself (the waiting request), without reloading.
+// Chat on a phone (0.80.1): the conversation list fits the screen and New chat can be tapped
+// (it was 646 px wide on a 390 px phone, with New chat off-screen).
+await journey('Chat on a phone: New chat is on screen and opens', async (pages) => {
+  const p = await signIn('employee.demo', DEMO_PW, PHONE);
+  pages.push(p);
+  await p.goto(`${BASE}/chat/`);
+  await p.waitForSelector('#ch-new');
+  const box = await p.evaluate(() => { const r = document.querySelector('#ch-new').getBoundingClientRect(); const side = document.querySelector('.chat-side').getBoundingClientRect(); return { right: r.right, side: side.width, vw: innerWidth }; });
+  if (box.right > box.vw || box.side > box.vw) throw new Error(`New chat ends at ${Math.round(box.right)} px and the list is ${Math.round(box.side)} px wide on a ${box.vw} px screen.`);
+  await p.tap('#ch-new');
+  await p.waitForSelector('.modal #cn-q', { timeout: 5000 });
+});
+
 await journey('Chat: two people, a file and a reaction', async (pages) => {
   const juan = await signIn('employee.demo');
   pages.push(juan);

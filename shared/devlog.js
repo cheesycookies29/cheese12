@@ -29,6 +29,17 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.80.1-alpha',
+    date: '2026-12-02',
+    title: 'Chat on phones: New chat is on screen',
+    modules: ['system'],
+    notes: 'QA finding D-14 (also in Classic before the Dossier work): fixed in styles.css, the same fix as the one kept in the parked Dossier branch.',
+    changes: [
+      ['fixed', 'system', 'Chat\'s page on a phone (760 px and narrower): the conversation list was a 1fr grid column, at least as wide as its content, and each conversation\'s one-line preview made it 646 px wide on a 390 px screen, so New chat sat off-screen. The column is now minmax(0, 1fr) with min-width: 0 on the list and the conversation; previews end in an ellipsis.'],
+      ['improved', 'system', 'Journey "Chat on a phone: New chat is on screen and opens" (390 px, touch) and a style test.'],
+    ],
+  },
+  {
     version: '0.80.0-alpha',
     date: '2026-12-02',
     title: 'The CORE home starts with a Today line: greeting, attendance and what is due',
