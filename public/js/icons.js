@@ -1,5 +1,8 @@
 // Outline icons (24×24, drawn with the current text colour). icon('home') returns markup for html``.
+// They draw CORE's ordinary UI: toolbars, buttons, menus and row actions. The modules, tools,
+// integrations and Admin tiles have pictures of their own: glyph() below.
 import { raw } from './ui.js';
+import { PH } from './vendor/phosphor-duotone.js';
 
 const P = {
   bold: '<path d="M7 5h6a3.5 3.5 0 010 7H7z"/><path d="M7 12h7a3.5 3.5 0 010 7H7z"/>',
@@ -122,6 +125,16 @@ export const iconSvg = (name, size = 18) =>
   `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || P.file}</svg>`;
 
 export const icon = (name, size) => raw(iconSvg(name, size));
+
+// The picture of a module, tool, integration or Admin tile (0.78): Phosphor Icons, duotone weight (MIT,
+// vendor/phosphor-duotone.js), named as Phosphor names them ('handshake', 'kanban'), so a module's
+// picture never changes an icon of the UI. The outline takes the text colour; the second tone
+// (class="t") takes the company's accent, in light and dark mode (--ic-tone in css/styles.css).
+// An unknown name draws the four squares of "modules".
+export const GLYPHS = Object.freeze(Object.keys(PH));
+export const glyphSvg = (name, size = 20) =>
+  `<svg class="ic ic-duo" width="${size}" height="${size}" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" focusable="false">${Object.hasOwn(PH, name) ? PH[name] : PH['squares-four']}</svg>`;
+export const glyph = (name, size) => raw(glyphSvg(name, size));
 
 // File category → icon name.
 export const CATEGORY_ICON = { pdf: 'file', document: 'file', spreadsheet: 'table', presentation: 'slides', image: 'image', video: 'video', audio: 'music', archive: 'folder', link: 'link', other: 'file' };

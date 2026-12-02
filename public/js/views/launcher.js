@@ -7,7 +7,7 @@ import { MODULES, MODULE_TOOLS, INTEGRATIONS, TOOLS } from '../modules.js';
 import { roleOverrides } from '/shared/roles.js';
 import { unseenCount } from './devlog.js';
 import { html, mount, toast } from '../ui.js';
-import { icon } from '../icons.js';
+import { icon, glyph } from '../icons.js';
 import { homeForms } from './forms.js';
 import { carousel } from '../carousel.js';
 
@@ -101,7 +101,7 @@ export async function launcherView(el) {
     const home = ctx.moduleHome(m.id);
     const figures = stats[m.id] || [];
     const off = !moduleOn(m.id);
-    const top = html`<span class="sys-top"><span class="sys-ic">${icon(m.glyph, 26)}</span>${off ? html`<span class="badge gray" title="Turned off for the company: only administrators see it">${icon('lock', 12)} Off</span>` : html`<span class="sys-code">${m.code}</span>`}</span>`;
+    const top = html`<span class="sys-top"><span class="sys-ic">${glyph(m.glyph, 26)}</span>${off ? html`<span class="badge gray" title="Turned off for the company: only administrators see it">${icon('lock', 12)} Off</span>` : html`<span class="sys-code">${m.code}</span>`}</span>`;
     return home
       ? html`<a class="sys-card" href="#${home}" data-module="${m.id}">
           ${top}
@@ -120,7 +120,7 @@ export async function launcherView(el) {
   // A module still in development: greyed out at the end of the row, as on the ATLAS home.
   // C-suite (accent: gold) has a gold accent: the executive module.
   const soonCard = (m) => html`<div class="sys-card soon${m.accent ? ` accent-${m.accent}` : ''}" data-module="${m.id}" aria-disabled="true" title="${m.name} is coming soon">
-      <span class="sys-top"><span class="sys-ic">${icon(m.glyph, 26)}</span><span class="badge ${m.accent === 'gold' ? 'gold' : 'gray'}">${icon('lock', 12)} Coming soon</span></span>${m.tagline ? html`<span class="sys-tagline">${m.tagline}</span>` : ''}
+      <span class="sys-top"><span class="sys-ic">${glyph(m.glyph, 26)}</span><span class="badge ${m.accent === 'gold' ? 'gold' : 'gray'}">${icon('lock', 12)} Coming soon</span></span>${m.tagline ? html`<span class="sys-tagline">${m.tagline}</span>` : ''}
       <strong class="sys-name" style="font-size:20px">${m.name}</strong>
       <p>${m.description}</p>
       <span class="sys-open">Not available yet</span>
@@ -152,7 +152,7 @@ export async function launcherView(el) {
     const off = !soonOne && !moduleOn(m.id);
     const sub = soonOne ? 'Coming soon' : !home ? 'No access' : off ? 'Off for the company' : (stats[m.id] || [])[0] || m.tagline;
     const cls = `sys-mini${soonOne ? ' soon' : !home ? ' locked' : ''}${m.accent ? ` accent-${m.accent}` : ''}`;
-    const inner = html`<span class="sys-ic">${icon(m.glyph, 20)}</span><span class="grow"><strong>${m.short || m.name}</strong><small>${soonOne || !home ? html`${icon('lock', 11)} ` : ''}${sub}</small></span>`;
+    const inner = html`<span class="sys-ic">${glyph(m.glyph, 20)}</span><span class="grow"><strong>${m.short || m.name}</strong><small>${soonOne || !home ? html`${icon('lock', 11)} ` : ''}${sub}</small></span>`;
     if (!home) return html`<div class="${cls}" data-module="${m.id}" aria-disabled="true" title="${m.name}: ${soonOne ? 'coming soon' : 'no access, ask your administrator'}">${inner}</div>`;
     return html`<div class="sys-mini-slot${on ? ' pinned' : ''}" data-module="${m.id}"><a class="${cls}" href="#${home}" title="Open ${m.name}">${inner}</a>
       <button type="button" class="sys-pin" data-pin="${m.id}" aria-pressed="${on ? 'true' : 'false'}" aria-label="${on ? `Unpin ${m.name}` : `Pin ${m.name} to the front`}" title="${on ? 'Pinned to the front: click to unpin' : 'Pin to the front'}">${icon('star', 16)}</button></div>`;
@@ -160,27 +160,27 @@ export async function launcherView(el) {
   const compactItems = () => html`${ordered().map(mini)}${soon.map(mini)}`;
   // Integrations (0.49): the services CORE will connect to, under Your modules, as cards (or tiles
   // in the compact view) coming soon, like the modules on the roadmap. Nothing to open yet.
-  // Each card has its colour (0.50) and shows the link to come: CORE's mark, a dashed wire with a
-  // dot travelling along it, and the service's icon; then what it will bring, as chips (which say
-  // what the tag line says on the compact tile).
-  const intCard = (i) => html`<div class="sys-card soon int-card int-${i.accent}" data-integration="${i.id}" aria-disabled="true" title="${i.name} is coming soon">
-      <span class="sys-top"><span class="int-link" aria-hidden="true"><span class="int-core"><img class="on-light" src="/img/core-mark-brand.svg" alt="" /><img class="on-dark" src="/img/core-mark.svg" alt="" /></span><span class="int-wire"><span class="int-dot"></span></span><span class="sys-ic">${icon(i.glyph, 22)}</span></span><span class="badge int-badge">${icon('lock', 12)} Coming soon</span></span>
+  // Each card shows the link to come: CORE's mark, a dashed wire with a dot travelling along it, and
+  // the service's icon; then what it will bring, as chips (which say what the tag line says on the
+  // compact tile). In the company's colours, like the modules (0.78; each had its own before, 0.50).
+  const intCard = (i) => html`<div class="sys-card soon int-card" data-integration="${i.id}" aria-disabled="true" title="${i.name} is coming soon">
+      <span class="sys-top"><span class="int-link" aria-hidden="true"><span class="int-core"><img class="on-light" src="/img/core-mark-brand.svg" alt="" /><img class="on-dark" src="/img/core-mark.svg" alt="" /></span><span class="int-wire"><span class="int-dot"></span></span><span class="sys-ic">${glyph(i.glyph, 22)}</span></span><span class="badge int-badge">${icon('lock', 12)} Coming soon</span></span>
       <strong class="sys-name" style="font-size:20px">${i.name}</strong>
       <p>${i.description}</p>
       <ul class="int-feats" aria-label="What it will bring">${i.features.map((f) => html`<li>${f}</li>`)}</ul>
       <span class="sys-open">${icon('clock', 14)} Not available yet</span>
     </div>`;
-  const intMini = (i) => html`<div class="sys-mini soon int-mini int-${i.accent}" data-integration="${i.id}" aria-disabled="true" title="${i.name}: coming soon"><span class="sys-ic">${icon(i.glyph, 20)}</span><span class="grow"><strong>${i.name}</strong><small>${icon('lock', 11)} Coming soon</small></span></div>`;
-  // Tools (0.64): work anyone can do, whatever their module (PDF Studio), as cards in their colour
-  // (like the integrations, but they open).
-  const toolCard = (t) => html`<a class="sys-card int-card tool-card int-${t.accent}" href="#${t.home}" data-tool="${t.id}">
-      <span class="sys-top"><span class="sys-ic">${icon(t.glyph, 24)}</span>${moduleOn(t.id) ? html`<span class="badge int-badge">${t.code}</span>` : html`<span class="badge gray" title="Turned off for the company: only administrators see it">${icon('lock', 12)} Off</span>`}</span>
+  const intMini = (i) => html`<div class="sys-mini soon int-mini" data-integration="${i.id}" aria-disabled="true" title="${i.name}: coming soon"><span class="sys-ic">${glyph(i.glyph, 20)}</span><span class="grow"><strong>${i.name}</strong><small>${icon('lock', 11)} Coming soon</small></span></div>`;
+  // Tools (0.64): work anyone can do, whatever their module (PDF Studio), as cards like the
+  // integrations', but they open.
+  const toolCard = (t) => html`<a class="sys-card int-card tool-card" href="#${t.home}" data-tool="${t.id}">
+      <span class="sys-top"><span class="sys-ic">${glyph(t.glyph, 24)}</span>${moduleOn(t.id) ? html`<span class="badge int-badge">${t.code}</span>` : html`<span class="badge gray" title="Turned off for the company: only administrators see it">${icon('lock', 12)} Off</span>`}</span>
       <strong class="sys-name" style="font-size:20px">${t.name}</strong>
       <p>${t.description}</p>
       <ul class="int-feats" aria-label="What it does">${t.features.map((f) => html`<li>${f}</li>`)}</ul>
       <span class="sys-open">Open ${t.name} ${icon('chevronRight', 16)}</span>
     </a>`;
-  const toolMini = (t) => html`<a class="sys-mini int-mini tool-mini int-${t.accent}" href="#${t.home}" data-tool="${t.id}"><span class="sys-ic">${icon(t.glyph, 20)}</span><span class="grow"><strong>${t.short || t.name}</strong><small>${moduleOn(t.id) ? t.tagline : 'Off for the company'}</small></span></a>`;
+  const toolMini = (t) => html`<a class="sys-mini int-mini tool-mini" href="#${t.home}" data-tool="${t.id}"><span class="sys-ic">${glyph(t.glyph, 20)}</span><span class="grow"><strong>${t.short || t.name}</strong><small>${moduleOn(t.id) ? t.tagline : 'Off for the company'}</small></span></a>`;
   // Cards (the sliding row) or Compact (all at once): kept in this browser, like the theme. Until
   // someone chooses, every screen starts in Compact (0.75.4; before, only phones did).
   const VIEW_KEY = 'core-home-view';
@@ -191,12 +191,13 @@ export async function launcherView(el) {
   } catch {}
   const viewSwitch = () => html`<div class="seg-btns sys-view" role="group" aria-label="How to show the modules">${[['cards', 'Cards'], ['compact', 'Compact']].map(([k, label]) => html`<button type="button" data-view="${k}" class="${view === k ? 'active' : ''}" aria-pressed="${view === k ? 'true' : 'false'}" title="${k === 'compact' ? 'Every module at once, in a grid' : 'Large cards with live figures, in a sliding row'}">${label}</button>`)}</div>`;
 
-  // Administration: the Admin panel first, then shortcuts to the pages used most.
+  // Administration: the Admin panel first, then shortcuts to the pages used most, each with its picture
+  // (Phosphor duotone, as the modules'; Users & Access has its own since 0.78, no longer HR's).
   const admin = [
-    can('users.manage') && ['/admin/users', 'users', 'Users & Access', 'Accounts, sign-in and 2-step'],
-    can('settings.center') && ['/admin/config', 'search', 'Settings center', 'Every setting, its history and undo'],
+    can('users.manage') && ['/admin/users', 'user-gear', 'Users & Access', 'Accounts, sign-in and 2-step'],
+    can('settings.center') && ['/admin/config', 'magnifying-glass', 'Settings center', 'Every setting, its history and undo'],
     can('devlog.view') && ['/admin/devlog', 'code', 'Dev log', 'What changed in each release', devlogNew],
-    can('feedback.view') && ['/admin/feedback', 'message', 'Feedback inbox', 'What users are telling you', feedbackNew],
+    can('feedback.view') && ['/admin/feedback', 'chat-circle-text', 'Feedback inbox', 'What users are telling you', feedbackNew],
   ].filter(Boolean);
   const offCount = MODULES.filter((m) => m.status === 'live' && !moduleOn(m.id)).length;
 
@@ -241,11 +242,11 @@ export async function launcherView(el) {
       ? html`<section class="hub-wrap">
           <div class="card-head"><h2>${icon('settings')} Administration</h2><span class="muted small">Applies to every module</span></div>
           <a class="admin-panel-card" href="#/admin/dashboard" data-module="admin">
-            <span class="ic-box">${icon('shield', 26)}</span>
+            <span class="ic-box">${glyph('shield-check', 26)}</span>
             <span class="grow"><strong>Admin panel</strong><small>Users and roles, modules, the Settings center, branding, sign-in security, records and backups${offCount ? ` · ${offCount} module${offCount === 1 ? '' : 's'} off` : ''}</small></span>
             <span class="sys-open">Open ${icon('chevronRight', 16)}</span>
           </a>
-          ${admin.length ? html`<div class="admin-tiles">${admin.map(([href, ic, title, sub, count]) => html`<a class="admin-tile" href="#${href}"><span class="ic-box">${icon(ic, 20)}</span><span class="grow"><strong>${title}</strong><small>${sub}</small></span>${count ? html`<span class="count">${count} new</span>` : icon('chevronRight', 16)}</a>`)}</div>` : ''}
+          ${admin.length ? html`<div class="admin-tiles">${admin.map(([href, ic, title, sub, count]) => html`<a class="admin-tile" href="#${href}"><span class="ic-box">${glyph(ic, 20)}</span><span class="grow"><strong>${title}</strong><small>${sub}</small></span>${count ? html`<span class="count">${count} new</span>` : icon('chevronRight', 16)}</a>`)}</div>` : ''}
         </section>`
       : ''}
 

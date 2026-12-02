@@ -29,6 +29,20 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.78.0-alpha',
+    date: '2026-12-02',
+    title: 'New pictures for the modules, tools and integrations, and cleaner tiles',
+    modules: ['system'],
+    notes: 'Phosphor Icons 2.1.1, duotone weight (MIT), vendored as data in public/js/vendor/phosphor-duotone.js with phosphor-duotone.LICENSE.txt (22 icons, the 20% tone marked class="t"); glyph() in public/js/icons.js draws them, by Phosphor name, so no line icon of the UI changes. Chosen after the icon research of 1 and 2 December (Phosphor over Solar, CC BY 4.0, and IconPark, archived).',
+    changes: [
+      ['improved', 'system', 'Module, tool, integration and Admin pictures in Phosphor duotone wherever they are drawn: the CORE home (Cards and Compact, Integrations, Tools, the Admin panel card and tiles), the modules menu, the side menu\'s module header, Admin panel → Modules and Dashboard, "What you can open" on a profile and PDF Studio\'s title. The outline takes the text colour (--brand-text), the second tone the company\'s accent (--ic-tone: var(--accent), 55% light, 80% dark, 90% on hover); locked and coming-soon tiles grey it; C-suite keeps its gold.'],
+      ['improved', 'system', 'New meanings (shared/modules.js glyph): Sales & CRM handshake (was chart), Projects kanban (layers), Finance calculator (wallet), Procurement shopping-cart (receipt), CodeRabbit git-pull-request (code), PhilGEPS bank (building). Users & Access takes user-gear (it repeated HR\'s users); the Admin panel shield-check in the side menu and modules menu too (was the settings gear).'],
+      ['improved', 'system', 'Clean tiles (styles.css): no coloured edge stripes (.sys-mini, .sys-card, .tile, .fm-card, .pm-fav-card, the gold and integration ones), no gradient icon boxes, glows, washes or dot field; neutral borders; icon boxes a faint brand tint (--tile-ic-bg). Integrations and tools follow the brand: their own hues (.int-blue … .int-red, the accent field of INTEGRATIONS and TOOLS) are removed.'],
+      ['improved', 'system', 'One hover for every tile that opens something, shared by keyboard focus (:focus-visible): brand border, a faint brand tint, a raised shadow, a 2 px lift and a deeper icon box, plus a 2 px focus ring; the modules menu tints with an inset line. prefers-reduced-motion drops the lift and the transitions.'],
+      ['improved', 'system', 'Tests: test/module-icons.test.js (every module, tool, integration, roadmap and Admin picture is vendored; the licence; the six meanings and no shared pictures; screens draw them with glyph(); no stripe, gradient or glow on a tile; focus styles and reduced motion). test/integrations.test.js checks the integrations have no colour of their own (it pinned the four hues and icons.js names); test/favorite-modules.test.js pins confetti for the YEP tool (was party). Getting started and What\'s new updated, the home, menu and Admin screenshots retaken.'],
+    ],
+  },
+  {
     version: '0.77.0-alpha',
     date: '2026-11-30',
     title: 'Chat: messages between people, from every module (ported from ATLAS)',

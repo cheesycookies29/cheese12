@@ -1,5 +1,6 @@
 // CORE's modules, as shown on the launcher and in the module switcher. Live modules have
-// screens and a home route; the rest are on the roadmap. `glyph` names an icon in icons.js;
+// screens and a home route; the rest are on the roadmap. `glyph` names its picture, a Phosphor duotone
+// icon (glyph() in public/js/icons.js, vendored in public/js/vendor/phosphor-duotone.js; 0.78);
 // `short` is the name on a tile of the modules menu; `accent: 'gold'` marks the executive module.
 // Shared by the server (which refuses the API of a module that is turned off) and the browser.
 export const MODULES = [
@@ -9,24 +10,24 @@ export const MODULES = [
     description: 'Laptops, devices and consumable stock: who holds what, where it is, its warranty and full history.' },
   { id: 'helpdesk', short: 'Service Desk', code: 'MOD-07', name: 'IT Service Desk', glyph: 'headset', status: 'live', tagline: 'Tickets, email and service levels',
     description: 'Support tickets from the portal, by email and from the public form, with assignment, internal notes and service levels.' },
-  { id: 'crm', short: 'Sales & CRM', code: 'MOD-06', name: 'Sales & CRM', glyph: 'chart', status: 'live', tagline: 'Leads, pipeline, bids and contracts',
+  { id: 'crm', short: 'Sales & CRM', code: 'MOD-06', name: 'Sales & CRM', glyph: 'handshake', status: 'live', tagline: 'Leads, pipeline, bids and contracts',
     description: 'Leads, accounts and contacts, a drag-and-drop deal pipeline with forecasts, public bids with document checklists, and contract renewals.' },
-  { id: 'projects', short: 'Projects', code: 'MOD-05', name: 'Project Management', glyph: 'layers', status: 'live', tagline: 'Projects, milestones, tasks and time',
+  { id: 'projects', short: 'Projects', code: 'MOD-05', name: 'Project Management', glyph: 'kanban', status: 'live', tagline: 'Projects, milestones, tasks and time',
     description: 'Client, government and internal projects: milestones and deliverables, a task board, a timeline, time logs, and who has how much work.' },
-  { id: 'finance', short: 'Finance', code: 'MOD-03', name: 'Finance & Accounting', glyph: 'wallet', status: 'soon',
+  { id: 'finance', short: 'Finance', code: 'MOD-03', name: 'Finance & Accounting', glyph: 'calculator', status: 'soon',
     description: 'General ledger, payables and receivables, budgets and financial statements.' },
-  { id: 'procurement', short: 'Procurement', code: 'MOD-04', name: 'Procurement', glyph: 'receipt', status: 'soon',
+  { id: 'procurement', short: 'Procurement', code: 'MOD-04', name: 'Procurement', glyph: 'shopping-cart', status: 'soon',
     description: 'Purchase requests and approvals, suppliers, purchase orders and deliveries.' },
 
-  { id: 'documents', short: 'Documents', code: 'MOD-08', name: 'Document Management', glyph: 'folder', status: 'live', tagline: 'Files, versions and secure sharing',
+  { id: 'documents', short: 'Documents', code: 'MOD-08', name: 'Document Management', glyph: 'folder-simple', status: 'live', tagline: 'Files, versions and secure sharing',
     description: 'Contracts, compliance files and templates in folders: versions, check-out, encryption at rest, sharing inside the company and by link outside it, and a control panel for what is accepted.' },
   // CUSTOM APP (0.71): client-specific apps behind one registry (server/customapp); the first is a
   // generic event-registration engine (guest lists, check-in and seating). Released dark: off for the
   // company until an administrator turns it on (DEFAULT_OFF).
   // Shown under Tools on the CORE home and in the module switcher (section: 'tools', 0.75.2), with
-  // the tools' card look (accent, features); still a module everywhere else (its menu, permissions,
+  // the tools' card look (features); still a module everywhere else (its menu, permissions,
   // switching it on and off, Event staff accounts).
-  { id: 'customapp', short: 'YEP tool', code: 'MOD-10', name: 'Corp Comm YEP tool', glyph: 'party', status: 'live', section: 'tools', accent: 'teal', tagline: 'Corporate Communications: YEP invitations, check-in and seating',
+  { id: 'customapp', short: 'YEP tool', code: 'MOD-10', name: 'Corp Comm YEP tool', glyph: 'confetti', status: 'live', section: 'tools', tagline: 'Corporate Communications: YEP invitations, check-in and seating',
     features: ['Invitations by email', 'QR check-in', 'Scan QR', 'Seating by table'],
     description: 'Corporate Communications\' events: invitations by email with a QR code, replies with the seat reserved on Yes, check-in at the door, and seating by table and chair, with one Super Administrator per event.' },
   { id: 'csuite', short: 'C-suite', code: 'MOD-09', name: 'C-suite', glyph: 'gauge', status: 'soon', accent: 'gold', tagline: 'Executive dashboard',
@@ -34,17 +35,18 @@ export const MODULES = [
 ];
 
 // Integrations: other services CORE will connect to, shown under Your modules on the CORE home
-// (0.49). All are on the roadmap; none can be turned on yet. `glyph` names an icon in icons.js;
-// `accent` colours its card (0.50); `features` are the chips on it.
+// (0.49). All are on the roadmap; none can be turned on yet. `glyph` names its picture (as the modules');
+// `features` are the chips on it. Since 0.78 they take the company's colours like everything else (before,
+// each had a colour of its own, 0.50).
 export const INTEGRATIONS = [
-  { id: 'microsoft365', code: 'INT-01', name: 'Microsoft 365', glyph: 'mail', status: 'soon', accent: 'blue', features: ['Sign-in', 'Outlook', 'Calendar', 'Teams'], tagline: 'Sign-in, Outlook and Teams',
+  { id: 'microsoft365', code: 'INT-01', name: 'Microsoft 365', glyph: 'envelope-simple', status: 'soon', features: ['Sign-in', 'Outlook', 'Calendar', 'Teams'], tagline: 'Sign-in, Outlook and Teams',
     description: 'Sign in with Microsoft 365 accounts, send CORE\'s email through Outlook, put leave and project dates on Outlook calendars, and post notifications to Teams.' },
-  { id: 'googlecloud', code: 'INT-02', name: 'Google Cloud', glyph: 'cloud', status: 'soon', accent: 'teal', features: ['Sign-in', 'Drive', 'Cloud Storage'], tagline: 'Sign-in, Drive and Cloud Storage',
+  { id: 'googlecloud', code: 'INT-02', name: 'Google Cloud', glyph: 'cloud', status: 'soon', features: ['Sign-in', 'Drive', 'Cloud Storage'], tagline: 'Sign-in, Drive and Cloud Storage',
     description: 'Sign in with Google accounts, keep contract and project files in Google Drive, and keep CORE\'s backups in Google Cloud Storage.' },
-  { id: 'coderabbit', code: 'INT-03', name: 'CodeRabbit', glyph: 'code', status: 'soon', accent: 'orange', features: ['Pull requests', 'AI review', 'Project tasks'], tagline: 'AI code review',
+  { id: 'coderabbit', code: 'INT-03', name: 'CodeRabbit', glyph: 'git-pull-request', status: 'soon', features: ['Pull requests', 'AI review', 'Project tasks'], tagline: 'AI code review',
     description: 'CodeRabbit\'s AI reviews of pull requests on the project tasks they belong to, so a project manager sees what is reviewed and ready to merge.' },
   // PhilGEPS (0.69): the Philippine Government Electronic Procurement System, for Sales & CRM's public bids.
-  { id: 'philgeps', code: 'INT-04', name: 'PhilGEPS', glyph: 'building', status: 'soon', accent: 'indigo', features: ['Bid notices', 'Sales & CRM bids', 'Deadlines', 'Awards'], tagline: 'Government bids into Sales & CRM',
+  { id: 'philgeps', code: 'INT-04', name: 'PhilGEPS', glyph: 'bank', status: 'soon', features: ['Bid notices', 'Sales & CRM bids', 'Deadlines', 'Awards'], tagline: 'Government bids into Sales & CRM',
     description: 'Find PhilGEPS bid notices that match what the company sells, bring them into Sales & CRM as bids with their deadlines and documents, and follow the award notices.' },
 ];
 
@@ -52,7 +54,7 @@ export const INTEGRATIONS = [
 // CORE home. An administrator turns each on or off for the company (Admin panel → Modules), like a
 // module; off, the server refuses it for everyone but administrators.
 export const TOOLS = [
-  { id: 'pdf', code: 'TOOL-01', name: 'PDF Studio', short: 'PDF Studio', glyph: 'filePdf', status: 'live', accent: 'red', home: '/tools/pdf', tagline: 'Documents and pictures to PDF',
+  { id: 'pdf', code: 'TOOL-01', name: 'PDF Studio', short: 'PDF Studio', glyph: 'file-pdf', status: 'live', home: '/tools/pdf', tagline: 'Documents and pictures to PDF',
     features: ['Word, Excel, PowerPoint', 'Pictures', 'Merge and arrange', 'Page numbers', 'Watermark'],
     description: 'Turn Word, Excel, PowerPoint, OpenDocument, text, CSV and pictures into PDF, put PDFs together, arrange, turn and remove pages, then export with page numbers, a header, a footer or a watermark.' },
 ];
@@ -93,7 +95,7 @@ export const MODULE_PARTS = {
 // shown again with the same switch. `where`: where it shows.
 export const ROADMAP = [
   ...MODULES.filter((m) => m.status !== 'live').map((m) => ({ id: m.id, kind: 'module', name: m.name, code: m.code, glyph: m.glyph, accent: m.accent || null, where: 'The CORE home and the modules menu' })),
-  ...INTEGRATIONS.map((i) => ({ id: i.id, kind: 'integration', name: i.name, code: i.code, glyph: i.glyph, accent: i.accent || null, where: 'Integrations on the CORE home' })),
+  ...INTEGRATIONS.map((i) => ({ id: i.id, kind: 'integration', name: i.name, code: i.code, glyph: i.glyph, accent: null, where: 'Integrations on the CORE home' })),
   { id: 'replication', kind: 'feature', name: 'Data replication', code: 'IT Asset Management', glyph: 'database', accent: null, where: 'The IT Asset Management side menu' },
 ];
 export const ROADMAP_KINDS = { module: 'Modules', integration: 'Integrations', feature: 'Pages in a module' };

@@ -7,7 +7,7 @@
 import { api } from '../api.js';
 import { ctx } from '../state.js';
 import { html, mount, toast, confirmDialog, modal } from '../ui.js';
-import { icon } from '../icons.js';
+import { icon, glyph } from '../icons.js';
 import { openPageEditor } from './pdf-editor.js';
 import { PDF_LIMITS, PDF_DIRECT_EXTS, PDF_BROWSER_IMAGES, PDF_ACCEPT, PDF_SIZES, PDF_KIND_TAG, PDF_EXPORT_FORMATS, PDF_PICTURE_DPI } from '/shared/pdf-studio.js';
 import { zipStore } from '../zip-store.js';
@@ -300,7 +300,7 @@ export async function pdfStudioView(el) {
     const sel = state.selected.size;
     mount(el, html`
       <header class="page-head">
-        <div><h1 class="ps-title"><span class="ps-logo">${icon('filePdf', 22)}</span> PDF Studio</h1>
+        <div><h1 class="ps-title"><span class="ps-logo">${glyph('file-pdf', 22)}</span> PDF Studio</h1>
           <p class="muted">Turn documents and pictures into a PDF, put PDFs together, arrange the pages and export. Your files are yours only and are deleted after ${PDF_LIMITS.sourceHours} hours.</p></div>
         <div class="actions"><button type="button" class="btn" id="ps-verify">${icon('shield', 16)} Verify a signed PDF</button>${state.sources.length ? html`<button type="button" class="btn" id="ps-reset">${icon('trash', 16)} Start over</button>` : ''}</div>
       </header>

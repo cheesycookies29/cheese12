@@ -3,7 +3,7 @@
 import { api } from '../../api.js';
 import { can } from '../../state.js';
 import { html, mount, badge } from '../../ui.js';
-import { icon } from '../../icons.js';
+import { icon, glyph } from '../../icons.js';
 import { MODULES, SWITCHABLE } from '/shared/modules.js';
 import { unseenCount } from '../devlog.js';
 import { pageHead, fmtDateTime, timeAgo, bytes, plural } from './common.js';
@@ -46,7 +46,7 @@ export async function adminDashboardView(el) {
     <div class="cols">
       ${d.modules ? html`<section class="card" aria-labelledby="dash-modules">
         <div class="card-head"><h2 id="dash-modules">${icon('grid')} Modules</h2><a href="#/admin/modules" class="small">Modules ${icon('chevronRight', 14)}</a></div>
-        <ul class="dash-list">${MODULES.filter((m) => SWITCHABLE.includes(m.id)).map((m) => html`<li><span class="mod-ic">${icon(m.glyph, 16)}</span> ${m.name} <span class="spacer"></span>${d.modules[m.id] === false ? badge('Off', 'gray') : badge('On', 'green')}</li>`)}</ul>
+        <ul class="dash-list">${MODULES.filter((m) => SWITCHABLE.includes(m.id)).map((m) => html`<li><span class="mod-ic">${glyph(m.glyph, 16)}</span> ${m.name} <span class="spacer"></span>${d.modules[m.id] === false ? badge('Off', 'gray') : badge('On', 'green')}</li>`)}</ul>
         ${offModules.length ? html`<p class="muted small">Only administrators see a module that is off.</p>` : ''}
       </section>` : ''}
 

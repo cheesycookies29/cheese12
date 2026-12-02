@@ -37,7 +37,7 @@ This tour uses the demo data. Sign in as `employee.demo` with the password `demo
 
 ![The CORE sign-in page](getting-started-signin.jpg)
 
-2. The **CORE home** greets you by name, with today's date and your account type. **Your modules** shows every module at once as small tiles in a grid, all the same size, each with its short name (*HR Management*, *IT Assets*, *Documents*; point at a tile for its full name), its first figure (for Juan: the equipment assigned to him, his open ticket) and its star. Modules you have pinned come first (see [Pin your modules to the front](#pin-your-modules-to-the-front)), then the other modules you may open, then the locked ones (*No access*), then the modules still in development, greyed out and marked *Coming soon*, such as **C-suite**, the executive dashboard. A module your company has turned off is not shown at all.
+2. The **CORE home** greets you by name, with today's date and your account type. **Your modules** shows every module at once as small tiles in a grid, all the same size, each with its short name (*HR Management*, *IT Assets*, *Documents*; point at a tile for its full name), its first figure (for Juan: the equipment assigned to him, his open ticket) and its star. Modules you have pinned come first (see [Pin your modules to the front](#pin-your-modules-to-the-front)), then the other modules you may open, then the locked ones (*No access*), then the modules still in development, greyed out and marked *Coming soon*, such as **C-suite**, the executive dashboard. A module your company has turned off is not shown at all. Each module has its own two-tone picture in your company's colours (a handshake for **Sales & CRM**, a task board for **Projects**); the same picture marks it in the modules menu and at the top of its side menu. Pointing at a tile, or reaching it with the **Tab** key, outlines it in your company's colour and lifts it slightly.
 
 ![The CORE home, with every module as a tile](getting-started-home.jpg)
 
@@ -45,7 +45,7 @@ For larger cards, choose **Cards** beside **Your modules**: each module gets a c
 
 ![The CORE home with the larger cards](getting-started-compact.jpg)
 
-Under your modules, **Integrations** lists the services CORE will connect to, all marked **Coming soon**: **Microsoft 365** (sign-in, Outlook and Teams), **Google Cloud** (sign-in, Google Drive and Cloud Storage) **CodeRabbit** (AI code review on project tasks) and **PhilGEPS** (government bid notices brought into Sales & CRM as bids, with their deadlines, documents and awards). Each card shows CORE's mark linked to the service, in the service's own colour, with what it will bring under the description. They are on the roadmap and cannot be opened or turned on yet. They follow the same **Cards | Compact** choice as your modules.
+Under your modules, **Integrations** lists the services CORE will connect to, all marked **Coming soon**: **Microsoft 365** (sign-in, Outlook and Teams), **Google Cloud** (sign-in, Google Drive and Cloud Storage) **CodeRabbit** (AI code review on project tasks) and **PhilGEPS** (government bid notices brought into Sales & CRM as bids, with their deadlines, documents and awards). Each card shows CORE's mark linked to the service's picture, in your company's colours like the modules, with what it will bring under the description. They are on the roadmap and cannot be opened or turned on yet. They follow the same **Cards | Compact** choice as your modules.
 
 ![Integrations on the CORE home, coming soon](getting-started-integrations.jpg)
 
@@ -59,7 +59,7 @@ Below them, **Tools** holds what anyone can use, whatever their module. **PDF St
 ![A module: the side menu on the left, and the top bar](getting-started-module.jpg)
 
 5. Look at the top bar. On the right are, in order: the **modules** button (the grid of squares), the **notifications** bell, **Help** (the question mark), the **dark mode** button (the moon) and your name. On a phone the dark mode button is in the menu under your name.
-6. Choose the **modules** button. The menu shows every CORE module as a small tile, three across: the ones you can open first (your pinned ones leading, with a star), then the ones you have no access to and the ones coming soon, greyed out. **C-suite**, the executive dashboard, has a gold tile. Choose a tile to switch to that module, or **CORE home** at the bottom.
+6. Choose the **modules** button. The menu shows every CORE module as a small tile, three across: the ones you can open first (your pinned ones leading, with a star), then the ones you have no access to and the ones coming soon, greyed out. **C-suite**, the executive dashboard, has a gold picture and name. Choose a tile to switch to that module, or **CORE home** at the bottom.
 
 ![The modules menu](getting-started-modules.jpg)
 

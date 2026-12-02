@@ -6,7 +6,7 @@
 import { api } from '../../api.js';
 import { ctx, can } from '../../state.js';
 import { html, mount, toast, confirmDialog } from '../../ui.js';
-import { icon } from '../../icons.js';
+import { icon, glyph } from '../../icons.js';
 import { MODULES, TOOLS, SWITCHABLE, MODULE_PARTS, ROADMAP, ROADMAP_KINDS } from '/shared/modules.js';
 import { pageHead } from './common.js';
 
@@ -20,7 +20,7 @@ export async function modulesView(el) {
     <div class="card scroll-x"><table class="table">
       <thead><tr><th>Module</th><th>For the company</th><th>What turning it off takes away</th></tr></thead>
       <tbody>${live.map((m) => html`<tr class="module-row">
-        <td><span class="mod-name"><span class="mod-ic">${icon(m.glyph, 18)}</span><span><strong>${m.name}</strong><small class="muted block">${m.code}</small></span></span></td>
+        <td><span class="mod-name"><span class="mod-ic">${glyph(m.glyph, 18)}</span><span><strong>${m.name}</strong><small class="muted block">${m.code}</small></span></span></td>
         <td><label class="switch"><input type="checkbox" data-module="${m.id}" ${config[m.id] !== false ? 'checked' : ''} ${editable ? '' : 'disabled'} aria-label="${m.name}" /> <span class="state">${config[m.id] !== false ? 'On' : 'Off'}</span></label></td>
         <td><div class="desc">${MODULE_PARTS[m.id]}</div></td>
       </tr>`)}</tbody>
@@ -37,7 +37,7 @@ export async function modulesView(el) {
         ${Object.entries(ROADMAP_KINDS).map(([kind, label]) => html`<tbody>
           <tr class="roadmap-group"><th colspan="3" scope="colgroup">${label}</th></tr>
           ${ROADMAP.filter((x) => x.kind === kind).map((x) => html`<tr class="module-row" data-roadmap-row="${x.id}">
-            <td><span class="mod-name"><span class="mod-ic${x.accent ? ` accent-${x.accent}` : ''}">${icon(x.glyph, 18)}</span><span><strong>${x.name}</strong><small class="muted block">${x.code}</small></span></span></td>
+            <td><span class="mod-name"><span class="mod-ic${x.accent ? ` accent-${x.accent}` : ''}">${glyph(x.glyph, 18)}</span><span><strong>${x.name}</strong><small class="muted block">${x.code}</small></span></span></td>
             <td><label class="switch"><input type="checkbox" data-roadmap="${x.id}" ${config[x.id] !== false ? 'checked' : ''} ${editable ? '' : 'disabled'} aria-label="Show ${x.name}" /> <span class="state">${config[x.id] !== false ? 'Shown' : 'Hidden'}</span></label></td>
             <td><div class="desc">${x.where}</div></td>
           </tr>`)}

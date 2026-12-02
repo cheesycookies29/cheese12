@@ -4,26 +4,25 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { INTEGRATIONS, MODULES, PINNABLE, SWITCHABLE } from '../shared/modules.js';
+import { PH } from '../public/js/vendor/phosphor-duotone.js';
 
 test('the integrations are Microsoft 365, Google Cloud, CodeRabbit and PhilGEPS, all coming soon', () => {
   assert.deepEqual(INTEGRATIONS.map((i) => i.name), ['Microsoft 365', 'Google Cloud', 'CodeRabbit', 'PhilGEPS']);
   assert.ok(INTEGRATIONS.every((i) => i.status === 'soon' && i.description && i.tagline && i.glyph));
-  // Each has its colour and the chips on its card (0.50).
-  assert.deepEqual(INTEGRATIONS.map((i) => i.accent), ['blue', 'teal', 'orange', 'indigo']);
+  // The chips on each card (0.50). Since 0.78 they take the company's colours like every tile, with no
+  // colour of their own (0.50 gave each a hue: blue, teal, orange, indigo).
   assert.ok(INTEGRATIONS.every((i) => Array.isArray(i.features) && i.features.length >= 2));
+  assert.ok(INTEGRATIONS.every((i) => !('accent' in i)), 'no colour of their own');
   const css = fs.readFileSync(new URL('../public/css/styles.css', import.meta.url), 'utf8');
-  for (const i of INTEGRATIONS) {
-    assert.match(css, new RegExp(`\\.int-${i.accent} \\{ --int:`), `colour for ${i.accent}`);
-    assert.match(css, new RegExp(`:root\\[data-theme='dark'\\] \\.int-${i.accent} \\{ --int-text:`), `dark text colour for ${i.accent}`);
-  }
+  assert.doesNotMatch(css, /\.int-(blue|teal|orange|indigo|red) \{|var\(--int[-)]/, 'no integration hues left in the stylesheet');
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.int-dot \{ animation: none/, 'the moving dot stops when motion is reduced');
   assert.equal(new Set(INTEGRATIONS.map((i) => i.code)).size, INTEGRATIONS.length, 'codes are unique');
   for (const i of INTEGRATIONS) {
     assert.ok(!MODULES.some((m) => m.id === i.id), `${i.id} is not a module`);
     assert.ok(!PINNABLE.includes(i.id) && !SWITCHABLE.includes(i.id));
   }
-  const icons = fs.readFileSync(new URL('../public/js/icons.js', import.meta.url), 'utf8');
-  for (const i of INTEGRATIONS) assert.match(icons, new RegExp(`\\n  ${i.glyph}: '`), `icon ${i.glyph}`);
+  // Each has its picture among the vendored Phosphor icons (0.78; test/module-icons.test.js checks them all).
+  for (const i of INTEGRATIONS) assert.ok(Object.hasOwn(PH, i.glyph), `icon ${i.glyph}`);
 });
 
 test('the CORE home shows them under Your modules, as cards or compact tiles, with nothing to open', () => {

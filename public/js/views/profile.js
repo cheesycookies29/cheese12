@@ -5,7 +5,7 @@
 import { api } from '../api.js';
 import { ctx } from '../state.js';
 import { html, mount, toast, modal, fmtDate } from '../ui.js';
-import { icon } from '../icons.js';
+import { icon, glyph } from '../icons.js';
 import { avatar, editMyAvatar } from '../avatars.js';
 import { openChangePassword } from './login.js';
 import { COMPANY_ROLE_MAX, DEFAULT_COMPANY_ROLE } from '/shared/profile.js';
@@ -64,13 +64,13 @@ export async function personView(el, { id }) {
         <h2>${icon('grid')} What ${p.self ? 'you' : 'they'} can open</h2>
         <ul class="access-list">
           ${open.map((m) => html`<li>
-            <span class="mod-ic">${icon(m.glyph, 18)}</span>
+            <span class="mod-ic">${glyph(m.glyph, 18)}</span>
             <span class="grow"><strong>${m.name}</strong><small>${m.detail}${m.off ? ' · off for the company, open to administrators' : ''}</small></span>
             ${p.self ? html`<a class="btn small-btn" href="#${m.home}">Open</a>` : html`<span class="badge green">Access</span>`}
           </li>`)}
-          ${p.adminPanel ? html`<li><span class="mod-ic">${icon('settings', 18)}</span><span class="grow"><strong>Admin panel</strong><small>${p.accountType === 'admin' ? 'Everything: users, roles, modules, settings and data' : 'Some administration pages'}</small></span>${p.self ? html`<a class="btn small-btn" href="#/admin/dashboard">Open</a>` : html`<span class="badge green">Access</span>`}</li>` : ''}
+          ${p.adminPanel ? html`<li><span class="mod-ic">${glyph('shield-check', 18)}</span><span class="grow"><strong>Admin panel</strong><small>${p.accountType === 'admin' ? 'Everything: users, roles, modules, settings and data' : 'Some administration pages'}</small></span>${p.self ? html`<a class="btn small-btn" href="#/admin/dashboard">Open</a>` : html`<span class="badge green">Access</span>`}</li>` : ''}
           ${shut.map((m) => html`<li class="shut">
-            <span class="mod-ic">${icon(m.glyph, 18)}</span>
+            <span class="mod-ic">${glyph(m.glyph, 18)}</span>
             <span class="grow"><strong>${m.name}</strong><small>${m.detail}</small></span>
             <span class="badge gray">${icon('lock', 12)} ${m.off ? 'Off' : 'No access'}</span>
           </li>`)}

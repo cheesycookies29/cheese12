@@ -1,7 +1,7 @@
 import { api } from './api.js';
 import { ctx, can, mayUseModule, moduleOn, panelAccess, shown } from './state.js';
 import { html, mount, toast, today } from './ui.js';
-import { icon, iconSvg } from './icons.js';
+import { icon, iconSvg, glyph } from './icons.js';
 import { MODULES, MODULE_TOOLS, SWITCHABLE, TOOLS } from './modules.js';
 import { pdfStudioView } from './views/pdf-studio.js';
 import { redirectOf } from '/shared/redirects.js';
@@ -475,7 +475,7 @@ function renderModuleSwitch() {
     ...MODULE_TOOLS.filter((m) => mayUseModule(m.id) && moduleHome(m.id)).map((m) => ({ ...m, home: moduleHome(m.id) }))];
   const tile = (m, kind) => {
     const cls = `mod-tile ${kind}${m.accent ? ` accent-${m.accent}` : ''}`;
-    const inner = html`<span class="mod-ic">${icon(m.glyph, 20)}</span><span class="mod-name">${m.short || m.name}</span>${kind === 'soon' ? html`<span class="mod-tag">Soon</span>` : kind === 'locked' ? html`<span class="mod-tag">${icon('lock', 9)} No access</span>` : pins.includes(m.id) ? html`<span class="mod-pin" aria-hidden="true">${icon('star', 10)}</span>` : ''}`;
+    const inner = html`<span class="mod-ic">${glyph(m.glyph, 20)}</span><span class="mod-name">${m.short || m.name}</span>${kind === 'soon' ? html`<span class="mod-tag">Soon</span>` : kind === 'locked' ? html`<span class="mod-tag">${icon('lock', 9)} No access</span>` : pins.includes(m.id) ? html`<span class="mod-pin" aria-hidden="true">${icon('star', 10)}</span>` : ''}`;
     if (kind === 'open') return html`<a role="menuitem" class="${cls}" href="#${m.home}" data-mod="${m.id}" title="${m.name}: ${moduleOn(m.id) ? m.tagline : 'off for the company, administrators only'}">${inner}</a>`;
     return html`<span role="menuitem" aria-disabled="true" class="${cls}" title="${m.name}: ${kind === 'soon' ? 'coming soon' : 'no access, ask your administrator'}">${inner}</span>`;
   };
@@ -484,8 +484,8 @@ function renderModuleSwitch() {
     <div class="menu-pop mod-pop" id="mod-pop" role="menu" hidden>
       <div class="menu-label">CORE modules</div>
       <div class="mod-grid">${open.map((m) => tile(m, 'open'))}${locked.map((m) => tile(m, 'locked'))}${soon.map((m) => tile(m, 'soon'))}</div>
-      ${tools.length ? html`<div class="menu-label">Tools</div><div class="mod-grid">${tools.map((t) => html`<a role="menuitem" class="mod-tile open" href="#${t.home}" data-mod="${t.id}" title="${t.name}: ${moduleOn(t.id) ? t.tagline : 'off for the company, administrators only'}"><span class="mod-ic">${icon(t.glyph, 20)}</span><span class="mod-name">${t.short || t.name}</span></a>`)}</div>` : ''}
-      ${panelAccess() ? html`<div class="menu-sep"></div><a role="menuitem" class="mod-row" href="#/admin/dashboard" data-mod="system"><span class="mod-ic">${icon('settings', 16)}</span><span class="grow"><strong>Admin panel</strong></span></a>` : ''}
+      ${tools.length ? html`<div class="menu-label">Tools</div><div class="mod-grid">${tools.map((t) => html`<a role="menuitem" class="mod-tile open" href="#${t.home}" data-mod="${t.id}" title="${t.name}: ${moduleOn(t.id) ? t.tagline : 'off for the company, administrators only'}"><span class="mod-ic">${glyph(t.glyph, 20)}</span><span class="mod-name">${t.short || t.name}</span></a>`)}</div>` : ''}
+      ${panelAccess() ? html`<div class="menu-sep"></div><a role="menuitem" class="mod-row" href="#/admin/dashboard" data-mod="system"><span class="mod-ic">${glyph('shield-check', 16)}</span><span class="grow"><strong>Admin panel</strong></span></a>` : ''}
       <a role="menuitem" class="mod-row" href="#/launcher"><span class="mod-ic">${icon('home', 16)}</span><span class="grow"><strong>CORE home</strong></span></a>
     </div>`);
   popover(box, box.querySelector('#mod-btn'), box.querySelector('#mod-pop'));
@@ -536,8 +536,8 @@ function renderNav(module, force = false) {
   const visible = (panel ? NAV.system : [...(NAV[module] || []), ...NAV.common]).filter((n) => allowed(n.permission || 'auth') && (!n.soon || shown(n.soon)));
   const items = visible.filter((n, i) => !n.heading || (visible[i + 1] && !visible[i + 1].heading));
   mount(document.getElementById('nav'), html`
-    ${panel ? html`<div class="nav-module" title="Admin panel"><span class="mod-ic">${icon('settings', 18)}</span><span><strong>Admin panel</strong><small>CORE · Administration</small></span></div>` : ''}
-    ${m ? html`<div class="nav-module" title="${m.name}"><span class="mod-ic">${icon(m.glyph, 18)}</span><span><strong>${m.name}</strong><small>${m.code}${moduleOn(m.id) ? '' : ' · Off for the company'}</small></span></div>` : ''}
+    ${panel ? html`<div class="nav-module" title="Admin panel"><span class="mod-ic">${glyph('shield-check', 18)}</span><span><strong>Admin panel</strong><small>CORE · Administration</small></span></div>` : ''}
+    ${m ? html`<div class="nav-module" title="${m.name}"><span class="mod-ic">${glyph(m.glyph, 18)}</span><span><strong>${m.name}</strong><small>${m.code}${moduleOn(m.id) ? '' : ' · Off for the company'}</small></span></div>` : ''}
     ${items.map((n) =>
       n.favorites
         ? html`<div id="nav-favs" class="nav-favs"></div>`
