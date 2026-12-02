@@ -1,8 +1,10 @@
-// CORE home: the first page after sign-in. A greeting, the modules this account can open
-// (with a few live figures), the roadmap, and administration shortcuts.
+// CORE home: the first page after sign-in. The Today line (greeting, attendance and what is due),
+// the modules this account can open (with a few live figures), the roadmap, and administration
+// shortcuts.
 import { api } from '../api.js';
-import { ctx, can, mayUseModule, moduleOn, panelAccess, shown } from '../state.js';
-import { companyRoleOf } from '/shared/profile.js';
+import { ctx, can, mayUseModule, moduleOn, panelAccess, shown, leaveName } from '../state.js';
+import { greetingAt, dateLabel, attendanceToday, attendanceText, dueLinks } from '/shared/home-today.js';
+import { clockFromButton } from '../clock.js';
 import { MODULES, MODULE_TOOLS, INTEGRATIONS, TOOLS } from '../modules.js';
 import { roleOverrides } from '/shared/roles.js';
 import { unseenCount } from './devlog.js';
@@ -10,11 +12,6 @@ import { html, mount, toast } from '../ui.js';
 import { icon, glyph } from '../icons.js';
 import { homeForms } from './forms.js';
 import { carousel } from '../carousel.js';
-
-function greeting() {
-  const h = new Date().getHours();
-  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-}
 
 // A few live figures per module, only from data this user may see (none from a module turned off).
 async function moduleStats() {
@@ -70,7 +67,42 @@ async function moduleStats() {
   // CUSTOM APP (0.71): the events this account is part of.
   const customapp = [];
   if (events?.events.length) customapp.push(`${events.events.length} event${events.events.length === 1 ? '' : 's'}`, ...events.events.filter((e) => e.status === 'live').map((e) => `${e.name}: ${e.counts.checkedIn} checked in`));
-  return { hr, assets: assetsOut, helpdesk, crm: sales, projects, documents, customapp };
+  // The Today line's links (0.80): your project tasks, and your tickets waiting on your reply.
+  const due = { myOpen: pm?.counts.myOpen || 0, myOverdue: pm?.counts.myOverdue || 0, ticketReplies: myTickets?.filter((t) => t.status === 'pending').length || 0 };
+  return { stats: { hr, assets: assetsOut, helpdesk, crm: sales, projects, documents, customapp }, due };
+}
+
+// The Today line keeps attendance for accounts linked to an employee (My Home's clock: self-service
+// is HR's, so it follows that module).
+const keepsAttendance = () => can('self') && Boolean(ctx.user.employeeId) && mayUseModule('hr');
+// The employee's own records of the last few weeks: today's, and one left open (not clocked out).
+const recentEntries = () => {
+  const from = new Date(Date.now() - 35 * 86400000).toISOString().slice(0, 10);
+  return api.get(`/api/me/time-entries?from=${from}`).catch(() => null);
+};
+
+// The attendance in words, with its time in bold ("In since **8:42 AM** · 3 h 10 min").
+const attWords = (att) => {
+  const [before, time, after] = attendanceText(att, { leaveName }).split(/(\d{1,2}:\d{2} [AP]M)/);
+  return time ? html`${before}<b>${time}</b>${after}` : before;
+};
+
+// The Today line (0.80), in place of the banner: one band with the greeting and the date (Philippine
+// time), the attendance with its Clock in or Clock out button, and up to three links to what is due.
+function todayLine(u, entries, due) {
+  const now = new Date();
+  const att = entries ? attendanceToday(entries, now) : null;
+  const links = dueLinks(due);
+  const LINK_ICON = { approvals: 'checkCircle', tasks: 'task', tickets: 'ticket' };
+  const clockBtn = att?.canOut
+    ? html`<button type="button" class="btn today-btn" id="today-clock-btn" data-action="out">${icon('clock', 16)} Clock out</button>`
+    : att?.canIn ? html`<button type="button" class="btn primary today-btn" id="today-clock-btn" data-action="in">${icon('clock', 16)} Clock in</button>` : '';
+  return html`<div class="hub-wrap today-row">
+      ${ctx.brand?.logo ? html`<img class="today-logo" src="${ctx.brand.logo}" alt="${ctx.settings.companyName}" />` : ''}
+      <div class="today-hello"><h1 id="today-greeting">${greetingAt(now)}, ${u.name.split(' ')[0]}</h1><p id="today-date">${dateLabel(now)}</p></div>
+      ${att ? html`<div class="today-clock" id="today-clock" data-state="${att.state}" tabindex="-1"><span class="today-dot" aria-hidden="true"></span><span class="today-att" id="today-att">${attWords(att)}</span>${clockBtn}</div>` : ''}
+      ${links.length ? html`<nav class="today-due" id="today-due" aria-label="Due for you">${links.map((l) => html`<a class="today-link${l.late ? ' late' : ''}" href="${l.href}" data-due="${l.id}" title="${l.title}" aria-label="${l.label}: ${l.title}">${icon(LINK_ICON[l.id], 16)}<span>${l.label}</span> <b>${l.count}</b></a>`)}</nav>` : ''}
+    </div>`;
 }
 
 export async function launcherView(el) {
@@ -80,8 +112,11 @@ export async function launcherView(el) {
   await ctx.refreshStatus().catch(() => {});
   if (JSON.stringify([ctx.modules, roleOverrides()]) !== was) window.dispatchEvent(new Event('modules:changed'));
   const u = ctx.user;
-  const [stats, devlogNew, feedbackNew] = await Promise.all([
+  const [{ stats, due }, approvals, entries, devlogNew, feedbackNew] = await Promise.all([
     moduleStats(),
+    // Requests waiting for this person's decision (the Approval Center, HR's).
+    ctx.user.isApprover && mayUseModule('hr') ? api.get('/api/approvals/summary').catch(() => null) : null,
+    keepsAttendance() ? recentEntries() : null,
     can('devlog.view') ? unseenCount().catch(() => 0) : 0,
     can('feedback.view') ? api.get('/api/feedback/summary').then((r) => r.new).catch(() => 0) : 0,
   ]);
@@ -95,7 +130,7 @@ export async function launcherView(el) {
   const tools = [...TOOLS.filter((t) => mayUseModule(t.id)),
     ...MODULE_TOOLS.filter((m) => mayUseModule(m.id) && ctx.moduleHome(m.id)).map((m) => ({ ...m, home: ctx.moduleHome(m.id) }))];
   const open = live.filter((m) => ctx.moduleHome(m.id)).length;
-  const today = new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  const dueNow = { ...due, approvals: approvals?.pending || 0 };
 
   const card = (m) => {
     const home = ctx.moduleHome(m.id);
@@ -202,16 +237,7 @@ export async function launcherView(el) {
   const offCount = MODULES.filter((m) => m.status === 'live' && !moduleOn(m.id)).length;
 
   mount(el, html`
-    <section class="hub-hero">
-      <img class="hero-mark" src="/img/core-mark.svg" alt="" />
-      <div class="hub-wrap">
-        ${ctx.brand?.logo ? html`<img class="hub-logo" src="${ctx.brand.logo}" alt="${ctx.settings.companyName}" />` : ''}
-        <p class="hub-kicker">${today}</p>
-        <h1>${greeting()}, ${u.name.split(' ')[0]}</h1>
-        <p>Welcome to CORE, the ERP of ${ctx.settings.companyName}. Choose a module to continue.</p>
-        <a class="hub-role" href="#/profile" title="Your profile">${icon('user', 14)} ${companyRoleOf(u)}</a>
-      </div>
-    </section>
+    <section class="today-line" id="today-line" aria-labelledby="today-greeting">${todayLine(u, entries, dueNow)}</section>
 
     <section class="hub-wrap sys-section${view === 'compact' ? ' compact' : ''}" id="sys-section">
       <div class="card-head"><h2 id="sys-heading">${icon('grid')} Your modules</h2>
@@ -255,6 +281,42 @@ export async function launcherView(el) {
       <span>© ${new Date().getFullYear()} ${ctx.settings.companyName}</span>
     </div></footer>`);
   const refresh = modulesCarousel(el.querySelector('#sys-carousel'));
+  // The Today line: Clock in or out from its button (the same as My Home's), then the band shows the
+  // new state; the greeting, the date and the time since clocking in keep up while the page is open.
+  const band = el.querySelector('#today-line');
+  let latest = entries;
+  let busy = false;
+  const stateOf = () => (latest ? attendanceToday(latest) : null);
+  let drawn = JSON.stringify([stateOf()?.state, stateOf()?.canIn]);
+  const drawBand = () => {
+    const focused = band.contains(document.activeElement);
+    mount(band, todayLine(u, latest, dueNow));
+    drawn = JSON.stringify([stateOf()?.state, stateOf()?.canIn]);
+    if (focused) (band.querySelector('#today-clock-btn') || band.querySelector('#today-clock'))?.focus({ preventScroll: true });
+  };
+  band.addEventListener('click', async (e) => {
+    const btn = e.target.closest('#today-clock-btn');
+    if (!btn || busy) return;
+    busy = true;
+    try {
+      if (!(await clockFromButton(btn, btn.dataset.action))) return;
+      latest = (await recentEntries()) || latest;
+      drawBand();
+    } finally {
+      busy = false;
+    }
+  });
+  // Every minute: the words change in place; the band is drawn again only when the day's state
+  // changes (past midnight), and not while it is being used.
+  const tick = setInterval(() => {
+    if (busy) return;
+    const now = new Date();
+    const att = stateOf();
+    if (JSON.stringify([att?.state, att?.canIn]) !== drawn && !band.contains(document.activeElement)) return drawBand();
+    band.querySelector('#today-greeting').textContent = `${greetingAt(now)}, ${u.name.split(' ')[0]}`;
+    band.querySelector('#today-date').textContent = dateLabel(now);
+    if (att) mount(band.querySelector('#today-att'), attWords(att));
+  }, 30000);
   // Company-wide forms (Document circulation, 0.70), once they load; hidden when there are none.
   homeForms(el.querySelector('#forms-section'));
 
@@ -304,6 +366,7 @@ export async function launcherView(el) {
   };
   track.addEventListener('click', onPin);
   compact.addEventListener('click', onPin);
+  return () => clearInterval(tick);
 }
 
 // "Your modules" as a carousel (public/js/carousel.js, shared with the home's Forms & downloads).

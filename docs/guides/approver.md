@@ -14,7 +14,7 @@ This guide is for **anyone who approves requests**: supervisors (even on an Empl
 - You are someone's supervisor when HR sets you as the **Immediate supervisor** on their employee record (**Employees → Edit → Employment**).
 - Open **Human Resource Management**. **Approvals** is in your sidebar, with a count of the requests waiting for you. It appears only when you have a team, are named as an approver, or are HR.
 - Requests come to you in the order set by the approval flow. By default, the immediate supervisor approves first, then HR.
-- CORE does not send email about requests. Check the count next to **Approvals**.
+- CORE does not send email about requests. Check the count next to **Approvals**, or the **Approvals** link at the top of the CORE home, which shows the same number whenever something waits for you and opens the Approval Center.
 - To try things out, use the demo data: sign in as `employee.demo` (password `demo1234`). Juan Dela Cruz leads Mark Bautista and Kristine Mendoza. `hr.demo` is the HR manager.
 
 ## Walkthrough

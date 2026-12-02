@@ -50,7 +50,7 @@ A first tour of the Admin panel, signed in as `admin` with the demo data loaded.
 
 1. Choose **Settings center**. Every setting of every module is listed by group, with its value **Now** and its **Default**. Type *SLA* in **Find a setting** to find the service desk's service levels.
 2. Choose **Modules**. Each module has a switch; all are on.
-3. Choose **Settings & branding**. Under **Company**, the **Company name**, **TIN** and **Address** are printed on every payslip; the name also shows on the CORE home and the sign-in page. **Default work schedule** is the schedule new employee records start with. **Branding** holds the brand colour, the logo and the sign-in headline.
+3. Choose **Settings & branding**. Under **Company**, the **Company name**, **TIN** and **Address** are printed on every payslip; the name also shows in the top bar of the CORE home and on the sign-in page. **Default work schedule** is the schedule new employee records start with. **Branding** holds the brand colour, the logo and the sign-in headline.
 4. Choose **Sign-in & security** for the 2-step verification policy, session lengths and the limits on requests and failed sign-ins.
 
 ### Records and data
@@ -252,7 +252,7 @@ Pay rules, rates and tax tables are not here: they are in **Payroll Setup** (see
 4. Type a **Sign-in headline**: the large line on the sign-in page. Empty, it is *Every part of the company, on one core.*
 5. Click **Save settings**.
 
-The colour changes on screen as you choose it, so you can try colours before saving; leaving the page without saving puts the saved one back. Once saved, every module, the Admin panel, Help & guides and the sign-in page use it, in light and dark mode; the logo shows on the sign-in page and the CORE home.
+The colour changes on screen as you choose it, so you can try colours before saving; leaving the page without saving puts the saved one back. Once saved, every module, the Admin panel, Help & guides and the sign-in page use it, in light and dark mode; the logo shows on the sign-in page and, small, at the start of the line at the top of the CORE home.
 
 ![Branding: brand colour, logo and sign-in headline](admin-branding.jpg)
 

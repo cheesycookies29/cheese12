@@ -9,6 +9,11 @@ order: 2
 
 ## December 2026
 
+### Today on the CORE home (0.80)
+- The big coloured banner at the top of the **CORE home** is now one short line, so your modules move up. It greets you by name with today's date, in Philippine time whatever your computer's clock says. See [Getting started](getting-started#walkthrough).
+- If you keep attendance, the line shows where you stand (*Not clocked in*, *In since 8:44 AM · 3 h 10 min*, *Clocked out at 6:01 PM*) with a **Clock in** or **Clock out** button. It works exactly like the one on **My Home**. See [Clock in and out](employee#clock-in-and-out).
+- Up to three links take you to what is waiting for you: **Approvals**, **Tasks due** (late ones in red) and **Ticket reply**, each with its number, and only when there is something.
+
 ### A clearer top bar (0.79)
 - The buttons at the top right now say what they do: **Modules**, **Chat**, **Notifications** and **Help**, each with its icon, instead of five round buttons. Pointing at one, or reaching it with the **Tab** key, underlines it in your company's colour. The unread counts are small red numbers after the word. On a tablet or a small laptop only the icons show (point at one for its name). See [Getting started](getting-started#walkthrough).
 - **Dark mode** moved into the menu under your name, on every screen. On a phone, **Help & guides** is in that menu too. See [Switch between light and dark](getting-started#switch-between-light-and-dark).

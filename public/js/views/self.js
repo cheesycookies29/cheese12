@@ -7,7 +7,9 @@ import { html, mount, money, fmtDate, fmtTime, fmtMinutes, badge, toast, today, 
 import { statusBadge, kindBadge, dateRange, certificateCell } from './leave.js';
 import { requestForm, requestDetail, progressText } from '../requests.js';
 import { ACCEPT, prepareUpload, viewAttachment } from '../attachments.js';
-import { readClockLocation, LOCATION_NOTICE } from '../geo.js';
+import { LOCATION_NOTICE } from '../geo.js';
+import { clockFromButton } from '../clock.js';
+import { attendanceToday } from '/shared/home-today.js';
 import { payslipCard } from './payroll.js';
 import { openChangePassword } from './login.js';
 import { avatar, editMyAvatar } from '../avatars.js';
@@ -46,14 +48,15 @@ export async function meHomeView(el) {
     // Project tasks assigned to me: a link to My work, when there are any.
     const myTasks = work ? Object.values(work).flat() : [];
     const entries = all.filter((e) => e.date >= period.start && e.date <= period.end);
-    const open = all.find((e) => e.type === 'work' && e.timeIn && !e.timeOut);
-    const todays = all.find((e) => e.date === today());
-    const remoteToday = todays?.remote && !todays.timeIn;
+    // Today's state and the once-a-day rule, as the CORE home's Today line reads them (0.80).
+    const day = attendanceToday(all);
+    const { open, todays } = day;
+    const remoteToday = day.state === 'remote';
     const pending = requests.filter((r) => r.status === 'pending');
     const upcoming = requests.filter((r) => r.status === 'approved' && r.endDate >= today()).slice(0, 3);
     const latest = payslips.find((p) => p.status !== 'voided');
     const status = open
-      ? html`${badge('Working', 'green')} since ${open.date === today() ? '' : fmtDate(open.date) + ' '}${fmtTime(open.timeIn)}`
+      ? html`${badge('Working', 'green')} since ${open.date === day.today ? '' : fmtDate(open.date) + ' '}${fmtTime(open.timeIn)}`
       : todays?.type === 'leave'
         ? badge(`On ${leaveName(todays)} today`, 'blue')
         : remoteToday
@@ -72,8 +75,8 @@ export async function meHomeView(el) {
           <div class="clock-date" id="clock-date"></div>
           <div class="clock-status">${status}</div>
           <div class="clock-buttons">
-            <button class="btn primary big" id="btn-in" ${open || (todays && !remoteToday) ? 'disabled' : ''}>Clock in</button>
-            <button class="btn big" id="btn-out" ${open ? '' : 'disabled'}>Clock out</button>
+            <button class="btn primary big" id="btn-in" ${day.canIn ? '' : 'disabled'}>Clock in</button>
+            <button class="btn big" id="btn-out" ${day.canOut ? '' : 'disabled'}>Clock out</button>
           </div>
           <p class="geo-notice">${LOCATION_NOTICE}</p>
         </section>
@@ -107,21 +110,9 @@ export async function meHomeView(el) {
         </div>
       </div>`);
 
+    // The same clock-in and clock-out as the CORE home's Today line (public/js/clock.js, 0.80).
     const clock = async (action) => {
-      const btn = el.querySelector(action === 'in' ? '#btn-in' : '#btn-out');
-      const label = btn.textContent;
-      btn.disabled = true;
-      try {
-        if (action === 'in') btn.textContent = 'Getting location…';
-        const where = action === 'in' ? await readClockLocation() : {};
-        const res = await api.post('/api/me/clock', { action, ...where });
-        toast(res.message.replace(emp.firstName, 'You').replace(/\b(\d{2}:\d{2})\b/, (t) => fmtTime(t)) + (where.locationError ? ' Your location could not be read, so it was recorded without one.' : ''));
-        render();
-      } catch (err) {
-        toast(err.message, 'error');
-        btn.textContent = label;
-        btn.disabled = false;
-      }
+      if (await clockFromButton(el.querySelector(action === 'in' ? '#btn-in' : '#btn-out'), action)) render();
     };
     el.querySelector('#btn-in').addEventListener('click', () => clock('in'));
     el.querySelector('#btn-out').addEventListener('click', () => clock('out'));

@@ -29,6 +29,22 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.80.0-alpha',
+    date: '2026-12-02',
+    title: 'The CORE home starts with a Today line: greeting, attendance and what is due',
+    modules: ['system', 'hr'],
+    notes: 'Draft 1 ("Today line") of the home banner review, chosen for building before the 7 December code freeze. The maroon banner (about 340 px of a laptop screen) becomes one band of about 72 px; the change is confined to the CORE home band and the clock-in code it now shares with My Home. No event (CUSTOM APP) code changed.',
+    changes: [
+      ['improved', 'system', 'The CORE home\'s .hub-hero banner (gradient, watermark mark, uppercase date, welcome sentence and role pill) is replaced by the Today line (#today-line, .today-line): a white --surface band with a 1 px --border rule, about 73 px at 1024 and 1440 px. Left: the greeting as the page\'s h1 and the date ("Wednesday 2 December"), with the company\'s uploaded logo small at the start when there is one. The .hub-hero, .hero-mark, .hub-kicker, .hub-role and .hub-logo rules are removed; the image files stay.'],
+      ['fixed', 'system', 'The greeting and the date follow Philippine time (Asia/Manila, UTC+8) instead of the computer\'s clock (QA finding X-04): shared/home-today.js greetingAt() and dateLabel(), and the band keeps them current every 30 s while the page is open.'],
+      ['new', 'hr', 'Attendance on the home, for accounts linked to an employee while HR is open to them (My Home\'s condition): "Not clocked in" with Clock in, "In since 8:42 AM · 3 h 10 min" with Clock out, "Clocked out at 6:01 PM", "On … leave today" or "Remote work today", from GET /api/me/time-entries of the last 35 days. After clocking, the band reloads the records and redraws, with the focus kept on the button.'],
+      ['improved', 'hr', 'Clocking in and out is one function for My Home and the home (public/js/clock.js clockFromButton: the location request, the message when it cannot be read, the error and the button restored) and one reading of the day (attendanceToday(): the open record, today\'s, the once-a-day rule) in shared/home-today.js, so both pages behave the same. My Home\'s "today" is now Manila\'s date too.'],
+      ['new', 'system', 'Up to three links to what is due, each only when its number is above zero and from what the account may already see: Approvals (GET /api/approvals/summary pending, approvers only) to #/approvals; Tasks due with the number late in --danger, or My tasks with the number open (Projects overview counts.myOverdue and counts.myOpen) to #/projects/my-work; Ticket reply (your tickets waiting on you, status pending, from /api/helpdesk/mine) to #/helpdesk/mine. Each link\'s accessible name starts with its word ("Approvals: 2 requests waiting for your decision").'],
+      ['improved', 'system', 'Phones: under 761 px the band stacks (the greeting, the attendance across the screen, then the links wrapping); no sideways scroll at 360 and 390 px; 44 px targets on touch screens; 2 px --brand-text focus rings; colour transitions only with prefers-reduced-motion: no-preference; text at 4.5 : 1 in light and dark.'],
+      ['improved', 'system', 'Tests: test/home-today.test.js (the greeting at the boundary hours and across midnight in Manila, the attendance states and once-a-day rule, clocking through the API, which links show for which counts, the shared clock-in code, no banner left, contrast). Journey "Clock in from the CORE home" (Not clocked in, Clock in with the location granted, In since, My Home agrees); the phone-pages journeys collect module links outside the Today line. Getting started, employee, approver, projects and admin guides and What\'s new updated; the home\'s guide screenshots retaken.'],
+    ],
+  },
+  {
     version: '0.79.0-alpha',
     date: '2026-12-02',
     title: 'A clearer top bar: Modules, Chat, Notifications and Help in words',

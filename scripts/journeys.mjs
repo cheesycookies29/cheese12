@@ -343,6 +343,43 @@ await journey('Module pinned to the front', async (pages) => {
   if ((await order(again)).join() !== before.join()) throw new Error('Unpinning did not put the modules back in their order.');
 });
 
+// The Today line (0.80): an employee opens the CORE home, sees "Not clocked in", clocks in from the
+// band (the browser shares its location) and the band says "In since"; My Home agrees.
+await journey('Clock in from the CORE home', async (pages) => {
+  // The demo data has Juan clocked in today: his records of the last days that are open or today's go.
+  const empId = users.find((u) => u.username === 'employee.demo').employeeId;
+  const ymd = (d) => d.toISOString().slice(0, 10);
+  const days = new Set([ymd(new Date()), ymd(new Date(Date.now() + 8 * 3600000)), new Date().toLocaleDateString('en-CA')]);
+  for (const e of await admin('GET', `/api/time-entries?employeeId=${empId}&from=${ymd(new Date(Date.now() - 3 * 86400000))}`)) {
+    if (days.has(e.date) || (e.timeIn && !e.timeOut)) await admin('DELETE', `/api/time-entries/${e.id}`);
+  }
+  const emp = await signIn('employee.demo', DEMO_PW, { ...DESK, permissions: ['geolocation'], geolocation: { latitude: 14.5547, longitude: 121.0244, accuracy: 20 } });
+  pages.push(emp);
+  await go(emp, '/launcher');
+  await emp.waitForSelector('#today-line #today-clock');
+  if (await emp.locator('.hub-hero').count()) throw new Error('The old banner is still on the home.');
+  if (!/^Good (morning|afternoon|evening), Juan$/.test((await emp.textContent('#today-greeting')).trim())) throw new Error(`Greeting: ${await emp.textContent('#today-greeting')}`);
+  if ((await emp.textContent('#today-att')).trim() !== 'Not clocked in') throw new Error(`Before clocking in the band says "${await emp.textContent('#today-att')}".`);
+  const btn = emp.locator('#today-clock-btn');
+  if ((await btn.getAttribute('data-action')) !== 'in' || !/Clock in/.test(await btn.textContent())) throw new Error('No Clock in button on the band.');
+  // Only numbers above zero: every link shows a count.
+  for (const t of await emp.$$eval('#today-due a b', (bs) => bs.map((b) => b.textContent))) if (!/^[1-9]/.test(t)) throw new Error(`A link with no number: ${t}`);
+  await btn.click();
+  await emp.waitForSelector('#today-clock[data-state=in]', { timeout: 15000 });
+  await noErrorToast(emp, 'Clocking in from the home');
+  const said = (await emp.textContent('#today-att')).trim();
+  if (!/^In since \d{1,2}:\d{2} [AP]M/.test(said)) throw new Error(`After clocking in the band says "${said}".`);
+  if ((await emp.getAttribute('#today-clock-btn', 'data-action')) !== 'out') throw new Error('No Clock out button after clocking in.');
+  if (!/^You clocked in at \d{1,2}:\d{2} [AP]M\.$/.test((await emp.textContent('#toast')).trim())) throw new Error(`Message: ${await emp.textContent('#toast')}`);
+  // Recorded with the location the browser gave, as from My Home.
+  const rec = (await admin('GET', `/api/time-entries?employeeId=${empId}`)).find((e) => e.timeIn && !e.timeOut);
+  if (!rec) throw new Error('No open attendance record after clocking in.');
+  if (rec.clockInLocation && rec.clockInLocation.status !== 'ok') throw new Error(`Location not recorded: ${rec.clockInLocation.status}`);
+  await go(emp, '/me');
+  if (!(await emp.locator('.clock-status').textContent()).includes('Working')) throw new Error('My Home does not show the clock-in.');
+  if (!(await emp.isDisabled('#btn-in')) || (await emp.isDisabled('#btn-out'))) throw new Error('My Home buttons do not match the clock-in.');
+});
+
 // Chat (0.77): two people on their Chat pages; one sends a message and a picture, the other sees
 // them (the chat button's count first), opens the picture and reacts; the first sees the reaction
 // arrive by itself (the waiting request), without reloading.
@@ -1423,7 +1460,8 @@ for (const [who, pw = DEMO_PW] of ROLES) {
     pages.push(p);
     // Every module the account opens (from CORE home), then every page in each module's menu.
     await go(p, '/launcher');
-    const homes = [...new Set(await p.$$eval('main a[href^="#/"]', (as) => as.map((a) => a.getAttribute('href'))))].filter((h) => !/\/(launcher|feedback|profile)$/.test(h)).slice(0, 8);
+    // The modules' links (not the Today line's links to what is due, 0.80, which open inside a module).
+    const homes = [...new Set(await p.$$eval('main a[href^="#/"]:not(#today-line a)', (as) => as.map((a) => a.getAttribute('href'))))].filter((h) => !/\/(launcher|feedback|profile)$/.test(h)).slice(0, 8);
     const found = new Set(['#/launcher', '#/feedback', '#/profile']);
     for (const h of homes) {
       await p.goto(`${BASE}/${h}`);

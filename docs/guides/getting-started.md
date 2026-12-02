@@ -37,7 +37,7 @@ This tour uses the demo data. Sign in as `employee.demo` with the password `demo
 
 ![The CORE sign-in page](getting-started-signin.jpg)
 
-2. The **CORE home** greets you by name, with today's date and your account type. **Your modules** shows every module at once as small tiles in a grid, all the same size, each with its short name (*HR Management*, *IT Assets*, *Documents*; point at a tile for its full name), its first figure (for Juan: the equipment assigned to him, his open ticket) and its star. Modules you have pinned come first (see [Pin your modules to the front](#pin-your-modules-to-the-front)), then the other modules you may open, then the locked ones (*No access*), then the modules still in development, greyed out and marked *Coming soon*, such as **C-suite**, the executive dashboard. A module your company has turned off is not shown at all. Each module has its own two-tone picture in your company's colours (a handshake for **Sales & CRM**, a task board for **Projects**); the same picture marks it in the modules menu and at the top of its side menu. Pointing at a tile, or reaching it with the **Tab** key, outlines it in your company's colour and lifts it slightly.
+2. The **CORE home** starts with one line for today. On the left it greets you by name, with today's date, both in Philippine time. If you keep attendance, the middle says where you stand (*Not clocked in*, *In since 8:44 AM · 3 h 10 min*, *Clocked out at 6:01 PM*) with a **Clock in** or **Clock out** button, the same as on **My Home** (see [Clock in and out](employee#clock-in-and-out)). On the right, up to three links to what is waiting for you, each with its number: **Approvals** (requests for your decision), **Tasks due** (your project tasks, the late ones in red; *My tasks* when none is late) and **Ticket reply** (your Service Desk tickets waiting on your answer). A link shows only when its number is above zero, so on a quiet day there are none. Juan sees **Approvals** and **Tasks due**. If your company uploaded its logo, it is at the start of the line. On a phone the line stacks: the greeting, then your attendance across the screen, then the links. **Your modules** shows every module at once as small tiles in a grid, all the same size, each with its short name (*HR Management*, *IT Assets*, *Documents*; point at a tile for its full name), its first figure (for Juan: the equipment assigned to him, his open ticket) and its star. Modules you have pinned come first (see [Pin your modules to the front](#pin-your-modules-to-the-front)), then the other modules you may open, then the locked ones (*No access*), then the modules still in development, greyed out and marked *Coming soon*, such as **C-suite**, the executive dashboard. A module your company has turned off is not shown at all. Each module has its own two-tone picture in your company's colours (a handshake for **Sales & CRM**, a task board for **Projects**); the same picture marks it in the modules menu and at the top of its side menu. Pointing at a tile, or reaching it with the **Tab** key, outlines it in your company's colour and lifts it slightly.
 
 ![The CORE home, with every module as a tile](getting-started-home.jpg)
 
@@ -180,7 +180,7 @@ Your picture is shown instead of your initials next to your name: at the top rig
 
 ### See your profile, and a colleague's
 
-1. Choose your name at the top right, then **My profile** (or the role under your name on the CORE home).
+1. Choose your name at the top right, then **My profile**.
 2. At the top: your picture, your name and your **role in the company**, such as *Software Engineer*, with your department. Everyone signed in to CORE sees this part.
 3. **Account**: your username, your account type, whether 2-step sign-in is on, and since when you are in CORE; with **My security** and **Change password**.
 4. **Employment** (if your account is linked to an employee record): employee number, position, department, status, date hired and supervisor. Your personal details, government IDs and bank are on **My HR record** in Human Resource Management.
@@ -238,7 +238,7 @@ CORE works in the phone's browser; there is nothing to install. On a narrow scre
 - **Tabs and chips** that do not fit scroll sideways: a fade at the edge shows there is more, and the tab you are on is always in view.
 - **Forms**: when something is missing, every field to fix is outlined with a message under it, and CORE takes you to the first one. When only one field is wrong, its message is under it. On long forms (an employee, an asset, Payroll Setup) the **Save** button (and **Cancel**) stays at the bottom of a phone's or tablet's screen.
 - **Messages** such as *Saved.* appear at the top of a phone's or tablet's screen, so they never cover a button. On a computer they rise above a bar at the bottom of the page.
-- **The CORE home** shows **Your modules** as compact tiles, all on one screen; choose **Cards** for the larger cards with more figures.
+- **The CORE home** starts with today's line stacked: the greeting, your attendance with its button across the screen, then the links to what is due. **Your modules** shows compact tiles, all on one screen; choose **Cards** for the larger cards with more figures.
 - **The top bar** keeps the menu, the CORE mark, and **Modules**, **Chat** and **Notifications** as icons, then your picture; **Help & guides** and **Dark mode** are in the menu under your name. The notifications panel fills the width of the screen.
 - Turned sideways, the top bar is shorter and windows use the whole height, with their title at the top and their buttons at the bottom.
 
@@ -293,7 +293,7 @@ The company's downloadable forms are kept in one place, **Document circulation**
 | Screen | What it is for |
 |---|---|
 | Sign-in page | Your username and password; the 2-step code; choosing your own password the first time |
-| CORE home | Your modules all at once as tiles (**Compact**, how CORE starts), or in a sliding row of larger **Cards** (the ones you pinned first, then the others you may open, with live figures, then the ones coming soon); for administrators, the **Admin panel** card and shortcuts |
+| CORE home | Today's line: the greeting and date, your attendance with **Clock in** or **Clock out**, and links to what is due (**Approvals**, **Tasks due**, **Ticket reply**); your modules all at once as tiles (**Compact**, how CORE starts), or in a sliding row of larger **Cards** (the ones you pinned first, then the others you may open, with live figures, then the ones coming soon); for administrators, the **Admin panel** card and shortcuts |
 | Admin panel | For administrators: users, roles, modules, settings, records and backups (see [the administrator's guide](admin)) |
 | Modules menu (**Modules** in the top bar) | Switching modules from anywhere |
 | **Notifications** (the bell) | What others did that concerns you, from every module; the number of unread ones; open one to go to it |

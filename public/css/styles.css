@@ -466,14 +466,42 @@ a.list-item:hover strong { color: var(--brand-text); }
 .hub-main { padding: 0 0 0; max-width: none; display: block; min-height: calc(100vh - var(--topbar)); display: flex; flex-direction: column; }
 .hub-wrap { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 24px; }
 section.hub-wrap { margin-top: 28px; }
-.hub-hero { color: #fff; padding: 40px 0 46px; position: relative; overflow: hidden;
-  background: radial-gradient(circle at 85% 20%, color-mix(in srgb, var(--accent) 35%, transparent), transparent 35%), linear-gradient(135deg, var(--brand) 0%, color-mix(in srgb, var(--brand) 62%, #000) 100%); }
-.hub-hero::after { content: ''; position: absolute; right: -90px; top: -120px; width: 380px; height: 380px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.15); box-shadow: 0 0 0 46px rgba(255, 255, 255, 0.04); }
-.hub-hero h1 { color: #fff; font-size: 34px; margin: 4px 0 8px; }
-.hub-hero p { margin: 0; opacity: 0.9; font-size: 15px; max-width: 640px; }
-.hub-kicker { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.85 !important; }
-.hub-role { display: inline-flex; align-items: center; gap: 6px; margin-top: 16px; padding: 4px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); font-size: 13px; font-weight: 600; }
-.hub-role + .hub-role { margin-left: 8px; }
+/* The Today line (0.80), in place of the banner: one white band under the top bar with the greeting
+   and the date, the attendance with its button, and up to three links to what is due. About 72 px on
+   a laptop; on a phone it stacks. */
+.today-line { background: var(--surface); border-bottom: 1px solid var(--border); padding-block: 14px; }
+.today-row { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; }
+.today-logo { display: block; height: 36px; width: auto; max-width: 140px; object-fit: contain; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 3px 6px; flex: none; }
+.today-hello { display: grid; gap: 1px; margin-right: auto; min-width: 0; }
+.today-hello h1 { margin: 0; font-size: 19px; line-height: 1.25; font-weight: 700; color: var(--text); }
+.today-hello p { margin: 0; font-size: 13px; color: var(--muted); }
+.today-clock { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 4px 4px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 13.5px; color: var(--text); background: var(--surface); }
+.today-clock:not(:has(.today-btn)) { padding-right: 12px; }
+.today-clock:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.today-att b { font-weight: 700; }
+.today-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex: none; }
+.today-clock[data-state='in'] .today-dot { background: var(--success); }
+.today-clock[data-state='done'] .today-dot { background: var(--muted); }
+.today-clock:is([data-state='leave'], [data-state='remote']) .today-dot { background: var(--info); }
+.today-btn { min-height: 34px; padding: 6px 12px; font-size: 13px; }
+.today-btn:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.today-due { display: flex; gap: 8px; flex-wrap: wrap; }
+.today-link { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.today-link svg { color: var(--brand-text); }
+.today-link:hover { border-color: var(--brand-text); text-decoration: none; }
+.today-link:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.today-link b { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.today-link.late b { color: var(--danger); }
+@media (prefers-reduced-motion: no-preference) { .today-link, .today-btn { transition: border-color 0.12s ease, background-color 0.12s ease; } }
+@media (max-width: 760px) {
+  .today-line { padding-block: 12px 14px; }
+  .today-hello { flex: 1 1 100%; margin-right: 0; }
+  .today-logo { height: 32px; }
+  .today-row:has(.today-logo) .today-hello { flex: 1 1 0; }
+  .today-clock { flex: 1 1 100%; justify-content: space-between; }
+  .today-att { flex: 1; min-width: 0; }
+}
+@media (pointer: coarse) { .today-btn, .today-link { min-height: 44px; } }
 /* "Your modules" carousel: the same layout as the ATLAS home. */
 .sys-nav { display: flex; align-items: center; gap: 12px; }
 .sys-arrows { display: inline-flex; gap: 6px; }
@@ -568,7 +596,6 @@ body.hub .topbar { padding-left: 24px; }
   .grid, .grid.two { grid-template-columns: minmax(0, 1fr); }
   .span-2, .span-3 { grid-column: auto; }
   .hub-wrap { padding: 0 16px; }
-  .hub-hero h1 { font-size: 26px; }
   body.hub .topbar { padding-left: 12px; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .stats strong { font-size: 22px; }
@@ -1410,8 +1437,6 @@ body.launcher-mode .sidebar, body.launcher-mode #menu-btn { display: none; }
 @media (max-width: 480px) { body:not(.launcher-mode) .topbar .brand > span { display: none; } }
 @media (max-width: 360px) { .topbar .brand > span { display: none; } }
 body.launcher-mode main#app { padding: 0; max-width: none; display: flex; flex-direction: column; min-height: calc(100vh - var(--topbar)); }
-.hub-hero .hub-wrap { position: relative; z-index: 1; }
-.hub-hero .hero-mark { position: absolute; right: 6%; top: 50%; transform: translateY(-50%); width: 210px; height: 210px; opacity: 0.16; z-index: 0; pointer-events: none; }
 .sys-figs { list-style: none; margin: 10px 0 0; padding: 10px 0 0; border-top: 1px dashed var(--border); display: grid; gap: 4px; font-size: 12.5px; color: var(--text-2); }
 .sys-figs li { display: flex; align-items: center; gap: 8px; }
 .sys-figs li::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
@@ -1432,9 +1457,6 @@ body.launcher-mode main#app { padding: 0; max-width: none; display: flex; flex-d
 @media (max-width: 1100px) {
   .admin-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 960px) {
-  .hub-hero .hero-mark { width: 140px; height: 140px; right: 4%; }
-}
 /* The modules menu spans the screen on a phone only; on a tablet it drops from its button (0.47). */
 @media (max-width: 560px) {
   .mod-pop { position: fixed; left: 10px; right: 10px; top: calc(var(--topbar) + 4px); min-width: 0; width: auto; }
@@ -1443,11 +1465,10 @@ body.launcher-mode main#app { padding: 0; max-width: none; display: flex; flex-d
   .table.stackable tr.unread td:first-child, .table.stackable tr.flag-row td:first-child { box-shadow: none; }
   .table.stackable tr.unread, .table.stackable tr.flag-row { box-shadow: inset 3px 0 0 var(--gold-bright); padding-left: 12px; }
   .admin-tiles { grid-template-columns: 1fr; }
-    .hub-hero .hero-mark { display: none; }
   .topbar .brand .core-word em { display: none; }
 }
 @media print {
-  .hub-hero, .hub-foot { display: none; }
+  .today-line, .hub-foot { display: none; }
 }
 body.launcher-mode main#app > section:last-of-type { margin-bottom: 36px; }
 @media (min-width: 961px) { body:not(.nav-mini) #menu-btn .dot { display: none; } }
@@ -2216,7 +2237,6 @@ details > summary { cursor: pointer; }
 .admin-panel-card small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
 .admin-panel-card .grow { flex: 1; min-width: 0; }
 .admin-panel-card .sys-open { display: inline-flex; align-items: center; gap: 4px; color: var(--brand-text); font-weight: 600; white-space: nowrap; }
-.hub-logo { display: block; max-height: 56px; max-width: 220px; object-fit: contain; background: #fff; border-radius: 10px; padding: 6px 10px; margin-bottom: 14px; }
 @media (max-width: 600px) {
   .admin-panel-card { align-items: flex-start; }
   .admin-panel-card .sys-open { display: none; }
@@ -3368,8 +3388,6 @@ a.person-link:hover { color: var(--brand-text); text-decoration: underline; }
   .avatar.xl { width: 72px; height: 72px; font-size: 24px; }
   .profile-head .actions { width: 100%; }
 }
-a.hub-role { color: inherit; text-decoration: none; }
-a.hub-role:hover { background: rgba(255, 255, 255, 0.26); }
 
 /* ----- Admin panel → Security monitor (0.34) ----- */
 :root { --chart-1: #a8263f; --chart-grid: #e5e7eb; --chart-base: #c4c8cf; }
@@ -3457,7 +3475,6 @@ a.hub-role:hover { background: rgba(255, 255, 255, 0.26); }
 /* Touch screens: the last small links get a finger-sized hit area; tags that are only labels keep
    their size. */
 @media (pointer: coarse) {
-  .hub-role { min-height: 44px; padding: 8px 16px; }
   .dash-links a, .pm-files .grow > a { display: inline-flex; align-items: center; min-height: 44px; }
   .pm-tl-label a { display: block; padding-block: 10px 4px; }
   .appr-table td.check input, .appr-table th.check input { width: 24px; height: 24px; }
