@@ -26,6 +26,8 @@ import { computeGovPayslip, computeGovBonus, DEFAULT_GOV, BONUS_KINDS, APPOINTME
 import { itemOf, itemSummary, linkIncumbent, unlinkIncumbent, reconcileEmployee, vacateFor, makeLog, plantillaItems } from './plantilla.js';
 import { offPlantilla } from '../shared/plantilla.js';
 import { forgetLdEmployees } from './hris-ld.js';
+import { forgetPerfEmployees } from './hris-perf.js';
+import { forgetClearanceEmployees, openClearanceOf } from './hris-clearance.js';
 import { RECORD_DATE_FIELDS, RECORD_DATE_KEYS, isDate } from '../shared/due-dates.js';
 import { recordDatesView, dueSummary } from './due-dates.js';
 import { entryOrderProblem, mergeReminders, MERF_PERIODS_BACK_MAX, REMINDER_LIMITS } from '../shared/merf.js';
@@ -333,6 +335,8 @@ export function deleteEmployees(data, ids, removeFile = () => {}) {
   const gone = new Set(ids);
   vacateFor(data, gone); // their plantilla items become vacant
   forgetLdEmployees(data, gone, removeFile); // their IDPs, training applications and records, with the certificates (server/hris-ld.js)
+  forgetPerfEmployees(data, gone, removeFile); // their IPCR ratings and awards, with the files (server/hris-perf.js)
+  forgetClearanceEmployees(data, gone, removeFile); // their clearances, with the files (server/hris-clearance.js)
   data.workExperience = (data.workExperience || []).filter((e) => !(e.ownerKind === 'employee' && gone.has(e.ownerId))); // their work experience entries
   data.timeEntries = data.timeEntries.filter((e) => !gone.has(e.employeeId));
   for (const r of data.requests) if (gone.has(r.employeeId) && r.attachment) removeFile(r.attachment.id);
@@ -621,6 +625,8 @@ export function registerHrisRoutes(route, ctx) {
     const emp = employeeIn(campusId, params.id);
     notOwnRecord(user, emp.id, 'change pay, position or other HR details');
     const fields = validateEmployee({ ...emp, ...body }, data(), emp.id);
+    // An open clearance (PL-060) closes the record: complete it (or cancel it) rather than set Inactive here.
+    if (fields.status === 'Inactive' && emp.status !== 'Inactive' && openClearanceOf(data(), emp.id)) fail(`${emp.firstName} ${emp.lastName} has an open clearance: complete it (every office cleared, the signed clearance attached) to close the record, or cancel it. Separation & clearance, on the employee record.`);
     // Holding a plantilla item: the record shows its number, and it cannot become a job order.
     const choice = itemChoice(user, emp, body, fields);
     const holds = choice.change ? choice.item : itemOf(data(), emp.id);

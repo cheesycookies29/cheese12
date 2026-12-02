@@ -182,6 +182,13 @@ When HR returns an application, choose **Correct and resubmit**, change what the
 
 An item that is **Done** is locked: if HR returns your IDP, you can change its target date, but not its competency, objective or activity. For another goal, add an item.
 
+### See your IPCR ratings
+
+1. Open **My development** and scroll to **My IPCR ratings**: each rating period with your final rating, who rated you and when.
+2. Choose **Signed IPCR** to see the signed form.
+
+HR records your rating from the IPCR you and your supervisor signed. If it is below the required rating (Satisfactory unless your school set another), HR adds a **development need** to your IDP: for the year the next rating period starts. It shows **From the IPCR** in your IDP. You cannot remove it or change its competency and objective, but you can change its development activity and target date, and cite it when you apply for a training. You are told on the bell.
+
 ### Add a past training
 
 1. Open **My development** and choose **Add a past training**.
@@ -190,6 +197,13 @@ An item that is **Done** is locked: if HR returns your IDP, you can change its t
 4. Attach the **Certificate** if you have it (a PDF or a photo), and choose **Add**.
 
 It shows *Not verified* under **My training records** until HR verifies it. Until then you can **Edit** or **Remove** it, and its hours do not count. Hours count in the year the training started.
+
+### See your awards and your clearance
+
+Open **My HR record**.
+
+- **My awards** lists the awards HR recorded for you (loyalty, PRAISE and others), with the certificate if HR attached it.
+- **My clearance** shows only when you are leaving: the date of separation, each office that must clear you (**Cleared** or **Pending**, with what is still owed), and the files. Go to each office still pending; HR records their signatures here.
 
 ### Get your payslips
 
@@ -316,8 +330,8 @@ Groups are for employees only. See [Chat with someone](getting-started#chat-with
 | My attendance | Your daily time record: time in and out (and lunch out and in, when your school records the lunch break), late, undertime, overtime and leave; entries given by a MERF carry its number; **File a MERF** |
 | Leave & requests | Your leave balances; file leave, remote work or a MERF (missing time entries); attach a medical certificate or a file; correct and resubmit a returned MERF; withdraw a pending request |
 | My payslips | Your finalized payslips, including bonuses, to print or save as PDF |
-| My HR record | Your record as HR keeps it, **Coming up** (when your appointment ends or you reach retirement age, if HR tells employees), **Change password**, your **Work experience** with the Work Experience Sheet, and your **Appointment papers** and appointment history |
-| My development | Your IDP for the year (write it, submit it to HR), the open trainings at your campus and **Apply** (or apply for an outside training), your applications (correct a returned one, withdraw), and your training records with **Add a past training** and your training hours this year |
+| My HR record | Your record as HR keeps it, **Coming up** (when your appointment ends or you reach retirement age, if HR tells employees), **Change password**, your **Work experience** with the Work Experience Sheet, your **Appointment papers** and appointment history, **My awards**, and **My clearance** when you are leaving |
+| My development | Your IDP for the year (write it, submit it to HR), the open trainings at your campus and **Apply** (or apply for an outside training), your applications (correct a returned one, withdraw), your training records with **Add a past training** and your training hours this year, and **My IPCR ratings** (with the signed form) |
 | Job openings | Openings you may apply for (including those for employees only), **Apply**, and **My applications** with the progress of each through the recruitment stages and your place in the pool of applicants |
 | Getting started | Shown when your account is not linked to an employee record yet |
 | Ratings to do | Only when HR names you on a job opening's selection board: the applicants you rate (see [the assessor's guide](assessor)) |

@@ -31,6 +31,8 @@ import { formsView } from '../forms.js';
 import { dueDatesView } from './views/due-dates.js';
 import { ldView, ldTrainingView } from './views/ld.js';
 import { myDevelopmentView } from './views/development.js';
+import { performanceView, rewardsView } from './views/performance.js';
+import { clearancesView } from './views/clearance.js';
 
 const perm = (p) => () => can(p);
 const emp = () => isEmployee();
@@ -52,6 +54,9 @@ const routes = [
   ['/due-dates', dueDatesView, perm('hris.due')],
   ['/ld', ldView, perm('hris.ld')],
   ['/ld/trainings/:id', ldTrainingView, perm('hris.ld')],
+  ['/performance', performanceView, perm('hris.performance')],
+  ['/rewards', rewardsView, perm('hris.performance')],
+  ['/clearances', clearancesView, perm('employees.view')],
   ['/plantilla', plantillaListView, plantilla],
   ['/plantilla/new', (el) => plantillaFormView(el, {}), perm('hris.plantilla')],
   ['/plantilla/psipop', psipopView, plantilla],
@@ -114,7 +119,7 @@ function nav() {
       { href: '/jobs/experience', label: 'My work experience', icon: 'layers' },
     ];
   }
-  const hrScreens = ['hris.dashboard', 'employees.view', 'hris.due', 'hris.plantilla', 'attendance.view', 'clock.kiosk', 'leave.manage', 'payroll.view', 'hris.ld'].some(can);
+  const hrScreens = ['hris.dashboard', 'employees.view', 'hris.due', 'hris.plantilla', 'attendance.view', 'clock.kiosk', 'leave.manage', 'payroll.view', 'hris.ld', 'hris.performance'].some(can);
   return [
     isEmployee() && { heading: 'Me' },
     isEmployee() && { href: '/me', label: 'My day', icon: 'clock', exact: true },
@@ -136,6 +141,9 @@ function nav() {
     can('attendance.location') && { href: '/clock-locations', label: 'Clock-in locations', icon: 'mapPin' },
     can('leave.manage') && { href: '/leave', label: 'Leave & approvals', icon: 'clipboard', badge: 'requests' },
     can('hris.ld') && { href: '/ld', label: 'Learning & development', icon: 'book', badge: 'ld' },
+    can('hris.performance') && { href: '/performance', label: 'Performance (IPCR)', icon: 'chart' },
+    can('hris.performance') && { href: '/rewards', label: 'Rewards & recognition', icon: 'star' },
+    can('employees.view') && { href: '/clearances', label: 'Clearances', icon: 'flag', badge: 'clearances' },
     can('payroll.view') && { href: '/payroll', label: 'Payroll', icon: 'wallet' },
     can('hris.recruitment') && { heading: 'Recruitment' },
     can('hris.recruitment') && { href: '/recruitment', label: 'Job openings', icon: 'briefcase' },
@@ -184,6 +192,8 @@ startApp({
     due: async () => (can('hris.due') ? (await api.get('/api/hris/due-dates/summary')).total : 0),
     // Learning & development: IDPs and applications waiting for HR, and past trainings to verify.
     ld: async () => (can('hris.ld') ? (await api.get('/api/hris/ld/summary')).total : 0),
+    // Clearances still open at this campus (PL-060).
+    clearances: async () => (can('employees.view') ? (await api.get('/api/hris/clearances?status=open')).counts.open : 0),
     // Applicants still to rate on the boards this person is on.
     ratings: async () => (assessor() ? (await api.get('/api/hris/assess')).openings.filter((o) => o.status !== 'closed').reduce((n, o) => n + o.toDo, 0) : 0),
   },

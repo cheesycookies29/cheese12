@@ -50,14 +50,14 @@ const assumptions = (data) => {
 };
 
 // Every occurrence of every rule for `employees` (whether the rule is on or not), with what is missing.
-export function allOccurrences(data, employees = data.employees) {
+export function allOccurrences(data, employees = data.employees, today = '') {
   const settings = dueSettings(data);
   const gov = government(data);
   const assumptionOf = assumptions(data);
   const list = [];
   const missing = [];
   for (const emp of employees) {
-    const r = occurrencesOf(emp, settings, { gov, stepsIn, assumptionOf });
+    const r = occurrencesOf(emp, settings, { gov, stepsIn, assumptionOf, today });
     list.push(...r.list);
     for (const m of r.missing) missing.push({ ...m, employeeId: emp.id });
   }
@@ -75,7 +75,7 @@ const stateOf = (m, today) => (!m ? 'open' : m.action === 'done' ? 'done' : m.ac
 // withClosed: snoozed and done too, and the history (done occurrences whose date has since moved on,
 // history: true).
 export function dueRows(data, today, { employees = data.employees, days = LIST_DAYS, withClosed = false } = {}) {
-  const { list, settings } = allOccurrences(data, employees);
+  const { list, settings } = allOccurrences(data, employees, today);
   const out = [];
   for (const o of list) {
     const rule = settings[o.kind];
@@ -167,7 +167,7 @@ function bellText(rule, o, emp, daysLeft, data) {
 }
 export function sweepDueDates(data, today, { notify }) {
   const sent = sentMap(data);
-  const { list, settings } = allOccurrences(data);
+  const { list, settings } = allOccurrences(data, data.employees, today);
   const live = new Set(list.map((o) => o.key));
   let changed = false;
   // Markers of occurrences that no longer exist (a date changed, the employee left) go. Marks stay
@@ -296,7 +296,7 @@ export function registerDueDateRoutes(route, ctx) {
     const emps = employeesOf(user);
     const byId = new Map(emps.map((e) => [e.id, e]));
     const rows = dueRows(data(), today(), { employees: emps, withClosed: true });
-    const { missing, settings } = allOccurrences(data(), emps);
+    const { missing, settings } = allOccurrences(data(), emps, today());
     return {
       today: today(),
       rules: RULE_KINDS.map((k) => ({ kind: k.kind, name: settings[k.kind].name, on: settings[k.kind].on, leadDays: settings[k.kind].leadDays })),

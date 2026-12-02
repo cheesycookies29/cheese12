@@ -1863,5 +1863,27 @@
   "user": "teacher.demo",
   "url": "/hris/#/me/development",
   "wait": 1500
+ },
+ {
+  "file": "hr-performance.jpg",
+  "user": "hr.demo",
+  "url": "/hris/#/performance",
+  "wait": 1500
+ },
+ {
+  "file": "hr-rewards.jpg",
+  "user": "hr.demo",
+  "url": "/hris/#/rewards",
+  "wait": 1500
+ },
+ {
+  "file": "hr-clearance.jpg",
+  "user": "hr.demo",
+  "url": "/hris/#/clearances?status=open",
+  "wait": 1500,
+  "click": [
+   "table a[href^='#/employees/']"
+  ],
+  "scroll": "#clearance"
  }
 ]

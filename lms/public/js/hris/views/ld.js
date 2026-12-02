@@ -302,7 +302,7 @@ async function applicationsTab(el, query) {
 export const idpItemsTable = (items) => html`<div class="scroll-x"><table class="table compact">
   <thead><tr><th>Competency to develop</th><th>Objective</th><th>Development activity</th><th>Target date</th><th>Done</th></tr></thead>
   <tbody>${items.map((it) => html`<tr>
-    <td><strong>${it.competency}</strong></td><td>${it.objective || html`<span class="muted">—</span>`}</td><td>${it.activity}</td>
+    <td><strong>${it.competency}</strong>${it.fromRating ? html`<small class="block">${badge('From the IPCR', 'amber')}${it.fromIpcr ? html` <span class="muted">${it.fromIpcr}</span>` : ''}</small>` : ''}</td><td>${it.objective || html`<span class="muted">—</span>`}</td><td>${it.activity}</td>
     <td class="nowrap">${it.targetDate ? fmtDate(it.targetDate) : html`<span class="muted">—</span>`}</td>
     <td>${it.done ? html`${badge('Done', 'green')}<small class="block muted">${it.doneBy?.no || ''}</small>` : it.citedBy?.length ? html`<small class="muted">${it.citedBy.map((c) => `${c.no} (${c.status})`).join(', ')}</small>` : html`<span class="muted">—</span>`}</td>
   </tr>`)}</tbody>

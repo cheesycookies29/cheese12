@@ -183,7 +183,7 @@ test('a rule turned off: no alerts and not on the list; lead days and names are 
   const area = cfg.areas.find((a) => a.id === 'dueDates');
   assert.deepEqual([area.module, area.label, area.screen, area.resettable], ['people', 'Alerts and due dates', '/hris/#/settings?section=due-dates', true]);
   const rows = cfg.settings.filter((x) => x.area === 'dueDates');
-  assert.deepEqual(rows.map((x) => x.path), ['renewal', 'probation', 'step', 'retirement', 'optionalRetirement']);
+  assert.deepEqual(rows.map((x) => x.path), ['renewal', 'probation', 'step', 'retirement', 'optionalRetirement', 'loyalty']);
   assert.equal(rows.find((x) => x.path === 'retirement').changed, true);
   assert.equal(rows.find((x) => x.path === 'renewal').changed, false);
   const hist = await s.admin.get('/api/admin/config/history?area=dueDates');

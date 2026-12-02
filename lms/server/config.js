@@ -29,6 +29,8 @@ import { mergeFormSettings, DEFAULT_FORM_SETTINGS } from '../shared/forms.js';
 import { DEFAULT_FEE_SETTINGS, mergeFeeSettings, FEES_PERMISSION_LABELS } from '../shared/fees.js';
 import { DEFAULT_CHAT_SETTINGS, mergeChatSettings } from '../shared/chat.js';
 import { DEFAULT_LD_SETTINGS, mergeLdSettings } from '../shared/ld.js';
+import { DEFAULT_PERF_SETTINGS, mergePerfSettings } from '../shared/perf.js';
+import { DEFAULT_CLEARANCE_SETTINGS, mergeClearanceSettings } from '../shared/clearance.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -192,6 +194,18 @@ const DEFS = {
     save: (v) => ['PUT', '/api/hris/ld/settings', v],
     watch: [['PUT', /^\/api\/hris\/ld\/settings$/]],
   },
+  performance: {
+    get: (d) => mergePerfSettings(d.perfSettings),
+    defaults: () => clone(DEFAULT_PERF_SETTINGS),
+    save: (v) => ['PUT', '/api/hris/perf/settings', v],
+    watch: [['PUT', /^\/api\/hris\/perf\/settings$/]],
+  },
+  clearance: {
+    get: (d) => mergeClearanceSettings(d.clearanceSettings),
+    defaults: () => clone(DEFAULT_CLEARANCE_SETTINGS),
+    save: (v) => ['PUT', '/api/hris/clearance-settings', v],
+    watch: [['PUT', /^\/api\/hris\/clearance-settings$/]],
+  },
   finance: {
     get: (d) => pick(d.finSettings, FINANCE_KEYS),
     save: (v) => ['PUT', '/api/finance/settings', { ...v, fiscalYear: v.fiscalYear ?? undefined }],
@@ -232,7 +246,7 @@ const AREA_IDS = AREAS.map(([id]) => id);
 const def = (id) => DEFS[id] || fail('Unknown group of settings.', 404);
 
 // The data each settings area lives in (restored together if an import fails partway).
-const SNAPSHOT_KEYS = ['settings', 'activityTypes', 'modules', 'roleOverrides', 'academicSettings', 'feeSettings', 'hrSettings', 'leaveTypes', 'finSettings', 'docSettings', 'formSettings', 'ldSettings'];
+const SNAPSHOT_KEYS = ['settings', 'activityTypes', 'modules', 'roleOverrides', 'academicSettings', 'feeSettings', 'hrSettings', 'leaveTypes', 'finSettings', 'docSettings', 'formSettings', 'ldSettings', 'perfSettings', 'clearanceSettings'];
 
 // What changed between two values of an area: [{ path, from, to }]. Objects are compared key by key;
 // a list counts as one setting (its whole value before and after).

@@ -13,6 +13,8 @@ import { addRecruitmentDemo, removeRecruitmentDemo, realRecordsOnDemo } from './
 import { addPlantillaDemo, removePlantillaDemo } from './plantilla.js';
 import { addDueDatesDemo } from './due-dates.js';
 import { addLdDemo, removeLdDemo } from './hris-ld.js';
+import { addPerfDemo, removePerfDemo } from './hris-perf.js';
+import { addClearanceDemo, removeClearanceDemo } from './hris-clearance.js';
 
 export const DEMO_PASSWORD = 'demo1234';
 const COLLECTIONS = ['guardianLinks', 'campuses', 'programs', 'terms', 'courses', 'sections', 'enrollments', 'lessons', 'announcements', 'assignments', 'submissions', 'attempts', 'resources', 'attendance', 'news', 'events', 'users', 'employees', 'timeEntries', 'requests', 'payrollRuns', 'curricula', 'academicRecords', 'gradeSheets', 'documentRequests'];
@@ -36,6 +38,8 @@ export function keptFromDemo(data) {
 export function removeDemo(data, files = null) {
   removeRecruitmentDemo(data); // before the demo accounts go (it finds their applications by them)
   removePlantillaDemo(data);
+  removePerfDemo(data, files); // the demo's ratings and awards
+  removeClearanceDemo(data, files); // the demo's clearance
   removeLdDemo(data, files); // the demo's trainings and L&D rows (its employees' rows also go with them)
   removeHrisDemo(data, files);
   removeFeesDemo(data); // before the demo students and terms go (it finds their records by them)
@@ -692,6 +696,10 @@ export function addDemo(data, today, files = null) {
   addDueDatesDemo(data, today);
   // ----- Learning and development: trainings, IDPs, applications in each status, training records -----
   addLdDemo(data, today);
+  // ----- Performance and rewards: last period's IPCR ratings (one below Satisfactory, with its development need), awards -----
+  addPerfDemo(data, today);
+  // ----- Offboarding: an open clearance for a resignation -----
+  addClearanceDemo(data, today);
 
   // ----- Academic: colleges, curricula, student records, last term's grade sheets, documents -----
   addAcademicDemo(data, { P, C, past, S, crowd, person, main, rand });

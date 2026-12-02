@@ -9,6 +9,7 @@ import { html, raw, mount, fmtDate, money, badge, toast, modal, confirmDialog, o
 import { prepareUpload, viewAttachment, ACCEPT } from '../attachments.js';
 import { TRAINING_TYPES, TRAINING_MODES, IDP_EDITABLE, yearOf } from '/shared/ld.js';
 import { appBadge, idpBadge, idpItemsTable, historyList, range, hoursText } from './ld.js';
+import { myRatingsCard } from './performance.js';
 
 export async function myDevelopmentView(el, _params, query) {
   const me = await api.get('/api/hris/me/ld');
@@ -46,6 +47,8 @@ export async function myDevelopmentView(el, _params, query) {
       ${idp?.status === 'approved' ? html`<p class="hint-line">Approved by ${idp.decided?.byName || 'HR'}. An item is Done when a training application that cites it is completed. To change an approved IDP, ask HR to return it.</p>` : ''}
       ${idp?.history?.length ? html`<details><summary class="muted small">History</summary>${historyList(idp.history)}</details>` : ''}
     </section>
+
+    <section class="card" id="my-ratings"></section>
 
     <section class="card">
       <h2>${icon('calendar')} Open trainings at ${me.campusName}</h2>
@@ -88,6 +91,7 @@ export async function myDevelopmentView(el, _params, query) {
     </section>
     </div>`);
 
+  myRatingsCard(el.querySelector('#my-ratings')).catch((err) => mount(el.querySelector('#my-ratings'), html`<p class="muted">${err.message}</p>`));
   el.querySelector('#idp-year').addEventListener('change', (e) => (location.hash = `#/me/development?year=${e.target.value}`));
   el.querySelector('#edit-idp')?.addEventListener('click', () => idpForm(year, idp, reload));
   el.querySelector('#submit-idp')?.addEventListener('click', async () => {
@@ -133,15 +137,18 @@ export async function myDevelopmentView(el, _params, query) {
 function idpForm(year, idp, done) {
   const itemHtml = (it = {}) => {
     const lock = it.done ? 'readonly aria-readonly="true"' : '';
+    // A development need from an IPCR rating (PL-056): its competency and objective are HR's, and it stays.
+    const need = it.fromRating && !it.done ? 'readonly aria-readonly="true"' : lock;
     return html`<fieldset class="card idp-item" data-id="${it.id || ''}">
     ${it.done ? html`<p class="small">${badge('Done', 'green')} ${icon('lock', 14)} <span class="muted">Locked: ${it.doneBy?.no || 'a training'} was completed for this item, so its competency, objective and activity stay as they are. You can change its target date.</span></p>` : ''}
+    ${it.fromRating && !it.done ? html`<p class="small">${badge('From the IPCR', 'amber')} ${icon('lock', 14)} <span class="muted">A development need HR added from your IPCR rating${it.fromIpcr ? ` for ${it.fromIpcr}` : ''}: it stays in your IDP, with its competency and objective. You can change its development activity and target date.</span></p>` : ''}
     <div class="grid two">
-      <label class="field"><span>Competency to develop</span><input name="competency" value="${it.competency || ''}" maxlength="300" required ${raw(lock)} /></label>
+      <label class="field"><span>Competency to develop</span><input name="competency" value="${it.competency || ''}" maxlength="300" required ${raw(need)} /></label>
       <label class="field"><span>Target date</span><input type="date" name="targetDate" value="${it.targetDate || ''}" /></label>
-      <label class="field"><span>Objective</span><input name="objective" value="${it.objective || ''}" maxlength="500" ${raw(lock)} /></label>
+      <label class="field"><span>Objective</span><input name="objective" value="${it.objective || ''}" maxlength="500" ${raw(need)} /></label>
       <label class="field"><span>Development activity</span><input name="activity" value="${it.activity || ''}" maxlength="500" placeholder="e.g. a training, coaching, a course" required ${raw(lock)} /></label>
     </div>
-    ${it.done ? '' : html`<div class="actions"><button type="button" class="link danger" data-remove-item>Remove this item</button></div>`}
+    ${it.done || it.fromRating ? '' : html`<div class="actions"><button type="button" class="link danger" data-remove-item>Remove this item</button></div>`}
   </fieldset>`;
   };
   const { form } = modal({

@@ -29,6 +29,7 @@ import { decidersFor, accountOfEmployee, EMPLOYEE_ROLES, fmtDay, fmtRange, plura
 import { nextNumber } from './numbering.js';
 import { parseCertificate } from './hris-leave.js';
 import { formatSerial, DEFAULT_NUMBERING } from '../shared/numbering.js';
+import { periodLabel } from '../shared/perf.js';
 import {
   TRAINING_TYPES, TRAINING_MODES, TRAINING_STATUSES, IDP_STATUSES, IDP_EDITABLE, APPLICATION_STATUSES, ACTIVE_STATUSES,
   LD_LIMITS, mergeLdSettings, yearOf, slotsTaken, itemDoneBy, roundHours, spanDays, maxHoursFor, hoursByEmployee, reportCsv,
@@ -125,7 +126,9 @@ function cleanItems(items, existing = []) {
     if (!activity) fail(`Item ${n + 1}: say which development activity (e.g. a training, coaching, a course).`);
     const targetDate = text(i.targetDate, 10);
     if (targetDate && (!DATE_RE.test(targetDate) || Number.isNaN(Date.parse(targetDate)))) fail(`Item ${n + 1}: the target date is not a date.`);
-    return { id: ids.has(i.id) ? i.id : randomUUID(), competency, objective: text(i.objective, LD_LIMITS.text), activity, targetDate };
+    // An item added from an IPCR rating (server/hris-perf.js, PL-056) keeps its mark.
+    const was = existing.find((x) => x.id === i.id);
+    return { id: ids.has(i.id) ? i.id : randomUUID(), competency, objective: text(i.objective, LD_LIMITS.text), activity, targetDate, ...(was?.fromRating ? { fromRating: was.fromRating } : {}) };
   });
 }
 
@@ -183,7 +186,7 @@ export function restoreLd(data) {
     .map((x) => ({
       id: x.id, employeeId: x.employeeId, year: x.year, status: x.status,
       items: unique(x.items.filter((i) => isObj(i) && okId(i.id) && typeof i.competency === 'string' && i.competency.trim()).slice(0, LD_LIMITS.items))
-        .map((i) => ({ id: i.id, competency: str(i.competency, 300), objective: str(i.objective, LD_LIMITS.text), activity: str(i.activity, LD_LIMITS.text), targetDate: okDate(i.targetDate) ? i.targetDate : '' })),
+        .map((i) => ({ id: i.id, competency: str(i.competency, 300), objective: str(i.objective, LD_LIMITS.text), activity: str(i.activity, LD_LIMITS.text), targetDate: okDate(i.targetDate) ? i.targetDate : '', ...(okId(i.fromRating) ? { fromRating: i.fromRating } : {}) })),
       submittedAt: okIso(x.submittedAt) ? x.submittedAt : null, decided: stamp(x.decided), decisionNote: str(x.decisionNote, 500), history: hist(x.history),
       createdAt: okIso(x.createdAt) ? x.createdAt : null, updatedAt: okIso(x.updatedAt) ? x.updatedAt : null, ...demo(x),
     }));
@@ -287,7 +290,8 @@ export function registerLdRoutes(route, ctx) {
     items: i.items.map((it) => {
       const done = itemDoneBy(apps(), i.id, it.id);
       const cited = apps().filter((a) => a.idpId === i.id && a.idpItemId === it.id && ACTIVE_STATUSES.includes(a.status));
-      return { ...it, done: Boolean(done), doneBy: done ? { applicationId: done.id, no: done.no, at: done.completion?.at || null } : null, citedBy: cited.map((a) => ({ id: a.id, no: a.no, status: a.status, title: courseOf(a)?.title || '' })) };
+      const rating = it.fromRating && (data().perfRatings || []).find((r) => r.id === it.fromRating);
+      return { ...it, done: Boolean(done), doneBy: done ? { applicationId: done.id, no: done.no, at: done.completion?.at || null } : null, citedBy: cited.map((a) => ({ id: a.id, no: a.no, status: a.status, title: courseOf(a)?.title || '' })), fromIpcr: rating ? periodLabel(rating.period) : '' };
     }),
   });
   const recordView = (r) => ({ ...r, ...empFields(employee(r.employeeId)), year: yearOf(r.startDate), sourceLabel: r.source === 'atlas' ? 'Through ATLAS' : 'Added by the employee', application: r.applicationId ? apps().find((a) => a.id === r.applicationId)?.no || '' : '' });
@@ -682,6 +686,13 @@ export function registerLdRoutes(route, ctx) {
     // An item a training application cites stays.
     if (i) {
       const kept = new Set(items.map((x) => x.id));
+      // A development need from an IPCR rating (PL-056) stays, with its competency and objective.
+      const need = i.items.find((it) => it.fromRating && !kept.has(it.id));
+      if (need) fail(`"${need.competency}" is a development need from your IPCR rating: HR added it, so it stays in the IDP. You can change its development activity and target date.`);
+      for (const it of items) {
+        const was = i.items.find((x) => x.id === it.id);
+        if (was?.fromRating && (it.competency !== was.competency || it.objective !== was.objective)) fail(`"${was.competency}" is a development need from your IPCR rating: its competency and objective stay as HR wrote them. You can change its development activity and target date.`);
+      }
       const cited = i.items.filter((it) => !kept.has(it.id) && apps().some((a) => a.idpItemId === it.id && ACTIVE_STATUSES.includes(a.status)));
       if (cited.length) fail(`"${cited[0].competency}" is cited by a training application, so it stays in the IDP. Change its words instead, or withdraw the application.`);
       // A Done item (a completed application cites it) keeps its words: the completion was for that

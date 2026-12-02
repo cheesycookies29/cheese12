@@ -9,6 +9,12 @@ order: 2
 
 ## December 2026
 
+### People: IPCR ratings linked to the IDP, rewards, and the clearance (2 December)
+- **Performance (IPCR)** (HR): record each employee's final IPCR rating for a rating period, with the signed form; ATLAS gives the adjectival rating. A rating below the **required rating** (Satisfactory unless your school sets another) needs a development need, which goes to the employee's IDP, marked **From the IPCR**. See [Record IPCR ratings](hr#record-ipcr-ratings-and-the-development-need).
+- **Rewards & recognition** (HR): a register of awards with the certificate; each employee sees theirs under **My HR record → My awards**. A new **Loyalty award** due date (off until your PRAISE policy confirms it). See [Record an award](hr#record-an-award).
+- **Separation & clearance** (HR, on the employee record): the offices that must clear a separating employee, their signatures, and the signed clearance attached. Completing it closes the record. **Clearances** lists them. See [Clear a separating employee](hr#clear-a-separating-employee).
+- **For every employee:** **My IPCR ratings** on My development, and **My awards** and **My clearance** on My HR record. See [See your IPCR ratings](employee#see-your-ipcr-ratings).
+
 ### People: proportional deductions for faculty, and Learning & development (1 December)
 - **Teachers are charged by their teaching load.** HR sets a teacher's **Teaching load** on the employee record (**Load from Academic**, plus consultation hours). Lateness, undertime and absences then count only inside the load: a missed class costs its minutes at the daily rate ÷ 480, not a whole day. The payslip shows the load scheduled and missed. **HR settings → Attendance and requests → Deductions for faculty** switches back to the old rule. To confirm with HR. See [Set a teacher's teaching load](hr#set-a-teacher-s-teaching-load-proportional-deductions).
 - **Learning & development** (HR): trainings with slots, training applications to approve, return or disapprove, attendance, completion with hours and a certificate, training records to verify, and the hours per employee for the year with a CSV export. See [Run a training and its applications](hr#run-a-training-and-its-applications).

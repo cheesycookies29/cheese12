@@ -12,6 +12,8 @@ import { brandHome } from '../../brand.js';
 import { workExperienceCard } from '../work-experience.js';
 import { employeeAppointmentsCard } from './appointment.js';
 import { RECORD_DATE_FIELDS } from '/shared/due-dates.js';
+import { performanceCard } from './performance.js';
+import { clearanceCard } from './clearance.js';
 
 // What the Due dates list uses when a date field is blank (from the appointment history), if anything.
 function derivedHint(emp, k) {
@@ -463,6 +465,8 @@ export async function employeeProfileView(el, { id }) {
       </section>` : ''}
       <section class="card span-all" id="wx"></section>
       <section class="card span-all" id="appointments"></section>
+      ${can('hris.performance') ? html`<section class="card span-all" id="performance"></section>` : ''}
+      <section class="card span-all" id="clearance"></section>
     </div>
     ${can('employees.edit') ? html`<div class="danger-zone">
       <button class="btn danger ghost" id="delete">${icon('trash', 16)} Delete employee</button>
@@ -474,6 +478,8 @@ export async function employeeProfileView(el, { id }) {
   if (el.querySelector('#teaching-load')) teachingLoadCard(el.querySelector('#teaching-load'), emp);
   workExperienceCard(el.querySelector('#wx'), { base: `/api/hris/employees/${emp.id}/work-experience`, sheetHref: `/employees/${emp.id}/sheet`, importable: true });
   employeeAppointmentsCard(el.querySelector('#appointments'), emp);
+  if (el.querySelector('#performance')) performanceCard(el.querySelector('#performance'), emp);
+  clearanceCard(el.querySelector('#clearance'), emp);
   el.querySelector('#delete')?.addEventListener('click', async () => {
     if (!(await confirmDialog(`Delete ${fullName(emp)} and all of their attendance and leave records? Payslips in past payroll runs are kept, and their sign-in account is only unlinked.`))) return;
     await api.del(`/api/hris/employees/${id}`);

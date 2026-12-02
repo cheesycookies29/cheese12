@@ -44,7 +44,13 @@ export const RULE_KINDS = [
     kind: 'optionalRetirement', label: 'Optional retirement eligibility', employee: true, param: { key: 'age', label: 'Age', min: 50, max: 80 },
     explain: 'Due on the birthday at this age. Years of service are not checked.',
   },
+  {
+    kind: 'loyalty', label: 'Loyalty award', employee: true, param: { key: 'years', label: 'Years of service for the first award', min: 1, max: 40 },
+    explain: 'A loyalty award (PL-058): due when the years of service are reached, then every 5 years after, counted from the date of original appointment (else the date hired). The milestone shown is the next one, or the last one for a year after it passed.',
+  },
 ];
+// Loyalty awards after the first: every this many years (CSC: 10 years, then every 5).
+export const LOYALTY_EVERY = 5;
 export const RULE_IDS = RULE_KINDS.map((r) => r.kind);
 export const ruleKind = (kind) => RULE_KINDS.find((r) => r.kind === kind) || null;
 
@@ -61,6 +67,7 @@ export const DEFAULT_DUE_SETTINGS = {
   step: { on: true, name: 'Step increment', leadDays: [30], years: 3, tellHr: true, tellEmployee: false },
   retirement: { on: true, name: 'Compulsory retirement', leadDays: [180], age: 65, tellHr: true, tellEmployee: false },
   optionalRetirement: { on: false, name: 'Optional retirement eligibility', leadDays: [90], age: 60, tellHr: true, tellEmployee: false },
+  loyalty: { on: false, name: 'Loyalty award', leadDays: [60], years: 10, tellHr: true, tellEmployee: false },
 };
 
 // Lead days as typed ("60, 30, 7" or a list): whole days, largest first, no repeats. null when one is not.
@@ -149,7 +156,8 @@ export function recordDates(emp, { assumptionOf = () => '' } = {}) {
 // The occurrences of every rule for one employee (whether the rule is on or not; the caller picks):
 // [{ key, kind, employeeId, due, base, detail }], and what is missing: [{ kind, reason }].
 // gov: government payroll (salary grades); stepsIn(sg): the steps a grade has.
-export function occurrencesOf(emp, settings, { gov = true, stepsIn = () => 8, assumptionOf } = {}) {
+// today: needed for the loyalty award (its next milestone); without it, that rule gives nothing.
+export function occurrencesOf(emp, settings, { gov = true, stepsIn = () => 8, assumptionOf, today = '' } = {}) {
   const out = [];
   const missing = [];
   if (excluded(emp)) return { list: out, missing };
@@ -179,6 +187,17 @@ export function occurrencesOf(emp, settings, { gov = true, stepsIn = () => 8, as
   } else {
     missing.push({ kind: 'retirement', reason: 'No birth date' });
     missing.push({ kind: 'optionalRetirement', reason: 'No birth date' });
+  }
+  // Loyalty award: the first milestone (years of service), then every LOYALTY_EVERY years; the next one, or the
+  // last one for a year after it passed (so it is not lost the day after).
+  if (isDate(today)) {
+    const base = dates.originalAppointmentDate.value || (isDate(emp.hireDate) ? emp.hireDate : '');
+    if (base) {
+      const from = addDays(today, -365);
+      let n = s.loyalty.years;
+      while (addYears(base, n) < from && n < 80) n += LOYALTY_EVERY;
+      if (n < 80) add('loyalty', addYears(base, n), base, `${n} years of service from ${shortDate(base)}${base === emp.hireDate && !dates.originalAppointmentDate.value ? ' (date hired)' : ''}`);
+    } else missing.push({ kind: 'loyalty', reason: 'No date of original appointment or date hired' });
   }
   return { list: out, missing };
 }

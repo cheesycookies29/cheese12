@@ -1,7 +1,7 @@
 ---
 id: hr
 title: Running HR in ATLAS People
-summary: For HR managers: employee records and sign-in accounts, due dates (renewals, probation evaluations, step increments and retirements) with their alerts, work experience and the Work Experience Sheet, the plantilla register and the PSIPOP, attendance and the time clock (with the lunch break if recorded), clock-in locations, leave and MERF approvals (missing time entries) with their reminders and escalation, leave credits, recruitment (job openings, applications, applicants' documents, selection boards and rating applicants, the comparative list, applicant profiles and the pool of applicants), appointing a selected applicant with the appointment papers, and HR settings.
+summary: For HR managers: employee records and sign-in accounts, due dates (renewals, probation evaluations, step increments and retirements) with their alerts, work experience and the Work Experience Sheet, the plantilla register and the PSIPOP, attendance and the time clock (with the lunch break if recorded), clock-in locations, leave and MERF approvals (missing time entries) with their reminders and escalation, leave credits, recruitment (job openings, applications, applicants' documents, selection boards and rating applicants, the comparative list, applicant profiles and the pool of applicants), appointing a selected applicant with the appointment papers, IPCR ratings linked to the IDP, rewards and recognition, the clearance of separating employees, and HR settings.
 roles: hr
 apps: people
 order: 55
@@ -866,6 +866,71 @@ The hours count only **verified** records, each in the year its training **start
 
 On (the default), every training application must cite an item of the employee's approved IDP for the year the training starts. Off, citing an item is optional; an item cited must still be of an approved IDP. The setting is **school-wide**: it applies to every campus, and HR at any campus can change it, so agree on it before you change it. The setting is also in the Settings center, under **ATLAS People → Learning and development**.
 
+### Record IPCR ratings (and the development need)
+
+The IPCR itself stays on your school's form, filled and rated by the supervisor. In ATLAS you record its **final rating** for each rating period, with the signed form. A rating below the **required rating** adds a development need to the employee's IDP.
+
+1. Open **Performance (IPCR)**. Pick the **Rating period** (January–June or July–December; the current one and the four before it).
+2. On an employee's row, choose **Record** (or **Change** for one already rated).
+3. Type the **Final rating** as the form gives it, from 1 to 5 with up to three decimals (e.g. `4.25`). The adjectival rating shows under it.
+4. Type who it was **Rated by** (the immediate supervisor, as signed) and pick the **Date rated**. Type **Remarks** if you like.
+5. Attach the **Signed IPCR** (a PDF or a photo).
+6. If the rating is below the required rating, a **Development need** box appears: type the **Competency to develop** and the **Development activity** (for example, coaching by the supervisor, then a training), and pick a **Target date** if you have one.
+7. Choose **Record**.
+
+![People → Performance (IPCR)](hr-performance.jpg)
+
+| Adjectival rating | Final rating |
+|---|---|
+| Outstanding | 4.500 to 5.000 |
+| Very Satisfactory | 3.500 to 4.499 |
+| Satisfactory | 2.500 to 3.499 |
+| Unsatisfactory | 1.500 to 2.499 |
+| Poor | below 1.500 |
+
+The development need goes to the employee's IDP for the year the **next** rating period starts: a rating for January–June 2026 goes to the IDP for 2026; one for July–December 2026 goes to the IDP for 2027. If they have no IDP for that year, a draft is started with it. The item is marked **From the IPCR**: the employee cannot remove it or change its competency and objective, but can change the activity and target date, and cites it in a training application like any other item. The employee is told on the bell, and sees their ratings, with the signed form, under **My development**.
+
+To correct a rating, choose **Change**, type the new rating and a **Reason for the change**, and choose **Save**. A rating that now meets the required rating takes the development need off the IDP again, unless a training application cites it (then it stays, as an ordinary item). **Remove this rating** (with a reason) does the same. You cannot record or change your own rating. **Export CSV** gives the period's list as a spreadsheet; the same ratings, and the awards, are on each employee record under **Performance and rewards**.
+
+### Set the rating periods and the required rating
+
+1. Open **Performance (IPCR) → Settings**.
+2. Pick the **Rating periods**: twice a year (the default) or once a year.
+3. Pick the **Required rating**: Very Satisfactory, Satisfactory (the default), Unsatisfactory, or **Off** (ratings add no development need).
+4. Change the **Kinds of award** if you like (one per line), and choose **Save**.
+
+These settings are **school-wide** and are also in the Settings center, under **ATLAS People → Performance (IPCR) and rewards**. They are a starting point: confirm them against your school's SPMS guidelines and PRAISE policy.
+
+### Record an award
+
+1. Open **Rewards & recognition** and choose **Record an award** (or, on an employee record, **Performance and rewards → Award**).
+2. Pick the **Employee** and the **Kind** (Loyalty award, Best employee, Superior accomplishment and the others in the settings).
+3. Pick the **Date given**, and type the **Award** as written on the certificate, who it was **Conferred by**, the **Cash amount** if any, and the **Basis**.
+4. Attach the **Certificate** (a PDF or a photo) if you have it, and choose **Record**.
+
+![People → Rewards & recognition](hr-rewards.jpg)
+
+The employee is told on the bell and sees it under **My HR record → My awards**. Filter the list by **Year** and **Kind**, and choose **Export CSV** for a spreadsheet. Choose **Edit** to change an award or remove it. You cannot record your own.
+
+To be reminded of loyalty awards, turn on the **Loyalty award** rule under **HR settings → Alerts and due dates**: it is due at 10 years of service (from the date of original appointment, or the date hired), then every 5 years, and shows in **Due dates** like the other rules. It is off until your PRAISE policy confirms it.
+
+### Clear a separating employee
+
+When an employee resigns, retires or leaves, their clearance records which offices have cleared them, and the signed clearance.
+
+1. Open the employee record and scroll to **Separation & clearance**. Choose **Start a clearance**.
+2. Pick the **Date of separation** (the last day of service) and the **Reason**.
+3. Untick the offices that do not need to clear this person, or type **Another office**, and choose **Start**. The employee is told on the bell and can follow it on **My HR record**.
+4. As each office signs the clearance form, choose **Mark cleared** on its row, type who **Signed by** and the **Date signed**, and choose **Save**. For an office that is holding it, keep **Pending** and type the **Remarks** (for example, an unliquidated cash advance).
+5. Choose **Attach a file** and attach the signed clearance (CS Form No. 7), and any supporting documents (PDFs or photos).
+6. When every office has cleared and a file is attached, choose **Complete**.
+
+![Separation & clearance on the employee record](hr-clearance.jpg)
+
+Completing writes the date of separation on the employee record and makes it **Inactive** once that date has come (before then, set it to Inactive on the day). While a clearance is open, the record cannot be set to Inactive with **Edit**: complete the clearance, or **Cancel the clearance** with a reason if the separation does not happen. Use **Change** to move the date, change the reason, or add or drop an office (an office that has cleared stays). **Clearances** lists every clearance at the campus, with the offices still to clear; the sidebar counts the open ones. You cannot work on your own clearance.
+
+The offices offered and the reasons are under **Clearances → Settings** (for those who can change HR settings) and in the Settings center, under **ATLAS People → Separation and clearance**.
+
 ### Find people in the pool of applicants
 
 People who ticked *Keep me in the school's pool of applicants* enter the pool when an application of theirs ends **Not selected** or **Not qualified**. They stay 12 months unless the school changed it.
@@ -1001,6 +1066,9 @@ To write first to an employee at your campus, choose **New**, type part of their
 | Clock-in locations | Where each clock-in was made, flags for clock-ins away from campus, and the campus location |
 | Leave & approvals | Requests to approve (leave, remote work and MERFs: approve, return, disapprove; reminded and escalated ones marked), leave balances, one employee's leave, and leave types |
 | Learning & development | Trainings at your campus (record, edit, slots, participants' attendance and completion, **Correct hours** and **Undo completion**), training applications (approve, return, disapprove), employees' IDPs (approve, return), training records (verify) and the hours per employee per year with CSV export, and **Settings** (Training needs an IDP item) |
+| Performance (IPCR) | The final IPCR rating of each employee for a rating period, with the signed form: **Record**, **Change**, CSV export; a rating below the required rating adds a development need to the employee's IDP. **Settings**: the rating periods, the required rating, the kinds of award |
+| Rewards & recognition | Awards given to employees at your campus (loyalty, PRAISE and others), with the certificate: record, edit, filter by year and kind, CSV export |
+| Clearances | The clearances of separating employees at your campus: the offices still to clear, the files, open, completed or cancelled. **Settings**: the offices that clear and the reasons for separation |
 | Payroll | Payroll runs and payslips (view only; the payroll officer prepares them) |
 | Payroll setup | Pay rules, contributions, tax tables and the salary schedule, shared with the payroll officer |
 | Job openings (Recruitment) | Post job openings at the campus with their documents checklist, open and close them, name each one's **Selection board**, and follow the applications to each by stage: **Move** one or several, **Rate** and the board consensus, each applicant's documents, **History**, the **Comparative list**, each applicant's profile and Work Experience Sheet, **Appoint** a selected applicant (the appointment papers, confirming, the assumption), export them as CSV |

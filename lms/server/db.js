@@ -25,6 +25,8 @@ import { mergeAppointmentSettings } from '../shared/appointment.js';
 import { mergeDueSettings } from '../shared/due-dates.js';
 import { mergeChatSettings } from '../shared/chat.js';
 import { mergeLdSettings } from '../shared/ld.js';
+import { mergePerfSettings } from '../shared/perf.js';
+import { mergeClearanceSettings } from '../shared/clearance.js';
 
 export const DEFAULT_SETTINGS = {
   schoolName: 'Lancaster Academy',
@@ -148,6 +150,13 @@ export function emptyData() {
     ldApplications: [], // training applications citing an IDP item: pending → approved / returned / disapproved; attended, completed
     ldRecords: [], // an employee's training records (PDS Section VII): from completed applications, or past trainings they add (verified by HR)
     ldSettings: mergeLdSettings(), // Training needs an IDP item (requireIdp)
+    // Performance and rewards (server/hris-perf.js; shared/perf.js; PL-056, PL-058)
+    perfRatings: [], // one IPCR rating per employee per rating period: the final numerical rating, who rated, the signed form; a development need below the required rating (an IDP item)
+    rewards: [], // awards per employee: kind, title, date, conferred by, basis, cash amount, certificate
+    perfSettings: mergePerfSettings(), // rating periods, the required rating, the kinds of award
+    // Offboarding clearance (server/hris-clearance.js; shared/clearance.js; PL-060)
+    clearances: [], // one per separation: date, reason, the offices that clear the employee, the files; open → completed or cancelled
+    clearanceSettings: mergeClearanceSettings(), // the offices that clear an employee, the reasons for separation
     dueAlertsSent: {}, // Due dates: the lead days already sent to the bell, per occurrence and recipient group ({ key: { hr: [days], employee: [days] } }); pruned when it is done or gone
     guideEdits: [], // administrators' versions of the Help & guides pages (server/guides.js)
     // ----- Academic (server/academic.js) -----
@@ -241,6 +250,8 @@ function normalize(data) {
   out.feeSettings = mergeFeeSettings(data.feeSettings);
   out.chatSettings = mergeChatSettings(data.chatSettings);
   out.ldSettings = mergeLdSettings(data.ldSettings);
+  out.perfSettings = mergePerfSettings(data.perfSettings);
+  out.clearanceSettings = mergeClearanceSettings(data.clearanceSettings);
   out.finSettings = mergeFinanceSettings(data.finSettings);
   out.finAccounts = mergeChart(data.finAccounts);
   out.finCounters = { ...(data.finCounters || {}) };

@@ -17,6 +17,7 @@ const NOTE_HINT = {
   step: 'e.g. Step increment granted; NOSI issued',
   retirement: 'e.g. Retirement papers filed with GSIS',
   optionalRetirement: 'e.g. Told of the option; not retiring yet',
+  loyalty: 'e.g. Loyalty award given at the anniversary program (Rewards & recognition)',
 };
 
 // ----- The list -----

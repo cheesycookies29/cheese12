@@ -60,7 +60,7 @@ export const ROLES = {
     label: 'HR Manager',
     side: 'hris',
     description: 'Runs HR at their campuses: employee records and sign-in accounts, attendance, clock-in locations and the time clock, leave approvals and credits, job openings and applications, appointments and their papers, the plantilla register, due dates (renewals, probation evaluations, step increments, retirements), learning and development (trainings, IDPs, training applications and records); adjusts payroll setup.',
-    permissions: ['hris.dashboard', 'employees.view', 'employees.edit', 'hris.accounts', 'attendance.view', 'attendance.edit', 'attendance.location', 'clock.kiosk', 'leave.manage', 'leave.approve', 'leave.adjust', 'payroll.view', 'payroll.config', 'hris.settings', 'hris.recruitment', 'hris.plantilla', 'hris.appoint', 'hris.due', 'hris.ld'],
+    permissions: ['hris.dashboard', 'employees.view', 'employees.edit', 'hris.accounts', 'attendance.view', 'attendance.edit', 'attendance.location', 'clock.kiosk', 'leave.manage', 'leave.approve', 'leave.adjust', 'payroll.view', 'payroll.config', 'hris.settings', 'hris.recruitment', 'hris.plantilla', 'hris.appoint', 'hris.due', 'hris.ld', 'hris.performance'],
   },
   payroll: {
     label: 'Payroll Officer',
@@ -170,6 +170,8 @@ export const HRIS_PERMISSION_LABELS = [
   ['hris.due', 'Due dates: renewals of appointments, probation evaluations, step increments and retirements (the list, mark done, snooze, and the alerts on the bell)'],
   // People → Learning & development (server/hris-ld.js; PL-054, PL-055).
   ['hris.ld', 'Learning and development: trainings, employees\' IDPs, training applications (approve, return, disapprove), attendance and completion, training records and the hours report'],
+  // People → Performance (IPCR) and Rewards & recognition (server/hris-perf.js; PL-056, PL-058).
+  ['hris.performance', 'Performance and rewards: employees\' IPCR ratings per rating period (a rating below the required one adds a development need to their IDP) and the rewards and recognition register'],
 ];
 
 export { FINANCE_PERMISSION_LABELS } from './finance.js';

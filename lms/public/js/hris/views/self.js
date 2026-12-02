@@ -16,6 +16,8 @@ import { workExperienceCard } from '../work-experience.js';
 import { myAppointmentPapersCard } from './appointment.js';
 import { myDueDatesCard } from './due-dates.js';
 import { formLink } from '../../forms.js';
+import { myAwardsCard } from './performance.js';
+import { myClearanceCard } from './clearance.js';
 
 function greeting() {
   const h = new Date().getHours();
@@ -275,8 +277,10 @@ export async function meProfileView(el) {
       </dl></section>
     </div>
     <p class="muted small">Need to update your details? Contact HR. ${formLink('T-01', { lead: 'Your Personal Data Sheet (for your 201 file):' })}</p>
+    <section class="card" id="my-clearance" hidden></section>
     <section class="card" id="wx"></section>
-    <section class="card" id="my-papers"></section>`);
+    <section class="card" id="my-papers"></section>
+    <section class="card" id="my-awards"></section>`);
   // Coming up (PL-053): only when HR set a rule to tell the employee; shown first.
   el.querySelector('.cols').insertAdjacentHTML('beforebegin', '<section class="card due-coming" id="my-due" hidden></section>');
   el.querySelector('#change-pw').addEventListener('click', () => openChangePassword('/api/hris/auth'));
@@ -284,6 +288,8 @@ export async function meProfileView(el) {
     workExperienceCard(el.querySelector('#wx'), { base: '/api/hris/me/work-experience', own: true, sheetHref: '/me/profile/sheet' }),
     myAppointmentPapersCard(el.querySelector('#my-papers')),
     myDueDatesCard(el.querySelector('#my-due')),
+    myClearanceCard(el.querySelector('#my-clearance')),
+    myAwardsCard(el.querySelector('#my-awards')),
   ]);
 }
 
