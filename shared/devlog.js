@@ -29,6 +29,22 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.79.0-alpha',
+    date: '2026-12-02',
+    title: 'A clearer top bar: Modules, Chat, Notifications and Help in words',
+    modules: ['system'],
+    notes: 'Draft B ("Words, not icons") of the top-bar review, chosen for building before the 7 December code freeze; the draft\'s "Messages" and "Alerts" keep CORE\'s names, Chat and Notifications, so the guides, the Chat page and screen readers stay consistent. The change is confined to the top bar.',
+    changes: [
+      ['improved', 'system', 'The top bar\'s five 38 px outlined circles are four labelled actions: Modules, Chat, Notifications and Help, each an icon and its word (.top-act, .act-label), with no circle or border and the full height of the bar (.top-acts). Hover, keyboard focus and an open panel draw a 2 px --brand-text line along the bottom of the bar (inset box-shadow) on a faint --brand-softer tint; the keyboard adds a rounded 2 px ring (::after; a transparent outline remains for forced-colours modes). Transitions only under prefers-reduced-motion: no-preference. Every id, aria-haspopup, aria-expanded and aria-controls, the popovers and the .notif-count element are unchanged.'],
+      ['improved', 'system', 'Accessible names hold the visible word: "Modules", "Chat" or "Chat, 3 unread", "Notifications" or "Notifications, 3 unread" (no longer "Notifications, 0 unread" when there is none), "Help and guides"; the tooltips stay. Below 1180 px the words go and the actions show icons only (chosen by measuring: with the words, the CORE home\'s bar needs about 1,050 px for the company name, the four actions, two counts and the account).'],
+      ['improved', 'system', 'The unread counts on Chat and Notifications are small square numbers after the word (radius 4 px), white on --danger-fill (#b91c1c, 6.5 : 1) in both themes, instead of a pill on the circle\'s edge.'],
+      ['improved', 'system', 'Dark mode leaves the top bar: #theme-btn is hidden at every width (the theme logic is unchanged) and #theme-item shows in the menu under your name at every width (it was phone-only).'],
+      ['improved', 'system', 'Phones (600 px and less): Help gives way to a new "Help & guides" item in the menu under your name (#help-item, .phone-only), opening the guide for the module as the button does (helpHref()), so Help is reachable at every width. Today\'s phone rules stay: the name and job title fold away under 961 px, the arrow under 361 px, 44 px tap targets on touch screens; no sideways scroll at 360 and 390 px.'],
+      ['improved', 'system', 'The account button: the picture is a rounded square (6 px radius, 34 px) in the top bar only, after a 1 px vertical rule; other pictures stay round. Name, job title and arrow as before; a 2 px focus ring.'],
+      ['improved', 'system', 'Tests: test/topbar.test.js (the four words and accessible names, no .round-btn in the top bar, hover line, ring and contrast at 3 : 1 and the words at 4.5 : 1 for every brand preset in light and dark, the counts on --danger-fill, #theme-item at every width and #theme-btn hidden, Help\'s button and menu item changing at the same width, the 1180 px breakpoint, the square picture, reduced motion). Getting started (walkthrough step 5, notifications, chat, dark mode, phones, help, screens), the employee, chat and admin guides and What\'s new updated; the guide screenshots retaken.'],
+    ],
+  },
+  {
     version: '0.78.1-alpha',
     date: '2026-12-02',
     title: 'Fixes before the year-end event: attendance, payslips, dark mode and guest check-in',

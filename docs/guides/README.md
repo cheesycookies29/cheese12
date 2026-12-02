@@ -1,7 +1,7 @@
 # CORE guides: how they are written and kept current
 
-The guides in this folder are the **Help & guides** pages of CORE (`/help/`, the **?** button in the
-top bar). They are written here, next to the code, and ship with every release ("docs as code"), so
+The guides in this folder are the **Help & guides** pages of CORE (`/help/`, **Help** in the top
+bar). They are written here, next to the code, and ship with every release ("docs as code"), so
 each update of CORE brings its guides with it. Administrators can edit a guide inside CORE; their
 version is kept, and CORE tells them when the built-in guide has changed since.
 

@@ -406,7 +406,7 @@ Everyone can send feedback this way; only administrators read it.
 
 ### Edit a Help guide
 
-1. Open **Admin panel → Help & guides**. Every guide is listed with whom it is for and whether your company edited it. Click **Edit** on a guide (the editor opens in a new tab), or open the guide in **Help & guides** (the **?** button in the top bar) and click **Edit this guide**.
+1. Open **Admin panel → Help & guides**. Every guide is listed with whom it is for and whether your company edited it. Click **Edit** on a guide (the editor opens in a new tab), or open the guide in **Help & guides** (**Help** in the top bar) and click **Edit this guide**.
 2. Change the text on the left; the **Preview** on the right shows how it will look. The buttons above the text add headings, bold, menu paths, lists, tips, notes, links and pictures.
 3. Click **Save**.
 

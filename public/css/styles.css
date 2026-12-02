@@ -129,6 +129,34 @@ body:not(.auth-mode) #auth { display: none; }
 .user-btn:hover { background: var(--surface-2); }
 .user-btn strong { display: block; font-size: 13px; line-height: 1.2; }
 .user-btn small { display: block; font-size: 12px; color: var(--muted); }
+/* The top bar's actions (0.79, "words, not icons"): Modules, Chat, Notifications and Help, each an
+   icon and its word, with no circle or border, the full height of the bar. Pointing at one, or
+   reaching it with the Tab key, draws a 2 px line in the brand colour along the bottom of the bar
+   and tints it faintly; the keyboard adds a focus ring. Under 1180 px the words go (icons only, the
+   names and tooltips stay); on a phone Help moves into the menu under your name (#help-item). Dark
+   mode is in that menu at every width (#theme-btn stays hidden). */
+.top-acts { display: flex; align-items: stretch; align-self: stretch; flex: none; }
+.top-acts > .mod-switch, .top-acts > .notif-box { display: flex; align-items: stretch; }
+.top-act { display: inline-flex; align-items: center; gap: 7px; padding: 0 13px; border: 0; border-radius: 0; background: none; color: var(--text-2); font: inherit; font-size: 13.5px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; position: relative; }
+.top-act:is(:hover, :focus-visible, [aria-expanded='true']) { color: var(--text); background: var(--brand-softer); box-shadow: inset 0 -2px 0 var(--brand-text); text-decoration: none; }
+.top-act[aria-expanded='true'] { color: var(--brand-text); }
+/* The keyboard's focus ring: a rounded 2 px ring around the icon and word (the outline stays for
+   Windows contrast themes, transparent otherwise). */
+.top-act:focus-visible { outline: 2px solid transparent; outline-offset: -2px; }
+.top-act:focus-visible::after { content: ''; position: absolute; inset: 12px 3px; border: 2px solid var(--brand-text); border-radius: 8px; pointer-events: none; }
+.top-act .ic { flex: none; }
+@media (prefers-reduced-motion: no-preference) { .top-act { transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease; } }
+@media (max-width: 1179px) {
+  .top-act { padding: 0 12px; }
+  .top-act .act-label { display: none; }
+}
+/* The account: the picture as a rounded square, set apart from the actions by a thin rule. */
+.topbar .user-menu { align-self: stretch; display: flex; align-items: center; flex: none; padding-left: 10px; margin-left: -4px; }
+.topbar .user-menu::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 1px; background: var(--border-strong); }
+.topbar .user-btn { border-radius: 10px; padding: 4px 6px 4px 4px; }
+.topbar .user-btn:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.topbar .user-btn .avatar { width: 34px; height: 34px; border-radius: 6px; }
+.topbar .user-btn > .ic { color: var(--muted); }
 .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-text); display: inline-grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
 .avatar.lg { width: 56px; height: 56px; font-size: 19px; }
 .menu-pop { position: absolute; right: 0; top: calc(100% + 6px); min-width: 220px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: 6px; z-index: 60; }
@@ -1347,8 +1375,9 @@ a.fb-row { color: var(--text); }
    shows without its arrow, so the bar fits. */
 @media (max-width: 360px) {
   .topbar { gap: 2px; padding: 0 6px; }
-  .user-btn { padding: 4px; }
+  .topbar .user-btn { padding: 4px; }
   .user-btn > .ic { display: none; }
+  .top-act { padding: 0 7px; }
 }
 
 /* C-suite, the executive module: a gold accent, on its tile and on its CORE home card (0.45). */
@@ -2471,6 +2500,7 @@ select { max-width: 100%; }
   .btn.sm, .btn.small-btn { padding: 8px 14px; }
   .icon-btn, .round-btn, #menu-btn { min-width: 44px; min-height: 44px; }
   .round-btn { width: 44px; height: 44px; }
+  .top-act { min-width: 44px; justify-content: center; }
   .topbar .brand { min-height: 44px; }
   .user-btn { min-height: 44px; }
   #nav a, .menu-pop button, .menu-pop a, .crm-search-pop a { min-height: 44px; }
@@ -3110,9 +3140,10 @@ body.pm-compact .pm-named > .pm-picon-md { width: 22px; height: 22px; font-size:
 
 /* ===== Notifications (0.23): the bell in the top bar, its panel, and #/notifications ===== */
 .notif-box { position: relative; }
-.notif-btn .notif-count { position: absolute; top: -4px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--danger-fill); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; border: 2px solid var(--surface); font-variant-numeric: tabular-nums; }
+/* The count on Chat and Notifications (0.79): a small square number after the word (after the icon
+   on narrower screens), white on the deep red (6.5 : 1 in both themes). */
+.notif-btn .notif-count { min-width: 19px; padding: 3px 5px; border-radius: 4px; background: var(--danger-fill); color: #fff; font-size: 11.5px; font-weight: 700; line-height: 13px; text-align: center; font-variant-numeric: tabular-nums; }
 .notif-btn .notif-count[hidden] { display: none; }
-.notif-btn[aria-expanded='true'] { background: var(--brand-soft); color: var(--brand-text); border-color: var(--brand-line); }
 .notif-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; width: 400px; max-width: calc(100vw - 20px); display: flex; flex-direction: column; max-height: min(640px, calc(100vh - var(--topbar) - 16px)); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg); overflow: hidden; }
 .notif-pop[hidden] { display: none; }
 .notif-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px 2px; }
@@ -3150,14 +3181,16 @@ body.pm-compact .pm-named > .pm-picon-md { width: 22px; height: 22px; font-size:
 .notif-page .notif-day h3 { padding-top: 14px; }
 .notif-page .notif-body { -webkit-line-clamp: 3; }
 .menu-pop .phone-only { display: none; }
-/* Phones: the panel is a full-width sheet under the top bar; the theme button moves into the menu
-   under your name, so the top bar keeps its five buttons in 360 px. */
+/* Phones: the panel is a full-width sheet under the top bar; Help gives way to "Help & guides" in the
+   menu under your name (0.79), so Modules, Chat and Notifications fit in 360 px. */
 @media (max-width: 600px) {
   .notif-pop { position: fixed; left: 0; right: 0; top: var(--topbar); width: auto; max-width: none; border-radius: 0 0 var(--radius) var(--radius); border-left: 0; border-right: 0; max-height: calc(100vh - var(--topbar)); max-height: calc(100dvh - var(--topbar)); }
   .notif-close { display: inline-grid; }
   #theme-btn { display: none; }
+  #help-btn { display: none; }
   .menu-pop .phone-only { display: flex; }
   .topbar { gap: 6px; }
+  .top-act { padding: 0 9px; }
 }
 @media (pointer: coarse) {
   .notif-open { min-height: 44px; }

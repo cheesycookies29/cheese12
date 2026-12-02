@@ -27,7 +27,7 @@ You need:
 - CORE's address. On the company network or the cloud server, IT gives you the link. On a computer with the Windows program, double-click **CORE-ERP.exe** and CORE opens in the browser.
 - The username and temporary password an administrator gave you.
 
-This guide is for everyone. The guide for your own job opens from the **?** button (see [Get help](#get-help)).
+This guide is for everyone. The guide for your own job opens from **Help** in the top bar (see [Get help](#get-help)).
 
 ## Walkthrough
 
@@ -58,16 +58,16 @@ Below them, **Tools** holds what anyone can use, whatever their module. **PDF St
 
 ![A module: the side menu on the left, and the top bar](getting-started-module.jpg)
 
-5. Look at the top bar. On the right are, in order: the **modules** button (the grid of squares), the **notifications** bell, **Help** (the question mark), the **dark mode** button (the moon) and your name. On a phone the dark mode button is in the menu under your name.
-6. Choose the **modules** button. The menu shows every CORE module as a small tile, three across: the ones you can open first (your pinned ones leading, with a star), then the ones you have no access to and the ones coming soon, greyed out. **C-suite**, the executive dashboard, has a gold picture and name. Choose a tile to switch to that module, or **CORE home** at the bottom.
+5. Look at the top bar. On the right are, in order: **Modules** (a grid of squares), **Chat** (a speech bubble), **Notifications** (a bell) and **Help** (a question mark), each an icon and its word, then, after a thin line, your picture and name. Pointing at one underlines it in your company's colour. On a narrower screen, such as a tablet or a small laptop, only the icons show (point at one for its name), and on a phone **Help** moves into the menu under your name. **Dark mode** is in that menu too.
+6. Choose **Modules**. The menu shows every CORE module as a small tile, three across: the ones you can open first (your pinned ones leading, with a star), then the ones you have no access to and the ones coming soon, greyed out. **C-suite**, the executive dashboard, has a gold picture and name. Choose a tile to switch to that module, or **CORE home** at the bottom.
 
 ![The modules menu](getting-started-modules.jpg)
 
-7. Choose the **bell**. The red number on it is how many notifications Juan has not read: requests from his team waiting for his approval, and comments and a task on the LMS project. Unread ones are in bold with a dot. Press Escape (or choose the bell again) to close it. See [See your notifications](#see-your-notifications).
+7. Choose **Notifications**. The red number beside it is how many notifications Juan has not read: requests from his team waiting for his approval, and comments and a task on the LMS project. Unread ones are in bold with a dot. Press Escape (or choose **Notifications** again) to close it. See [See your notifications](#see-your-notifications).
 
-![The notifications panel, open from the bell](getting-started-notifications.jpg)
+![The notifications panel, open from Notifications in the top bar](getting-started-notifications.jpg)
 
-8. Choose your name at the top right. The menu shows your picture (or your initials), your role in the company and username, **My profile**, **Add my picture**, **Send feedback**, **My security**, **Change password** and **Sign out**.
+8. Choose your name at the top right. The menu shows your picture (or your initials), your role in the company and username, **My profile**, **Add my picture**, **Dark mode**, **Send feedback**, **My security**, **Change password** and **Sign out**. On a phone it also has **Help & guides**.
 
 ![The menu under your name](getting-started-user-menu.jpg)
 
@@ -110,9 +110,9 @@ Your pins are kept with your account, so they are the same on your phone and on 
 
 ### See your notifications
 
-The **bell** in the top bar tells you when someone did something that concerns you, in any module. The red number on it counts the ones you have not read (*99+* above 99); it updates by itself every minute, and when you come back to CORE's tab.
+**Notifications** (the bell) in the top bar tells you when someone did something that concerns you, in any module. The red number beside it counts the ones you have not read (*99+* above 99); it updates by itself every minute, and when you come back to CORE's tab.
 
-1. Choose the **bell**. The panel lists your latest notifications, newest first, under **Today**, **Yesterday** and **Earlier**. Each shows who did it (their picture or initials, or the module's icon), what happened, a line of detail, the module and when (*5 min ago*, *Yesterday*). Unread ones are in bold with a dot.
+1. Choose **Notifications**. The panel lists your latest notifications, newest first, under **Today**, **Yesterday** and **Earlier**. Each shows who did it (their picture or initials, or the module's icon), what happened, a line of detail, the module and when (*5 min ago*, *Yesterday*). Unread ones are in bold with a dot.
 2. Choose one to open what it is about: the request, payslip, ticket, task or record. Opening it marks it read.
 3. To mark one read without opening it, choose its tick (**Mark as read**). **Mark all read** clears them all; **Unread only** hides the ones you have read.
 4. **See all** opens the **Notifications** page: every notification of the last 60 days, with a **Module** filter, **Unread only** and **Show more**.
@@ -134,9 +134,9 @@ You are never told about your own actions. A notification says only what the pag
 
 ### Chat with someone
 
-The **chat button** (a speech bubble, beside the bell) is for quick messages to anyone at the company, your project team, a group, or an office such as HR, the Payroll office or the IT Service Desk. Its red number counts the messages you have not read.
+**Chat** (a speech bubble, beside **Notifications** in the top bar) is for quick messages to anyone at the company, your project team, a group, or an office such as HR, the Payroll office or the IT Service Desk. Its red number counts the messages you have not read.
 
-1. Choose the **chat button**. The panel lists your latest conversations; choose one, or **New**.
+1. Choose **Chat**. The panel lists your latest conversations; choose one, or **New**.
 2. **Open chat** opens the **Chat page** in a tab of its own, with all your conversations. Write, and press **Enter** to send.
 
 ![The chat button and its panel](chat-button.jpg)
@@ -227,7 +227,7 @@ If you see a device you do not recognize, sign it out and change your password.
 
 ### Switch between light and dark
 
-Choose the **moon** button in the top bar for dark mode, and the **sun** to go back. On a phone, choose your name at the top right, then **Dark mode** (or **Light mode**). CORE remembers the choice on this browser. The Help pages follow it too.
+Choose your name at the top right, then **Dark mode**; to go back, choose **Light mode** in the same menu. CORE remembers the choice on this browser. The Help pages follow it too.
 
 ### Use CORE on a phone
 
@@ -239,7 +239,7 @@ CORE works in the phone's browser; there is nothing to install. On a narrow scre
 - **Forms**: when something is missing, every field to fix is outlined with a message under it, and CORE takes you to the first one. When only one field is wrong, its message is under it. On long forms (an employee, an asset, Payroll Setup) the **Save** button (and **Cancel**) stays at the bottom of a phone's or tablet's screen.
 - **Messages** such as *Saved.* appear at the top of a phone's or tablet's screen, so they never cover a button. On a computer they rise above a bar at the bottom of the page.
 - **The CORE home** shows **Your modules** as compact tiles, all on one screen; choose **Cards** for the larger cards with more figures.
-- **The top bar** keeps the menu, the CORE mark, the modules button, the bell, Help and your picture; **Dark mode** moves into the menu under your name. The notifications panel fills the width of the screen.
+- **The top bar** keeps the menu, the CORE mark, and **Modules**, **Chat** and **Notifications** as icons, then your picture; **Help & guides** and **Dark mode** are in the menu under your name. The notifications panel fills the width of the screen.
 - Turned sideways, the top bar is shorter and windows use the whole height, with their title at the top and their buttons at the bottom.
 
 ![CORE on a phone](getting-started-phone.jpg)
@@ -260,7 +260,7 @@ Everything in the Admin panel is described in [the administrator's guide](admin)
 
 ### Get help
 
-1. Choose **Help** (the question mark) in the top bar. The **Help & guides** page opens in a new tab, on the guide for your job in the module you were in.
+1. Choose **Help** (the question mark) in the top bar; on a phone, choose your name at the top right, then **Help & guides**. The **Help & guides** page opens in a new tab, on the guide for your job in the module you were in.
 2. On the left are **Help home**, this guide, **What's new**, then **Your guides** and the guides for every module.
 3. To find something, type a few words in the search box at the top (or press `/`), for example *file a leave*, and press Enter. The results show the guide and section with the words highlighted.
 
@@ -295,12 +295,12 @@ The company's downloadable forms are kept in one place, **Document circulation**
 | Sign-in page | Your username and password; the 2-step code; choosing your own password the first time |
 | CORE home | Your modules all at once as tiles (**Compact**, how CORE starts), or in a sliding row of larger **Cards** (the ones you pinned first, then the others you may open, with live figures, then the ones coming soon); for administrators, the **Admin panel** card and shortcuts |
 | Admin panel | For administrators: users, roles, modules, settings, records and backups (see [the administrator's guide](admin)) |
-| Modules menu (grid button) | Switching modules from anywhere |
-| Notifications (the bell) | What others did that concerns you, from every module; the number of unread ones; open one to go to it |
+| Modules menu (**Modules** in the top bar) | Switching modules from anywhere |
+| **Notifications** (the bell) | What others did that concerns you, from every module; the number of unread ones; open one to go to it |
 | Notifications page (**See all**) | All your notifications of the last 60 days, by module, unread only, with **Show more** |
-| Chat (the speech bubble) | Your latest conversations and the unread count; **Open chat** opens the Chat page (see [the chat guide](chat)) |
-| Help & guides (question mark) | The guide for your job, search, and what's new |
-| Your name (top right) | My profile, Add or change your picture, Send feedback, My security, Change password, Sign out; on a phone, Dark mode |
+| **Chat** (the speech bubble) | Your latest conversations and the unread count; **Open chat** opens the Chat page (see [the chat guide](chat)) |
+| **Help** (question mark; on a phone, **Help & guides** under your name) | The guide for your job, search, and what's new |
+| Your name (top right) | My profile, Add or change your picture, Dark mode, Send feedback, My security, Change password, Sign out; on a phone, Help & guides |
 | My profile | Your role in the company, account, employment and the modules you can open; a colleague's public profile |
 | My security | Change password, 2-step verification and recovery codes, where you are signed in |
 | Send feedback | A message to the administrators about CORE |

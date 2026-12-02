@@ -385,15 +385,21 @@ function toggleTheme() {
   const item = document.getElementById('theme-item');
   if (item) mount(item, themeItem());
 }
-// On phones the theme button is in the menu under your name (the top bar keeps room for the bell).
+// Dark mode is in the menu under your name at every width (0.79); the top bar's own button stays
+// hidden (public/index.html), kept so the theme logic has one place.
 const themeItem = () => html`${icon(isDark() ? 'sun' : 'moon')} ${isDark() ? 'Light mode' : 'Dark mode'}`;
 themeBtn.addEventListener('click', toggleTheme);
 renderThemeButton();
 
+// The top bar's actions (0.79): Modules, Chat, Notifications and Help, each an icon and its word
+// (.act-label), the full height of the bar; on narrower screens the word goes and the icon keeps the
+// name (aria-label, which always holds the word) and the tooltip (styles.css .top-act).
 // Help & guides: opens the guide for this person's job in the module they are in (shared/help.js).
-themeBtn.insertAdjacentHTML('beforebegin', `<a class="round-btn" id="help-btn" href="/help/" target="_blank" rel="noopener" title="Help & guides" aria-label="Help and guides">${iconSvg('help')}</a>`);
+// On a phone the button gives way to "Help & guides" in the menu under your name (#help-item).
+const helpHref = () => `/help/?from=${encodeURIComponent(body.classList.contains('launcher-mode') ? 'home' : ctx.module || 'home')}`;
+themeBtn.insertAdjacentHTML('beforebegin', `<a class="top-act" id="help-btn" href="/help/" target="_blank" rel="noopener" title="Help & guides" aria-label="Help and guides">${iconSvg('help', 18)}<span class="act-label">Help</span></a>`);
 document.getElementById('help-btn').addEventListener('click', (e) => {
-  e.currentTarget.href = `/help/?from=${encodeURIComponent(body.classList.contains('launcher-mode') ? 'home' : ctx.module || 'home')}`;
+  e.currentTarget.href = helpHref();
 });
 
 // Notifications: the bell, before Help (public/js/notifications.js).
@@ -460,7 +466,7 @@ const closePops = () => {
 };
 document.addEventListener('click', (e) => !e.target.closest('.user-menu, .mod-switch') && closePops());
 
-// The grid button: every module at a glance, as compact tiles (0.45). The ones this account opens
+// The Modules button: every module at a glance, as compact tiles (0.45). The ones this account opens
 // come first (pinned ones leading, as on the CORE home), then locked ones and those coming soon,
 // greyed out; C-suite has its gold accent.
 function renderModuleSwitch() {
@@ -480,7 +486,7 @@ function renderModuleSwitch() {
     return html`<span role="menuitem" aria-disabled="true" class="${cls}" title="${m.name}: ${kind === 'soon' ? 'coming soon' : 'no access, ask your administrator'}">${inner}</span>`;
   };
   mount(box, html`
-    <button type="button" class="round-btn" id="mod-btn" title="Modules" aria-label="Modules" aria-haspopup="menu" aria-expanded="false">${icon('grid', 18)}</button>
+    <button type="button" class="top-act" id="mod-btn" title="Modules" aria-label="Modules" aria-haspopup="menu" aria-expanded="false">${icon('grid', 18)}<span class="act-label">Modules</span></button>
     <div class="menu-pop mod-pop" id="mod-pop" role="menu" hidden>
       <div class="menu-label">CORE modules</div>
       <div class="mod-grid">${open.map((m) => tile(m, 'open'))}${locked.map((m) => tile(m, 'locked'))}${soon.map((m) => tile(m, 'soon'))}</div>
@@ -508,7 +514,8 @@ function renderUserBox() {
       <div class="who who-pic">${avatar(u.id, u.name, { size: 'lg' })}<div><strong>${u.name}</strong><small>${companyRoleOf(u)}</small><small>${u.username}</small></div></div>
       <a role="menuitem" href="#/profile">${icon('user')} My profile</a>
       <button type="button" role="menuitem" id="my-picture">${icon('image')} ${ctx.avatars?.[u.id] ? 'Change my picture' : 'Add my picture'}</button>
-      <button type="button" role="menuitem" id="theme-item" class="phone-only">${themeItem()}</button>
+      <button type="button" role="menuitem" id="theme-item">${themeItem()}</button>
+      <a role="menuitem" href="/help/" target="_blank" rel="noopener" id="help-item" class="phone-only">${icon('help')} Help &amp; guides</a>
       <a role="menuitem" href="#/feedback">${icon('comment')} Send feedback</a>
       <a role="menuitem" href="#/account/security">${icon('shield')} My security</a>
       <button type="button" role="menuitem" id="change-pw">${icon('key')} Change password</button>
@@ -517,6 +524,9 @@ function renderUserBox() {
   popover(box, box.querySelector('#user-btn'), box.querySelector('#user-pop'));
   box.querySelector('#change-pw').addEventListener('click', openChangePassword);
   box.querySelector('#theme-item').addEventListener('click', toggleTheme);
+  box.querySelector('#help-item').addEventListener('click', (e) => {
+    e.currentTarget.href = helpHref();
+  });
   // After a new picture: the top bar, and the page (its lists show the new one).
   box.querySelector('#my-picture').addEventListener('click', () => editMyAvatar(() => {
     renderUserBox();

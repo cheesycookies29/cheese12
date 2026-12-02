@@ -9,6 +9,11 @@ order: 2
 
 ## December 2026
 
+### A clearer top bar (0.79)
+- The buttons at the top right now say what they do: **Modules**, **Chat**, **Notifications** and **Help**, each with its icon, instead of five round buttons. Pointing at one, or reaching it with the **Tab** key, underlines it in your company's colour. The unread counts are small red numbers after the word. On a tablet or a small laptop only the icons show (point at one for its name). See [Getting started](getting-started#walkthrough).
+- **Dark mode** moved into the menu under your name, on every screen. On a phone, **Help & guides** is in that menu too. See [Switch between light and dark](getting-started#switch-between-light-and-dark).
+- Your picture in the top bar is a rounded square, set apart by a thin line.
+
 ### Fixes before the year-end event (0.78.1)
 - **Attendance (DTR):** a record added with **+ Add record** is now saved for the employee you choose in the window. Before, it went to the employee the page was showing. HR: check records added by hand this month, before payroll.
 - **Payslips** print and save as PDF in full again: the right edge (the last digits, **NET PAY**) was cut off.

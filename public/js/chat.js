@@ -158,7 +158,7 @@ function threadRow(th, { active = false, href, target = '' }) {
 export function mountChat(wrap, { onOpen = () => {} } = {}) {
   wrap.classList.add('notif-box', 'chat-box');
   wrap.hidden = true;
-  wrap.innerHTML = `<button type="button" class="round-btn notif-btn chat-btn" id="chat-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="chat-pop" aria-label="Chat" title="Chat">${iconSvg('comment', 18)}<span class="notif-count" hidden></span></button>
+  wrap.innerHTML = `<button type="button" class="top-act notif-btn chat-btn" id="chat-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="chat-pop" aria-label="Chat" title="Chat">${iconSvg('comment', 18)}<span class="act-label">Chat</span><span class="notif-count" hidden></span></button>
     <div class="notif-pop chat-pop" id="chat-pop" role="dialog" aria-modal="false" aria-labelledby="chat-pop-h" hidden></div>`;
   const btn = wrap.querySelector('#chat-btn');
   const pop = wrap.querySelector('#chat-pop');

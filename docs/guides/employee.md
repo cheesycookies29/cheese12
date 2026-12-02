@@ -15,7 +15,7 @@ This guide is for **everyone with an employee record**: staff on an Employee acc
 - **Human Resource Management** has My Home, My Attendance, My Requests, My Payslips and My HR record.
 - **IT Asset Management** has My Assets, the equipment assigned to you.
 - **IT Service Desk** has My tickets, to ask IT for help.
-- To jump between modules, use the grid button at the top right.
+- To jump between modules, choose **Modules** at the top right.
 - If a page says *Your account is not linked to an employee record*, ask an administrator to link it. HR, payroll and IT accounts without a linked record do not see the My account pages.
 - To change your password, click your name at the top right and choose **Change password**.
 - If you approve your team's requests, see also [the approver's guide](approver).
@@ -62,7 +62,7 @@ On a phone, **My Home** shows the same clock at the top. It works the same way.
 ### Payslips, equipment and tickets
 
 1. Open **My Payslips**. Payslips appear once the payroll officer finalizes the payroll for a period. In fresh demo data there are none yet.
-2. Click the grid button and open **IT Asset Management**. **My Assets** shows Juan's Lenovo ThinkPad and Dell monitor.
+2. Click **Modules** at the top right and open **IT Asset Management**. **My Assets** shows Juan's Lenovo ThinkPad and Dell monitor.
 3. Open **IT Service Desk**. **My tickets** shows his ticket about the laptop battery.
 4. Juan is on two projects, so **Project Management** is among his modules too. Its **My work** lists the project tasks assigned to him, with **For you** on top (a task assigned to him, a mention, a comment on his task), and **My Home** shows a **My project tasks** box with a link to it. See [the projects guide](projects).
 

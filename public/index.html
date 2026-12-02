@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="/img/icon-192.png" />
   <link rel="stylesheet" href="/css/styles.css" />
   <script>
-    // Dark or light, chosen per browser (the moon button), and the company's brand colours, before the page paints.
+    // Dark or light, chosen per browser (Dark mode in the menu under your name), and the company's brand colours, before the page paints.
     try { var t = localStorage.getItem('core-theme'); if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.theme = 'dark'; } catch (e) {}
     try { var b = JSON.parse(localStorage.getItem('core-brand') || 'null'), h = /^#[0-9a-f]{6}$/i; if (b && h.test(b.brand) && h.test(b.accent)) { document.documentElement.style.setProperty('--brand', b.brand); document.documentElement.style.setProperty('--accent', b.accent); } } catch (e) {}
   </script>
@@ -25,8 +25,10 @@
         <span><span class="core-word"><strong>CORE</strong><em>ERP by Lancaster</em></span><small id="brand-sub"></small></span>
       </a>
       <span class="topbar-spacer"></span>
-      <div class="mod-switch" id="mod-switch"></div>
-      <button type="button" class="round-btn" id="theme-btn" aria-label="Dark mode"></button>
+      <div class="top-acts" id="top-acts">
+        <div class="mod-switch" id="mod-switch"></div>
+        <button type="button" class="top-act" id="theme-btn" aria-label="Dark mode" hidden></button>
+      </div>
       <div class="user-menu" id="user-box"></div>
     </header>
     <div class="layout">

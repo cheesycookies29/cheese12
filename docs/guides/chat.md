@@ -9,7 +9,7 @@ order: 17
 
 ## Before you start
 
-**Chat** is for quick messages between people at the company, from every module. The **chat button** (a speech bubble) sits in the top bar beside the bell, with a red count of the messages you have not read. It opens a panel of your latest conversations; **Open chat** opens the **Chat page** in a tab of its own (the same tab each time), so you can keep it open beside your work.
+**Chat** is for quick messages between people at the company, from every module. The **chat button**, **Chat** with a speech bubble, sits in the top bar beside **Notifications**, with a red count of the messages you have not read. It opens a panel of your latest conversations; **Open chat** opens the **Chat page** in a tab of its own (the same tab each time), so you can keep it open beside your work.
 
 Who you can write to follows the company's own links:
 

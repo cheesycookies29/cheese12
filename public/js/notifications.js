@@ -48,7 +48,7 @@ function showCount(n) {
   if (!bell) return;
   bell.count.textContent = n ? badgeText(n) : '';
   bell.count.hidden = !n;
-  bell.btn.setAttribute('aria-label', bellLabel(n));
+  bell.btn.setAttribute('aria-label', n ? bellLabel(n) : 'Notifications');
   bell.btn.title = n ? `Notifications (${badgeText(n)} unread)` : 'Notifications';
 }
 export function refreshCount() {
@@ -110,7 +110,7 @@ function arrowKeys(root, e) {
 // ----- The bell and its panel -----
 // box: the element to fill; onOpen: close the other top-bar menus first. Returns close().
 export function mountBell(box, { onOpen = () => {} } = {}) {
-  box.innerHTML = `<button type="button" class="round-btn notif-btn" id="notif-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="notif-pop">${iconSvg('bell', 18)}<span class="notif-count" hidden></span></button>
+  box.innerHTML = `<button type="button" class="top-act notif-btn" id="notif-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="notif-pop" aria-label="Notifications" title="Notifications">${iconSvg('bell', 18)}<span class="act-label">Notifications</span><span class="notif-count" hidden></span></button>
     <div class="notif-pop" id="notif-pop" role="dialog" aria-modal="false" aria-labelledby="notif-h" hidden></div>`;
   const btn = box.querySelector('#notif-btn');
   const pop = box.querySelector('#notif-pop');
