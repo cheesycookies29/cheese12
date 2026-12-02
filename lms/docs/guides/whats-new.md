@@ -9,6 +9,10 @@ order: 2
 
 ## December 2026
 
+### Home page: new pictures for the systems, and cleaner tiles (2 December)
+- Every system, tool and Admin shortcut has a new **two-tone picture** in your school's colours, as in Lancaster CORE: a graduation cap for Academic, a teacher at a board for Learn, people for People, a calculator for Finance, a folder for Documents; the Admin panel has a shield. The same pictures are in the **Systems** menu at the top. Buttons and menu icons are unchanged.
+- The tiles are plainer: no coloured stripes at the edge, and the tools and the e-Reader no longer have colours of their own. Pointing at a tile, or reaching it with the Tab key, outlines it in the school's colour and lifts it slightly (no movement if your device asks for reduced motion). See [See every system at once](getting-started#see-every-system-at-once).
+
 ### People: IPCR ratings linked to the IDP, rewards, and the clearance (2 December)
 - **Performance (IPCR)** (HR): record each employee's final IPCR rating for a rating period, with the signed form; ATLAS gives the adjectival rating. A rating below the **required rating** (Satisfactory unless your school sets another) needs a development need, which goes to the employee's IDP, marked **From the IPCR**. See [Record IPCR ratings](hr#record-ipcr-ratings-and-the-development-need).
 - **Rewards & recognition** (HR): a register of awards with the certificate; each employee sees theirs under **My HR record → My awards**. A new **Loyalty award** due date (off until your PRAISE policy confirms it). See [Record an award](hr#record-an-award).

@@ -4,7 +4,7 @@ import { api } from '../../api.js';
 import { html, mount, toast } from '../../ui.js';
 import { pageHead, ctx } from '../../shell.js';
 import { userCan, roleLabel } from '/shared/roles.js';
-import { icon } from '../../icons.js';
+import { icon, glyph } from '../../icons.js';
 import { brandHome } from '../../brand.js';
 
 const STATUS = () => [['soon', 'Coming soon (greyed out)'], ['live', `Live: open it from the ${brandHome()} page`], ['hidden', 'Hidden']];
@@ -24,7 +24,7 @@ export async function systemsView(el) {
     ${pageHead('Home page & systems', html`Everyone signs in once at the <a href="/" target="_blank" rel="noopener">${brandHome()} page</a> and sees a tile for each system they may use.`)}
     <form id="systems" class="stack">
       ${systems.map((s) => html`<section class="card">
-        <div class="card-head"><h2><span class="item-ic">${icon(s.icon)}</span><span>${s.product}<small class="muted" style="display:block;font-size:13px;font-weight:500">${s.title}</small></span></h2>
+        <div class="card-head"><h2><span class="item-ic sys-pic">${glyph(s.glyph, 22)}</span><span>${s.product}<small class="muted" style="display:block;font-size:13px;font-weight:500">${s.title}</small></span></h2>
           ${s.builtIn ? html`<span class="badge green">Live · built in</span>` : ''}</div>
         <p class="muted" style="margin:-4px 0 12px">${s.description}</p>
         <p class="hint" style="margin-bottom:12px">Shown to: ${s.audience.map((r) => roleLabel(r)).join(', ')}.</p>
@@ -41,7 +41,7 @@ export async function systemsView(el) {
     <p class="muted">Tools work beside every system, at <code>/tools/</code>, with a tile on the ${brandHome()} page and in the Systems menu. Choose the account types that may use each one; administrators always can.</p>
     <form id="tools-form" class="stack">
       ${tools.tools.map((t) => html`<section class="card">
-        <div class="card-head"><h2><span class="item-ic">${icon(t.icon)}</span><span>${t.product}<small class="muted" style="display:block;font-size:13px;font-weight:500">${t.title}</small></span></h2></div>
+        <div class="card-head"><h2><span class="item-ic sys-pic">${glyph(t.glyph, 22)}</span><span>${t.product}<small class="muted" style="display:block;font-size:13px;font-weight:500">${t.title}</small></span></h2></div>
         <p class="muted" style="margin:-4px 0 12px">${t.description}</p>
         <fieldset class="role-checks"><legend>Open to</legend>
           ${tools.roles.map((r) => html`<label class="check-row"><input type="checkbox" name="${t.id}" value="${r.id}" ${tools.settings[t.id]?.roles?.includes(r.id) ? 'checked' : ''} ${editable ? '' : 'disabled'} /><span>${r.label}</span></label>`)}

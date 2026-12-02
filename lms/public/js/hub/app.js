@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { html, mount, option, initials, timeAgo, fmtDate, toast, money, today, modal } from '../ui.js';
 import { ctx, applyBranding, failureNotice, authPlate, toastOnNextPage, atlasWord, markSrc, BYLINE, poweredBy, ssoBlock, passwordFields, showSsoError, passwordField, onFormSubmit, forcePasswordView, openChangePassword, setTheme, isDark, renderThemeButton, campusMenu, wireCampusMenu } from '../shell.js';
-import { icon, iconSvg } from '../icons.js';
+import { icon, iconSvg, glyph } from '../icons.js';
 import { roleLabel, userCan } from '/shared/roles.js';
 import { mountUserMenu, mountQuick, mountSystems, accountHref } from '../account/topbar.js';
 import { mountBell } from '../account/notifications.js';
@@ -428,7 +428,7 @@ function systemCard(s, side, figures = []) {
   // The admin panel has its own place under Administration; from here it is where Learn is run.
   const openLabel = s.id === 'lms' && side === 'admin' ? 'Manage Learn' : `Open ${s.product}`;
   const body = html`
-    <span class="sys-top"><span class="sys-ic">${icon(s.icon, 26)}</span>${live ? html`<span class="sys-code">${s.short}</span>` : html`<span class="badge gray">${icon('lock', 12)} Coming soon</span>`}</span>
+    <span class="sys-top"><span class="sys-ic">${glyph(s.glyph, 28)}</span>${live ? html`<span class="sys-code">${s.short}</span>` : html`<span class="badge gray">${icon('lock', 12)} Coming soon</span>`}</span>
     <span class="sys-name" title="${s.title}">${noBreak(s.product)}</span>
     <p>${s.description}</p>
     ${live && figures.length ? html`<ul class="sys-figs">${figures.map((f) => html`<li>${f}</li>`)}</ul>` : ''}
@@ -444,8 +444,8 @@ const pinButton = (s, on, size = 18) => html`<button type="button" class="sys-pi
 const cardSlot = (s, side, figures, on) => (canOpen(s) ? html`<div class="sys-slot${on ? ' pinned' : ''}" data-system="${s.id}">${systemCard(s, side, figures)}${pinButton(s, on)}</div>` : systemCard(s, side));
 // A tile in the compact view (CORE 0.46): every system at once, the first figure (or what it is) under its name.
 function miniTile(s, figures, on) {
-  if (!canOpen(s)) return html`<div class="sys-mini soon" data-system="${s.id}" aria-disabled="true" title="${s.product}: coming soon"><span class="sys-ic">${icon(s.icon, 20)}</span><span class="grow"><strong>${noBreak(s.product)}</strong><small>${icon('lock', 11)} Coming soon</small></span></div>`;
-  return html`<div class="sys-mini-slot${on ? ' pinned' : ''}" data-system="${s.id}"><a class="sys-mini" href="${s.url}" title="Open ${s.product}" ${s.external ? html`target="_blank" rel="noopener"` : ''}><span class="sys-ic">${icon(s.icon, 20)}</span><span class="grow"><strong>${noBreak(s.product)}</strong><small>${figures[0] || s.title}</small></span></a>${pinButton(s, on, 16)}</div>`;
+  if (!canOpen(s)) return html`<div class="sys-mini soon" data-system="${s.id}" aria-disabled="true" title="${s.product}: coming soon"><span class="sys-ic">${glyph(s.glyph, 22)}</span><span class="grow"><strong>${noBreak(s.product)}</strong><small>${icon('lock', 11)} Coming soon</small></span></div>`;
+  return html`<div class="sys-mini-slot${on ? ' pinned' : ''}" data-system="${s.id}"><a class="sys-mini" href="${s.url}" title="Open ${s.product}" ${s.external ? html`target="_blank" rel="noopener"` : ''}><span class="sys-ic">${glyph(s.glyph, 22)}</span><span class="grow"><strong>${noBreak(s.product)}</strong><small>${figures[0] || s.title}</small></span></a>${pinButton(s, on, 16)}</div>`;
 }
 
 // "Your systems" as a carousel: the cards scroll sideways and snap into place (swipe on a phone,
@@ -518,11 +518,11 @@ function administration(status) {
   if (status.side !== 'admin' || !userCan(u, 'dashboard')) return '';
   const admin = u.role === 'admin';
   const tiles = [
-    admin && ['/admin#/system/users', 'users', 'Users & Access', 'Every account, its access and sign-in'],
-    userCan(u, 'settings.edit') && ['/admin#/config', 'search', 'Settings center', 'Every setting, its history and undo'],
-    admin && ['/admin#/system/audit', 'table', 'Audit log', 'Sign-ins, changes and refused requests'],
-    userCan(u, 'enrollment.manage') && ['/admin#/enrollment', 'clipboard', 'Enrollment requests', 'Waiting for the registrar'],
-    userCan(u, 'students.manage') && ['/admin#/applicants', 'userPlus', 'Applicants', 'Applications for admission'],
+    admin && ['/admin#/system/users', 'user-gear', 'Users & Access', 'Every account, its access and sign-in'],
+    userCan(u, 'settings.edit') && ['/admin#/config', 'sliders-horizontal', 'Settings center', 'Every setting, its history and undo'],
+    admin && ['/admin#/system/audit', 'list-magnifying-glass', 'Audit log', 'Sign-ins, changes and refused requests'],
+    userCan(u, 'enrollment.manage') && ['/admin#/enrollment', 'clipboard-text', 'Enrollment requests', 'Waiting for the registrar'],
+    userCan(u, 'students.manage') && ['/admin#/applicants', 'user-plus', 'Applicants', 'Applications for admission'],
   ].filter(Boolean).slice(0, 3);
   tiles.push(['/help/#/whats-new', 'sparkle', 'What\'s new', 'What changed in each update']);
   const covers = admin
@@ -531,11 +531,11 @@ function administration(status) {
   return html`<section class="hub-wrap" aria-labelledby="admin-heading">
     <div class="card-head"><h2 id="admin-heading">${icon('settings')} Administration</h2><span class="muted small">Applies to every system</span></div>
     <a class="admin-hero" href="/admin">
-      <span class="admin-hero-ic">${icon('shield', 26)}</span>
+      <span class="admin-hero-ic">${glyph('shield-check', 28)}</span>
       <span class="grow"><strong>Admin panel</strong><small>${covers}</small></span>
       <span class="admin-hero-open">Open ${icon('chevronRight', 16)}</span>
     </a>
-    <div class="admin-tiles">${tiles.map(([href, ic, title, sub]) => html`<a class="admin-tile" href="${href}"><span class="ic-box">${icon(ic, 20)}</span><span class="grow"><strong>${title}</strong><small>${sub}</small></span>${icon('chevronRight', 16)}</a>`)}</div>
+    <div class="admin-tiles">${tiles.map(([href, ic, title, sub]) => html`<a class="admin-tile" href="${href}"><span class="ic-box">${glyph(ic, 22)}</span><span class="grow"><strong>${title}</strong><small>${sub}</small></span>${icon('chevronRight', 16)}</a>`)}</div>
   </section>`;
 }
 
@@ -544,14 +544,14 @@ function administration(status) {
 function toolsSection(status, view) {
   const tools = status.tools || [];
   if (!tools.length) return '';
-  const card = (t) => html`<a class="sys-card tool-card int-${t.accent || 'red'}" href="${t.path}" data-tool="${t.id}">
-      <span class="sys-top"><span class="sys-ic">${icon(t.icon || 'file', 24)}</span><span class="tool-badge">${t.code}</span></span>
+  const card = (t) => html`<a class="sys-card tool-card" href="${t.path}" data-tool="${t.id}">
+      <span class="sys-top"><span class="sys-ic">${glyph(t.glyph, 28)}</span><span class="tool-badge">${t.code}</span></span>
       <span class="sys-name">${t.product}</span>
       <p>${t.description}</p>
       ${(t.features || []).length ? html`<ul class="tool-feats" aria-label="What it does">${t.features.map((f) => html`<li>${f}</li>`)}</ul>` : ''}
       <span class="sys-open">Open ${t.product} ${icon('chevronRight', 16)}</span>
     </a>`;
-  const mini = (t) => html`<a class="sys-mini tool-mini int-${t.accent || 'red'}" href="${t.path}" data-tool="${t.id}"><span class="sys-ic">${icon(t.icon || 'file', 20)}</span><span class="grow"><strong>${t.product}</strong><small>${t.title}</small></span></a>`;
+  const mini = (t) => html`<a class="sys-mini tool-mini" href="${t.path}" data-tool="${t.id}"><span class="sys-ic">${glyph(t.glyph, 22)}</span><span class="grow"><strong>${t.product}</strong><small>${t.title}</small></span></a>`;
   return html`<section class="hub-wrap sys-section tool-section${view === 'compact' ? ' compact' : ''}" id="tool-section" aria-labelledby="tools-heading">
     <div class="card-head"><h2 id="tools-heading">${icon('grid')} Tools</h2><span class="muted small">For any work, in any system</span></div>
     <div class="tool-grid">${tools.map(card)}</div>

@@ -13,7 +13,7 @@ export const SYSTEMS = [
     short: 'UIS',
     title: 'Academic records',
     description: 'Admissions, student records, registration, grades and registrar services.',
-    icon: 'cap',
+    icon: 'cap', glyph: 'graduation-cap',
     audience: ['student', 'teacher', 'registrar', 'dean', 'admin'],
     builtIn: true,
     path: '/academic/',
@@ -24,7 +24,7 @@ export const SYSTEMS = [
     short: 'LMS',
     title: 'Learning management',
     description: 'Classes, lessons and resources, quizzes and exams, attendance, grades and enrollment.',
-    icon: 'laptop',
+    icon: 'laptop', glyph: 'chalkboard-teacher',
     audience: ['student', 'guardian', 'teacher', 'registrar', 'admin'],
     builtIn: true,
     path: '/lms/', // administrators and registrars open its admin panel (/admin) instead
@@ -35,7 +35,7 @@ export const SYSTEMS = [
     short: 'HRIS',
     title: 'Human resources',
     description: 'Employee records, time clock and attendance, leave requests and credits, payroll and payslips.',
-    icon: 'users',
+    icon: 'users', glyph: 'users-three',
     audience: ['teacher', 'registrar', 'dean', 'admin', 'hr', 'payroll', 'staff', 'accountant', 'budget', 'cashier', 'supply', 'approver', 'applicant'], // job applicants: its jobs area only
     builtIn: true,
     path: '/hris/',
@@ -46,7 +46,7 @@ export const SYSTEMS = [
     short: 'FMIS',
     title: 'Financial management',
     description: 'Government accounting: budget, procurement, inventory and property, disbursements, collections and financial reports.',
-    icon: 'coins',
+    icon: 'coins', glyph: 'calculator',
     audience: ['student', 'teacher', 'registrar', 'dean', 'admin', 'hr', 'payroll', 'staff', 'accountant', 'budget', 'cashier', 'supply', 'approver'],
     builtIn: true,
     path: '/finance/',
@@ -57,7 +57,7 @@ export const SYSTEMS = [
     short: 'DMS',
     title: 'Document management',
     description: 'Your files and the school’s documents: folders, versions, sharing with colleagues and classmates, and safe links for people outside.',
-    icon: 'folder',
+    icon: 'folder', glyph: 'folder-simple',
     audience: ['student', 'teacher', 'registrar', 'dean', 'admin', 'hr', 'payroll', 'staff', 'accountant', 'budget', 'cashier', 'supply', 'approver'],
     builtIn: true,
     path: '/documents/',
@@ -68,7 +68,7 @@ export const SYSTEMS = [
     short: '',
     title: 'Facilities and property',
     description: 'Rooms and venues, bookings, maintenance requests, and the school’s property and equipment.',
-    icon: 'building',
+    icon: 'building', glyph: 'buildings',
     audience: ['teacher', 'registrar', 'admin', 'hr', 'payroll', 'staff', 'accountant', 'budget', 'cashier', 'supply', 'approver'],
   },
   {
@@ -81,7 +81,7 @@ export const SYSTEMS = [
     short: 'e-Reader',
     title: 'E-books for your classes',
     description: 'Read the REX Bookstore e-books for your subjects on any device: textbooks and workbooks from the REX Bookstore app\'s library.',
-    icon: 'book',
+    icon: 'book', glyph: 'book-open',
     audience: ['student', 'teacher', 'registrar', 'dean', 'admin'],
   },
 ].map((s) => ({ ...s, name: s.name || `ATLAS ${s.product}` }));
@@ -106,6 +106,9 @@ export function orderSystems(systems, favorites = []) {
   return [...first, ...open.filter((s) => !first.includes(s)), ...systems.filter((s) => !canOpen(s))];
 }
 
+// `glyph` names a system's or tool's picture on the home page and in the systems menu: a Phosphor duotone
+// icon (glyph() in public/js/icons.js, vendored in public/js/vendor/phosphor-duotone.js), as in Lancaster CORE
+// 0.78; `icon` stays the small outline icon of lists and links.
 // ATLAS Tools (after CORE's Tools area): utilities anyone may be given, beside the systems. Each is
 // switched on per account type by an administrator (Admin panel → Home page & systems → Tools);
 // administrators always have them. defaultRoles: who has it until an administrator changes it.
@@ -118,7 +121,7 @@ export const TOOLS = [
     short: 'PDF',
     title: 'Make, join and sign PDFs',
     description: 'Turn documents, spreadsheets, slides and pictures into PDF; put PDFs together, reorder, turn and number pages; change text and sign.',
-    icon: 'filePdf',
+    icon: 'filePdf', glyph: 'file-pdf',
     path: '/tools/#/pdf',
     accent: 'red',
     features: ['Word, Excel, PowerPoint', 'Pictures', 'Merge and arrange', 'Page numbers', 'Sign'],

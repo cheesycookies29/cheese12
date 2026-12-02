@@ -96,6 +96,7 @@ export const FORMS_TOOL = {
   title: 'Keep every downloadable form',
   description: 'Upload and keep the forms and files each system offers its people for download, with every earlier version and who uploaded it.',
   icon: 'folder',
+  glyph: 'files', // its picture on the home page and in the systems menu (Phosphor duotone; shared/systems.js)
   path: '/tools/#/system/forms',
   accent: 'blue',
   features: ['Every module', 'Versions', 'Who and when', 'Public forms'],

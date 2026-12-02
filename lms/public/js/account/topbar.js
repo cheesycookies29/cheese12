@@ -7,7 +7,7 @@
 //                 password, Dark mode (phones), Switch campus, Sign out
 import { api } from '../api.js';
 import { html, mount, toast } from '../ui.js';
-import { icon, iconSvg } from '../icons.js';
+import { icon, iconSvg, glyph } from '../icons.js';
 import { roleLabel, ROLES } from '/shared/roles.js';
 import { orderSystems, canOpen } from '/shared/systems.js';
 import { avatar, avatarAt, editMyAvatar, loadAvatars } from './avatars.js';
@@ -81,16 +81,16 @@ export function mountSystems(beforeEl) {
       const here = location.pathname.replace(/\/+$/, '/');
       const isHere = (s) => s.url && s.url !== '/' && (here === s.url || here.startsWith(s.url) || (s.url === '/admin' && here.startsWith('/admin')));
       const tile = (s) => {
-        if (!canOpen(s)) return html`<span class="mod-tile soon" role="menuitem" aria-disabled="true" title="${s.product}: coming soon"><span class="mod-ic">${icon(s.icon || 'grid', 20)}</span><span class="mod-name">${shortName(s)}</span><span class="mod-tag">Soon</span></span>`;
+        if (!canOpen(s)) return html`<span class="mod-tile soon" role="menuitem" aria-disabled="true" title="${s.product}: coming soon"><span class="mod-ic">${glyph(s.glyph, 22)}</span><span class="mod-name">${shortName(s)}</span><span class="mod-tag">Soon</span></span>`;
         const on = isHere(s);
-        return html`<a role="menuitem" class="mod-tile${on ? ' on' : ''}" href="${s.url}" ${on ? 'aria-current="page"' : ''} title="${s.name}${pins.includes(s.id) ? ' · pinned' : ''}" ${s.external ? html`target="_blank" rel="noopener"` : ''}>${pins.includes(s.id) ? html`<span class="mod-pin" aria-hidden="true">${icon('star', 12)}</span>` : ''}<span class="mod-ic">${icon(s.icon || 'grid', 20)}</span><span class="mod-name">${shortName(s)}</span></a>`;
+        return html`<a role="menuitem" class="mod-tile${on ? ' on' : ''}" href="${s.url}" ${on ? 'aria-current="page"' : ''} title="${s.name}${pins.includes(s.id) ? ' · pinned' : ''}" ${s.external ? html`target="_blank" rel="noopener"` : ''}>${pins.includes(s.id) ? html`<span class="mod-pin" aria-hidden="true">${icon('star', 12)}</span>` : ''}<span class="mod-ic">${glyph(s.glyph, 22)}</span><span class="mod-name">${shortName(s)}</span></a>`;
       };
       mount(pop, html`<div class="menu-label">${brand()} systems</div>
         <div class="mod-grid">${orderSystems(status.systems || [], pins).map(tile)}</div>
         ${(status.tools || []).length ? html`<div class="menu-label">Tools</div>
         <div class="mod-grid">${status.tools.map((t) => {
           const on = here.startsWith('/tools/') && location.hash.startsWith(t.path.replace(/^\/tools\//, ''));
-          return html`<a role="menuitem" class="mod-tile${on ? ' on' : ''}" href="${t.path}" ${on ? 'aria-current="page"' : ''} title="${t.product}: ${t.title}"><span class="mod-ic">${icon(t.icon || 'file', 20)}</span><span class="mod-name">${t.product}</span></a>`;
+          return html`<a role="menuitem" class="mod-tile${on ? ' on' : ''}" href="${t.path}" ${on ? 'aria-current="page"' : ''} title="${t.product}: ${t.title}"><span class="mod-ic">${glyph(t.glyph, 22)}</span><span class="mod-name">${t.product}</span></a>`;
         })}</div>` : ''}
         <div class="menu-sep"></div>
         <a role="menuitem" href="/">${icon('home')}<span class="grow">${brandHome()}</span></a>

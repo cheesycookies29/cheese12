@@ -91,7 +91,7 @@ Pinned systems come first in the order you pinned them, and follow you to any co
 
 ### See every system at once
 
-ATLAS starts in **Compact**: every system shows as a small tile, with its first figure (or what it is for) under its name.
+ATLAS starts in **Compact**: every system shows as a small tile, with its first figure (or what it is for) under its name. Each system and tool has a two-tone picture in your school's colours (a graduation cap for Academic, a teacher at a board for Learn, people for People, a calculator for Finance), the same in the **Systems** menu. Pointing at a tile, or moving to it with the Tab key, outlines it in the school's colour and lifts it slightly.
 
 1. Beside **Your systems**, choose **Cards** for large cards with more figures from your work, in a sliding row.
 2. Choose **Compact** to see every system at once again.
