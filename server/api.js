@@ -1056,8 +1056,10 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
     const run = db.data.payrollRuns.find((r) => r.id === params.runId && (r.status === 'finalized' || r.status === 'voided'));
     const payslip = run?.payslips.find((p) => p.employeeId === emp.id);
     if (!payslip) throw new HttpError(404, 'Payslip not found.');
-    const { payslips, employeeIds, ...meta } = run;
-    return { run: meta, payslip };
+    // Only what the payslip shows (0.78.1): the run's company totals, headcount and who
+    // finalized or voided it (and why) are payroll's, not the employee's.
+    const { id, periodStart, periodEnd, payDate, payFrequency, status } = run;
+    return { run: { id, periodStart, periodEnd, payDate, payFrequency, status }, payslip };
   });
 
   // The employee's own year-to-date totals (from finalized payslips and opening balances).

@@ -226,6 +226,28 @@ await journey('Payroll run and payslip', async (pages) => {
   if (!(await emp.locator('main').textContent()).match(/Sep(tember)?\s+15|2026-09-15/)) throw new Error('The payslip for 15 September is not on My payslips.');
 });
 
+// Attendance (0.78.1): "+ Add record" saves for the employee chosen in the dialog, not for the
+// first one in the list the dialog opened with.
+await journey('Attendance record goes to the employee chosen in the dialog', async (pages) => {
+  const p = await signIn('hr.demo');
+  pages.push(p);
+  await go(p, '/dtr');
+  await p.click('#add');
+  await p.waitForSelector('.modal select[name=employeeId]');
+  const options = await p.$$eval('.modal select[name=employeeId] option', (os) => os.map((o) => ({ value: o.value, text: o.textContent, selected: o.selected })));
+  const chosen = options.find((o) => !o.selected);
+  if (!chosen) throw new Error('Only one employee to choose from.');
+  await p.selectOption('.modal select[name=employeeId]', chosen.value);
+  await p.fill('.modal input[name=date]', '2026-07-07');
+  await p.fill('.modal input[name=timeIn]', '09:00');
+  await p.fill('.modal input[name=timeOut]', '10:00');
+  await submitModal(p, 'Adding the attendance record');
+  const hr = apiAs();
+  await hr.login('hr.demo');
+  const saved = (await hr('GET', '/api/time-entries?from=2026-07-07&to=2026-07-07')).filter((e) => e.timeIn === '09:00' && e.timeOut === '10:00');
+  if (saved.length !== 1 || saved[0].employeeId !== chosen.value) throw new Error(`Saved for ${saved.map((e) => e.employeeId).join(', ') || 'nobody'}, chosen ${chosen.text} (${chosen.value}).`);
+});
+
 // 3. Service desk: an employee's ticket and the public form
 await journey('Service desk ticket and public form', async (pages) => {
   const emp = await signIn('employee.demo');
@@ -506,6 +528,19 @@ await journey('Event guest page: closed, verify, pending, seated, referred, offl
   const r = await guestPhone();
   pages.push(r);
   await r.goto(`${BASE}/event/${J.code}`);
+  // Checked before sending (0.78.1): 3 digits stay on the form with a message, and nothing is sent.
+  await r.waitForSelector('#last4');
+  await r.fill('#surname', 'Reyes');
+  await r.fill('#last4', '999');
+  await r.click('#go');
+  await r.waitForSelector('#vf-err:not([hidden])', { timeout: 4000 });
+  if (!/last 4 digits/.test(await textOf(r, '#vf-err')) || !(await r.locator('#last4').count())) throw new Error(`Short number: ${await textOf(r, '#box')}`);
+  // Use email instead keeps the surname and says what to type; then back to the mobile number.
+  await r.click('#swap');
+  await r.waitForSelector('#email');
+  if ((await r.inputValue('#surname')) !== 'Reyes' || !/email address/.test(await textOf(r, '#vf-intro'))) throw new Error('Switching to email lost the surname or kept the mobile wording.');
+  await r.click('#swap');
+  await r.waitForSelector('#last4');
   await typeVerify(r, 'Reyes', '9999');
   if (!/^Please see the registration desk and show this code: R-\d{4}$/.test((await textOf(r, '#box h1')).trim())) throw new Error(`Referred: ${await textOf(r, '#box h1')}`);
   for (const x of [closed, p, tab, r]) if (GUEST_NEVER.test(await textOf(x))) throw new Error(`The guest page said: ${(await textOf(x)).match(GUEST_NEVER)[0]}`);

@@ -29,6 +29,22 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.78.1-alpha',
+    date: '2026-12-02',
+    title: 'Fixes before the year-end event: attendance, payslips, dark mode and guest check-in',
+    modules: ['hr', 'system', 'customapp'],
+    notes: 'The six fixes the council chose from the full UI/UX QA of 0.78 (134 findings, four testers) as worth shipping before the 7 December code freeze. The rest are scheduled after the event.',
+    changes: [
+      ['fixed', 'hr', 'Attendance (DTR) → + Add record saved the record for the employee the page was showing (the first active one, or the filtered one), not the one chosen in the dialog (since 0.2.4). A new record now goes to the chosen employee; an edited one keeps its own (public/js/views/time.js). Journey: "Attendance record goes to the employee chosen in the dialog".'],
+      ['fixed', 'hr', 'GET /api/me/payslips/:runId sent the whole run apart from the payslips: the company\'s totals, headcount, employer contributions and who finalized or voided it and why. It now sends only id, period, pay date, frequency and status, what the payslip shows.'],
+      ['fixed', 'hr', 'Printed and saved-as-PDF payslips were cut off on the right: the project status report\'s @page { margin: 14mm } applied to every printed page. The report now has its own page (@page pmreport), so payslips print with their 12 mm margins.'],
+      ['fixed', 'system', 'Dark mode: white text on the light red (#f87171, 2.77 : 1) on danger buttons, error messages and the notification and chat counts. They now sit on --danger-fill, a deep red (#b91c1c, 6.5 : 1) in both themes; red text on dark backgrounds is unchanged.'],
+      ['improved', 'system', 'Error messages stay on screen 8 seconds (other messages 3.5) so they can be read.'],
+      ['fixed', 'customapp', 'Guest check-in (surname and last 4 digits, or email): the page now checks what was typed before asking the server, as the name form does; an empty surname, 3 digits or a partial email stays on the form with a message instead of sending the guest to the desk and counting as a failed try. "Use email instead" keeps the surname and changes the instructions to match.'],
+      ['improved', 'system', 'Tests: test/release-0781.test.js (the payslip read\'s fields, one unnamed @page, white on the red fills at 4.5 : 1, the error time, the attendance dialog, the guest form\'s checks); the guest page journey checks a short number and switching to email.'],
+    ],
+  },
+  {
     version: '0.78.0-alpha',
     date: '2026-12-02',
     title: 'New pictures for the modules, tools and integrations, and cleaner tiles',

@@ -186,22 +186,38 @@ function nameForm() {
   });
 }
 
-function verifyForm(useEmail = false) {
+function verifyForm(useEmail = false, surname = '') {
   const shownAt = Date.now();
-  show(`<h1 tabindex="-1">Check in</h1><p>Type your surname and the last 4 digits of your mobile number.</p>
+  // The intro follows the choice, and the surname typed so far is kept when switching (0.78.1).
+  const intro = useEmail ? 'Type your surname and your full email address.' : 'Type your surname and the last 4 digits of your mobile number.';
+  show(`<h1 tabindex="-1">Check in</h1><p id="vf-intro">${intro}</p>
     <form id="vf" novalidate autocomplete="off">
-      <label for="surname">Surname</label><input id="surname" name="surname" required maxlength="80" placeholder="e.g. Dela Cruz" autocapitalize="words" autocomplete="off" spellcheck="false" />
-      ${useEmail ? '<label for="email">Your full email address</label><input id="email" name="email" type="email" inputmode="email" required maxlength="254" autocomplete="off" />'
-        : '<label for="last4">Last 4 digits of your mobile</label><input id="last4" name="last4" inputmode="numeric" pattern="\\d{4}" maxlength="4" required autocomplete="off" />'}
+      <label for="surname">Surname</label><input id="surname" name="surname" required maxlength="80" placeholder="e.g. Dela Cruz" autocapitalize="words" autocomplete="off" spellcheck="false" aria-describedby="vf-err" />
+      ${useEmail ? '<label for="email">Your full email address</label><input id="email" name="email" type="email" inputmode="email" required maxlength="254" autocomplete="off" aria-describedby="vf-err" />'
+        : '<label for="last4">Last 4 digits of your mobile</label><input id="last4" name="last4" inputmode="numeric" pattern="\\d{4}" maxlength="4" required autocomplete="off" aria-describedby="vf-err" />'}
+      <p class="note" id="vf-err" role="alert" hidden></p>
       <button type="button" class="link" id="swap">${useEmail ? 'Use my mobile number instead' : 'Use email instead'}</button>
       ${TRAP}
       <button type="submit" id="go">Check in</button>
     </form>`, { focus: false });
-  document.getElementById('surname').focus();
-  document.getElementById('swap').addEventListener('click', () => verifyForm(!useEmail));
+  const sn = document.getElementById('surname');
+  sn.value = surname;
+  sn.focus();
+  document.getElementById('swap').addEventListener('click', () => verifyForm(!useEmail, sn.value));
   document.getElementById('vf').addEventListener('submit', (e) => {
     e.preventDefault();
     const f = e.target;
+    // Check what was typed before asking the server, as the name form does (0.78.1): an empty
+    // surname or a short number would only send the guest to the desk and count as a failure.
+    const fail = (field, message) => {
+      const err = document.getElementById('vf-err');
+      err.textContent = message;
+      err.hidden = false;
+      field.focus();
+    };
+    if (!f.surname.value.trim()) return fail(f.surname, 'Type your surname.');
+    if (useEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.value.trim())) return fail(f.email, 'Type your full email address, for example juan@example.com.');
+    if (!useEmail && f.last4.value.replace(/\D/g, '').length !== 4) return fail(f.last4, 'Type the last 4 digits of your mobile number.');
     busy();
     const body = { surname: f.surname.value, website: f.website.value, elapsedMs: Date.now() - shownAt, k: store.get(KEY, sessionStorage) || undefined };
     if (useEmail) body.email = f.email.value;

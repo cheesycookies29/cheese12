@@ -154,7 +154,8 @@ function openEntryModal(entry, employees, onSaved) {
     onSubmit: async (f) => {
       const fd = new FormData(f);
       const body = {
-        employeeId: entry.employeeId || fd.get('employeeId'),
+        // A new record goes to the employee chosen in the dialog; an edited one keeps its employee (0.78.1).
+        employeeId: entry.id ? entry.employeeId : fd.get('employeeId') || entry.employeeId,
         date: fd.get('date'),
         type: fd.get('type').startsWith('leave:') ? 'leave' : 'work',
         remote: fd.get('type') === 'remote',

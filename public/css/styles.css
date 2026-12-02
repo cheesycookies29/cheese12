@@ -30,6 +30,8 @@
   --success: #15803d; --success-soft: #dcfce7;
   --warn: #92570a; --warn-soft: #fef3c7;
   --danger: #b91c1c; --danger-soft: #fee2e2;
+  /* Fills under white text (0.78.1): the same deep red in both themes, 6.5 : 1 with white. */
+  --danger-fill: #b91c1c;
   --info: #1d4ed8; --info-soft: #dbeafe;
   --radius: 12px;
   --radius-sm: 8px;
@@ -72,7 +74,7 @@
   --gold-text: #f2c373; --gold-tile-from: #b87f1c; --gold-tile-to: #8a5a07;
   --success: #4ade80; --success-soft: #14532d55;
   --warn: #fbbf24; --warn-soft: #78350f55;
-  --danger: #f87171; --danger-soft: #7f1d1d55;
+  --danger: #f87171; --danger-soft: #7f1d1d55; --danger-fill: #b91c1c;
   --info: #93c5fd; --info-soft: #1e3a8a55;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   --tile-ic-bg: color-mix(in srgb, var(--brand) 22%, var(--surface));
@@ -222,7 +224,7 @@ main { flex: 1; min-width: 0; padding: 20px 28px 56px; max-width: 1360px; }
 .btn.primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
 .btn.primary:hover { background: var(--brand-strong); border-color: var(--brand-strong); }
 .btn.gold { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn.danger { background: var(--danger-fill); border-color: var(--danger-fill); color: #fff; }
 .btn.danger.ghost, .btn.ghost.danger { background: var(--surface); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, var(--surface)); }
 .btn.danger.ghost:hover { background: var(--danger-soft); }
 .btn.quiet { border-color: transparent; background: transparent; }
@@ -368,7 +370,7 @@ a.list-item:hover strong { color: var(--brand-text); }
 .modal footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--border); background: var(--surface-2); }
 #toast { position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 20px); background: var(--text); color: var(--surface); padding: 11px 18px; border-radius: 10px; opacity: 0; pointer-events: none; transition: all 0.2s; z-index: 100; font-weight: 500; box-shadow: var(--shadow-lg); max-width: calc(100vw - 32px); }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
-#toast.error { background: var(--danger); color: #fff; }
+#toast.error { background: var(--danger-fill); color: #fff; }
 
 /* ===== Sign-in ===== */
 /* Sign-in (Vault): CORE's ground, deep maroon with the mark drawn large in gold line, beside a
@@ -2062,8 +2064,10 @@ details > summary { cursor: pointer; }
   .pm-report table { width: 100%; border-collapse: collapse; }
   .pm-report th, .pm-report td { text-align: left; padding: 3px 6px; border-bottom: 1px solid #ddd; vertical-align: top; }
   .pm-report footer { margin-top: 12px; color: #555; font-size: 9px; }
-  @page { margin: 14mm; }
+  /* Its own page (0.78.1): an unnamed @page here changed every printed page, payslips included. */
+  body.pm-printing .pm-report { page: pmreport; }
 }
+@page pmreport { margin: 14mm; }
 .pm-after-table { margin-top: 14px; }
 .pm-phone-only { display: none; }
 @media (max-width: 760px) { .toolbar > .pm-phone-only { display: block; } }
@@ -3106,7 +3110,7 @@ body.pm-compact .pm-named > .pm-picon-md { width: 22px; height: 22px; font-size:
 
 /* ===== Notifications (0.23): the bell in the top bar, its panel, and #/notifications ===== */
 .notif-box { position: relative; }
-.notif-btn .notif-count { position: absolute; top: -4px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; border: 2px solid var(--surface); font-variant-numeric: tabular-nums; }
+.notif-btn .notif-count { position: absolute; top: -4px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--danger-fill); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; border: 2px solid var(--surface); font-variant-numeric: tabular-nums; }
 .notif-btn .notif-count[hidden] { display: none; }
 .notif-btn[aria-expanded='true'] { background: var(--brand-soft); color: var(--brand-text); border-color: var(--brand-line); }
 .notif-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; width: 400px; max-width: calc(100vw - 20px); display: flex; flex-direction: column; max-height: min(640px, calc(100vh - var(--topbar) - 16px)); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg); overflow: hidden; }

@@ -9,6 +9,12 @@ order: 2
 
 ## December 2026
 
+### Fixes before the year-end event (0.78.1)
+- **Attendance (DTR):** a record added with **+ Add record** is now saved for the employee you choose in the window. Before, it went to the employee the page was showing. HR: check records added by hand this month, before payroll.
+- **Payslips** print and save as PDF in full again: the right edge (the last digits, **NET PAY**) was cut off.
+- **Dark mode:** red buttons, error messages and the counts on the bell and chat are easier to read, and error messages stay on screen longer.
+- **Event check-in on a phone:** the page tells a guest at once if the surname is missing or the number is not 4 digits, instead of sending them to the desk; switching to **Use email instead** keeps the surname.
+
 ### New pictures for the modules, and cleaner tiles (0.78)
 - Every module, tool and integration has a new **two-tone picture** in your company's colours, on the CORE home (Cards and Compact), in the **modules** menu, at the top of each module's side menu, in Admin panel → Modules and on your profile. Six have a picture that says better what they do: **Sales & CRM** a handshake, **Projects** a task board, **Finance & Accounting** a calculator, **Procurement** a shopping cart, **CodeRabbit** a pull request and **PhilGEPS** a government building. The **Users & Access** shortcut no longer shares Human Resource Management's picture, and the **Admin panel** has a shield everywhere.
 - The tiles are cleaner: no coloured stripe along their edge, and the integrations and tools follow your company's colours instead of a colour each. Pointing at a tile, or reaching it with the **Tab** key, now outlines it in your company's colour, tints it and lifts it slightly; with **Reduce motion** on, it does not move. *Coming soon* and locked tiles stay grey; **C-suite** keeps its gold. See [Getting started](getting-started#walkthrough).

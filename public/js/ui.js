@@ -579,7 +579,8 @@ export function toast(message, type = 'ok') {
   el.textContent = message;
   el.className = `show ${type}`;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (el.className = ''), 3500);
+  // Errors stay long enough to read (0.78.1): 8 s instead of the 3.5 s of other messages.
+  toastTimer = setTimeout(() => (el.className = ''), type === 'error' ? 8000 : 3500);
 }
 
 // Opens a modal containing a form. `onSubmit(formData)` may throw to keep it open.
