@@ -117,7 +117,7 @@ export function mountBell(beforeEl, { user, here = null }) {
   if (document.getElementById('notif-btn')) return;
   const wrap = document.createElement('div');
   wrap.className = 'top-pop-wrap notif-box';
-  wrap.innerHTML = `<button type="button" class="round-btn notif-btn" id="notif-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="notif-pop" aria-label="Notifications" title="Notifications">${iconSvg('bell')}<span class="notif-count" hidden></span></button>
+  wrap.innerHTML = `<button type="button" class="top-act notif-btn" id="notif-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="notif-pop" aria-label="Notifications" title="Notifications">${iconSvg('bell', 18)}<span class="act-label">Notifications</span><span class="notif-count" hidden></span></button>
     <div class="notif-pop" id="notif-pop" role="dialog" aria-labelledby="notif-h" hidden></div>`;
   beforeEl.before(wrap);
   const btn = wrap.querySelector('#notif-btn');

@@ -180,7 +180,7 @@ export function mountChat(beforeEl, opts) {
   const wrap = document.createElement('div');
   wrap.className = 'top-pop-wrap notif-box chat-box';
   wrap.hidden = true;
-  wrap.innerHTML = `<button type="button" class="round-btn notif-btn" id="chat-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="chat-pop" aria-label="Chat" title="Chat">${iconSvg('comment')}<span class="notif-count" hidden></span></button>
+  wrap.innerHTML = `<button type="button" class="top-act notif-btn" id="chat-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="chat-pop" aria-label="Chat" title="Chat">${iconSvg('comment', 18)}<span class="act-label">Chat</span><span class="notif-count" hidden></span></button>
     <div class="notif-pop chat-pop" id="chat-pop" role="dialog" aria-labelledby="chat-pop-h" hidden></div>`;
   beforeEl.before(wrap);
   btnWrap = wrap;

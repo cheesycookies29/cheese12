@@ -719,7 +719,7 @@ async function boot() {
   mount(document.getElementById('brand-sub'), html`${status.branding.schoolName}${status.campusName ? html` · <strong class="campus-name">${status.campusName}</strong>` : ''}${status.branding.termName ? ` · ${status.branding.termName}` : ''}`);
   renderThemeButton();
   const helpBtn = document.getElementById('help-btn');
-  helpBtn.innerHTML = iconSvg('help');
+  helpBtn.innerHTML = `${iconSvg('help', 18)}<span class="act-label">Help</span>`;
   helpBtn.hidden = false;
   userMenu(status);
   homeView(status);

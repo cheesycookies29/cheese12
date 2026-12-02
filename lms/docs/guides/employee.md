@@ -316,7 +316,7 @@ In the **Purchase request** form, **Get the form** downloads the procurement for
 
 ### Chat with colleagues, or make a group
 
-1. Choose the **chat** button in the top bar, then **New**, and type part of a colleague's name.
+1. Choose **Chat** in the top bar, then **New**, and type part of a colleague's name.
 2. To make a group, choose **New group of employees** instead, give it a name, add at least two people, and choose **Make the group**.
 3. Whoever made a group can rename it and add or remove people (the gear, then **Group settings**); anyone can choose **Leave the group**.
 

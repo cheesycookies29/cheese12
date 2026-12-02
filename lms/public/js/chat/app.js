@@ -12,8 +12,8 @@ const appEl = document.getElementById('app');
 // Signed out: sign in, then back to this page (and the conversation that was asked for).
 const signIn = () => `/?next=${encodeURIComponent(/^#\/[A-Za-z0-9-]{1,120}$/.test(location.hash) ? `/chat/${location.hash}` : '/chat/')}`;
 document.getElementById('theme-btn').addEventListener('click', () => setTheme(!isDark()));
-document.getElementById('home-btn').innerHTML = iconSvg('grid');
-document.getElementById('help-btn').innerHTML = iconSvg('help');
+document.getElementById('home-btn').innerHTML = `${iconSvg('grid', 18)}<span class="act-label">All systems</span>`;
+document.getElementById('help-btn').innerHTML = `${iconSvg('help', 18)}<span class="act-label">Help</span>`;
 window.addEventListener('auth:expired', () => location.replace(signIn()));
 
 let cleanup = null;

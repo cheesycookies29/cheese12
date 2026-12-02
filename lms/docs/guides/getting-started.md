@@ -32,11 +32,11 @@ This tour uses the demo school. Sign in as `teacher.demo` with the password `dem
 3. Scroll down: **Announcements** and **Upcoming events** show the school's latest news and events for your campus.
 4. Choose **Open People** on the People tile. People opens straight away; you do not sign in again.
 
-![A system: the menu button on the left, and the Systems, Quick access, Help & guides, dark mode and name buttons on the right](getting-started-system.jpg)
+![A system: the menu button on the left, and Systems, Quick access, Chat, Notifications, Help and your name on the right](getting-started-system.jpg)
 
-5. Look at the top bar. On the left is the **menu** button (three lines), which folds the side menu. On the right are, in order: **Systems** (the grid of squares), **Quick access** (the lightning bolt), **Help & guides** (the question mark), the **dark mode** button (the moon) and your name with your picture.
+5. Look at the top bar. On the left is the **menu** button (three lines), which folds the side menu. On the right, each button says what it does: **Systems**, **Quick access**, **Chat**, **Notifications** and **Help**, then your name with your picture. Pointing at one (or reaching it with the Tab key) underlines it in the school's colour. On a narrower screen only their icons show; pointing at one still shows its name.
 6. Choose **Systems**. It shows every ATLAS system as a tile: the ones you can open first (the one you are in is highlighted, and pinned ones lead with a star), then the ones coming soon, greyed. Below are **ATLAS home** and **Help & guides**. Choose **ATLAS home**: you are back on the home page.
-7. Choose your name at the top right. The menu shows your picture, name and title, then **My profile**, **Add my picture**, **My security**, **Change password** and **Sign out**. An account that works at more than one campus also sees **Switch campus** here.
+7. Choose your name at the top right. The menu shows your picture, name and title, then **My profile**, **Add my picture**, **My security**, **Change password**, **Dark mode** and **Sign out** (on a phone, **Help & guides** too). An account that works at more than one campus also sees **Switch campus** here.
 
 ![The menu under your name, with Switch campus for an account at two campuses](getting-started-user-menu.jpg)
 
@@ -128,7 +128,7 @@ A device you do not recognise? Sign it out, then choose **Change password** on t
 
 ATLAS tells you when someone did something that concerns you: a request waiting for your decision, or a decision on your own request. Examples include your enrollment approved, your work graded, a grade sheet to approve, a leave request to decide, your payslip ready, or a voucher waiting for your step.
 
-1. Choose the **bell** in the top bar. A red number shows how many you have not read.
+1. Choose **Notifications** (the bell) in the top bar. A red number after it shows how many you have not read.
 2. The latest ones are listed, newest first, grouped by day. Choose one to open the page it is about; it is marked as read.
 3. Choose the tick on a notification to mark it read without opening it, or **Mark all as read**. Tick **Unread only** to see only those.
 4. Choose **See all notifications** for the full list, where you can filter by system (Learn, Academic, People, Finance, Documents or **Your account**) and choose **Show more** for older ones.
@@ -141,7 +141,7 @@ You are never told about your own actions. Notifications are kept for 60 days. P
 
 Chat is for short messages to the people you study or work with, in every system. Who you can write to follows your links at the school: a teacher and the students in the sections they teach; a parent and their children, and their children's teachers; employees with each other. Students do not start chats with other students; they talk in their **class chat**.
 
-1. Choose the **chat** button in the top bar (the speech bubble, beside the bell). A red number shows how many messages you have not read.
+1. Choose **Chat** in the top bar (the speech bubble, beside Notifications). A red number after it shows how many messages you have not read.
 2. The latest conversations are listed. Choose one, or **Open chat**: the **Chat** page opens in its own tab, apart from the system you were in (like Help). Choosing **Open chat** again goes back to that tab, at the list of conversations. You can also go straight to `/chat/` on your school's ATLAS address.
 3. To start one, choose **New**, then a person from the list, or type part of a name in **Find a person**.
 4. Type your message and press `Enter` to send it. `Shift`+`Enter` starts a new line.
@@ -226,8 +226,10 @@ The page reloads and says *Switched to …*. Every list in every system now show
 
 ### Turn dark mode on or off
 
-1. Choose the moon button in the top bar (on a phone: your name, then **Dark mode**). The screen turns dark.
-2. To go back, choose the sun button in the same place.
+1. Choose your name at the top right, then **Dark mode**. The screen turns dark.
+2. To go back, choose your name, then **Light mode**.
+
+Before you sign in, and on the Help and Chat pages, **Dark mode** is a button in the top bar instead.
 
 ![The ATLAS home page in dark mode](getting-started-dark.jpg)
 
@@ -263,7 +265,7 @@ You are signed out of every ATLAS system in this browser, and back on the sign-i
 
 ### Get help
 
-Every system has a **Help & guides** button (a question mark) in the top bar, beside the dark mode button; the ATLAS home page has one too.
+Every system has a **Help** button (a question mark) in the top bar, after Notifications; the ATLAS home page has one too. On a phone it is in the menu under your name, as **Help & guides**.
 
 1. Choose **Help & guides**.
 2. The **Help & guides** page opens at the guide for your job in the system you were using.
@@ -331,9 +333,9 @@ Fill the form in and hand it in where it says. A form you cannot find may not be
 |---|---|
 | Sign-in page | The ATLAS home page before you sign in: the **Sign in** card (**Username or email** and **Password**), the Keycloak button when your school uses it, **Register account** when the school lets new students register, **Job openings** when the school has some, and **Forms** when the school has forms for everyone; **Help & guides** and **Dark mode** at the top right |
 | Create Student Account | **Register account**: a new student's campus, title, name, email, mobile number, the school's fields (program, student type and year level, sex, birth date, citizenship, LRN, address, first degree) and password; then *Registration received* |
-| Bell (top bar) | Your notifications: the latest, **Mark all as read**, **Unread only** and **See all notifications** |
+| Notifications (top bar) | Your notifications: the latest, **Mark all as read**, **Unread only** and **See all notifications** |
 | Notifications | The full list, by system and unread, with **Show more** |
-| Chat button (top bar) | The speech bubble beside the bell: unread messages, the latest conversations, **New** and **Open chat** |
+| Chat (top bar) | Beside Notifications: unread messages, the latest conversations, **New** and **Open chat** |
 | Chat | A page of its own (`/chat/`, its own tab): your conversations on the left (one to one, class chats, groups and offices, with **Find a conversation**), the open one on the right with the **paper clip** for files; **New chat**; the smiley on a message for reactions; the gear for **Mute**, **People** and, for a class's teacher, **Only I can post** |
 | ATLAS home page | Your greeting, account type and campus, **Your systems** (all at once in **Compact**, the default, or as **Cards** with figures from your work in a row with arrows and dots; a star to pin), **Tools** (PDF Studio, for the account types that have it), **Administration** (administrators and registrars: the Admin panel and shortcuts into it), **Announcements** and **Upcoming events** |
 | Academic tile | Academic records: student records, registration, grades and registrar services. For students, teachers, registrars, deans and administrators |
@@ -345,8 +347,8 @@ Fill the form in and hand it in where it says. A form you cannot find may not be
 | Forms & downloads | The forms and files a system gives you, latest version only: in the side menu of Learn, Academic, People, Finance and Tools, and on the ATLAS home page for school-wide forms. See [Get a form](#get-a-form) |
 | Facilities tile | Rooms, bookings, maintenance and property. Shown as **Coming soon** until your school switches it on |
 | REX Bookstore e-Reader tile | E-books for your subjects from the REX Bookstore app's library. For students, teachers, registrars, deans and administrators; shown as **Coming soon** for now |
-| Systems | The grid button in the top bar: every ATLAS system as a tile (yours first, pinned ones with a star, coming soon greyed), **ATLAS home** and **Help & guides** |
-| Quick access | The lightning button: pages you pinned, pages you opened recently, and **Pin this page** |
+| Systems | In the top bar: every ATLAS system as a tile (yours first, pinned ones with a star, coming soon greyed), **ATLAS home** and **Help & guides** |
+| Quick access | In the top bar: pages you pinned, pages you opened recently, and **Pin this page** |
 | Help | The question-mark button in the top bar: the Help & guides page |
 | Dark mode | The moon (or sun) button: dark or light screens |
 | Your name | The menu with your picture and title, **My profile**, **Add my picture**, **My security**, **Change password**, **Sign out** and, for some accounts, **Switch campus** |

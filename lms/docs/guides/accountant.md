@@ -198,7 +198,7 @@ Employees and students find the published forms under **Finance → Forms & down
 
 People write to the accounting office from the chat button (**New → Write to an office**). Everyone who works there at the person's campus sees the chat, and any of you can answer.
 
-1. Choose the **chat** button in the top bar. A chat for the office shows the person's name, with the office's name under it.
+1. Choose **Chat** in the top bar. A chat for the office shows the person's name, with the office's name under it.
 2. Open it. The line *You answer for …* reminds you that the person sees your name and the office.
 3. Type the answer and press `Enter`.
 

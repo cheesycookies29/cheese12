@@ -1069,8 +1069,10 @@ export function registerHrisRoutes(route, ctx) {
     const emp = linkedEmployee(user);
     const run = data().payrollRuns.find((r) => r.id === params.runId && r.status === 'finalized');
     const payslip = run?.payslips.find((p) => p.employeeId === emp.id) || fail('Payslip not found.', 404);
-    const { payslips, employeeIds, ...meta } = withCampus(run);
-    return { run: meta, payslip };
+    // Only what the payslip shows (as CORE 0.78.1): the run's totals, headcount, other employees and who
+    // finalized or voided it (and why) are payroll's, not the employee's.
+    const { id, name, kind, year, system, periodStart, periodEnd, payDate, payFrequency, status, campusName: campus } = withCampus(run);
+    return { run: { id, name: name || '', kind: kind || 'regular', year: year ?? null, system: system || '', periodStart, periodEnd, payDate, payFrequency, status, campusName: campus }, payslip };
   });
 
   const leave = registerLeaveRoutes(route, ctx, { linkedEmployee, employeeIn, campusEmployees, finalizedOn });

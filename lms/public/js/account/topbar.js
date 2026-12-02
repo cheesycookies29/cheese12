@@ -65,11 +65,15 @@ export function popover(btn, pop, { onOpen } = {}) {
 // Openable first (pinned ones lead, with a star; the one you are in highlighted), then the ones
 // coming soon, greyed; ATLAS home and Help below. Pinned with the star on the ATLAS home.
 const shortName = (s) => (s.product.length > 12 ? s.short || s.product : s.product);
+// "Dark mode" or "Light mode", as the account menu offers it.
+const themeItem = () => (document.documentElement.dataset.theme === 'dark' ? html`${icon('sun')} Light mode` : html`${icon('moon')} Dark mode`);
 export function mountSystems(beforeEl) {
   const wrap = document.createElement('div');
   wrap.className = 'top-pop-wrap';
   const label = `${brand()} systems`;
-  wrap.innerHTML = `<button type="button" class="round-btn" id="sys-btn" title="${label}" aria-label="${label}" aria-haspopup="menu" aria-expanded="false">${iconSvg('grid')}</button><div class="menu-pop top-pop sys-pop" id="sys-pop" role="menu" hidden></div>`;
+  // The top bar's actions (as CORE 0.79): an icon and its word, the full height of the bar; under 1180 px the
+  // word goes and the button keeps its name (aria-label) and tooltip (styles.css .top-act).
+  wrap.innerHTML = `<button type="button" class="top-act" id="sys-btn" title="${label}" aria-label="Systems" aria-haspopup="menu" aria-expanded="false">${iconSvg('grid', 18)}<span class="act-label">Systems</span></button><div class="menu-pop top-pop sys-pop" id="sys-pop" role="menu" hidden></div>`;
   beforeEl.before(wrap);
   const pop = wrap.querySelector('#sys-pop');
   let status = null;
@@ -123,7 +127,7 @@ export function recordVisit(user, page) {
 export function mountQuick(beforeEl, { user, current = () => null, suggestions = () => [] }) {
   const wrap = document.createElement('div');
   wrap.className = 'top-pop-wrap';
-  wrap.innerHTML = `<button type="button" class="round-btn" id="quick-btn" title="Quick access" aria-label="Quick access" aria-haspopup="dialog" aria-expanded="false">${iconSvg('bolt')}</button><div class="menu-pop top-pop quick-pop" id="quick-pop" role="dialog" aria-label="Quick access" hidden></div>`;
+  wrap.innerHTML = `<button type="button" class="top-act" id="quick-btn" title="Quick access" aria-label="Quick access" aria-haspopup="dialog" aria-expanded="false">${iconSvg('bolt', 18)}<span class="act-label">Quick access</span></button><div class="menu-pop top-pop quick-pop" id="quick-pop" role="dialog" aria-label="Quick access" hidden></div>`;
   beforeEl.before(wrap);
   const pop = wrap.querySelector('#quick-pop');
   let pins = null;
@@ -191,7 +195,8 @@ export async function mountUserMenu(box, user, opts) {
         <button type="button" role="menuitem" id="my-picture">${icon('image')} ${avatarAt(user.id) ? 'Change my picture' : 'Add my picture'}</button>
         <a role="menuitem" href="${accountHref(user, 'security', opts.here)}">${icon('shield')} My security</a>
         <button type="button" role="menuitem" id="change-pw">${icon('key')} Change password</button>
-        <button type="button" role="menuitem" id="theme-item" class="phone-only">${icon('moon')} Dark mode</button>
+        <button type="button" role="menuitem" id="theme-item">${themeItem()}</button>
+        <a role="menuitem" href="/help/" target="_blank" rel="noopener" id="help-item" class="phone-only">${icon('help')} Help &amp; guides</a>
         <button type="button" role="menuitem" id="sign-out">${icon('logout')} Sign out</button>
         ${opts.campusMenu || ''}
       </div>`);
@@ -205,9 +210,12 @@ export async function mountUserMenu(box, user, opts) {
       close();
       opts.onPassword();
     });
-    box.querySelector('#theme-item').addEventListener('click', () => {
+    // Dark mode lives in this menu at every width (as CORE 0.79): the top bar's own button goes.
+    document.getElementById('theme-btn')?.setAttribute('hidden', '');
+    box.querySelector('#theme-item').addEventListener('click', (e) => {
       close();
       opts.onTheme?.();
+      mount(e.currentTarget, themeItem());
     });
     box.querySelector('#sign-out').addEventListener('click', opts.onSignOut);
     box.querySelectorAll('#user-pop a').forEach((a) => a.addEventListener('click', () => close()));

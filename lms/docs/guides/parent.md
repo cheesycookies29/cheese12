@@ -115,7 +115,7 @@ Open **News & events** for the school's announcements and upcoming events. You c
 
 ### Write to your child's teacher
 
-1. Choose the **chat** button in the top bar (the speech bubble beside the bell), then **New**.
+1. Choose **Chat** in the top bar (the speech bubble beside the bell), then **New**.
 2. Choose the teacher: each shows as your child's teacher, with the class. Your child is in the list too.
 3. Type your message and press `Enter`.
 

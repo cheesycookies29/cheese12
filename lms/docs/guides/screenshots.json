@@ -195,7 +195,8 @@
   "user": "student.demo",
   "url": "/",
   "click": [
-   "#theme-btn"
+   "#user-btn",
+   "#theme-item"
   ],
   "wait": 1000
  },

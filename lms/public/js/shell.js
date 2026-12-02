@@ -110,8 +110,12 @@ export function setTheme(dark) {
 export function renderThemeButton() {
   const btn = document.getElementById('theme-btn');
   if (!btn) return;
-  btn.innerHTML = iconSvg(isDark() ? 'sun' : 'moon');
-  btn.title = isDark() ? 'Light mode' : 'Dark mode';
+  // A labelled action where there is no menu under a name (signed out, Help, Chat, a shared link); once
+  // signed in, Dark mode is in that menu at every width and this button stays hidden (as CORE 0.79).
+  const word = isDark() ? 'Light mode' : 'Dark mode';
+  btn.innerHTML = `${iconSvg(isDark() ? 'sun' : 'moon', 18)}<span class="act-label">${word}</span>`;
+  btn.title = word;
+  btn.setAttribute('aria-label', word);
   const logo = document.getElementById('brand-logo');
   if (logo) drawTopLogo(logo);
 }
@@ -474,7 +478,7 @@ export function startApp(config) {
   document.addEventListener('keydown', (e) => e.key === 'Escape' && setDrawer(false));
   document.getElementById('theme-btn').addEventListener('click', () => setTheme(!isDark()));
   // Help & guides: opens the guide for this person in this system (shared/help.js).
-  document.getElementById('theme-btn').insertAdjacentHTML('beforebegin', `<a class="round-btn" id="help-btn" href="/help/?from=${encodeURIComponent(config.side)}" target="_blank" rel="noopener" title="Help & guides" aria-label="Help and guides">${iconSvg('help')}</a>`);
+  document.getElementById('theme-btn').insertAdjacentHTML('beforebegin', `<a class="top-act" id="help-btn" href="/help/?from=${encodeURIComponent(config.side)}" target="_blank" rel="noopener" title="Help & guides" aria-label="Help and guides">${iconSvg('help', 18)}<span class="act-label">Help</span></a>`);
   // The ATLAS systems you can open, the home page and Help (Quick access joins it once signed in).
   mountSystems(document.getElementById('help-btn'));
 

@@ -32,6 +32,8 @@
   --success: #15803d; --success-soft: #dcfce7;
   --warn: #854d0e; --warn-soft: #fef3c7; /* amber text readable on its soft background */
   --danger: #b91c1c; --danger-soft: #fee2e2;
+  /* Fills under white text (as CORE 0.78.1): the same deep red in both themes, 6.5 : 1 with white. */
+  --danger-fill: #b91c1c;
   --info: #1d4ed8; --info-soft: #dbeafe;
   --radius: 12px;
   --radius-sm: 8px;
@@ -73,7 +75,7 @@
   --accent-soft: color-mix(in srgb, var(--accent) 22%, var(--surface));
   --success: #4ade80; --success-soft: #14532d55;
   --warn: #fbbf24; --warn-soft: #78350f55;
-  --danger: #f87171; --danger-soft: #7f1d1d55;
+  --danger: #f87171; --danger-soft: #7f1d1d55; --danger-fill: #b91c1c;
   --info: #93c5fd; --info-soft: #1e3a8a55;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   color-scheme: dark;
@@ -122,6 +124,40 @@ body:not(.auth-mode) #auth { display: none; }
 .topbar-spacer { flex: 1; }
 .round-btn { width: 38px; height: 38px; flex: none; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); display: inline-grid; place-items: center; cursor: pointer; position: relative; }
 .round-btn:hover { background: var(--surface-2); }
+/* The top bar's actions (as Lancaster CORE 0.79, "words, not icons"): Systems, Quick access, Chat,
+   Notifications and Help, each an icon and its word, with no circle or border, the full height of the bar.
+   Pointing at one, or reaching it with the Tab key, draws a 2 px line in the brand colour along the bottom of
+   the bar and tints it faintly; the keyboard adds a focus ring. Under 1180 px the words go (icons only; the
+   names and tooltips stay); on a phone Help moves into the menu under your name (#help-item). Once signed in,
+   Dark mode is in that menu at every width (#theme-btn is hidden). */
+.topbar > .top-pop-wrap { align-self: stretch; display: flex; align-items: stretch; }
+.topbar > .top-act { align-self: stretch; }
+/* The actions sit side by side, without the top bar's gap between them. */
+.topbar > :is(.top-pop-wrap, .top-act) { margin-inline: -6px; }
+@media (max-width: 960px) { .topbar > :is(.top-pop-wrap, .top-act) { margin-inline: -4px; } }
+@media (max-width: 400px) { .topbar > :is(.top-pop-wrap, .top-act) { margin-inline: -3px; } }
+.top-act { display: inline-flex; align-items: center; gap: 7px; padding: 0 13px; border: 0; border-radius: 0; background: none; color: var(--text-2); font: inherit; font-size: 13.5px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; position: relative; flex: none; }
+.top-act[hidden] { display: none !important; }
+.top-act:is(:hover, :focus-visible, [aria-expanded='true']) { color: var(--text); background: var(--brand-softer); box-shadow: inset 0 -2px 0 var(--brand-text); text-decoration: none; }
+.top-act[aria-expanded='true'] { color: var(--brand-text); }
+/* The keyboard's focus ring: a rounded 2 px ring around the icon and word (the outline stays for Windows
+   contrast themes, transparent otherwise). */
+.top-act:focus-visible { outline: 2px solid transparent; outline-offset: -2px; }
+.top-act:focus-visible::after { content: ''; position: absolute; inset: 12px 3px; border: 2px solid var(--brand-text); border-radius: 8px; pointer-events: none; }
+.top-act .ic { flex: none; }
+@media (prefers-reduced-motion: no-preference) { .top-act { transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease; } }
+@media (max-width: 1179px) {
+  .top-act { padding: 0 12px; }
+  .top-act .act-label { display: none; }
+}
+/* The account: the picture as a rounded square, set apart from the actions by a thin rule. */
+.topbar .user-menu { align-self: stretch; display: flex; align-items: center; flex: none; padding-left: 10px; margin-left: -4px; }
+.topbar .user-menu::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 1px; background: var(--border-strong); }
+.topbar .user-menu:not(:has(.user-btn))::before { display: none; }
+.topbar .user-btn { border-radius: 10px; padding: 4px 6px 4px 4px; }
+.topbar .user-btn:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.topbar .user-btn .avatar { width: 34px; height: 34px; border-radius: 6px; }
+.topbar .user-btn > .ic { color: var(--muted); }
 .round-btn .dot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); border: 2px solid var(--surface); }
 
 .user-menu { position: relative; }
@@ -212,7 +248,7 @@ main { flex: 1; min-width: 0; padding: 20px 28px 56px; max-width: 1360px; }
 .btn.primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
 .btn.primary:hover { background: var(--brand-strong); border-color: var(--brand-strong); }
 .btn.gold { background: var(--accent-deep, color-mix(in srgb, var(--accent) 62%, #000)); border-color: var(--accent-deep, color-mix(in srgb, var(--accent) 62%, #000)); color: #fff; }
-.btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn.danger { background: var(--danger-fill); border-color: var(--danger-fill); color: #fff; }
 .btn.danger.ghost, .btn.ghost.danger { background: var(--surface); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, var(--surface)); }
 .btn.danger.ghost:hover { background: var(--danger-soft); }
 .btn.quiet { border-color: transparent; background: transparent; }
@@ -493,7 +529,7 @@ a.list-item:hover strong { color: var(--brand-text); }
 .modal footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--border); background: var(--surface-2); }
 #toast { position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 20px); background: var(--text); color: var(--surface); padding: 11px 18px; border-radius: 10px; opacity: 0; pointer-events: none; transition: all 0.2s; z-index: 100; font-weight: 500; box-shadow: var(--shadow-lg); max-width: calc(100vw - 32px); }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
-#toast.error { background: var(--danger); color: #fff; }
+#toast.error { background: var(--danger-fill); color: #fff; }
 
 /* ===== ATLAS identity: quiet, as in CORE ===== */
 /* Top bar: the mark, ATLAS, then the open product (or the byline on the home page). */
@@ -943,11 +979,10 @@ ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
 :root[data-theme='dark'] .btn.primary { background: var(--brand-btn-dark, color-mix(in srgb, var(--brand) 72%, #fff 28%)); border-color: var(--brand-btn-dark, color-mix(in srgb, var(--brand) 72%, #fff 28%)); color: var(--brand-btn-dark-ink, #fff); }
 :root[data-theme='dark'] .btn.primary:hover { background: var(--brand-btn-dark-hover, color-mix(in srgb, var(--brand) 60%, #fff 40%)); border-color: var(--brand-btn-dark-hover, color-mix(in srgb, var(--brand) 60%, #fff 40%)); }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
-/* Narrow phones: the top bar's round buttons (systems, help, theme) make room for the ATLAS name. */
+/* Narrow phones: the top bar's actions draw closer to make room for the ATLAS name. */
 @media (max-width: 400px) {
   .topbar { gap: 6px; }
-  .topbar .round-btn { width: 34px; height: 34px; }
-  .topbar .round-btn svg { width: 18px; height: 18px; }
+  .top-act { padding: 0 7px; }
   .topbar .user-btn > svg { display: none; }
   .topbar .brand img { width: 30px; height: auto; }
 }
@@ -1085,7 +1120,7 @@ details.config-area[open] > summary { margin-bottom: 12px; }
 .cal-item .cal-time { color: var(--muted); font-size: 11.5px; flex: none; font-variant-numeric: tabular-nums; }
 .cal-item.s-done .cal-title { color: var(--muted); }
 .cal-done { display: inline-flex; color: #16a34a; flex: none; }
-.cal-missing { flex: none; display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--danger); color: #fff; font-size: 10px; font-weight: 800; }
+.cal-missing { flex: none; display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--danger-fill); color: #fff; font-size: 10px; font-weight: 800; }
 .cal-more { align-self: flex-start; border: 0; background: none; padding: 1px 6px; font-size: 12px; font-weight: 600; color: var(--muted); border-radius: 5px; }
 .cal-more:hover { background: var(--surface-2); color: var(--text); }
 /* Week: one grid of seven columns */
@@ -1326,17 +1361,22 @@ fieldset.plain { border: 0; padding: 0; margin: 0; }
 .menu-pop button[disabled] { opacity: 0.55; cursor: not-allowed; }
 a.hub-role { color: inherit; }
 a.hub-role:hover { background: rgba(255, 255, 255, 0.26); text-decoration: none; }
+/* Phones: Help gives way to "Help & guides" in the menu under your name (as CORE 0.79), so Systems, Quick
+   access, Chat and Notifications fit in 360 px; each keeps a 44 px target. */
 @media (max-width: 600px) {
   #theme-btn { display: none; }
+  .topbar:has(#user-box .user-btn) #help-btn { display: none; }
+  .top-act { padding: 0 9px; min-width: 44px; justify-content: center; }
   .phone-only { display: flex !important; }
   .top-pop-wrap { position: static; }
   .top-pop { position: fixed; left: 10px; right: 10px; top: calc(var(--topbar) + 4px); width: auto; }
 }
 
 /* Notifications: the bell in the top bar, its panel, and #/notifications (after CORE's) */
-.notif-btn .notif-count { position: absolute; top: -4px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; line-height: 14px; text-align: center; border: 2px solid var(--surface); font-variant-numeric: tabular-nums; }
-:root[data-theme='dark'] .notif-btn .notif-count { color: #1e1e1e; }
-.notif-btn[aria-expanded='true'] { background: var(--brand-soft); color: var(--brand-text); border-color: var(--brand-line); }
+/* The count on Chat and Notifications (as CORE 0.79): a small square number after the word (after the icon on
+   narrower screens), white on the deep red (6.5 : 1 in both themes). */
+.notif-btn .notif-count { min-width: 19px; padding: 3px 5px; border-radius: 4px; background: var(--danger-fill); color: #fff; font-size: 11.5px; font-weight: 700; line-height: 13px; text-align: center; font-variant-numeric: tabular-nums; }
+.notif-btn .notif-count[hidden] { display: none; }
 .notif-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; width: 400px; max-width: calc(100vw - 20px); display: flex; flex-direction: column; max-height: min(640px, calc(100vh - var(--topbar) - 16px)); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg); overflow: hidden; }
 .notif-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px 2px; }
 .notif-head h2 { margin: 0; font-size: 16px; }
@@ -1882,8 +1922,8 @@ body.ps-editing { overflow: hidden; }
 /* Admin panel → Sign-in and passwords: room above each section heading in the one card. */
 form#sec .grid + h2 { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border); }
 
-/* Phones: with the bell, the top bar holds five round buttons; the ATLAS mark stays, its word goes
-   (it would slide under the buttons). */
+/* Phones: with the bell, the top bar holds four or five actions; the ATLAS mark stays, its word goes
+   (it would slide under the actions). */
 @media (max-width: 480px) {
   .topbar .brand .atlas-word { display: none; }
 }

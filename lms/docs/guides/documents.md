@@ -11,7 +11,7 @@ order: 70
 
 **ATLAS Documents** is the school's file store: your own files, the folders each office or college shares, and the documents people share with you. Everyone who works at the school and every student uses it; parents and guardians do not.
 
-To open it, sign in on the ATLAS home page and choose **Documents** under **Your systems** (or the grid button, **All systems**, from any other system).
+To open it, sign in on the ATLAS home page and choose **Documents** under **Your systems** (or **Systems** in the top bar, from any other system).
 
 What you can do depends on who you are:
 
@@ -97,7 +97,7 @@ A check-out also ends by itself after 72 hours (or what your school set). The pe
 
 You can never give more access than you have. Sharing a folder shares everything in it, and the folders inside it. Departments come from the employee records in ATLAS People.
 
-A person you add by name is told on the **bell** in the top bar (*… shared “…” with you*), with a link straight to it. Adding a department, an account type or everyone does not send notifications. Taking someone off and adding them again within an hour does not tell them again.
+A person you add by name is told under **Notifications** in the top bar (*… shared “…” with you*), with a link straight to it. Adding a department, an account type or everyone does not send notifications. Taking someone off and adding them again within an hour does not tell them again.
 
 *Restricted* documents are shared with named people only: not with account types, departments or everyone, and sharing the folder they are in does not reach them.
 

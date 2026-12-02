@@ -31,7 +31,7 @@ let dirty = false;
 let spy = null;
 
 document.getElementById('theme-btn').addEventListener('click', () => setTheme(!isDark()));
-document.getElementById('home-btn').innerHTML = iconSvg('grid');
+document.getElementById('home-btn').innerHTML = `${iconSvg('grid', 18)}<span class="act-label">All systems</span>`;
 document.getElementById('menu-btn').innerHTML = iconSvg('menu', 20);
 document.querySelector('#top-search .search-ic').innerHTML = iconSvg('search', 16);
 window.addEventListener('beforeunload', (e) => dirty && e.preventDefault());
@@ -398,7 +398,7 @@ async function boot() {
     home.href = SIGN_IN;
     home.title = 'Sign in';
     home.setAttribute('aria-label', 'Sign in');
-    home.innerHTML = iconSvg('key');
+    home.innerHTML = `${iconSvg('key', 18)}<span class="act-label">Sign in</span>`;
   }
   mount(document.getElementById('school-name'), atlasWord('Help & guides'));
   mount(document.getElementById('brand-sub'), html`${status.branding.schoolName}`);

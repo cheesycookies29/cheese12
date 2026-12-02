@@ -9,6 +9,12 @@ order: 2
 
 ## December 2026
 
+### The top bar says what each button does; three fixes (2 December)
+- The round buttons at the top are now **Systems**, **Quick access**, **Chat**, **Notifications** and **Help**, each with its word (as in Lancaster CORE). Pointing at one, or reaching it with the Tab key, underlines it in the school's colour; on narrower screens only the icons show, and each keeps its name. Unread counts are small red numbers after the word. **Dark mode** is now in the menu under your name; on a phone, **Help & guides** is there too. See [Your first steps](getting-started#walkthrough).
+- **Attendance (DTR):** a record added with **Add record** now goes to the employee chosen in the dialog (it went to the one the page was showing).
+- **My payslips:** opening a payslip sends only what the payslip shows, not the payroll run's totals or who finalized it.
+- **Dark mode:** white text on red (danger buttons, error messages, counts) now sits on a deep red that is easy to read.
+
 ### Home page: new pictures for the systems, and cleaner tiles (2 December)
 - Every system, tool and Admin shortcut has a new **two-tone picture** in your school's colours, as in Lancaster CORE: a graduation cap for Academic, a teacher at a board for Learn, people for People, a calculator for Finance, a folder for Documents; the Admin panel has a shield. The same pictures are in the **Systems** menu at the top. Buttons and menu icons are unchanged.
 - The tiles are plainer: no coloured stripes at the edge, and the tools and the e-Reader no longer have colours of their own. Pointing at a tile, or reaching it with the Tab key, outlines it in the school's colour and lifts it slightly (no movement if your device asks for reduced motion). See [See every system at once](getting-started#see-every-system-at-once).
