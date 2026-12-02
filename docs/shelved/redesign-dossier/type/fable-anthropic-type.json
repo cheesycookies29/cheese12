@@ -1,0 +1,1485 @@
+{
+ "measuredOn": "2026-12-02",
+ "urls": [
+  "https://www.anthropic.com",
+  "https://claude.com",
+  "https://www.anthropic.com/news",
+  "https://claude.com/pricing"
+ ],
+ "method": [
+  "Playwright Chromium (the one CORE's scripts/guide-screenshots.mjs uses), viewport 1440x900, device scale 1.",
+  "Computed styles (size, weight, line-height, letter-spacing) read from visible text grouped by role; \"characters\" is how much text carried that style.",
+  "Glyph metrics measured in the page itself, in the page font: advance widths with canvas measureText at 100 px; x-height, cap height, ascender, descender, stem and stroke contrast by scanning the pixels of single glyphs drawn at 400 px. All values are fractions of 1 em.",
+  "Shape cues: closed counters of g and a (2 = double-storey g), aperture of c, dot shape of i (1 = square, 0.785 = round), widths of a e n s over x-height and of R M O E over cap height.",
+  "The same functions were then run on 284 Google Fonts families loaded from fonts.googleapis.com (refs/candidates-measure.mjs, shape-compare.mjs, rank.mjs).",
+  "Only numbers were recorded. No Anthropic font file was downloaded, saved, copied or referenced, and none is used in the templates."
+ ],
+ "typefacesFound": {
+  "sans": "Anthropic Sans (CSS name anthropicSans)",
+  "serif": "Anthropic Serif (anthropicSerif)",
+  "mono": "Anthropic Mono (anthropicMono), with JetBrains Mono named as its fallback on anthropic.com",
+  "licence": "proprietary, not used"
+ },
+ "shareOfText": {
+  "https://www.anthropic.com": {
+   "anthropicSans": {
+    "characters": 1730,
+    "weights": {
+     "400": 1468,
+     "600": 57,
+     "700": 205
+    }
+   },
+   "anthropicSerif": {
+    "characters": 172,
+    "weights": {
+     "400": 143,
+     "500": 29
+    }
+   }
+  },
+  "https://claude.com": {
+   "anthropicSans": {
+    "characters": 3864,
+    "weights": {
+     "400": 3611,
+     "500": 94,
+     "600": 159
+    }
+   },
+   "anthropicSerif": {
+    "characters": 183,
+    "weights": {
+     "400": 59,
+     "500": 124
+    }
+   }
+  },
+  "https://www.anthropic.com/news": {
+   "anthropicSans": {
+    "characters": 3860,
+    "weights": {
+     "400": 3040,
+     "600": 481,
+     "700": 339
+    }
+   },
+   "anthropicMono": {
+    "characters": 43,
+    "weights": {
+     "400": 43
+    }
+   }
+  },
+  "https://claude.com/pricing": {
+   "anthropicSans": {
+    "characters": 8176,
+    "weights": {
+     "400": 7569,
+     "500": 356,
+     "600": 159,
+     "700": 92
+    }
+   },
+   "anthropicSerif": {
+    "characters": 389,
+    "weights": {
+     "500": 389
+    }
+   }
+  }
+ },
+ "roles": {
+  "https://www.anthropic.com": {
+   "h1": [
+    {
+     "face": "serif",
+     "sizePx": 40.78,
+     "weight": 400,
+     "lineHeight": 1.25,
+     "letterSpacingEm": -0.01,
+     "textTransform": "none",
+     "characters": 201,
+     "sample": "AI research and products that pu"
+    }
+   ],
+   "h2": [
+    {
+     "face": "serif",
+     "sizePx": 69.96,
+     "weight": 500,
+     "lineHeight": 1,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 34,
+     "sample": " Claude Fable 5.2 and Mythos 5."
+    },
+    {
+     "face": "sans",
+     "sizePx": 13,
+     "weight": 700,
+     "lineHeight": 1.54,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 21,
+     "sample": "Learn more Learn more"
+    }
+   ],
+   "h3": [
+    {
+     "face": "sans",
+     "sizePx": 21.37,
+     "weight": 700,
+     "lineHeight": 1.25,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 185,
+     "sample": "Introducing Fable 5.2 and Mythos"
+    },
+    {
+     "face": "sans",
+     "sizePx": 16.69,
+     "weight": 400,
+     "lineHeight": 1.53,
+     "letterSpacingEm": 0.0119,
+     "textTransform": "none",
+     "characters": 90,
+     "sample": "Research"
+    },
+    {
+     "face": "sans",
+     "sizePx": 13,
+     "weight": 400,
+     "lineHeight": 1.54,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 17,
+     "sample": "Our mission"
+    }
+   ],
+   "body": [
+    {
+     "face": "sans",
+     "sizePx": 14.69,
+     "weight": 400,
+     "lineHeight": 1.5,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 357,
+     "sample": "Our most capable models for daun"
+    },
+    {
+     "face": "sans",
+     "sizePx": 13,
+     "weight": 400,
+     "lineHeight": 1.54,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 155,
+     "sample": "Anthropic is a Public Benefit Co"
+    },
+    {
+     "face": "sans",
+     "sizePx": 21.37,
+     "weight": 400,
+     "lineHeight": 1.45,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 108,
+     "sample": "Our most capable models for daun"
+    }
+   ],
+   "smallText": [
+    {
+     "face": "sans",
+     "sizePx": 13,
+     "weight": 400,
+     "lineHeight": 1.54,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 578,
+     "sample": "Our effort to confront the most "
+    },
+    {
+     "face": "sans",
+     "sizePx": 13,
+     "weight": 700,
+     "lineHeight": 1.54,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 20,
+     "sample": "Learn more"
+    },
+    {
+     "face": "sans",
+     "sizePx": 11,
+     "weight": 400,
+     "lineHeight": 1.5,
+     "letterSpacingEm": 0.018,
+     "textTransform": "none",
+     "characters": 20,
+     "sample": "© 2026 Anthropic PBC"
+    }
+   ],
+   "nav": [
+    {
+     "face": "sans",
+     "sizePx": 13,
+     "weight": 400,
+     "lineHeight": 1.54,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 93,
+     "sample": "News"
+    }
+   ],
+   "buttons": [
+    {
+     "face": "sans",
+     "sizePx": 16.69,
+     "weight": 400,
+     "lineHeight": 1.15,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 90,
+     "sample": "Research"
+    },
+    {
+     "face": "sans",
+     "sizePx": 16.69,
+     "weight": 400,
+     "lineHeight": 1.53,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 70,
+     "sample": "Read more"
+    },
+    {
+     "face": "sans",
+     "sizePx": 13,
+     "weight": 400,
+     "lineHeight": 1.54,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 46,
+     "sample": "News"
+    }
+   ],
+   "footer": [
+    {
+     "face": "sans",
+     "sizePx": 13,
+     "weight": 400,
+     "lineHeight": 1.54,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 23,
+     "sample": "Claude.ai"
+    }
+   ]
+  },
+  "https://claude.com": {
+   "h1": [
+    {
+     "face": "serif",
+     "sizePx": 56,
+     "weight": 400,
+     "lineHeight": 1.15,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 20,
+     "sample": "Question what’s next"
+    }
+   ],
+   "h2": [
+    {
+     "face": "sans",
+     "sizePx": 12,
+     "weight": 400,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 144,
+     "sample": "Products"
+    },
+    {
+     "face": "serif",
+     "sizePx": 52,
+     "weight": 500,
+     "lineHeight": 1.2,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 16,
+     "sample": "Explore plans"
+    }
+   ],
+   "h3": [
+    {
+     "face": "sans",
+     "sizePx": 15,
+     "weight": 400,
+     "lineHeight": 1.5,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 94,
+     "sample": "What is Claude and how does it w"
+    },
+    {
+     "face": "serif",
+     "sizePx": 32,
+     "weight": 500,
+     "lineHeight": 1.1,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 15,
+     "sample": "Free"
+    }
+   ],
+   "body": [
+    {
+     "face": "sans",
+     "sizePx": 17,
+     "weight": 400,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 773,
+     "sample": "Claude is an artificial intellig"
+    },
+    {
+     "face": "sans",
+     "sizePx": 15,
+     "weight": 400,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 239,
+     "sample": "*Usage limits apply. How fast yo"
+    },
+    {
+     "face": "sans",
+     "sizePx": 12,
+     "weight": 400,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 90,
+     "sample": "Per month with annual subscripti"
+    }
+   ],
+   "smallText": [
+    {
+     "face": "sans",
+     "sizePx": 12,
+     "weight": 400,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 139,
+     "sample": "Free for everyone"
+    },
+    {
+     "face": "sans",
+     "sizePx": 12,
+     "weight": 400,
+     "lineHeight": 1.5,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 123,
+     "sample": "By continuing, you acknowledge A"
+    },
+    {
+     "face": "sans",
+     "sizePx": 12,
+     "weight": 400,
+     "lineHeight": 1.333,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 90,
+     "sample": "No commitment · Cancel anytime"
+    },
+    {
+     "face": "sans",
+     "sizePx": 12,
+     "weight": 400,
+     "lineHeight": 1,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 27,
+     "sample": "Individual"
+    }
+   ],
+   "nav": [
+    {
+     "face": "sans",
+     "sizePx": 15,
+     "weight": 500,
+     "lineHeight": 1,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 23,
+     "sample": "Contact sales"
+    },
+    {
+     "face": "sans",
+     "sizePx": 15,
+     "weight": 400,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 5,
+     "sample": "Login"
+    }
+   ],
+   "buttons": [
+    {
+     "face": "sans",
+     "sizePx": 15,
+     "weight": 400,
+     "lineHeight": 1.15,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 94,
+     "sample": "What is Claude and how does it w"
+    },
+    {
+     "face": "sans",
+     "sizePx": 17,
+     "weight": 400,
+     "lineHeight": 1.5,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 57,
+     "sample": "Continue with Google"
+    },
+    {
+     "face": "sans",
+     "sizePx": 15,
+     "weight": 400,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 43,
+     "sample": "Product"
+    },
+    {
+     "face": "sans",
+     "sizePx": 17,
+     "weight": 500,
+     "lineHeight": 1,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 40,
+     "sample": "Try Claude"
+    }
+   ],
+   "footer": [
+    {
+     "face": "sans",
+     "sizePx": 12,
+     "weight": 400,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 1176,
+     "sample": "Claude"
+    }
+   ]
+  },
+  "https://www.anthropic.com/news": {
+   "h1": [
+    {
+     "face": "sans",
+     "sizePx": 16.69,
+     "weight": 400,
+     "lineHeight": 1.53,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 4,
+     "sample": "News"
+    }
+   ],
+   "h2": [
+    {
+     "face": "sans",
+     "sizePx": 32.55,
+     "weight": 700,
+     "lineHeight": 1.14,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 50,
+     "sample": "Introducing Claude Fable 5.2 and"
+    },
+    {
+     "face": "sans",
+     "sizePx": 26.12,
+     "weight": 700,
+     "lineHeight": 1.2,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 36,
+     "sample": "Contact us or download our press"
+    },
+    {
+     "face": "sans",
+     "sizePx": 21.37,
+     "weight": 700,
+     "lineHeight": 1.25,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 20,
+     "sample": "The Situation Report"
+    },
+    {
+     "face": "sans",
+     "sizePx": 42.35,
+     "weight": 600,
+     "lineHeight": 1,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 8,
+     "sample": "All news"
+    }
+   ],
+   "h3": [
+    {
+     "face": "sans",
+     "sizePx": 13,
+     "weight": 600,
+     "lineHeight": 1.54,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 473,
+     "sample": "Anthropic announces closing of i"
+    },
+    {
+     "face": "sans",
+     "sizePx": 21.37,
+     "weight": 700,
+     "lineHeight": 1.25,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 214,
+     "sample": "Investing in the public benefit"
+    },
+    {
+     "face": "sans",
+     "sizePx": 16.69,
+     "weight": 400,
+     "lineHeight": 1.53,
+     "letterSpacingEm": 0.0119,
+     "textTransform": "none",
+     "characters": 90,
+     "sample": "Research"
+    },
+    {
+     "face": "sans",
+     "sizePx": 13,
+     "weight": 400,
+     "lineHeight": 1.54,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 41,
+     "sample": "Press"
+    }
+   ],
+   "body": [
+    {
+     "face": "sans",
+     "sizePx": 13,
+     "weight": 400,
+     "lineHeight": 1.54,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 1252,
+     "sample": "Today Anthropic, PBC announced t"
+    },
+    {
+     "face": "sans",
+     "sizePx": 14.69,
+     "weight": 400,
+     "lineHeight": 1.5,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 969,
+     "sample": "We’re committing a portion of An"
+    },
+    {
+     "face": "sans",
+     "sizePx": 16.69,
+     "weight": 400,
+     "lineHeight": 1.53,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 143,
+     "sample": "Our most capable models for daun"
+    }
+   ],
+   "smallText": [
+    {
+     "face": "sans",
+     "sizePx": 13,
+     "weight": 400,
+     "lineHeight": 1.54,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 1399,
+     "sample": "December 2, 2026"
+    },
+    {
+     "face": "mono",
+     "sizePx": 11,
+     "weight": 400,
+     "lineHeight": 1.5,
+     "letterSpacingEm": 0.018,
+     "textTransform": "uppercase",
+     "characters": 28,
+     "sample": "TITLE"
+    },
+    {
+     "face": "sans",
+     "sizePx": 11,
+     "weight": 400,
+     "lineHeight": 1.5,
+     "letterSpacingEm": 0.018,
+     "textTransform": "none",
+     "characters": 20,
+     "sample": "© 2026 Anthropic PBC"
+    },
+    {
+     "face": "sans",
+     "sizePx": 13,
+     "weight": 700,
+     "lineHeight": 1.54,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 19,
+     "sample": "Latest news"
+    }
+   ],
+   "nav": [
+    {
+     "face": "sans",
+     "sizePx": 13,
+     "weight": 400,
+     "lineHeight": 1.54,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 84,
+     "sample": "News"
+    }
+   ],
+   "buttons": [
+    {
+     "face": "sans",
+     "sizePx": 16.69,
+     "weight": 400,
+     "lineHeight": 1.15,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 90,
+     "sample": "Research"
+    },
+    {
+     "face": "sans",
+     "sizePx": 13,
+     "weight": 400,
+     "lineHeight": 1.54,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 80,
+     "sample": "News"
+    },
+    {
+     "face": "sans",
+     "sizePx": 16.69,
+     "weight": 400,
+     "lineHeight": 1.53,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 17,
+     "sample": "All"
+    }
+   ],
+   "footer": [
+    {
+     "face": "sans",
+     "sizePx": 13,
+     "weight": 400,
+     "lineHeight": 1.54,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 23,
+     "sample": "Claude.ai"
+    }
+   ]
+  },
+  "https://claude.com/pricing": {
+   "h1": [
+    {
+     "face": "serif",
+     "sizePx": 64,
+     "weight": 500,
+     "lineHeight": 1.1,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 7,
+     "sample": "Pricing"
+    }
+   ],
+   "h2": [
+    {
+     "face": "sans",
+     "sizePx": 12,
+     "weight": 400,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 144,
+     "sample": "Products"
+    },
+    {
+     "face": "serif",
+     "sizePx": 52,
+     "weight": 500,
+     "lineHeight": 1.2,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 32,
+     "sample": "Compare features across plans"
+    }
+   ],
+   "h3": [
+    {
+     "face": "sans",
+     "sizePx": 15,
+     "weight": 400,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 1630,
+     "sample": "Chat on web, iOS, Android and De"
+    },
+    {
+     "face": "sans",
+     "sizePx": 15,
+     "weight": 400,
+     "lineHeight": 1.5,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 225,
+     "sample": "What do I get with Claude Pro?"
+    },
+    {
+     "face": "serif",
+     "sizePx": 25,
+     "weight": 500,
+     "lineHeight": 1.5,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 83,
+     "sample": "Features and capabilities"
+    },
+    {
+     "face": "serif",
+     "sizePx": 32,
+     "weight": 500,
+     "lineHeight": 1.1,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 30,
+     "sample": "Free"
+    }
+   ],
+   "body": [
+    {
+     "face": "sans",
+     "sizePx": 17,
+     "weight": 400,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 2710,
+     "sample": "The Pro plan gives you everythin"
+    },
+    {
+     "face": "sans",
+     "sizePx": 15,
+     "weight": 400,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 239,
+     "sample": "*Usage limits apply. How fast yo"
+    },
+    {
+     "face": "sans",
+     "sizePx": 12,
+     "weight": 400,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 90,
+     "sample": "Per month with annual subscripti"
+    }
+   ],
+   "smallText": [
+    {
+     "face": "sans",
+     "sizePx": 14,
+     "weight": 400,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 339,
+     "sample": "Search"
+    },
+    {
+     "face": "sans",
+     "sizePx": 12,
+     "weight": 500,
+     "lineHeight": 1,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 237,
+     "sample": "New"
+    },
+    {
+     "face": "sans",
+     "sizePx": 12,
+     "weight": 400,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 218,
+     "sample": "Pricing"
+    },
+    {
+     "face": "sans",
+     "sizePx": 12,
+     "weight": 500,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 40,
+     "sample": "Try Claude"
+    }
+   ],
+   "nav": [
+    {
+     "face": "sans",
+     "sizePx": 15,
+     "weight": 500,
+     "lineHeight": 1,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 23,
+     "sample": "Contact sales"
+    },
+    {
+     "face": "sans",
+     "sizePx": 15,
+     "weight": 400,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 5,
+     "sample": "Login"
+    }
+   ],
+   "buttons": [
+    {
+     "face": "sans",
+     "sizePx": 15,
+     "weight": 400,
+     "lineHeight": 1.15,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 673,
+     "sample": "More information"
+    },
+    {
+     "face": "sans",
+     "sizePx": 12,
+     "weight": 400,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 90,
+     "sample": "Individual"
+    },
+    {
+     "face": "sans",
+     "sizePx": 15,
+     "weight": 400,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 43,
+     "sample": "Product"
+    },
+    {
+     "face": "sans",
+     "sizePx": 17,
+     "weight": 500,
+     "lineHeight": 1,
+     "letterSpacingEm": 0,
+     "textTransform": "none",
+     "characters": 40,
+     "sample": "Try Claude"
+    }
+   ],
+   "footer": [
+    {
+     "face": "sans",
+     "sizePx": 12,
+     "weight": 400,
+     "lineHeight": 1.6,
+     "letterSpacingEm": 0.01,
+     "textTransform": "none",
+     "characters": 1176,
+     "sample": "Claude"
+    }
+   ]
+  }
+ },
+ "measureCharsPerLine": {
+  "https://claude.com": [
+   {
+    "widthPx": 660,
+    "size": 17,
+    "charsPerLine": 72
+   }
+  ],
+  "https://claude.com/pricing": [
+   {
+    "widthPx": 640,
+    "size": 17,
+    "charsPerLine": 98
+   },
+   {
+    "widthPx": 640,
+    "size": 17,
+    "charsPerLine": 91
+   }
+  ]
+ },
+ "system": {
+  "roles": "Serif for display and page headings only (weights 400 and 500, never bold); sans for everything else: body, navigation, buttons, labels, small headings (600 or 700). Mono only for code-like labels.",
+  "scale": "anthropic.com is fluid; at 1440 px it reads 11, 13, 14.69, 16.69, 21.37, 26.12, 32.55, 40.78, 69.96 px. Steps above body are close to a major third (1.22 to 1.28); steps below are about 1.13. claude.com is fixed: 12, 14, 15, 17, 25, 32, 52, 56, 64 px.",
+  "lineHeight": "Body 1.5 to 1.6; small text 1.5 to 1.6; sans headings 1.14 to 1.25; serif display 1.0 to 1.25 (tighter as it gets larger).",
+  "letterSpacing": "Body 0. Small text opens slightly: +0.01 em at 12 to 13 px, +0.018 em at 11 px. Serif display 0 to -0.01 em. No uppercase tracking on running labels.",
+  "weights": "Sans 400 for text, 500 for navigation emphasis and buttons on claude.com, 600 to 700 for sans headings. Serif 400 to 500.",
+  "buttons": "claude.com: 15 px, weight 400 to 500, line-height 1.15 to 1.6. anthropic.com: 13 to 16.69 px, weight 400.",
+  "measure": "claude.com body 17 px in a 640 to 660 px column: 72 to 98 characters per line.",
+  "superfamily": "Sans and serif share x-height (0.51 em) and cap height (0.75 em), so they can sit on one line at one size."
+ },
+ "glyphMetricsPerEm": {
+  "sans400": {
+   "avgCharWidth": 0.4712,
+   "lowerAvg": 0.5312,
+   "upperAvg": 0.7037,
+   "digitWidth": 0.617,
+   "spaceWidth": 0.18,
+   "xHeight": 0.51,
+   "capHeight": 0.75,
+   "ascender": 0.75,
+   "descender": 0.2375,
+   "xOverCap": 0.68,
+   "stem": 0.0925,
+   "oThick": 0.095,
+   "oThin": 0.08,
+   "contrast": 1.188,
+   "oWidthOverX": 1.0294
+  },
+  "sans600": {
+   "avgCharWidth": 0.4859,
+   "lowerAvg": 0.5487,
+   "upperAvg": 0.7176,
+   "digitWidth": 0.61,
+   "spaceWidth": 0.19,
+   "xHeight": 0.5225,
+   "capHeight": 0.75,
+   "ascender": 0.75,
+   "descender": 0.2375,
+   "xOverCap": 0.6967,
+   "stem": 0.1275,
+   "oThick": 0.135,
+   "oThin": 0.1075,
+   "contrast": 1.256,
+   "oWidthOverX": 1.0431
+  },
+  "serif400": {
+   "avgCharWidth": 0.4666,
+   "lowerAvg": 0.542,
+   "upperAvg": 0.7419,
+   "digitWidth": 0.626,
+   "spaceWidth": 0.16,
+   "xHeight": 0.51,
+   "capHeight": 0.75,
+   "ascender": 0.76,
+   "descender": 0.2375,
+   "xOverCap": 0.68,
+   "stem": 0.0975,
+   "oThick": 0.1025,
+   "oThin": 0.05,
+   "contrast": 2.05,
+   "oWidthOverX": 1.0294
+  },
+  "serif600": {
+   "avgCharWidth": 0.4865,
+   "lowerAvg": 0.5668,
+   "upperAvg": 0.759,
+   "digitWidth": 0.673,
+   "spaceWidth": 0.16,
+   "xHeight": 0.5225,
+   "capHeight": 0.75,
+   "ascender": 0.76,
+   "descender": 0.2375,
+   "xOverCap": 0.6967,
+   "stem": 0.145,
+   "oThick": 0.1475,
+   "oThin": 0.055,
+   "contrast": 2.682,
+   "oWidthOverX": 1.0574
+  },
+  "mono400": {
+   "avgCharWidth": 0.6,
+   "lowerAvg": 0.6,
+   "upperAvg": 0.6,
+   "digitWidth": 0.6,
+   "spaceWidth": 0.6,
+   "xHeight": 0.54,
+   "capHeight": 0.72,
+   "ascender": 0.75,
+   "descender": 0.2375,
+   "xOverCap": 0.75,
+   "stem": 0.09,
+   "oThick": 0.09,
+   "oThin": 0.08,
+   "contrast": 1.125,
+   "oWidthOverX": 0.8287
+  },
+  "sansShape": {
+   "gCounters": 2,
+   "aCounters": 1,
+   "aWidthOverX": 1.029,
+   "cAperture": 0.377,
+   "eWidthOverX": 0.975,
+   "dotFill": 1,
+   "dotOverStem": 37,
+   "lReach": 0.0925,
+   "tHeightOverX": 1.289,
+   "nWidthOverX": 0.912,
+   "RWidthOverCap": 0.829,
+   "MWidthOverCap": 1.107,
+   "OWidthOverCap": 1.007,
+   "EWidthOverCap": 0.699,
+   "sWidthOverX": 0.838
+  },
+  "serifShape": {
+   "gCounters": 2,
+   "aCounters": 1,
+   "aWidthOverX": 0.985,
+   "cAperture": 0.49,
+   "eWidthOverX": 0.917,
+   "dotFill": 0.785,
+   "dotOverStem": 56,
+   "lReach": 0.26,
+   "tHeightOverX": 1.201,
+   "nWidthOverX": 1.196,
+   "RWidthOverCap": 1,
+   "MWidthOverCap": 1.249,
+   "OWidthOverCap": 1.003,
+   "EWidthOverCap": 0.87,
+   "sWidthOverX": 0.775
+  }
+ },
+ "ranking": {
+  "formula": "total = 0.4 x metric distance + 0.3 x per-glyph advance RMS + 0.3 x shape distance, + 5 when g or a is built differently. Lower is closer. Distances are RMS relative differences in percent.",
+  "sansTop12": [
+   [
+    "DM Sans",
+    8.5,
+    "same g"
+   ],
+   [
+    "Schibsted Grotesk",
+    9.09,
+    "same g"
+   ],
+   [
+    "Work Sans",
+    9.27,
+    "same g"
+   ],
+   [
+    "Bricolage Grotesque",
+    9.63,
+    "same g"
+   ],
+   [
+    "Rethink Sans",
+    9.68,
+    "same g"
+   ],
+   [
+    "Public Sans",
+    9.76,
+    "same g"
+   ],
+   [
+    "Hanken Grotesk",
+    10.57,
+    "same g"
+   ],
+   [
+    "Archivo",
+    10.69,
+    "same g"
+   ],
+   [
+    "Libre Franklin",
+    11.17,
+    "same g"
+   ],
+   [
+    "Karla",
+    11.69,
+    "same g"
+   ],
+   [
+    "Instrument Sans",
+    12.12,
+    "different g"
+   ],
+   [
+    "Chivo",
+    12.95,
+    "same g"
+   ]
+  ],
+  "serifTop12": [
+   [
+    "Libre Caslon Text",
+    6.69,
+    "no 600 weight"
+   ],
+   [
+    "Fraunces",
+    6.98,
+    ""
+   ],
+   [
+    "Domine",
+    7.14,
+    ""
+   ],
+   [
+    "Besley",
+    7.55,
+    ""
+   ],
+   [
+    "Literata",
+    7.67,
+    ""
+   ],
+   [
+    "Gelasio",
+    7.69,
+    ""
+   ],
+   [
+    "Source Serif 4",
+    7.78,
+    ""
+   ],
+   [
+    "Averia Serif Libre",
+    8.37,
+    "no 600 weight"
+   ],
+   [
+    "Coustard",
+    8.58,
+    "no 600 weight"
+   ],
+   [
+    "Lora",
+    8.61,
+    ""
+   ],
+   [
+    "Hedvig Letters Serif",
+    8.64,
+    "no 600 weight"
+   ],
+   [
+    "Cambo",
+    8.77,
+    "no 600 weight"
+   ]
+  ],
+  "monoTop5": [
+   [
+    "Noto Sans Mono",
+    1.75
+   ],
+   [
+    "Google Sans Code",
+    2.69
+   ],
+   [
+    "Roboto Mono",
+    2.75
+   ],
+   [
+    "Fira Code",
+    2.92
+   ],
+   [
+    "Spline Sans Mono",
+    2.98
+   ]
+  ]
+ },
+ "chosen": {
+  "t4_Relay": {
+   "sans": {
+    "family": "Instrument Sans",
+    "rankOf": 125,
+    "rank": 11,
+    "total": 12.12,
+    "metricDistance": 6.42,
+    "perGlyphAdvanceRmsPct": 6.75,
+    "shapeDistance": 8.41,
+    "sameConstructionOfGandA": false,
+    "differencePct": {
+     "xHeight": 0,
+     "capHeight": -4,
+     "ascender": -4,
+     "descender": -14.7,
+     "lowercaseWidth": -1.6,
+     "uppercaseWidth": -3,
+     "digitWidth": 7.9,
+     "stem": -13.5,
+     "averageCharWidth": -0.7
+    },
+    "contrast": [
+     1.222,
+     1.188
+    ],
+    "cAperture": [
+     0.338,
+     0.377
+    ],
+    "dotFill": [
+     1,
+     1
+    ],
+    "metrics": {
+     "avgCharWidth": 0.4677,
+     "lowerAvg": 0.5227,
+     "upperAvg": 0.6825,
+     "digitWidth": 0.666,
+     "spaceWidth": 0.2,
+     "xHeight": 0.51,
+     "capHeight": 0.72,
+     "ascender": 0.72,
+     "descender": 0.2025,
+     "xOverCap": 0.7083,
+     "stem": 0.08,
+     "oThick": 0.0825,
+     "oThin": 0.0675,
+     "contrast": 1.222,
+     "oWidthOverX": 0.9853
+    }
+   },
+   "serif": {
+    "family": "Literata",
+    "rankOf": 128,
+    "rank": 5,
+    "total": 7.67,
+    "metricDistance": 4.96,
+    "perGlyphAdvanceRmsPct": 8.51,
+    "shapeDistance": 10.44,
+    "sameConstructionOfGandA": true,
+    "differencePct": {
+     "xHeight": -0.5,
+     "capHeight": -6.7,
+     "ascender": 0.7,
+     "descender": -9.5,
+     "lowercaseWidth": 1.3,
+     "uppercaseWidth": -3,
+     "digitWidth": -7.5,
+     "stem": -5.1,
+     "averageCharWidth": 2.6
+    },
+    "contrast": [
+     1.783,
+     2.05
+    ],
+    "cAperture": [
+     0.601,
+     0.49
+    ],
+    "dotFill": [
+     0.8,
+     0.785
+    ],
+    "metrics": {
+     "avgCharWidth": 0.4786,
+     "lowerAvg": 0.5493,
+     "upperAvg": 0.7197,
+     "digitWidth": 0.579,
+     "spaceWidth": 0.2,
+     "xHeight": 0.5075,
+     "capHeight": 0.7,
+     "ascender": 0.765,
+     "descender": 0.215,
+     "xOverCap": 0.725,
+     "stem": 0.0925,
+     "oThick": 0.1025,
+     "oThin": 0.0575,
+     "contrast": 1.783,
+     "oWidthOverX": 0.9704
+    }
+   },
+   "why": "Closest in proportion. Instrument Sans has the same x-height (0.51 em), the lowest per-glyph advance error of any sans measured (6.75%) and square dots like the target; Literata has the closest x-height of the serifs (0.5075 em) and the second-lowest metric distance. Together they keep the target's defining property: sans and serif share an x-height, within 0.5%."
+  },
+  "t5_Dossier": {
+   "sans": {
+    "family": "DM Sans",
+    "rankOf": 125,
+    "rank": 1,
+    "total": 8.5,
+    "metricDistance": 6.13,
+    "perGlyphAdvanceRmsPct": 8.87,
+    "shapeDistance": 11.29,
+    "sameConstructionOfGandA": true,
+    "differencePct": {
+     "xHeight": -1,
+     "capHeight": -6.7,
+     "ascender": -4,
+     "descender": -8.4,
+     "lowercaseWidth": -2.2,
+     "uppercaseWidth": -10.1,
+     "digitWidth": 10.9,
+     "stem": -8.1,
+     "averageCharWidth": 0.8
+    },
+    "contrast": [
+     1.214,
+     1.188
+    ],
+    "cAperture": [
+     0.366,
+     0.377
+    ],
+    "dotFill": [
+     0.81,
+     1
+    ],
+    "metrics": {
+     "avgCharWidth": 0.475,
+     "lowerAvg": 0.5195,
+     "upperAvg": 0.6327,
+     "digitWidth": 0.684,
+     "spaceWidth": 0.266,
+     "xHeight": 0.505,
+     "capHeight": 0.7,
+     "ascender": 0.72,
+     "descender": 0.2175,
+     "xOverCap": 0.7214,
+     "stem": 0.085,
+     "oThick": 0.085,
+     "oThin": 0.07,
+     "contrast": 1.214,
+     "oWidthOverX": 0.9752
+    }
+   },
+   "serif": {
+    "family": "Domine",
+    "rankOf": 128,
+    "rank": 3,
+    "total": 7.14,
+    "metricDistance": 7.61,
+    "perGlyphAdvanceRmsPct": 6.85,
+    "shapeDistance": 6.82,
+    "sameConstructionOfGandA": true,
+    "differencePct": {
+     "xHeight": 5.9,
+     "capHeight": -4,
+     "ascender": 2.6,
+     "descender": -25.3,
+     "lowercaseWidth": 2.4,
+     "uppercaseWidth": -4.1,
+     "digitWidth": 7.7,
+     "stem": 0,
+     "averageCharWidth": 6.2
+    },
+    "contrast": [
+     2.048,
+     2.05
+    ],
+    "cAperture": [
+     0.495,
+     0.49
+    ],
+    "dotFill": [
+     0.82,
+     0.785
+    ],
+    "metrics": {
+     "avgCharWidth": 0.4953,
+     "lowerAvg": 0.5551,
+     "upperAvg": 0.7113,
+     "digitWidth": 0.674,
+     "spaceWidth": 0.254,
+     "xHeight": 0.54,
+     "capHeight": 0.72,
+     "ascender": 0.78,
+     "descender": 0.1775,
+     "xOverCap": 0.75,
+     "stem": 0.0975,
+     "oThick": 0.1075,
+     "oThin": 0.0525,
+     "contrast": 2.048,
+     "oWidthOverX": 0.9028
+    }
+   },
+   "why": "Closest in construction. DM Sans ranks first overall and has the double-storey g; it is also the face CORE ships today, so this pair costs nothing to adopt on the sans side. Domine matches the target serif's stroke contrast (2.05), stem (0.0975 em) and c aperture (0.495 vs 0.49) almost exactly."
+  },
+  "mono": {
+   "family": "Noto Sans Mono",
+   "total": 1.75,
+   "metrics": {
+    "avgCharWidth": 0.6,
+    "lowerAvg": 0.6,
+    "upperAvg": 0.6,
+    "digitWidth": 0.6,
+    "spaceWidth": 0.6,
+    "xHeight": 0.535,
+    "capHeight": 0.715,
+    "ascender": 0.76,
+    "descender": 0.2375,
+    "xOverCap": 0.7483,
+    "stem": 0.09,
+    "oThick": 0.09,
+    "oThin": 0.0725,
+    "contrast": 1.241,
+    "oWidthOverX": 0.9112
+   },
+   "use": "Only for token names and codes on the design-system pages; the application pages use the sans with tabular figures."
+  },
+  "rejected": {
+   "Libre Caslon Text": "Ranked first of the serifs but has no 500 or 600 weight and reads as a period Caslon.",
+   "Fraunces": "Second, but its soft \"wonk\" forms and low x-height (0.47) are the display serif of the cream-and-terracotta cluster the brief removes.",
+   "Source Serif 4": "Seventh; already used by the Folio template.",
+   "Schibsted Grotesk": "Second of the sans; already used by Binder.",
+   "Inter": "x-height 6.9% too tall and single-storey g."
+  }
+ },
+ "notTaken": "Anthropic's logo, wordmark, product names, colours, illustration style and page layouts. Only the typographic system above."
+}

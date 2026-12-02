@@ -1,0 +1,2069 @@
+{
+ "measured_on": "2026-12-02, Chromium (Playwright) at 1440 x 900, device scale 1",
+ "licence_note": "Anthropic Sans, Anthropic Serif and Anthropic Mono are proprietary. They were rendered by the browser only to measure them; no font file was downloaded, copied, stored, self-hosted or referenced, and no font URL is recorded here.",
+ "method": {
+  "computed_styles": "getComputedStyle on visible h1 to h3, the longest paragraphs, nav links, buttons and labels (scripts probe2.mjs, probe4.mjs, probe5.mjs).",
+  "glyph_metrics": "glyphs.js draws each face at 200 px on a canvas in the page that loaded it: x-height (actualBoundingBoxAscent of 'x'), cap height ('H'), ascender ('d'), descender ('p'), average advance of a mixed sentence with an amount, and per-glyph advance and ink area for a-z, A-Z, 0-9. Values are per em (1 px at 200 px = 0.005 em, the resolution).",
+  "stroke": "contrast.js at 400 px: stem of 'o' at half x-height divided by its top hairline (stroke contrast); width of the foot of 'l' over its stem (serif spread); stem per em (weight).",
+  "candidates": "The same scripts on 186 Google Fonts families (probe3.mjs, candidates.json), then ranked (compare.mjs, rerank.mjs) by: 2 x x-height error + cap error + 2 x width error + 1.5 x mean per-glyph advance error + 1.5 x (1 - advance correlation) + 1.5 x stem error + 1.5 x contrast error (+ 0.5 x serif-spread error for serifs). Every weight a family offers was tried, so a candidate can match at a different nominal weight. Final check by eye: specimens.png and specimens2.png (the measured face rendered from its own page next to each candidate)."
+ },
+ "pages": {
+  "https://www.anthropic.com": {
+   "h1": [
+    {
+     "text": "AI research and products that put safety at the fr",
+     "family": "anthropicSerif",
+     "size": "40.7843px",
+     "weight": "400",
+     "lineHeight": "50.9804px",
+     "letterSpacing": "-0.407843px",
+     "transform": "none"
+    }
+   ],
+   "h2": [
+    {
+     "text": "\nClaude\n Fable 5.2\nand Mythos 5.2",
+     "family": "anthropicSerif",
+     "size": "69.9608px",
+     "weight": "500",
+     "lineHeight": "69.9608px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Learn more\nLearn more",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "700",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    }
+   ],
+   "h3": [
+    {
+     "text": "Introducing Fable 5.2 and Mythos 5.2",
+     "family": "anthropicSans",
+     "size": "21.3725px",
+     "weight": "700",
+     "lineHeight": "26.7157px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Introducing Claude Opus 5.5",
+     "family": "anthropicSans",
+     "size": "21.3725px",
+     "weight": "700",
+     "lineHeight": "26.7157px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Introducing Claude Sonnet 5.5",
+     "family": "anthropicSans",
+     "size": "21.3725px",
+     "weight": "700",
+     "lineHeight": "26.7157px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ],
+   "bodyLong": [
+    {
+     "text": "Anthropic is a Public Benefit Corporation. Our mis",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    },
+    {
+     "text": "Our most capable models for daunting technical wor",
+     "family": "anthropicSans",
+     "size": "14.6863px",
+     "weight": "400",
+     "lineHeight": "22.0294px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ],
+   "buttons": [
+    {
+     "text": "News",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    },
+    {
+     "text": "Research",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    },
+    {
+     "text": "Policy",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    },
+    {
+     "text": "Commitments",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    },
+    {
+     "text": "Company",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    }
+   ],
+   "nav": [
+    {
+     "text": "News",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    }
+   ],
+   "labels": []
+  },
+  "https://www.anthropic.com/news": {
+   "h1": [
+    {
+     "text": "News",
+     "family": "anthropicSans",
+     "size": "16.6863px",
+     "weight": "400",
+     "lineHeight": "25.53px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ],
+   "h2": [
+    {
+     "text": "Introducing Claude Fable 5.2 and Claude Mythos 5.2",
+     "family": "anthropicSans",
+     "size": "32.549px",
+     "weight": "700",
+     "lineHeight": "37.1059px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "The Situation Report",
+     "family": "anthropicSans",
+     "size": "21.3725px",
+     "weight": "700",
+     "lineHeight": "26.7157px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "All news",
+     "family": "anthropicSans",
+     "size": "42.3529px",
+     "weight": "600",
+     "lineHeight": "42.3529px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ],
+   "h3": [
+    {
+     "text": "Investing in the public benefit",
+     "family": "anthropicSans",
+     "size": "21.3725px",
+     "weight": "700",
+     "lineHeight": "26.7157px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Anthropic files S-1 with the SEC for proposed init",
+     "family": "anthropicSans",
+     "size": "21.3725px",
+     "weight": "700",
+     "lineHeight": "26.7157px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Early progress on accelerating drug development wi",
+     "family": "anthropicSans",
+     "size": "21.3725px",
+     "weight": "700",
+     "lineHeight": "26.7157px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ],
+   "bodyLong": [
+    {
+     "text": "Today Anthropic, PBC announced the closing of its ",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    },
+    {
+     "text": "We're at the start of a major effort to speed up d",
+     "family": "anthropicSans",
+     "size": "14.6863px",
+     "weight": "400",
+     "lineHeight": "22.0294px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ],
+   "buttons": [
+    {
+     "text": "News",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    },
+    {
+     "text": "Research",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    },
+    {
+     "text": "Policy",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    },
+    {
+     "text": "Commitments",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    },
+    {
+     "text": "Company",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    }
+   ],
+   "nav": [
+    {
+     "text": "News",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    }
+   ],
+   "labels": [
+    {
+     "text": "ARTICLES",
+     "family": "anthropicMono",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "uppercase"
+    }
+   ]
+  },
+  "https://www.anthropic.com/research": {
+   "h1": [
+    {
+     "text": "Our research teams study the inner workings of AI ",
+     "family": "anthropicSans",
+     "size": "42.3529px",
+     "weight": "600",
+     "lineHeight": "47.4353px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ],
+   "h2": [
+    {
+     "text": "Alignment",
+     "family": "anthropicSans",
+     "size": "21.3725px",
+     "weight": "700",
+     "lineHeight": "26.7157px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Economics",
+     "family": "anthropicSans",
+     "size": "21.3725px",
+     "weight": "700",
+     "lineHeight": "26.7157px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Engineering",
+     "family": "anthropicSans",
+     "size": "21.3725px",
+     "weight": "700",
+     "lineHeight": "26.7157px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ],
+   "h3": [
+    {
+     "text": "Migrating our Messages API to Rust",
+     "family": "anthropicSans",
+     "size": "16.3725px",
+     "weight": "700",
+     "lineHeight": "21.2843px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Working with AI",
+     "family": "anthropicSans",
+     "size": "16.3725px",
+     "weight": "700",
+     "lineHeight": "21.2843px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Claude solves two open problems in the physics of ",
+     "family": "anthropicSans",
+     "size": "16.3725px",
+     "weight": "700",
+     "lineHeight": "21.2843px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ],
+   "bodyLong": [
+    {
+     "text": "As AI does more of the hands-on work, the hope is ",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    },
+    {
+     "text": "Guest author Prof. Matthew Schwartz describes what",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    }
+   ],
+   "buttons": [
+    {
+     "text": "News",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    },
+    {
+     "text": "Research",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    },
+    {
+     "text": "Policy",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    },
+    {
+     "text": "Commitments",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    },
+    {
+     "text": "Company",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    }
+   ],
+   "nav": [
+    {
+     "text": "News",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    },
+    {
+     "text": "News",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "400",
+     "lineHeight": "20.02px",
+     "letterSpacing": "0.13px",
+     "transform": "none"
+    }
+   ],
+   "labels": [
+    {
+     "text": "Alignment\n\n50 posts\n\nWorks to understand the risks",
+     "family": "anthropicSans",
+     "size": "16.6863px",
+     "weight": "400",
+     "lineHeight": "25.53px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Economics\n\n28 posts\n\nStudies and monitors the impa",
+     "family": "anthropicSans",
+     "size": "16.6863px",
+     "weight": "400",
+     "lineHeight": "25.53px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Engineering\n\n30 posts\n\nBuilds the infrastructure a",
+     "family": "anthropicSans",
+     "size": "16.6863px",
+     "weight": "400",
+     "lineHeight": "25.53px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Frontier Red Team\n\n39 posts\n\nStress-tests AI syste",
+     "family": "anthropicSans",
+     "size": "16.6863px",
+     "weight": "400",
+     "lineHeight": "25.53px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Interpretability\n\n35 posts\n\nStudies how large lang",
+     "family": "anthropicSans",
+     "size": "16.6863px",
+     "weight": "400",
+     "lineHeight": "25.53px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ]
+  },
+  "https://www.anthropic.com/research/claude-black-hole-physics": {
+   "h1": [
+    {
+     "text": "Claude solves two open problems in the p",
+     "family": "anthropicSans",
+     "size": "32.549px",
+     "weight": "700",
+     "lineHeight": "37.1059px",
+     "letterSpacing": "normal",
+     "width": "886px"
+    }
+   ],
+   "h2": [
+    {
+     "text": "Introduction",
+     "family": "anthropicSans",
+     "size": "26.1176px",
+     "weight": "700",
+     "lineHeight": "31.3412px",
+     "letterSpacing": "normal",
+     "width": "625px"
+    },
+    {
+     "text": "A note about Claude’s methods",
+     "family": "anthropicSans",
+     "size": "26.1176px",
+     "weight": "700",
+     "lineHeight": "31.3412px",
+     "letterSpacing": "normal",
+     "width": "625px"
+    }
+   ],
+   "h3": [
+    {
+     "text": "Research",
+     "family": "anthropicSans",
+     "size": "16.6863px",
+     "weight": "400",
+     "lineHeight": "25.53px",
+     "letterSpacing": "0.198px",
+     "width": "838px"
+    }
+   ],
+   "p": [
+    {
+     "text": "Claude set about solving the problem by ",
+     "family": "anthropicSerif",
+     "size": "16.6863px",
+     "weight": "400",
+     "lineHeight": "25.53px",
+     "letterSpacing": "normal",
+     "width": "625px"
+    },
+    {
+     "text": "The modular bootstrap result came from s",
+     "family": "anthropicSerif",
+     "size": "16.6863px",
+     "weight": "400",
+     "lineHeight": "25.53px",
+     "letterSpacing": "normal",
+     "width": "625px"
+    }
+   ],
+   "li": [
+    {
+     "text": "01\nIntroduction",
+     "family": "anthropicSans",
+     "size": "16.6863px",
+     "weight": "400",
+     "lineHeight": "25.53px",
+     "letterSpacing": "normal",
+     "width": "198px"
+    }
+   ],
+   "quote": [
+    {
+     "text": "Claude has solved two open problems in t",
+     "family": "anthropicSerif",
+     "size": "16.6863px",
+     "weight": "400",
+     "lineHeight": "25.53px",
+     "letterSpacing": "normal",
+     "width": "625px"
+    }
+   ]
+  },
+  "https://claude.com": {
+   "h1": [
+    {
+     "text": "Question what’s next",
+     "family": "anthropicSerif",
+     "size": "56px",
+     "weight": "400",
+     "lineHeight": "64.4px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ],
+   "h2": [
+    {
+     "text": "Explore plans",
+     "family": "anthropicSerif",
+     "size": "52px",
+     "weight": "500",
+     "lineHeight": "62.4px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "FAQ",
+     "family": "anthropicSerif",
+     "size": "52px",
+     "weight": "500",
+     "lineHeight": "62.4px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Products",
+     "family": "anthropicSans",
+     "size": "12px",
+     "weight": "400",
+     "lineHeight": "19.2px",
+     "letterSpacing": "0.12px",
+     "transform": "none"
+    }
+   ],
+   "h3": [
+    {
+     "text": "Free",
+     "family": "anthropicSerif",
+     "size": "32px",
+     "weight": "500",
+     "lineHeight": "35.2px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Pro",
+     "family": "anthropicSerif",
+     "size": "32px",
+     "weight": "500",
+     "lineHeight": "35.2px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Max",
+     "family": "anthropicSerif",
+     "size": "32px",
+     "weight": "500",
+     "lineHeight": "35.2px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ],
+   "bodyLong": [
+    {
+     "text": "If you can dream it, Claude can help you do it. Cl",
+     "family": "anthropicSans",
+     "size": "17px",
+     "weight": "400",
+     "lineHeight": "27.2px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Claude has six pricing plans available — Free, Pro",
+     "family": "anthropicSans",
+     "size": "17px",
+     "weight": "400",
+     "lineHeight": "27.2px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ],
+   "buttons": [
+    {
+     "text": "Product",
+     "family": "anthropicSans",
+     "size": "15px",
+     "weight": "400",
+     "lineHeight": "24px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Developers",
+     "family": "anthropicSans",
+     "size": "15px",
+     "weight": "400",
+     "lineHeight": "24px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Enterprise",
+     "family": "anthropicSans",
+     "size": "15px",
+     "weight": "400",
+     "lineHeight": "24px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Resources",
+     "family": "anthropicSans",
+     "size": "15px",
+     "weight": "400",
+     "lineHeight": "24px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Pricing",
+     "family": "anthropicSans",
+     "size": "15px",
+     "weight": "400",
+     "lineHeight": "24px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ],
+   "nav": [
+    {
+     "text": "Login",
+     "family": "anthropicSans",
+     "size": "15px",
+     "weight": "400",
+     "lineHeight": "24px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ],
+   "labels": [
+    {
+     "text": "Individual",
+     "family": "anthropicSans",
+     "size": "12px",
+     "weight": "400",
+     "lineHeight": "12px",
+     "letterSpacing": "0.12px",
+     "transform": "none"
+    },
+    {
+     "text": "Team & Enterprise",
+     "family": "anthropicSans",
+     "size": "12px",
+     "weight": "400",
+     "lineHeight": "12px",
+     "letterSpacing": "0.12px",
+     "transform": "none"
+    }
+   ]
+  },
+  "https://claude.com/pricing": {
+   "h1": [
+    {
+     "text": "Pricing",
+     "family": "anthropicSerif",
+     "size": "64px",
+     "weight": "500",
+     "lineHeight": "70.4px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ],
+   "h2": [
+    {
+     "text": "Compare features across plans",
+     "family": "anthropicSerif",
+     "size": "52px",
+     "weight": "500",
+     "lineHeight": "62.4px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "FAQ",
+     "family": "anthropicSerif",
+     "size": "52px",
+     "weight": "500",
+     "lineHeight": "62.4px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Products",
+     "family": "anthropicSans",
+     "size": "12px",
+     "weight": "400",
+     "lineHeight": "19.2px",
+     "letterSpacing": "0.12px",
+     "transform": "none"
+    }
+   ],
+   "h3": [
+    {
+     "text": "Free",
+     "family": "anthropicSerif",
+     "size": "32px",
+     "weight": "500",
+     "lineHeight": "35.2px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Pro",
+     "family": "anthropicSerif",
+     "size": "32px",
+     "weight": "500",
+     "lineHeight": "35.2px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Max",
+     "family": "anthropicSerif",
+     "size": "32px",
+     "weight": "500",
+     "lineHeight": "35.2px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ],
+   "bodyLong": [
+    {
+     "text": "Every plan has usage limits. Most accounts have a ",
+     "family": "anthropicSans",
+     "size": "17px",
+     "weight": "400",
+     "lineHeight": "27.2px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Max and Ultra are built for people who work with C",
+     "family": "anthropicSans",
+     "size": "17px",
+     "weight": "400",
+     "lineHeight": "27.2px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ],
+   "buttons": [
+    {
+     "text": "Product",
+     "family": "anthropicSans",
+     "size": "15px",
+     "weight": "400",
+     "lineHeight": "24px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Developers",
+     "family": "anthropicSans",
+     "size": "15px",
+     "weight": "400",
+     "lineHeight": "24px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Enterprise",
+     "family": "anthropicSans",
+     "size": "15px",
+     "weight": "400",
+     "lineHeight": "24px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Resources",
+     "family": "anthropicSans",
+     "size": "15px",
+     "weight": "400",
+     "lineHeight": "24px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Pricing",
+     "family": "anthropicSans",
+     "size": "15px",
+     "weight": "400",
+     "lineHeight": "24px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ],
+   "nav": [
+    {
+     "text": "Login",
+     "family": "anthropicSans",
+     "size": "15px",
+     "weight": "400",
+     "lineHeight": "24px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    }
+   ],
+   "labels": [
+    {
+     "text": "Free\n\nTry Claude\n\n$0\n\nFree for everyone\n\nTry Claud",
+     "family": "anthropicSans",
+     "size": "15px",
+     "weight": "400",
+     "lineHeight": "22.5px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Search",
+     "family": "anthropicSans",
+     "size": "14px",
+     "weight": "400",
+     "lineHeight": "22.4px",
+     "letterSpacing": "normal",
+     "transform": "none"
+    },
+    {
+     "text": "Try Claude",
+     "family": "anthropicSans",
+     "size": "12px",
+     "weight": "500",
+     "lineHeight": "19.2px",
+     "letterSpacing": "0.12px",
+     "transform": "none"
+    },
+    {
+     "text": "Try Claude",
+     "family": "anthropicSans",
+     "size": "12px",
+     "weight": "500",
+     "lineHeight": "19.2px",
+     "letterSpacing": "0.12px",
+     "transform": "none"
+    },
+    {
+     "text": "Try Claude",
+     "family": "anthropicSans",
+     "size": "12px",
+     "weight": "500",
+     "lineHeight": "19.2px",
+     "letterSpacing": "0.12px",
+     "transform": "none"
+    }
+   ]
+  },
+  "https://claude.com/blog": {
+   "h1": [
+    {
+     "text": "Articles",
+     "family": "anthropicSerif",
+     "size": "72px",
+     "weight": "500",
+     "lineHeight": "79.2px",
+     "letterSpacing": "normal",
+     "maxWidth": "945px"
+    }
+   ],
+   "h2": [
+    {
+     "text": "The developer newsletter",
+     "family": "anthropicSans",
+     "size": "13px",
+     "weight": "600",
+     "lineHeight": "20.8px",
+     "letterSpacing": "normal",
+     "maxWidth": "160px"
+    }
+   ],
+   "h3": [
+    {
+     "text": "Zero data retention with Enterprise Frontier Safeg",
+     "family": "anthropicSerif",
+     "size": "32px",
+     "weight": "500",
+     "lineHeight": "35.2px",
+     "letterSpacing": "normal",
+     "maxWidth": "283px"
+    },
+    {
+     "text": "Claude projects are now in beta on Team and Enterp",
+     "family": "anthropicSerif",
+     "size": "32px",
+     "weight": "500",
+     "lineHeight": "35.2px",
+     "letterSpacing": "normal",
+     "maxWidth": "306px"
+    }
+   ],
+   "p": [
+    {
+     "text": "Todd Lohr, KPMG US Vice Chair and Head of Client T",
+     "family": "anthropicSans",
+     "size": "15px",
+     "weight": "400",
+     "lineHeight": "24px",
+     "letterSpacing": "normal",
+     "maxWidth": "244px"
+    },
+    {
+     "text": "How Claude spent two weeks load testing a staging ",
+     "family": "anthropicSans",
+     "size": "15px",
+     "weight": "400",
+     "lineHeight": "24px",
+     "letterSpacing": "normal",
+     "maxWidth": "244px"
+    }
+   ],
+   "li": [],
+   "caption": []
+  }
+ },
+ "type_systems": {
+  "anthropic.com (research article)": {
+   "roles": "Sans for headings, interface, nav, meta; serif for article body and quotes; mono for small index labels.",
+   "scale_px_at_1440": [
+    11,
+    13,
+    14.69,
+    16.69,
+    21.37,
+    26.12,
+    32.55,
+    40.78,
+    42.35,
+    61.27,
+    69.96
+   ],
+   "ratio": "about 1.25 (major third) on a fluid base of 16.69 px",
+   "h1": "sans 700, 32.55/37.11",
+   "h2": "sans 700, 26.12/31.34",
+   "h3": "sans 700, 21.37/26.72; card titles 16.37/21.28",
+   "home_hero": "sans 600, 40.78/50.98, letter-spacing -0.41 px (-1%); serif 400 at the same size for the second statement; serif 500 69.96/69.96 for product names",
+   "body_reading": "serif 400, 16.69/25.53 (1.53), column 625 px",
+   "ui_text": "sans 400, 14.69/22.03 (1.5)",
+   "nav_meta": "sans 400, 13/20.02, letter-spacing 0.13 px (+1%)",
+   "labels": "mono 400, 11/16.5, +0.198 px (+1.8%), sometimes uppercase",
+   "buttons": "sans 400 to 700, 13/20.02 (+1%)"
+  },
+  "claude.com": {
+   "roles": "Serif for display and section titles; sans for body, interface, buttons and labels.",
+   "h1": "serif 400, 56/64.4 (1.15); pricing 64/70.4 at 500; blog 72/79.2 at 500",
+   "h2": "serif 500, 52/62.4 (1.2)",
+   "h3": "serif 500, 32/35.2 (1.1); FAQ questions 19/22.8",
+   "lead": "serif 400, 18/24.75",
+   "body": "sans 400, 17/27.2 (1.6)",
+   "ui_text": "sans 400, 15/24 (1.6)",
+   "labels": "sans 400 to 500, 12/19.2, letter-spacing 0.12 px (+1%)",
+   "buttons": "sans 500, 17/17 and 15/15 (line-height 1; height comes from padding)"
+  }
+ },
+ "glyph_metrics_per_em": {
+  "anthropicSans 400": {
+   "family": "anthropicSans",
+   "weight": 400,
+   "xHeight": 0.51,
+   "capHeight": 0.75,
+   "ascender": 0.75,
+   "descender": 0.24,
+   "avgCharWidth": 0.4648,
+   "lowerWidth": 0.5312,
+   "digitWidth": 0.5424,
+   "oContrast": 1.15,
+   "serifSpread": 1,
+   "stemPerEm": 0.095
+  },
+  "anthropicSans 600": {
+   "family": "anthropicSans",
+   "weight": 600,
+   "xHeight": 0.525,
+   "capHeight": 0.75,
+   "ascender": 0.75,
+   "descender": 0.24,
+   "avgCharWidth": 0.4793,
+   "lowerWidth": 0.5487,
+   "digitWidth": 0.5519,
+   "oContrast": 1.26,
+   "serifSpread": 1,
+   "stemPerEm": 0.135
+  },
+  "anthropicSerif 400": {
+   "family": "anthropicSerif",
+   "weight": 400,
+   "xHeight": 0.51,
+   "capHeight": 0.75,
+   "ascender": 0.76,
+   "descender": 0.24,
+   "avgCharWidth": 0.4665,
+   "lowerWidth": 0.542,
+   "digitWidth": 0.5644,
+   "oContrast": 2.05,
+   "serifSpread": 2.67,
+   "stemPerEm": 0.102
+  },
+  "anthropicSerif 500": {
+   "family": "anthropicSerif",
+   "weight": 500,
+   "xHeight": 0.515,
+   "capHeight": 0.75,
+   "ascender": 0.76,
+   "descender": 0.24,
+   "avgCharWidth": 0.4772,
+   "lowerWidth": 0.554,
+   "digitWidth": 0.5804,
+   "oContrast": 2.17,
+   "serifSpread": 2.34,
+   "stemPerEm": 0.125
+  },
+  "anthropicMono 400": {
+   "family": "anthropicMono",
+   "weight": 400,
+   "xHeight": 0.54,
+   "capHeight": 0.72,
+   "ascender": 0.75,
+   "descender": 0.24,
+   "avgCharWidth": 0.6,
+   "lowerWidth": 0.6,
+   "digitWidth": 0.6
+  }
+ },
+ "ranking_with_stroke": {
+  "anthropicSans 400": {
+   "ref": {
+    "oContrast": 1.15,
+    "serifSpread": 1,
+    "stemPerEm": 0.095,
+    "xHeight": 0.51,
+    "capHeight": 0.75,
+    "avgCharWidth": 0.465
+   },
+   "top": [
+    {
+     "fam": "Figtree",
+     "w": 500,
+     "xHeight": 0.5,
+     "xh": 0.02,
+     "cap": 0.06,
+     "width": 0.001,
+     "glyphAdv": 0.068,
+     "shapeCorr": 0.975,
+     "stem": 0.032,
+     "contrast": 0.035,
+     "serif": 0,
+     "avgCharWidth": 0.464,
+     "oContrast": 1.11,
+     "stemPerEm": 0.098,
+     "total": 0.342
+    },
+    {
+     "fam": "Hanken Grotesk",
+     "w": 500,
+     "xHeight": 0.495,
+     "xh": 0.029,
+     "cap": 0.067,
+     "width": 0.009,
+     "glyphAdv": 0.086,
+     "shapeCorr": 0.953,
+     "stem": 0.032,
+     "contrast": 0,
+     "serif": 0,
+     "avgCharWidth": 0.461,
+     "oContrast": 1.15,
+     "stemPerEm": 0.098,
+     "total": 0.391
+    },
+    {
+     "fam": "Red Hat Text",
+     "w": 500,
+     "xHeight": 0.495,
+     "xh": 0.029,
+     "cap": 0.067,
+     "width": 0.005,
+     "glyphAdv": 0.06,
+     "shapeCorr": 0.964,
+     "stem": 0.032,
+     "contrast": 0.052,
+     "serif": 0,
+     "avgCharWidth": 0.467,
+     "oContrast": 1.09,
+     "stemPerEm": 0.092,
+     "total": 0.404
+    },
+    {
+     "fam": "Fustat",
+     "w": 600,
+     "xHeight": 0.505,
+     "xh": 0.01,
+     "cap": 0.067,
+     "width": 0.004,
+     "glyphAdv": 0.07,
+     "shapeCorr": 0.963,
+     "stem": 0.053,
+     "contrast": 0.061,
+     "serif": 0,
+     "avgCharWidth": 0.463,
+     "oContrast": 1.08,
+     "stemPerEm": 0.1,
+     "total": 0.424
+    },
+    {
+     "fam": "Albert Sans",
+     "w": 500,
+     "xHeight": 0.5,
+     "xh": 0.02,
+     "cap": 0.067,
+     "width": 0.022,
+     "glyphAdv": 0.063,
+     "shapeCorr": 0.966,
+     "stem": 0.074,
+     "contrast": 0.017,
+     "serif": 0,
+     "avgCharWidth": 0.475,
+     "oContrast": 1.17,
+     "stemPerEm": 0.102,
+     "total": 0.431
+    },
+    {
+     "fam": "Instrument Sans",
+     "w": 400,
+     "xHeight": 0.51,
+     "xh": 0,
+     "cap": 0.04,
+     "width": 0.002,
+     "glyphAdv": 0.052,
+     "shapeCorr": 0.976,
+     "stem": 0.126,
+     "contrast": 0.061,
+     "serif": 0,
+     "avgCharWidth": 0.464,
+     "oContrast": 1.22,
+     "stemPerEm": 0.083,
+     "total": 0.44
+    },
+    {
+     "fam": "Commissioner",
+     "w": 400,
+     "xHeight": 0.5,
+     "xh": 0.02,
+     "cap": 0.047,
+     "width": 0.009,
+     "glyphAdv": 0.065,
+     "shapeCorr": 0.96,
+     "stem": 0.105,
+     "contrast": 0.017,
+     "serif": 0,
+     "avgCharWidth": 0.461,
+     "oContrast": 1.13,
+     "stemPerEm": 0.085,
+     "total": 0.445
+    },
+    {
+     "fam": "Kumbh Sans",
+     "w": 500,
+     "xHeight": 0.49,
+     "xh": 0.039,
+     "cap": 0.02,
+     "width": 0.027,
+     "glyphAdv": 0.051,
+     "shapeCorr": 0.963,
+     "stem": 0.074,
+     "contrast": 0.035,
+     "serif": 0,
+     "avgCharWidth": 0.477,
+     "oContrast": 1.11,
+     "stemPerEm": 0.102,
+     "total": 0.447
+    },
+    {
+     "fam": "DM Sans",
+     "w": 400,
+     "xHeight": 0.505,
+     "xh": 0.01,
+     "cap": 0.067,
+     "width": 0.009,
+     "glyphAdv": 0.072,
+     "shapeCorr": 0.956,
+     "stem": 0.105,
+     "contrast": 0.017,
+     "serif": 0,
+     "avgCharWidth": 0.469,
+     "oContrast": 1.13,
+     "stemPerEm": 0.085,
+     "total": 0.461
+    },
+    {
+     "fam": "Mona Sans",
+     "w": 400,
+     "xHeight": 0.525,
+     "xh": 0.029,
+     "cap": 0.027,
+     "width": 0.007,
+     "glyphAdv": 0.055,
+     "shapeCorr": 0.964,
+     "stem": 0.126,
+     "contrast": 0.026,
+     "serif": 0,
+     "avgCharWidth": 0.468,
+     "oContrast": 1.18,
+     "stemPerEm": 0.083,
+     "total": 0.463
+    }
+   ]
+  },
+  "anthropicSans 600": {
+   "ref": {
+    "oContrast": 1.26,
+    "serifSpread": 1,
+    "stemPerEm": 0.135,
+    "xHeight": 0.525,
+    "capHeight": 0.75,
+    "avgCharWidth": 0.479
+   },
+   "top": [
+    {
+     "fam": "Instrument Sans",
+     "w": 600,
+     "xHeight": 0.51,
+     "xh": 0.029,
+     "cap": 0.04,
+     "width": 0.008,
+     "glyphAdv": 0.051,
+     "shapeCorr": 0.974,
+     "stem": 0.037,
+     "contrast": 0.008,
+     "serif": 0,
+     "avgCharWidth": 0.475,
+     "oContrast": 1.27,
+     "stemPerEm": 0.13,
+     "total": 0.297
+    },
+    {
+     "fam": "IBM Plex Sans",
+     "w": 600,
+     "xHeight": 0.525,
+     "xh": 0,
+     "cap": 0.067,
+     "width": 0.004,
+     "glyphAdv": 0.101,
+     "shapeCorr": 0.915,
+     "stem": 0.015,
+     "contrast": 0,
+     "serif": 0,
+     "avgCharWidth": 0.477,
+     "oContrast": 1.26,
+     "stemPerEm": 0.133,
+     "total": 0.376
+    },
+    {
+     "fam": "Geist",
+     "w": 600,
+     "xHeight": 0.535,
+     "xh": 0.019,
+     "cap": 0.053,
+     "width": 0.023,
+     "glyphAdv": 0.077,
+     "shapeCorr": 0.953,
+     "stem": 0.015,
+     "contrast": 0.024,
+     "serif": 0,
+     "avgCharWidth": 0.49,
+     "oContrast": 1.23,
+     "stemPerEm": 0.133,
+     "total": 0.381
+    },
+    {
+     "fam": "Wix Madefor Text",
+     "w": 700,
+     "xHeight": 0.505,
+     "xh": 0.038,
+     "cap": 0.047,
+     "width": 0.02,
+     "glyphAdv": 0.06,
+     "shapeCorr": 0.967,
+     "stem": 0.022,
+     "contrast": 0.032,
+     "serif": 0,
+     "avgCharWidth": 0.489,
+     "oContrast": 1.22,
+     "stemPerEm": 0.138,
+     "total": 0.384
+    },
+    {
+     "fam": "Mona Sans",
+     "w": 600,
+     "xHeight": 0.535,
+     "xh": 0.019,
+     "cap": 0.027,
+     "width": 0.008,
+     "glyphAdv": 0.053,
+     "shapeCorr": 0.968,
+     "stem": 0.074,
+     "contrast": 0.056,
+     "serif": 0,
+     "avgCharWidth": 0.483,
+     "oContrast": 1.19,
+     "stemPerEm": 0.125,
+     "total": 0.402
+    },
+    {
+     "fam": "Public Sans",
+     "w": 700,
+     "xHeight": 0.52,
+     "xh": 0.01,
+     "cap": 0.033,
+     "width": 0.018,
+     "glyphAdv": 0.078,
+     "shapeCorr": 0.945,
+     "stem": 0.052,
+     "contrast": 0.032,
+     "serif": 0,
+     "avgCharWidth": 0.488,
+     "oContrast": 1.3,
+     "stemPerEm": 0.142,
+     "total": 0.414
+    },
+    {
+     "fam": "Inter",
+     "w": 600,
+     "xHeight": 0.55,
+     "xh": 0.048,
+     "cap": 0.027,
+     "width": 0.04,
+     "glyphAdv": 0.059,
+     "shapeCorr": 0.964,
+     "stem": 0.037,
+     "contrast": 0.016,
+     "serif": 0,
+     "avgCharWidth": 0.499,
+     "oContrast": 1.24,
+     "stemPerEm": 0.13,
+     "total": 0.424
+    },
+    {
+     "fam": "Archivo",
+     "w": 700,
+     "xHeight": 0.53,
+     "xh": 0.01,
+     "cap": 0.08,
+     "width": 0.006,
+     "glyphAdv": 0.069,
+     "shapeCorr": 0.939,
+     "stem": 0.052,
+     "contrast": 0.032,
+     "serif": 0,
+     "avgCharWidth": 0.482,
+     "oContrast": 1.3,
+     "stemPerEm": 0.142,
+     "total": 0.43
+    },
+    {
+     "fam": "Schibsted Grotesk",
+     "w": 600,
+     "xHeight": 0.53,
+     "xh": 0.01,
+     "cap": 0.06,
+     "width": 0.022,
+     "glyphAdv": 0.065,
+     "shapeCorr": 0.965,
+     "stem": 0.052,
+     "contrast": 0.063,
+     "serif": 0,
+     "avgCharWidth": 0.49,
+     "oContrast": 1.34,
+     "stemPerEm": 0.128,
+     "total": 0.446
+    },
+    {
+     "fam": "Commissioner",
+     "w": 600,
+     "xHeight": 0.505,
+     "xh": 0.038,
+     "cap": 0.047,
+     "width": 0.026,
+     "glyphAdv": 0.069,
+     "shapeCorr": 0.958,
+     "stem": 0.037,
+     "contrast": 0.04,
+     "serif": 0,
+     "avgCharWidth": 0.467,
+     "oContrast": 1.21,
+     "stemPerEm": 0.13,
+     "total": 0.456
+    }
+   ]
+  },
+  "anthropicSerif 400": {
+   "ref": {
+    "oContrast": 2.05,
+    "serifSpread": 2.67,
+    "stemPerEm": 0.102,
+    "xHeight": 0.51,
+    "capHeight": 0.75,
+    "avgCharWidth": 0.467
+   },
+   "top": [
+    {
+     "fam": "Gelasio",
+     "w": 400,
+     "xHeight": 0.49,
+     "xh": 0.039,
+     "cap": 0.073,
+     "width": 0.018,
+     "glyphAdv": 0.083,
+     "shapeCorr": 0.976,
+     "stem": 0.029,
+     "contrast": 0.024,
+     "serif": 0.064,
+     "avgCharWidth": 0.458,
+     "oContrast": 2.1,
+     "stemPerEm": 0.105,
+     "total": 0.462
+    },
+    {
+     "fam": "PT Serif",
+     "w": 400,
+     "xHeight": 0.5,
+     "xh": 0.02,
+     "cap": 0.067,
+     "width": 0.025,
+     "glyphAdv": 0.11,
+     "shapeCorr": 0.97,
+     "stem": 0.039,
+     "contrast": 0,
+     "serif": 0.075,
+     "avgCharWidth": 0.455,
+     "oContrast": 2.05,
+     "stemPerEm": 0.098,
+     "total": 0.463
+    },
+    {
+     "fam": "Hedvig Letters Serif",
+     "w": 400,
+     "xHeight": 0.52,
+     "xh": 0.02,
+     "cap": 0.067,
+     "width": 0.001,
+     "glyphAdv": 0.069,
+     "shapeCorr": 0.974,
+     "stem": 0.02,
+     "contrast": 0.146,
+     "serif": 0.041,
+     "avgCharWidth": 0.467,
+     "oContrast": 2.35,
+     "stemPerEm": 0.1,
+     "total": 0.519
+    },
+    {
+     "fam": "Literata",
+     "w": 400,
+     "xHeight": 0.51,
+     "xh": 0,
+     "cap": 0.06,
+     "width": 0.032,
+     "glyphAdv": 0.06,
+     "shapeCorr": 0.972,
+     "stem": 0,
+     "contrast": 0.166,
+     "serif": 0.082,
+     "avgCharWidth": 0.481,
+     "oContrast": 1.71,
+     "stemPerEm": 0.102,
+     "total": 0.546
+    },
+    {
+     "fam": "Libre Caslon Text",
+     "w": 400,
+     "xHeight": 0.53,
+     "xh": 0.039,
+     "cap": 0.027,
+     "width": 0.05,
+     "glyphAdv": 0.043,
+     "shapeCorr": 0.978,
+     "stem": 0.029,
+     "contrast": 0.137,
+     "serif": 0.041,
+     "avgCharWidth": 0.49,
+     "oContrast": 2.33,
+     "stemPerEm": 0.105,
+     "total": 0.573
+    },
+    {
+     "fam": "Charis SIL",
+     "w": 400,
+     "xHeight": 0.485,
+     "xh": 0.049,
+     "cap": 0.1,
+     "width": 0.004,
+     "glyphAdv": 0.105,
+     "shapeCorr": 0.965,
+     "stem": 0.029,
+     "contrast": 0.078,
+     "serif": 0.019,
+     "avgCharWidth": 0.465,
+     "oContrast": 2.21,
+     "stemPerEm": 0.105,
+     "total": 0.586
+    },
+    {
+     "fam": "Andada Pro",
+     "w": 500,
+     "xHeight": 0.495,
+     "xh": 0.029,
+     "cap": 0.053,
+     "width": 0.03,
+     "glyphAdv": 0.062,
+     "shapeCorr": 0.971,
+     "stem": 0,
+     "contrast": 0.2,
+     "serif": 0.03,
+     "avgCharWidth": 0.48,
+     "oContrast": 1.64,
+     "stemPerEm": 0.102,
+     "total": 0.623
+    },
+    {
+     "fam": "Besley",
+     "w": 400,
+     "xHeight": 0.52,
+     "xh": 0.02,
+     "cap": 0,
+     "width": 0.076,
+     "glyphAdv": 0.078,
+     "shapeCorr": 0.968,
+     "stem": 0.029,
+     "contrast": 0.137,
+     "serif": 0.094,
+     "avgCharWidth": 0.502,
+     "oContrast": 2.33,
+     "stemPerEm": 0.105,
+     "total": 0.652
+    },
+    {
+     "fam": "Trocchi",
+     "w": 400,
+     "xHeight": 0.525,
+     "xh": 0.029,
+     "cap": 0.02,
+     "width": 0.058,
+     "glyphAdv": 0.066,
+     "shapeCorr": 0.975,
+     "stem": 0.108,
+     "contrast": 0.083,
+     "serif": 0.142,
+     "avgCharWidth": 0.493,
+     "oContrast": 1.88,
+     "stemPerEm": 0.113,
+     "total": 0.688
+    },
+    {
+     "fam": "IBM Plex Serif",
+     "w": 400,
+     "xHeight": 0.52,
+     "xh": 0.02,
+     "cap": 0.067,
+     "width": 0.036,
+     "glyphAdv": 0.076,
+     "shapeCorr": 0.951,
+     "stem": 0.098,
+     "contrast": 0.098,
+     "serif": 0.079,
+     "avgCharWidth": 0.483,
+     "oContrast": 1.85,
+     "stemPerEm": 0.092,
+     "total": 0.696
+    }
+   ]
+  },
+  "anthropicSerif 500": {
+   "ref": {
+    "oContrast": 2.17,
+    "serifSpread": 2.34,
+    "stemPerEm": 0.125,
+    "xHeight": 0.515,
+    "capHeight": 0.75,
+    "avgCharWidth": 0.477
+   },
+   "top": [
+    {
+     "fam": "IBM Plex Serif",
+     "w": 500,
+     "xHeight": 0.52,
+     "xh": 0.01,
+     "cap": 0.067,
+     "width": 0.029,
+     "glyphAdv": 0.068,
+     "shapeCorr": 0.963,
+     "stem": 0.024,
+     "contrast": 0.06,
+     "serif": 0.03,
+     "avgCharWidth": 0.491,
+     "oContrast": 2.04,
+     "stemPerEm": 0.122,
+     "total": 0.443
+    },
+    {
+     "fam": "Besley",
+     "w": 500,
+     "xHeight": 0.52,
+     "xh": 0.01,
+     "cap": 0,
+     "width": 0.077,
+     "glyphAdv": 0.079,
+     "shapeCorr": 0.968,
+     "stem": 0.024,
+     "contrast": 0.028,
+     "serif": 0.111,
+     "avgCharWidth": 0.514,
+     "oContrast": 2.23,
+     "stemPerEm": 0.122,
+     "total": 0.473
+    },
+    {
+     "fam": "Lora",
+     "w": 500,
+     "xHeight": 0.5,
+     "xh": 0.029,
+     "cap": 0.067,
+     "width": 0.001,
+     "glyphAdv": 0.084,
+     "shapeCorr": 0.967,
+     "stem": 0.064,
+     "contrast": 0.032,
+     "serif": 0.085,
+     "avgCharWidth": 0.478,
+     "oContrast": 2.24,
+     "stemPerEm": 0.117,
+     "total": 0.491
+    },
+    {
+     "fam": "Fraunces",
+     "w": 500,
+     "xHeight": 0.475,
+     "xh": 0.078,
+     "cap": 0.067,
+     "width": 0.026,
+     "glyphAdv": 0.053,
+     "shapeCorr": 0.983,
+     "stem": 0.024,
+     "contrast": 0.023,
+     "serif": 0.222,
+     "avgCharWidth": 0.49,
+     "oContrast": 2.22,
+     "stemPerEm": 0.128,
+     "total": 0.559
+    },
+    {
+     "fam": "Source Serif 4",
+     "w": 600,
+     "xHeight": 0.5,
+     "xh": 0.029,
+     "cap": 0.113,
+     "width": 0.032,
+     "glyphAdv": 0.074,
+     "shapeCorr": 0.96,
+     "stem": 0.064,
+     "contrast": 0.023,
+     "serif": 0.068,
+     "avgCharWidth": 0.492,
+     "oContrast": 2.12,
+     "stemPerEm": 0.133,
+     "total": 0.571
+    },
+    {
+     "fam": "Libre Caslon Text",
+     "w": 400,
+     "xHeight": 0.53,
+     "xh": 0.029,
+     "cap": 0.027,
+     "width": 0.027,
+     "glyphAdv": 0.045,
+     "shapeCorr": 0.977,
+     "stem": 0.16,
+     "contrast": 0.074,
+     "serif": 0.094,
+     "avgCharWidth": 0.49,
+     "oContrast": 2.33,
+     "stemPerEm": 0.105,
+     "total": 0.637
+    },
+    {
+     "fam": "Gelasio",
+     "w": 500,
+     "xHeight": 0.49,
+     "xh": 0.049,
+     "cap": 0.073,
+     "width": 0.011,
+     "glyphAdv": 0.075,
+     "shapeCorr": 0.978,
+     "stem": 0.064,
+     "contrast": 0.138,
+     "serif": 0.004,
+     "avgCharWidth": 0.472,
+     "oContrast": 2.47,
+     "stemPerEm": 0.117,
+     "total": 0.644
+    },
+    {
+     "fam": "Literata",
+     "w": 500,
+     "xHeight": 0.51,
+     "xh": 0.01,
+     "cap": 0.06,
+     "width": 0.03,
+     "glyphAdv": 0.058,
+     "shapeCorr": 0.973,
+     "stem": 0.024,
+     "contrast": 0.221,
+     "serif": 0.064,
+     "avgCharWidth": 0.491,
+     "oContrast": 1.69,
+     "stemPerEm": 0.122,
+     "total": 0.666
+    },
+    {
+     "fam": "Newsreader",
+     "w": 600,
+     "xHeight": 0.445,
+     "xh": 0.136,
+     "cap": 0.093,
+     "width": 0.029,
+     "glyphAdv": 0.071,
+     "shapeCorr": 0.963,
+     "stem": 0.024,
+     "contrast": 0.018,
+     "serif": 0.103,
+     "avgCharWidth": 0.463,
+     "oContrast": 2.13,
+     "stemPerEm": 0.128,
+     "total": 0.7
+    },
+    {
+     "fam": "Andada Pro",
+     "w": 700,
+     "xHeight": 0.495,
+     "xh": 0.039,
+     "cap": 0.053,
+     "width": 0.028,
+     "glyphAdv": 0.059,
+     "shapeCorr": 0.971,
+     "stem": 0.04,
+     "contrast": 0.203,
+     "serif": 0.034,
+     "avgCharWidth": 0.491,
+     "oContrast": 1.73,
+     "stemPerEm": 0.13,
+     "total": 0.701
+    }
+   ]
+  }
+ },
+ "mono_ranking_metrics_only": {
+  "ref": {
+   "xHeight": 0.54,
+   "capHeight": 0.72,
+   "ascender": 0.75,
+   "avgCharWidth": 0.6
+  },
+  "top": [
+   {
+    "fam": "Spline Sans Mono",
+    "w": 400,
+    "xh": 0.0185,
+    "cap": 0.0139,
+    "asc": 0.04,
+    "width": 0,
+    "glyphAdv": 0,
+    "ink": 0.043,
+    "shapeCorr": 1,
+    "total": 0.1139,
+    "xHeight": 0.55,
+    "avgCharWidth": 0.6
+   },
+   {
+    "fam": "Fira Code",
+    "w": 500,
+    "xh": 0.0185,
+    "cap": 0.0347,
+    "asc": 0.0067,
+    "width": 0,
+    "glyphAdv": 0,
+    "ink": 0.1198,
+    "shapeCorr": 1,
+    "total": 0.1949,
+    "xHeight": 0.53,
+    "avgCharWidth": 0.6
+   },
+   {
+    "fam": "Fragment Mono",
+    "w": 400,
+    "xh": 0.0278,
+    "cap": 0.0278,
+    "asc": 0.0267,
+    "width": 0.03,
+    "glyphAdv": 0.03,
+    "ink": 0.0315,
+    "shapeCorr": 1,
+    "total": 0.2332,
+    "xHeight": 0.525,
+    "avgCharWidth": 0.618
+   },
+   {
+    "fam": "Overpass Mono",
+    "w": 500,
+    "xh": 0.0463,
+    "cap": 0.0278,
+    "asc": 0.0333,
+    "width": 0.0267,
+    "glyphAdv": 0.0267,
+    "ink": 0.0215,
+    "shapeCorr": 1,
+    "total": 0.2518,
+    "xHeight": 0.515,
+    "avgCharWidth": 0.616
+   },
+   {
+    "fam": "Sometype Mono",
+    "w": 600,
+    "xh": 0.1204,
+    "cap": 0.0972,
+    "asc": 0.0533,
+    "width": 0.0333,
+    "glyphAdv": 0.0333,
+    "ink": 0.047,
+    "shapeCorr": 1,
+    "total": 0.5283,
+    "xHeight": 0.475,
+    "avgCharWidth": 0.58
+   },
+   {
+    "fam": "Martian Mono",
+    "w": 300,
+    "xh": 0.1111,
+    "cap": 0.1111,
+    "asc": 0.1333,
+    "width": 0.1667,
+    "glyphAdv": 0.1667,
+    "ink": 0.2416,
+    "shapeCorr": 1,
+    "total": 1.2249,
+    "xHeight": 0.6,
+    "avgCharWidth": 0.7
+   },
+   {
+    "fam": "Noto Sans Mono",
+    "w": 400,
+    "xh": 0,
+    "cap": 0.0069,
+    "asc": 0.0133,
+    "width": 0,
+    "glyphAdv": 0,
+    "ink": 0.0465,
+    "shapeCorr": -1,
+    "total": 3.0601,
+    "xHeight": 0.54,
+    "avgCharWidth": 0.6
+   },
+   {
+    "fam": "JetBrains Mono",
+    "w": 400,
+    "xh": 0.0185,
+    "cap": 0.0139,
+    "asc": 0.0267,
+    "width": 0,
+    "glyphAdv": 0,
+    "ink": 0.025,
+    "shapeCorr": -1,
+    "total": 3.0893,
+    "xHeight": 0.55,
+    "avgCharWidth": 0.6
+   },
+   {
+    "fam": "Geist Mono",
+    "w": 400,
+    "xh": 0.0185,
+    "cap": 0.0139,
+    "asc": 0.0533,
+    "width": 0,
+    "glyphAdv": 0,
+    "ink": 0.0126,
+    "shapeCorr": -1,
+    "total": 3.0902,
+    "xHeight": 0.53,
+    "avgCharWidth": 0.6
+   },
+   {
+    "fam": "Red Hat Mono",
+    "w": 500,
+    "xh": 0.0833,
+    "cap": 0.0278,
+    "asc": 0.0133,
+    "width": 0,
+    "glyphAdv": 0,
+    "ink": 0.0044,
+    "shapeCorr": -1,
+    "total": 3.2055,
+    "xHeight": 0.495,
+    "avgCharWidth": 0.6
+   },
+   {
+    "fam": "IBM Plex Mono",
+    "w": 400,
+    "xh": 0.037,
+    "cap": 0.0278,
+    "asc": 0.0133,
+    "width": 0,
+    "glyphAdv": 0,
+    "ink": 0.1143,
+    "shapeCorr": -1,
+    "total": 3.2228,
+    "xHeight": 0.52,
+    "avgCharWidth": 0.6
+   },
+   {
+    "fam": "DM Mono",
+    "w": 400,
+    "xh": 0.0741,
+    "cap": 0.0278,
+    "asc": 0.04,
+    "width": 0,
+    "glyphAdv": 0,
+    "ink": 0.0691,
+    "shapeCorr": -1,
+    "total": 3.265,
+    "xHeight": 0.5,
+    "avgCharWidth": 0.6
+   }
+  ]
+ },
+ "chosen": {
+  "t4 Dossier (claude.com roles)": {
+   "sans": "Figtree, set at 460 for text (matches Anthropic Sans 400 between Figtree 400 and 500)",
+   "serif": "Literata (opsz axis on), 400 for display and titles, 500 for section heads",
+   "mono": "none: tabular figures of the sans"
+  },
+  "t5 Routing (anthropic.com research roles)": {
+   "sans": "Hanken Grotesk, 480 for text, 600 display, 760 headings",
+   "serif": "Hedvig Letters Serif (opsz 12 to 24), 400, reading text only",
+   "mono": "none: Spline Sans Mono was the closest (x-height +1.9%, same 0.6 em advance) but a mono for small labels is a known generated-UI tell, so labels are set in the sans"
+  }
+ },
+ "glyph_gaps": {
+  "Figtree": "no peso sign U+20B1; t4 loads Inter as a one-glyph subset (text=₱) second in the sans stack",
+  "Hedvig Letters Serif": "no peso sign; t5 sets amounts in reading text in the sans (.amt)",
+  "Hanken Grotesk": "has the peso sign, single-bar design",
+  "Literata": "has the peso sign"
+ }
+}

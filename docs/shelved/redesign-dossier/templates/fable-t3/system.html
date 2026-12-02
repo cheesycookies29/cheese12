@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Design system · CORE Daybook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root,[data-theme=light]{color-scheme:light;--brand:#5D0013;--accent:#C28618;--brand-fill:var(--brand);--brand-ink:var(--brand);--on-brand:#FFFFFF;--brand-tint:color-mix(in oklch, var(--brand) 8%, var(--surface));--now:var(--accent);--on-now:color-mix(in oklch, var(--accent) 14%, #000);--now-soft:color-mix(in oklch, var(--accent) 20%, var(--surface));--now-ink:color-mix(in oklch, var(--accent) 52%, #000);--bg:#EFF1F4;--surface:#FFFFFF;--sunken:#E3E6EB;--ink:#13151A;--ink-2:#414651;--ink-3:#5E6471;--line:#D5D9E0;--line-2:#9BA2AF;--ok:#17683F;--ok-tint:#DFF1E6;--warn:#7F5200;--warn-tint:#FAECCB;--bad:#A3231A;--bad-tint:#FAE3DF;--info:#1B4F9A;--info-tint:#E0EAF8;--sh-sheet:-1px 0 0 var(--line), -24px 0 48px -28px rgba(19,21,26,.30);--sh-float:0 2px 4px rgba(19,21,26,.12), 0 14px 32px -8px rgba(19,21,26,.35);}[data-theme=dark]{color-scheme:dark;--brand-fill:color-mix(in oklch, var(--brand) 72%, #fff);--brand-ink:color-mix(in oklch, var(--brand) 34%, #fff);--brand-tint:color-mix(in oklch, var(--brand) 32%, var(--surface));--now-soft:color-mix(in oklch, var(--accent) 22%, var(--surface));--now-ink:color-mix(in oklch, var(--accent) 66%, #fff);--bg:#0D0F13;--surface:#171A20;--sunken:#08090C;--ink:#ECEEF2;--ink-2:#B7BCC7;--ink-3:#939AA7;--line:#2C313A;--line-2:#525967;--ok:#6AC694;--ok-tint:#10321F;--warn:#E6B858;--warn-tint:#3A2C09;--bad:#F28D82;--bad-tint:#44160F;--info:#8BB4EF;--info-tint:#13294B;--sh-sheet:-1px 0 0 var(--line);--sh-float:0 0 0 1px #3b414c, 0 14px 32px -6px rgba(0,0,0,.8);}@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--brand-fill:color-mix(in oklch, var(--brand) 72%, #fff);--brand-ink:color-mix(in oklch, var(--brand) 34%, #fff);--brand-tint:color-mix(in oklch, var(--brand) 32%, var(--surface));--now-soft:color-mix(in oklch, var(--accent) 22%, var(--surface));--now-ink:color-mix(in oklch, var(--accent) 66%, #fff);--bg:#0D0F13;--surface:#171A20;--sunken:#08090C;--ink:#ECEEF2;--ink-2:#B7BCC7;--ink-3:#939AA7;--line:#2C313A;--line-2:#525967;--ok:#6AC694;--ok-tint:#10321F;--warn:#E6B858;--warn-tint:#3A2C09;--bad:#F28D82;--bad-tint:#44160F;--info:#8BB4EF;--info-tint:#13294B;--sh-sheet:-1px 0 0 var(--line);--sh-float:0 0 0 1px #3b414c, 0 14px 32px -6px rgba(0,0,0,.8);}}[data-theme]{color:var(--ink);background:var(--bg)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Atkinson Hyperlegible Next","Atkinson Hyperlegible",Verdana,"Segoe UI",sans-serif}
+h1,h2,h3,p{margin:0}
+h1{font-size:32px;line-height:1.15;font-weight:800;letter-spacing:-.015em}
+h2{font-size:20px;line-height:1.25;font-weight:700}
+h3{font-size:16px;font-weight:700}
+a{color:var(--brand-ink);text-underline-offset:3px}
+.muted{color:var(--ink-3)}.ink2{color:var(--ink-2)}
+.i{flex:none}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:6px}
+.skip{position:absolute;left:8px;top:-64px;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;z-index:99;font-weight:700}
+.skip:focus{top:8px}
+
+/* Layout: tasks at the left, the day in the middle, context or an open sheet at the right */
+.app{display:grid;grid-template-columns:256px minmax(0,1fr) 380px;min-height:100vh;min-height:100dvh}
+.app.sheet-open{grid-template-columns:256px minmax(0,1fr) 560px}
+.app.wide{grid-template-columns:256px minmax(0,1fr)}
+.nav{padding:20px 14px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:.04em;color:var(--ink);text-decoration:none;padding:4px 10px 18px}
+.nav a.it{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:12px;color:var(--ink-2);text-decoration:none;font-weight:600}
+.nav a.it:hover{background:var(--sunken);color:var(--ink)}
+.nav a.it[aria-current]{background:var(--brand-fill);color:var(--on-brand)}
+.nav .n{margin-left:auto;min-width:24px;height:24px;border-radius:12px;display:grid;place-items:center;font-size:14px;font-weight:700;background:var(--now);color:var(--on-now);padding:0 7px}
+.nav-h{font-size:14px;font-weight:700;color:var(--ink-3);padding:18px 12px 4px}
+.nav .me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:12px 10px 0}
+.avatar{width:36px;height:36px;border-radius:50%;display:inline-grid;place-items:center;font:700 13px/1 "Atkinson Hyperlegible Next","Atkinson Hyperlegible",Verdana,"Segoe UI",sans-serif;background:var(--sunken);color:var(--ink);flex:none}
+.mid{padding:28px 40px 120px;min-width:0;max-width:860px}
+.app.wide .mid{max-width:1160px}
+.side{padding:96px 32px 80px 0;min-width:0;display:grid;gap:0;align-content:start}
+.side .panel{background:none;border-radius:0;padding:20px 0 24px;border-top:2px solid var(--ink)}
+.topline{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.topline .sp{margin-left:auto;display:flex;gap:8px;align-items:center}
+.crumbs{font-size:15px;color:var(--ink-3)}.crumbs a{color:var(--ink-2)}
+.iconbtn{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:12px;border:0;background:none;color:var(--ink-2);cursor:pointer;position:relative}
+.iconbtn:hover{background:var(--sunken);color:var(--ink)}
+.dot{position:absolute;top:9px;right:9px;width:10px;height:10px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 2px var(--bg)}
+
+/* The "now" slab */
+.now{background:var(--now);color:var(--on-now);border-radius:24px;padding:24px 28px;display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap}
+.now .clock{font-size:64px;line-height:.95;font-weight:800;letter-spacing:-.03em}
+.now .clock small{font-size:24px;letter-spacing:0;margin-left:4px}
+.now p{font-size:17px;font-weight:500;margin-top:8px;max-width:38ch}
+.now .acts{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
+.now .btn{background:var(--on-now);color:#fff;border-color:var(--on-now)}
+.now .btn-alt{background:transparent;color:var(--on-now);border-color:var(--on-now)}
+.now :focus-visible{outline-color:var(--on-now)}
+
+/* Timeline */
+.day{margin-top:36px}
+.day > h2{display:flex;align-items:baseline;gap:10px;margin-bottom:14px}
+.day > h2 span{font-size:16px;font-weight:400;color:var(--ink-3)}
+.tl{list-style:none;margin:0;padding:0}
+.tl > li{display:grid;grid-template-columns:78px 22px minmax(0,1fr);column-gap:14px;position:relative}
+.tl time,.tl .when{font-size:15px;color:var(--ink-3);text-align:right;padding-top:14px;font-weight:500}
+.tl .node{position:relative;display:grid;justify-items:center;padding-top:17px}
+.tl .node::before{content:"";position:absolute;top:0;bottom:0;width:2px;background:var(--line)}
+.tl > li:first-child .node::before{top:20px}.tl > li:last-child .node::before{bottom:calc(100% - 20px)}
+.tl .node .mk{position:relative;width:14px;height:14px;background:var(--bg);box-shadow:0 0 0 4px var(--bg);border-radius:50%}
+.tl .card{padding:12px 16px;margin:2px 0 10px;border-radius:16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center}
+.tl .card.do{background:var(--surface)}
+.tl .t{font-weight:700;color:var(--ink);text-decoration:none}.tl a.t:hover{text-decoration:underline}
+.tl .m{font-size:15px;color:var(--ink-2);grid-column:1}
+.tl .r{grid-row:1 / span 2;grid-column:2;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.tl .past .t{font-weight:500;color:var(--ink-2)}
+.tl .nowline{grid-template-columns:78px minmax(0,1fr);align-items:center;padding:4px 0 8px}
+.tl .nowline b{text-align:right;color:var(--now-ink);font-size:15px}
+.tl .nowline i{display:block;height:3px;border-radius:2px;background:var(--now)}
+.c-ok{color:var(--ok)}.c-warn{color:var(--warn)}.c-bad{color:var(--bad)}.c-info{color:var(--info)}.c-wait{color:var(--ink-3)}
+
+/* Controls */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:12px;border:2px solid var(--line-2);background:var(--surface);color:var(--ink);font:700 16px/1 "Atkinson Hyperlegible Next","Atkinson Hyperlegible",Verdana,"Segoe UI",sans-serif;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--brand-fill);border-color:var(--brand-fill);color:var(--on-brand)}
+.btn-primary:hover{background:color-mix(in oklch,var(--brand-fill) 84%,#000);border-color:transparent}
+.btn-quiet{border-color:transparent;background:none;color:var(--brand-ink)}
+.btn-quiet:hover{background:var(--sunken);border-color:transparent}
+.btn-danger{color:var(--bad);border-color:color-mix(in oklch,var(--bad) 55%,var(--surface))}
+.btn-danger:hover{background:var(--bad-tint);border-color:var(--bad)}
+.btn-sm{min-height:36px;padding:0 14px;font-size:15px;border-radius:10px}
+.btn-xl{min-height:60px;font-size:20px;border-radius:18px;padding:0 28px}
+.btn[disabled]{background:var(--sunken);border-color:var(--line);color:var(--ink-3);cursor:not-allowed}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 16px;border-radius:20px;border:2px solid var(--line);background:var(--surface);color:var(--ink-2);font:600 15px/1 "Atkinson Hyperlegible Next","Atkinson Hyperlegible",Verdana,"Segoe UI",sans-serif;cursor:pointer;text-decoration:none;white-space:nowrap}
+.pill:hover{border-color:var(--line-2)}
+.pill[aria-pressed=true],.pill[aria-current]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.pill b{font-weight:800}
+.field{display:grid;gap:6px}
+.field label,.label{font-weight:700}
+.field .opt{font-weight:400;color:var(--ink-3)}
+.input,select.input,textarea.input{width:100%;min-height:48px;padding:0 14px;border:2px solid var(--line-2);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit}
+textarea.input{padding:12px 14px;resize:vertical}
+.input:hover{border-color:var(--ink-2)}
+.input:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-color:var(--ink)}
+.input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-tint)}
+.input[disabled]{background:var(--sunken);color:var(--ink-3);border-color:var(--line)}
+.hint{font-size:15px;color:var(--ink-3)}
+.err{display:flex;gap:8px;align-items:flex-start;font-size:15px;color:var(--bad);font-weight:700}
+.err .mk{margin-top:7px}
+.search{position:relative;display:flex;align-items:center}
+.search .i{position:absolute;left:13px;color:var(--ink-3);pointer-events:none}
+.search .input{padding-left:44px}
+input[type=checkbox],input[type=radio]{width:24px;height:24px;accent-color:var(--brand-fill);margin:0;vertical-align:-5px}
+
+/* Tags */
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:700;white-space:nowrap;color:var(--ink-2)}
+.tag.s-ok{color:var(--ok)}.tag.s-warn{color:var(--warn)}.tag.s-bad{color:var(--bad)}.tag.s-info{color:var(--info)}
+.tag.fill{padding:4px 12px;border-radius:14px;background:var(--sunken)}
+.tag.fill.s-ok{background:var(--ok-tint)}.tag.fill.s-warn{background:var(--warn-tint)}.tag.fill.s-bad{background:var(--bad-tint)}.tag.fill.s-info{background:var(--info-tint)}
+.key{font-weight:700;color:var(--ink-2);white-space:nowrap}
+
+/* Panels and lists */
+.panel{background:var(--surface);border-radius:20px;padding:20px 22px}
+.panel h2{font-size:18px;margin-bottom:10px}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;margin:0}
+.kv dt{color:var(--ink-2)}.kv dd{margin:0;font-weight:700;text-align:right}
+.lines{list-style:none;margin:0;padding:0}
+.lines li{padding:10px 0;border-top:1px solid var(--line);display:flex;gap:12px;align-items:center}
+.lines li:first-child{border-top:0;padding-top:0}
+.lines .m{font-size:15px;color:var(--ink-3)}
+.tblwrap{background:var(--surface);border-radius:20px;overflow:hidden}
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{text-align:left;font-size:15px;font-weight:700;color:var(--ink-2);padding:0 16px;height:48px;white-space:nowrap;border-bottom:2px solid var(--line)}
+.tbl th button{font:inherit;color:inherit;background:none;border:0;padding:8px 2px;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.tbl th[aria-sort] button{color:var(--ink)}
+.tbl td{padding:10px 16px;height:64px;border-top:1px solid var(--line);vertical-align:middle}
+.tbl tbody tr:first-child td{border-top:0}
+.tbl tbody tr:hover{background:color-mix(in oklch,var(--sunken) 50%,var(--surface))}
+.tbl tr[aria-selected=true]{background:var(--brand-tint)}
+.tbl .num{text-align:right;white-space:nowrap}
+.tbl a{color:var(--ink);font-weight:700;text-decoration:none}.tbl a:hover{text-decoration:underline}
+.floatbar{position:sticky;bottom:20px;margin:20px auto 0;width:max-content;max-width:100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px 10px 20px;border-radius:22px;background:var(--ink);color:var(--bg);box-shadow:var(--sh-float)}
+.floatbar .btn{background:transparent;color:inherit;border-color:color-mix(in oklch,var(--bg) 45%,transparent);min-height:40px}
+.floatbar .btn:hover{background:color-mix(in oklch,var(--bg) 16%,transparent)}
+.floatbar :focus-visible{outline-color:var(--bg)}
+.stagebar{display:flex;height:16px;border-radius:8px;overflow:hidden;gap:2px;margin:12px 0}
+.stagebar i{display:block;background:var(--ink-2)}
+.stagebar i:nth-child(2){background:var(--ink-3)}.stagebar i:nth-child(3){background:var(--now)}.stagebar i:nth-child(4){background:var(--brand-fill)}
+.legend{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;font-size:15px}
+.legend b{display:block}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:var(--c)}
+.empty{display:grid;justify-items:start;gap:10px;padding:28px;border-radius:20px;background:var(--surface);max-width:520px}
+.empty p{color:var(--ink-2)}
+
+/* Sheet (a record or a form opens beside what you were looking at) */
+.sheet{background:var(--surface);box-shadow:var(--sh-sheet);border-radius:28px 0 0 28px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;height:100dvh;min-width:0}
+.sheet-h{display:flex;align-items:center;gap:8px;padding:16px 16px 0 28px}
+.sheet-h .crumbs{margin-right:auto}
+.sheet-b{flex:1;overflow-y:auto;padding:8px 28px 28px;display:grid;gap:24px;align-content:start}
+.sheet-f{display:flex;gap:10px;flex-wrap:wrap;padding:16px 28px;border-top:1px solid var(--line)}
+.sheet-f .btn-primary{flex:1}
+.sheet h1{font-size:28px}
+.daylist{list-style:none;margin:0;padding:0;border-radius:14px;background:var(--bg);overflow:hidden}
+.daylist li{display:flex;gap:12px;align-items:center;padding:10px 14px;border-top:2px solid var(--surface)}
+.daylist li:first-child{border-top:0}
+.daylist li.bad{background:var(--bad-tint)}
+.daylist .sp{margin-left:auto}
+.summary{border-radius:16px;background:var(--bad-tint);padding:14px 18px;border:2px solid var(--bad)}
+.summary h2{color:var(--bad);font-size:18px;margin-bottom:4px}
+.summary ul{margin:0;padding-left:20px}.summary a{color:var(--ink);font-weight:700}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.filebox{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px;border:2px dashed var(--line-2);border-radius:12px}
+.filebox.bad{border-color:var(--bad);border-style:solid}
+.dim{opacity:.55;pointer-events:none}
+.botnav{display:none}.fab{display:none}
+
+@media (max-width:1180px){.app{grid-template-columns:256px minmax(0,1fr)}.side{padding:0 40px 80px;grid-column:2;max-width:860px}.app.sheet-open{grid-template-columns:256px minmax(0,1fr)}.app.sheet-open .mid{display:none}.app.sheet-open .sheet{grid-column:2;border-radius:0}}
+@media (max-width:820px){
+  .app,.app.sheet-open,.app.wide{display:block;padding-bottom:76px}
+  .nav{display:none}
+  .mid{padding:16px 16px 40px}.side{padding:0 16px 40px;display:grid}
+  h1{font-size:28px}
+  .now{padding:20px;border-radius:22px}.now .clock{font-size:56px}.now .acts{margin-left:0;width:100%}.now .acts .btn{flex:1}
+  .tl > li{grid-template-columns:56px 18px minmax(0,1fr);column-gap:10px}.tl .nowline{grid-template-columns:56px minmax(0,1fr)}
+  .tl .card{grid-template-columns:minmax(0,1fr);padding:10px 12px}.tl .r{grid-row:auto;grid-column:1;justify-content:flex-start}
+  .tl time,.tl .when{font-size:14px}
+  .c-opt{display:none}
+  .tbl td,.tbl th{padding-left:12px;padding-right:12px}
+  .legend{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grid2{grid-template-columns:1fr}
+  .app.sheet-open .mid{display:none}
+  .sheet{position:static;height:auto;min-height:calc(100dvh - 76px);border-radius:0;box-shadow:none}
+  .sheet-h{padding:8px 8px 0 16px}.sheet-b{padding:8px 16px 24px;overflow:visible}.sheet-f{padding:12px 16px;position:sticky;bottom:76px;background:var(--surface)}
+  .floatbar{bottom:88px;border-radius:18px;flex-wrap:nowrap;overflow-x:auto;width:auto;padding:8px 10px 8px 16px}.floatbar .btn{flex:none}
+  .botnav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;height:76px;padding:0 8px env(safe-area-inset-bottom);background:var(--surface);border-top:1px solid var(--line);z-index:20}
+  .botnav a{display:grid;place-content:center;justify-items:center;gap:2px;color:var(--ink-2);text-decoration:none;font:600 13px/1.2 "Atkinson Hyperlegible Next","Atkinson Hyperlegible",Verdana,"Segoe UI",sans-serif}
+  .botnav a i{display:grid;place-items:center;width:56px;height:30px;border-radius:15px}
+  .botnav a[aria-current]{color:var(--ink);font-weight:800}
+  .botnav a[aria-current] i{background:var(--brand-fill);color:var(--on-brand)}
+  .botnav a:focus-visible{outline-offset:-6px}
+}
+@media (prefers-reduced-motion:no-preference){.btn,.pill,.nav a.it{transition:background-color .12s ease,border-color .12s ease,transform .08s ease}}
+
+.sys{max-width:1120px;margin:0 auto;padding:40px 24px 96px}
+.sys-head{margin-bottom:40px}.sys-kicker{color:var(--ink-3);margin:0 0 6px}.sys h1{margin:0 0 12px}.sys-lede{max-width:68ch;color:var(--ink-2);margin:0 0 16px}
+.sys-links{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:0}.sys-links a{padding:8px 0}
+.sys section{margin-top:48px}.sys h2{margin:0 0 8px}.sys h3{margin:20px 0 8px;font-size:13px;font-weight:600;color:var(--ink-2)}
+.sys-note{color:var(--ink-2);max-width:72ch;margin:0 0 16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.themebox{padding:16px 20px 20px;border:1px solid var(--line);border-radius:var(--r-box,8px)}.themebox-h{margin:0;font-weight:600}
+.sw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:12px}.tok{display:grid;gap:2px;font-size:12px}.sw-chip{height:40px;border-radius:var(--r-ctl,6px);border:1px solid var(--line)}.tok code{font-size:11.5px}.tok small{color:var(--ink-3)}
+.type-row{display:grid;grid-template-columns:220px 1fr;gap:16px;padding:12px 0;border-top:1px solid var(--line);align-items:baseline}.type-spec{font-size:12px;color:var(--ink-3)}
+.space-row{display:flex;align-items:center;gap:12px;margin:6px 0}.space-row code{width:48px;font-size:12px}.space-row span{height:12px;background:var(--brand);border-radius:2px}
+.rad-list{display:flex;flex-wrap:wrap;gap:20px;margin-bottom:20px}.rad{display:grid;gap:4px;font-size:12px;width:120px}.rad span{height:64px;border:1.5px solid var(--ink-3);background:var(--sunken)}.rad small{color:var(--ink-3)}
+.row-wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;max-width:900px}
+.sys code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+@media (max-width:720px){.two{grid-template-columns:1fr}.type-row{grid-template-columns:1fr;gap:4px}.sys{padding:24px 16px 96px}}
+.t-x{font-size:64px;font-weight:800;letter-spacing:-.03em;line-height:1}.t-h1{font-size:32px;font-weight:800;letter-spacing:-.015em;line-height:1.15}.t-h2{font-size:20px;font-weight:700}.t-b{font-size:16px}.t-s{font-size:15px;color:var(--ink-3)}
+.sys h1{font-size:44px}.sys h2{font-size:26px;font-weight:800}.sys{--r-ctl:12px;--r-box:20px}.sys .themebox{border:0}
+.navdemo{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}.navdemo .nav{position:static;height:auto;width:256px;background:var(--bg);border-radius:20px}.navdemo .botnav{display:grid;position:static;grid-template-columns:repeat(4,1fr);width:360px;height:76px;padding:0 8px;background:var(--surface);border-radius:20px;border:1px solid var(--line)}
+.navdemo .botnav a{display:grid;place-content:center;justify-items:center;gap:2px;color:var(--ink-2);text-decoration:none;font:600 13px/1.2 "Atkinson Hyperlegible Next","Atkinson Hyperlegible",Verdana,"Segoe UI",sans-serif}.navdemo .botnav a i{display:grid;place-items:center;width:56px;height:30px;border-radius:15px}.navdemo .botnav a[aria-current]{color:var(--ink);font-weight:800}.navdemo .botnav a[aria-current] i{background:var(--brand-fill);color:var(--on-brand)}.proto{position:fixed;right:12px;bottom:76px;z-index:90;font:500 12px/1.3 system-ui,sans-serif;background:#1d1f21;color:#fff;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.3)}.proto summary{cursor:pointer;padding:7px 11px;list-style:none}.proto summary::-webkit-details-marker{display:none}.proto nav{display:grid;padding:0 6px 6px}.proto a,.proto button{color:#fff;text-decoration:none;padding:6px 8px;border-radius:5px;background:none;border:0;font:inherit;text-align:left;cursor:pointer}.proto a[aria-current]{background:#3a3d40}.proto a:hover,.proto button:hover{background:#2c2f32}.proto :focus-visible{outline:2px solid #fff;outline-offset:1px}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a><main class="sys" id="main">
+<header class="sys-head"><p class="sys-kicker">CORE design template 3 of 3</p><h1>Daybook</h1><p class="sys-lede">CORE organised by the day instead of by module. Home is a timeline of what happened, what is waiting and what comes next; the menu lists tasks an employee knows (Requests, Tasks, Time and pay) before it lists modules. Records and forms open in a sheet beside what you were looking at. Built phone-first, with large type and 44 px controls.</p>
+<p class="sys-links"><a href="home.html">Home</a><a href="module.html">Module</a><a href="list.html">List</a><a href="record.html">Record</a><a href="form.html">Form</a><a href="mobile.html">Mobile</a><button type="button" class="btn" data-theme-toggle aria-pressed="false">Switch light / dark</button></p></header>
+<section><h2>Colour</h2><p class="sys-note">The company’s <code>--accent</code> becomes the “now” colour: one solid slab on Home and the line that marks the present in every timeline. The <code>--brand</code> colour is kept for the single primary action and the current menu item. Ink on the slab is derived from the accent itself.</p><div class="two"><div class="themebox" data-theme="light"><p class="themebox-h">Light</p><h3>Brand (set per company)</h3><div class="sw-grid"><div class="tok"><span class="sw-chip" style="background:var(--brand-fill)"></span><code>--brand-fill</code><small>primary action, current item</small></div><div class="tok"><span class="sw-chip" style="background:var(--brand-ink)"></span><code>--brand-ink</code><small>links</small></div><div class="tok"><span class="sw-chip" style="background:var(--brand-tint)"></span><code>--brand-tint</code><small>selected row</small></div><div class="tok"><span class="sw-chip" style="background:var(--now)"></span><code>--now</code><small>now slab, now line, counts</small></div><div class="tok"><span class="sw-chip" style="background:var(--on-now)"></span><code>--on-now</code><small>ink on the slab</small></div><div class="tok"><span class="sw-chip" style="background:var(--now-soft)"></span><code>--now-soft</code><small>approver note, geofence</small></div><div class="tok"><span class="sw-chip" style="background:var(--now-ink)"></span><code>--now-ink</code><small>now label</small></div></div><h3>Surfaces and ink</h3><div class="sw-grid"><div class="tok"><span class="sw-chip" style="background:var(--bg)"></span><code>--bg</code><small>page</small></div><div class="tok"><span class="sw-chip" style="background:var(--surface)"></span><code>--surface</code><small>panels, sheet</small></div><div class="tok"><span class="sw-chip" style="background:var(--sunken)"></span><code>--sunken</code><small>hover, map</small></div><div class="tok"><span class="sw-chip" style="background:var(--line)"></span><code>--line</code><small>rules, timeline</small></div><div class="tok"><span class="sw-chip" style="background:var(--line-2)"></span><code>--line-2</code><small>control border</small></div><div class="tok"><span class="sw-chip" style="background:var(--ink)"></span><code>--ink</code><small>text, focus ring</small></div><div class="tok"><span class="sw-chip" style="background:var(--ink-2)"></span><code>--ink-2</code><small>secondary</small></div><div class="tok"><span class="sw-chip" style="background:var(--ink-3)"></span><code>--ink-3</code><small>meta</small></div></div><h3>Status</h3><div class="sw-grid"><div class="tok"><span class="sw-chip" style="background:var(--ok)"></span><code>--ok</code><small></small></div><div class="tok"><span class="sw-chip" style="background:var(--warn)"></span><code>--warn</code><small></small></div><div class="tok"><span class="sw-chip" style="background:var(--bad)"></span><code>--bad</code><small></small></div><div class="tok"><span class="sw-chip" style="background:var(--info)"></span><code>--info</code><small></small></div><div class="tok"><span class="sw-chip" style="background:var(--ok-tint)"></span><code>--ok-tint</code><small></small></div><div class="tok"><span class="sw-chip" style="background:var(--warn-tint)"></span><code>--warn-tint</code><small></small></div><div class="tok"><span class="sw-chip" style="background:var(--bad-tint)"></span><code>--bad-tint</code><small></small></div><div class="tok"><span class="sw-chip" style="background:var(--info-tint)"></span><code>--info-tint</code><small></small></div></div></div><div class="themebox" data-theme="dark"><p class="themebox-h">Dark</p><h3>Brand (set per company)</h3><div class="sw-grid"><div class="tok"><span class="sw-chip" style="background:var(--brand-fill)"></span><code>--brand-fill</code><small>primary action, current item</small></div><div class="tok"><span class="sw-chip" style="background:var(--brand-ink)"></span><code>--brand-ink</code><small>links</small></div><div class="tok"><span class="sw-chip" style="background:var(--brand-tint)"></span><code>--brand-tint</code><small>selected row</small></div><div class="tok"><span class="sw-chip" style="background:var(--now)"></span><code>--now</code><small>now slab, now line, counts</small></div><div class="tok"><span class="sw-chip" style="background:var(--on-now)"></span><code>--on-now</code><small>ink on the slab</small></div><div class="tok"><span class="sw-chip" style="background:var(--now-soft)"></span><code>--now-soft</code><small>approver note, geofence</small></div><div class="tok"><span class="sw-chip" style="background:var(--now-ink)"></span><code>--now-ink</code><small>now label</small></div></div><h3>Surfaces and ink</h3><div class="sw-grid"><div class="tok"><span class="sw-chip" style="background:var(--bg)"></span><code>--bg</code><small>page</small></div><div class="tok"><span class="sw-chip" style="background:var(--surface)"></span><code>--surface</code><small>panels, sheet</small></div><div class="tok"><span class="sw-chip" style="background:var(--sunken)"></span><code>--sunken</code><small>hover, map</small></div><div class="tok"><span class="sw-chip" style="background:var(--line)"></span><code>--line</code><small>rules, timeline</small></div><div class="tok"><span class="sw-chip" style="background:var(--line-2)"></span><code>--line-2</code><small>control border</small></div><div class="tok"><span class="sw-chip" style="background:var(--ink)"></span><code>--ink</code><small>text, focus ring</small></div><div class="tok"><span class="sw-chip" style="background:var(--ink-2)"></span><code>--ink-2</code><small>secondary</small></div><div class="tok"><span class="sw-chip" style="background:var(--ink-3)"></span><code>--ink-3</code><small>meta</small></div></div><h3>Status</h3><div class="sw-grid"><div class="tok"><span class="sw-chip" style="background:var(--ok)"></span><code>--ok</code><small></small></div><div class="tok"><span class="sw-chip" style="background:var(--warn)"></span><code>--warn</code><small></small></div><div class="tok"><span class="sw-chip" style="background:var(--bad)"></span><code>--bad</code><small></small></div><div class="tok"><span class="sw-chip" style="background:var(--info)"></span><code>--info</code><small></small></div><div class="tok"><span class="sw-chip" style="background:var(--ok-tint)"></span><code>--ok-tint</code><small></small></div><div class="tok"><span class="sw-chip" style="background:var(--warn-tint)"></span><code>--warn-tint</code><small></small></div><div class="tok"><span class="sw-chip" style="background:var(--bad-tint)"></span><code>--bad-tint</code><small></small></div><div class="tok"><span class="sw-chip" style="background:var(--info-tint)"></span><code>--info-tint</code><small></small></div></div></div></div></section>
+<section><h2>Type</h2><p class="sys-note">Atkinson Hyperlegible Next, a face drawn so that similar letters and figures stay apart (1, l and I; 0 and O), which matters for employee numbers, asset tags and amounts read on a phone. Body is 16 px; nothing is set below 14 px.</p><div class="type-list"><div class="type-row"><div class="type-spec">Clock 64/61, 800</div><div class="t-x">1:54 PM</div></div><div class="type-row"><div class="type-spec">Page title 32/37, 800</div><div class="t-h1">Tuesday, 1 December</div></div><div class="type-row"><div class="type-spec">Section 20/25, 700</div><div class="t-h2">Who decides</div></div><div class="type-row"><div class="type-spec">Body 16/24, 400</div><div class="t-b">Clocked in since 8:42 AM at the Makati office.</div></div><div class="type-row"><div class="type-spec">Meta 15/22, 400</div><div class="t-s">AST-0187, LTDC-0142, ₱31,482.50, Il1 O0</div></div></div></section>
+<section><h2>Spacing</h2><p class="sys-note">A 4 px base with large steps. Touch targets are at least 44 px; list rows 64 px; the page breathes at 28–40 px.</p><div class="space-list"><div class="space-row"><code>4px</code><span style="width:4px"></span></div><div class="space-row"><code>8px</code><span style="width:8px"></span></div><div class="space-row"><code>12px</code><span style="width:12px"></span></div><div class="space-row"><code>16px</code><span style="width:16px"></span></div><div class="space-row"><code>20px</code><span style="width:20px"></span></div><div class="space-row"><code>28px</code><span style="width:28px"></span></div><div class="space-row"><code>40px</code><span style="width:40px"></span></div><div class="space-row"><code>56px</code><span style="width:56px"></span></div></div></section>
+<section><h2>Radii and elevation</h2><p class="sys-note">Radius follows size, so it tells you what kind of thing you are looking at: 10–12 px for controls, 16 px for a timeline entry, 20 px for panels, 24–28 px for the slab and the sheet, and a full pill for filters. Only the sheet and the floating action bar cast a shadow.</p><div class="rad-list"><div class="rad"><span style="border-radius:12px"></span><code>12px</code><small>buttons, inputs</small></div><div class="rad"><span style="border-radius:16px"></span><code>16px</code><small>timeline entry</small></div><div class="rad"><span style="border-radius:20px"></span><code>20px</code><small>panel, table</small></div><div class="rad"><span style="border-radius:24px"></span><code>24px</code><small>now slab</small></div><div class="rad"><span style="border-radius:28px 0 0 28px"></span><code>28px 0 0 28px</code><small>sheet</small></div><div class="rad"><span style="border-radius:999px"></span><code>999px</code><small>filter pill</small></div></div>
+<div class="rad-list"><div class="rad"><span style="border-radius:var(--r-ctl,6px);box-shadow:var(--sh-float);border-color:transparent;background:var(--surface)"></span><small>floating action bar</small></div><div class="rad"><span style="border-radius:var(--r-ctl,6px);box-shadow:var(--sh-sheet);border-color:transparent;background:var(--surface)"></span><small>sheet edge</small></div></div></section>
+<section><h2>Buttons</h2><p class="sys-note">One maroon button per screen, for the thing most people came to do. The extra-large size is for the one-decision screens: clock in, clock out, check a guest in.</p><div class="row-wrap"><button class="btn btn-primary" type="button">Submit for approval</button><button class="btn" type="button">Open task</button><button class="btn btn-quiet" type="button">Cancel</button><button class="btn btn-danger" type="button">Withdraw</button><button class="btn" type="button" disabled>Clock out</button><button class="btn btn-sm" type="button">Confirm</button><button class="btn btn-primary btn-xl" type="button">Clock in at 8:42 AM</button><button class="pill" type="button" aria-pressed="true">Warranty ends in 90 days</button><button class="pill" type="button" aria-pressed="false">Laptops</button></div></section>
+<section><h2>Inputs</h2><p class="sys-note">Labels sit above the field. An error states what is wrong and how to fix it, and is tied to its field with <code>aria-describedby</code>.</p><div class="form-grid"><div class="field"><label for="y1">From</label><input class="input" id="y1" value="Tue, Nov 24, 2026"></div><div class="field"><label for="y2">To</label><input class="input" id="y2" value="Fri, Nov 27, 2026" aria-invalid="true" aria-describedby="y2e"><p class="err" id="y2e"><svg class="mk" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" fill="currentColor"/></svg>Nov 27 is already in an approved request. End this leave on Nov 26.</p></div><div class="field"><label for="y3">Request</label><select class="input" id="y3"><option>Sick Leave</option></select><p class="hint">12 Sick Leave days left this year.</p></div><div class="field"><label for="y4">Employee number</label><input class="input" id="y4" value="LTDC-0142" disabled></div></div></section>
+<section><h2>Tags and status</h2><p class="sys-note">Every status has a shape and a word as well as a colour, so it reads without colour vision and in print.</p><div class="row-wrap"><span class="tag s-ok"><svg class="mk" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="currentColor"/></svg>Approved</span><span class="tag s-warn"><svg class="mk" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.2 11.2 10.500H.8z" fill="currentColor"/></svg>Returned</span><span class="tag s-bad"><svg class="mk" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" fill="currentColor"/></svg>Overdue</span><span class="tag s-info"><svg class="mk" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .8 11.2 6 6 11.2.8 6z" fill="currentColor"/></svg>In progress</span><span class="tag s-wait"><svg class="mk" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="3.8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Pending</span><span class="tag s-off"><svg class="mk" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8" stroke="currentColor" stroke-width="2"/></svg>Withdrawn</span><span class="tag fill s-warn"><svg class="mk" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.2 11.2 10.500H.8z" fill="currentColor"/></svg>Returned for revision</span><span class="tag fill s-ok"><svg class="mk" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="currentColor"/></svg>With pay</span><span class="key">AST-0187</span></div></section>
+<section><h2>Table</h2><div class="tblwrap" style="max-width:860px;overflow-x:auto"><table class="tbl"><thead><tr><th><input type="checkbox" aria-label="Select all"></th><th>Asset</th><th>Status</th><th aria-sort="ascending"><button type="button">Warranty until <svg class="i" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 15 7-7 7 7"/></svg></button></th></tr></thead><tbody><tr aria-selected="true"><td style="width:54px"><input type="checkbox" checked aria-label="Select AST-0187"></td><td><a href="#">Lenovo ThinkPad T14</a><div class="muted" style="font-size:15px">AST-0187, Laptop</div></td><td><span class="tag s-warn"><svg class="mk" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.2 11.2 10.500H.8z" fill="currentColor"/></svg>Ticket open</span></td><td>Dec 20, 2026</td></tr><tr><td><input type="checkbox" aria-label="Select AST-0205"></td><td><a href="#">MacBook Air 13 M2</a><div class="muted" style="font-size:15px">AST-0205, Laptop</div></td><td><span class="tag s-wait"><svg class="mk" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="3.8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>In stock</span></td><td>Jan 30, 2027</td></tr></tbody></table></div>
+<h3>Timeline</h3><ol class="tl" style="max-width:640px"><li class="past"><time>8:42 AM</time><span class="node c-ok"><svg class="mk" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="currentColor"/></svg></span><div class="card"><span class="t">Clocked in at the Makati office</span></div></li><li class="nowline" aria-label="Now, 1:54 PM"><b>1:54 PM</b><i></i></li><li class=""><span class="when">Overdue</span><span class="node c-bad"><svg class="mk" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" fill="currentColor"/></svg></span><div class="card do"><span class="t">Gradebook: import class lists from the SIS</span><span class="m">LEA-7 was due Friday, Nov 27</span><span class="r"><a class="btn btn-sm" href="#">Open task</a></span></div></li><li class=""><time>6:00 PM</time><span class="node c-wait"><svg class="mk" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="3.8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span><div class="card"><span class="t">Clock out</span></div></li></ol></section>
+<section><h2>Navigation</h2><p class="sys-note">What an employee does comes first (Today, Requests, Tasks, Time and pay); modules follow for the people who work in them. On a phone the first three and Everything sit in the bottom bar.</p><div class="navdemo"><nav class="nav" aria-label="CORE"><a class="logo" href="home.html"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="var(--brand-fill)"/><path d="M16 8v8l5 3.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>CORE</a><a class="it" href="home.html" aria-current="page"><svg class="i" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>Today<span class="n" aria-label="3 waiting">3</span></a><a class="it" href="record.html"><svg class="i" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>Requests<span class="n" aria-label="1 waiting">1</span></a><a class="it" href="#"><svg class="i" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Tasks<span class="n" aria-label="5 waiting">5</span></a><a class="it" href="#"><svg class="i" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 20V4h5a4.5 4.5 0 0 1 0 9H8M5 7.500h13M5 10.500h13"/></svg>Time and pay</a><a class="it" href="#"><svg class="i" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M3 19h18"/></svg>Equipment</a><a class="it" href="#"><svg class="i" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 14v-2a7 7 0 0 1 14 0v2"/><rect x="3.5" y="13" width="4" height="6" rx="1.5"/><rect x="16.5" y="13" width="4" height="6" rx="1.5"/></svg>Help from IT</a><div class="nav-h">Modules</div><a class="it" href="#"><svg class="i" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4 8 4.5-8 4.5-8-4.5z"/><path d="m4 13 8 4.5 8-4.5"/></svg>Projects</a><a class="it" href="#"><svg class="i" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>Documents</a><a class="it" href="#"><svg class="i" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3.5v-3.5H6a2 2 0 0 1-2-2z"/></svg>Chat<span class="n" aria-label="8 waiting">8</span></a>
+<div class="me"><span class="avatar">JD</span><div><b>Juan Dela Cruz</b><div class="muted" style="font-size:14px">Software Engineer</div></div></div></nav><nav class="botnav" aria-label="CORE"><a href="home.html" aria-current="page"><i><svg class="i" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg></i><span>Today</span></a><a href="record.html"><i><svg class="i" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg></i><span>Requests</span></a><a href="#"><i><svg class="i" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></i><span>Tasks</span></a><a href="#"><i><svg class="i" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg></i><span>Everything</span></a></nav></div></section>
+<section><h2>Empty state</h2><div class="empty"><h2>Nothing needs you today</h2><p>No requests to revise, no tasks due, nothing to confirm. Your next task is due Thursday.</p><a class="btn" href="#">See the week</a></div></section>
+<section><h2>Focus</h2><p class="sys-note">A 3 px ring in the text colour with a 3 px gap, so it shows on white, on the page grey, on the gold slab and on maroon alike. Shown here forced on.</p><div class="row-wrap focus-demo"><button class="btn btn-primary" style="outline:3px solid var(--ink);outline-offset:3px" type="button">Submit for approval</button><input class="input" style="max-width:220px;outline:3px solid var(--ink);outline-offset:2px;border-color:var(--ink)" value="Focused field" aria-label="Focused field"><button class="pill" style="outline:3px solid var(--ink);outline-offset:3px" type="button" aria-pressed="false">Laptops</button><a href="#" style="outline:3px solid var(--ink);outline-offset:3px;border-radius:6px">A focused link</a></div></section>
+</main>
+<details class="proto"><summary>Daybook: pages</summary><nav aria-label="Prototype pages"><a href="home.html">Home</a><a href="module.html">Module</a><a href="list.html">List</a><a href="record.html">Record</a><a href="form.html">Form</a><a href="mobile.html">Mobile</a><a href="system.html" aria-current="page">Design system</a><button type="button" data-theme-toggle aria-pressed="false">Light / dark</button></nav></details>
+<script>
+(function(){var d=document.documentElement;
+document.addEventListener('click',function(e){var t=e.target.closest('[data-theme-toggle]');if(t){var dark=d.dataset.theme?d.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;d.dataset.theme=dark?'light':'dark';t.setAttribute('aria-pressed',String(!dark));}
+var c=e.target.closest('[data-close]');if(c){var el=document.querySelector(c.dataset.close);if(el)el.hidden=true;}
+var o=e.target.closest('[data-open]');if(o){var el2=document.querySelector(o.dataset.open);if(el2){el2.hidden=false;var f=el2.querySelector('input,button,select,textarea');if(f)f.focus();}}});
+if(navigator.webdriver){var p=document.querySelector('.proto');if(p)p.remove();}
+})();
+document.addEventListener('change',function(e){if(e.target.matches('.tbl tbody input[type=checkbox]')){e.target.closest('tr').setAttribute('aria-selected',e.target.checked);var n=document.querySelectorAll('.tbl tbody input:checked').length;var b=document.querySelector('.floatbar');if(b){b.hidden=n===0;b.querySelector('b').textContent=n+' selected';}}});
+document.addEventListener('click',function(e){var c=e.target.closest('button.pill');if(c)c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')!=='true');});</script>
+</body>
+</html>
