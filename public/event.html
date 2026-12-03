@@ -57,6 +57,19 @@
     .ev-title { margin-top: 14px; }
     .small-print { color: var(--muted); font-size: 15px; margin-top: 16px; }
     .ev-intro ul, .ev-intro ol { padding-left: 1.4em; } .ev-intro blockquote { margin: 0 0 12px; padding-left: 12px; border-left: 4px solid var(--accent); }
+    /* Pick your name (0.84): the name list as large buttons, the confirm, and the status tags. */
+    input[type='search'] { -webkit-appearance: none; appearance: none; }
+    .hint { color: var(--muted); font-size: 15px; margin: 8px 0 4px; min-height: 1.5em; }
+    .picks { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+    .picks button.pick { margin: 0; text-align: left; padding: 10px 16px; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); font-weight: 700; letter-spacing: 0.01em; overflow-wrap: anywhere; }
+    .picks button.pick:active, .picks button.pick:hover { background: var(--brand-soft); border-color: var(--brand); }
+    .or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; margin: 22px 0 0; }
+    .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
+    .chosen { font-size: 26px; font-weight: 800; color: var(--text); margin: 14px 0 4px; padding: 14px 16px; border-radius: 10px; background: var(--brand-soft); overflow-wrap: anywhere; }
+    .tag { display: inline-block; margin: 0 0 10px; padding: 4px 12px; border-radius: 999px; font-size: 14px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+    .tag.pending { background: var(--warn-soft); color: var(--warn); }
+    .tag.seated { background: var(--success-soft); color: var(--success); }
+    .big { text-transform: uppercase; }
     footer { padding: 12px 16px 24px; color: var(--muted); font-size: 14px; text-align: center; }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
   </style>

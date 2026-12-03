@@ -1475,6 +1475,130 @@ await journey('Event check-in by name: the switch, a listed name checks in and s
   for (const x of [p, out, two, after]) if (GUEST_NEVER.test(await textOf(x))) throw new Error(`The guest page said: ${(await textOf(x)).match(GUEST_NEVER)[0]}`);
 });
 
+await journey('Event pick your name (venue QR only): the switch needs the presence key, a phone types 3 letters and picks its name, PENDING SEATING, staff get the notification and seat the guest, the phone shows the table; a walk-in fills the form and is seated', async (pages) => {
+  const P = await journeyEvent('Pick Gala', [evRow('K1', 'Juan', 'Dela Cruz', 'event.demo', { company: 'Northbay Bank' }), evRow('K2', 'Ana', 'Delgado', ''), evRow('K3', 'Maria', 'Santos', '', { company: 'Acme Corp' }), evRow('K4', 'Maria', 'Santos', '', { company: 'Harbor Life', mobile: '0917 555 0404' })]);
+  // The Super Administrator: the choice is greyed until the presence key is on.
+  const d = await signIn('eventlead.demo');
+  pages.push(d);
+  await d.goto(`${BASE}/#/customapp/control?e=${P.id}`);
+  await d.waitForSelector('[data-checkin-mode][value="pick"]');
+  if (!(await d.isDisabled('[data-checkin-mode][value="pick"]'))) throw new Error('Pick your name can be chosen without the presence key.');
+  if (!/Turn on the presence key below first/.test(await textOf(d, '[data-checkin-modes]'))) throw new Error('The switch does not say the key is needed.');
+  const on = await lead('POST', `${P.base}/qr-key`, { on: true });
+  await d.reload();
+  await d.waitForSelector('[data-checkin-mode][value="pick"]:not([disabled])');
+  await d.check('[data-checkin-mode][value="pick"]');
+  await d.waitForSelector('.modal-backdrop:last-child .modal');
+  if (!/Only phones that scanned the reception QR with the presence key can use it/.test(await textOf(d, '.modal-backdrop:last-child .modal'))) throw new Error('The confirm does not say it is for the venue QR only.');
+  await d.click('.modal-backdrop:last-child button[type=submit]');
+  await d.waitForFunction(() => document.querySelector('[data-mode-state]')?.textContent === 'Pick your name from the list (venue QR only)', null, { timeout: 6000 });
+  await noErrorToast(d, 'Guest check-in: pick');
+  // A phone without the key (the address typed): told to scan the reception QR, no form.
+  const typed = await guestPhone();
+  pages.push(typed);
+  await typed.goto(`${BASE}/event/${P.code}`);
+  await typed.waitForSelector('#box h1');
+  if (!/Scan the QR code at the reception to check in\./.test(await textOf(typed, '#box h1')) || (await typed.locator('#pk-q').count())) throw new Error(`Without the key: ${await textOf(typed, '#box')}`);
+  // A phone that scanned it: 3 letters, the list, the keyboard, Is this you?, Yes, this is me.
+  const p = await guestPhone();
+  pages.push(p);
+  await p.goto(`${BASE}/event/${P.code}#k=${on.key}`);
+  await p.waitForSelector('#pk-q');
+  if (new URL(p.url()).hash) throw new Error('The key stays in the address bar.');
+  if (!/Type the first 3 letters of your surname\./.test(await textOf(p, '#pk-intro')) || (await textOf(p, 'label[for="pk-q"]')).trim() !== 'Surname') throw new Error('The pick form is not as designed.');
+  if ((await p.$eval('#pk-q', (e) => e.getBoundingClientRect().height)) < 52) throw new Error('The surname box is under 52 px.');
+  await p.type('#pk-q', 'De');
+  await p.waitForFunction(() => /Type 1 more letter/.test(document.getElementById('pk-help').textContent), null, { timeout: 4000 });
+  if (await p.locator('.picks button').count()) throw new Error('Names shown before 3 letters.');
+  await p.type('#pk-q', 'la');
+  await p.waitForSelector('.picks button', { timeout: 6000 });
+  const labels = await p.$$eval('.picks button', (bs) => bs.map((b) => b.textContent.trim()));
+  if (JSON.stringify(labels) !== JSON.stringify(['DELA CRUZ, Juan'])) throw new Error(`The list for "Dela": ${labels.join(' | ')}`);
+  if (!/1 name\. Tap yours\./.test(await textOf(p, '#pk-help'))) throw new Error(`The list's status line: ${await textOf(p, '#pk-help')}`);
+  if ((await p.$eval('.picks button', (e) => e.getBoundingClientRect().height)) < 52) throw new Error('A name button is under 52 px.');
+  await p.focus('#pk-q');
+  await p.keyboard.press('ArrowDown');
+  if ((await p.evaluate(() => document.activeElement?.textContent?.trim())) !== 'DELA CRUZ, Juan') throw new Error('The down arrow does not reach the list.');
+  if (await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) throw new Error('The pick form scrolls sideways at 390 px.');
+  // Two of the same name show their company.
+  const two = await guestPhone();
+  pages.push(two);
+  await two.goto(`${BASE}/event/${P.code}#k=${on.key}`);
+  await two.waitForSelector('#pk-q');
+  await two.type('#pk-q', 'santos');
+  await two.waitForSelector('.picks button', { timeout: 6000 });
+  const santos = await two.$$eval('.picks button', (bs) => bs.map((b) => b.textContent.trim()));
+  if (JSON.stringify(santos) !== JSON.stringify(['SANTOS, Maria (Acme Corp)', 'SANTOS, Maria (Harbor Life)'])) throw new Error(`Two of a name: ${santos.join(' | ')}`);
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('#pk-chosen');
+  if ((await textOf(p, '#pk-chosen')).trim() !== 'DELA CRUZ, Juan' || !/Is this you\?/.test(await textOf(p, '#box h1'))) throw new Error(`The confirm: ${await textOf(p, '#box')}`);
+  await p.waitForTimeout(1200);
+  await p.click('#go');
+  await p.waitForFunction(() => /You're checked in, Juan\./.test(document.getElementById('box').textContent), null, { timeout: 8000 });
+  if ((await textOf(p, '#st-tag')).trim() !== 'PENDING SEATING') throw new Error(`The tag: ${await textOf(p, '#st-tag')}`);
+  if (!/We're choosing your table\. This page updates by itself\./.test(await textOf(p, '#st-line'))) throw new Error(`Pending: ${await textOf(p, '#box')}`);
+  // Staff: every staff member is told; Juan's owner opens it from the bell and seats him.
+  for (const who of [lead, staffA]) {
+    const n = (await who('GET', '/api/notifications')).items.find((x) => x.title === 'Juan DELA CRUZ (Northbay Bank) checked in on the guest page and is waiting for a table');
+    if (!n || !n.link.includes(`guest=`)) throw new Error('A staff member was not told of Juan.');
+  }
+  const s = await signIn('event.demo');
+  pages.push(s);
+  await s.goto(`${BASE}/#/customapp/queue?e=${P.id}`);
+  await s.waitForSelector('#notif-btn');
+  await s.click('#notif-btn');
+  await s.waitForSelector('#notif-pop .notif-open');
+  const item = s.locator('#notif-pop .notif-open', { hasText: 'Juan DELA CRUZ' }).first();
+  await item.click();
+  await s.waitForSelector('.ca-sheet [data-recs] .ca-table', { timeout: 8000 });
+  if (!/Dela Cruz/.test(await textOf(s, '.ca-sheet'))) throw new Error('The notification did not open Juan.');
+  await s.click('.ca-sheet [data-recs] .ca-table');
+  await s.waitForSelector('.ca-sheet [data-confirm]');
+  const seatText = (await textOf(s, '.ca-sheet [data-confirm]')).trim();
+  await s.click('.ca-sheet [data-confirm]');
+  await s.waitForTimeout(700);
+  await noErrorToast(s, 'Seating the guest who picked his name');
+  await p.waitForSelector('#table-no', { timeout: 12000 });
+  const table = (await textOf(p, '#table-no')).trim();
+  if (!seatText.includes(table) || (await p.$eval('#table-no', (e) => getComputedStyle(e).textTransform)) !== 'uppercase') throw new Error(`The phone shows ${table}; staff chose "${seatText}".`);
+  if (!/Your table:/.test(await textOf(p, '#box')) || (await textOf(p, '#st-tag')).trim() !== 'SEATED') throw new Error(`Seated: ${await textOf(p, '#box')}`);
+  // A walk-in: a name on the list is told to pick it; a new name is checked in, seated, and sees the table.
+  const w = await guestPhone();
+  pages.push(w);
+  await w.goto(`${BASE}/event/${P.code}#k=${on.key}`);
+  await w.waitForSelector('#walkin');
+  await w.click('#walkin');
+  await w.waitForSelector('#w-surname');
+  for (const [id, label] of [['w-surname', 'Surname'], ['w-first', 'First name'], ['w-company', 'Company']]) if ((await textOf(w, `label[for="${id}"]`)).trim() !== label) throw new Error(`#${id} is not labelled ${label}.`);
+  await w.click('#go');
+  if (!/Type your surname\./.test(await textOf(w, '#wk-err'))) throw new Error('An empty surname is not pointed out.');
+  await w.fill('#w-surname', 'Delgado');
+  await w.fill('#w-first', 'Ana');
+  await w.fill('#w-company', 'Isla Savings');
+  await w.waitForTimeout(1600);
+  await w.click('#go');
+  await w.waitForSelector('#pk-find', { timeout: 8000 });
+  if (!/Your name is on the guest list\./.test(await textOf(w, '#box h1'))) throw new Error(`A listed name as a walk-in: ${await textOf(w, '#box')}`);
+  await w.click('#pk-find');
+  await w.waitForSelector('.picks button', { timeout: 6000 });
+  if ((await textOf(w, '.picks button')).trim() !== 'DELGADO, Ana') throw new Error('Find my name does not show her name.');
+  await w.click('#walkin');
+  await w.waitForSelector('#w-surname');
+  await w.fill('#w-surname', 'Domingo');
+  await w.fill('#w-first', 'Rafael');
+  await w.fill('#w-company', 'Acme Corp');
+  await w.waitForTimeout(1600);
+  await w.click('#go');
+  await w.waitForFunction(() => /You're checked in, Rafael\./.test(document.getElementById('box').textContent), null, { timeout: 8000 });
+  const rafael = (await lead('GET', `${P.base}/guests?q=Domingo`)).guests[0];
+  if (!rafael || !rafael.addedAtDoor || rafael.company !== 'Acme Corp' || rafael.arrival?.state !== 'checked_in') throw new Error(`The walk-in: ${JSON.stringify(rafael)}`);
+  if (!(await staffA('GET', '/api/notifications')).items.some((x) => x.title === 'Walk-in Rafael DOMINGO (Acme Corp) is waiting for a table')) throw new Error('Staff were not told of the walk-in.');
+  if (!(await P.cmd(lead, { type: 'assign', guestId: rafael.id, tableId: P.t(13).id, seatNo: 2 })).ok) throw new Error('The walk-in could not be seated.');
+  await w.waitForSelector('#table-no', { timeout: 12000 });
+  if ((await textOf(w, '#table-no')).trim() !== 'Table 13' || !/Seat 2/.test(await textOf(w, '#box'))) throw new Error(`The walk-in's phone: ${await textOf(w, '#box')}`);
+  for (const x of [typed, p, two, w]) if (GUEST_NEVER.test(await textOf(x))) throw new Error(`The guest page said: ${(await textOf(x)).match(GUEST_NEVER)[0]}`);
+});
+
 await journey('Event invitation: invite, open the link, Yes, seated at once, emails, door check-in by the link', async (pages) => {
   const { fakeSmtp } = await import('../test/support/mail-servers.js');
   const { parseMessage } = await import('../server/mail/mime.js');

@@ -4,6 +4,12 @@
 // switch is on "First and last name (guest list)" (0.76; 0.83.1), the guest types their first and
 // last name as on their invitation: a name on the uploaded guest list checks that guest in and the
 // page waits for the table as above; any other name gets the desk code like every other failure.
+// On "Pick your name from the list (venue QR only)" (0.84), only a phone that scanned the reception
+// QR (its presence key) can check in: the guest types the first 3 letters of their surname, picks
+// "SURNAME, First name" from at most 8 guests on the list not yet here (large buttons, arrow keys
+// move between them), and taps "Yes, this is me"; or taps "I'm a walk-in" and types their surname,
+// first name and company. Either way the page then shows PENDING SEATING, and the table once staff
+// choose it. The phone's device id (random, kept in this browser) goes with each of these requests.
 //
 // States: closed ("Registration opens at 6:00 PM.", no inputs), verify, pending (after 4 minutes it
 // adds that the desk can help), seated (the table number in large type), referred (a code to show at
@@ -53,6 +59,8 @@ let backoff = 0;
 let pendingSince = Number(store.get(`${STORE}:pending`)) || 0;
 
 function show(html, { focus = true } = {}) {
+  // The status region announces each new screen; the name list turns it off while it updates (0.84).
+  box.setAttribute('aria-live', 'polite');
   box.innerHTML = html;
   if (focus) box.querySelector('h1')?.focus({ preventScroll: false });
 }
@@ -68,14 +76,15 @@ function render(st, { focus = true, at = Date.now() } = {}) {
   const name = st.title || st.firstName || '';
   if (st.state === 'seated') {
     store.del(`${STORE}:pending`);
-    show(`<h1 tabindex="-1">Welcome${name ? `, ${esc(name)}` : ''}.</h1><p>Your seat is</p><span class="big" id="table-no">Table ${esc(st.table)}</span>${st.seat ? `<p class="seat">Seat ${esc(st.seat)}</p>` : ''}${st.emailed ? '<p class="ok" id="mail-line">We have emailed your table to you as well.</p>' : '<p class="ok" id="mail-line">Screenshot this screen to show the usher.</p>'}`, { focus });
+    // "Your table: TABLE 5 · Seat 3" (the table in capitals by the style, 0.84).
+    show(`<p class="tag seated" id="st-tag">SEATED</p><h1 tabindex="-1">Welcome${name ? `, ${esc(name)}` : ''}.</h1><p>Your table:</p><span class="big" id="table-no">Table ${esc(st.table)}</span>${st.seat ? `<p class="seat">Seat ${esc(st.seat)}</p>` : ''}${st.emailed ? '<p class="ok" id="mail-line">We have emailed your table to you as well.</p>' : '<p class="ok" id="mail-line">Screenshot this screen to show the usher.</p>'}`, { focus });
   } else if (st.state === 'pending') {
     if (!pendingSince) {
       pendingSince = Date.now();
       store.set(`${STORE}:pending`, String(pendingSince));
     }
     const still = Date.now() - pendingSince >= STILL_MS;
-    show(`<h1 tabindex="-1">You're checked in${name ? `, ${esc(name)}` : ''}.</h1><p>We're choosing your table. This page updates by itself.</p>${still ? '<p class="note">Still choosing. A staff member can help at the desk.</p>' : ''}`, { focus });
+    show(`<p class="tag pending" id="st-tag">PENDING SEATING</p><h1 tabindex="-1">You're checked in${name ? `, ${esc(name)}` : ''}.</h1><p id="st-line">We're choosing your table. This page updates by itself.</p>${still ? '<p class="note">Still choosing. A staff member can help at the desk.</p>' : ''}`, { focus });
   } else desk();
 }
 
@@ -131,28 +140,33 @@ addEventListener('offline', () => last && stamp(true));
 
 // ----- Verify -----
 // Send what the guest typed; a token (checked in) shows their status, anything else the desk's code.
+// What a check-in answered: a token (checked in) shows the status; anything else the desk's code,
+// with the same words whatever the reason (the server never says why).
+function checkedIn(out, again, help = 'A staff member will check you in.') {
+  if (out.token) {
+    token = out.token;
+    store.set(STORE, token);
+    history.replaceState(null, '', `${location.pathname}#s=${token}`);
+    seq = out.seq;
+    render(out);
+    stamp();
+    schedule(out.pollMs || 4000);
+  } else {
+    show(`<h1 tabindex="-1">Please see the registration desk and show this code: <span class="code">${esc(out.referral || '')}</span></h1><p id="ref-help">${help}</p><button type="button" class="link" id="again">Try again</button>`);
+    document.getElementById('again').addEventListener('click', again);
+  }
+}
+const noConnection = (again) => {
+  show('<h1 tabindex="-1">No connection</h1><p>Please try again in a moment, or go to the registration desk.</p><button type="button" id="again">Try again</button>');
+  document.getElementById('again').addEventListener('click', again);
+};
 async function sendVerify(body, again, byName = false) {
   try {
     const r = await fetch(`${api}/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store', referrerPolicy: 'no-referrer' });
-    const out = await r.json();
-    if (out.token) {
-      token = out.token;
-      store.set(STORE, token);
-      history.replaceState(null, '', `${location.pathname}#s=${token}`);
-      seq = out.seq;
-      render(out);
-      stamp();
-      schedule(out.pollMs || 4000);
-    } else {
-      // The same words whatever the reason (the server never says why); by name, that the staff will
-      // look the guest up on the guest list.
-      const help = byName ? 'We couldn\'t check you in with that name. The registration staff will look you up on the guest list and help you.' : 'A staff member will check you in.';
-      show(`<h1 tabindex="-1">Please see the registration desk and show this code: <span class="code">${esc(out.referral || '')}</span></h1><p id="ref-help">${help}</p><button type="button" class="link" id="again">Try again</button>`);
-      document.getElementById('again').addEventListener('click', again);
-    }
+    // By name, that the staff will look the guest up on the guest list.
+    checkedIn(await r.json(), again, byName ? 'We couldn\'t check you in with that name. The registration staff will look you up on the guest list and help you.' : undefined);
   } catch {
-    show('<h1 tabindex="-1">No connection</h1><p>Please try again in a moment, or go to the registration desk.</p><button type="button" id="again">Try again</button>');
-    document.getElementById('again').addEventListener('click', again);
+    noConnection(again);
   }
 }
 const busy = () => {
@@ -186,6 +200,169 @@ function nameForm() {
     busy();
     // Try again reads the event again: the switch may have changed back to the surname and digits.
     sendVerify({ first: f.first.value, last: f.last.value, website: f.website.value, elapsedMs: Date.now() - shownAt, k: store.get(KEY, sessionStorage) || undefined }, start, true);
+  });
+}
+
+// ----- Pick your name from the list (0.84, venue QR only) -----
+// This phone's id for the guest page's name list, made and signed by the server (POST …/device, once,
+// with the presence key) and kept in this browser: the server counts what one phone asks for and
+// checks in, and a picked name works only on the phone that saw it.
+const DEVICE = `ca-d2:${code}`;
+const deviceId = () => {
+  const d = store.get(DEVICE) || '';
+  return /^[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{22}$/.test(d) ? d : '';
+};
+// Ask for the phone's id first when it has none, then go on (next); a refusal shows the desk code.
+async function withDevice(next) {
+  if (deviceId()) return next();
+  try {
+    const r = await fetch(`${api}/device`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k: presenceKey() }), cache: 'no-store', referrerPolicy: 'no-referrer' });
+    const out = await r.json();
+    if (!out.device) return checkedIn(out, () => start(), PICK_HELP);
+    store.set(DEVICE, out.device);
+    next();
+  } catch {
+    noConnection(() => start());
+  }
+}
+const presenceKey = () => store.get(KEY, sessionStorage) || '';
+const letters = (v) => String(v || '').replace(/[^\p{L}]/gu, '').length;
+const PICK_HELP = 'We couldn\'t check you in. A staff member at the desk will help you.';
+// Without the presence key (the page was not opened from the reception QR): nothing to type here.
+function scanFirst() {
+  show('<h1 tabindex="-1">Scan the QR code at the reception to check in.</h1><p>Check-in works on a phone that scanned the QR code at the venue. Or go to the registration desk: a staff member will check you in.</p>');
+}
+async function pickPost(path, body, again) {
+  try {
+    const r = await fetch(`${api}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Event-Device': deviceId() }, body: JSON.stringify({ ...body, k: presenceKey() }), cache: 'no-store', referrerPolicy: 'no-referrer' });
+    return await r.json();
+  } catch {
+    noConnection(again);
+    return null;
+  }
+}
+function pickForm(surname = '') {
+  if (!presenceKey()) return scanFirst();
+  if (!deviceId()) return withDevice(() => pickForm(surname));
+  const shownAt = Date.now();
+  show(`<h1 tabindex="-1">Check in</h1><p id="pk-intro">Type the first 3 letters of your surname.</p>
+    <label for="pk-q">Surname</label>
+    <input id="pk-q" name="surname" type="search" maxlength="80" placeholder="e.g. Dela Cruz" autocapitalize="words" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-describedby="pk-help" aria-controls="pk-list" />
+    <p class="hint" id="pk-help" role="status" aria-live="polite">Your name shows after 3 letters.</p>
+    <ul class="picks" id="pk-list" aria-label="Names on the guest list"></ul>
+    <div class="or"><span>Not on the list?</span></div>
+    <button type="button" class="secondary" id="walkin">I'm a walk-in</button>`, { focus: false });
+  // The list changes with every letter: only the short line under the box is announced.
+  box.setAttribute('aria-live', 'off');
+  const q = document.getElementById('pk-q');
+  const help = document.getElementById('pk-help');
+  const list = document.getElementById('pk-list');
+  let timer = 0;
+  let asked = 0;
+  const buttons = () => [...list.querySelectorAll('button')];
+  const ask = async () => {
+    const n = ++asked;
+    const v = q.value;
+    if (letters(v) < 3) {
+      list.innerHTML = '';
+      help.textContent = letters(v) ? `Type ${3 - letters(v)} more letter${3 - letters(v) === 1 ? '' : 's'}.` : 'Your name shows after 3 letters.';
+      return;
+    }
+    let out;
+    try {
+      const r = await fetch(`${api}/names?q=${encodeURIComponent(v.slice(0, 80))}`, { headers: { 'X-Event-Key': presenceKey(), 'X-Event-Device': deviceId() }, cache: 'no-store', referrerPolicy: 'no-referrer' });
+      out = await r.json();
+    } catch {
+      if (n === asked) help.textContent = 'No connection. Keep typing, or try again in a moment.';
+      return;
+    }
+    if (n !== asked) return;
+    if (out.state !== 'names') return checkedIn(out, () => start(), PICK_HELP);
+    list.innerHTML = out.names.map((x, i) => `<li><button type="button" class="pick" data-i="${i}">${esc(x.label)}</button></li>`).join('');
+    help.textContent = out.names.length ? `${out.names.length} name${out.names.length === 1 ? '' : 's'}${out.more ? ': type more of your surname to see yours' : ''}. Tap yours.` : 'No name on the list starts with that. Check the spelling, or tap I\'m a walk-in.';
+    buttons().forEach((b) => b.addEventListener('click', () => confirmPick(out.names[Number(b.dataset.i)], shownAt, q.value)));
+  };
+  q.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(ask, 250);
+  });
+  // The keyboard: down from the box to the first name, up and down between names, up from the first back to the box.
+  q.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' && buttons().length) {
+      e.preventDefault();
+      buttons()[0].focus();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      clearTimeout(timer);
+      ask();
+    }
+  });
+  list.addEventListener('keydown', (e) => {
+    const all = buttons();
+    const i = all.indexOf(document.activeElement);
+    if (i < 0 || !['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+    e.preventDefault();
+    if (e.key === 'ArrowDown') all[Math.min(all.length - 1, i + 1)].focus();
+    else if (i === 0) q.focus();
+    else all[i - 1].focus();
+  });
+  document.getElementById('walkin').addEventListener('click', () => walkinForm());
+  q.value = surname;
+  q.focus();
+  if (surname) ask();
+}
+function confirmPick(choice, shownAt, typed) {
+  show(`<h1 tabindex="-1">Is this you?</h1><p class="chosen" id="pk-chosen">${esc(choice.label)}</p>
+    <form id="pf" novalidate>${TRAP}<button type="submit" id="go">Yes, this is me</button></form>
+    <button type="button" class="secondary" id="pk-back">No, go back</button>`);
+  document.getElementById('pk-back').addEventListener('click', () => pickForm(typed));
+  document.getElementById('pf').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    busy();
+    const out = await pickPost('pick', { pick: choice.pick, website: e.target.website.value, elapsedMs: Date.now() - shownAt }, () => start());
+    if (out) checkedIn(out, () => start(), PICK_HELP);
+  });
+}
+// "I'm a walk-in": surname, first name and company, all needed; letters, spaces and . , ' - & ( ) / only.
+const PLAIN = /^[\p{L}\p{M}\p{N} .,'’&()/-]+$/u;
+function walkinForm(values = {}) {
+  if (!presenceKey()) return scanFirst();
+  if (!deviceId()) return withDevice(() => walkinForm(values));
+  const shownAt = Date.now();
+  show(`<h1 tabindex="-1">I'm a walk-in</h1><p id="wk-intro">Type your name and company. You'll be checked in, and we'll choose your table.</p>
+    <form id="wf" novalidate>
+      <label for="w-surname">Surname</label><input id="w-surname" name="surname" required maxlength="80" autocomplete="family-name" autocapitalize="words" spellcheck="false" enterkeyhint="next" aria-describedby="wk-err" />
+      <label for="w-first">First name</label><input id="w-first" name="first" required maxlength="80" autocomplete="given-name" autocapitalize="words" spellcheck="false" enterkeyhint="next" aria-describedby="wk-err" />
+      <label for="w-company">Company</label><input id="w-company" name="company" required maxlength="120" autocomplete="organization" autocapitalize="words" spellcheck="false" enterkeyhint="go" aria-describedby="wk-err" />
+      <p class="note" id="wk-err" role="alert" hidden></p>
+      ${TRAP}<button type="submit" id="go">Check in as a walk-in</button>
+    </form>
+    <button type="button" class="link" id="wk-back">Back: find my name on the list</button>`, { focus: false });
+  const f = document.getElementById('wf');
+  for (const k of ['surname', 'first', 'company']) f[k].value = values[k] || '';
+  f.surname.focus();
+  document.getElementById('wk-back').addEventListener('click', () => pickForm(f.surname.value));
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const words = { surname: 'surname', first: 'first name', company: 'company' };
+    for (const k of ['surname', 'first', 'company']) {
+      const v = f[k].value.trim();
+      if (!v || !PLAIN.test(v) || !letters(v)) {
+        const err = document.getElementById('wk-err');
+        err.textContent = v ? `Use letters for your ${words[k]} (and spaces, . , ' - & ( ) / only).` : `Type your ${words[k]}.`;
+        err.hidden = false;
+        return f[k].focus();
+      }
+    }
+    const typed = { surname: f.surname.value, first: f.first.value, company: f.company.value };
+    busy();
+    const out = await pickPost('walkin', { ...typed, website: f.website.value, elapsedMs: Date.now() - shownAt }, () => walkinForm(typed));
+    if (!out) return;
+    if (out.state === 'pick_instead') {
+      show(`<h1 tabindex="-1">Your name is on the guest list.</h1><p id="wk-pick">${esc(out.message)}</p><button type="button" id="pk-find">Find my name</button>`);
+      return document.getElementById('pk-find').addEventListener('click', () => pickForm(typed.surname));
+    }
+    checkedIn(out, () => start(), PICK_HELP);
   });
 }
 
@@ -327,7 +504,7 @@ async function start(useEmail = false) {
     return poll();
   }
   if (!ev) return desk();
-  if (ev.state === 'open') return ev.checkIn === 'name' ? nameForm() : verifyForm(useEmail === true);
+  if (ev.state === 'open') return ev.checkIn === 'pick' ? pickForm() : ev.checkIn === 'name' ? nameForm() : verifyForm(useEmail === true);
   // Closed: before the doors, when it opens; after (self check-in turned off), the desk.
   if (ev.opensAt && Date.now() < Date.parse(ev.opensAt)) return show(`<h1 tabindex="-1">Registration opens at ${esc(clock(new Date(ev.opensAt)))}.</h1><p>Come back then, or go to the registration desk.</p>`);
   return desk();

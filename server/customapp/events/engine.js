@@ -8,13 +8,14 @@
 //   audit: { action, entityId, label, note }, result, noop? }
 // state: { event, tables, guests, users: [{ id, name, active, canUse }] }
 // actor: { id, name, role: 'super' | 'staff' | 'manager' | 'self' | 'system' | null, canManage }
-//   'self' is the guest page's check-in (selfCheckIn, by name too; since 0.83.1 it never adds a guest); 'system' (id RSVP_ACTOR, 'system:rsvp') is a guest's
+//   'self' is the guest page's check-in (selfCheckIn, in every mode) and, in pick mode (0.84), a walk-in
+//   adding themselves (selfRegister); 'system' (id RSVP_ACTOR, 'system:rsvp') is a guest's
 //   own invitation link: it can only record their reply (seating them on Yes) and that they opened it.
 // Refusals come only from shared/customapp/refusals.js (model.refusal); 400s are input mistakes.
 import { randomUUID } from 'node:crypto';
-import { refusal, bad, cleanText, lookupOf, guestLabel, seatsOnYes, earlierLinks } from './model.js';
+import { refusal, bad, cleanText, lookupOf, guestLabel, seatsOnYes, earlierLinks, nameKeysOf, sameName } from './model.js';
 import { seatMessage, invitationMessage, rsvpMessage, rsvpClosesAt } from './message.js';
-import { TABLE_CLASSES, GUEST_CLASSES, SEAT_NUMBERS, FLAGS, POLL_MS, HARD_LIMIT, EVENT_STATUSES, RSVP_ANSWERS, RSVP_ACTOR, GUEST_CHECKIN, GUEST_CHECKIN_LABELS, guestCheckInOf } from '../../../shared/customapp/statuses.js';
+import { TABLE_CLASSES, GUEST_CLASSES, SEAT_NUMBERS, FLAGS, POLL_MS, HARD_LIMIT, EVENT_STATUSES, RSVP_ANSWERS, RSVP_ACTOR, GUEST_CHECKIN, GUEST_CHECKIN_LABELS, GUEST_PAGE_ACTOR, guestCheckInOf } from '../../../shared/customapp/statuses.js';
 import { classOK, takenSeats, tableCounts, optionsFor, seatNoRequired, seatStatusFor, isReserved, isConfirmed, whyNot, recommend, firstFreeSeat } from '../../../shared/customapp/seating.js';
 import { cleanRoom, roomTables } from '../../../shared/customapp/room.js';
 import { toUtc } from '../../../shared/customapp/time.js';
@@ -144,6 +145,10 @@ const COMMANDS = {
     const ev = state.event;
     const g = mustGuest(state, cmd.guestId);
     if (!guestPageOpen(ev, now)) throw refusal('registration_closed', undefined);
+    // The routes send only guests who may check in here; the engine holds the same line (0.84): a
+    // walk-in or substitute not yet approved, or an invitee replaced by a substitute, never.
+    if (g.classification === 'unlisted' && g.approval?.state !== 'approved') throw refuse('needs_super_admin', state, [g.id], [], 'A walk-in or substitute is checked in when the Super Administrator approves them.');
+    if (g.substitutedBy) throw refuse('guest_moved', state, [g.id], [], 'A substitute took this invitee\'s place. Refer them to the Super Administrator.');
     // At the door by the personal invitation (0.74): the link's token proves who it is (its hash is
     // the one on the guest now), so no surname is asked and no status token is kept.
     if (cmd.inviteHash !== undefined) {
@@ -171,18 +176,96 @@ const COMMANDS = {
     return arrivalPlan(state, g, patch, 'selfCheckIn', actor);
   },
 
+  // Pick mode (0.84): a walk-in adds themselves on the guest page ("I'm a walk-in"), on a phone that
+  // scanned the reception QR (the route checked the presence key). Only the guest page's actor, only
+  // in pick mode and while the guest page is open. The guest is unlisted like a walk-in, marked
+  // source 'guest-page' ("Added at the door"), approved automatically (by GUEST_PAGE_ACTOR, no Super
+  // Administrator step: I11 allows that for them only), checked in at once, owned by nobody (the
+  // Super Administrator's queue) and never seated here. Their first name, surname and company are
+  // kept, with the times. Refused once the guests here would be more than the chairs in use (the
+  // event's capacity), and when the name is already a guest's (the route has told a listed guest to
+  // pick their name instead).
+  selfRegister(state, cmd, actor, now) {
+    const ev = state.event;
+    if (actor.role !== 'self') throw refuse('needs_super_admin', state);
+    if (!guestPageOpen(ev, now) || guestCheckInOf(ev.flags) !== 'pick' || !ev.qrKeyHash) throw refusal('registration_closed', undefined);
+    if (!/^[0-9a-f]{64}$/.test(String(cmd.tokenHash || ''))) throw bad('The guest page sends a status token.');
+    const first = cleanText(cmd.first, 80);
+    const last = cleanText(cmd.last, 80);
+    const company = cleanText(cmd.company, 120);
+    if (!first || !last || !company) throw bad('Write the surname, the first name and the company.');
+    const keys = nameKeysOf(first, [last]);
+    if (!keys.size) throw bad('Write the surname, the first name and the company.');
+    if (state.guests.some((g) => sameName(keys, g))) throw refuse('guest_moved', state, [], [], 'A guest of that name is already on the list.');
+    const capacity = state.tables.filter((t) => t.active !== false).reduce((n, t) => n + t.capacity, 0);
+    const here = state.guests.filter((g) => g.active !== false && g.arrival?.state === 'checked_in').length;
+    if (here + 1 > capacity) throw refuse('no_eligible_seat', state, [], [], `The event is full: ${here} guests are here for ${capacity} chairs.`);
+    const display = `${first} ${last}`;
+    const record = {
+      id: randomUUID(), eventId: ev.id, ref: unlistedRef(state, 'D'), externalKey: null, source: 'guest-page',
+      name: { first, last, display }, designation: '', company, industryId: null, industryText: '', email: '', mobile: '',
+      classification: 'unlisted', tags: [], rsvp: '', ownerUserId: null,
+      arrival: { state: 'checked_in', at: now, by: null, via: 'qr' },
+      approval: { state: 'approved', kind: 'self', auto: true, via: 'pick', by: GUEST_PAGE_ACTOR, at: now, requestedBy: null, requestedAt: now, note: 'Walk-in on the guest page (pick your name, venue QR)', classification: 'regular', industryId: null, identity: { name: display, company } },
+      seat: null, statusTokens: [{ hash: cmd.tokenHash, issuedAt: now }], flags: [], notify: { state: 'none' }, deskOnly: false, altSurnames: [], active: true, rev: 0,
+    };
+    record.lookup = lookupOf(record);
+    return {
+      type: 'selfRegister', changes: [{ op: 'add', coll: 'caGuests', record }], guestIds: [record.id], tableIds: [],
+      diff: [{ id: record.id, f: 'source', from: null, to: 'guest-page' }, { id: record.id, f: 'approval', from: null, to: 'approved (automatic)' }, { id: record.id, f: 'arrival', from: null, to: 'checked_in' }],
+      audit: { action: 'self-register', entityId: record.id, label: guestLabel(record), note: `Walk-in on the guest page (venue QR), ${company}: checked in, approved automatically, waiting for a table` },
+      result: { guestId: record.id, ref: record.ref, route: 'super_admin', seat: null, by: null, source: 'guest-page' },
+    };
+  },
+
   // A check-in made by mistake: the guest is expected again; a confirmed seat goes back to reserved
-  // (the chair stays theirs; releasing it is a separate decision).
+  // (the chair stays theirs; releasing it is a separate decision). The guest's owner or the Super
+  // Administrator; and (0.84) any event staff member for a check-in made on the guest page while the
+  // guest has no seat yet (a wrong name picked on a phone: the real guest is at the desk). The guest
+  // page's status tokens end with it, so the phone that checked in shows "see the desk" and never
+  // the real guest's table later.
   undoCheckIn(state, cmd, actor) {
     const g = mustGuest(state, cmd.guestId);
-    needScope(actor, state, [g], []);
+    const atDoor = isStaff(actor) && g.arrival?.via === 'qr' && !g.seat;
+    if (!atDoor) needScope(actor, state, [g], []);
     if (g.arrival?.state !== 'checked_in') throw refuse('stale', state, [g.id]);
     const patch = { arrival: { state: 'expected', at: null, by: null, via: null } };
     if (isConfirmed(g.seat)) patch.seat = { ...g.seat, status: 'reserved' };
+    if ((g.statusTokens || []).length) patch.statusTokens = [];
     const plan = arrivalPlan(state, g, patch, 'undoCheckIn', actor);
     plan.reason = cleanText(cmd.reason, 200);
-    plan.write = writeOf(actor, [g], []);
+    plan.write = atDoor ? null : writeOf(actor, [g], []);
+    if (patch.statusTokens) plan.audit.note = `${plan.audit.note}; the guest page ended on ${g.statusTokens.length} device${g.statusTokens.length === 1 ? '' : 's'}`;
+    if (plan.reason) plan.audit.note = `${plan.audit.note}. ${plan.reason}`.slice(0, 400);
     return plan;
+  },
+
+  // Undo guest page check-ins since a time (0.84, security review H2): when someone checked in many
+  // names that were not theirs. Any event staff member. Only check-ins made on the guest page (via
+  // qr) at or after `since`, of guests with no seat, or whose seat is the reservation the check-in
+  // confirmed (made before they arrived, not by staff since); seats staff gave are never touched.
+  // Each is expected again (a confirmed reservation goes back to reserved) and their guest page ends
+  // on every phone. preview: true counts them and changes nothing (the screen's confirm).
+  undoGuestPage(state, cmd, actor) {
+    needStaff(actor, state);
+    let since;
+    try {
+      since = toUtc(cmd.since);
+    } catch (err) {
+      throw bad(err.message);
+    }
+    if (!since) throw bad('Say since when (Manila time).');
+    const list = state.guests.filter((g) => g.active !== false && g.arrival?.state === 'checked_in' && g.arrival.via === 'qr' && String(g.arrival.at || '') >= since
+      && (!g.seat || (isConfirmed(g.seat) && String(g.seat.at || '') < String(g.arrival.at || ''))));
+    if (cmd.preview || !list.length) return { type: 'undoGuestPage', noop: true, changes: [], guestIds: [], tableIds: [], result: { count: list.length, since } };
+    if (list.length > 500) throw bad('More than 500 check-ins: choose a later time.');
+    const changes = list.map((g) => setGuest(g, { arrival: { state: 'expected', at: null, by: null, via: null }, statusTokens: [], ...(g.seat ? { seat: { ...g.seat, status: 'reserved' } } : {}) }));
+    return {
+      type: 'undoGuestPage', changes, guestIds: list.map((g) => g.id), tableIds: [...new Set(list.map((g) => g.seat?.tableId).filter(Boolean))],
+      diff: list.slice(0, 60).map((g) => ({ id: g.id, f: 'arrival', from: 'checked_in', to: 'expected' })), reason: cleanText(cmd.reason, 200),
+      audit: { action: 'undo-guest-page', entityId: state.event.id, label: state.event.name, note: `${list.length} guest page check-in${list.length === 1 ? '' : 's'} since ${since} undone (their phones say to see the desk)${cmd.reason ? `. ${cleanText(cmd.reason, 200)}` : ''}`.slice(0, 400) },
+      result: { count: list.length, since },
+    };
   },
 
   // Seat checked-in guests: one placement, or a group all or nothing (one commit). Constraints, not
@@ -359,6 +442,8 @@ const COMMANDS = {
     needSuper(actor, state);
     const hash = cmd.keyHash == null ? null : String(cmd.keyHash);
     if (hash !== null && !/^[0-9a-f]{64}$/.test(hash)) throw bad('Send the key\'s hash.');
+    // Pick your name (0.84) needs the key: switch Guest check-in to another way first.
+    if (hash === null && guestCheckInOf(state.event.flags) === 'pick') throw bad('Guest check-in is "Pick your name from the list", which needs the presence key. Switch Guest check-in to another way first, then turn the key off.');
     return {
       type: 'setQrKey', changes: [setEvent(state.event, { qrKeyHash: hash })], guestIds: [], tableIds: [], diff: [{ id: state.event.id, f: 'qrKeyHash', from: Boolean(state.event.qrKeyHash), to: Boolean(hash) }],
       audit: { action: 'qr-key', entityId: state.event.id, label: state.event.name, note: hash ? 'Presence key on the reception QR: on (new key)' : 'Presence key on the reception QR: off' }, result: { qrKey: Boolean(hash) },
@@ -685,7 +770,10 @@ const COMMANDS = {
       if (!Number.isInteger(value) || value < POLL_MS.min || value > POLL_MS.max) throw bad(`The refresh interval is ${POLL_MS.min} to ${POLL_MS.max} ms.`);
     } else if (flag === 'guestCheckIn') {
       // How guests check in on the guest page (0.76): 'mobile' (the default) or 'name'.
-      if (!GUEST_CHECKIN.includes(value)) throw bad(`Guest check-in is ${GUEST_CHECKIN.map((k) => `"${GUEST_CHECKIN_LABELS[k]}"`).join(' or ')}.`);
+      if (!GUEST_CHECKIN.includes(value)) throw bad(`Guest check-in is ${GUEST_CHECKIN.map((k) => `"${GUEST_CHECKIN_LABELS[k]}"`).join(', ')}.`);
+      // Pick your name (0.84) shows names to whoever opens the page, so only phones that scanned the
+      // reception QR may use it: the event must have its presence key first.
+      if (value === 'pick' && !state.event.qrKeyHash) throw bad('Turn on the presence key on the reception QR first (Switches, below), then print the new QR sheet: "Pick your name from the list" works only on phones that scanned it.');
     } else value = Boolean(value);
     // Self check-in opens only once the import check is clear, or its issues are acknowledged.
     if (flag === 'registrationOpen' && value) {

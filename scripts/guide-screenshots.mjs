@@ -172,11 +172,25 @@ try {
         await page.fill(sel, value);
         await page.waitForTimeout(150);
       }
+      // "settle": ms to wait after the typing (e.g. a list that answers as you type, 0.84).
+      if (s.settle) await page.waitForTimeout(s.settle);
       // "after": selectors clicked once the files, picks and typing are done (e.g. a dialog's Upload).
       for (const sel of s.after || []) {
         await page.click(sel, { timeout: 8000 });
         await page.waitForTimeout(wait);
       }
+      // "apiAfter": api steps (as "api") made once the page has done its part, then "wait" again
+      // (e.g. staff seat the guest a phone just checked in, so the phone shows the table, 0.84).
+      for (const step of s.apiAfter || []) {
+        const [method, p, body] = await resolve(page, step.slice(0, 3));
+        const r = await page.evaluate(async ([m, url, b]) => {
+          const res = await fetch(url, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined });
+          return { ok: res.ok, text: await res.text() };
+        }, [method, p, body]);
+        if (!r.ok) throw new Error(`${method} ${p}: ${r.text}`);
+        if (step[3]) saved.set(step[3], JSON.parse(r.text));
+      }
+      if (s.apiAfter?.length) await page.waitForTimeout(s.afterWait ?? wait);
       if (s.scroll) await page.locator(s.scroll).first().scrollIntoViewIfNeeded();
       // "drag": selector: files from the computer held over it, not yet dropped (e.g. a task's Files card).
       if (s.drag) {

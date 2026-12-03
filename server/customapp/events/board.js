@@ -149,6 +149,9 @@ export function pollReply(ev, since, build, kind = 'staff') {
 //   rsvp_no_reserved  a guest who said No and holds a reservation nobody releases automatically
 //   invite_failed     an invitation that could not be sent
 //   alarm             many failed guest page checks in 5 minutes
+//   scrape            pick your name (0.84): the name list paused (or was): phones past their cap,
+//                     one address or the whole event asking for too many surnames (copying the list?)
+//   picks             more than 15 check-ins by pick in a minute; walkins: more than 5 walk-ins in 10 minutes
 //   (added_burst, many guests adding themselves in check-in by name, went in 0.83.1: the guest page no
 //   longer adds anyone)
 const nameOfG = (g) => g?.name?.display || `${g?.name?.first || ''} ${g?.name?.last || ''}`.trim();
@@ -220,11 +223,17 @@ export function exceptionsOf(state, { gate = null, users = [], outbox = [], now 
       const named = state.guests.filter((g) => g.active !== false && (g.lookup?.surnames || []).includes(c.surnameKey));
       items.push({ kind: 'capped', at: c.at, guestIds: named.map((g) => g.id), guests: named.map(brief), surnameKey: c.surnameKey, title: `Guest page paused for the surname "${named[0]?.name?.last || c.surnameKey}"`, detail: `${c.values} different ${guestCheckInOf(ev.flags) === 'name' ? 'first names' : 'wrong numbers'} in 15 minutes. Clear it at the desk (Find guest), or here.` });
     }
+    // Pick your name (0.84): the name list paused (someone copying the list?), many picks, many walk-ins.
+    const pa = gate.pick?.alarmsOf(ev.id) || {};
+    if (pa.walkins) items.unshift({ kind: 'walkins', at: pa.walkins.at, guestIds: [], title: `${pa.walkins.count} walk-ins added themselves on the guest page in 10 minutes`, detail: 'Find guest → Added at the door: seat them, or remove anyone who should not be there. After 10 in 15 minutes the guest page sends walk-ins to the desk.' });
+    if (pa.picks) items.unshift({ kind: 'picks', at: pa.picks.at, guestIds: [], title: `${pa.picks.count} guests picked their name on the guest page in one minute`, detail: 'If they are not all at the door (someone checking in other people\'s names), use Undo guest page check-ins since… under Switches, below.' });
+    if (pa.scrape) items.unshift({ kind: 'scrape', at: pa.scrape.at, guestIds: [], paused: Boolean(pa.scrape.pausedUntil), pausedUntil: pa.scrape.pausedUntil, title: pa.scrape.pausedUntil ? 'The guest page name list is paused: someone may be copying the guest list' : 'Someone may have been copying the guest list from the guest page', detail: `${pa.scrape.why}. ${pa.scrape.pausedUntil ? 'Until it resumes, guests who pick their name are sent to the desk with a code (check them in there). It resumes by itself after 5 minutes, or tap Resume.' : 'The name list works again.'} If it goes on, switch Guest check-in to another way (it applies at once); a new reception QR (the presence key off and on) shuts out phones with the old one.` });
     const a = gate.alarmOf(ev.id);
     if (a) items.unshift({ kind: 'alarm', at: a.at, guestIds: [], title: `${a.failures} failed guest page checks in 5 minutes`, detail: 'Nobody is locked out. Guests with a code (R-1234) are helped at the desk: Find guest, type the code.' });
   }
-  const top = items.filter((i) => i.kind === 'alarm');
-  return [...top, ...items.filter((i) => i.kind !== 'alarm').sort((a, b) => String(a.at).localeCompare(String(b.at)))];
+  const TOP = ['alarm', 'scrape', 'picks', 'walkins'];
+  const top = items.filter((i) => TOP.includes(i.kind));
+  return [...top, ...items.filter((i) => !TOP.includes(i.kind)).sort((a, b) => String(a.at).localeCompare(String(b.at)))];
 }
 
 // Each staff member's workload: waiting guests, the longest wait, when they last changed anything.

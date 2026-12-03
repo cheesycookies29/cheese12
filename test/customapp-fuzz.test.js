@@ -30,9 +30,12 @@ function world(rand) {
     return { ref: `F${i}`, cls, owner: owners[Math.floor(rand() * 3)], arrived: rand() < 0.3, seat: cls === 'preferred' && i < 4 ? [1, i + 1, 'reserved'] : null };
   });
   for (const g of guests) if (g.seat && g.arrived) g.seat[2] = 'confirmed';
-  // Self check-in open and check-in by name on (0.76). The guest page no longer adds anyone (0.83.1);
-  // guests it added before are in the world (seedDoorGuests) for the other commands to work on.
-  const db = fixture({ tables, guests, settings: { mixedTables: rand() < 0.5, releaseDelegable: rand() < 0.3, seatNumbers: rand() < 0.7 ? 'all' : 'preferred' }, flags: { registrationOpen: true, guestCheckIn: 'name' } });
+  // Self check-in open, with check-in by name (0.76; it no longer adds anyone, 0.83.1) or pick your
+  // name (0.84, with the presence key): there the guest page checks in guests on the list and adds
+  // walk-ins (selfRegister). Guests added in name mode before 0.83.1 are in the world (seedDoorGuests).
+  const mode = rand() < 0.5 ? 'pick' : 'name';
+  const db = fixture({ tables, guests, settings: { mixedTables: rand() < 0.5, releaseDelegable: rand() < 0.3, seatNumbers: rand() < 0.7 ? 'all' : 'preferred' }, flags: { registrationOpen: true, guestCheckIn: mode } });
+  if (mode === 'pick') db.data.caEvents[0].qrKeyHash = 'f'.repeat(64);
   seedDoorGuests(db);
   return db;
 }
@@ -67,8 +70,10 @@ function randomCommand(rand, db) {
     () => ({ type: 'assign', placements: [{ guestId: g(), tableId: t(), seatNo: seat() }, { guestId: g(), tableId: t(), seatNo: seat() }], allowSplit: rand() < 0.5 }),
     // Tier 2: walk-ins, substitutes and their approval, groups sent to the Super Administrator, resend.
     () => ({ type: 'createUnlisted', guest: { first: 'Walk', last: `In${Math.floor(rand() * 99)}` } }),
-    // selfRegister is gone (0.83.1): sent anyway, as the guest page, it is refused and changes nothing.
-    () => ({ type: 'selfRegister', first: 'Door', last: `Guest${Math.floor(rand() * 40)}`, tokenHash: 'd'.repeat(64), asGuestPage: true }),
+    // The guest page: a walk-in adds themselves (pick mode only; refused in name mode and changes
+    // nothing), and a guest on the list checks in (selfCheckIn).
+    () => ({ type: 'selfRegister', first: 'Door', last: `Guest${Math.floor(rand() * 40)}`, company: 'Acme', tokenHash: 'd'.repeat(64), asGuestPage: true }),
+    () => ({ type: 'selfCheckIn', guestId: g(), tokenHash: 'e'.repeat(64), asGuestPage: true }),
     () => ({ type: 'substitute', originalId: g(), newGuest: { first: 'Sub', last: `Stitute${Math.floor(rand() * 99)}` }, seat: rand() < 0.3 ? 'release' : 'transfer' }),
     () => ({ type: 'approve', guestId: g(), classification: pick(['preferred', 'regular', 'employee']), seat: rand() < 0.3 ? 'release' : 'transfer' }),
     () => ({ type: 'reject', guestId: g(), note: 'Not on the list' }),
@@ -96,7 +101,7 @@ function randomCommand(rand, db) {
   return cmd;
 }
 
-test('GIVEN 200 seeds WHEN random sequences of assign, check-in, release, transfer, swap, substitute, group, reclassify, deactivate, delegate, guests added at the door before 0.83.1 and the removed selfRegister run over reserved and confirmed guests with wrong scopes and stale revs THEN checkInvariants is [] after every step, no holds exist, nothing is released by expiry and every refusal is from the catalogue', () => {
+test('GIVEN 200 seeds WHEN random sequences of assign, check-in, release, transfer, swap, substitute, group, reclassify, deactivate, delegate, guests added at the door before 0.83.1, guest page check-ins and walk-ins (pick mode only) run over reserved and confirmed guests with wrong scopes and stale revs THEN checkInvariants is [] after every step, no holds exist, nothing is released by expiry and every refusal is from the catalogue', () => {
   const tally = { ok: 0, refused: 0, bad: 0, codes: new Set() };
   for (let seed = 1; seed <= SEEDS; seed++) {
     const rand = rng(seed);
@@ -113,9 +118,15 @@ test('GIVEN 200 seeds WHEN random sequences of assign, check-in, release, transf
       const seatsBefore = new Map(db.data.caGuests.map((g) => [g.id, g.seat]));
       const where = `seed ${seed}, step ${step}: ${actor.username} ${JSON.stringify(cmd)}`;
       const guestsBefore = db.data.caGuests.length;
+      const pickMode = db.data.caEvents[0].flags.guestCheckIn === 'pick';
       try {
         commitAs(ctx, 'ev1', actor, cmd);
-        assert.notEqual(cmd.type, 'selfRegister', `${where}: the guest page added a guest`);
+        if (cmd.type === 'selfRegister') {
+          assert.ok(pickMode, `${where}: the guest page added a guest in name mode`);
+          const added = db.data.caGuests.at(-1);
+          assert.deepEqual([added.source, added.arrival.state, added.approval.state, added.approval.auto, added.seat, added.company], ['guest-page', 'checked_in', 'approved', true, null, 'Acme'], where);
+          tally.walkins = (tally.walkins || 0) + 1;
+        }
         tally.ok++;
       } catch (err) {
         if (err.code === 'ERR_ASSERTION') throw err;
@@ -139,6 +150,7 @@ test('GIVEN 200 seeds WHEN random sequences of assign, check-in, release, transf
     }
   }
   assert.ok(tally.ok > SEEDS * 5, `enough changes were made (${tally.ok})`);
+  assert.ok(tally.walkins > 0, 'walk-ins were added in pick mode');
   if (process.env.FUZZ_REPORT) console.log(tally);
   for (const code of ['out_of_scope', 'needs_super_admin', 'table_full', 'seat_taken', 'not_eligible', 'stale', 'already_checked_in', 'read_only', 'table_has_claims', 'guest_moved']) assert.ok(tally.codes.has(code), `the fuzz never produced ${code}`);
 });

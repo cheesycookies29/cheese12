@@ -167,7 +167,7 @@ export function guestView(g, { role, userId, tables, industries, full = false })
     classification: g.classification, classLabel: classLabel(g.classification),
     // Added at the door on the guest page (check-in by name, 0.76): shown to every staff member.
     source: g.source || null, addedAtDoor: g.source === 'guest-page',
-    arrival: { state: g.arrival?.state || 'expected', at: g.arrival?.at || null },
+    arrival: { state: g.arrival?.state || 'expected', at: g.arrival?.at || null, via: g.arrival?.via || null },
     seat: g.seat ? { tableId: g.seat.tableId, number: t?.number ?? null, seatNo: g.seat.seatNo ?? null, status: g.seat.status, label: seatLabel(g.seat) } : null,
     ownerUserId: g.ownerUserId || null, active: g.active !== false, rev: g.rev,
     released: g.released ? { at: g.released.at } : null,

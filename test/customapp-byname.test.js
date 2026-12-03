@@ -228,10 +228,11 @@ describe('Check-in by name (0.76; guest list only, 0.83.1)', () => {
     assert.equal(added().length, 0);
     assert.equal((await verify({ surname: 'Dela Cruz', last4: '4417' })).body.state, 'pending');
     assert.deepEqual(auditOf('customapp.flag').filter((a) => a.note.startsWith('guestCheckIn')).map((a) => a.note), ['guestCheckIn: mobile → name', 'guestCheckIn: name → mobile']);
-    // selfRegister (0.76 to 0.83.0) is gone from the engine: refused for the guest page, staff and in name mode.
+    // selfRegister no longer adds anyone in name mode (0.83.1; since 0.84 only a walk-in in pick mode,
+    // venue QR only): refused for the guest page in name mode, and never a staff command.
     const ctx = newCtx(c.db, () => new Date().toISOString());
     assert.ok((await e.cmd('lead', { type: 'setFlag', flag: 'guestCheckIn', value: 'name' })).ok);
-    assert.equal(codeOf(() => commitAs(ctx, e.id, { synthetic: 'self' }, { type: 'selfRegister', first: 'X', last: 'Y', tokenHash: 'a'.repeat(64) })), 'http400');
+    assert.equal(codeOf(() => commitAs(ctx, e.id, { synthetic: 'self' }, { type: 'selfRegister', first: 'X', last: 'Y', company: 'Z', tokenHash: 'a'.repeat(64) })), 'registration_closed');
     assert.equal(codeOf(() => commitAs(ctx, e.id, c.db.data.users.find((u) => u.username === 'lead'), { type: 'selfRegister', first: 'X', last: 'Y', tokenHash: 'a'.repeat(64) })), 'http400');
     assert.equal((await e.cmd('lead', { type: 'selfRegister', first: 'X', last: 'Y' })).status, 400, 'not a staff command');
     assert.equal(added().length, 0);
@@ -361,7 +362,7 @@ describe('Check-in by name (0.76; guest list only, 0.83.1)', () => {
 });
 
 describe('I11: an unlisted guest is checked in only once approved; an automatic approval only for a guest added at the door', () => {
-  test('GIVEN a guest added at the door before 0.83.1 WHEN the records are broken by hand THEN I11 catches the breaks, and the engine no longer adds such a guest', () => {
+  test('GIVEN a guest added at the door before 0.83.1 WHEN the records are broken by hand THEN I11 catches the breaks, and the engine no longer adds such a guest in name mode', () => {
     const db = fixture({ tables: [{ n: 1 }], guests: [{ ref: 'A' }], flags: { registrationOpen: true, guestCheckIn: 'name' } });
     const ctx = newCtx(db);
     assert.equal(guestCheckInOf(db.data.caEvents[0].flags), 'name');
@@ -369,8 +370,8 @@ describe('I11: an unlisted guest is checked in only once approved; an automatic 
     const state = () => ({ event: db.data.caEvents[0], tables: db.data.caTables, guests: db.data.caGuests });
     assert.deepEqual(checkInvariants(state()), []);
     const rules = () => checkInvariants(state()).map((v) => v.rule);
-    // The guest page can no longer add a guest, in any mode.
-    assert.equal(codeOf(() => commitAs(ctx, 'ev1', { synthetic: 'self' }, { type: 'selfRegister', first: 'New', last: 'Person', tokenHash: 'c'.repeat(64) })), 'http400');
+    // The guest page no longer adds a guest in name mode (only a walk-in in pick mode, 0.84).
+    assert.equal(codeOf(() => commitAs(ctx, 'ev1', { synthetic: 'self' }, { type: 'selfRegister', first: 'New', last: 'Person', company: 'Acme', tokenHash: 'c'.repeat(64) })), 'registration_closed');
     assert.equal(db.data.caGuests.length, 2);
     assert.ok(CHANGE_TYPES.includes('selfRegister'), 'kept so the change log of an event from 0.76 to 0.83.0 still reads');
     // An automatic approval on anyone but a guest added on the guest page.

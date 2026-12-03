@@ -12,7 +12,8 @@ import { HttpError } from './util.js';
 import { noAudit } from './audit.js';
 import { moduleOn } from '../shared/modules.js';
 
-export const NOTIFY_MODULES = ['hr', 'assets', 'helpdesk', 'crm', 'projects', 'system'];
+// customapp (0.84): the Corp Comm YEP tool tells an event's staff of each guest waiting for a table.
+export const NOTIFY_MODULES = ['hr', 'assets', 'helpdesk', 'crm', 'projects', 'system', 'customapp'];
 export const NOTIFY_KEEP = 200; // per person, newest kept
 export const NOTIFY_DAYS = 60; // older ones are removed
 export const TITLE_MAX = 160;

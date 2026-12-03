@@ -200,6 +200,30 @@ test('check-in by name (guest list, 0.83.1): guests type their first and last na
   }
 });
 
+test('pick your name (0.84, venue QR only): the script turns the presence key on, phones type 3 letters and pick their name (some in another case), walk-ins add themselves and are seated, staff are told, and every gate still passes', async () => {
+  const c = await core();
+  try {
+    const report = path.join(c.dir, 'report.json');
+    const r = await runScript(['--url', c.base, '--user', 'admin', '--password-env', 'LT_PW', ...TINY, '--check-in', 'pick', '--strangers', '3', '--mistype-share', '0.3', '--self-share', '0.8', '--report', report]);
+    if (process.env.SHOW_LOAD) console.log(r.out);
+    assert.equal(r.code, 0, r.out);
+    const rep = JSON.parse(fs.readFileSync(report, 'utf8'));
+    assert.equal(rep.profile.checkIn, 'pick');
+    assert.deepEqual(rep.gates.map((g) => [g.id, g.pass]), [['AC-186', true], ['AC-187', true], ['AC-188', true], ['AC-189', true], ['ERR', true]]);
+    assert.deepEqual([rep.guests.total, rep.guests.checkedIn, rep.guests.seated], [20, 20, 20]);
+    assert.ok(rep.guests.viaGuestPage > 0, 'guests picked their name');
+    assert.deepEqual(Object.keys(rep.guests.referrals), [], JSON.stringify(rep.guests.referrals));
+    assert.deepEqual(rep.strangers, { sent: 3, added: 3, seatedOnTheirPhone: 3, referred: 0, addedAtTheDoor: 3 });
+    assert.equal(rep.invariants.namesAddedTwice, 0);
+    const keys = rep.requests.endpoints.map((e) => e.key);
+    for (const k of ['GET names', 'POST pick', 'POST walkin']) assert.ok(keys.includes(k), k);
+    assert.ok(rep.notes.some((n) => /new presence key/.test(n)));
+    assert.match(r.out, /Pick your name: 3\/3 walk-ins added themselves at the door, 3 saw their table on their phone/);
+  } finally {
+    c.stop();
+  }
+});
+
 test('the kill -9 drill: KILL NOW is printed, CORE is killed and restarted, staff sign in again within the limit, and no committed check-in is lost', async () => {
   const c = await core();
   try {

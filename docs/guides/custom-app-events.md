@@ -1,7 +1,7 @@
 ---
 id: custom-app-events
 title: Running an event in Corp Comm YEP tool
-summary: For event staff, the event's Super Administrator and administrators: personal invitations by email with a QR code, the guest's Yes or No with the seat reserved at once on Yes, check-in at the door by the same link, Scan QR (staff scan the guest's invitation QR with the camera to open their sheet), My queue, the guest page guests check in on (by surname and mobile digits, or by first and last name as on the guest list), the room plan, finding and checking in a guest (also by the code the guest page gives), seating at a table and chair with recommended tables, seating a group together, walk-ins and substitutes, seat emails, Event control (the exceptions inbox, health, staff and their queues, switches, the reception QR, exports, the printed plan and the offline pack, reconciling paper seating, handing over the Super Administrator), Setup (the room, tables, staff, the guest list import and its check), and what to do on the night if something fails.
+summary: For event staff, the event's Super Administrator and administrators: personal invitations by email with a QR code, the guest's Yes or No with the seat reserved at once on Yes, check-in at the door by the same link, Scan QR (staff scan the guest's invitation QR with the camera to open their sheet), My queue, the guest page guests check in on (by surname and mobile digits, by first and last name as on the guest list, or by picking their name from the list on a phone that scanned the reception QR, with walk-ins adding themselves), the room plan, finding and checking in a guest (also by the code the guest page gives), seating at a table and chair with recommended tables, seating a group together, walk-ins and substitutes, seat emails, Event control (the exceptions inbox, health, staff and their queues, switches, the reception QR, exports, the printed plan and the offline pack, reconciling paper seating, handing over the Super Administrator), Setup (the room, tables, staff, the guest list import and its check), and what to do on the night if something fails.
 roles: eventstaff, admin
 apps: customapp
 order: 45
@@ -12,7 +12,7 @@ order: 45
 **Corp Comm YEP tool** is CORE's module for apps made for a client. Its first app, **Events**, runs the registration desk of an event: the guest list, check-in, and seating by table and chair, within each table's limit of 10. Open it from **Tools** on the CORE home, or from the **modules** button at the top right, under **Tools**. Event staff accounts go straight to it when they sign in.
 
 - **Event staff** sign in with a CORE account of the type *Event staff*. It opens Corp Comm YEP tool and nothing else, on **My queue**. Your administrator makes the account; the event's Super Administrator puts you on the event's staff and gives you your tables and guests.
-- **Guests** get a personal **invitation** by email, with their own link and QR code. They answer **Yes** or **No** on it; on Yes their seat is reserved at once and emailed to them. On the night the same link (or its QR code) checks them in at the door. Guests can also check themselves in on their phone: they scan the reception QR code, which opens the event's **guest page** (*/event/…*), type their surname and the last 4 digits of their mobile (or their full email), and see their table as soon as it is chosen. If the Super Administrator switches **Guest check-in** to *First and last name (guest list)*, guests type only their first and last name as on their invitation: a name on the guest list checks in, and anyone else is sent to the registration desk with a code (see **The guest page**). Nobody needs an account for any of it.
+- **Guests** get a personal **invitation** by email, with their own link and QR code. They answer **Yes** or **No** on it; on Yes their seat is reserved at once and emailed to them. On the night the same link (or its QR code) checks them in at the door. Guests can also check themselves in on their phone: they scan the reception QR code, which opens the event's **guest page** (*/event/…*), type their surname and the last 4 digits of their mobile (or their full email), and see their table as soon as it is chosen. If the Super Administrator switches **Guest check-in** to *First and last name (guest list)*, guests type only their first and last name as on their invitation: a name on the guest list checks in, and anyone else is sent to the registration desk with a code (see **The guest page**). With **Guest check-in** on *Pick your name from the list (venue QR only)*, a phone that scanned the reception QR types the first 3 letters of the surname and picks *SURNAME, First name* from the list, or taps **I'm a walk-in**; every staff member gets a notification for each guest waiting for a table (see **Pick your name from the list**). Nobody needs an account for any of it.
 - Each event has **exactly one Super Administrator**. They can do everything in that event: seat anyone anywhere, release reservations, set up the event and change its switches. Staff check in anyone, and seat only the guests and tables given to them.
 - **Administrators** create events (Corp Comm YEP tool → **Events** → **New event**) and can hand the Super Administrator over to someone else, with their password and a reason. That is their only power inside an event: being a CORE administrator does not let you seat guests.
 - Corp Comm YEP tool starts **off** for the company. An administrator turns it on under **Admin panel → Modules**.
@@ -64,7 +64,7 @@ To try it with the demo data (**Admin panel → Demo data**), sign in as `eventl
 
    ![Approving a substitute from the exceptions inbox](custom-app-events-inbox.jpg)
 
-10. The guest's side: the **guest page** on their phone. After they check in it says *You're checked in. We're choosing your table*, and as soon as staff seat them it shows their table in large type, and their seat.
+10. The guest's side: the **guest page** on their phone. After they check in it says *You're checked in* with **PENDING SEATING** (*we're choosing your table*), and as soon as staff seat them it shows *Your table:* with **TABLE N** in large type, and their seat.
 
    ![The guest page on a phone, with the table](custom-app-events-guest.jpg)
 
@@ -223,7 +223,7 @@ When a guest with an email address is seated, CORE emails them their table and c
 - **Zoom and move around**: **+** and **−** zoom, **Fit** shows the whole room; drag or scroll to move around once zoomed in, and Ctrl+scroll zooms. With the keyboard: click the plan, then the arrow keys move from table to table in the same row or column, **Enter** opens a table, **+** and **−** zoom and **1** fits the room.
 - The plan updates by itself: a chair taken on another device shows within a few seconds. If someone took your chair meanwhile, the plan redraws and says so (*Chair 3 at table 5 was just taken on another device*): choose another.
 
-To move a seated guest, open their sheet and tap **Move**, then choose the new table and chair: the old seat stays theirs until the new one is saved. **Send back to waiting** frees their chair. **Undo check-in** corrects a check-in made by mistake (their chair stays reserved for them).
+To move a seated guest, open their sheet and tap **Move**, then choose the new table and chair: the old seat stays theirs until the new one is saved. **Send back to waiting** frees their chair. **Undo check-in** corrects a check-in made by mistake (their chair stays reserved for them). Any staff member can undo a check-in made on the guest's phone while they have no seat (a wrong name picked); anything else is for the guest's owner or the Super Administrator. The phone that checked in then says to see the registration desk.
 
 ### When a table fills up
 
@@ -259,6 +259,7 @@ When the guest page cannot check someone in (a typing mistake, a name not on the
 2. CORE shows what the guest typed (the surname, and the last 2 of the digits; with check-in by name, the first name and the surname), the real reason, and the guests on the list with that surname.
 3. Tap **Check in**. If the reason is the cap (more than 8 different wrong numbers for one surname in 15 minutes), the button is **Clear cap and check in**: one tap does both.
 4. If it says *Name not on the guest list*, check the spelling with the guest (the name on their invitation), then look them up by name or company. Someone who really is not on the list: **Add walk-in**, for the Super Administrator to approve.
+5. With **Guest check-in** on *Pick your name from the list*, CORE shows the name they picked (*They picked: Juan Dela Cruz from the list.*) or what they typed as a walk-in. *This guest is already checked in* means someone picked that name before: check who is who, then **Undo check-in** on the guest's sheet if the earlier check-in was wrong, and check the guest in. *The name picked on the phone is not one that works now* means the list was open too long: ask them to type their surname again.
 
 Codes are kept for 3 hours, and until CORE restarts; without the code, search by name.
 
@@ -276,7 +277,7 @@ Each event has its own guest page, */event/* and the event's code (shown on **Ev
 
 - Before the window opens it says *Registration opens at 6:00 PM.* and takes nothing.
 - Once it is open, the guest types their **surname** and the **last 4 digits of their mobile** (or taps **Use email instead** and types their full email). Spaces, hyphens, accents and *Jr.* do not matter; the surname must be the one on the list.
-- A match checks them in at once: *You're checked in. We're choosing your table.* The page then updates by itself, and shows **Table N** in large type and the seat as soon as staff seat them. After 4 minutes of waiting it adds *A staff member can help at the desk*. It keeps showing the table after a reload, and the last status while the phone is offline.
+- A match checks them in at once: *You're checked in.* under the tag **PENDING SEATING**, and *We're choosing your table. This page updates by itself.* The page then updates by itself, and shows *Your table:* **TABLE N** in large type and the seat as soon as staff seat them (tagged **SEATED**). After 4 minutes of waiting it adds *A staff member can help at the desk*. It keeps showing the table after a reload, and the last status while the phone is offline.
 - Anything else gives the desk code (see **Help a guest who shows a code**).
 - Checking in again from another phone shows the same status, never a second check-in; the guest's sheet then says *Verified again from another device* (the Super Administrator taps **Seen**). **End it on every device** on the sheet (the guest's owner) stops the page on a lost phone.
 - After the doors, with **Self check-in open** turned off, the page sends everyone to the desk.
@@ -291,13 +292,61 @@ Each event has its own guest page, */event/* and the event's code (shown on **Ev
 
 ![The guest page in check-in by name, on a phone](custom-app-events-guest-name.jpg)
 
-**Guests added at the door.** Until CORE 0.83.1 (December 2026), check-in by name added a name that was not on the list as a new guest, marked **Added at the door**. It no longer does, but any such guests stay as they were: they carry the badge in My queue, Find guest (with its own filter, **Added at the door**, shown while there are any), the room plan and their sheet. On the sheet, **Correct the name…** fixes a name typed oddly (the Super Administrator, or the guest's owner once given to someone), and **Remove from the list…** (the Super Administrator) takes a wrong entry off: they no longer count as here, and their phone says to see the desk. The exports carry them, with *Added at the door (guest page)* in the **Source** column of **Guests (CSV)**.
+**Guests added at the door.** Until CORE 0.83.1 (December 2026), check-in by name added a name that was not on the list as a new guest, marked **Added at the door**. It no longer does; since 0.84 walk-ins who add themselves in pick mode (below) carry the same badge. Any such guests: they carry the badge in My queue, Find guest (with its own filter, **Added at the door**, shown while there are any), the room plan and their sheet. On the sheet, **Correct the name…** fixes a name typed oddly (the Super Administrator, or the guest's owner once given to someone), and **Remove from the list…** (the Super Administrator) takes a wrong entry off: they no longer count as here, and their phone says to see the desk. The exports carry them, with *Added at the door (guest page)* in the **Source** column of **Guests (CSV)**.
+
+### Pick your name from the list (venue QR only)
+
+When the Super Administrator sets **Event control → Switches → Guest check-in** to *Pick your name from the list (venue QR only)*, guests check in without typing digits, and walk-ins add themselves. It works **only on a phone that scanned the reception QR**: the switch needs the **presence key** (turn it on first and print the new reception QR or poster; the switch cannot be set without it, and the key cannot be turned off while it is set). A phone that opened the page any other way sees *Scan the QR code at the reception to check in.*, and anything it sends gets the desk code.
+
+1. The page says *Check in* and *Type the first 3 letters of your surname.* After 3 letters it lists up to 8 guests on the list whose surname starts so, as *DELA CRUZ, Juan* (the surname in capitals). Two guests with the same name show their company: *SANTOS, Maria (Acme Corp)*. Spaces, hyphens, accents and capitals do not matter. Each name is a large button; with a keyboard, the down arrow goes to the list and up and down move along it. More than 8: *type more of your surname to see yours*.
+2. Only guests **not yet checked in** are listed, and never a guest marked desk only, taken off the list, a walk-in or substitute waiting for approval, an invitee replaced by a substitute, or someone not admitted.
+3. The guest taps their name; the page asks *Is this you?* with the name, **Yes, this is me** and **No, go back**.
+4. **Yes, this is me** checks them in: **PENDING SEATING** and *You're checked in, Juan. We're choosing your table. This page updates by itself.* As soon as staff seat them the page shows *Your table:* **TABLE 5** and *Seat 3*.
+
+![Pick your name: three letters typed and the names on the list, on a phone](custom-app-events-pick.jpg)
+
+![Is this you? Yes, this is me](custom-app-events-pick-confirm.jpg)
+
+![Checked in: PENDING SEATING, until staff choose the table](custom-app-events-pick-pending.jpg)
+
+![Seated: Your table, TABLE N and the seat](custom-app-events-pick-table.jpg)
+
+**Walk-ins.** Under the list, **I'm a walk-in** opens a form: **Surname**, **First name** and **Company**, all needed, in plain letters (spaces and . , ' - & ( ) / are fine). **Check in as a walk-in** adds them to the event at once: checked in, approved automatically (no Super Administrator step), marked **Added at the door** with their company, in the Super Administrator's queue, waiting for a table; the page shows **PENDING SEATING**, then the table. Staff seat them like any guest, or the Super Administrator removes a wrong entry (**Remove from the list…** on their sheet).
+
+- A name that is on the list and not checked in yet: *Your name is on the guest list. Type the first 3 letters of your surname and pick your name.* with **Find my name**. Nothing is added.
+- A name of a guest already here, a walk-in of the same name already added, a full event (as many guests here as chairs in use), or more walk-ins than the limits below: the desk code. Look-alike letters (full-width letters, ligatures) are read as the plain ones, so a listed name typed that way is still told to pick it; a first name or surname must be in Latin letters (accents are fine).
+
+![I'm a walk-in: surname, first name and company](custom-app-events-pick-walkin.jpg)
+
+**Staff are told.** Each guest who checks in on the guest page and waits for a table (a pick or a walk-in) sends a notification to the bell of **everyone on the event's staff and the Super Administrator**: *Juan DELA CRUZ (Northbay Bank) checked in on the guest page and is waiting for a table*, or *Walk-in Maria SANTOS (Acme Corp) is waiting for a table*. Tapping it opens the guest in **Find guest**, ready to seat. A guest is told about once. On a busy door, after 10 in a minute the rest of that minute come as one: *12 more guests checked in on the guest page and are waiting for a table*, which opens **Find guest → Waiting for a table**. Each person keeps the latest 60 of these; their other notifications are not pushed out. A preferred guest whose reserved chair is confirmed by the check-in is seated at once, so nobody is told.
+
+![A staff member's bell: a guest waiting for a table](custom-app-events-pick-bell.jpg)
+
+**A wrong name picked.** Anyone in the room could pick another guest's name. When the real guest comes to the desk with a code (*This guest is already checked in…*), open the guest and tap **Undo check-in**: any staff member can undo a check-in made on a phone while the guest has no seat (the owner or the Super Administrator for anything else). The phone that picked the name then says to see the registration desk, the guest is listed again, and they pick their name (or you check them in). Every undo is in the audit log with its reason.
+
+**Many wrong names at once.** If someone checked in many names that were not theirs (*… guests picked their name on the guest page in one minute* in Exceptions, or guests at the desk saying they are already checked in), use **Event control → Switches → Undo guest page check-ins since (Manila time)**: choose the time it started, tap **Undo check-ins…**. CORE first says how many it would undo; confirm to undo them in one change. Only check-ins made on the guest page since then are undone, of guests with no seat or only the reservation they already had (it goes back to reserved); guests staff seated since, and check-ins at the desk, are kept. Their phones say to see the desk, they show as not arrived, and they can pick their name again. Any staff member can do it; it is in the audit log with the count.
+
+**Limits.** So that nobody can copy the guest list or check in other people from a phone, the page has limits per phone, per network address and for the whole event. A busy door, about 20 arrivals a minute all on the venue's Wi-Fi, stays well inside them:
+
+| Limit | What happens past it |
+|---|---|
+| A phone: 8 different surnames (their first 3 letters) in 15 minutes, 2 check-ins by pick, 2 walk-ins | That phone gets the desk code |
+| One network address: 40 new phones a minute, 45 different surnames a minute, 30 check-ins by pick a minute (300 in 15 minutes), 5 walk-ins in 15 minutes | The desk code until the minute (or 15 minutes) is over |
+| One network address: more than 300 different surnames in 15 minutes | The name list pauses (below) |
+| The event: 60 different surnames a minute | The desk code for new surnames that minute; three times in 15 minutes pauses the name list |
+| The event: names shown in an hour (25 per guest on the list, at least 3,000) | The name list pauses |
+| The event: 10 walk-ins in 15 minutes | Walk-ins get the desk code |
+| Three phones past their limit in 15 minutes | The name list pauses |
+
+A picked name works only on the phone that saw it, for 15 to 30 minutes; a phone that sends 8 that no longer work gets the desk code. Requests without the reception QR's key are answered like a refusal and change nothing.
+
+**When the name list pauses.** If it looks as if someone is copying the guest list, the name list stops for 5 minutes: guests who type their surname get the desk code (*The name list on the guest page is paused*) and are checked in there. The Super Administrator gets *The guest page name list is paused: someone may be copying the guest list* in their bell and at the top of **Exceptions**, with **Resume the name list** (one tap, at once). If it happens again, switch **Guest check-in** to another way (it applies at once); a new reception QR (the presence key off and on, after switching) shuts out phones that have the old one. **Exceptions** also says when more than 15 guests picked their name in one minute (with **Undo check-ins…**) and when more than 5 walk-ins added themselves in 10 minutes.
 
 ### Event control (Super Administrator)
 
 Event control updates by itself, like My queue: the bar at the top says how old it is.
 
-The **counts**: *Invited* (the guest list), *Checked in*, *Not yet arrived*, *Waiting for table*, *Needs approval* (walk-ins and substitutes to decide), *Added at the door* (only while there are guests who added themselves on the guest page before guest-list check-in; they are counted in *Checked in* too), *RSVP* (once invitations have gone: yes, no, no reply, opened) and *Seats left* (with how many are seated and reserved).
+The **counts**: *Invited* (the guest list), *Checked in*, *Not yet arrived*, *Waiting for table*, *Needs approval* (walk-ins and substitutes to decide), *Added at the door* (only while there are guests who added themselves on the guest page: walk-ins in pick mode, or names typed before guest-list check-in; they are counted in *Checked in* too), *RSVP* (once invitations have gone: yes, no, no reply, opened) and *Seats left* (with how many are seated and reserved).
 
 **Invitations**: see **Send the invitations**.
 
@@ -319,6 +368,9 @@ The **counts**: *Invited* (the guest list), *Checked in*, *Not yet arrived*, *Wa
 | *… said No and still holds …* | A reservation CORE never releases by itself. **Open** and **Release reservation** if they are not coming |
 | *Invitation to … failed* | Check the address, then **Send again** |
 | *… failed guest page checks in 5 minutes* | Nobody is locked out; guests with a code are helped at the desk |
+| *The guest page name list is paused: someone may be copying the guest list* | Pick your name: too many surnames were asked for (see **Limits**). Guests get the desk code for 5 minutes; check them in at the desk. **Resume the name list** when it is safe; if it goes on, switch **Guest check-in** to another way |
+| *… guests picked their name on the guest page in one minute* | More than 15 in a minute. If they are not all at the door, **Undo check-ins…** (Undo guest page check-ins since a time, under Switches) |
+| *… walk-ins added themselves on the guest page in 10 minutes* | More than 5. Look at them in **Find guest → Added at the door**; remove anyone who should not be there |
 
 The **room plan** on Event control works as on **Room plan**, for every table: choose a seated chair, then **Move** and an open chair to **transfer** the guest (*Move here*), or a seated guest's chair to **swap** them (*Swap seats*), **Back to waiting**, or, for a reserved chair, **Release reservation** (the confirm names the guest, the table and the chair). Every change shows on every device within a few seconds.
 
@@ -329,15 +381,15 @@ The **room plan** on Event control works as on **Room plan**, for every table: c
 **Switches** take effect on the next request, with no restart, and each change is in the audit log. Each asks you to confirm and says what it does:
 
 - **Self check-in open**: lets guests check themselves in on the guest page while the event's window is open. It cannot be opened while the import check has issues, unless you acknowledge them.
-- **Guest check-in**: how guests check in on the guest page. *Surname and mobile digits* (every event starts here): only guests on the list, by their surname and the last 4 digits of their mobile. *First and last name (guest list)*: the first and last name only, as on the invitation; **only names on the uploaded guest list check in**, and anyone else (or two guests with the same name) gets a code for the desk, where staff can add them as a walk-in for approval (see **The guest page**). A name is easier to know than mobile digits: anyone who knows a listed guest's name can check in as them, so if that happens, turn it back to *Surname and mobile digits*: the next check-in on every phone uses it. Each choice says this beside it, and the confirm says it again. Print the poster again after changing it: it says what to type.
+- **Guest check-in**: how guests check in on the guest page. *Surname and mobile digits* (every event starts here): only guests on the list, by their surname and the last 4 digits of their mobile. *First and last name (guest list)*: the first and last name only, as on the invitation; **only names on the uploaded guest list check in**, and anyone else (or two guests with the same name) gets a code for the desk, where staff can add them as a walk-in for approval (see **The guest page**). A name is easier to know than mobile digits: anyone who knows a listed guest's name can check in as them, so if that happens, turn it back to *Surname and mobile digits*: the next check-in on every phone uses it. *Pick your name from the list (venue QR only)*: guests on a phone that scanned the reception QR type 3 letters of their surname and pick their name, and walk-ins add themselves (see **Pick your name from the list**). It needs the **presence key**: until the key is on, the choice is greyed with *Turn on the presence key below first*. Each choice says this beside it, and the confirm says it again. Print the poster again after changing it: it says what to type.
 
-  ![Guest check-in on Event control, set to first and last name (guest list)](custom-app-events-checkin-switch.jpg)
+  ![Guest check-in on Event control, set to pick your name from the list (venue QR only)](custom-app-events-checkin-switch.jpg)
 - **Email paused**: assignments are shown on screen and told by staff; messages wait.
 - **Read only**: nobody can check in or seat anyone until it is turned off. Use it while you reconcile paper.
 - **Refresh interval**: how often staff screens ask for changes (2,000 ms is 2 seconds); a guest's page waiting for a table asks half as often, and once seated a fifth as often. Raise it (for example to 4,000) if the server is slow: it applies on every screen's next request.
-- **Presence key on the reception QR**: off unless decided after the load test. When on, only a phone that scanned the reception QR printed with the key can check in; the key is shown once, so print **Reception QR sheet** (or download its poster) when you turn it on.
+- **Presence key on the reception QR**: off unless decided after the load test (and needed for *Pick your name from the list*). When on, only a phone that scanned the reception QR printed with the key can check in; the key is shown once, so print **Reception QR sheet** (or download its poster) when you turn it on. While **Guest check-in** is on *Pick your name from the list* the key cannot be turned off: switch Guest check-in to another way first.
 
-**Reception QR sheet** prints the QR code of the guest page for the easel at reception, with *If this page doesn't open, please go to the registration desk.* It also makes a **poster** to download: choose **A4 poster (easel)** or **A5 card (desk)**, then **Download PDF** (to print, or to send to a print shop) or **Download PNG** (for a screen at the venue). The poster has the company name, *CHECK IN HERE*, the event's name, date, time and venue, the QR code, *Scan with your phone camera* with what to type (*Type your surname and the last 4 digits of your mobile, then see your table on your phone.*, or with **Guest check-in** by name *Type your first and last name, then see your table on your phone.*), the desk line, and the guest page's address. With the presence key on, download the poster when the key is shown: the key is in the QR code and cannot be shown again.
+**Reception QR sheet** prints the QR code of the guest page for the easel at reception, with *If this page doesn't open, please go to the registration desk.* It also makes a **poster** to download: choose **A4 poster (easel)** or **A5 card (desk)**, then **Download PDF** (to print, or to send to a print shop) or **Download PNG** (for a screen at the venue). The poster has the company name, *CHECK IN HERE*, the event's name, date, time and venue, the QR code, *Scan with your phone camera* with what to type (*Type your surname and the last 4 digits of your mobile, then see your table on your phone.*, with **Guest check-in** by name *Type your first and last name, then see your table on your phone.*, or with pick your name *Scan, type the first 3 letters of your surname and pick your name, or tap Walk-in.*), the desk line, and the guest page's address. With the presence key on, download the poster when the key is shown: the key is in the QR code and cannot be shown again.
 
 **Exports**: **Event export (JSON)** is the event's recovery copy (the format *customapp.event/1*, with its change number and a fingerprint); **Guests (CSV)** and **Seating (CSV)** open in Excel; **Printable seating plan** opens a page that prints cleanly: the room drawn as on the room plan, in black and white (the stage and tech booth, every table where it stands with its number, and its chairs with their numbers: a white chair is open, a hatched one reserved, a black one seated), then every table's chairs 1 to 10, stamped *As of* the time it was made. **Offline pack (print)** is what the desk works from if CORE cannot be reached (see **If the system is down**). Every download is in the audit log. **Seating rules check** checks every rule at once (no table over its chairs, no chair or guest counted twice, exactly one Super Administrator).
 
@@ -400,7 +452,7 @@ On the day (for the Super Administrator and the on-call developer; the on-call d
 | **Events** | The events you are part of, with their counts; **New event** for administrators |
 | **My queue** | Where Event staff start: your guests waiting for a table (oldest first, with how long; tick several to **Seat together**), those seated, Find guest, **Scan QR** and **Add walk-in**; it updates by itself |
 | **Room plan** | The room with every table and chair; choose a waiting guest to see their best tables, then a chair, then **Seat here** |
-| **Find guest** | Search by name, company or ref, filter by who is waiting, not arrived, seated or reserved, **Added at the door** (guests who added themselves on the guest page before 0.83.1, shown while there are any), and by the answer to the invitation (**Said Yes**, **Said No**, **No reply**, **Not invited**); tap a guest to check them in, seat them, reserve a seat or record a substitute; **Scan QR** reads a guest's invitation QR with the camera and opens their sheet; **Add walk-in** |
+| **Find guest** | Search by name, company or ref, filter by who is waiting, not arrived, seated or reserved, **Added at the door** (walk-ins who added themselves on the guest page, shown while there are any), and by the answer to the invitation (**Said Yes**, **Said No**, **No reply**, **Not invited**); tap a guest to check them in, seat them, reserve a seat or record a substitute; **Scan QR** reads a guest's invitation QR with the camera and opens their sheet; **Add walk-in** |
 | **Tables** | Every table with its type, owner and meter of chairs; tap one for its chairs and who sits on them |
 | **Event control** | The counts, health, the **Exceptions** inbox (walk-ins, substitutes, groups, guests with no seat, failed emails, answers that need you), **Invitations** (settings, preview, test, send, every guest's RSVP), the room plan (move, swap, release), staff and their queues (**All to…**, **One by one…**), tables out of use, the switches and the reception QR, the exports, the printable seating plan and the offline pack, **Reconcile paper seating**, the seating rules check, handing over the Super Administrator |
 | **Guest page** (*/event/…*) | Guests check themselves in on their phone (by surname and mobile digits, or by first and last name, as **Guest check-in** is set) and see their table; with their invitation link (*…#i=…*) they answer Yes or No, see their reserved seat, and check in at the door; no account |
@@ -436,13 +488,20 @@ It is one of the three best tables for the guest you chose: same industry first,
 Yes. The seat and the check-in are saved before any email is sent, and nothing that happens to an email changes them. Tell the guest their table (or show them the guest page), and **Resend** when you can.
 
 **Can someone seat a walk-in before the Super Administrator approves them?**
-No. A walk-in or a substitute is not checked in, and no table takes them, until the Super Administrator approves; the guest page sends them to the desk. (Guests **added at the door** by check-in by name before 0.83.1 were approved automatically; the guest page no longer adds anyone.)
+No. A walk-in or a substitute recorded at the desk is not checked in, and no table takes them, until the Super Administrator approves. The exception is pick your name (venue QR only): a walk-in who adds themselves on the guest page is approved automatically and waits for a table, marked **Added at the door** (as were names added by check-in by name before 0.83.1).
+
+**Can a guest on the guest page see the whole guest list?**
+No. With pick your name, a phone that scanned the reception QR sees at most 8 names at a time, only after 3 letters of a surname, only of guests not yet here, and only *SURNAME, First name* (the company only to tell two of a name apart). A phone that asks for more than 8 different surnames in 15 minutes gets the desk code, and one network address or the whole event has its own limits; when it looks like copying, the name list pauses and the Super Administrator is told (see **Limits**). A picked name works only on that phone, for that event, for 15 to 30 minutes.
 
 **With check-in by name, can someone add themselves from home?**
 No. Only a name on the uploaded guest list checks in; any other name gets the desk code and nothing is saved. Someone who knows a listed guest's name could check in as them while the window is open: the presence key (only phones that scanned the reception QR) narrows it to people in the room, and turning **Guest check-in** back to *Surname and mobile digits* stops it at once. Nobody is ever seated by the page: staff choose every table.
 
 **A guest's name is not on the list. How do they get in?**
 They show the desk code. Type it in **Find guest**: it says *Name not on the guest list* and what they typed. Check the spelling with them (the name on their invitation) and search by name or company; if they really are not on the list, **Add walk-in**: the Super Administrator approves them (or not) and they are seated like any guest.
+With **Guest check-in** on *Pick your name from the list*, they tap **I'm a walk-in** on the page instead and are checked in at once, waiting for a table.
+
+**Someone picked another guest's name. What do I do?**
+The real guest gets the desk code (*This guest is already checked in*). Open the guest's sheet and tap **Undo check-in** (any staff member, while the guest has no seat): the phone that picked the name says to see the desk, and the real guest picks their name again or you check them in. If it keeps happening, switch **Guest check-in** to *Surname and mobile digits*: it applies at once.
 
 **Two guests on the list have the same name. What happens with check-in by name?**
 Both get the desk code; the name alone cannot tell them apart. Find them at the desk by name or company and check the right one in.

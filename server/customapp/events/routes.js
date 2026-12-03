@@ -188,11 +188,17 @@ export function registerEventRoutes(route, db, { ctx, audit, requirePassword = (
       flags: v.mine ? (g.flags || []) : [], devices: v.mine ? (g.statusTokens || []).length : 0, role,
       staff: role === 'super' ? (ev.staff || []).filter((x) => x.active !== false).map((x) => ({ userId: x.userId, name: nameOf(x.userId) })) : [],
       history: v.mine ? historyOf(db, ev.id, g.id, { users: users() }) : [],
-      canSeat: Boolean(v.mine) && !(g.classification === 'unlisted' && g.approval?.state !== 'approved'), canRelease: role === 'super' || (Boolean(ev.settings?.releaseDelegable) && Boolean(v.mine)),
+      canSeat: Boolean(v.mine) && !(g.classification === 'unlisted' && g.approval?.state !== 'approved'),
+      // Undo check-in: the guest's owner or the Super Administrator; and (0.84) anyone on the staff for a
+      // check-in made on the guest page while the guest has no seat (a wrong name picked on a phone).
+      canUndo: g.arrival?.state === 'checked_in' && (Boolean(v.mine) || (g.arrival?.via === 'qr' && !g.seat && (role === 'staff' || role === 'super'))),
+      canRelease: role === 'super' || (Boolean(ev.settings?.releaseDelegable) && Boolean(v.mine)),
       // Added at the door (check-in by name, 0.76): when, and what staff may do with a wrong entry:
       // correct the name (the Super Administrator or the guest's owner), or take it off the list (the
       // Super Administrator, while it holds no seat).
-      door: g.source === 'guest-page' ? { at: g.approval?.at || g.arrival?.at || null, active: g.active !== false, canRename: Boolean(v.mine), canRemove: role === 'super' && g.active !== false && !g.seat } : null,
+      // walkIn (0.84): a walk-in who added themselves in pick mode (with their company), not a name
+      // typed in check-in by name before 0.83.1.
+      door: g.source === 'guest-page' ? { at: g.approval?.at || g.arrival?.at || null, active: g.active !== false, canRename: Boolean(v.mine), canRemove: role === 'super' && g.active !== false && !g.seat, walkIn: g.approval?.via === 'pick' } : null,
       releasedNeedsSuper: Boolean(g.released && g.classification === 'preferred' && !g.seat),
       // Tier 2: walk-ins and substitutes, and the seat email (hidden while email is paused).
       approval: g.classification === 'unlisted' ? { state: g.approval?.state || 'pending', kind: g.approval?.kind || (g.substituteFor ? 'substitute' : 'walkin'), at: g.approval?.at || g.approval?.requestedAt || null, note: v.mine ? g.approval?.note || '' : '', classification: g.approval?.classification || null } : null,
@@ -211,7 +217,7 @@ export function registerEventRoutes(route, db, { ctx, audit, requirePassword = (
   route('POST', `${base}/commands`, 'customapp.use', mutation(({ user, params, body }) => {
     const ev = mustEvent(db, params.id);
     if (!roleOf(ev, user, canManage(user))) throw new HttpError(404, 'That event is not there, or you do not have access to it.');
-    if (['setSuperAdmin', 'import', 'selfCheckIn', 'setQrKey', 'invite', 'inviteOpened'].includes(body?.type)) throw bad('Use the screen made for that.');
+    if (['setSuperAdmin', 'import', 'selfCheckIn', 'selfRegister', 'setQrKey', 'invite', 'inviteOpened'].includes(body?.type)) throw bad('Use the screen made for that.');
     const r = commit(ctx, ev.id, user, body);
     const now = mustEvent(db, ev.id);
     const state = stateOf(db, now);
@@ -467,6 +473,13 @@ export function registerEventRoutes(route, db, { ctx, audit, requirePassword = (
     const cleared = gate.clearCap(ev.id, keys);
     if (cleared) audit?.record('customapp.cap-clear', { entity: 'caEvent', entityId: ev.id, label: ev.name, note: 'Guest page cap cleared at the desk' });
     return { cleared };
+  }));
+  // Pick your name (0.84): the Super Administrator resumes the name list the scrape alarm paused.
+  route('POST', `${base}/names/resume`, 'customapp.use', mutation(({ user, params }) => {
+    const { ev } = access(user, params.id, 'super');
+    const resumed = gate ? gate.pick.resume(ev.id) : false;
+    audit?.record('customapp.names-resume', { entity: 'caEvent', entityId: ev.id, label: ev.name, note: 'Guest page name list resumed by the Super Administrator' });
+    return { resumed };
   }));
   // The presence key on the reception QR (US-016, off by default): a new key, shown once for the QR
   // sheet, kept only as its hash; or off.

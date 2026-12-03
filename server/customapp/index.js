@@ -12,6 +12,8 @@
 // U7). 0.74: personal invitations by email (a link, a button and a QR code), the guest's Yes or No on
 // that link with the seat reserved at once on Yes, and the door check-in by the same link (invite.js).
 // 0.75: Scan QR, staff scanning a guest's invitation QR inside CORE to open their sheet (scan.js).
+// 0.84: pick your name on the guest page (venue QR only), walk-ins on the guest page, and a bell
+// notification to the event's staff for each arrival waiting for a table (arrivals.js).
 import { createCommitContext } from './events/commit.js';
 import { registerEventRoutes } from './events/routes.js';
 import { registerPublicRoutes, createPublicGate } from './events/public.js';
@@ -20,6 +22,9 @@ import { eventsOf } from './events/model.js';
 import { createOutbox, memoryVault } from './events/outbox.js';
 import { registerInviteRoutes } from './events/invite.js';
 import { registerScanRoutes } from './events/scan.js';
+import { createArrivalNotifier } from './events/arrivals.js';
+import { notify } from '../notifications.js';
+import { randomBytes } from 'node:crypto';
 
 export const APPS = Object.freeze([
   Object.freeze({ id: 'events', name: 'Events', glyph: 'party', status: 'live', description: 'Guest lists, check-in at the desk and seating by table and chair, for one event at a time.' }),
@@ -59,18 +64,33 @@ export function registerCustomApp(route, db, { audit = null, requirePassword, li
     tooMany.set(ev.id, list.slice(-5000));
   };
   const count429 = (eventId) => (tooMany.get(eventId) || []).filter((x) => clock() - x < 15 * 60000).length;
-  const gate = createPublicGate({ now: clock, limits, audit });
+  // Pick your name (0.84): the event's staff are told of each arrival waiting for a table, and the
+  // Super Administrator of someone who seems to copy the guest list (the scrape alarm).
+  const arrivals = createArrivalNotifier(db, { now: clock, timers: outboxOpts.timers !== false });
+  const ALARM_BELL = {
+    scrape: (ev, a) => ['The guest page name list is paused: someone may be copying the guest list', `${ev.name}: ${a.why}. Guests are sent to the desk until it resumes (5 minutes, or Resume in Event control → Exceptions).`],
+    picks: (ev, a) => [`${a.count} guests picked their name on the guest page in one minute`, `${ev.name}: if they are not all at the door, undo the guest page check-ins since then (Event control → Switches).`],
+    walkins: (ev, a) => [`${a.count} walk-ins added themselves on the guest page in 10 minutes`, `${ev.name}: check them in Find guest (Added at the door); remove any who should not be there.`],
+  };
+  const onScrape = (ev, a) => {
+    const [title, body] = (ALARM_BELL[a.kind] || ALARM_BELL.scrape)(ev, a);
+    notify(db, [ev.superAdminUserId], { module: 'customapp', kind: `customapp.${a.kind || 'scrape'}`, title, body, link: `#/customapp/control?e=${ev.id}` }, { at: new Date(clock()).toISOString(), demo: Boolean(ev.demo) });
+    db.save();
+  };
+  const gate = createPublicGate({ now: clock, limits, audit, onScrape });
+  // The pick values' key, made from the server key (a throw-away one when there is none, as in tests).
+  const pickKey = secrets ? secrets.derive('customapp.pick-v1') : randomBytes(32);
   const safety = createSafety(db, { now: clock, audit });
   if (safetyTimers) safety.start();
   monitor?.check('customapp-events', () => safety.monitorCheck());
   route('GET', '/api/customapp/apps', 'customapp.use', () => ({ apps: APPS }));
   registerEventRoutes(route, db, { ctx, audit, requirePassword, limits, gate, safety, clock, outbox, count429 });
-  registerPublicRoutes(route, db, { ctx, gate, limits, clock });
+  registerPublicRoutes(route, db, { ctx, gate, limits, clock, pickKey, arrivals });
   registerInviteRoutes(route, db, { ctx, gate, limits, clock, vault: outbox.vault, outbox, audit, ...(outboxOpts.send ? { send: outboxOpts.send } : {}) });
   registerScanRoutes(route, db, { limits });
   const openEvents = () => eventsOf(db).filter((ev) => windowOpen(ev, clock()));
   return {
-    ctx, gate, safety, outbox, note429, count429,
+    ctx, gate, safety, outbox, note429, count429, arrivals,
     // For the rate limits (server/api.js): true while any event's window is open.
     eventWindowOpen: () => openEvents().length > 0,
     openEvents,

@@ -95,16 +95,16 @@ function autoDiff(state, changes) {
 }
 
 // user: the signed-in account, { synthetic: 'self' } for the guest page's check-in (Tier 1; by name
-// too, 0.76), or
+// too, 0.76; and its walk-ins in pick mode, 0.84), or
 // { synthetic: 'rsvp' } for a guest's own invitation link (0.74: the system actor RSVP_ACTOR,
 // 'system:rsvp', recorded as the actor in caChanges and the audit log; it can only record that the
 // link was opened and the guest's answer, which seats them on Yes). The door check-in by the same
 // link is the guest page's selfCheckIn, with the link's token hash as its proof.
 const SYSTEM_COMMANDS = new Set(['rsvp', 'inviteOpened']);
-// The guest page's one command: a check-in of a guest on the list. Nobody else sends it. (From 0.76
-// to 0.83.0 it could also add a guest not on the list, selfRegister; since 0.83.1 such a name gets
-// the referral reply and staff record a walk-in for approval.)
-const SELF_COMMANDS = new Set(['selfCheckIn']);
+// The guest page's commands: a check-in of a guest on the list, and (pick mode, 0.84, on a phone that
+// scanned the reception QR) a walk-in adding themselves, selfRegister. Nobody else sends either. (From
+// 0.76 to 0.83.0 check-in by name could add a name not on the list; since 0.83.1 it never does.)
+const SELF_COMMANDS = new Set(['selfCheckIn', 'selfRegister']);
 export function commit(ctx, eventId, user, cmd) {
   if (!cmd || typeof cmd !== 'object' || Array.isArray(cmd)) throw bad('Send a command.');
   const { db } = ctx;

@@ -38,6 +38,13 @@
 // rules scan also counts names added twice by the page (a duplicate check-in, AC-189; none since
 // 0.83.1).
 //
+// Pick your name (0.84): with --check-in pick, the event needs its presence key: the script uses
+// --qr-key, or turns a new key on (staging only: print the new reception QR afterwards). Each guest
+// page user is a phone with its own device id: it types the first 3 letters of the surname (then 5,
+// then all of it while their name is not among the 8 shown; a share types them in another case
+// first), picks their "SURNAME, First name" and confirms; the --strangers are walk-ins who type their
+// surname, first name and company and wait for a table, seated by the Super Administrator.
+//
 // Options: node scripts/event-load.mjs --help
 import http from 'node:http';
 import https from 'node:https';
@@ -70,10 +77,13 @@ const USAGE = `Event load test (staging only). Usage:
   --self-share F         share of guests using the guest page (default 0.6; the rest at the desk)
   --mistype-share F      share of guest page users who mistype their last 4 first (default 0.1); in name
                          mode, who type their name in another case and with extra spaces instead
-  --check-in MODE        mobile (surname and last 4) or name (first and last name, guest list); sets the
-                         event's Guest check-in switch (default: a made event mobile, --event as it is)
+  --check-in MODE        mobile (surname and last 4), name (first and last name, guest list) or pick (pick
+                         your name from the list, venue QR only: needs the presence key, --qr-key or a
+                         new one); sets the event's Guest check-in switch (default: a made event mobile,
+                         --event as it is)
   --strangers N          name mode: people not on the list who type their name on the guest page and
-                         get the desk code (default 10; a made event keeps that many regular chairs free)
+                         get the desk code; pick mode: walk-ins who add themselves and wait for a table
+                         (default 10; a made event keeps that many regular chairs free)
   --think T              staff time between actions (default 2s, varied ±50%)
   --typing T             time a guest spends on the page before sending (default 4s)
   --kill-at M            minute of the kill -9 drill (prints KILL NOW; measures the recovery)
@@ -200,7 +210,9 @@ export function syntheticGuests(count, staffCount, rand, { freeRegular = 0 } = {
   }));
 }
 // A stranger's name (check-in by name): never one of the synthetic list's (their surnames have a hyphen).
-export const strangerName = (i) => ({ first: FIRST[(i * 7) % FIRST.length], last: `Visitor${String(i + 1).padStart(3, '0')}` });
+// Letters only (a walk-in's name in pick mode is letters, 0.84): Visitoraab, Visitoraac…
+const lettersOf = (n) => [2, 1, 0].map((p) => String.fromCharCode(97 + (Math.floor(n / 26 ** p) % 26))).join('');
+export const strangerName = (i) => ({ first: FIRST[(i * 7) % FIRST.length], last: `Visitor${lettersOf(i + 1)}` });
 // The same name as a guest might type it on a phone: another case, extra spaces (it must still match).
 export const sloppy = (v) => `  ${String(v).toUpperCase().split(' ').join('   ')} `;
 const csvCell = (v) => (/[",\r\n]/.test(String(v ?? '')) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? ''));
@@ -417,7 +429,7 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
       think: parseDuration(o.think, 'ms'), typing: parseDuration(o.typing, 'ms'), killAt: parseDuration(o['kill-at']), seed: Number(o.seed) || 1,
       checkIn: o['check-in'] || null, strangers: Math.max(0, Math.min(100, Number(o.strangers) | 0)),
     };
-    if (cfg.checkIn && !['mobile', 'name'].includes(cfg.checkIn)) throw new Error(`--check-in is mobile or name, not "${cfg.checkIn}".`);
+    if (cfg.checkIn && !['mobile', 'name', 'pick'].includes(cfg.checkIn)) throw new Error(`--check-in is mobile, name or pick, not "${cfg.checkIn}".`);
   } catch (err) {
     log(err.message);
     return 2;
@@ -531,7 +543,7 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
         const id = ev.tables.find((x) => x.number === t.number)?.id;
         must(await sa.call('POST', `${base}/commands`, { type: 'table.update', tableId: id, classification: t.classification, ownerUserId: t.owner == null ? null : staffIds[t.owner] }), `Setting up table ${t.number}`);
       }
-      const byNameMade = cfg.checkIn === 'name';
+      const byNameMade = cfg.checkIn === 'name' || cfg.checkIn === 'pick';
       const list = syntheticGuests(byNameMade ? Math.min(cfg.guests, 250 - cfg.strangers) : cfg.guests, cfg.staff, rand, { freeRegular: byNameMade ? cfg.strangers : 0 });
       const pv = must(await sa.call('POST', `${base}/import`, { format: 'csv', data: guestCsv(list, staffNames) }), 'Reading the guest list');
       if (pv.report.blocking) throw new Error(`The synthetic guest list has ${pv.report.blocking} problems: ${JSON.stringify(pv.report).slice(0, 400)}`);
@@ -542,14 +554,21 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
     ev = must(await sa.call('PATCH', base, { rev: ev.rev, status: 'live', window }), 'Making the event live with its window around now');
     must(await sa.call('POST', `${base}/commands`, { type: 'importAck' }), 'Acknowledging the import check');
     if (!ev.flags?.registrationOpen) must(await sa.call('POST', `${base}/commands`, { type: 'setFlag', flag: 'registrationOpen', value: true }), 'Opening self check-in');
+    // Pick your name (0.84) needs the presence key: the one given, else a new one (shown once, here).
+    let qrKey = o['qr-key'] || '';
+    if (cfg.checkIn === 'pick' && !qrKey) {
+      qrKey = must(await sa.call('POST', `${base}/qr-key`, { on: true }), 'Turning the presence key on').key;
+      report.notes.push('Pick mode: a new presence key was turned on for this run; print the new reception QR before using this event with guests.');
+    }
     if (cfg.checkIn) must(await sa.call('POST', `${base}/commands`, { type: 'setFlag', flag: 'guestCheckIn', value: cfg.checkIn }), `Setting Guest check-in to ${cfg.checkIn}`);
     ev = must(await sa.call('GET', base), 'Opening the event');
-    // Check-in by name (0.76): as the event's switch is now.
+    // Check-in by name (0.76) or pick your name (0.84): as the event's switch is now.
     const byName = ev.flags?.guestCheckIn === 'name';
-    report.profile.checkIn = byName ? 'name' : 'mobile';
-    if (!byName) cfg.strangers = 0;
+    const pickMode = ev.flags?.guestCheckIn === 'pick';
+    report.profile.checkIn = byName ? 'name' : pickMode ? 'pick' : 'mobile';
+    if (!byName && !pickMode) cfg.strangers = 0;
     if (!ev.flags?.emailPaused) throw new Error('Email paused went off during set-up: stopping.');
-    if (ev.qrKey && !o['qr-key']) report.notes.push('The event has a presence key and --qr-key was not given: every guest goes to the desk.');
+    if (ev.qrKey && !qrKey) report.notes.push('The event has a presence key and --qr-key was not given: every guest goes to the desk.');
     // The guests, as the Super Administrator sees them (surname, last 4 of the mobile, owner, seat).
     const gl = must(await sa.call('GET', `${base}/guests?limit=300`), 'Reading the guest list');
     guests = gl.guests.filter((g) => g.active !== false && g.arrival?.state === 'expected' && g.classification !== 'unlisted').map((g) => ({
@@ -645,7 +664,8 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
       const phone = { actor: 'guest' };
       await client.request({ path: `/api/public/event/${code}`, key: 'GET guest page', ...phone });
       await nap(cfg.typing * (0.5 + rand()));
-      const extra = { elapsedMs: Math.max(2000, cfg.typing), website: '', ...(o['qr-key'] ? { k: o['qr-key'] } : {}) };
+      const extra = { elapsedMs: Math.max(2000, cfg.typing), website: '', ...(qrKey ? { k: qrKey } : {}) };
+      if (pickMode) return pickPhone(g, extra);
       // By name: a mistype would add a stranger, so a share type the right name another way instead.
       const variant = byName && rand() < cfg.mistype;
       if (variant) tally.variants += 1;
@@ -692,6 +712,70 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
       }
     }
 
+    // Pick your name (0.84): the type-ahead (3 letters, then 5, then the whole surname while the name is
+    // not among those shown), the pick, then the status as any phone.
+    async function pickPhone(g, extra) {
+      const phone = { actor: 'guest' };
+      // The phone's id, made and signed by the server (0.84).
+      const dev = await client.request({ method: 'POST', path: `/api/public/event/${code}/device`, body: { k: qrKey }, key: 'POST device', ...phone });
+      const device = dev.data?.device || '';
+      const want = `${g.last.toLocaleUpperCase('en-PH')}, ${g.first}`;
+      const variant = rand() < cfg.mistype;
+      if (variant) tally.variants += 1;
+      let choice = null;
+      let refused = null;
+      for (const n of [3, 5, 80]) {
+        const q = variant ? sloppy(g.last.slice(0, n)) : g.last.slice(0, n);
+        let r;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          r = await client.request({ path: `/api/public/event/${code}/names?q=${encodeURIComponent(q)}`, headers: { 'X-Event-Key': qrKey, 'X-Event-Device': device }, key: 'GET names', ...phone });
+          if (r.status !== 0 && r.status < 500) break;
+          await nap(3000);
+        }
+        if (r.data?.state !== 'names') {
+          refused = r;
+          break;
+        }
+        choice = (r.data.names || []).find((x) => x.label === want || x.label.startsWith(`${want} (`));
+        if (choice) break;
+        await nap(400);
+      }
+      let r = refused;
+      if (choice) {
+        await nap(800 + rand() * 1200);
+        for (let attempt = 0; attempt < 3; attempt++) {
+          r = await client.request({ method: 'POST', path: `/api/public/event/${code}/pick`, headers: { 'X-Event-Device': device }, body: { pick: choice.pick, ...extra }, key: 'POST pick', ...phone });
+          if (r.status !== 0 && r.status < 500) break;
+          await nap(3000);
+        }
+      }
+      if (!r?.data?.token) {
+        let why = !r ? 'not_listed' : r.status ? 'unknown' : 'network';
+        if (r?.data?.referral) why = (await sa.call('GET', `${base}/referral/${r.data.referral}`, undefined, 'GET referral')).data?.reason || why;
+        tally.referrals[why] = (tally.referrals[why] || 0) + 1;
+        if (why === 'busy') tally.busy += 1;
+        run.deskQueue.push(g);
+        return;
+      }
+      tally.selfOk += 1;
+      markIn(g, 'self');
+      let seq = r.data.seq;
+      let pollMs = r.data.pollMs || 4000;
+      if (r.data.state === 'seated') markSeated(g);
+      while (run.running) {
+        await nap(pollMs);
+        if (!run.running) break;
+        const st = await client.request({ path: `/api/public/event/${code}/status?since=${seq}`, headers: { 'X-Event-Token': r.data.token }, key: 'GET status', ...phone });
+        if (!ok(st)) {
+          pollMs = Math.min(15000, pollMs * 1.5);
+          continue;
+        }
+        pollMs = st.data.pollMs || pollMs;
+        seq = st.data.seq ?? seq;
+        if (st.data.state === 'seated') markSeated(g);
+      }
+    }
+
     // A stranger's phone (check-in by name): a name that is not on the list. Since 0.83.1 the page
     // gives the desk code (not_on_list): counted, nothing more. (Were one ever checked in, the phone
     // would poll until it shows the table, as before.)
@@ -703,7 +787,10 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
       await nap(cfg.typing * (0.5 + rand()));
       let r;
       for (let attempt = 0; attempt < 3; attempt++) {
-        r = await client.request({ method: 'POST', path: `/api/public/event/${code}/verify`, body: { first: st.first, last: st.last, elapsedMs: Math.max(2000, cfg.typing), website: '', ...(o['qr-key'] ? { k: o['qr-key'] } : {}) }, key: 'POST verify (not on the list)', ...phone });
+        const walkDevice = pickMode ? (await client.request({ method: 'POST', path: `/api/public/event/${code}/device`, body: { k: qrKey }, key: 'POST device', ...phone })).data?.device || '' : '';
+        r = pickMode
+          ? await client.request({ method: 'POST', path: `/api/public/event/${code}/walkin`, headers: { 'X-Event-Device': walkDevice }, body: { surname: st.last, first: st.first, company: 'Load Test Walk-in Co', elapsedMs: Math.max(2000, cfg.typing), website: '', k: qrKey }, key: 'POST walkin', ...phone })
+          : await client.request({ method: 'POST', path: `/api/public/event/${code}/verify`, body: { first: st.first, last: st.last, elapsedMs: Math.max(2000, cfg.typing), website: '', ...(qrKey ? { k: qrKey } : {}) }, key: 'POST verify (not on the list)', ...phone });
         if (r.status !== 0 && r.status < 500) break;
         await nap(3000);
       }
@@ -864,7 +951,7 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
         if (!run.running) break;
         const g = gstate.get(guests[i].id);
         tally.arrived += 1;
-        const self = (byName || g.last4) && !(ev.qrKey && !o['qr-key']) && rand() < cfg.selfShare;
+        const self = (byName || pickMode || g.last4) && !(ev.qrKey && !qrKey) && rand() < cfg.selfShare;
         if (self) phones.push(guestPhone(g));
         else run.deskQueue.push(g);
       }
@@ -961,7 +1048,7 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
     };
     // Check-in by name: the strangers, as their phones saw them, and guests added at the door (none since 0.83.1).
     const addedInExport = ok(exp) ? exp.data.guests.filter((g) => g.source === 'guest-page') : null;
-    report.strangers = byName ? {
+    report.strangers = byName || pickMode ? {
       sent: strangers.length, added: strangers.filter((x) => x.addedAt).length, seatedOnTheirPhone: strangers.filter((x) => x.seatedAt).length,
       referred: strangers.filter((x) => x.referred).length, addedAtTheDoor: addedInExport ? addedInExport.length : null,
     } : null;
@@ -1030,7 +1117,8 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
     }
     log('');
     log(`Guests: ${report.guests.checkedIn}/${all.length} checked in (${tally.selfOk} on the guest page, ${tally.deskOk} at the desk), ${report.guests.seated} seated; checked in to seated p50 ${report.guests.checkedInToSeatedSec.p50 ?? '-'} s, p90 ${report.guests.checkedInToSeatedSec.p90 ?? '-'} s.`);
-    if (report.strangers) log(`Check-in by name: ${report.strangers.referred}/${report.strangers.sent} names not on the list sent to the desk, ${report.strangers.added} added at the door; ${tally.variants} guests typed their name another way.`);
+    if (report.strangers && pickMode) log(`Pick your name: ${report.strangers.added}/${report.strangers.sent} walk-ins added themselves at the door, ${report.strangers.seatedOnTheirPhone} saw their table on their phone, ${report.strangers.referred} sent to the desk; ${tally.variants} guests typed their surname another way.`);
+    else if (report.strangers) log(`Check-in by name: ${report.strangers.referred}/${report.strangers.sent} names not on the list sent to the desk, ${report.strangers.added} added at the door; ${tally.variants} guests typed their name another way.`);
     if (Object.keys(tally.referrals).length) log(`Guest page referrals to the desk: ${Object.entries(tally.referrals).map(([k, v]) => `${k} ${v}`).join(', ')} (after ${tally.mistyped} deliberate mistypes).`);
     for (const n of report.notes) log(`Note: ${n}`);
     log('');

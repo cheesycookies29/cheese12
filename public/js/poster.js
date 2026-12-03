@@ -66,14 +66,16 @@ function wrap(ctx, text, width) {
 }
 
 // What to type, by the event's Guest check-in switch (0.76): the surname and the mobile's last 4
-// digits (the default), or the first and last name.
+// digits (the default), the first and last name, or (0.84) pick your name from the list.
 export const POSTER_HOWTO = Object.freeze({
   mobile: 'Type your surname and the last 4 digits of your mobile, then see your table on your phone.',
   name: 'Type your first and last name, then see your table on your phone.',
+  // Pick your name (0.84): only from this QR (it carries the presence key).
+  pick: 'Scan, type the first 3 letters of your surname and pick your name, or tap Walk-in.',
 });
 
 // opts: { qr (qrcode-generator object, made), url (shown under the code), eventName, details: [lines],
-//   company, brand (colour), size: 'a4' | 'a5', font, checkIn: 'mobile' | 'name' }
+//   company, brand (colour), size: 'a4' | 'a5', font, checkIn: 'mobile' | 'name' | 'pick' }
 export function drawPoster(canvas, { qr, url, eventName, details = [], company = '', brand = '#5d0013', size = 'a4', font = 'DM Sans, Arial, sans-serif', checkIn = 'mobile' }) {
   const [W, H] = POSTER_SIZES[size].px;
   canvas.width = W;
