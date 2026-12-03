@@ -58,6 +58,29 @@ async function pickEvent(query) {
   } catch {}
   return { events, canCreate, id };
 }
+// Deleting an event (0.84.4): those who can create events, never while it is live, with its name typed.
+const deleteCard = (ev) => html`<section class="card ca-danger" id="ca-delete"><h2>${icon('trash')} Delete this event</h2>
+  <p class="muted small">Removes the event and everything in it: its tables, guest list, seats, check-ins, history and queued emails. It cannot be undone. Download the guest list first (Exports) if you may need it. ${ev.status === 'live' ? html`<strong>This event is live: close it first</strong> (Status → Closed).` : ''}</p>
+  <div class="actions"><button type="button" class="btn danger ghost" id="ca-delete-btn" ${ev.status === 'live' ? 'disabled' : ''}>${icon('trash', 16)} Delete event…</button></div></section>`;
+function wireDelete(el, ev) {
+  el.querySelector('#ca-delete-btn')?.addEventListener('click', () => modal({
+    title: 'Delete this event?',
+    subtitle: ev.name,
+    submitLabel: 'Delete event',
+    body: html`<p>This removes <strong>${ev.name}</strong> with ${plural(ev.counts?.invited ?? 0, 'guest')} on its list, its tables, seats, history and queued emails. It cannot be undone.</p>
+      <label class="field"><span>Type the event's name to confirm</span><input name="confirmName" id="ca-delete-name" autocomplete="off" required /></label>`,
+    async onSubmit(form) {
+      const typed = form.confirmName.value;
+      if (typed.trim() !== ev.name) throw new Error('Type the event\'s name exactly as it is shown.');
+      await api.post(`/api/customapp/events/${ev.id}/delete`, { confirmName: typed });
+      try {
+        localStorage.removeItem(STORE);
+      } catch {}
+      toast(`${ev.name} was deleted.`);
+      location.hash = '#/customapp';
+    },
+  }));
+}
 const noEvent = (canCreate) => html`<div class="card empty">${icon('party', 40)}<h2>No event yet</h2><p>${canCreate ? 'Create the event first, under Events.' : 'When the event\'s Super Administrator adds you to its staff, it shows here.'}</p>${canCreate ? html`<p><a class="btn primary" href="#/customapp">${icon('plus', 16)} Events</a></p>` : ''}</div>`;
 // The page head: the event's name, and a switcher when this account is part of several.
 function head(title, ev, events, sub = '') {
@@ -1574,7 +1597,10 @@ export async function eventSetupView(el, params, query) {
   const ev = await api.get(`/api/customapp/events/${id}`);
   const base = `/api/customapp/events/${id}`;
   if (ev.role !== 'super') {
-    return mount(el, html`${head(html`${icon('settings', 22)} Setup`, ev, events)}<div class="card empty">${icon('lock', 40)}<h2>Setup is the Super Administrator's</h2><p>${ev.superAdmin.name} sets up the event: its details, room, tables, staff and the guest list.</p></div>`);
+    mount(el, html`${head(html`${icon('settings', 22)} Setup`, ev, events)}<div class="card empty">${icon('lock', 40)}<h2>Setup is the Super Administrator's</h2><p>${ev.superAdmin.name} sets up the event: its details, room, tables, staff and the guest list.</p></div>${canCreate ? deleteCard(ev) : ''}`);
+    if (canCreate) wireDelete(el, ev);
+    wireSwitcher(el, '/customapp/setup');
+    return undefined;
   }
   const people = (await api.get(`${base}/people`)).people;
   const issues = await api.get(`${base}/issues`);
@@ -1620,8 +1646,10 @@ export async function eventSetupView(el, params, query) {
     <section class="card"><h2>${icon('users')} Staff</h2>
       <p class="muted small">Accounts that can use Corp Comm YEP tool (Event staff, administrators). Staff check in anyone; they seat only the guests and tables given to them.</p>
       <form id="ca-staff"><ul class="ca-checks">${people.filter((p) => p.id !== ev.superAdmin.id).map((p) => html`<li><label class="field check"><input type="checkbox" name="staff" value="${p.id}" ${ev.staff.some((x) => x.userId === p.id && x.active) ? 'checked' : ''} /><span>${p.name} <small class="muted">${p.username} · ${p.type}</small></span></label></li>`)}</ul>
-        <div class="actions"><button type="submit" class="btn">Save staff</button></div></form></section>`);
+        <div class="actions"><button type="submit" class="btn">Save staff</button></div></form></section>
+    ${canCreate ? deleteCard(ev) : ''}`);
   wireSwitcher(el, '/customapp/setup');
+  if (canCreate) wireDelete(el, ev);
   const reload = () => eventSetupView(el, params, query);
   const cmd = (body) => api.post(`${base}/commands`, { ...body, opId: opId() });
 

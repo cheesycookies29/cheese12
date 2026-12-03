@@ -406,6 +406,17 @@ The **room plan** on Event control works as on **Room plan**, for every table: c
 3. **Industries**: one per line, related ones after a colon (*Banking: Insurance, Real estate*); a relation is kept both ways.
 4. **Event**: name, date, venue, the self check-in window (in Manila time), status (invitation links answer only while it is *Live*), **Email from** and **Reply-To** (the event's own address), and **Chair numbers** (every guest, preferred guests only, or tables only). **Mixed tables in use** lets anyone sit at tables marked *Mixed*. **Owners may release reservations** lets a table's owner release a reservation at their table; otherwise only you can.
 
+### Delete an event (administrators)
+
+**Setup → Delete this event**, at the bottom of Setup, removes the event and everything in it: its tables, guest list, seats, check-ins, history and queued emails. It cannot be undone, so download the guest list first (**Event control → Exports**) if you may need it.
+
+1. The event must not be *Live*: set **Setup → Event → Status** to *Closed* (or *Draft* or *Archived*) and **Save**. While it is live, **Delete event…** is greyed.
+2. Click **Delete event…**, type the event's name exactly as it is shown, and click **Delete event**. You are taken back to **Events**.
+
+   ![Delete this event: the name typed to confirm](custom-app-events-delete.jpg)
+
+Only those who can create events (administrators) see the button; the event's Super Administrator and staff with Event staff accounts do not. The deletion is in the audit log with how many guests and tables were removed (no guest's name). Hourly off-server backups still hold the event for as long as they are kept.
+
 ### Import the guest list (Super Administrator)
 
 1. In **Setup → Guest list** (or **Find guest → Upload guest list**), click **Choose a file…** and pick the list, as CSV or Excel (.xlsx), up to 2,000 rows and 2 MB. The first row names the columns: *Ref*, *First name*, *Surname* (or *Name*), *Designation*, *Company*, *Industry*, *Email*, *Mobile*, *Classification* (preferred, regular, employee), *RSVP*, *Personnel* (the staff member's username), *Table* and *Seat* (a preferred guest's reserved chair).
@@ -458,7 +469,7 @@ On the day (for the Super Administrator and the on-call developer; the on-call d
 | **Tables** | Every table with its type, owner and meter of chairs; tap one for its chairs and who sits on them |
 | **Event control** | The counts, health, the **Exceptions** inbox (walk-ins, substitutes, groups, guests with no seat, failed emails, answers that need you), **Invitations** (settings, preview, test, send, every guest's RSVP), the room plan (move, swap, release), staff and their queues (**All to…**, **One by one…**), tables out of use, the switches and the reception QR, the exports, the printable seating plan and the offline pack, **Reconcile paper seating**, the seating rules check, handing over the Super Administrator |
 | **Guest page** (*/event/…*) | Guests check themselves in on their phone (by surname and mobile digits, or by first and last name, as **Guest check-in** is set) and see their table; with their invitation link (*…#i=…*) they answer Yes or No, see their reserved seat, and check in at the door; no account |
-| **Setup** | The guest list import and the import check, the event's details and window, the room and tables, industries and staff (the Super Administrator's) |
+| **Setup** | The guest list import and the import check, the event's details and window, the room and tables, industries and staff (the Super Administrator's), and **Delete this event** (administrators) |
 
 ## Questions
 

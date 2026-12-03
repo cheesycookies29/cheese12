@@ -16,7 +16,7 @@ import { toUtc } from '../../../shared/customapp/time.js';
 import { createHash } from 'node:crypto';
 import { randomBytes } from 'node:crypto';
 import { checkInvariants } from '../../../shared/customapp/invariants.js';
-import { commit, createEvent, saveP95 } from './commit.js';
+import { commit, createEvent, deleteEvent, saveP95 } from './commit.js';
 import { mustEvent, eventsOf, stateOf, roleOf, guestView, refusal, bad, canonSurname, guestLabel, rsvpStatusOf } from './model.js';
 import { roomOf, queueBoard, pollReply, exceptionsOf, workloadOf, substituteLine } from './board.js';
 import { referralFor, qrKeyHashOf } from './public.js';
@@ -105,6 +105,14 @@ export function registerEventRoutes(route, db, { ctx, audit, requirePassword = (
     const { ev, role } = access(user, params.id);
     return eventOut(ev, role, user);
   });
+  // Delete an event that is not live (0.84.4): those who can create events, with its name typed.
+  route('POST', `${base}/delete`, 'customapp.manage', mutation(({ user, params, body }) => {
+    limits.hit('sensitive', user.id, 'Too many attempts.');
+    const ev = mustEvent(db, params.id);
+    const out = deleteEvent(ctx, user, ev.id, body || {});
+    safety?.forget?.(ev);
+    return out;
+  }));
   // Name, venue, date, status, window, settings, industries and staff: the Super Administrator, with
   // the rev they saw (an older one gets 409 stale).
   route('PATCH', base, 'customapp.use', mutation(({ user, params, body }) => {

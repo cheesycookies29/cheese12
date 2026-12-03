@@ -281,3 +281,35 @@ export function createEvent(ctx, user, input = {}) {
   if (ctx.audit && !input.demo) ctx.audit.record('customapp.event', { entity: 'caEvent', entityId: ev.id, label: name, note: `Created: ${tables.length} tables from the room (${room.rows} x ${room.cols}, ${room.chairsPerTable} chairs), Super Administrator ${sa.name}` });
   return ev;
 }
+
+// Deleting an event (0.84.4): the event, its tables, guests, history and queued emails, in one save
+// (put back as they were if it fails), then one audit entry with the counts (no guest's name). Only
+// for those who can create events, never while it is live, and only when the name is typed exactly.
+export function deleteEvent(ctx, user, eventId, input = {}) {
+  const { db } = ctx;
+  if (!userCan(user, 'customapp.manage')) throw refusal('needs_super_admin', undefined, `Deleting an event needs ${APP_NAME} management.`);
+  const ev = mustEvent(db, eventId);
+  if (ev.status === 'live') throw bad('This event is live. Close it first (Setup → Status), then delete it.');
+  if (String(input.confirmName ?? '').trim() !== ev.name) throw bad('Type the event\'s name exactly as it is shown to delete it.');
+  const d = db.data;
+  const saved = {};
+  const removed = {};
+  for (const k of ['caEvents', 'caTables', 'caGuests', 'caChanges', 'caOutbox']) {
+    saved[k] = d[k];
+    const list = Array.isArray(d[k]) ? d[k] : [];
+    const keep = list.filter((x) => (k === 'caEvents' ? x.id !== ev.id : x.eventId !== ev.id));
+    removed[k] = list.length - keep.length;
+    d[k] = keep;
+  }
+  // The bell links that open this event go too: they would lead nowhere.
+  saved.notifications = d.notifications;
+  if (Array.isArray(d.notifications)) d.notifications = d.notifications.filter((n) => !String(n.link || '').includes(`e=${ev.id}`));
+  try {
+    db.save();
+  } catch {
+    Object.assign(d, saved);
+    throw refusal('not_saved', undefined);
+  }
+  if (ctx.audit) ctx.audit.record('customapp.event', { entity: 'caEvent', entityId: ev.id, label: ev.name, note: `Deleted (was ${ev.status}): ${removed.caGuests} guests, ${removed.caTables} tables, ${removed.caChanges} history entries, ${removed.caOutbox} queued emails` });
+  return { deleted: true, id: ev.id, code: ev.code, name: ev.name, guests: removed.caGuests, tables: removed.caTables };
+}

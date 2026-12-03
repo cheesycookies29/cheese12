@@ -29,6 +29,18 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.84.4-alpha',
+    date: '2026-12-03',
+    title: 'Delete an event',
+    modules: ['customapp'],
+    notes: 'Asked for after the test events built up during 0.84 testing. A POST to …/delete (not DELETE) because the server reads a body only for POST, PUT and PATCH.',
+    changes: [
+      ['new', 'customapp', 'POST /api/customapp/events/:id/delete (customapp.manage): refuses a live event and a name not typed exactly; removes the event and its caTables, caGuests, caChanges and caOutbox rows and the bell links to it in one save (put back if the save fails); one audit entry with the counts.'],
+      ['new', 'customapp', 'The event\'s 5-minute copies on the server (backups/events) are removed with it.'],
+      ['new', 'customapp', 'Setup → Delete this event (administrators, also on the locked Setup card): greyed while live; the dialog asks for the name typed.'],
+    ],
+  },
+  {
     version: '0.84.3-alpha',
     date: '2026-12-03',
     title: 'Pick your name: clearer when there are no names',

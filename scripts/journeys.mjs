@@ -1116,6 +1116,37 @@ await journey('Import check blocks Open registration', async (pages) => {
   if (await p.isDisabled('[data-flag="registrationOpen"]')) throw new Error('Self check-in stays blocked after the acknowledgement.');
 });
 
+// Delete an event (0.84.4): not for the event's Super Administrator (an Event staff account); an
+// administrator sees it greyed while the event is live, then deletes it with its name typed.
+await journey('Delete an event: not for event staff, greyed while live, name typed, gone from Events', async (pages) => {
+  const D = await journeyEvent('Delete Me Gala', [['X1', 'Xena', 'Delete', 'Acme', 'Banking', 'x1@example.com', '0917 777 0001', 'regular', '']]);
+  const p = await signIn('eventlead.demo');
+  pages.push(p);
+  await p.goto(`${BASE}/#/customapp/setup?e=${D.id}`);
+  await p.waitForSelector('#ca-issues');
+  if (await p.locator('#ca-delete').count()) throw new Error('The event\'s Super Administrator (event staff) is offered Delete event.');
+  const a = await signIn(ADMIN.username, ADMIN.password);
+  pages.push(a);
+  await a.goto(`${BASE}/#/customapp/setup?e=${D.id}`);
+  await a.waitForSelector('#ca-delete');
+  if (!(await a.isDisabled('#ca-delete-btn')) || !/This event is live: close it first/.test(await textOf(a, '#ca-delete'))) throw new Error('Delete event is not greyed while the event is live.');
+  const e = await lead('GET', D.base);
+  await lead('PATCH', D.base, { rev: e.rev, status: 'closed' });
+  await a.reload();
+  await a.waitForSelector('#ca-delete-btn:not([disabled])');
+  await a.click('#ca-delete-btn');
+  await a.fill('#ca-delete-name', 'Delete Me');
+  await a.click('.modal button[type=submit]');
+  await a.waitForSelector('.modal .form-error:not([hidden])');
+  if (!/exactly as it is shown/.test(await textOf(a, '.modal .form-error'))) throw new Error('A wrong name is not refused in the dialog.');
+  await a.fill('#ca-delete-name', 'Delete Me Gala');
+  await a.click('.modal button[type=submit]');
+  await a.waitForFunction(() => location.hash === '#/customapp', null, { timeout: 5000 });
+  const list = await admin('GET', '/api/customapp/events');
+  if (list.events.some((x) => x.id === D.id)) throw new Error('The event is still listed after Delete.');
+  if ((await admin('GET', D.base).catch((err) => err))?.id) throw new Error('The event still opens after Delete.');
+});
+
 // ----- CUSTOM APP (0.73, Tier 2): groups, walk-ins and substitutes, email cut, Event control -----
 const evRow = (ref, first, last, owner, extra = {}) => [ref, first, last, extra.company || 'Isla Savings', extra.industry || 'Banking', extra.email ?? `${ref.toLowerCase()}@example.com`, extra.mobile || `0917 66${String(ref.charCodeAt(0)).padStart(2, '0')} ${String(1000 + Number(ref.slice(1) || 0))}`, extra.cls || 'regular', owner];
 const guestOf = async (E, ref) => (await lead('GET', `${E.base}/guests?limit=300`)).guests.find((x) => x.externalKey === ref || x.ref === ref);

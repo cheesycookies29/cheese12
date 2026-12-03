@@ -87,6 +87,15 @@ export function createSafety(db, { now = () => Date.now(), audit = null, dir = n
   let timers = [];
   return {
     writeCopies, selfCheck, health, monitorCheck,
+    // A deleted event (0.84.4): its 5-minute copies on this server and what is kept in memory.
+    forget(ev) {
+      copies.delete(ev.id);
+      checks.delete(ev.id);
+      try {
+        const base = folder();
+        for (const f of fs.readdirSync(base)) if (f.startsWith(`${ev.code}-`) && /^\d{8}T\d{9}Z-seq\d+(-\d+)?\.json$/.test(f.slice(ev.code.length + 1))) fs.rmSync(path.join(base, f), { force: true });
+      } catch { /* no folder: no copies */ }
+    },
     start() {
       timers = [setInterval(writeCopies, SAFETY.copyEveryMs), setInterval(selfCheck, SAFETY.checkEveryMs)];
       for (const t of timers) t.unref?.();

@@ -9,6 +9,9 @@ order: 2
 
 ## December 2026
 
+### Delete an event (0.84.4)
+- Corp Comm YEP tool: **Setup → Delete this event** removes an event with its tables, guest list, seats, history and queued emails. Administrators only; the event must not be *Live* (close it first), and you type its name to confirm. It cannot be undone. See [Delete an event](custom-app-events#delete-an-event-administrators).
+
 ### Pick your name: clearer when there are no names (0.84.3)
 - Corp Comm YEP tool: when the guest page has no names to offer (everyone is here, or no guest list was uploaded to the event), it now says *There are no names to choose from. Tap I'm a walk-in, or go to the registration desk.* instead of saying everyone had checked in. **Next** is plainly greyed until a name is chosen.
 

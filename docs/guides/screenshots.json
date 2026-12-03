@@ -160,6 +160,7 @@
   {"file": "custom-app-events-tables.jpg", "user": "event.demo", "url": "/#/customapp/tables", "wait": 1200},
   {"file": "custom-app-events-control.jpg", "user": "eventlead.demo", "url": "/#/customapp/control", "wait": 1200},
   {"file": "custom-app-events-setup.jpg", "user": "eventlead.demo", "url": "/#/customapp/setup", "wait": 1200},
+  {"file": "custom-app-events-delete.jpg", "user": "admin", "url": "/#/customapp/setup", "click": ["#ca-delete-btn"], "fill": {"#ca-delete-name": "Demo Gala"}, "wait": 1200},
   {"file": "custom-app-events-queue.jpg", "user": "event.demo", "url": "/#/customapp/queue", "viewport": "phone", "wait": 1500},
   {"file": "custom-app-events-scan.jpg", "user": "event.demo", "viewport": "phone", "api": [["GET", "/api/customapp/events", null, "evs"], ["GET", "/api/customapp/events/{saved:evs.events.0.id}", null, "ev"]], "camera": {"qr": "{base}/event/{saved:ev.code}#i=demo-invitation-link-for-the-guides-0000001", "lead": 60}, "url": "/#/customapp/find", "click": [".ca-scan-fab"], "wait": 1500},
   {"file": "custom-app-events-room.jpg", "user": "eventlead.demo", "url": "/#/customapp/room", "click": ["[data-guest] >> nth=0"], "wait": 1500},
