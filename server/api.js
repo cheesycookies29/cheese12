@@ -48,7 +48,7 @@ import { registerCustomApp } from './customapp/index.js';
 import { CA_COLLECTIONS } from './customapp/events/model.js';
 import { addDemoEvent, removeDemoEvents } from './customapp/events/demo.js';
 import { registerChatRoutes, addChatDemo, removeChatDemo, restoreChat, forgetChatUser } from './chat.js';
-import { ssoSettings, publicSso, signInEmailOf, EMAIL_RE, GUID_RE } from './sso.js';
+import { ssoSettings, publicSso, signInEmailOf, EMAIL_RE, GUID_RE, asciiLower } from './sso.js';
 import { registerSsoRoutes } from './sso-routes.js';
 import { keycloakSettings, publicKeycloak } from './keycloak.js';
 import { registerKeycloakRoutes } from './keycloak-routes.js';
@@ -307,8 +307,9 @@ function validateUser(input, db, existingId) {
   if (u.role === 'employee' && !u.employeeId) throw new HttpError(400, 'Employee accounts must be linked to an employee record.');
   // The account's own sign-in email (0.83), for single sign-on (Keycloak): optional; not sent: unchanged.
   if (Object.hasOwn(input, 'email')) {
-    const email = String(input.email ?? '').trim().toLowerCase();
-    if (email && (email.length > 254 || !EMAIL_RE.test(email))) throw new HttpError(400, 'Write the sign-in email as a full address, e.g. ana.reyes@lancastertechdev.com, or leave it empty.');
+    const rawEmail = String(input.email ?? '').trim();
+    if (rawEmail && (rawEmail.length > 254 || !EMAIL_RE.test(rawEmail))) throw new HttpError(400, 'Write the sign-in email as a full address, e.g. ana.reyes@lancastertechdev.com, or leave it empty.');
+    const email = rawEmail ? asciiLower(rawEmail) : '';
     if (email) {
       const other = db.data.users.find((x) => x.id !== existingId && signInEmailOf(x) === email);
       if (other) throw new HttpError(400, `The sign-in email ${email} is already used by the account "${other.username}". Each account needs its own.`);

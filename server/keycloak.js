@@ -24,7 +24,7 @@
 import { HttpError } from './util.js';
 import { KC_MODES, KC_BUTTON_DEFAULT, KC_BUTTON_MAX, KEYCLOAK_CALLBACK_PATH } from '../shared/keycloak.js';
 import { refuse, requestJson, createOidcEngine, flowCookie, TIMEOUT_MS } from './oidc.js';
-import { cleanDomains, cleanStoredDomains, siteOrigin, signInEmailOf, EMAIL_RE } from './sso-accounts.js';
+import { cleanDomains, cleanStoredDomains, siteOrigin, signInEmailOf, EMAIL_RE, asciiLower } from './sso-accounts.js';
 
 export const KC_DEFAULTS = { mode: 'off', issuer: '', clientId: '', domains: [], buttonText: '' };
 export const KC_COOKIE = 'ltdc_kc';
@@ -266,8 +266,9 @@ export function matchKeycloakAccount(db, claims, s) {
   if (byLink) return { user: byLink, linked: false };
   if (claims.email === undefined || claims.email === null) throw refuse('refused', 'The Keycloak user has no email (add the email scope / mapper to the client)');
   if (typeof claims.email !== 'string') throw refuse('refused', 'The Keycloak email is not text');
-  const email = claims.email.trim().toLowerCase();
-  if (email.length > 254 || !EMAIL_RE.test(email)) throw refuse('refused', `The Keycloak email ${email.slice(0, 80)} is not an email address`);
+  const rawEmail = claims.email.trim();
+  if (rawEmail.length > 254 || !EMAIL_RE.test(rawEmail)) throw refuse('refused', `The Keycloak email ${JSON.stringify(rawEmail.slice(0, 80))} is not a plain (ASCII) email address`);
+  const email = asciiLower(rawEmail);
   if (claims.email_verified !== true) throw refuse('refused', `The Keycloak email ${email} is not verified (email_verified)`);
   const domains = s.domains || [];
   if (domains.length && !domains.includes(email.split('@')[1])) throw refuse('refused', `Email ${email} is not in an allowed domain`);

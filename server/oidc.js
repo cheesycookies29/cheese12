@@ -19,6 +19,8 @@
 //   flowCookie      the HttpOnly SameSite=Lax cookie that binds a sign-in to the browser that started it
 import https from 'node:https';
 import http from 'node:http';
+import dns from 'node:dns';
+import net from 'node:net';
 import { randomBytes, createHash, createPublicKey, verify as verifySignature, timingSafeEqual } from 'node:crypto';
 
 export const FLOW_MS = 10 * 60000; // a sign-in at the provider has 10 minutes
@@ -36,6 +38,48 @@ export class SsoRefusal extends Error {
 }
 export const refuse = (code, reason) => new SsoRefusal(code, reason);
 
+// ----- Addresses CORE never calls (security review, 0.83) -----
+// An administrator types the Keycloak address, so a mistyped or hostile name must not reach this
+// computer or the cloud's instance metadata: loopback, "this host", link-local (169.254.0.0/16 holds
+// EC2's metadata service, fe80::/10), the AWS IPv6 metadata address, and IPv4-mapped forms of those.
+// Private networks (10/8, 172.16/12, 192.168/16) stay allowed: an in-house Keycloak is common. The
+// check runs on the address actually connected to (the lookup below), so DNS rebinding is covered.
+export function blockedAddress(raw) {
+  let a = String(raw || '').trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/%.*$/, '');
+  const mapped = a.match(/^(?:0{0,4}:){0,5}:?ffff:(.+)$/);
+  if (mapped && net.isIPv6(a)) {
+    const rest = mapped[1];
+    if (net.isIPv4(rest)) a = rest;
+    else {
+      const h = rest.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+      if (h) {
+        const hi = parseInt(h[1], 16), lo = parseInt(h[2], 16);
+        a = `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+      }
+    }
+  }
+  if (net.isIPv4(a)) {
+    const [p, q] = a.split('.').map(Number);
+    return p === 127 || p === 0 || (p === 169 && q === 254);
+  }
+  if (net.isIPv6(a)) {
+    if (a === '::' || a === '::1' || /^0{0,4}(:0{0,4}){0,6}:0{0,3}1?$/.test(a)) return true;
+    if (/^fe[89ab][0-9a-f]?:/.test(a)) return true;
+    if (a === 'fd00:ec2::254') return true;
+    return false;
+  }
+  return false;
+}
+function guardedLookup(hostname, options, callback) {
+  dns.lookup(hostname, options, (err, address, family) => {
+    if (err) return callback(err);
+    const list = Array.isArray(address) ? address : [{ address, family }];
+    const bad = list.find((x) => blockedAddress(x.address));
+    if (bad) return callback(Object.assign(new Error(`${hostname} points to an address CORE does not call (${bad.address})`), { code: 'EADDRBLOCKED' }));
+    callback(null, address, family);
+  });
+}
+
 // ----- Calls out (node:https, with a time limit and a size limit; redirects are not followed) -----
 export function requestJson(url, { method = 'GET', form = null, timeoutMs = TIMEOUT_MS, maxBytes = 1024 * 1024, allowHttp = false } = {}) {
   return new Promise((resolve, reject) => {
@@ -47,6 +91,9 @@ export function requestJson(url, { method = 'GET', form = null, timeoutMs = TIME
     }
     const lib = u.protocol === 'https:' ? https : allowHttp && u.protocol === 'http:' ? http : null;
     if (!lib) return reject(new Error('only HTTPS addresses are used'));
+    // Outside the tests' local fake provider: never this computer, link-local or cloud metadata.
+    const guard = lib === https;
+    if (guard && net.isIP(u.hostname.replace(/^\[|\]$/g, '')) && blockedAddress(u.hostname)) return reject(new Error(`${u.hostname} is an address CORE does not call`));
     const body = form ? new URLSearchParams(form).toString() : null;
     let done = false;
     const finish = (fn, v) => {
@@ -57,6 +104,7 @@ export function requestJson(url, { method = 'GET', form = null, timeoutMs = TIME
     };
     const req = lib.request(u, {
       method,
+      ...(guard ? { lookup: guardedLookup } : {}),
       headers: { Accept: 'application/json', 'User-Agent': 'CORE-ERP', ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body) } : {}) },
     }, (res) => {
       const chunks = [];
@@ -199,7 +247,8 @@ export function createOidcEngine({
   // keys again, at most once per refetchMs, so a stream of made-up ids cannot keep CORE calling out.
   async function keyFor(issuer, kid) {
     let entry = jwks.get(issuer);
-    const stale = !entry || now() - entry.at > 24 * 3600000;
+    // An hour at most (security review): a key the provider retired stops being trusted soon after.
+    const stale = !entry || now() - entry.at > 3600000;
     if (stale || (!entry.keys.has(kid) && now() - entry.at >= refetchMs)) entry = await loadKeys(issuer);
     return entry.keys.get(kid) || null;
   }

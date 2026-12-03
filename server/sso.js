@@ -20,7 +20,7 @@
 import { HttpError } from './util.js';
 import { SSO_MODES, SSO_CALLBACK_PATH, SSO_START_PATH } from '../shared/sso.js';
 import { SsoRefusal, refuse, requestJson, createOidcEngine, createFlows, flowCookie, TIMEOUT_MS } from './oidc.js';
-import { cleanDomains, cleanStoredDomains, siteOrigin, testAuthorityFrom, signInEmailOf, planSignInEmails as planFor, opensSomething, EMAIL_RE } from './sso-accounts.js';
+import { cleanDomains, cleanStoredDomains, siteOrigin, testAuthorityFrom, signInEmailOf, planSignInEmails as planFor, opensSomething, EMAIL_RE, asciiLower } from './sso-accounts.js';
 
 // Since 0.83 (Sign in with Keycloak) the protocol is in server/oidc.js, shared by both providers, and
 // CORE's side of matching (sign-in emails, the fill from HR) in server/sso-accounts.js. What is left
@@ -217,7 +217,8 @@ export function guestReason(claims) {
 export function claimUpn(claims, domains) {
   const names = [claims.upn, claims.preferred_username].filter((x) => x !== undefined && x !== null);
   if (names.some((x) => typeof x !== 'string')) throw refuse('refused', 'The Microsoft sign-in name is not text');
-  const lower = [...new Set(names.map((x) => x.trim().toLowerCase()))];
+  if (names.some((x) => x.trim() && !EMAIL_RE.test(x.trim()))) throw refuse('refused', 'The Microsoft sign-in name is not a plain (ASCII) email address');
+  const lower = [...new Set(names.map((x) => asciiLower(x.trim())))];
   if (!lower.length || !lower[0]) throw refuse('refused', 'The Microsoft account has no sign-in name (preferred_username / upn)');
   if (lower.length > 1) throw refuse('refused', `The Microsoft sign-in names differ (upn ${lower[0].slice(0, 80)}, preferred_username ${lower[1].slice(0, 80)})`);
   const upn = lower[0];
@@ -257,5 +258,5 @@ export const planSignInEmails = (db, s) => planFor(db, s, { linkedOf: (u) => Boo
 // The sign-in name to show in the audit log for a Microsoft account.
 export const claimLabel = (claims) => String((typeof claims?.preferred_username === 'string' && claims.preferred_username) || (typeof claims?.upn === 'string' && claims.upn) || claims?.oid || 'Microsoft account').slice(0, 64);
 
-export { SSO_START_PATH, SSO_CALLBACK_PATH, GUID_RE, EMAIL_RE };
+export { SSO_START_PATH, SSO_CALLBACK_PATH, GUID_RE, EMAIL_RE, asciiLower };
 export { SsoRefusal, requestJson, createFlows, cleanDomains, siteOrigin, testAuthorityFrom, signInEmailOf, opensSomething };

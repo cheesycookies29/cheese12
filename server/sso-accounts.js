@@ -7,14 +7,18 @@ import { confinedTo } from '../shared/roles.js';
 import { moduleOn } from '../shared/modules.js';
 
 export const DOMAIN_RE = /^(?=.{3,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
-export const EMAIL_RE = /^[^\s@]{1,64}@([a-z0-9-]+\.)+[a-z]{2,63}$/i;
+// Printable ASCII only (security review, 0.83): Unicode case folding maps some characters onto ASCII
+// letters (KELVIN SIGN U+212A lowercases to "k"), so a look-alike address could equal another one
+// after toLowerCase(). Addresses are checked as written, then folded with asciiLower (A-Z only).
+export const EMAIL_RE = /^[\x21-\x3f\x41-\x7e]{1,64}@([a-z0-9-]+\.)+[a-z]{2,63}$/i;
+export const asciiLower = (s) => String(s).replace(/[A-Z]/g, (c) => c.toLowerCase());
 // Email services anyone can sign up to: never a company's own domain.
 const PUBLIC_MAIL = new Set(['gmail.com', 'googlemail.com', 'yahoo.com', 'ymail.com', 'outlook.com', 'hotmail.com', 'live.com', 'msn.com', 'icloud.com', 'me.com', 'aol.com', 'proton.me', 'protonmail.com', 'gmx.com', 'mail.com', 'zoho.com', 'yandex.com', 'onmicrosoft.com']);
 
 // The account's Sign-in email (Users & Access → Edit), lower case, or null. Only administrators set it
 // (users.manage is theirs alone); a provider's sign-in is matched only against it, never against an
 // employee record's work email (HR edits those).
-export const signInEmailOf = (user) => (typeof user?.email === 'string' && user.email ? user.email.toLowerCase() : null);
+export const signInEmailOf = (user) => (typeof user?.email === 'string' && user.email && EMAIL_RE.test(user.email) ? asciiLower(user.email) : null);
 
 const bad = (msg) => new HttpError(400, msg);
 export function cleanDomains(input) {
@@ -66,7 +70,8 @@ export function planSignInEmails(db, s, { anyDomain = false, linkedOf = (u) => B
   for (const u of users) {
     const emp = u.employeeId ? empById.get(u.employeeId) : null;
     if (!emp) continue;
-    const work = typeof emp.email === 'string' ? emp.email.trim().toLowerCase() : '';
+    const rawWork = typeof emp.email === 'string' ? emp.email.trim() : '';
+    const work = rawWork && EMAIL_RE.test(rawWork) ? asciiLower(rawWork) : '';
     const row = { id: u.id, username: u.username, name: u.name, role: u.role, active: u.active !== false, current: signInEmailOf(u), proposed: work || null, linked: linkedOf(u) };
     const skip = (reason) => skipped.push({ ...row, reason });
     if (u.role === 'admin') skip('Administrator account: type its sign-in email yourself (Users & Access → Edit).');
@@ -102,7 +107,8 @@ export function applySignInEmails({ db, audit, plan, picked, by, linkedNote }) {
   const seen = new Set();
   for (const p of picked) {
     const id = typeof p?.id === 'string' ? p.id : '';
-    const email = typeof p?.email === 'string' ? p.email.trim().toLowerCase() : '';
+    const rawEmail = typeof p?.email === 'string' ? p.email.trim() : '';
+    const email = rawEmail && EMAIL_RE.test(rawEmail) ? asciiLower(rawEmail) : '';
     if (!id || seen.has(id)) continue;
     seen.add(id);
     const row = rows.get(id);
