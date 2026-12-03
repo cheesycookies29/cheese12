@@ -29,6 +29,24 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.83.0-alpha',
+    date: '2026-12-03',
+    title: 'Sign in with Microsoft (Microsoft Entra ID single sign-on)',
+    modules: ['system', 'deploy'],
+    notes: 'People can sign in with their company Microsoft 365 account, through Microsoft Entra ID and OpenID Connect, for the company\'s own tenant only. Off by default: nothing changes until an administrator sets it up in Admin panel → Sign-in & security. CORE creates no accounts; a Microsoft account signs in the existing CORE account with the same work email and is linked to it by its object id. Node\'s standard library only (node:crypto, node:https); the ID token is verified by CORE itself.',
+    changes: [
+      ['new', 'system', 'Sign-in page: a "Sign in with Microsoft" button (Microsoft\'s four-square logo, light and dark variants) above the form with an "or" line; in Required mode the username and password are folded behind "Administrator? Sign in with a password". A refused Microsoft sign-in comes back with a plain reason in the card\'s alert (?sso_error=<code>, sentences from shared/sso.js).'],
+      ['new', 'system', 'The flow (server/sso.js, server/sso-routes.js): GET /api/auth/microsoft/start and /callback; authorization code with PKCE (S256), state and nonce (random, single use, 10 minutes) bound to the browser by an HttpOnly SameSite=Lax cookie, scope openid email profile, response_mode=query (CORE refuses cross-site form posts on purpose), prompt=select_account. The code is exchanged at the tenant\'s token endpoint (client secret + code_verifier) with node:https, 10-second time limits.'],
+      ['new', 'system', 'ID token checks: RS256 signature against the tenant\'s JWKS (from the discovery document; cached by kid, fetched again for an unknown kid at most once a minute), iss exactly the tenant\'s v2.0 issuer, aud the client id, tid the configured tenant, exp/nbf/iat with 2 minutes of clock skew, nonce, oid. Tokens and codes are never logged or kept.'],
+      ['new', 'system', 'Accounts: matched by the stored Microsoft object id + tenant once linked; at the first sign-in by the Microsoft email or UPN, in an allowed domain, against the account\'s new Sign-in email or (not for administrators) its employee record\'s work email. Refused, with an audit entry: another tenant, guests, other domains, no match, two matches, a disabled account, an account linked to another Microsoft account (a recycled email takes over nothing), event staff while CUSTOM APP is off. A fresh session as after a password (session rotation, lastLoginAt, "Signed in with Microsoft"); no CORE 2-step code.'],
+      ['new', 'system', 'Admin panel → Sign-in & security → Microsoft sign-in: Directory (tenant) ID (a GUID, never common/organizations), Application (client) ID, client secret (sealed with the server key, shown as "Set, ending …1234" with Replace, never sent back), allowed email domains, the redirect URI built from the site\'s address with Copy, Test the connection (discovery, keys, the app and secret), and Off / On alongside passwords / Required for everyone except administrators. Every change audited without the secret; listed in the Settings center without the secret (not exported or imported).'],
+      ['new', 'system', 'Required mode: a non-administrator\'s right password is refused with a message pointing to the Microsoft button; administrators keep password + CORE 2-step. Temporary passwords and the 2-step policy no longer hold back those who sign in with Microsoft only.'],
+      ['new', 'system', 'Users & Access: a Microsoft column (Linked, Not yet, No email), Unlink Microsoft (audited, signs the account out), a Sign-in email per account, and a list of active accounts without an email. Backups carry the sign-in email and the link.'],
+      ['improved', 'system', 'Guides: "Set up Microsoft sign-in" and "See who uses Microsoft sign-in, and unlink an account" (administrators), "Sign in with Microsoft" (Getting started), the employee guide; new screenshots.'],
+      ['improved', 'deploy', 'deploy/aws/EC2.md: CORE needs outbound HTTPS to login.microsoftonline.com for Microsoft sign-in (the default security group allows it). SSO_TEST_AUTHORITY points CORE at a fake Microsoft on the same computer, for the browser checks and screenshots only.'],
+    ],
+  },
+  {
     version: '0.82.1-alpha',
     date: '2026-12-03',
     title: 'The sign-in headline setting is removed',

@@ -1,7 +1,7 @@
 ---
 id: admin
 title: Administering CORE
-summary: For administrators: the Admin panel. User accounts, roles and permissions, access grants, modules, the Settings center, company settings and branding, sign-in security, Document control, Chat (its switches and reported messages), the security monitor, the audit log, the dev log, feedback, backups and demo data, editing the Help guides, and setting up CORE's email with Amazon SES.
+summary: For administrators: the Admin panel. User accounts, roles and permissions, access grants, modules, the Settings center, company settings and branding, sign-in security, Sign in with Microsoft, Document control, Chat (its switches and reported messages), the security monitor, the audit log, the dev log, feedback, backups and demo data, editing the Help guides, and setting up CORE's email with Amazon SES.
 roles: admin
 apps: system, home
 order: 60
@@ -271,6 +271,49 @@ When 2-step verification becomes required, people without it are asked to set it
 
 > **Note:** Always on: the username lock after 5 wrong passwords; a password change, an account type change or turning on 2-step verification signs the account out on other devices; and every sign-in, failed sign-in, lock and 2-step change is in the audit log.
 
+### Set up Microsoft sign-in
+
+With Microsoft sign-in, people sign in to CORE with their company Microsoft 365 account (**Sign in with Microsoft** on the sign-in page). It is off until you set it up. CORE creates no accounts: a Microsoft account signs in the existing, active CORE account with the same email address, and only for your company's own Microsoft directory and email domain.
+
+**In Microsoft Entra** (entra.microsoft.com, as a Microsoft 365 administrator):
+
+1. Open **Identity → Applications → App registrations** and click **New registration**.
+2. **Name:** *CORE ERP*. **Supported account types:** *Accounts in this organizational directory only (single tenant)*.
+3. **Redirect URI:** choose **Web** and paste the **Redirect URI** CORE shows under **Admin panel → Sign-in & security → Microsoft sign-in** (click **Copy** there), for example `https://ltdc-core.com/api/auth/microsoft/callback`. It must match exactly. Click **Register**.
+4. On the app's **Overview**, copy the **Application (client) ID** and the **Directory (tenant) ID**.
+5. Open **Certificates & secrets → Client secrets → New client secret**. Name it *CORE*, choose an expiry (24 months at most), and click **Add**. Copy its **Value** at once: Entra shows it only this once. Put a reminder in your calendar a month before it expires.
+6. Open **API permissions**. **Microsoft Graph → User.Read** is there already; click **Add a permission → Microsoft Graph → Delegated permissions** and tick **openid**, **email** and **profile**. Click **Grant admin consent for** your company, so nobody is asked to consent.
+
+**In CORE:**
+
+1. Open **Admin panel → Sign-in & security** and scroll to **Microsoft sign-in**.
+2. Paste the **Directory (tenant) ID** and the **Application (client) ID**, and the client secret's **Value** under **Client secret**. Type your **Allowed email domains**, for example *lancastertechdev.com* (several with commas).
+3. Click **Test the connection**. CORE checks that it can reach your directory at Microsoft, read Microsoft's signing keys, and that the app and its secret work, and says plainly what to fix if not.
+4. Under **Microsoft sign-in**, choose:
+   - *On, alongside passwords*: the **Sign in with Microsoft** button shows above the username and password; either works.
+   - *Required for everyone except administrators*: everyone but administrators signs in with Microsoft only. Their password is refused with a message that points to the Microsoft button. Administrators keep their password and CORE's 2-step verification, as the way in when Microsoft is down: on the sign-in page they choose **Administrator? Sign in with a password**.
+5. Click **Save Microsoft sign-in**.
+
+![Microsoft sign-in settings](admin-microsoft-signin.jpg)
+
+How an account is found, at someone's first Microsoft sign-in: CORE compares the Microsoft account's email (or its sign-in name) with each account's **Sign-in email** (Users & Access → Edit) and, except for administrators, the work email on the linked employee record. Then it remembers that Microsoft account on the CORE account (**Linked** in Users & Access) and finds it by that link from then on, so a change of email at Microsoft does not matter, and an email address later given to someone new cannot reach the old account. An administrator account is matched only by its own **Sign-in email**, which only administrators can change; HR can change an employee record's email.
+
+What is refused, with a plain message on the sign-in page and the reason in the **Audit log** (*Microsoft sign-in failed*): a Microsoft account from another directory, a guest account, an email outside the allowed domains, no CORE account with that email (*Your Microsoft account isn't linked to a CORE account. Ask your administrator.*), two accounts with the same email, a disabled account, and a CORE account already linked to a different Microsoft account.
+
+> **Note:** A sign-in with Microsoft does not ask for CORE's 2-step code: Microsoft's own checks (your company's multi-factor authentication in Microsoft 365) count instead. Administrators who sign in with their password still use CORE's 2-step verification. When Microsoft sign-in is required, CORE's 2-step policy and temporary passwords no longer apply to the others, as their password is not used.
+
+**When the client secret expires**, Microsoft sign-in stops working (*CORE could not confirm your Microsoft sign-in*; the audit log says *the client secret has expired*). Administrators still sign in with their password. In Entra, add a new client secret (step 5 above); in CORE, click **Replace** under **Client secret**, paste the new Value, **Test the connection** and save. Then delete the old secret in Entra.
+
+### See who uses Microsoft sign-in, and unlink an account
+
+1. Open **Admin panel → Users & Access**. Once Microsoft sign-in is on, the **Microsoft** column shows, for each account, **Linked** (with the Microsoft email), *Not yet* (with the email it will be matched on), or **No email**.
+2. An account with **No email** cannot use Microsoft sign-in. Click **Edit** and type its **Sign-in email**, or link it to an employee record with a work email. Under **Admin panel → Sign-in & security → Microsoft sign-in**, the link *… active accounts have no email* lists them all.
+3. To unlink (the wrong person was matched, or the person has a new Microsoft account), click **Unlink Microsoft** on the row and confirm. They are signed out; their next Microsoft sign-in links the account again by its email.
+
+![Users & Access with the Microsoft column](admin-users-microsoft.jpg)
+
+Unlinking is in the audit log (*Unlinked a Microsoft account*).
+
 ### Set up Document control
 
 **Admin panel → Document control** (also at the end of the **Document Management** side menu) sets the rules of Documents for everyone. It needs the *Documents: Document control* permission, which administrators have; give it to another account type under **Roles & permissions** to let them look after the company's documents (they then also open every document and folder, and place legal holds). How people use Documents is in [the Documents guide](documents). Each tab has **Save** and **Use the defaults on this tab**; every field shows its default, and every change is in the audit log (*Changed Document control*).
@@ -462,13 +505,13 @@ Setting these up is described in CORE's README file and in the server set-up ins
 | Screen (Admin panel) | What it is for |
 |---|---|
 | Dashboard | A read-only overview: version and build; accounts by type, signed in now, 2-step adoption, temporary passwords; failed sign-ins and locks in the last 24 hours and the audit log check; modules on or off; feedback awaiting a reply and unopened dev log releases; data size, the last backup and the demo data |
-| Users & Access | Accounts: add, edit, disable, reset passwords, delete; 2-step status, sign out everywhere, reset 2-step; link to an employee record |
+| Users & Access | Accounts: add, edit, disable, reset passwords, delete; 2-step status, sign out everywhere, reset 2-step; link to an employee record; the sign-in email and the link to a Microsoft account, Unlink Microsoft |
 | Roles & permissions | What each account type may do, per part of CORE; defaults marked; **Restore defaults** per account type (administrators only) |
 | Access grants | One table of the access given to (or taken from) one person: Service Desk agent, Sales & CRM, Projects |
 | Settings center | Every setting with its value, its default and whether it differs; restore defaults; the change history with undo; export and import of the company's settings |
 | Modules | Turn Human Resource Management, IT Asset Management, IT Service Desk, Sales & CRM, Project Management, Document Management and PDF Studio on or off for the company; show or hide what is coming soon (modules, integrations, Data replication) |
 | Settings & branding | Company details printed on payslips, the default work schedule, the brand colour and the logo |
-| Sign-in & security | 2-step verification policy, session lengths, request and failed sign-in limits, common passwords |
+| Sign-in & security | 2-step verification policy, session lengths, request and failed sign-in limits, common passwords; Microsoft sign-in (the Entra app, the email domains, the redirect URI, Test the connection, Off / On / Required) |
 | Help & guides | Every guide and whether the company edited it; links to the guide editor |
 | Chat | Who may chat (one to one, groups, project chats, files), the offices people can write to, the largest file and the kinds accepted, the minutes to change a message; the messages people reported, to keep or remove |
 | Document control | Documents for the whole company: the kinds of file accepted, upload size, space per person and versions kept, sharing inside the company and by link, days in the trash and check-out hours; storage, working links (turn off one or all), refused uploads and the integrity check |
@@ -503,6 +546,12 @@ Yes, with one of their recovery codes instead of the app's code. If they have no
 
 **We moved CORE to a new server from a backup, and 2-step codes stopped working.**
 2-step secrets are sealed with a key kept on the server (`data/secret.key`), not in the backup. Copy that file with the backup, or have people sign in with a recovery code and set up 2-step verification again (or reset it for them).
+
+**Microsoft is down. Can we still sign in?**
+Administrators can: **Administrator? Sign in with a password**, with CORE's 2-step code. If Microsoft sign-in is *Required*, an administrator can set it to *On, alongside passwords* (or *Off*) until Microsoft is back, so the others can use their passwords.
+
+**What does CORE keep from Microsoft?**
+Only the Microsoft account's identifiers (object and directory IDs) and its email, on the CORE account, to find it again. CORE never keeps Microsoft's tokens, and the client secret is kept encrypted and never shown again. CORE needs to reach `login.microsoftonline.com` over HTTPS.
 
 **People in the office are told there are too many failed sign-ins from this network.**
 Everyone behind one internet address shares the count. Raise **Failed sign-ins per network address** in **Admin panel → Sign-in & security**, or wait 15 minutes.

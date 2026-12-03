@@ -17,7 +17,8 @@ This guide is for **everyone with an employee record**: staff on an Employee acc
 - **IT Service Desk** has My tickets, to ask IT for help.
 - To jump between modules, choose **Modules** at the top right.
 - If a page says *Your account is not linked to an employee record*, ask an administrator to link it. HR, payroll and IT accounts without a linked record do not see the My account pages.
-- To change your password, click your name at the top right and choose **Change password**.
+- If your company has Microsoft sign-in, choose **Sign in with Microsoft** on the sign-in page and use your work Microsoft 365 account (see [Sign in with Microsoft](getting-started#sign-in-with-microsoft)). CORE does not ask for its own 2-step code then.
+- To change your password, click your name at the top right and choose **Change password**. When your company requires Microsoft sign-in, you sign in with Microsoft and your CORE password is not used.
 - If you approve your team's requests, see also [the approver's guide](approver).
 - To try things out, use the demo data: sign in as `employee.demo` (password `demo1234`). You are Juan Dela Cruz, Software Engineer, with a laptop and a monitor from IT.
 
