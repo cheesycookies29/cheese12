@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import { fixture, newCtx, commitAs, USERS } from './support/customapp-kit.js';
 import { checkInvariants } from '../shared/customapp/invariants.js';
 import { REFUSALS } from '../shared/customapp/refusals.js';
-import { SEAT_STATUSES } from '../shared/customapp/statuses.js';
+import { SEAT_STATUSES, GUEST_PAGE_ACTOR } from '../shared/customapp/statuses.js';
+import { lookupOf } from '../server/customapp/events/model.js';
 
 const SEEDS = Number(process.env.FUZZ_SEEDS) || 200;
 const STEPS = 70;
@@ -29,8 +30,27 @@ function world(rand) {
     return { ref: `F${i}`, cls, owner: owners[Math.floor(rand() * 3)], arrived: rand() < 0.3, seat: cls === 'preferred' && i < 4 ? [1, i + 1, 'reserved'] : null };
   });
   for (const g of guests) if (g.seat && g.arrived) g.seat[2] = 'confirmed';
-  // Self check-in open and check-in by name on (0.76), so the guest page adds guests too.
-  return fixture({ tables, guests, settings: { mixedTables: rand() < 0.5, releaseDelegable: rand() < 0.3, seatNumbers: rand() < 0.7 ? 'all' : 'preferred' }, flags: { registrationOpen: true, guestCheckIn: 'name' } });
+  // Self check-in open and check-in by name on (0.76). The guest page no longer adds anyone (0.83.1);
+  // guests it added before are in the world (seedDoorGuests) for the other commands to work on.
+  const db = fixture({ tables, guests, settings: { mixedTables: rand() < 0.5, releaseDelegable: rand() < 0.3, seatNumbers: rand() < 0.7 ? 'all' : 'preferred' }, flags: { registrationOpen: true, guestCheckIn: 'name' } });
+  seedDoorGuests(db);
+  return db;
+}
+// Two guests added at the door by 0.76 to 0.83.0 (the record selfRegister wrote): checked in, approved
+// automatically, unlisted, unowned and waiting.
+function seedDoorGuests(db) {
+  const at = '2026-12-09T10:45:00.000Z';
+  for (const [i, last] of ['Doorone', 'Doortwo'].entries()) {
+    const g = {
+      id: `g-D${i}`, eventId: 'ev1', ref: `TG-D00${i + 1}`, externalKey: null, source: 'guest-page', name: { first: 'Door', last, display: `Door ${last}` },
+      designation: '', company: '', industryId: null, industryText: '', email: '', mobile: '', classification: 'unlisted', tags: [], rsvp: '', ownerUserId: null,
+      arrival: { state: 'checked_in', at, by: null, via: 'qr' },
+      approval: { state: 'approved', kind: 'self', auto: true, by: GUEST_PAGE_ACTOR, at, requestedBy: null, requestedAt: at, classification: 'regular', industryId: null },
+      seat: null, statusTokens: [], flags: [], notify: { state: 'none' }, deskOnly: false, altSurnames: [], active: true, rev: 0,
+    };
+    g.lookup = lookupOf(g);
+    db.data.caGuests.push(g);
+  }
 }
 
 function randomCommand(rand, db) {
@@ -47,7 +67,7 @@ function randomCommand(rand, db) {
     () => ({ type: 'assign', placements: [{ guestId: g(), tableId: t(), seatNo: seat() }, { guestId: g(), tableId: t(), seatNo: seat() }], allowSplit: rand() < 0.5 }),
     // Tier 2: walk-ins, substitutes and their approval, groups sent to the Super Administrator, resend.
     () => ({ type: 'createUnlisted', guest: { first: 'Walk', last: `In${Math.floor(rand() * 99)}` } }),
-    // Check-in by name (0.76): the guest page adds a guest who is not on the list (as the page's actor).
+    // selfRegister is gone (0.83.1): sent anyway, as the guest page, it is refused and changes nothing.
     () => ({ type: 'selfRegister', first: 'Door', last: `Guest${Math.floor(rand() * 40)}`, tokenHash: 'd'.repeat(64), asGuestPage: true }),
     () => ({ type: 'substitute', originalId: g(), newGuest: { first: 'Sub', last: `Stitute${Math.floor(rand() * 99)}` }, seat: rand() < 0.3 ? 'release' : 'transfer' }),
     () => ({ type: 'approve', guestId: g(), classification: pick(['preferred', 'regular', 'employee']), seat: rand() < 0.3 ? 'release' : 'transfer' }),
@@ -76,7 +96,7 @@ function randomCommand(rand, db) {
   return cmd;
 }
 
-test('GIVEN 200 seeds WHEN random sequences of assign, check-in, release, transfer, swap, substitute, group, reclassify, deactivate, delegate and guests adding themselves at the door run over reserved and confirmed guests with wrong scopes and stale revs THEN checkInvariants is [] after every step, no holds exist, nothing is released by expiry and every refusal is from the catalogue', () => {
+test('GIVEN 200 seeds WHEN random sequences of assign, check-in, release, transfer, swap, substitute, group, reclassify, deactivate, delegate, guests added at the door before 0.83.1 and the removed selfRegister run over reserved and confirmed guests with wrong scopes and stale revs THEN checkInvariants is [] after every step, no holds exist, nothing is released by expiry and every refusal is from the catalogue', () => {
   const tally = { ok: 0, refused: 0, bad: 0, codes: new Set() };
   for (let seed = 1; seed <= SEEDS; seed++) {
     const rand = rng(seed);
@@ -92,10 +112,14 @@ test('GIVEN 200 seeds WHEN random sequences of assign, check-in, release, transf
       }
       const seatsBefore = new Map(db.data.caGuests.map((g) => [g.id, g.seat]));
       const where = `seed ${seed}, step ${step}: ${actor.username} ${JSON.stringify(cmd)}`;
+      const guestsBefore = db.data.caGuests.length;
       try {
         commitAs(ctx, 'ev1', actor, cmd);
+        assert.notEqual(cmd.type, 'selfRegister', `${where}: the guest page added a guest`);
         tally.ok++;
       } catch (err) {
+        if (err.code === 'ERR_ASSERTION') throw err;
+        if (cmd.type === 'selfRegister') assert.equal(db.data.caGuests.length, guestsBefore, `${where}: refused, and nobody added`);
         if (err.status === 400) tally.bad++;
         else {
           assert.ok(err.code && REFUSALS[err.code], `${where}: refused outside the catalogue: ${err.status} ${err.message}`);

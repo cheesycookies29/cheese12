@@ -5,7 +5,7 @@
 //                 under needsApproval until decided, then approvedUnlisted)
 //   checkedIn     everyone here: invited and approved unlisted guests
 //   waiting       here, approved (or on the list), no seat yet
-//   addedAtDoor   guests who added themselves on the guest page (check-in by name, 0.76); they are
+//   addedAtDoor   guests who added themselves on the guest page (check-in by name, 0.76 to 0.83.0; no new ones since); they are
 //                 also counted in checkedIn (and approvedUnlisted), never in invited
 import { isConfirmed, isReserved } from '../../../shared/customapp/seating.js';
 import { rsvpStatusOf } from './model.js';

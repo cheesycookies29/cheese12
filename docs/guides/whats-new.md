@@ -9,6 +9,11 @@ order: 2
 
 ## December 2026
 
+### Check-in by name uses the guest list (0.83.1)
+- Corp Comm YEP tool: with **Guest check-in** set to *First and last name (guest list)* (it was *First and last name, anyone*), the guest page says *Type your first and last name as they appear on your invitation (the guest list).* Only a name on the uploaded guest list checks in (*You're checked in…*, then **Table N** once staff seat them). A name that is not on the list is no longer added: the guest gets the desk code (*Please see the registration desk and show this code: R-1234*) and nothing is saved. See [The guest page](custom-app-events#the-guest-page).
+- At the desk, typing that code in **Find guest** shows *Name not on the guest list: check the spelling with the guest, look them up by name, or record them as a walk-in for approval.* **Add walk-in** is how someone not on the list gets in, approved by the Super Administrator. See [Help a guest who shows a code](custom-app-events#help-a-guest-who-shows-a-code).
+- Guests already **added at the door** keep their badge, filter, count and place in the exports; the count and the filter show only while there are any. The inbox item about many guests adding themselves is gone.
+
 ### Sign in with Keycloak (0.83)
 - **Single sign-on with Keycloak**: your company can let people sign in to CORE with their company account in Keycloak, with a button whose words the company chooses (for example *Sign in with LTDC ID*) above the username and password. It is optional: everyone's username and password keep working. It is off until an administrator sets it up; nothing changes for anyone before then. See [Sign in with your company account](getting-started#sign-in-with-your-company-account-single-sign-on).
 - Administrators set it up under **Admin panel → Sign-in & security → Keycloak sign-in**: the realm's **Issuer URL**, CORE's **Client ID** and **Client secret** (kept encrypted, never shown again), optional **Allowed email domains**, the **Button text**, the redirect URI to copy into Keycloak, **Test the connection**, and *Off* or *On, alongside username and password*. See [Set up Keycloak sign-in](admin#set-up-keycloak-sign-in).

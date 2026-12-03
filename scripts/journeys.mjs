@@ -1356,28 +1356,30 @@ await journey('Event control: tables, workload moves, confirms, transfer, swap a
 // ----- CUSTOM APP (0.74): invitations, the guest's Yes, seat on confirmation, the door -----
 // CORE's outgoing email pointed at a fake SMTP server (test/support/mail-servers.js) for this one
 // journey, then turned off again.
-await journey('Event check-in by name: the switch, a name not on the list adds itself, staff seat them, the phone shows the table', async (pages) => {
-  const N = await journeyEvent('Name Gala', [evRow('A1', 'Ana', 'Dela Cruz', 'event.demo'), evRow('A2', 'Liza', 'Ocampo', ''), evRow('A3', 'Liza', 'Ocampo', '', { company: 'Harbor Life' })]);
+await journey('Event check-in by name: the switch, a listed name checks in and staff seat them, a name not on the list gets the desk code, staff read "not on the guest list" and add a walk-in', async (pages) => {
+  const N = await journeyEvent('Name Gala', [evRow('A1', 'Ana', 'Dela Cruz', 'event.demo'), evRow('A2', 'Liza', 'Ocampo', ''), evRow('A3', 'Liza', 'Ocampo', '', { company: 'Harbor Life' }), evRow('A4', 'Maya', 'Santos', '')]);
   // The Super Administrator switches Guest check-in to the name, with its consequence beside it.
   const d = await signIn('eventlead.demo');
   pages.push(d);
   await d.goto(`${BASE}/#/customapp/control?e=${N.id}`);
   await d.waitForSelector('[data-checkin-modes]');
   const modes = await textOf(d, '[data-checkin-modes]');
-  for (const t of ['Guest check-in: Surname and mobile digits', 'First and last name, anyone', 'Anyone with the QR code can check in or add themselves', 'Turn it back to Surname and mobile digits if strangers appear']) if (!modes.includes(t)) throw new Error(`The switch lacks "${t}": ${modes}`);
+  for (const t of ['Guest check-in: Surname and mobile digits', 'First and last name (guest list)', 'Only names on the uploaded list check in; anyone else gets a code for the desk']) if (!modes.includes(t)) throw new Error(`The switch lacks "${t}": ${modes}`);
+  if (/add themselves|anyone with the QR/i.test(modes)) throw new Error(`The switch still says anyone can add themselves: ${modes}`);
   await d.check('[data-checkin-mode][value="name"]');
   await d.waitForSelector('.modal-backdrop:last-child .modal');
-  if (!/Anyone who has the reception QR code can then check in, or add themselves/.test(await textOf(d, '.modal-backdrop:last-child .modal'))) throw new Error('The confirm does not say who can check in.');
+  if (!/Only names on the uploaded list check in; anyone else, and two guests with the same name, get a code for the desk/.test(await textOf(d, '.modal-backdrop:last-child .modal'))) throw new Error('The confirm does not say who can check in.');
   await d.click('.modal-backdrop:last-child button[type=submit]');
-  await d.waitForFunction(() => document.querySelector('[data-mode-state]')?.textContent === 'First and last name, anyone', null, { timeout: 6000 });
+  await d.waitForFunction(() => document.querySelector('[data-mode-state]')?.textContent === 'First and last name (guest list)', null, { timeout: 6000 });
   await noErrorToast(d, 'Guest check-in');
   if ((await lead('GET', N.base)).flags.guestCheckIn !== 'name') throw new Error('The switch was not saved.');
-  // A phone at 390 px: two large, labelled fields with the browser's name autofill, nothing else.
+  // A phone at 390 px: two large, labelled fields with the browser's name autofill, and that the name is the guest list's.
   const p = await guestPhone();
   pages.push(p);
   await p.goto(`${BASE}/event/${N.code}`);
   await p.waitForSelector('#first');
   if (await p.locator('#surname, #last4').count()) throw new Error('The surname and digits form is shown in name mode.');
+  if (!/Type your first and last name as they appear on your invitation \(the guest list\)\./.test(await textOf(p, '#nf-intro'))) throw new Error(`The intro: ${await textOf(p, '#nf-intro')}`);
   for (const [id, label, ac] of [['first', 'First name', 'given-name'], ['last', 'Last name', 'family-name']]) {
     if ((await textOf(p, `label[for="${id}"]`)).trim() !== label || (await p.getAttribute(`#${id}`, 'autocomplete')) !== ac) throw new Error(`#${id} is not labelled "${label}" with autocomplete ${ac}.`);
     if (parseFloat(await p.$eval(`#${id}`, (e) => getComputedStyle(e).fontSize)) < 16 || (await p.$eval(`#${id}`, (e) => e.getBoundingClientRect().height)) < 48) throw new Error(`#${id} is too small for a phone.`);
@@ -1387,37 +1389,68 @@ await journey('Event check-in by name: the switch, a name not on the list adds i
   await p.fill('#first', 'Maya');
   await p.click('#go');
   if (!/Type your last name\./.test(await textOf(p, '#nf-err'))) throw new Error('An empty last name is not pointed out.');
-  await p.fill('#last', 'Stranger');
+  // A name on the list (typed another way): checked in, waiting for a table.
+  await p.fill('#first', 'MAYA ');
+  await p.fill('#last', ' santos');
   await p.waitForTimeout(1600);
   await p.click('#go');
   await p.waitForFunction(() => /You're checked in, Maya\./.test(document.getElementById('box').textContent), null, { timeout: 8000 });
-  // Staff: the Super Administrator's queue has her, marked Added at the door; they seat her in two taps.
+  // Staff: the Super Administrator's queue has her (nobody owns her), not marked Added at the door; they seat her in two taps.
+  const maya = await guestOf(N, 'A4');
+  if (maya.arrival?.state !== 'checked_in') throw new Error('The listed guest is not checked in.');
   await d.goto(`${BASE}/#/customapp/queue?e=${N.id}`);
-  const maya = (await lead('GET', `${N.base}/guests?source=door`)).guests[0];
-  if (!maya || maya.displayName !== 'Maya Stranger') throw new Error('Find guest (Added at the door) does not list her.');
   await d.waitForSelector(`.ca-qcard[data-guest="${maya.id}"]`, { timeout: 8000 });
-  if (!/Added at the door/.test(await textOf(d, `.ca-qcard[data-guest="${maya.id}"]`))) throw new Error('No Added at the door badge in My queue.');
+  if (/Added at the door/.test(await textOf(d, `.ca-qcard[data-guest="${maya.id}"]`))) throw new Error('A guest on the list is marked Added at the door.');
   await d.click(`.ca-qcard[data-guest="${maya.id}"]`);
-  await d.waitForSelector('.ca-sheet [data-door-step]');
-  if (!/Not on the list: they typed this name on the guest page/.test(await textOf(d, '.ca-sheet [data-door-step]'))) throw new Error('The sheet does not say she added herself.');
+  await d.waitForSelector('.ca-sheet [data-recs] .ca-table');
   await d.click('.ca-sheet [data-recs] .ca-table');
   await d.waitForSelector('.ca-sheet [data-confirm]');
   const seatText = (await textOf(d, '.ca-sheet [data-confirm]')).trim();
   await d.click('.ca-sheet [data-confirm]');
   await d.waitForTimeout(700);
-  await noErrorToast(d, 'Seating the guest added at the door');
+  await noErrorToast(d, 'Seating the guest checked in by name');
   await d.keyboard.press('Escape');
   // The phone shows the table by itself.
   await p.waitForSelector('#table-no', { timeout: 12000 });
   const table = (await textOf(p, '#table-no')).trim();
   if (!seatText.includes(table)) throw new Error(`The phone shows ${table}; staff chose "${seatText}".`);
-  // Find guest's filter, and the counts on Event control.
+  // A name not on the list: the desk's code, with words for a name the staff look up; nobody is added.
+  const before = (await lead('GET', `${N.base}/guests?limit=300`)).total;
+  const out = await guestPhone();
+  pages.push(out);
+  await out.goto(`${BASE}/event/${N.code}`);
+  await out.waitForSelector('#first');
+  await out.fill('#first', 'Maya');
+  await out.fill('#last', 'Stranger');
+  await out.waitForTimeout(1600);
+  await out.click('#go');
+  await out.waitForFunction(() => !document.querySelector('#go'), null, { timeout: 8000 });
+  const h1 = (await textOf(out, '#box h1')).trim();
+  if (!/^Please see the registration desk and show this code: R-\d{4}$/.test(h1)) throw new Error(`Not on the list: ${h1}`);
+  if (!/We couldn't check you in with that name\. The registration staff will look you up on the guest list and help you\./.test(await textOf(out, '#ref-help'))) throw new Error(`The help line: ${await textOf(out, '#ref-help')}`);
+  const code = h1.match(/R-\d{4}/)[0];
+  if ((await lead('GET', `${N.base}/guests?limit=300`)).total !== before) throw new Error('A name not on the list was added.');
+  if ((await lead('GET', `${N.base}/guests?source=door`)).total !== 0) throw new Error('Someone is Added at the door.');
+  // Staff type the code in Find guest: the reason in plain words, what was typed, and Add walk-in.
   await d.goto(`${BASE}/#/customapp/find?e=${N.id}`);
-  await d.click('[data-door]');
-  await d.waitForFunction(() => /Maya Stranger/.test(document.getElementById('ca-results').textContent) && !/Ana Dela Cruz/.test(document.getElementById('ca-results').textContent), null, { timeout: 6000 });
+  await d.waitForSelector('#ca-q');
+  if (await d.locator('[data-door]').count()) throw new Error('Find guest offers Added at the door with nobody added.');
+  await d.fill('#ca-q', code);
+  await d.waitForSelector(`.ca-ref[data-ref="${code}"]`, { timeout: 8000 });
+  const refText = await textOf(d, `.ca-ref[data-ref="${code}"]`);
+  if (!/Name not on the guest list: check the spelling with the guest, look them up by name, or record them as a walk-in for approval\./.test(refText)) throw new Error(`The staff view of ${code}: ${refText}`);
+  if (!/first name “Maya”, surname “Stranger”/.test(refText)) throw new Error(`What she typed: ${refText}`);
+  await d.click('[data-walkin]');
+  await d.fill('.modal input[name=first]', 'Maya');
+  await d.fill('.modal input[name=last]', 'Stranger');
+  await d.fill('.modal input[name=note]', 'Not on the guest list (code ' + code + '); says she was invited');
+  await submitModal(d, 'Add walk-in');
+  const walkin = (await lead('GET', `${N.base}/guests?q=Stranger`)).guests.find((x) => x.displayName === 'Maya Stranger');
+  if (!walkin || walkin.classification !== 'unlisted' || walkin.addedAtDoor) throw new Error(`The walk-in: ${JSON.stringify(walkin)}`);
+  // No "Added at the door" count on Event control.
   await d.goto(`${BASE}/#/customapp/control?e=${N.id}`);
-  await d.waitForSelector('[data-door-count]');
-  if (!/Added at the door\s*1/.test(await textOf(d, '[data-door-count]'))) throw new Error(`Counts: ${await textOf(d, '[data-door-count]')}`);
+  await d.waitForFunction(() => /Seats left/.test(document.querySelector('[data-counts]')?.textContent || ''), null, { timeout: 6000 });
+  if (await d.locator('[data-door-count]').count()) throw new Error('Event control counts Added at the door with nobody added.');
   // A name two guests share: the desk's code, as for any failure.
   const two = await guestPhone();
   pages.push(two);
@@ -1439,7 +1472,7 @@ await journey('Event check-in by name: the switch, a name not on the list adds i
   await after.goto(`${BASE}/event/${N.code}`);
   await after.waitForSelector('#surname');
   if (await after.locator('#first').count()) throw new Error('The name form is still shown after switching back.');
-  for (const x of [p, two, after]) if (GUEST_NEVER.test(await textOf(x))) throw new Error(`The guest page said: ${(await textOf(x)).match(GUEST_NEVER)[0]}`);
+  for (const x of [p, out, two, after]) if (GUEST_NEVER.test(await textOf(x))) throw new Error(`The guest page said: ${(await textOf(x)).match(GUEST_NEVER)[0]}`);
 });
 
 await journey('Event invitation: invite, open the link, Yes, seated at once, emails, door check-in by the link', async (pages) => {

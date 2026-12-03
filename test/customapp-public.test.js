@@ -69,10 +69,10 @@ describe('US-014: Public verify with a uniform referral reply', () => {
     const p = await verify({ surname: 'SANTOS', email: 'Maria@Example.com' });
     assert.deepEqual([p.body.state, p.body.table, p.body.seat], ['seated', 1, 4]);
     assert.equal(e.guest('P1').seat.status, 'confirmed');
-    // The plan can only check in (and, in check-in by name, add a guest who is not on the list): the
-    // guest page never seats, moves or releases.
+    // The plan can only check in a guest on the list (by name too; since 0.83.1 it never adds one):
+    // the guest page never adds, seats, moves or releases.
     const src = fs.readFileSync(path.join(ROOT, 'server/customapp/events/public.js'), 'utf8');
-    assert.deepEqual([...new Set([...src.matchAll(/type: '([a-zA-Z.]+)'/g)].map((m) => m[1]))], ['selfCheckIn', 'selfRegister']);
+    assert.deepEqual([...new Set([...src.matchAll(/type: '([a-zA-Z.]+)'/g)].map((m) => m[1]))], ['selfCheckIn']);
   });
 
   test('GIVEN no match, an ambiguous pair, a capped surname, a malformed body, an unlisted name, a window closed mid-request, registrationOpen false and readOnly WHEN each verifies THEN every reply has the same status and a byte-identical body apart from the R-xxx code', async () => {

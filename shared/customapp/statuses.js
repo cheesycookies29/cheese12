@@ -30,15 +30,17 @@ export const FLAG_LABELS = Object.freeze({
 // How guests check themselves in on the guest page (0.76, the guestCheckIn switch):
 //   mobile  their surname and the last 4 digits of their mobile (or their full email): the default,
 //           for every event made before 0.76 too (no value means mobile)
-//   name    their first and last name only, and anyone: a name on the list checks that guest in; a name
-//           that is not on the list adds a new guest, checked in at once with no approval, to be
-//           seated by staff (selfRegister); a name two guests share goes to the desk
+//   name    their first and last name only, as on the uploaded guest list: a name on the list checks
+//           that guest in; a name that is not on the list, or that two guests share, gets a code for
+//           the desk (since 0.83.1: before, from 0.76, a name not on the list added a new guest,
+//           selfRegister). The stored value stays 'name'.
 export const GUEST_CHECKIN = Object.freeze(['mobile', 'name']);
-export const GUEST_CHECKIN_LABELS = Object.freeze({ mobile: 'Surname and mobile digits', name: 'First and last name, anyone' });
+export const GUEST_CHECKIN_LABELS = Object.freeze({ mobile: 'Surname and mobile digits', name: 'First and last name (guest list)' });
 export const guestCheckInOf = (flags) => (flags?.guestCheckIn === 'name' ? 'name' : 'mobile');
 // Where a guest record came from, when not the imported list: 'guest-page' is a guest who added
-// themselves on the guest page in name mode ("Added at the door"). Their approval is automatic, by
-// this system actor (approval.by), recorded as { state: 'approved', auto: true }.
+// themselves on the guest page in name mode ("Added at the door", 0.76 to 0.83.0; no longer made,
+// but such records still show, count and pass I11). Their approval is automatic, by this system
+// actor (approval.by), recorded as { state: 'approved', auto: true }.
 export const SOURCE_LABELS = Object.freeze({ 'guest-page': 'Added at the door' });
 export const GUEST_PAGE_ACTOR = 'system:guest-page';
 export const POLL_MS = Object.freeze({ min: 1000, max: 30000, staff: 2000 });
@@ -97,8 +99,8 @@ export const CHANGE_TYPES = Object.freeze([
   // Invitations (0.74): sent (a new personal link each time), a link revoked, and a guest's reply
   // (seated at once on Yes, by the system actor RSVP_ACTOR).
   'invite', 'revokeInvite', 'inviteOpened', 'rsvp',
-  // Check-in by name (0.76): a guest not on the list adds themselves on the guest page (the guest
-  // page's synthetic actor), checked in and approved automatically, waiting for a table.
+  // Check-in by name (0.76 to 0.83.0): a guest not on the list added themselves on the guest page.
+  // No longer written (0.83.1), kept so the change log of an event from then still reads.
   'selfRegister',
 ]);
 

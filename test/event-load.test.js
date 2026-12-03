@@ -169,8 +169,8 @@ test('a tiny ballroom against a real CORE with limits on and 2-step required: re
   }
 });
 
-test('check-in by name (0.76): guests type their first and last name (some another way), strangers add themselves and are seated by the Super Administrator, and every gate still passes', async () => {
-  // A made event in name mode keeps regular chairs at unowned tables free for the strangers.
+test('check-in by name (guest list, 0.83.1): guests type their first and last name (some another way), names not on the list get the desk code and add nobody, and every gate still passes', async () => {
+  // A made event in name mode keeps regular chairs at unowned tables free (for walk-ins the desk records).
   const list = syntheticGuests(240, 15, mulberry32(1), { freeRegular: 10 });
   assert.equal(list.length, 240);
   const used = new Map();
@@ -190,10 +190,11 @@ test('check-in by name (0.76): guests type their first and last name (some anoth
     assert.deepEqual([rep.guests.total, rep.guests.checkedIn, rep.guests.seated], [20, 20, 20]);
     assert.ok(rep.guests.viaGuestPage > 0, 'guests checked in by name');
     assert.equal(rep.guests.referrals.ambiguous_name, undefined);
-    assert.deepEqual(rep.strangers, { sent: 3, added: 3, seatedOnTheirPhone: 3, referred: 0, addedAtTheDoor: 3 });
+    assert.deepEqual(rep.strangers, { sent: 3, added: 0, seatedOnTheirPhone: 0, referred: 3, addedAtTheDoor: 0 });
+    assert.equal(rep.guests.referrals['stranger:not_on_list'], 3);
     assert.equal(rep.invariants.namesAddedTwice, 0);
-    assert.ok(rep.requests.endpoints.some((e) => e.key === 'POST verify (new name)'));
-    assert.match(r.out, /Check-in by name: 3\/3 strangers added at the door, 3 saw their table/);
+    assert.ok(rep.requests.endpoints.some((e) => e.key === 'POST verify (not on the list)'));
+    assert.match(r.out, /Check-in by name: 3\/3 names not on the list sent to the desk, 0 added at the door/);
   } finally {
     c.stop();
   }

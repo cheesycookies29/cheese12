@@ -31,11 +31,12 @@
 //     refused to run.
 //
 // Check-in by name (0.76): with --check-in name (or an --event whose Guest check-in switch is on
-// "First and last name, anyone"), guest page users type their first and last name (some in another
-// case or with extra spaces, which must still match), and --strangers N people not on the list type
-// names that are not there: each is added by the page (checked in, waiting) and seated by the Super
-// Administrator from their queue. A made event then leaves N regular chairs free for them. The rules
-// scan also counts names added twice (a duplicate check-in, AC-189).
+// "First and last name (guest list)"), guest page users type their first and last name (some in
+// another case or with extra spaces, which must still match), and --strangers N people not on the
+// list type names that are not there: since 0.83.1 each gets the desk code (not_on_list) and nothing
+// is written. A made event still leaves N regular chairs free (for walk-ins the desk records). The
+// rules scan also counts names added twice by the page (a duplicate check-in, AC-189; none since
+// 0.83.1).
 //
 // Options: node scripts/event-load.mjs --help
 import http from 'node:http';
@@ -69,10 +70,10 @@ const USAGE = `Event load test (staging only). Usage:
   --self-share F         share of guests using the guest page (default 0.6; the rest at the desk)
   --mistype-share F      share of guest page users who mistype their last 4 first (default 0.1); in name
                          mode, who type their name in another case and with extra spaces instead
-  --check-in MODE        mobile (surname and last 4) or name (first and last name, anyone); sets the
+  --check-in MODE        mobile (surname and last 4) or name (first and last name, guest list); sets the
                          event's Guest check-in switch (default: a made event mobile, --event as it is)
-  --strangers N          name mode: people not on the list who add themselves on the guest page
-                         (default 10; a made event keeps that many regular chairs free for them)
+  --strangers N          name mode: people not on the list who type their name on the guest page and
+                         get the desk code (default 10; a made event keeps that many regular chairs free)
   --think T              staff time between actions (default 2s, varied ±50%)
   --typing T             time a guest spends on the page before sending (default 4s)
   --kill-at M            minute of the kill -9 drill (prints KILL NOW; measures the recovery)
@@ -691,9 +692,9 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
       }
     }
 
-    // A stranger's phone (check-in by name): a name that is not on the list. Added by the page and
-    // waiting, then seated by the Super Administrator (from their queue: nobody owns them); the phone
-    // polls until it shows the table. Referred (the event full, a cap): counted, nothing more.
+    // A stranger's phone (check-in by name): a name that is not on the list. Since 0.83.1 the page
+    // gives the desk code (not_on_list): counted, nothing more. (Were one ever checked in, the phone
+    // would poll until it shows the table, as before.)
     async function strangerPhone(i) {
       const phone = { actor: 'guest' };
       const st = { ...strangerName(i), sentAt: Date.now(), addedAt: null, seatedAt: null, referred: null };
@@ -702,7 +703,7 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
       await nap(cfg.typing * (0.5 + rand()));
       let r;
       for (let attempt = 0; attempt < 3; attempt++) {
-        r = await client.request({ method: 'POST', path: `/api/public/event/${code}/verify`, body: { first: st.first, last: st.last, elapsedMs: Math.max(2000, cfg.typing), website: '', ...(o['qr-key'] ? { k: o['qr-key'] } : {}) }, key: 'POST verify (new name)', ...phone });
+        r = await client.request({ method: 'POST', path: `/api/public/event/${code}/verify`, body: { first: st.first, last: st.last, elapsedMs: Math.max(2000, cfg.typing), website: '', ...(o['qr-key'] ? { k: o['qr-key'] } : {}) }, key: 'POST verify (not on the list)', ...phone });
         if (r.status !== 0 && r.status < 500) break;
         await nap(3000);
       }
@@ -958,7 +959,7 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
       viaGuestPage: tally.selfOk, viaDesk: tally.deskOk, alreadyIn: tally.already, mistypedFirst: tally.mistyped, referrals: tally.referrals, typedAnotherWay: tally.variants,
       checkedInToSeatedSec: { p50: r1(percentile(toSeat, 50)), p90: r1(percentile(toSeat, 90)), max: r1(toSeat.at(-1)) },
     };
-    // Check-in by name: the strangers, as the server has them (added at the door) and as their phones saw them.
+    // Check-in by name: the strangers, as their phones saw them, and guests added at the door (none since 0.83.1).
     const addedInExport = ok(exp) ? exp.data.guests.filter((g) => g.source === 'guest-page') : null;
     report.strangers = byName ? {
       sent: strangers.length, added: strangers.filter((x) => x.addedAt).length, seatedOnTheirPhone: strangers.filter((x) => x.seatedAt).length,
@@ -1029,7 +1030,7 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
     }
     log('');
     log(`Guests: ${report.guests.checkedIn}/${all.length} checked in (${tally.selfOk} on the guest page, ${tally.deskOk} at the desk), ${report.guests.seated} seated; checked in to seated p50 ${report.guests.checkedInToSeatedSec.p50 ?? '-'} s, p90 ${report.guests.checkedInToSeatedSec.p90 ?? '-'} s.`);
-    if (report.strangers) log(`Check-in by name: ${report.strangers.added}/${report.strangers.sent} strangers added at the door, ${report.strangers.seatedOnTheirPhone} saw their table, ${report.strangers.referred} sent to the desk; ${tally.variants} guests typed their name another way.`);
+    if (report.strangers) log(`Check-in by name: ${report.strangers.referred}/${report.strangers.sent} names not on the list sent to the desk, ${report.strangers.added} added at the door; ${tally.variants} guests typed their name another way.`);
     if (Object.keys(tally.referrals).length) log(`Guest page referrals to the desk: ${Object.entries(tally.referrals).map(([k, v]) => `${k} ${v}`).join(', ')} (after ${tally.mistyped} deliberate mistypes).`);
     for (const n of report.notes) log(`Note: ${n}`);
     log('');

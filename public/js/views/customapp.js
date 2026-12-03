@@ -19,7 +19,9 @@
 //    guest's invitation and their sheet opens; with Keep scanning, the scanner opens again after Check in.
 // 0.76: check-in by name (Event control → Switches → Guest check-in): guests who added themselves on
 //    the guest page carry an "Added at the door" badge in My queue, Find guest (with its own filter),
-//    the guest sheet (correct the name, remove a wrong entry) and the room plan.
+//    the guest sheet (correct the name, remove a wrong entry) and the room plan. Since 0.83.1 only a
+//    name on the guest list checks in (anyone else gets a code for the desk), so these show only for
+//    guests added before then.
 // Every change is one command to the server (server/customapp/events), which decides: nothing is
 // shown as done before it answers, and a refusal redraws the sheet from the state in its reply.
 import { api } from '../api.js';
@@ -323,7 +325,7 @@ export async function findGuestView(el, params, query) {
     <div class="chips ca-chips" role="group" aria-label="Show">
       ${[['', 'Everyone'], ['waiting', 'Waiting for a table'], ['expected', 'Not arrived'], ['seated', 'Seated'], ['reserved', 'Reserved']].map(([v, l]) => html`<button type="button" class="chip ${v === status ? 'on' : ''}" data-status="${v}" aria-pressed="${v === status}">${l}</button>`)}
       ${ev.role === 'staff' ? html`<button type="button" class="chip" data-mine aria-pressed="false">Mine only</button>` : ''}
-      ${guestCheckInOf(ev.flags) === 'name' || ev.counts?.addedAtDoor ? html`<button type="button" class="chip ${door ? 'on' : ''}" data-door aria-pressed="${door}">Added at the door${ev.counts?.addedAtDoor ? ` (${ev.counts.addedAtDoor})` : ''}</button>` : ''}
+      ${ev.counts?.addedAtDoor || door ? html`<button type="button" class="chip ${door ? 'on' : ''}" data-door aria-pressed="${door}">Added at the door${ev.counts?.addedAtDoor ? ` (${ev.counts.addedAtDoor})` : ''}</button>` : ''}
     </div>
     <div class="chips ca-chips ca-rsvp-chips" role="group" aria-label="RSVP">
       ${[['', 'Any RSVP'], ['yes', 'Said Yes'], ['no', 'Said No'], ['noreply', 'No reply'], ['not_invited', 'Not invited']].map(([v, l]) => html`<button type="button" class="chip ${v === rsvp ? 'on' : ''}" data-rsvp-f="${v}" aria-pressed="${v === rsvp}">${l}</button>`)}
@@ -475,9 +477,9 @@ export function openGuest(eventId, guestId, onChange = () => {}, opts = {}) {
         ${g.mine ? html`<p class="muted small">${[g.mobile && `Mobile ${g.mobile}`, g.email && `Email ${g.email}`].filter(Boolean).join(' · ') || 'No mobile or email on the list'}${g.deskOnly ? ' · Desk only' : ''}</p>` : html`<p class="muted small">Not your guest: you can check them in; their owner or the Super Administrator seats them.</p>`}</div>
       ${notice ? html`<p class="ca-notice" role="alert">${icon('alert', 16)} ${notice}</p>` : ''}
       ${d.door ? html`<section class="ca-step ca-approval" data-door-step><h3>Added at the door</h3>
-        <p>${d.door.active ? `Not on the list: they typed this name on the guest page${d.door.at ? ` at ${fmtManila(d.door.at, { date: false })}` : ''} and were checked in at once (check-in by name, no approval needed). Seat them like any guest waiting for a table.` : 'Removed from the list. Their phone says to see the registration desk.'}</p>
+        <p>${d.door.active ? `Not on the list: they typed this name on the guest page${d.door.at ? ` at ${fmtManila(d.door.at, { date: false })}` : ''} and were checked in at once with no approval, when check-in by name still added names not on the list. Seat them like any guest waiting for a table.` : 'Removed from the list. Their phone says to see the registration desk.'}</p>
         ${d.door.active && (d.door.canRename || d.door.canRemove) ? html`<div class="actions ca-actions">${d.door.canRename ? html`<button type="button" class="btn small-btn" data-rename>${icon('edit', 14)} Correct the name…</button>` : ''}${d.door.canRemove ? html`<button type="button" class="btn danger ghost small-btn" data-remove>Remove from the list…</button>` : ''}</div>
-          ${d.door.canRemove ? html`<p class="muted small">On the list after all (a spelling mistake)? Remove this entry, then check in the guest on the list. Someone who should not be here: remove them, and turn Guest check-in back to Surname and mobile digits (Event control → Switches).</p>` : ''}` : ''}
+          ${d.door.canRemove ? html`<p class="muted small">On the list after all (a spelling mistake)? Remove this entry, then check in the guest on the list. Someone who should not be here: remove them.</p>` : ''}` : ''}
         ${d.door.active && !d.door.canRemove && d.role !== 'super' ? html`<p class="muted small">A wrong entry, or someone who should not be here? Tell the Super Administrator: they remove it.</p>` : ''}</section>`
       : d.approval ? html`<section class="ca-step ca-approval"><h3>${d.approval.kind === 'substitute' ? 'Substitute' : 'Walk-in'}</h3>
         ${d.substitute?.line ? html`<p><strong>${d.substitute.line}</strong></p>` : ''}
@@ -900,13 +902,13 @@ const FLAG_EFFECT = {
 // Guest check-in (0.76): what each choice means, next to the switch, and the confirm when changing.
 const CHECKIN_EFFECT = {
   mobile: 'Guests type their surname and the last 4 digits of their mobile. Only guests on the list check in; anyone else gets a code for the desk.',
-  name: 'Guests type their first and last name only. Anyone with the QR code can check in or add themselves: a name not on the list is added at once, checked in with no approval, and waits for a table. Turn it back to Surname and mobile digits if strangers appear.',
+  name: 'Guests type their first and last name as on the guest list. Only names on the uploaded list check in; anyone else gets a code for the desk, where staff can record them as a walk-in for approval. Anyone who knows a listed guest\'s name can check in as them.',
 };
 const CHECKIN_CONFIRM = {
-  name: 'Switch guest check-in to first and last name? Anyone who has the reception QR code can then check in, or add themselves to the list with no approval and wait for a table. Two guests with the same name are sent to the desk. If strangers appear, switch back to Surname and mobile digits: it applies at once.',
-  mobile: 'Switch guest check-in back to surname and mobile digits? From the next check-in only guests on the list can check in on the guest page, and nobody can add themselves. Guests already added stay (Find guest → Added at the door).',
+  name: 'Switch guest check-in to first and last name (guest list)? Guests then type their first and last name as on the guest list. Only names on the uploaded list check in; anyone else, and two guests with the same name, get a code for the desk. Anyone who knows a listed guest\'s name can check in as them; switch back to Surname and mobile digits if that happens: it applies at once.',
+  mobile: 'Switch guest check-in back to surname and mobile digits? From the next check-in guests on the list type their surname and the last 4 digits of their mobile; anyone else gets a code for the desk, as before.',
 };
-const INBOX_KIND = { alarm: 'Guest page alarm', added_burst: 'Added at the door', walkin: 'Walk-in', substitute: 'Substitute', no_seat_in_scope: 'No seat in scope', no_seat: 'No eligible seat', released_arrived: 'Released, arrived', group: 'Group', capped: 'Guest page paused', email_failed: 'Email failed', rsvp_no_seat: 'Yes, no seat', rsvp_no_reserved: 'No, seat held', invite_failed: 'Invitation failed' };
+const INBOX_KIND = { alarm: 'Guest page alarm', walkin: 'Walk-in', substitute: 'Substitute', no_seat_in_scope: 'No seat in scope', no_seat: 'No eligible seat', released_arrived: 'Released, arrived', group: 'Group', capped: 'Guest page paused', email_failed: 'Email failed', rsvp_no_seat: 'Yes, no seat', rsvp_no_reserved: 'No, seat held', invite_failed: 'Invitation failed' };
 // Event control (US-024): the counts, the exceptions inbox, the health strip, the room plan, the
 // staff and their queues, the switches, the exports, the offline pack and paper reconciliation. The
 // counts, inbox, health and workload refresh by the same short poll as every screen (tab=control).
@@ -984,7 +986,7 @@ export async function eventControlView(el, params, query) {
       <div class="card"><small>Not yet arrived</small><strong>${c.notArrived}</strong></div>
       <div class="card ${c.waiting ? 'attention' : ''}"><small>Waiting for table</small><strong>${c.waiting}</strong></div>
       <div class="card ${c.needsApproval ? 'attention' : ''}"><small>Needs approval</small><strong>${c.needsApproval ?? 0}</strong></div>
-      ${c.addedAtDoor || guestCheckInOf(board.event?.flags || ev.flags) === 'name' ? html`<div class="card" data-door-count><small>Added at the door</small><strong>${c.addedAtDoor || 0}</strong><small class="muted">typed a name not on the list</small></div>` : ''}
+      ${c.addedAtDoor ? html`<div class="card" data-door-count><small>Added at the door</small><strong>${c.addedAtDoor}</strong><small class="muted">added themselves on the guest page earlier</small></div>` : ''}
       ${c.rsvp && c.rsvp.sent + c.rsvp.queued + c.rsvp.failed ? html`<div class="card" data-rsvp-card><small>RSVP</small><strong>${c.rsvp.yes} yes</strong><small class="muted">${c.rsvp.no} no · ${c.rsvp.noReply} no reply · ${c.rsvp.opened} opened</small></div>` : ''}
       <div class="card"><small>Seats left</small><strong>${c.seatsLeft} of ${c.capacity}</strong><small class="muted">${c.seated} seated · ${c.reserved} reserved</small></div>`);
     mount(el.querySelector('[data-alarm]'), sa && board.alarm ? html`<p class="ca-notice" role="alert">${icon('alert', 16)} <span><strong>${board.alarm.failures} failed guest page checks in the last 5 minutes.</strong> Nobody is locked out. Guests who show a code (R-1234) are helped at the desk: Find guest, type the code.</span></p>` : '');
@@ -1009,14 +1011,13 @@ export async function eventControlView(el, params, query) {
     if (!box) return;
     const items = board.exceptions || [];
     el.querySelector('[data-ninbox]').textContent = `(${items.length})`;
-    mount(box, items.length ? html`<ul class="ca-inbox-list">${items.map((it, i) => html`<li class="ca-inbox-item ca-k-${it.kind}" data-item="${i}"><span class="badge ${it.kind === 'alarm' || it.kind === 'no_seat' || it.kind === 'rsvp_no_seat' || it.kind === 'added_burst' ? 'red' : 'amber'}">${INBOX_KIND[it.kind] || it.kind}</span>
+    mount(box, items.length ? html`<ul class="ca-inbox-list">${items.map((it, i) => html`<li class="ca-inbox-item ca-k-${it.kind}" data-item="${i}"><span class="badge ${it.kind === 'alarm' || it.kind === 'no_seat' || it.kind === 'rsvp_no_seat' ? 'red' : 'amber'}">${INBOX_KIND[it.kind] || it.kind}</span>
         <span class="grow"><strong>${it.title}</strong><small>${it.detail}${it.at ? ` · ${fmtManila(it.at, { date: false })}` : ''}</small></span>
         <span class="actions">${it.kind === 'walkin' || it.kind === 'substitute' ? html`<button type="button" class="btn primary small-btn" data-ia="approve">Approve…</button><button type="button" class="btn small-btn" data-ia="reject">Do not admit…</button>`
           : it.kind === 'group' ? html`<button type="button" class="btn primary small-btn" data-ia="group">Seat together</button>`
           : it.kind === 'capped' ? html`<button type="button" class="btn small-btn" data-ia="clear">Clear</button>`
           : it.kind === 'email_failed' ? html`<button type="button" class="btn small-btn" data-ia="resend">Resend</button>`
           : it.kind === 'invite_failed' ? html`<button type="button" class="btn small-btn" data-ia="open">Open</button>`
-          : it.kind === 'added_burst' ? html`<a class="btn small-btn" href="#/customapp/find?e=${id}&source=door">See them</a>`
           : it.guestIds?.length ? html`<button type="button" class="btn small-btn" data-ia="open">Open</button>` : ''}</span></li>`)}</ul>`
       : html`<p class="ca-empty-q">${icon('checkCircle', 16)} Nothing needs you right now.</p>`);
     box.querySelectorAll('[data-ia]').forEach((b) => b.addEventListener('click', async () => {

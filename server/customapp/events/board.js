@@ -149,8 +149,8 @@ export function pollReply(ev, since, build, kind = 'staff') {
 //   rsvp_no_reserved  a guest who said No and holds a reservation nobody releases automatically
 //   invite_failed     an invitation that could not be sent
 //   alarm             many failed guest page checks in 5 minutes
-//   added_burst       check-in by name (0.76): more than ADDED_ALARM guests added themselves on the
-//                     guest page in the last 5 minutes (strangers with the QR?), with the way back
+//   (added_burst, many guests adding themselves in check-in by name, went in 0.83.1: the guest page no
+//   longer adds anyone)
 const nameOfG = (g) => g?.name?.display || `${g?.name?.first || ''} ${g?.name?.last || ''}`.trim();
 const seatWords = (state, seat) => {
   if (!seat) return 'No seat yet';
@@ -161,7 +161,6 @@ export function substituteLine(state, sub, original) {
   // The seat changing hands: the invitee's until the approval, the substitute's after it.
   return `${seatWords(state, original?.seat || sub?.seat)}: ${nameOfG(sub)} replaces ${nameOfG(original)}`;
 }
-export const ADDED_ALARM = Object.freeze({ count: 10, windowMs: 5 * 60000 });
 export function exceptionsOf(state, { gate = null, users = [], outbox = [], now = Date.now() } = {}) {
   const ev = state.event;
   const items = [];
@@ -224,13 +223,8 @@ export function exceptionsOf(state, { gate = null, users = [], outbox = [], now 
     const a = gate.alarmOf(ev.id);
     if (a) items.unshift({ kind: 'alarm', at: a.at, guestIds: [], title: `${a.failures} failed guest page checks in 5 minutes`, detail: 'Nobody is locked out. Guests with a code (R-1234) are helped at the desk: Find guest, type the code.' });
   }
-  // Check-in by name: many guests adding themselves at once (counted from the data, so a restart
-  // does not hide it), on top with the alarm.
-  const since = new Date(now - ADDED_ALARM.windowMs).toISOString();
-  const added = state.guests.filter((g) => g.source === 'guest-page' && g.active !== false && String(g.approval?.at || '') >= since);
-  if (added.length > ADDED_ALARM.count) items.unshift({ kind: 'added_burst', at: added.map((g) => g.approval.at).sort().at(-1), guestIds: added.map((g) => g.id), title: `${added.length} guests added themselves on the guest page in 5 minutes`, detail: guestCheckInOf(ev.flags) === 'name' ? 'If they are strangers (the QR code was shared), switch Guest check-in back to Surname and mobile digits (Switches, below): it applies at once. Then remove the wrong entries in Find guest (Added at the door).' : 'Guest check-in is back on Surname and mobile digits. Remove the wrong entries in Find guest (Added at the door).' });
-  const top = items.filter((i) => i.kind === 'alarm' || i.kind === 'added_burst');
-  return [...top, ...items.filter((i) => i.kind !== 'alarm' && i.kind !== 'added_burst').sort((a, b) => String(a.at).localeCompare(String(b.at)))];
+  const top = items.filter((i) => i.kind === 'alarm');
+  return [...top, ...items.filter((i) => i.kind !== 'alarm').sort((a, b) => String(a.at).localeCompare(String(b.at)))];
 }
 
 // Each staff member's workload: waiting guests, the longest wait, when they last changed anything.

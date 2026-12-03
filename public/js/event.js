@@ -1,9 +1,9 @@
 // An event's guest page, /event/<code> (CUSTOM APP, 0.72): a guest types their surname and the last 4
 // digits of their mobile (or their full email) and is checked in; the page then shows their table and
 // seat as soon as staff choose it, and keeps showing it after a reload. When the event's Guest check-in
-// switch is on "First and last name, anyone" (0.76), the guest types their first and last name only:
-// a name on the list checks that guest in, a name that is not adds them (checked in, waiting for a
-// table), and either way the page then waits for the table as above.
+// switch is on "First and last name (guest list)" (0.76; 0.83.1), the guest types their first and
+// last name as on their invitation: a name on the uploaded guest list checks that guest in and the
+// page waits for the table as above; any other name gets the desk code like every other failure.
 //
 // States: closed ("Registration opens at 6:00 PM.", no inputs), verify, pending (after 4 minutes it
 // adds that the desk can help), seated (the table number in large type), referred (a code to show at
@@ -131,7 +131,7 @@ addEventListener('offline', () => last && stamp(true));
 
 // ----- Verify -----
 // Send what the guest typed; a token (checked in) shows their status, anything else the desk's code.
-async function sendVerify(body, again) {
+async function sendVerify(body, again, byName = false) {
   try {
     const r = await fetch(`${api}/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store', referrerPolicy: 'no-referrer' });
     const out = await r.json();
@@ -144,7 +144,10 @@ async function sendVerify(body, again) {
       stamp();
       schedule(out.pollMs || 4000);
     } else {
-      show(`<h1 tabindex="-1">Please see the registration desk and show this code: <span class="code">${esc(out.referral || '')}</span></h1><p>A staff member will check you in.</p><button type="button" class="link" id="again">Try again</button>`);
+      // The same words whatever the reason (the server never says why); by name, that the staff will
+      // look the guest up on the guest list.
+      const help = byName ? 'We couldn\'t check you in with that name. The registration staff will look you up on the guest list and help you.' : 'A staff member will check you in.';
+      show(`<h1 tabindex="-1">Please see the registration desk and show this code: <span class="code">${esc(out.referral || '')}</span></h1><p id="ref-help">${help}</p><button type="button" class="link" id="again">Try again</button>`);
       document.getElementById('again').addEventListener('click', again);
     }
   } catch {
@@ -159,10 +162,10 @@ const busy = () => {
 };
 const TRAP = '<div class="trap" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off" /></div>';
 
-// Check-in by name (0.76): the first and last name, nothing else.
+// Check-in by name (0.76; guest list only since 0.83.1): the first and last name as on the invitation, nothing else.
 function nameForm() {
   const shownAt = Date.now();
-  show(`<h1 tabindex="-1">Check in</h1><p>Type your first and last name.</p>
+  show(`<h1 tabindex="-1">Check in</h1><p id="nf-intro">Type your first and last name as they appear on your invitation (the guest list).</p>
     <form id="vf" novalidate>
       <label for="first">First name</label><input id="first" name="first" required maxlength="80" autocomplete="given-name" autocapitalize="words" spellcheck="false" enterkeyhint="next" aria-describedby="nf-err" />
       <label for="last">Last name</label><input id="last" name="last" required maxlength="80" autocomplete="family-name" autocapitalize="words" spellcheck="false" enterkeyhint="go" aria-describedby="nf-err" />
@@ -182,7 +185,7 @@ function nameForm() {
     }
     busy();
     // Try again reads the event again: the switch may have changed back to the surname and digits.
-    sendVerify({ first: f.first.value, last: f.last.value, website: f.website.value, elapsedMs: Date.now() - shownAt, k: store.get(KEY, sessionStorage) || undefined }, start);
+    sendVerify({ first: f.first.value, last: f.last.value, website: f.website.value, elapsedMs: Date.now() - shownAt, k: store.get(KEY, sessionStorage) || undefined }, start, true);
   });
 }
 

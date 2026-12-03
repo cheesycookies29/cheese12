@@ -29,6 +29,18 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.83.1-alpha',
+    date: '2026-12-03',
+    title: 'Check-in by name uses the guest list',
+    modules: ['customapp'],
+    notes: 'At the client\'s request for the year-end party (9 December): in check-in by name, only a first and last name on the uploaded guest list checks in; any other name gets the guest page\'s one referral reply and the registration staff help them (a walk-in for the Super Administrator to approve). The guest page no longer adds anyone: selfRegister (0.76) is removed from the engine and from the guest page actor\'s commands (commit.js SELF_COMMANDS is selfCheckIn only). Its change kind stays in CHANGE_TYPES, and guests it added (source guest-page) still show, count, export and pass I11. The switch\'s stored value stays \'name\' (no migration).',
+    changes: [
+      ['improved', 'customapp', 'POST /api/public/event/:code/verify by name: no guest of that normalised first and last name → the referral reply with the new staff-side reason not_on_list ("Name not on the guest list: check the spelling with the guest, look them up by name, or record them as a walk-in for approval."), counted with addWrong like a wrong attempt (the soft cap), the same status, bytes and timing pad as every other referral, nothing written. Exact match, two of a name (ambiguous_name), taken off the list, desk only, substituted, rejected and unlisted-not-approved are unchanged. The event_full reason and capacity check went with selfRegister.'],
+      ['improved', 'customapp', 'Labels: Guest check-in "First and last name (guest list)" (GUEST_CHECKIN_LABELS), its effect and confirm text on Event control; the guest page asks to "Type your first and last name as they appear on your invitation (the guest list)." and, on a referral by name, says the registration staff will look the guest up on the guest list. The "Added at the door" count and Find guest filter show only while such guests exist; the added_burst inbox item is removed.'],
+      ['improved', 'customapp', 'Tests: test/customapp-byname.test.js (not on the list → referral, nothing written, no save, same bytes, headers and padded timing; listed → checked in; two of a name → desk; staff read the reason; walk-in still the way in; guests added before kept), customapp-public and fuzz (selfRegister refused; guests added before seeded), event-load (strangers get not_on_list), the check-in by name journey. Guide, What\'s new and two screenshots retaken.'],
+    ],
+  },
+  {
     version: '0.83.0-alpha',
     date: '2026-12-03',
     title: 'Sign in with Keycloak',

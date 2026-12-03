@@ -8,13 +8,13 @@
 //   audit: { action, entityId, label, note }, result, noop? }
 // state: { event, tables, guests, users: [{ id, name, active, canUse }] }
 // actor: { id, name, role: 'super' | 'staff' | 'manager' | 'self' | 'system' | null, canManage }
-//   'self' is the guest page's check-in (and, in check-in by name, its selfRegister); 'system' (id RSVP_ACTOR, 'system:rsvp') is a guest's
+//   'self' is the guest page's check-in (selfCheckIn, by name too; since 0.83.1 it never adds a guest); 'system' (id RSVP_ACTOR, 'system:rsvp') is a guest's
 //   own invitation link: it can only record their reply (seating them on Yes) and that they opened it.
 // Refusals come only from shared/customapp/refusals.js (model.refusal); 400s are input mistakes.
 import { randomUUID } from 'node:crypto';
-import { refusal, bad, cleanText, lookupOf, guestLabel, seatsOnYes, earlierLinks, nameKeysOf, sameName } from './model.js';
+import { refusal, bad, cleanText, lookupOf, guestLabel, seatsOnYes, earlierLinks } from './model.js';
 import { seatMessage, invitationMessage, rsvpMessage, rsvpClosesAt } from './message.js';
-import { TABLE_CLASSES, GUEST_CLASSES, SEAT_NUMBERS, FLAGS, POLL_MS, HARD_LIMIT, EVENT_STATUSES, RSVP_ANSWERS, RSVP_ACTOR, GUEST_CHECKIN, GUEST_CHECKIN_LABELS, GUEST_PAGE_ACTOR, guestCheckInOf } from '../../../shared/customapp/statuses.js';
+import { TABLE_CLASSES, GUEST_CLASSES, SEAT_NUMBERS, FLAGS, POLL_MS, HARD_LIMIT, EVENT_STATUSES, RSVP_ANSWERS, RSVP_ACTOR, GUEST_CHECKIN, GUEST_CHECKIN_LABELS, guestCheckInOf } from '../../../shared/customapp/statuses.js';
 import { classOK, takenSeats, tableCounts, optionsFor, seatNoRequired, seatStatusFor, isReserved, isConfirmed, whyNot, recommend, firstFreeSeat } from '../../../shared/customapp/seating.js';
 import { cleanRoom, roomTables } from '../../../shared/customapp/room.js';
 import { toUtc } from '../../../shared/customapp/time.js';
@@ -169,47 +169,6 @@ const COMMANDS = {
     const patch = { arrival: { state: 'checked_in', at: now, by: null, via: 'qr' }, statusTokens };
     if (isReserved(g.seat)) patch.seat = { ...g.seat, status: 'confirmed' };
     return arrivalPlan(state, g, patch, 'selfCheckIn', actor);
-  },
-
-  // Check-in by name (0.76): a guest whose first and last name are not on the list adds themselves on
-  // the guest page, which the event's Super Administrator allowed by switching Guest check-in to
-  // "First and last name, anyone". Only the guest page's actor, only in that mode and while the guest
-  // page is open. The guest is unlisted like a walk-in, marked source 'guest-page' ("Added at the
-  // door"), approved automatically (by GUEST_PAGE_ACTOR, no Super Administrator step: I11 allows that
-  // for them only), checked in at once, owned by nobody (the Super Administrator's queue) and never
-  // seated here. Only the first and last name are kept, with the times. Refused once the guests here
-  // would be more than the chairs in use (the event's capacity), and when the name is already a
-  // guest's (the route has matched it; a second registration of the same name finds the first).
-  selfRegister(state, cmd, actor, now) {
-    const ev = state.event;
-    if (actor.role !== 'self') throw refuse('needs_super_admin', state);
-    if (!guestPageOpen(ev, now) || guestCheckInOf(ev.flags) !== 'name') throw refusal('registration_closed', undefined);
-    if (!/^[0-9a-f]{64}$/.test(String(cmd.tokenHash || ''))) throw bad('The guest page sends a status token.');
-    const first = cleanText(cmd.first, 80);
-    const last = cleanText(cmd.last, 80);
-    if (!first || !last) throw bad('Write the first and the last name.');
-    const keys = nameKeysOf(first, [last]);
-    if (!keys.size) throw bad('Write the first and the last name.');
-    if (state.guests.some((g) => sameName(keys, g))) throw refuse('guest_moved', state, [], [], 'A guest of that name is already on the list.');
-    const capacity = state.tables.filter((t) => t.active !== false).reduce((n, t) => n + t.capacity, 0);
-    const here = state.guests.filter((g) => g.active !== false && g.arrival?.state === 'checked_in').length;
-    if (here + 1 > capacity) throw refuse('no_eligible_seat', state, [], [], `The event is full: ${here} guests are here for ${capacity} chairs.`);
-    const display = `${first} ${last}`;
-    const record = {
-      id: randomUUID(), eventId: ev.id, ref: unlistedRef(state, 'D'), externalKey: null, source: 'guest-page',
-      name: { first, last, display }, designation: '', company: '', industryId: null, industryText: '', email: '', mobile: '',
-      classification: 'unlisted', tags: [], rsvp: '', ownerUserId: null,
-      arrival: { state: 'checked_in', at: now, by: null, via: 'qr' },
-      approval: { state: 'approved', kind: 'self', auto: true, by: GUEST_PAGE_ACTOR, at: now, requestedBy: null, requestedAt: now, note: 'Added on the guest page (check-in by name)', classification: 'regular', industryId: null, identity: { name: display, company: '' } },
-      seat: null, statusTokens: [{ hash: cmd.tokenHash, issuedAt: now }], flags: [], notify: { state: 'none' }, deskOnly: false, altSurnames: [], active: true, rev: 0,
-    };
-    record.lookup = lookupOf(record);
-    return {
-      type: 'selfRegister', changes: [{ op: 'add', coll: 'caGuests', record }], guestIds: [record.id], tableIds: [],
-      diff: [{ id: record.id, f: 'source', from: null, to: 'guest-page' }, { id: record.id, f: 'approval', from: null, to: 'approved (automatic)' }, { id: record.id, f: 'arrival', from: null, to: 'checked_in' }],
-      audit: { action: 'self-register', entityId: record.id, label: guestLabel(record), note: 'Added themselves on the guest page (check-in by name, not on the list): checked in, approved automatically, waiting for a table' },
-      result: { guestId: record.id, ref: record.ref, route: 'super_admin', seat: null, by: null, source: 'guest-page' },
-    };
   },
 
   // A check-in made by mistake: the guest is expected again; a confirmed seat goes back to reserved
@@ -929,7 +888,7 @@ function newGuest(state, input, actor, now, kind, note, original = null) {
 }
 
 // The ref of a guest not on the list: the event's prefix, W (walk-in), S (substitute) or D (added at
-// the door on the guest page, 0.76), and the next number not in use ("TG-D003").
+// the door on the guest page, 0.76 to 0.83.0; no longer made), and the next number not in use ("TG-D003").
 function unlistedRef(state, letter) {
   const n = state.guests.filter((g) => g.classification === 'unlisted').length + 1;
   const prefix = state.event.refPrefix || 'G';
