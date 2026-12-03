@@ -283,6 +283,9 @@ With Microsoft sign-in, people can sign in to CORE with their company Microsoft 
 4. On the app's **Overview**, copy the **Application (client) ID** and the **Directory (tenant) ID**.
 5. Open **Certificates & secrets → Client secrets → New client secret**. Name it *CORE*, choose an expiry (24 months at most), and click **Add**. Copy its **Value** at once: Entra shows it only this once. Put a reminder in your calendar a month before it expires.
 6. Open **API permissions**. **Microsoft Graph → User.Read** is there already; click **Add a permission → Microsoft Graph → Delegated permissions** and tick **openid** and **profile**. Click **Grant admin consent for** your company, so nobody is asked to consent.
+7. Open **Token configuration → Add optional claim → ID** and tick **acct**, **idp** and **upn**, then **Add**. CORE uses them to refuse guest accounts from other organisations.
+8. Open **Enterprise applications → CORE ERP → Properties**, set **Assignment required?** to **Yes** and save; then under **Users and groups** add your staff (or a group of them). Only people assigned there can use Microsoft sign-in, so guests invited into your directory cannot.
+9. Under **External Identities → External collaboration settings**, make sure only administrators (or people you choose) can invite guests.
 
 **In CORE:**
 
@@ -302,7 +305,7 @@ With Microsoft sign-in, people can sign in to CORE with their company Microsoft 
 1. Under **Microsoft sign-in**, click **Fill sign-in emails from HR work emails…**.
 2. The list shows each account that has no sign-in email yet and whose employee record has a work email in an allowed domain: the account, its sign-in email now (none) and the HR work email. Nothing is ticked.
 3. Under *… accounts left as they are*, CORE lists the others and why: administrators' accounts (type theirs yourself), accounts that already have a sign-in email, work emails outside the allowed domains, a work email that is already another account's sign-in email or is on two employee records, and records without a work email.
-4. Tick the accounts to fill in (the box at the top ticks all), check the addresses, and click **Fill in the ticked accounts**.
+4. Tick the accounts to fill in (the box at the top ticks all), check the addresses, and click **Fill in the ticked accounts**. HR can edit work emails, so check that each address really is that person's own before you tick it, especially for accounts with powerful roles (payroll, HR, sales manager).
 
 ![Fill sign-in emails from HR work emails](admin-microsoft-fill.jpg)
 

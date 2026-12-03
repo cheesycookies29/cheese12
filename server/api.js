@@ -701,7 +701,7 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
   // shows what the server allows.
   route('GET', '/api/auth/status', 'public', ({ user }) => ({
     setupRequired: users().length === 0, user: user ? authUser(user) : null, brand: publicBrand(db.data.settings),
-    // Sign in with Microsoft (0.83): only whether it is on, and whether passwords are folded away.
+    // Sign in with Microsoft (0.83): only whether it is on (passwords always keep working).
     microsoftSignIn: publicSso(ssoSettings(db)),
     ...(user ? { roleOverrides: roleOverrides(), modules: cleanModuleConfig(db.data.modules) } : {}),
   }));
