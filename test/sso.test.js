@@ -1,5 +1,6 @@
 // Sign in with Microsoft (0.83): settings, the OpenID Connect flow and its checks, how a Microsoft
-// account is matched to a CORE account and linked, Required mode, and unlinking. Against a fake
+// account is matched to a CORE account (only by its admin-set Sign-in email) and linked, the fill from HR
+// work emails, what the browser and a backup get, and unlinking. Against a fake
 // Microsoft on this computer (test/support/fake-microsoft.js): nothing here reaches Microsoft.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,8 +14,10 @@ import { hashPassword } from '../server/auth.js';
 import { Redirect } from '../server/util.js';
 import { codeAt, stepAt, base32Encode } from '../server/totp.js';
 import { createSecrets } from '../server/secrets.js';
-import { cleanDomains, createFlows, siteOrigin } from '../server/sso.js';
-import { SSO_ERRORS, PASSWORD_OFF_MESSAGE, ssoErrorMessage } from '../shared/sso.js';
+import { cleanDomains, createFlows, siteOrigin, cleanSso, testAuthorityFrom, guestReason } from '../server/sso.js';
+import { keepServerSettings } from '../server/api.js';
+import { publicUser } from '../server/auth.js';
+import { SSO_ERRORS, SSO_MODES, ssoErrorMessage } from '../shared/sso.js';
 import { startFakeMicrosoft } from './support/fake-microsoft.js';
 
 const PW = 'Correct-Horse-42';
@@ -70,8 +73,9 @@ async function ssoSignIn(b, account, { tamper = null, error = null, before = nul
 
 const SETTINGS = () => ({ mode: 'on', tenantId: fake.tenant, clientId: fake.clientId, clientSecret: fake.secret, domains: DOMAIN });
 
-// A company: an administrator (with 2-step verification), Ana (her account's sign-in email), Juan (his
-// employee record's work email), event staff, and an administrator whose employee record has an email.
+// A company: an administrator, Ana (HR; her account's sign-in email), Juan (an employee; only his
+// employee record's work email, no sign-in email), event staff (a sign-in email), and an administrator
+// whose employee record has a work email.
 async function company({ rateLimits = false } = {}) {
   const db = newDb();
   const handle = createApi(db, { rateLimits, sso: { authority: fake.base, allowHttp: true, refetchMs: 0 } });
@@ -93,14 +97,14 @@ async function company({ rateLimits = false } = {}) {
   const juan = await mk({ name: 'Juan Dela Cruz', username: 'juan', role: 'employee', employeeId: juanRec.id });
   const boss = await mk({ name: 'Boss Person', username: 'boss', role: 'admin', employeeId: bossRec.id });
   const staff = await mk({ name: 'Event Staff', username: 'staff', role: 'eventstaff', email: `event.staff@${DOMAIN}` });
-  return { db, handle, admin, ids: { ana: ana.id, juan: juan.id, boss: boss.id, staff: staff.id }, user: (id) => db.data.users.find((u) => u.id === id) };
+  return { db, handle, admin, emp, ids: { ana: ana.id, juan: juan.id, boss: boss.id, staff: staff.id }, recs: { juan: juanRec.id, boss: bossRec.id }, user: (id) => db.data.users.find((u) => u.id === id), mk };
 }
 
 test('off by default: no button, start and callback go back to the sign-in page, settings are Off', async () => {
   const { handle, admin } = await company();
   const anon = browser(handle);
   const status = await anon('GET', '/api/auth/status');
-  assert.deepEqual(status.microsoftSignIn, { enabled: false, mode: 'off' });
+  assert.deepEqual(status.microsoftSignIn, { enabled: false });
   const start = await anon('GET', '/api/auth/microsoft/start');
   assert.ok(start instanceof Redirect);
   assert.equal(start.location, '/?sso_error=off');
@@ -140,9 +144,12 @@ test('settings: administrators only, validated with plain messages, the secret s
   assert.deepEqual(saved.secret, { set: true, hint: fake.secret.slice(-4), setAt: saved.secret.setAt, readable: true });
   assert.ok(!JSON.stringify(saved).includes(fake.secret), 'the secret is not sent back');
   assert.ok(!JSON.stringify(await admin('GET', '/api/security-settings/microsoft')).includes(fake.secret));
+  // There is no "required" mode any more: Microsoft sign-in is always optional.
+  assert.match((await put({ mode: 'required' })).error, /Choose Off, or On/);
+  assert.deepEqual(Object.keys(SSO_MODES), ['off', 'on']);
   // Changing something else keeps the secret; an empty secret is "keep the one there is".
-  const again = await put({ mode: 'required', clientSecret: '' });
-  assert.equal(again.mode, 'required');
+  const again = await put({ domains: `${DOMAIN}, example.org`, clientSecret: '' });
+  assert.equal(again.mode, 'on');
   assert.equal(again.secret.hint, fake.secret.slice(-4));
   db.save();
   assert.ok(!fs.readFileSync(db.file, 'utf8').includes(fake.secret), 'sealed in the data file');
@@ -158,9 +165,9 @@ test('settings: administrators only, validated with plain messages, the secret s
   assert.ok(JSON.stringify(center).includes(fake.tenant));
   assert.ok(!JSON.stringify(center).includes(fake.secret) && !JSON.stringify(center).includes('clientSecret'));
   assert.ok(!JSON.stringify(await admin('GET', '/api/admin/config/export')).includes(fake.secret));
-  // The public status: whether it is on and the mode, nothing else.
+  // The public status: whether it is on, nothing else.
   const status = await browser(handle)('GET', '/api/auth/status');
-  assert.deepEqual(status.microsoftSignIn, { enabled: true, mode: 'required' });
+  assert.deepEqual(status.microsoftSignIn, { enabled: true });
   assert.ok(!JSON.stringify(status).includes(fake.tenant) && !JSON.stringify(status).includes(fake.clientId));
   assert.deepEqual(cleanDomains('a.example.com;B.example.org a.example.com'), ['a.example.com', 'b.example.org']);
 });
@@ -199,7 +206,7 @@ test('the happy path: Microsoft → a CORE session like a password sign-in, with
   assert.equal(new URL(start.location).pathname, `/${fake.tenant}/oauth2/v2.0/authorize`);
   assert.equal(q.get('response_type'), 'code');
   assert.equal(q.get('response_mode'), 'query');
-  assert.equal(q.get('scope'), 'openid email profile');
+  assert.equal(q.get('scope'), 'openid profile', 'no email scope: CORE does not use the email claim');
   assert.equal(q.get('code_challenge_method'), 'S256');
   assert.equal(q.get('prompt'), 'select_account');
   assert.equal(q.get('redirect_uri'), 'http://localhost/api/auth/microsoft/callback');
@@ -219,10 +226,13 @@ test('the happy path: Microsoft → a CORE session like a password sign-in, with
   const log = audit(db);
   assert.ok(log.some((e) => e.action === 'auth.sso-linked' && e.entityId === ids.ana));
   assert.ok(log.some((e) => e.action === 'auth.login' && e.entityId === ids.ana && e.note === 'Signed in with Microsoft'));
-  // Juan is matched by his employee record's work email.
+  // Juan has only a work email on his employee record (HR's): not matched until an administrator sets
+  // his account's Sign-in email.
   const j = browser(handle);
-  assert.equal((await ssoSignIn(j, 'juan')).code, null);
-  assert.equal((await j('GET', '/api/auth/status')).user.username, 'juan');
+  assert.equal((await ssoSignIn(j, 'juan')).code, 'refused');
+  assert.equal((await j('GET', '/api/auth/status')).user, null);
+  assert.equal(user(ids.juan).microsoft, undefined);
+  assert.ok(audit(db).some((e) => e.action === 'auth.sso-failed' && /No CORE account has the sign-in email juan.cruz@/.test(e.note)));
 });
 
 test('state: missing cookie, another browser\'s cookie, a replayed or unknown state are refused', async () => {
@@ -300,45 +310,196 @@ test('the ID token: wrong iss, aud, tid or nonce, expired, not yet valid, bad si
   assert.ok(!/eyJ[A-Za-z0-9_-]{20,}\./.test(raw), 'no token in the audit log');
 });
 
-test('matching: unknown, other domain, guest, disabled, ambiguous, administrators only by their own email, event staff', async () => {
+test('matching: only the admin-set Sign-in email; every refusal is one generic message, the reason in the audit log', async () => {
   const { db, handle, admin, ids, user } = await company();
   await admin('PUT', '/api/security-settings/microsoft', SETTINGS());
-  const tryAs = async (account) => {
+  const tryAs = async (account, opts) => {
     const b = browser(handle);
-    const r = await ssoSignIn(b, account);
-    return { code: r.code, user: (await b('GET', '/api/auth/status')).user };
+    const r = await ssoSignIn(b, account, opts);
+    return { code: r.code, location: r.back?.location, user: (await b('GET', '/api/auth/status')).user };
   };
-  assert.equal((await tryAs('nobody')).code, 'not-linked');
-  assert.equal(ssoErrorMessage('not-linked'), "Your Microsoft account isn't linked to a CORE account. Ask your administrator.");
-  assert.equal((await tryAs('outsider')).code, 'domain');
-  assert.equal((await tryAs('guest')).code, 'domain');
+  const lastReason = () => audit(db).filter((e) => e.action === 'auth.sso-failed').at(-1).note;
+  const refused = async (account, why, opts) => {
+    const r = await tryAs(account, opts);
+    assert.equal(r.code, 'refused', `${account}: ${why}`);
+    assert.equal(r.location, '/?sso_error=refused', 'the browser gets only the generic code');
+    assert.equal(r.user, null);
+    assert.match(lastReason(), why);
+  };
+  await refused('nobody', /No CORE account has the sign-in email nobody@/);
+  await refused('outsider', /not in an allowed domain/);
+  await refused('guest', /guest account of the directory \(#EXT#/);
   // The administrator account whose employee record has boss@: not matched by that email (HR edits it).
-  assert.equal((await tryAs('boss')).code, 'not-linked');
+  await refused('boss', /No CORE account has the sign-in email boss@/);
   await admin('PUT', `/api/users/${ids.boss}`, { name: 'Boss Person', username: 'boss', role: 'admin', employeeId: user(ids.boss).employeeId, active: true, email: `boss@${DOMAIN}` });
   assert.equal((await tryAs('boss')).user?.username, 'boss', 'by the account\'s own sign-in email, which only administrators set');
   // Disabled.
-  await admin('PUT', `/api/users/${ids.juan}`, { name: 'Juan Dela Cruz', username: 'juan', role: 'employee', employeeId: user(ids.juan).employeeId, active: false });
-  const disabled = await tryAs('juan');
-  assert.equal(disabled.code, 'disabled');
-  assert.equal(disabled.user, null);
-  // Two accounts with the same email (an employee record edited to another account's sign-in email).
-  db.data.employees.find((e) => e.id === user(ids.juan).employeeId).email = `ana.reyes@${DOMAIN}`;
-  user(ids.juan).active = true;
-  assert.equal((await tryAs('ana')).code, 'ambiguous');
-  db.data.employees.find((e) => e.id === user(ids.juan).employeeId).email = `juan.cruz@${DOMAIN}`;
+  await admin('PUT', `/api/users/${ids.ana}`, { name: 'Ana Reyes', username: 'ana', role: 'hr', active: false });
+  await refused('ana', /ana is disabled/);
+  await admin('PUT', `/api/users/${ids.ana}`, { name: 'Ana Reyes', username: 'ana', role: 'hr', active: true });
+  // Two accounts with the same sign-in email (only by editing the data file; the screens refuse it).
+  user(ids.staff).email = `ana.reyes@${DOMAIN}`;
+  await refused('ana', /2 CORE accounts have the sign-in email ana.reyes@/);
+  user(ids.staff).email = `event.staff@${DOMAIN}`;
   // Event staff open CUSTOM APP only: refused while it is off, signed in once it is on.
-  assert.equal((await tryAs('staff')).code, 'no-modules');
+  await refused('staff', /opens no module that is on/);
   await admin('PUT', '/api/admin/modules', { modules: { customapp: true } });
   assert.equal((await tryAs('staff')).user?.username, 'staff');
-  const reasons = audit(db).filter((e) => e.action === 'auth.sso-failed').map((e) => e.note);
-  assert.ok(reasons.some((r) => /No CORE account has the email nobody@/.test(r)));
-  assert.ok(reasons.some((r) => /not in an allowed domain/.test(r)));
-  assert.ok(reasons.some((r) => /guest account/.test(r)));
-  assert.ok(reasons.some((r) => /juan is disabled/.test(r)));
-  assert.ok(reasons.some((r) => /2 CORE accounts have the email/.test(r)));
+  // The sentences: one for every refusal about the account; the others say nothing about accounts.
+  assert.equal(ssoErrorMessage('refused'), "CORE couldn't sign you in with Microsoft. Ask your administrator.");
+  assert.deepEqual(Object.keys(SSO_ERRORS).sort(), ['busy', 'cancelled', 'expired', 'failed', 'off', 'refused']);
+  for (const old of ['not-linked', 'domain', 'ambiguous', 'disabled', 'linked-elsewhere', 'no-modules']) assert.equal(ssoErrorMessage(old), SSO_ERRORS.failed);
   // The account's sign-in email is unique, and checked.
-  assert.match((await admin('PUT', `/api/users/${ids.staff}`, { name: 'Event Staff', username: 'staff', role: 'eventstaff', active: true, email: `juan.cruz@${DOMAIN}` })).error, /already used by the account "juan"/);
+  assert.match((await admin('PUT', `/api/users/${ids.staff}`, { name: 'Event Staff', username: 'staff', role: 'eventstaff', active: true, email: `ANA.REYES@${DOMAIN}` })).error, /already used by the account "ana"/);
   assert.match((await admin('PUT', `/api/users/${ids.staff}`, { name: 'Event Staff', username: 'staff', role: 'eventstaff', active: true, email: 'not-an-email' })).error, /full address/);
+  // Someone's HR work email is no longer "taken": only sign-in emails are compared.
+  const ok = await admin('PUT', `/api/users/${ids.staff}`, { name: 'Event Staff', username: 'staff', role: 'eventstaff', active: true, email: `juan.cruz@${DOMAIN}` });
+  assert.equal(ok.email, `juan.cruz@${DOMAIN}`);
+});
+
+test('the claims: the email claim alone never matches; #EXT#, acct=1 and another idp are refused; the UPN must be one', async () => {
+  const { db, handle, admin, ids, user } = await company();
+  await admin('PUT', '/api/security-settings/microsoft', SETTINGS());
+  const lastReason = () => audit(db).filter((e) => e.action === 'auth.sso-failed').at(-1).note;
+  const attempt = async (tamper, why, name) => {
+    const b = browser(handle);
+    const r = await ssoSignIn(b, 'ana', { tamper: (c) => ({ claims: tamper(c) }) });
+    assert.equal(r.code, 'refused', name);
+    assert.equal((await b('GET', '/api/auth/status')).user, null, name);
+    assert.match(lastReason(), why, name);
+  };
+  const other = randomUUID();
+  // Another Microsoft account whose `email` claim is Ana's sign-in email (people and apps can set it).
+  await attempt((c) => ({ ...c, oid: other, preferred_username: `mallory@${DOMAIN}`, email: `ana.reyes@${DOMAIN}` }), /No CORE account has the sign-in email mallory@/, 'email claim, another UPN');
+  await attempt((c) => ({ ...c, oid: other, preferred_username: 'mallory@contoso.com', email: `ana.reyes@${DOMAIN}` }), /mallory@contoso.com is not in an allowed domain/, 'email claim, a UPN in another domain');
+  await attempt((c) => ({ ...c, oid: other, preferred_username: undefined, upn: undefined, email: `ana.reyes@${DOMAIN}` }), /no sign-in name/, 'email claim and no UPN');
+  // Guests, whatever optional claims there are.
+  await attempt((c) => ({ ...c, oid: other, preferred_username: `ana.reyes_${DOMAIN}#EXT#@lancaster.onmicrosoft.com`, upn: undefined, idp: undefined, acct: undefined }), /#EXT#/, '#EXT# alone');
+  await attempt((c) => ({ ...c, oid: other, preferred_username: `ana.reyes@${DOMAIN}`, upn: `ana.reyes_${DOMAIN}#ext#@lancaster.onmicrosoft.com` }), /#EXT#/, '#EXT# in upn');
+  await attempt((c) => ({ ...c, oid: other, acct: 1 }), /guest account of the directory \(acct 1\)/, 'acct 1');
+  await attempt((c) => ({ ...c, oid: other, idp: 'https://sts.windows.net/9188040d-6c67-4c5b-b112-36a304b66dad/' }), /another identity provider \(idp/, 'idp of another provider');
+  await attempt((c) => ({ ...c, oid: other, idp: 'live.com' }), /another identity provider/, 'idp live.com');
+  // A guest is refused even when an account is already linked to its object id.
+  assert.equal((await ssoSignIn(browser(handle), 'ana')).code, null);
+  await attempt((c) => ({ ...c, acct: 1 }), /acct 1/, 'a linked account turned guest');
+  // The two sign-in name claims must agree.
+  await attempt((c) => ({ ...c, oid: other, preferred_username: `ana.reyes@${DOMAIN}`, upn: `mallory@${DOMAIN}` }), /sign-in names differ/, 'upn and preferred_username differ');
+  assert.equal(user(ids.ana).microsoft.oid, fake.accounts.ana.oid, 'still linked to Ana only');
+  // A member of this directory: acct 0, idp absent or this directory's own.
+  assert.equal(guestReason({ acct: 0, preferred_username: 'a@x.com', tid: fake.tenant, iss: 'i' }), null);
+  assert.equal(guestReason({ idp: `https://sts.windows.net/${fake.tenant}/`, tid: fake.tenant, iss: 'i' }), null);
+  assert.equal(guestReason({ idp: 'i', tid: fake.tenant, iss: 'i' }), null);
+  // The UPN matches case-insensitively.
+  user(ids.ana).email = `ana.reyes@${DOMAIN}`;
+  delete user(ids.ana).microsoft;
+  const b = browser(handle);
+  assert.equal((await ssoSignIn(b, 'ana', { tamper: (c) => ({ claims: { ...c, preferred_username: `Ana.Reyes@${DOMAIN.toUpperCase()}` } }) })).code, null);
+  assert.equal((await b('GET', '/api/auth/status')).user.username, 'ana');
+});
+
+test('HR changing a work email cannot cause a link', async () => {
+  const { db, handle, admin, ids, recs, user } = await company();
+  await admin('PUT', '/api/security-settings/microsoft', SETTINGS());
+  // HR (Ana) gives Juan's employee record the work email of a Microsoft account she controls.
+  const hr = browser(handle);
+  await hr('POST', '/api/auth/login', { username: 'ana', password: PW });
+  const rec = db.data.employees.find((e) => e.id === recs.juan);
+  const changed = await hr('PUT', `/api/employees/${recs.juan}`, { ...rec, email: `nobody@${DOMAIN}` });
+  if (changed.error) rec.email = `nobody@${DOMAIN}`; // the employee form's own rules aside: the record has it
+  assert.equal(db.data.employees.find((e) => e.id === recs.juan).email, `nobody@${DOMAIN}`);
+  const b = browser(handle);
+  assert.equal((await ssoSignIn(b, 'nobody')).code, 'refused');
+  assert.equal((await b('GET', '/api/auth/status')).user, null);
+  assert.equal(user(ids.juan).microsoft, undefined);
+  // And the administrator's: HR edits the boss's record; the administrator account is not reached.
+  db.data.employees.find((e) => e.id === recs.boss).email = `nobody@${DOMAIN}`;
+  assert.equal((await ssoSignIn(browser(handle), 'nobody')).code, 'refused');
+  assert.equal(user(ids.boss).microsoft, undefined);
+  // HR cannot set an account's sign-in email (users.manage is administrators' only).
+  assert.equal((await hr('PUT', `/api/users/${ids.juan}`, { name: 'Juan', username: 'juan', role: 'employee', employeeId: recs.juan, active: true, email: `nobody@${DOMAIN}` })).status, 403);
+  assert.equal((await hr('GET', '/api/security-settings/microsoft/sign-in-emails')).status, 403);
+  assert.equal((await hr('POST', '/api/security-settings/microsoft/sign-in-emails', { accounts: [{ id: ids.juan, email: `nobody@${DOMAIN}` }] })).status, 403);
+  assert.equal(user(ids.juan).email ?? null, null);
+});
+
+test('Fill sign-in emails from HR work emails: a preview with reasons; only confirmed rows, still as shown, are applied (audited)', async () => {
+  const { db, handle, admin, emp, mk, ids, recs, user } = await company();
+  await admin('PUT', '/api/security-settings/microsoft', SETTINGS());
+  // More people: one in another domain, two records with the same work email, one whose work email is
+  // Ana's sign-in email, one already set, one without a work email.
+  const rec = (n, email) => emp(n, 'Test', email).id;
+  const maria = await mk({ name: 'Maria', username: 'maria', role: 'employee', employeeId: rec('Maria', 'maria@gmail.com') });
+  const dup1 = await mk({ name: 'Dup One', username: 'dup1', role: 'employee', employeeId: rec('Dup1', `same@${DOMAIN}`) });
+  const dup2 = await mk({ name: 'Dup Two', username: 'dup2', role: 'employee', employeeId: rec('Dup2', `same@${DOMAIN}`) });
+  const clash = await mk({ name: 'Clash', username: 'clash', role: 'employee', employeeId: rec('Clash', `ana.reyes@${DOMAIN}`) });
+  const done = await mk({ name: 'Done', username: 'done', role: 'employee', employeeId: rec('Done', `done@${DOMAIN}`), email: `done@${DOMAIN}` });
+  const other = await mk({ name: 'Other', username: 'other', role: 'employee', employeeId: rec('Other', `other.work@${DOMAIN}`), email: `other@${DOMAIN}` });
+  const blank = await mk({ name: 'Blank', username: 'blank', role: 'employee', employeeId: rec('Blank', '') });
+  const plan = await admin('GET', '/api/security-settings/microsoft/sign-in-emails');
+  assert.deepEqual(plan.rows.map((r) => [r.username, r.current, r.proposed]), [['juan', null, `juan.cruz@${DOMAIN}`]]);
+  const why = Object.fromEntries(plan.skipped.map((r) => [r.username, r.reason]));
+  assert.match(why.boss, /Administrator account/);
+  assert.match(why.maria, /Not in an allowed email domain/);
+  assert.match(why.dup1, /same work email/);
+  assert.match(why.dup2, /same work email/);
+  assert.match(why.clash, /Already the sign-in email of the account "ana"/);
+  assert.match(why.done, /Already set/);
+  assert.match(why.other, /Already has another sign-in email/);
+  assert.match(why.blank, /no work email/);
+  assert.equal((await admin('GET', '/api/security-settings/microsoft')).accounts.fillable, 1);
+  // Nothing changed by looking.
+  assert.equal(user(ids.juan).email ?? null, null);
+  assert.equal(audit(db).filter((e) => e.action === 'user.sign-in-email').length, 0);
+  // Nothing ticked: refused. Rows not in the preview (an administrator, a skipped account, a made-up
+  // address): not applied.
+  assert.match((await admin('POST', '/api/security-settings/microsoft/sign-in-emails', { accounts: [] })).error, /Tick the accounts/);
+  const forged = await admin('POST', '/api/security-settings/microsoft/sign-in-emails', { accounts: [{ id: ids.boss, email: `boss@${DOMAIN}` }, { id: maria.id, email: 'maria@gmail.com' }, { id: dup1.id, email: `same@${DOMAIN}` }, { id: ids.juan, email: `mallory@${DOMAIN}` }] });
+  assert.equal(forged.applied, 0);
+  assert.equal(forged.notApplied.length, 4);
+  for (const u of [ids.boss, maria.id, dup1.id, ids.juan]) assert.equal(user(u).email ?? null, null);
+  // HR changes Juan's work email after the preview: the row as shown is not applied.
+  db.data.employees.find((e) => e.id === recs.juan).email = `juan.new@${DOMAIN}`;
+  const stale = await admin('POST', '/api/security-settings/microsoft/sign-in-emails', { accounts: [{ id: ids.juan, email: `juan.cruz@${DOMAIN}` }] });
+  assert.equal(stale.applied, 0);
+  assert.match(stale.notApplied[0].reason, /Changed since the preview/);
+  db.data.employees.find((e) => e.id === recs.juan).email = `juan.cruz@${DOMAIN}`;
+  // Confirmed: Juan only. One audit entry for him.
+  const applied = await admin('POST', '/api/security-settings/microsoft/sign-in-emails', { accounts: [{ id: ids.juan, email: `JUAN.CRUZ@${DOMAIN}` }] });
+  assert.equal(applied.applied, 1);
+  assert.deepEqual(applied.rows, []);
+  assert.equal(user(ids.juan).email, `juan.cruz@${DOMAIN}`);
+  for (const u of [blank.id, dup2.id, clash.id]) assert.equal(user(u).email ?? null, null);
+  const entries = audit(db).filter((e) => e.action === 'user.sign-in-email');
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].entityId, ids.juan);
+  assert.match(entries[0].note, /HR work email.*confirmed by Ada Admin/);
+  assert.deepEqual(entries[0].changes, [{ field: 'email', from: '(empty)', to: `juan.cruz@${DOMAIN}` }]);
+  // Juan can now sign in with Microsoft.
+  const j = browser(handle);
+  assert.equal((await ssoSignIn(j, 'juan')).code, null);
+  assert.equal((await j('GET', '/api/auth/status')).user.username, 'juan');
+  void done;
+});
+
+test('a new sign-in email on a linked account: the link stays, the change is audited and said', async () => {
+  const { db, handle, admin, ids, user } = await company();
+  await admin('PUT', '/api/security-settings/microsoft', SETTINGS());
+  assert.equal((await ssoSignIn(browser(handle), 'ana')).code, null);
+  const saved = await admin('PUT', `/api/users/${ids.ana}`, { name: 'Ana Reyes', username: 'ana', role: 'hr', active: true, email: `ana.santos@${DOMAIN}` });
+  assert.match(saved.notice, /stays linked to the Microsoft account ana.reyes@/);
+  assert.equal(user(ids.ana).microsoft.oid, fake.accounts.ana.oid, 'nothing cleared');
+  const entry = audit(db).filter((e) => e.action === 'user.update' && e.entityId === ids.ana).at(-1);
+  assert.deepEqual(entry.changes.find((c) => c.field === 'email'), { field: 'email', from: `ana.reyes@${DOMAIN}`, to: `ana.santos@${DOMAIN}` });
+  assert.match(entry.note, /stays linked/);
+  const row = (await admin('GET', '/api/users')).find((u) => u.id === ids.ana);
+  assert.equal(row.email, `ana.santos@${DOMAIN}`);
+  assert.equal(row.microsoftLinked.email, `ana.reyes@${DOMAIN}`);
+  // She still signs in by the link.
+  const b = browser(handle);
+  assert.equal((await ssoSignIn(b, 'ana')).code, null);
+  assert.equal((await b('GET', '/api/auth/status')).user.username, 'ana');
+  // A change on an account that is not linked says nothing more.
+  assert.equal((await admin('PUT', `/api/users/${ids.staff}`, { name: 'Event Staff', username: 'staff', role: 'eventstaff', active: true, email: `staff2@${DOMAIN}` })).notice, undefined);
 });
 
 test('the link: made on the first match, used afterwards; an email change still works; a recycled email takes over nothing', async () => {
@@ -357,7 +518,7 @@ test('the link: made on the first match, used afterwards; an email change still 
   // Her old address goes to a new person (a new Microsoft account): Ana's account stays hers.
   fake.accounts.newcomer = { oid: randomUUID(), upn: `ana.reyes@${DOMAIN}`, email: `ana.reyes@${DOMAIN}`, name: 'New Ana' };
   const n = browser(handle);
-  assert.equal((await ssoSignIn(n, 'newcomer')).code, 'linked-elsewhere');
+  assert.equal((await ssoSignIn(n, 'newcomer')).code, 'refused');
   assert.equal((await n('GET', '/api/auth/status')).user, null);
   assert.equal(user(ids.ana).microsoft.oid, was.oid);
   assert.ok(audit(db).some((e) => e.action === 'auth.sso-failed' && /linked to another Microsoft account/.test(e.note)));
@@ -365,57 +526,64 @@ test('the link: made on the first match, used afterwards; an email change still 
   delete fake.accounts.newcomer;
 });
 
-test('Required: passwords refused for everyone but administrators, who keep password + 2-step', async () => {
+test('always optional: passwords keep working with Microsoft sign-in on; a saved "required" reads as On', async () => {
   const { db, handle, admin, ids, user } = await company();
-  // The administrator turns on 2-step verification for themselves.
-  const setup = await admin('POST', '/api/me/2fa/setup', { password: PW });
-  await admin('POST', '/api/me/2fa/enable', { code: codeAt(setup.secret, stepAt()) });
-  await admin('POST', '/api/auth/login', { username: 'admin', password: PW }).catch(() => {});
-  await admin('PUT', '/api/security-settings/microsoft', { ...SETTINGS(), mode: 'required' });
+  await admin('PUT', '/api/security-settings/microsoft', SETTINGS());
+  const juan = browser(handle);
+  assert.equal((await juan('POST', '/api/auth/login', { username: 'juan', password: PW })).user?.username, 'juan');
   const ana = browser(handle);
-  const refused = await ana('POST', '/api/auth/login', { username: 'ana', password: PW });
-  assert.equal(refused.status, 403);
-  assert.equal(refused.error, PASSWORD_OFF_MESSAGE);
-  assert.equal((await ana('GET', '/api/auth/status')).user, null);
-  // A wrong password says only that: nobody learns which usernames are administrators'.
-  assert.equal((await ana('POST', '/api/auth/login', { username: 'ana', password: 'Wrong-Password-1' })).error, 'Incorrect username or password.');
-  assert.ok(audit(db).some((e) => e.action === 'auth.login-failed' && /Password sign-in is off/.test(e.note)));
-  // The administrator: password, then the 2-step code, as before.
-  const adm = browser(handle);
-  const step1 = await adm('POST', '/api/auth/login', { username: 'admin', password: PW });
-  assert.equal(step1.twoFactorRequired, true);
-  const secret = createSecrets(db.dir).open(db.data.users.find((u) => u.username === 'admin').twoFactor.secret);
-  await adm('POST', '/api/auth/2fa', { challenge: step1.challenge, code: codeAt(secret, stepAt() + 1) });
-  assert.equal((await adm('GET', '/api/auth/status')).user.username, 'admin');
-  // Microsoft for the others; a temporary password or the 2-step policy no longer stands in the way.
+  assert.equal((await ana('POST', '/api/auth/login', { username: 'ana', password: PW })).user?.username, 'ana');
+  // A temporary password and the 2-step policy apply as always, Microsoft sign-in or not.
   user(ids.ana).mustChangePassword = true;
-  await adm('PUT', '/api/security-settings', { twoFactor: 'all' });
-  const viaMs = browser(handle);
-  assert.equal((await ssoSignIn(viaMs, 'ana')).code, null);
-  const me = (await viaMs('GET', '/api/auth/status')).user;
-  assert.equal(me.mustChangePassword, false);
-  assert.equal(me.twoFactorSetupRequired, false);
-  assert.ok(Array.isArray(await viaMs('GET', '/api/me/sessions')), 'Ana can use CORE');
-  // Alongside passwords: the temporary password must be replaced again, as for a password sign-in.
-  await adm('PUT', '/api/security-settings/microsoft', { mode: 'on' });
-  assert.equal((await viaMs('GET', '/api/auth/status')).user.mustChangePassword, true);
-  assert.equal((await ana('POST', '/api/auth/login', { username: 'juan', password: PW })).user?.username, 'juan', 'passwords work again');
-  assert.equal(base32Encode(Buffer.from('x')).length > 0, true);
+  assert.equal((await ana('GET', '/api/auth/status')).user.mustChangePassword, true);
+  // An early 0.83 build saved "required": it is On, and passwords work.
+  db.data.settings.microsoft.mode = 'required';
+  assert.equal((await admin('GET', '/api/security-settings/microsoft')).mode, 'on');
+  assert.deepEqual((await browser(handle)('GET', '/api/auth/status')).microsoftSignIn, { enabled: true });
+  assert.equal((await browser(handle)('POST', '/api/auth/login', { username: 'juan', password: PW })).user?.username, 'juan');
+  assert.equal(cleanSso({ mode: 'required' }).mode, 'on');
+  assert.equal((await ssoSignIn(browser(handle), 'ana')).code, null, 'and Microsoft sign-in works');
+});
+
+test('what the browser gets: no Microsoft settings in /api/settings; the sign-in email only for administrators', async () => {
+  const { db, handle, admin, ids } = await company();
+  await admin('PUT', '/api/security-settings/microsoft', SETTINGS());
+  const sealed = db.data.settings.microsoft.clientSecret;
+  const juan = browser(handle);
+  await juan('POST', '/api/auth/login', { username: 'juan', password: PW });
+  const ana = browser(handle);
+  await ana('POST', '/api/auth/login', { username: 'ana', password: PW });
+  for (const [who, b] of [['employee', juan], ['hr', ana], ['admin', admin]]) {
+    const settings = await b('GET', '/api/settings');
+    assert.ok(settings && !settings.error, who);
+    assert.equal(Object.hasOwn(settings, 'microsoft'), false, `${who}: no microsoft key`);
+    const raw = JSON.stringify(settings);
+    for (const secret of [sealed, fake.secret, fake.tenant, fake.clientId, fake.secret.slice(-4)]) assert.ok(!raw.includes(secret), `${who}: nothing of Microsoft sign-in`);
+  }
+  // The account's sign-in email: not in its own status, nor in what others see; administrators see it.
+  const me = (await ana('GET', '/api/auth/status')).user;
+  assert.equal(me.username, 'ana');
+  assert.equal(Object.hasOwn(me, 'email'), false);
+  assert.ok(!JSON.stringify(await ana('GET', '/api/auth/status')).includes(`ana.reyes@${DOMAIN}`));
+  assert.ok(!JSON.stringify(await juan('GET', `/api/people/${ids.ana}`)).includes(`ana.reyes@${DOMAIN}`));
+  assert.equal((await ana('GET', '/api/users')).status, 403);
+  assert.equal((await admin('GET', '/api/users')).find((u) => u.id === ids.ana).email, `ana.reyes@${DOMAIN}`);
+  assert.equal(publicUser({ id: '1', email: 'a@x.com' }).email, undefined);
 });
 
 test('Users & Access: the link shows, an administrator unlinks it (audited, signed out), accounts without an email are listed', async () => {
   const { db, handle, admin, ids, user } = await company();
   await admin('PUT', '/api/security-settings/microsoft', SETTINGS());
   const ana = browser(handle);
-  await ssoSignIn(ana, 'ana');
+  assert.equal((await ssoSignIn(ana, 'ana')).code, null, JSON.stringify(audit(db).filter((e) => e.action === 'auth.sso-failed').at(-1)));
   let list = await admin('GET', '/api/users');
   const row = (id) => list.find((u) => u.id === id);
   assert.deepEqual(row(ids.ana).microsoftLinked, { at: user(ids.ana).microsoft.linkedAt, email: `ana.reyes@${DOMAIN}` });
   assert.ok(!JSON.stringify(list).includes(fake.accounts.ana.oid), 'the object id stays on the server');
-  assert.deepEqual(row(ids.ana).microsoftEmails, [`ana.reyes@${DOMAIN}`]);
-  assert.deepEqual(row(ids.juan).microsoftEmails, [`juan.cruz@${DOMAIN}`]);
-  assert.deepEqual(list.find((u) => u.username === 'admin').microsoftEmails, [], 'no email: cannot use Microsoft sign-in');
-  assert.equal((await admin('GET', '/api/security-settings/microsoft')).accounts.noEmail, 2, 'admin and boss (an administrator\'s work email does not count)');
+  assert.equal(row(ids.ana).email, `ana.reyes@${DOMAIN}`);
+  assert.equal(row(ids.juan).email, null, 'a work email on the employee record is not a sign-in email');
+  assert.equal(list.find((u) => u.username === 'admin').email, null);
+  assert.equal((await admin('GET', '/api/security-settings/microsoft')).accounts.noEmail, 3, 'admin, juan and boss: work emails do not count');
   assert.equal((await admin('GET', '/api/security-settings/microsoft')).accounts.linked, 1);
   const juan = browser(handle);
   await juan('POST', '/api/auth/login', { username: 'juan', password: PW });
@@ -427,7 +595,7 @@ test('Users & Access: the link shows, an administrator unlinks it (audited, sign
   assert.match((await admin('POST', `/api/users/${ids.ana}/microsoft/unlink`)).error, /not linked/);
   list = await admin('GET', '/api/users');
   assert.equal(row(ids.ana).microsoftLinked, undefined);
-  // The next Microsoft sign-in links again by email.
+  // The next Microsoft sign-in links again by the sign-in email.
   assert.equal((await ssoSignIn(browser(handle), 'ana')).code, null);
   assert.ok(user(ids.ana).microsoft);
 });
@@ -474,16 +642,99 @@ test('a backup keeps the sign-in email and the Microsoft link; a bad link refuse
   void hashPassword;
 });
 
-test('the sign-in page: Microsoft\'s button (logo, words, light and dark), the "or" line, the folded password form', () => {
+test('the sign-in page: Microsoft\'s button (logo, words, light and dark), the "or" line, the password form always there', () => {
   const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
   const login = read('public/js/views/login.js');
   const css = read('public/css/styles.css');
   for (const colour of ['#f25022', '#7fba00', '#00a4ef', '#ffb900']) assert.ok(login.includes(colour), `the four-square logo (${colour})`);
   assert.match(login, /<span>Sign in with Microsoft<\/span>/);
-  assert.match(login, /Administrator\? Sign in with a password/);
-  assert.match(login, /aria-expanded="false" aria-controls="pw-fold"/);
+  assert.ok(!/Administrator\? Sign in with a password|pw-fold|show-password/.test(login), 'nothing is folded away: Microsoft sign-in is optional');
+  assert.match(login, /<p class="auth-or" aria-hidden="true">or<\/p>` : ''}\s*<label class="field"><span>Username/);
   assert.match(login, /ssoErrorMessage\(code\)/, 'the reason comes from a fixed list, never from the address');
   assert.match(css, /\.ms-signin \{[^}]*background: #fff;[^}]*color: #5e5e5e;/);
   assert.match(css, /:root\[data-theme='dark'\] \.ms-signin \{ background: #2f2f2f;[^}]*color: #fff;/);
   assert.ok(!/<script/i.test(login) && !/on(click|load)=/.test(login), 'nothing inline: the page policy allows no inline script');
+});
+
+test('a restore keeps this server\'s Microsoft sign-in settings (the sealed secret works only here) and never reads the backup\'s', async () => {
+  const a = await company();
+  await a.admin('PUT', '/api/security-settings/microsoft', SETTINGS());
+  await ssoSignIn(browser(a.handle), 'ana');
+  const backup = await a.admin('GET', '/api/admin/export');
+  assert.ok(backup.settings.microsoft, 'the backup has the other server\'s settings');
+  // Server B is set up on its own (another directory, its own secret), Off.
+  const b = await company();
+  const other = { mode: 'off', tenantId: randomUUID(), clientId: randomUUID(), clientSecret: 'another-servers-secret-0123456789', domains: 'example.org' };
+  await b.admin('PUT', '/api/security-settings/microsoft', other);
+  const before = structuredClone(b.db.data.settings.microsoft);
+  assert.ok(!(await b.admin('POST', '/api/admin/import', { ...backup, password: PW })).error);
+  assert.deepEqual(b.db.data.settings.microsoft, before, 'B keeps its own');
+  assert.equal(createSecrets(b.db.dir).open(b.db.data.settings.microsoft.clientSecret), other.clientSecret);
+  assert.deepEqual((await browser(b.handle)('GET', '/api/auth/status')).microsoftSignIn, { enabled: false }, 'the backup did not turn it on');
+  assert.equal(b.db.data.users.find((u) => u.id === a.ids.ana).microsoft.oid, fake.accounts.ana.oid, 'the accounts\' links come with the backup');
+  // The backup's accounts replaced B's: sign in again as its administrator.
+  await b.admin('POST', '/api/auth/login', { username: 'admin', password: PW });
+  // A backup with Microsoft settings of a wrong shape: ignored, the restore works.
+  const odd = structuredClone(backup);
+  odd.settings.microsoft = { mode: { evil: true }, tenantId: 42, clientSecret: ['x'], domains: 'not-a-list' };
+  const oddRestore = await b.admin('POST', '/api/admin/import', { ...odd, password: PW });
+  assert.ok(!oddRestore.error, oddRestore.error);
+  assert.deepEqual(b.db.data.settings.microsoft, before);
+  // A server without Microsoft sign-in stays without it.
+  const c = await company();
+  assert.ok(!(await c.admin('POST', '/api/admin/import', { ...backup, password: PW })).error);
+  assert.equal(c.db.data.settings.microsoft, undefined);
+  // Erase all data keeps it too.
+  await b.admin('POST', '/api/auth/login', { username: 'admin', password: PW });
+  const erased = await b.admin('POST', '/api/admin/reset');
+  assert.ok(!erased.error, erased.error);
+  assert.deepEqual(b.db.data.settings.microsoft, before);
+  assert.ok(audit(b.db).some((e) => e.action === 'data.import' && /Microsoft sign-in kept as set up on this server/.test(e.note)));
+  // The rule, and how a stored value of a wrong shape is read.
+  assert.deepEqual(keepServerSettings({ auditKeyedFrom: 3, microsoft: { mode: 'on' } }, { companyName: 'X', microsoft: { mode: 'off' }, auditKeyedFrom: 99 }), { companyName: 'X', auditKeyedFrom: 3, microsoft: { mode: 'on' } });
+  assert.deepEqual(keepServerSettings({}, { microsoft: { mode: 'on' } }), { auditKeyedFrom: undefined });
+  assert.deepEqual(cleanSso({ mode: { evil: true }, tenantId: 42, clientSecret: ['x'], domains: ['ok.com', 7, 'not a domain'] }), { mode: 'off', tenantId: '', clientId: '', domains: ['ok.com'] });
+  assert.deepEqual(cleanSso(null), { mode: 'off', tenantId: '', clientId: '', domains: [] });
+});
+
+test('sign-ins in progress: at most 20 per network address and 5000 in all; expired ones pruned from the front', async () => {
+  let t = 0;
+  const flows = createFlows({ now: () => t, perIp: 3, max: 10 });
+  for (let i = 0; i < 3; i++) flows.start('1.1.1.1');
+  assert.throws(() => flows.start('1.1.1.1'), (e) => e.code === 'busy' && /More than 3/.test(e.reason));
+  const f = flows.start('2.2.2.2');
+  assert.equal(flows.pendingFrom('1.1.1.1'), 3);
+  // Taking one (whatever the outcome) frees its place.
+  assert.throws(() => flows.take(f.state, 'wrong-cookie'), (e) => e.code === 'expired');
+  assert.equal(flows.pendingFrom('2.2.2.2'), 0);
+  // Expired flows go at the next start, oldest first.
+  t = 10 * 60000;
+  flows.start('3.3.3.3');
+  assert.equal(flows.size, 1);
+  assert.equal(flows.pendingFrom('1.1.1.1'), 0, 'its places are free again');
+  // The global cap: the oldest goes.
+  t += 1;
+  for (let i = 0; i < 12; i++) flows.start(`10.0.0.${i}`);
+  assert.equal(flows.size, 10);
+  assert.equal(flows.pendingFrom('3.3.3.3'), 0);
+  // Through the route (rate limits off): the 21st start from one address goes back to the sign-in page.
+  const { handle, admin } = await company();
+  await admin('PUT', '/api/security-settings/microsoft', SETTINGS());
+  const b = browser(handle, { ip: '10.7.7.7' });
+  for (let i = 0; i < 20; i++) assert.ok((await b('GET', '/api/auth/microsoft/start')).location.startsWith(fake.base));
+  assert.equal((await b('GET', '/api/auth/microsoft/start')).location, '/?sso_error=busy');
+  assert.ok((await browser(handle, { ip: '10.7.7.8' })('GET', '/api/auth/microsoft/start')).location.startsWith(fake.base), 'another address is not held up');
+});
+
+test('SSO_TEST_AUTHORITY: only with NODE_ENV=test, never with COOKIE_SECURE=1, only a local http address', () => {
+  const url = 'http://127.0.0.1:4567';
+  assert.equal(testAuthorityFrom({ NODE_ENV: 'test', SSO_TEST_AUTHORITY: url }), url);
+  assert.equal(testAuthorityFrom({ NODE_ENV: 'test', SSO_TEST_AUTHORITY: 'http://localhost:4567' }), 'http://localhost:4567');
+  assert.equal(testAuthorityFrom({ SSO_TEST_AUTHORITY: url }), null, 'no NODE_ENV');
+  assert.equal(testAuthorityFrom({ NODE_ENV: 'production', SSO_TEST_AUTHORITY: url }), null);
+  assert.equal(testAuthorityFrom({ NODE_ENV: 'test', COOKIE_SECURE: '1', SSO_TEST_AUTHORITY: url }), null, 'never on an HTTPS site');
+  for (const bad of ['https://127.0.0.1:4567', 'http://evil.example:80', 'http://127.0.0.1.evil.example:1', 'http://127.0.0.1:4567/x']) assert.equal(testAuthorityFrom({ NODE_ENV: 'test', SSO_TEST_AUTHORITY: bad }), null, bad);
+  assert.equal(testAuthorityFrom({ NODE_ENV: 'test' }), null);
+  const server = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  assert.match(server, /const testAuthority = testAuthorityFrom\(process\.env\);/, 'server.js uses the gate');
 });

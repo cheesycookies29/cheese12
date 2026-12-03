@@ -57,10 +57,10 @@ export const SETTINGS = [
   ['security', 'signInFailuresPerAddress', 'Failed sign-ins per network address', 'In 15 minutes, any usernames; then that address waits.'],
   ['security', 'blockCommonPasswords', 'Refuse common passwords', 'And passwords with the username or name.', 'bool'],
   // Sign in with Microsoft (0.83): the client secret stays sealed on its screen, never listed here.
-  ['microsoft', 'mode', 'Microsoft sign-in', 'Off, on alongside passwords, or required for everyone except administrators.'],
+  ['microsoft', 'mode', 'Microsoft sign-in', 'Off, or on alongside username and password (always optional: passwords keep working).'],
   ['microsoft', 'tenantId', 'Microsoft: Directory (tenant) ID', 'The company\'s Microsoft Entra directory. Only its accounts can sign in.'],
   ['microsoft', 'clientId', 'Microsoft: Application (client) ID', 'CORE\'s app registration in Microsoft Entra.'],
-  ['microsoft', 'domains', 'Microsoft: allowed email domains', 'A Microsoft account is matched to a CORE account only with an email in these domains.', 'list'],
+  ['microsoft', 'domains', 'Microsoft: allowed email domains', 'A Microsoft account is matched to a CORE account only with a sign-in name in these domains.', 'list'],
   ['modules', 'hr', 'Human Resource Management', 'Employees, attendance, leave, payroll and everyone\'s self-service.', 'bool'],
   ['modules', 'assets', 'IT Asset Management', 'Assets, stock, allocations and My Assets.', 'bool'],
   ['modules', 'helpdesk', 'IT Service Desk', 'Tickets, email, the public form and My tickets.', 'bool'],

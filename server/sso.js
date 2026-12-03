@@ -40,20 +40,40 @@ const PUBLIC_MAIL = new Set(['gmail.com', 'googlemail.com', 'yahoo.com', 'ymail.
 // ----- Settings (Admin panel → Sign-in & security → Microsoft sign-in) -----
 // Stored in settings.microsoft: mode, tenantId, clientId, domains, and the client secret sealed with
 // the server key (secrets.js), with its last four characters and when it was set, for the screen.
-export const ssoSettings = (db) => ({ ...SSO_DEFAULTS, ...(db.data.settings.microsoft || {}) });
+// Read through cleanSso, so a value of the wrong shape (an edited data file) is never used as it is:
+// strings stay strings, the domains a short list of strings, and the mode Off or On. An early 0.83
+// build had a mode "required"; Microsoft sign-in is always optional now, so it reads as On.
+const str = (v, max = 600) => (typeof v === 'string' && v.length <= max ? v : '');
+export function cleanSso(raw) {
+  const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const mode = r.mode === 'on' || r.mode === 'required' ? 'on' : 'off';
+  const out = { mode, tenantId: str(r.tenantId, 64), clientId: str(r.clientId, 64), domains: Array.isArray(r.domains) ? r.domains.filter((d) => typeof d === 'string' && DOMAIN_RE.test(d)).slice(0, 10) : [] };
+  if (str(r.clientSecret, 2048)) {
+    out.clientSecret = r.clientSecret;
+    out.secretHint = str(r.secretHint, 4);
+    out.secretSetAt = str(r.secretSetAt, 40) || null;
+  }
+  return out;
+}
+export const ssoSettings = (db) => cleanSso(db.data.settings.microsoft);
 
 // What may be shown or exported: everything but the secret.
 export const safeSsoSettings = (s) => ({ mode: s.mode, tenantId: s.tenantId, clientId: s.clientId, domains: [...(s.domains || [])] });
 
 // Whether sign-in with Microsoft is on and complete enough to use.
-export const ssoReady = (s) => s.mode !== 'off' && GUID_RE.test(s.tenantId || '') && GUID_RE.test(s.clientId || '') && Boolean(s.clientSecret) && (s.domains || []).length > 0;
+export const ssoReady = (s) => s.mode === 'on' && GUID_RE.test(s.tenantId || '') && GUID_RE.test(s.clientId || '') && Boolean(s.clientSecret) && (s.domains || []).length > 0;
 
-// Whether this account's password sign-in is off: Microsoft sign-in is required for everyone but
-// administrators (who keep the password and CORE's 2-step verification for when Microsoft is down).
-export const passwordOff = (s, user) => Boolean(user) && s.mode === 'required' && ssoReady(s) && user.role !== 'admin';
+// What the sign-in page may know: only whether the button shows. Passwords always work too.
+export const publicSso = (s) => ({ enabled: ssoReady(s) });
 
-// What the sign-in page may know: whether the button shows, and whether passwords are folded away.
-export const publicSso = (s) => (ssoReady(s) ? { enabled: true, mode: s.mode } : { enabled: false, mode: 'off' });
+// SSO_TEST_AUTHORITY (server.js): a fake Microsoft on this computer, for the browser checks only. Used
+// only when NODE_ENV is "test", never with COOKIE_SECURE=1 (a real, HTTPS site), and only for an
+// http://127.0.0.1 or http://localhost address; otherwise null (and the real Microsoft is used).
+export function testAuthorityFrom(env = process.env) {
+  const v = String(env.SSO_TEST_AUTHORITY || '');
+  if (!v || env.NODE_ENV !== 'test' || env.COOKIE_SECURE === '1') return null;
+  return /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(v) ? v : null;
+}
 
 const bad = (msg) => new HttpError(400, msg);
 export function cleanDomains(input) {
@@ -73,6 +93,7 @@ export function cleanDomains(input) {
 // The settings after a change from the screen. `secrets` seals a new client secret; an empty or
 // missing secret keeps the one there is. Turning it on needs every part filled in.
 export function validateSsoSettings(input, current, { secrets, now = () => new Date() }) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw bad('Send the Microsoft sign-in settings as an object.');
   const out = { ...current };
   if ('tenantId' in input) {
     const t = String(input.tenantId ?? '').trim();
@@ -96,7 +117,7 @@ export function validateSsoSettings(input, current, { secrets, now = () => new D
     out.secretSetAt = now().toISOString();
   }
   if ('mode' in input) {
-    if (!Object.hasOwn(SSO_MODES, input.mode)) throw bad('Choose Off, On alongside passwords, or Required for everyone except administrators.');
+    if (!Object.hasOwn(SSO_MODES, input.mode)) throw bad('Choose Off, or On (alongside username and password).');
     out.mode = input.mode;
   }
   if (out.mode !== 'off') {
@@ -301,7 +322,7 @@ export function createOidc({ authority = MICROSOFT_AUTHORITY, allowHttp = false,
     try {
       res = await request(doc.token_endpoint, {
         method: 'POST', timeoutMs, allowHttp,
-        form: { client_id: clientId, client_secret: clientSecret, grant_type: 'authorization_code', code, redirect_uri: redirectUri, code_verifier: verifier, scope: 'openid email profile' },
+        form: { client_id: clientId, client_secret: clientSecret, grant_type: 'authorization_code', code, redirect_uri: redirectUri, code_verifier: verifier, scope: 'openid profile' },
       });
     } catch (e) {
       throw refuse('failed', `Could not reach Microsoft to finish the sign-in (${e.message})`);
@@ -356,27 +377,46 @@ function safeEqual(a, b) {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-// ----- Sign-ins in progress: state → { nonce, verifier, binding, expires } (single use) -----
+// ----- Sign-ins in progress: state → { nonce, verifier, binding, ip, expires } (single use) -----
+// At most `max` in all and `perIp` from one network address (a flood of starts from one address
+// cannot push out everyone else's). Every flow lives FLOW_MS, so the Map's order (oldest first) is
+// also the order they expire in: pruning looks only at the expired ones at the front, never at all.
 const b64 = (n) => randomBytes(n).toString('base64url');
 const sha = (s) => createHash('sha256').update(String(s)).digest();
-export function createFlows({ now = () => Date.now(), max = 5000 } = {}) {
+export function createFlows({ now = () => Date.now(), max = 5000, perIp = 20 } = {}) {
   const flows = new Map();
+  const byIp = new Map(); // ip → flows in progress
+  const drop = (state) => {
+    const f = flows.get(state);
+    if (!f) return null;
+    flows.delete(state);
+    const n = (byIp.get(f.ip) || 1) - 1;
+    if (n > 0) byIp.set(f.ip, n);
+    else byIp.delete(f.ip);
+    return f;
+  };
   const prune = () => {
-    for (const [k, f] of flows) if (f.expires <= now()) flows.delete(k);
-    // Still full (a flood of starts): forget the oldest.
-    while (flows.size >= max) flows.delete(flows.keys().next().value);
+    for (const [k, f] of flows) {
+      if (f.expires > now()) break;
+      drop(k);
+    }
+    // Still full (a flood of starts from many addresses): forget the oldest.
+    while (flows.size >= max) drop(flows.keys().next().value);
   };
   return {
-    start() {
+    // Throws SsoRefusal('busy') when this address has perIp sign-ins in progress already.
+    start(ip = '') {
       prune();
+      const key = String(ip || '');
+      if ((byIp.get(key) || 0) >= perIp) throw refuse('busy', `More than ${perIp} Microsoft sign-ins in progress from this network address`);
       const flow = { state: b64(24), nonce: b64(24), verifier: b64(32), binding: b64(32) };
-      flows.set(flow.state, { nonce: flow.nonce, verifier: flow.verifier, binding: sha(flow.binding), expires: now() + FLOW_MS });
+      flows.set(flow.state, { nonce: flow.nonce, verifier: flow.verifier, binding: sha(flow.binding), ip: key, expires: now() + FLOW_MS });
+      byIp.set(key, (byIp.get(key) || 0) + 1);
       return { ...flow, challenge: createHash('sha256').update(flow.verifier).digest('base64url') };
     },
     // The flow for a state, once: taken out whatever the outcome. Throws SsoRefusal('expired').
     take(state, cookie) {
-      const f = typeof state === 'string' && state.length <= 100 ? flows.get(state) : null;
-      if (f) flows.delete(state);
+      const f = typeof state === 'string' && state.length <= 100 ? drop(state) : null;
       if (!f) throw refuse('expired', 'Unknown or already used sign-in (state)');
       if (f.expires <= now()) throw refuse('expired', 'The sign-in at Microsoft took longer than 10 minutes');
       if (!cookie) throw refuse('expired', 'The browser did not send the sign-in cookie back');
@@ -386,6 +426,7 @@ export function createFlows({ now = () => Date.now(), max = 5000 } = {}) {
     get size() {
       return flows.size;
     },
+    pendingFrom: (ip) => byIp.get(String(ip || '')) || 0,
   };
 }
 
@@ -394,50 +435,100 @@ export function ssoCookie(value, { secure = false, clear = false } = {}) {
 }
 
 // ----- Which CORE account a Microsoft account signs in -----
-// An account's email addresses for matching: its own sign-in email (set by an administrator in Users &
-// Access) and, except for administrators, its employee record's work email. An administrator account
-// is matched only by its own sign-in email, which only administrators can change: an employee
-// record's email is HR's to edit, and must not be a way into an administrator's account.
-export function accountEmails(db, user) {
-  const out = [];
-  if (user.email) out.push(String(user.email).toLowerCase());
-  if (user.role !== 'admin' && user.employeeId) {
-    const emp = db.data.employees.find((e) => e.id === user.employeeId);
-    if (emp?.email) out.push(String(emp.email).toLowerCase());
-  }
-  return [...new Set(out)];
+// Only an account's Sign-in email (Users & Access → Edit) is matched, and only administrators set it
+// (users.manage is theirs alone). It is compared only with the Microsoft account's sign-in name (its
+// UPN: the upn / preferred_username claims), which the directory's administrators give out. Never the
+// `email` claim (in many directories people or apps can set it, to any address), and never an
+// employee record's work email (HR edits those): administrators can copy work emails over once, after
+// a look, with "Fill sign-in emails from HR work emails" (planSignInEmails below).
+export const signInEmailOf = (user) => (typeof user?.email === 'string' && user.email ? user.email.toLowerCase() : null);
+
+// Guests and accounts of other identity providers, refused whatever optional claims the token
+// carries: a guest's sign-in name always has #EXT# (preferred_username is in every v2.0 ID token);
+// acct 1 is a guest; idp names the provider that signed the person in when it is not this directory.
+export function guestReason(claims) {
+  const names = [claims.upn, claims.preferred_username].filter((x) => typeof x === 'string');
+  if (names.some((x) => x.toUpperCase().includes('#EXT#'))) return 'A guest account of the directory (#EXT# in its sign-in name)';
+  if (claims.acct !== undefined && claims.acct !== 0 && claims.acct !== '0') return `A guest account of the directory (acct ${String(claims.acct).slice(0, 8)})`;
+  if (claims.idp !== undefined && claims.idp !== claims.iss && claims.idp !== `https://sts.windows.net/${claims.tid}/`) return `An account from another identity provider (idp ${String(claims.idp).slice(0, 80)})`;
+  return null;
 }
 
-// The Microsoft account's email addresses CORE may match on: its email and its sign-in name (UPN),
-// in one of the company's domains.
-export function claimEmails(claims, domains) {
-  const all = [claims.email, claims.preferred_username, claims.upn].filter((x) => typeof x === 'string' && EMAIL_RE.test(x)).map((x) => x.toLowerCase());
-  return { all: [...new Set(all)], allowed: [...new Set(all.filter((x) => domains.includes(x.split('@')[1])))] };
+// The Microsoft account's sign-in name (UPN), lower case, in an allowed domain; or throws
+// SsoRefusal('refused').
+export function claimUpn(claims, domains) {
+  const names = [claims.upn, claims.preferred_username].filter((x) => x !== undefined && x !== null);
+  if (names.some((x) => typeof x !== 'string')) throw refuse('refused', 'The Microsoft sign-in name is not text');
+  const lower = [...new Set(names.map((x) => x.trim().toLowerCase()))];
+  if (!lower.length || !lower[0]) throw refuse('refused', 'The Microsoft account has no sign-in name (preferred_username / upn)');
+  if (lower.length > 1) throw refuse('refused', `The Microsoft sign-in names differ (upn ${lower[0].slice(0, 80)}, preferred_username ${lower[1].slice(0, 80)})`);
+  const upn = lower[0];
+  if (upn.length > 254 || !EMAIL_RE.test(upn)) throw refuse('refused', `The Microsoft sign-in name ${upn.slice(0, 80)} is not an email address`);
+  if (!domains.includes(upn.split('@')[1])) throw refuse('refused', `Sign-in name ${upn} is not in an allowed domain`);
+  return upn;
 }
 
-// Returns { user, linked } (linked: this sign-in made the link) or throws SsoRefusal.
+// Returns { user, linked } (linked: this sign-in made the link) or throws SsoRefusal('refused').
 //  1. An account already linked to this Microsoft account (object id + tenant): that one, whatever
-//     the Microsoft account's email is now.
-//  2. Otherwise the one account whose email matches the Microsoft account's email or sign-in name, in
-//     an allowed domain, and that is not linked to another Microsoft account (so an email address that
-//     passes to someone new cannot reach the account of the person who had it).
+//     the Microsoft account's sign-in name is now.
+//  2. Otherwise the one account whose Sign-in email is the Microsoft account's sign-in name, in an
+//     allowed domain, and that is not linked to another Microsoft account of the directory (so a name
+//     that passes to someone new cannot reach the account of the person who had it).
 export function matchAccount(db, claims, s) {
+  const why = guestReason(claims);
+  if (why) throw refuse('refused', why);
   const { oid, tid } = claims;
   const users = db.data.users;
   const byLink = users.find((u) => u.microsoft?.oid === oid && u.microsoft?.tid === tid);
   if (byLink) return { user: byLink, linked: false };
-  // Guests invited into the directory sign in with their own organisation's account.
-  if (typeof claims.idp === 'string' && claims.idp !== claims.iss && claims.idp !== `https://sts.windows.net/${tid}/`) throw refuse('domain', 'A guest account of the directory (idp)');
-  const { all, allowed } = claimEmails(claims, s.domains || []);
-  if (!allowed.length) throw refuse(all.length ? 'domain' : 'not-linked', all.length ? `Email ${all[0]} is not in an allowed domain` : 'The Microsoft account has no email address');
-  const matches = users.filter((u) => accountEmails(db, u).some((e) => allowed.includes(e)));
-  if (!matches.length) throw refuse('not-linked', `No CORE account has the email ${allowed[0]}`);
-  if (matches.length > 1) throw refuse('ambiguous', `${matches.length} CORE accounts have the email ${allowed[0]} (${matches.map((u) => u.username).join(', ')})`);
+  const upn = claimUpn(claims, s.domains || []);
+  const matches = users.filter((u) => signInEmailOf(u) === upn);
+  if (!matches.length) throw refuse('refused', `No CORE account has the sign-in email ${upn}`);
+  if (matches.length > 1) throw refuse('refused', `${matches.length} CORE accounts have the sign-in email ${upn} (${matches.map((u) => u.username).join(', ')})`);
   const user = matches[0];
   // Linked before, in the same directory, to someone else: refused. A link from another directory (the
   // company moved to a new tenant) no longer counts.
-  if (user.microsoft?.oid && user.microsoft.tid === tid && user.microsoft.oid !== oid) throw refuse('linked-elsewhere', `${user.username} is linked to another Microsoft account; ${allowed[0]} now belongs to a different one`);
+  if (user.microsoft?.oid && user.microsoft.tid === tid && user.microsoft.oid !== oid) throw refuse('refused', `${user.username} is linked to another Microsoft account; ${upn} now belongs to a different one`);
   return { user, linked: true };
+}
+
+// Admin panel → Microsoft sign-in → Fill sign-in emails from HR work emails: which accounts would get
+// their employee record's work email as their Sign-in email, and which are left as they are, and why.
+// Nothing changes until an administrator confirms rows (sso-routes.js applies only rows that are still
+// exactly as proposed).
+export function planSignInEmails(db, s) {
+  const domains = s.domains || [];
+  const users = db.data.users;
+  const empById = new Map((db.data.employees || []).map((e) => [e.id, e]));
+  const taken = new Map();
+  for (const u of users) if (signInEmailOf(u)) taken.set(signInEmailOf(u), u);
+  const candidates = [];
+  const skipped = [];
+  for (const u of users) {
+    const emp = u.employeeId ? empById.get(u.employeeId) : null;
+    if (!emp) continue;
+    const work = typeof emp.email === 'string' ? emp.email.trim().toLowerCase() : '';
+    const row = { id: u.id, username: u.username, name: u.name, role: u.role, active: u.active !== false, current: signInEmailOf(u), proposed: work || null, linked: Boolean(u.microsoft?.oid) };
+    const skip = (reason) => skipped.push({ ...row, reason });
+    if (u.role === 'admin') skip('Administrator account: type its sign-in email yourself (Users & Access → Edit).');
+    else if (!work) skip('Its employee record has no work email.');
+    else if (row.current === work) skip('Already set to this email.');
+    else if (row.current) skip('Already has another sign-in email. Change it in Users & Access if it is wrong.');
+    else if (work.length > 254 || !EMAIL_RE.test(work)) skip('The work email is not a valid address.');
+    else if (!domains.includes(work.split('@')[1])) skip(domains.length ? `Not in an allowed email domain (${domains.join(', ')}).` : 'No allowed email domains are set yet.');
+    else if (taken.has(work)) skip(`Already the sign-in email of the account "${taken.get(work).username}".`);
+    else candidates.push(row);
+  }
+  // Two accounts whose employee records have the same work email: neither (an administrator decides).
+  const count = new Map();
+  for (const r of candidates) count.set(r.proposed, (count.get(r.proposed) || 0) + 1);
+  const rows = [];
+  for (const r of candidates) {
+    if (count.get(r.proposed) > 1) skipped.push({ ...r, reason: 'Another account\'s employee record has the same work email.' });
+    else rows.push(r);
+  }
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  return { rows: rows.sort(byName), skipped: skipped.sort(byName) };
 }
 
 // Whether the account may open anything at all (Event staff open CUSTOM APP only, if it is on).
@@ -447,6 +538,6 @@ export function opensSomething(db, user) {
 }
 
 // The sign-in name to show in the audit log for a Microsoft account.
-export const claimLabel = (claims) => String(claims?.preferred_username || claims?.email || claims?.oid || 'Microsoft account').slice(0, 64);
+export const claimLabel = (claims) => String((typeof claims?.preferred_username === 'string' && claims.preferred_username) || (typeof claims?.upn === 'string' && claims.upn) || claims?.oid || 'Microsoft account').slice(0, 64);
 
 export { SSO_START_PATH, SSO_CALLBACK_PATH, GUID_RE, EMAIL_RE };

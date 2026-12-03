@@ -93,7 +93,7 @@ If your company requires 2-step verification and you have not set it up, CORE sh
 
 ### Sign in with Microsoft
 
-When your company has set it up, the sign-in page shows **Sign in with Microsoft** above the username, and you can use your company Microsoft 365 account (the one for Outlook and Teams) instead of a CORE password.
+When your company has set it up, the sign-in page shows **Sign in with Microsoft** above the username, and you can use your company Microsoft 365 account (the one for Outlook and Teams) instead of your CORE password. It is optional: your username and password keep working too.
 
 1. Open CORE's address and choose **Sign in with Microsoft**.
 2. Microsoft's page opens. Pick your work account, or type your work email and Microsoft password, and confirm the sign-in as your company asks (for example in the Microsoft Authenticator app).
@@ -101,11 +101,9 @@ When your company has set it up, the sign-in page shows **Sign in with Microsoft
 
 ![Sign in with Microsoft](getting-started-signin-microsoft.jpg)
 
-CORE does not ask for its own 2-step code after a Microsoft sign-in: Microsoft's checks count instead. The first time, CORE finds your account by your work email and remembers your Microsoft account from then on.
+CORE does not ask for its own 2-step code after a Microsoft sign-in: Microsoft's checks count instead. The first time, CORE finds your account by the sign-in email your administrator gave it (your Microsoft 365 sign-in name) and remembers your Microsoft account from then on.
 
-If your company requires Microsoft sign-in, the username and password are folded away: only administrators use them, through **Administrator? Sign in with a password**. A password typed by anyone else is refused with *Your company signs in with Microsoft*.
-
-If it does not work, CORE says why in red under the card, for example *Your Microsoft account isn't linked to a CORE account. Ask your administrator.* (your CORE account has no email, or another one), or *The Microsoft sign-in took too long, or was started in another window. Try again.*
+If it does not work, CORE says so in red under the card: *CORE couldn't sign you in with Microsoft. Ask your administrator.* (your administrator can see why), or *The Microsoft sign-in took too long, or was started in another window. Try again.* You can always sign in with your username and password instead.
 
 ### Open a module
 
@@ -330,8 +328,8 @@ The screens of each module are described in its guide: [the employee guide](empl
 **I forgot my password. What do I do?**
 Ask an administrator, as **Can't sign in?** under the sign-in card says. They set a temporary password in **Admin panel → Users & Access**, and CORE asks you to choose your own when you sign in. If your company has the IT Service Desk's public form on, the same line links to it (**contact the IT Service Desk**), so you can ask without signing in.
 
-**Sign in with Microsoft says my account isn't linked. What do I do?**
-Ask an administrator. CORE matches your Microsoft account to your CORE account by your work email, so your CORE account needs it: on your employee record, or as the account's sign-in email. Use the same Microsoft account each time: once linked, your CORE account stays with that Microsoft account.
+**Sign in with Microsoft says CORE couldn't sign me in. What do I do?**
+Ask an administrator, and sign in with your username and password meanwhile. CORE matches your Microsoft account to your CORE account only by the account's **Sign-in email**, which an administrator sets (the work email on your employee record is not enough). Use the same Microsoft account each time: once linked, your CORE account stays with that Microsoft account.
 
 **I lost my phone and my recovery codes. How do I sign in?**
 Ask an administrator to reset your 2-step verification in **Admin panel → Users & Access**. You then sign in with your password and, if your company requires it, set it up again on your new phone.

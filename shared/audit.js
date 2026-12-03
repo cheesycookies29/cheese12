@@ -38,6 +38,7 @@ export const AUDIT_ACTIONS = {
   'auth.sso-failed': 'Microsoft sign-in failed',
   'auth.sso-linked': 'Linked a Microsoft account at sign-in',
   'user.microsoft-unlink': 'Unlinked a Microsoft account',
+  'user.sign-in-email': 'Filled in a sign-in email from HR',
   'user.avatar-remove': 'Profile picture removed',
   'user.2fa-reset': 'Reset 2-step verification',
   'user.sign-out': 'Signed a user out everywhere',

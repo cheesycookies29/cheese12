@@ -103,35 +103,21 @@ function ssoErrorFromAddress() {
 }
 
 export function loginView(el, { onSignedIn, error = '' }) {
-  // Sign in with Microsoft (0.83): its button above the form when the company has it on; when it is
-  // required for everyone but administrators, the password form is folded away behind a link.
+  // Sign in with Microsoft (0.83): its button above the form when the company has it on. It is always
+  // optional: the username and password form is always there, under an "or" line.
   const sso = ctx.microsoftSignIn || {};
-  const folded = sso.enabled && sso.mode === 'required';
-  const fields = html`
-      <label class="field"><span>Username</span><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required /></label>
-      ${passwordField('Password', 'password', 'current-password')}
-      <button class="btn primary block" type="submit">Sign in</button>`;
   const form = authScreen(el, html`
     <form class="auth-card" novalidate>
       <h1>Sign in</h1>
       ${companyLine()}
-      ${sso.enabled ? html`<a class="ms-signin" id="ms-signin" href="${SSO_START_PATH}">${MS_LOGO}<span>Sign in with Microsoft</span></a>` : ''}
-      ${sso.enabled && !folded ? html`<p class="auth-or" aria-hidden="true">or</p>` : ''}
-      ${folded ? html`<p class="auth-foot"><button type="button" class="link" id="show-password" aria-expanded="false" aria-controls="pw-fold">Administrator? Sign in with a password</button></p>
-        <div class="pw-fold" id="pw-fold" hidden>${fields}</div>` : fields}
+      ${sso.enabled ? html`<a class="ms-signin" id="ms-signin" href="${SSO_START_PATH}">${MS_LOGO}<span>Sign in with Microsoft</span></a>
+        <p class="auth-or" aria-hidden="true">or</p>` : ''}
+      <label class="field"><span>Username</span><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required /></label>
+      ${passwordField('Password', 'password', 'current-password')}
+      <button class="btn primary block" type="submit">Sign in</button>
       ${formError}
-    </form>`, { help: sso.enabled ? html`<p class="auth-help">Can't sign in? Ask your administrator.</p>` : html`<p class="auth-help">Can't sign in? Ask your administrator to reset your password.</p>` });
+    </form>`, { help: html`<p class="auth-help">Can't sign in? Ask your administrator to reset your password.</p>` });
   helpLine(el);
-  // The Microsoft button is where to start; the cursor is not put in a folded-away field.
-  if (sso.enabled) form.querySelector('#ms-signin').focus();
-  if (folded) {
-    form.querySelector('#show-password').addEventListener('click', (e) => {
-      form.querySelector('#pw-fold').hidden = false;
-      e.target.setAttribute('aria-expanded', 'true');
-      e.target.closest('.auth-foot').hidden = true;
-      form.querySelector('[name=username]').focus();
-    });
-  }
   const shown = error || ssoErrorFromAddress();
   if (shown) showError(form.querySelector('.form-error'), shown);
   onSubmit(form, async ({ username, password }) => {

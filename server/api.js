@@ -48,9 +48,8 @@ import { registerCustomApp } from './customapp/index.js';
 import { CA_COLLECTIONS } from './customapp/events/model.js';
 import { addDemoEvent, removeDemoEvents } from './customapp/events/demo.js';
 import { registerChatRoutes, addChatDemo, removeChatDemo, restoreChat, forgetChatUser } from './chat.js';
-import { ssoSettings, passwordOff, publicSso, EMAIL_RE, GUID_RE } from './sso.js';
+import { ssoSettings, publicSso, signInEmailOf, EMAIL_RE, GUID_RE } from './sso.js';
 import { registerSsoRoutes } from './sso-routes.js';
-import { PASSWORD_OFF_MESSAGE } from '../shared/sso.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // Changes that are records in themselves, or not about company data: no generic audit entry.
@@ -308,9 +307,8 @@ function validateUser(input, db, existingId) {
     const email = String(input.email ?? '').trim().toLowerCase();
     if (email && (email.length > 254 || !EMAIL_RE.test(email))) throw new HttpError(400, 'Write the sign-in email as a full address, e.g. ana.reyes@lancastertechdev.com, or leave it empty.');
     if (email) {
-      const workEmail = (x) => x.employeeId && db.data.employees.find((e) => e.id === x.employeeId)?.email?.toLowerCase();
-      const other = db.data.users.find((x) => x.id !== existingId && (x.email === email || workEmail(x) === email));
-      if (other) throw new HttpError(400, `The email ${email} is already used by the account "${other.username}". Each account needs its own.`);
+      const other = db.data.users.find((x) => x.id !== existingId && signInEmailOf(x) === email);
+      if (other) throw new HttpError(400, `The sign-in email ${email} is already used by the account "${other.username}". Each account needs its own.`);
     }
     u.email = email || null;
   }
@@ -455,14 +453,23 @@ export function eventDataFor(live, next) {
   return Object.fromEntries(CA_COLLECTIONS.map((k) => [k, holds ? live[k] || [] : Array.isArray(next[k]) ? next[k] : []]));
 }
 
+// The backup's settings, with this server's audit counter and Microsoft sign-in settings.
+export function keepServerSettings(live = {}, incoming = {}) {
+  const { microsoft: _ignored, ...rest } = incoming && typeof incoming === 'object' && !Array.isArray(incoming) ? incoming : {};
+  return { ...rest, auditKeyedFrom: live.auditKeyedFrom, ...(live.microsoft ? { microsoft: live.microsoft } : {}) };
+}
+
 function replaceData(db, next, { keepAdmin = false } = {}) {
   // The dev log and user feedback are about the software, not company data: keep them unless a backup
   // brings its own (demo data and "erase all data" start from an empty template and must not wipe them).
   db.replace({
     ...next,
     ...eventDataFor(db.data, next),
-    // Where the audit log's keyed entries begin belongs to this server's log, not to the backup.
-    settings: { ...next.settings, auditKeyedFrom: db.data.settings.auditKeyedFrom },
+    // Where the audit log's keyed entries begin belongs to this server's log, not to the backup. So does
+    // Microsoft sign-in (0.83): its client secret is sealed with this server's key and unreadable
+    // anywhere else, and a backup must not switch it on, off or to another directory. A backup's own
+    // settings.microsoft is never read.
+    settings: keepServerSettings(db.data.settings, next.settings),
     devlog: next.devlog?.entries?.length ? next.devlog : db.data.devlog,
     feedback: Array.isArray(next.feedback) && next.feedback.length ? cleanFeedback(next.feedback) : db.data.feedback,
     feedbackSeq: Math.max(Number(db.data.feedbackSeq) || 0, Number(next.feedbackSeq) || 0),
@@ -649,14 +656,8 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
     const token = sessions.create(user.id, client);
     return { data: { user: authUser(user) }, headers: { 'Set-Cookie': sessionCookie(token, { maxAge: sessions.maxAgeSeconds(), secure: client.https }) } };
   }
-  // Sign in with Microsoft required (0.83): a non-administrator's password is not used to sign in, so
-  // neither a temporary password to replace nor CORE's 2-step verification (Microsoft's own sign-in
-  // checks are what count) stands in their way.
-  const noPassword = (user) => passwordOff(ssoSettings(db), user);
-  const mustChangePassword = (user) => Boolean(user.mustChangePassword) && !noPassword(user);
-  const needsTwoFactorSetup = (user) => twoFactorRequired(sec(), user) && !user.twoFactor?.enabledAt && !noPassword(user);
   // The signed-in account as the browser sees it, with whether 2-step verification must be set up first.
-  const authUser = (user) => ({ ...publicUser(user), mustChangePassword: mustChangePassword(user), isApprover: isApprover(db, user), inProjects: isProjectMember(db, user), timesheet: timesheetAccess(db, user), twoFactorSetupRequired: needsTwoFactorSetup(user) });
+  const authUser = (user) => ({ ...publicUser(user), isApprover: isApprover(db, user), inProjects: isProjectMember(db, user), timesheet: timesheetAccess(db, user), twoFactorSetupRequired: twoFactorRequired(sec(), user) && !user.twoFactor?.enabledAt });
   const requirePassword = (user, password) => {
     if (!verifyPassword(String(password || ''), user.passwordHash)) throw new HttpError(400, 'Your password is not right.');
   };
@@ -734,12 +735,6 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
       throw new HttpError(401, rightPassword ? 'This account is disabled. Contact your administrator.' : 'Incorrect username or password.');
     }
     throttle.reset(username);
-    // Microsoft sign-in required (0.83): said only once the password is right, so it tells nobody
-    // which usernames are administrators'.
-    if (noPassword(user)) {
-      audit.record('auth.login-failed', { entity: 'user', entityId: user.id, label: username.slice(0, 64), note: 'Password sign-in is off: the company requires Microsoft sign-in', actor: { name: user.name, ip: client.ip } });
-      throw new HttpError(403, PASSWORD_OFF_MESSAGE, { code: 'password-off' });
-    }
     // With 2-step verification on, the password alone does not sign in: the code comes next.
     if (user.twoFactor?.enabledAt) {
       const challenge = randomBytes(24).toString('hex');
@@ -753,7 +748,7 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
   route('POST', '/api/auth/2fa', 'public', ({ body, client }) => {
     const id = String(body.challenge || '');
     const c = challenges.get(id);
-    const user = c && c.expires > Date.now() && users().find((u) => u.id === c.userId && u.active && !noPassword(u));
+    const user = c && c.expires > Date.now() && users().find((u) => u.id === c.userId && u.active);
     if (!user || !user.twoFactor?.enabledAt) {
       challenges.delete(id);
       throw new HttpError(401, 'The sign-in has expired. Enter your username and password again.');
@@ -879,7 +874,7 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
   });
 
   // ----- Sign in with Microsoft (server/sso.js, server/sso-routes.js, 0.83) -----
-  const sso = registerSsoRoutes(route, db, { audit, limits, secrets, sessions, startSession, ...ssoOptions });
+  registerSsoRoutes(route, db, { audit, limits, secrets, sessions, startSession, ...ssoOptions });
 
   // ----- Profile pictures -----
   // Everyone's own small picture, shown instead of their initials. A square JPEG, PNG or WebP (by its
@@ -991,7 +986,10 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
     return profileOf(u, me);
   });
 
-  route('GET', '/api/users', 'users.manage', () => users().map((u) => ({ ...publicUser(u), sessions: sessions.list(u.id).length, twoFactorRequired: twoFactorRequired(sec(), u), microsoftEmails: sso.emailsOf(u) })));
+  // An account as administrators (users.manage) see it: with its Sign-in email (0.83), which
+  // publicUser leaves out for everyone else.
+  const adminUser = (u) => ({ ...publicUser(u), email: signInEmailOf(u) });
+  route('GET', '/api/users', 'users.manage', () => users().map((u) => ({ ...adminUser(u), sessions: sessions.list(u.id).length, twoFactorRequired: twoFactorRequired(sec(), u) })));
   route('POST', '/api/users', 'users.manage', ({ body }) => {
     const user = { id: randomUUID(), ...validateUser(body, db) };
     const companyRole = companyRoleFrom(body);
@@ -1002,8 +1000,8 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
     user.createdAt = new Date().toISOString();
     users().push(user);
     db.save();
-    audit.record('user.create', { entity: 'user', entityId: user.id, label: `${user.name} (${user.username})`, changes: diff({}, publicUser(user), USER_AUDIT_FIELDS) });
-    return publicUser(user);
+    audit.record('user.create', { entity: 'user', entityId: user.id, label: `${user.name} (${user.username})`, changes: diff({}, adminUser(user), USER_AUDIT_FIELDS) });
+    return adminUser(user);
   });
   route('PUT', '/api/users/:id', 'users.manage', ({ params, body, user: me }) => {
     const user = findUser(db, params.id);
@@ -1012,14 +1010,18 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
     if (user.role === 'admin' && user.active && (next.role !== 'admin' || !next.active) && activeAdmins().length === 1) {
       throw new HttpError(400, 'There must be at least one active administrator.');
     }
-    const before = publicUser(user);
+    const before = adminUser(user);
     Object.assign(user, next, { updatedAt: new Date().toISOString() });
     if (Object.hasOwn(body || {}, 'companyRole')) setCompanyRole(user, companyRoleFrom(body));
     // A disabled account, or one whose role changed, signs in again (with its new access).
     if (!user.active || before.role !== user.role) sessions.destroyForUser(user.id);
     db.save();
-    audit.record('user.update', { entity: 'user', entityId: user.id, label: `${user.name} (${user.username})`, changes: diff(before, publicUser(user), USER_AUDIT_FIELDS) });
-    return publicUser(user);
+    // A new Sign-in email on an account already linked to a Microsoft account changes nothing about
+    // the link (it is found by the link, not the email): said in the audit entry and to the screen.
+    const emailChanged = before.email !== signInEmailOf(user);
+    const stillLinked = emailChanged && user.microsoft?.oid ? `The account stays linked to the Microsoft account ${user.microsoft.email || ''}`.trim() : '';
+    audit.record('user.update', { entity: 'user', entityId: user.id, label: `${user.name} (${user.username})`, changes: diff(before, adminUser(user), USER_AUDIT_FIELDS), ...(stillLinked ? { note: `${stillLinked}; Unlink Microsoft to link it again by the new sign-in email` } : {}) });
+    return { ...adminUser(user), ...(stillLinked ? { notice: `${stillLinked}. To link it by the new sign-in email instead, choose Unlink Microsoft.` } : {}) };
   });
   route('POST', '/api/users/:id/reset-password', 'users.manage', ({ params, body }) => {
     const user = findUser(db, params.id);
@@ -1423,7 +1425,7 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
     syncLedger(db) && db.save();
     // The accounts after a restore are on record: an account the backup added shows here.
     const admins = activeAdmins().map((u) => u.username).join(', ');
-    audit.record('data.import', { label: 'Backup restored', note: `${db.data.employees.length} employees, ${db.data.payrollRuns.length} payroll runs, ${users().length} user accounts (administrators: ${admins})`.slice(0, 500) });
+    audit.record('data.import', { label: 'Backup restored', note: `${db.data.employees.length} employees, ${db.data.payrollRuns.length} payroll runs, ${users().length} user accounts (administrators: ${admins}); Microsoft sign-in kept as set up on this server`.slice(0, 500) });
     return { ok: true };
   });
   // Demo data is added next to the real data (server/demo.js); loading again refreshes it.
@@ -1514,8 +1516,8 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
   function authorize(r, user, method, pathname) {
     if (r.permission !== 'public') {
       if (!user) throw new HttpError(401, 'Please sign in.');
-      if (mustChangePassword(user) && !r.duringPasswordChange) throw new HttpError(403, 'Please change your password first.');
-      if (!r.duringPasswordChange && needsTwoFactorSetup(user)) throw new HttpError(403, 'Set up 2-step verification first.');
+      if (user.mustChangePassword && !r.duringPasswordChange) throw new HttpError(403, 'Please change your password first.');
+      if (!r.duringPasswordChange && twoFactorRequired(sec(), user) && !user.twoFactor?.enabledAt) throw new HttpError(403, 'Set up 2-step verification first.');
     }
     const mod = moduleOfApi(method, pathname);
     if (mod && !moduleOn(db.data.modules, mod) && user?.role !== 'admin') throw new HttpError(403, `${moduleName(mod)} is turned off for the company. An administrator can turn it on in the Admin panel, under Modules.`);

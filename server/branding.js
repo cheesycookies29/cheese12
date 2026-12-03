@@ -77,9 +77,11 @@ export function publicBrand(settings) {
 // what their own screens compute with (the schedule, pay rules and rates); since 0.33 (VAPT) the
 // sign-in limits go only to those who manage accounts, the approval routes only to those who
 // approve, the office's coordinates only to those who see clock-in locations, and nobody gets the
-// audit log's internal counter. can(permission): the account's permissions (all, when not given).
+// audit log's internal counter. Microsoft sign-in (0.83: the sealed client secret, the directory
+// and app) goes to nobody this way: administrators read it from its own screen without the secret.
+// can(permission): the account's permissions (all, when not given).
 export function settingsForBrowser(settings, can = () => true) {
-  const { security, approvals, auditKeyedFrom, location, ...rest } = settings;
+  const { security, approvals, auditKeyedFrom, location, microsoft, ...rest } = settings;
   const out = { ...rest, branding: { ...DEFAULT_BRANDING, ...(settings.branding || {}), logo: publicBrand(settings).logo || '' } };
   if (security && can('users.manage')) out.security = security;
   if (approvals && (can('leave.approve') || can('users.manage'))) out.approvals = approvals;

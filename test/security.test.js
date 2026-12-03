@@ -133,6 +133,8 @@ test('what the browser sees of an account never includes the password hash or 2-
   const linked = publicUser({ id: '1', microsoft: { oid: 'o-1', tid: 't-1', linkedAt: '2026-12-10T00:00:00Z', email: 'a@x.com' } });
   assert.deepEqual(linked.microsoftLinked, { at: '2026-12-10T00:00:00Z', email: 'a@x.com' });
   assert.ok(!JSON.stringify(linked).includes('o-1') && !JSON.stringify(linked).includes('t-1'));
+  // The account's sign-in email (0.83) is for administrators only (api.js adds it where they look).
+  assert.equal(publicUser({ id: '1', email: 'a@x.com' }).email, undefined);
 });
 
 test('security settings: ranges, the 2-step policy, and idle time within the longest session', () => {

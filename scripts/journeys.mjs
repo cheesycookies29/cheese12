@@ -61,7 +61,7 @@ const port = await freePort();
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'core-journeys-'));
 // The server runs in Philippine time, as production does (deploy/aws sets Asia/Manila): between
 // midnight and 8 AM Manila a UTC server would still be on the previous day.
-const server = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, TZ: 'Asia/Manila', PORT: String(port), HOST: '127.0.0.1', DB_FILE: path.join(dir, 'db.json'), RATE_LIMITS: 'off', OPEN_BROWSER: '', SSO_TEST_AUTHORITY: microsoft.base }, stdio: ['ignore', 'ignore', 'inherit'] });
+const server = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, TZ: 'Asia/Manila', PORT: String(port), HOST: '127.0.0.1', DB_FILE: path.join(dir, 'db.json'), RATE_LIMITS: 'off', OPEN_BROWSER: '', NODE_ENV: 'test', SSO_TEST_AUTHORITY: microsoft.base }, stdio: ['ignore', 'ignore', 'inherit'] });
 const BASE = `http://127.0.0.1:${port}`;
 for (let i = 0; i < 150; i++) {
   try {
@@ -207,10 +207,11 @@ await journey('Sign in on a phone: wrong password announced, then Sign in', asyn
   await p.waitForSelector('#user-btn', { state: 'attached', timeout: 15000 });
 });
 
-// Sign in with Microsoft (0.83), against the fake Microsoft: the button on the sign-in page, the round
-// trip into CORE, a refused account back on the sign-in page with the reason announced, and Required
-// mode folding the password form away for administrators. Microsoft sign-in is off again afterwards.
-await journey('Sign in with Microsoft: button, round trip, refusal, Required folds the password form', async (pages) => {
+// Sign in with Microsoft (0.83), against the fake Microsoft: the button on the sign-in page with the
+// password form always under it (Microsoft sign-in is optional), an administrator filling a sign-in
+// email from HR work emails (only the ticked account), the round trip into CORE, a refused account back
+// on the sign-in page with the one generic message, and the password still working. Off again after.
+await journey('Sign in with Microsoft: button beside the password, fill from HR, round trip, refusal', async (pages) => {
   const msSettings = { tenantId: microsoft.tenant, clientId: microsoft.clientId, clientSecret: microsoft.secret, domains: 'example.com' };
   const open = async (opts = DESK) => {
     const context = await browser.newContext(opts);
@@ -227,6 +228,19 @@ await journey('Sign in with Microsoft: button, round trip, refusal, Required fol
     await off.waitForSelector('.auth-card [name=username]');
     if (await off.locator('#ms-signin').count()) throw new Error('The Microsoft button shows while Microsoft sign-in is off.');
     await admin('PUT', '/api/security-settings/microsoft', { ...msSettings, mode: 'on' });
+    // The administrator fills Juan's sign-in email from his HR work email, ticking only his row.
+    const ad = await signIn(ADMIN.username, ADMIN.password);
+    pages.push(ad);
+    await go(ad, '/admin/security');
+    await ad.getByRole('button', { name: 'Fill sign-in emails from HR work emails…' }).click();
+    const tick = ad.getByRole('checkbox', { name: 'Fill in juan.delacruz@example.com for Juan Dela Cruz' });
+    await tick.waitFor({ timeout: 5000 });
+    if ((await ad.locator('.modal [name=pick]:checked').count()) !== 0) throw new Error('Rows are ticked before the administrator ticks them.');
+    await tick.check();
+    await submitModal(ad, 'Fill sign-in emails');
+    const after = await admin('GET', '/api/users');
+    const filled = after.filter((u) => u.email && u.username !== 'admin');
+    if (filled.length !== 1 || filled[0].username !== 'employee.demo') throw new Error(`Filled: ${filled.map((u) => u.username).join(', ') || 'none'}; only employee.demo was ticked.`);
     // On: the button, the "or" line, the form under it; the round trip signs Juan in.
     const p = await open();
     const btn = p.getByRole('link', { name: 'Sign in with Microsoft' });
@@ -239,38 +253,23 @@ await journey('Sign in with Microsoft: button, round trip, refusal, Required fol
     const me = await p.evaluate(() => fetch('/api/auth/status').then((r) => r.json()));
     if (me.user?.username !== 'employee.demo') throw new Error(`Signed in as ${me.user?.username || 'nobody'}, not employee.demo.`);
     if (/sso_error|code=/.test(p.url())) throw new Error(`The address still carries the sign-in: ${p.url()}`);
-    // A Microsoft account with no CORE account: back on the sign-in page, the reason announced.
+    // A Microsoft account with no CORE account: back on the sign-in page, the generic reason announced.
     const q = await open(PHONE);
     await q.getByRole('link', { name: 'Sign in with Microsoft' }).tap();
     await q.waitForURL(/authorize/, { timeout: 10000 });
     await q.tap('#pick-stranger');
     const alert = q.getByRole('alert');
     await alert.waitFor({ timeout: 10000 });
-    if (!/isn't linked to a CORE account/.test(await alert.textContent())) throw new Error(`The refusal says: ${await alert.textContent()}`);
+    if (!/couldn't sign you in with Microsoft\. Ask your administrator/.test(await alert.textContent())) throw new Error(`The refusal says: ${await alert.textContent()}`);
     if (q.url().includes('sso_error')) throw new Error('The error code stays in the address after it is shown.');
     const wide = await q.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (wide > 0) throw new Error(`The sign-in page with the Microsoft button scrolls ${wide} px sideways on a phone.`);
-    // Required: the password form is folded away; an administrator opens it and signs in with a password.
-    await admin('PUT', '/api/security-settings/microsoft', { mode: 'required' });
-    const r = await open();
-    await r.getByRole('link', { name: 'Sign in with Microsoft' }).waitFor({ timeout: 5000 });
-    if (await r.locator('[name=username]').isVisible()) throw new Error('In Required mode the password form is not folded away.');
-    const fold = r.getByRole('button', { name: 'Administrator? Sign in with a password' });
-    if ((await fold.getAttribute('aria-expanded')) !== 'false') throw new Error('The fold is not announced as collapsed.');
-    await fold.click();
-    if ((await r.evaluate(() => document.activeElement?.name)) !== 'username') throw new Error('Opening the password form does not put the cursor in Username.');
-    await r.fill('[name=username]', ADMIN.username);
-    await r.fill('[name=password]', ADMIN.password);
-    await r.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await r.waitForSelector('#user-btn', { state: 'attached', timeout: 15000 });
-    // A non-administrator's password is refused, with the way in named.
+    // The password still works for everyone, Juan included.
     const e = await open();
-    await e.click('#show-password');
     await e.fill('[name=username]', 'employee.demo');
     await e.fill('[name=password]', DEMO_PW);
     await e.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await e.getByRole('alert').waitFor({ timeout: 5000 });
-    if (!/signs in with Microsoft/.test(await e.getByRole('alert').textContent())) throw new Error(`A non-administrator's password: ${await e.getByRole('alert').textContent()}`);
+    await e.waitForSelector('#user-btn', { state: 'attached', timeout: 15000 });
   } finally {
     await admin('PUT', '/api/security-settings/microsoft', { mode: 'off' });
   }

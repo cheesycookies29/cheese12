@@ -23,10 +23,11 @@ export function validatePassword(password, who = {}, settings) {
 }
 
 // What the browser may see of an account: never the password hash or the 2-step secret or codes. Of a
-// link to a Microsoft account (0.83), when it was made and with which email, not its ids.
+// link to a Microsoft account (0.83), when it was made and with which email, not its ids. The account's
+// Sign-in email (0.83) is left out too: only administrators see it (api.js adminUser).
 export function publicUser(user) {
   if (!user) return null;
-  const { passwordHash, twoFactor, twoFactorPending, microsoft, ...rest } = user;
+  const { passwordHash, twoFactor, twoFactorPending, microsoft, email, ...rest } = user;
   return { ...rest, twoFactorEnabled: Boolean(twoFactor?.enabledAt), ...(microsoft?.oid ? { microsoftLinked: { at: microsoft.linkedAt || null, email: microsoft.email || null } } : {}) };
 }
 

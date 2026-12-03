@@ -10,10 +10,12 @@ order: 2
 ## December 2026
 
 ### Sign in with Microsoft (0.83)
-- **Sign in with Microsoft**: your company can let people sign in to CORE with their company Microsoft 365 account. It is off until an administrator sets it up; nothing changes for anyone before then. See [Sign in with Microsoft](getting-started#sign-in-with-microsoft).
-- Administrators set it up under **Admin panel → Sign-in & security → Microsoft sign-in**: the app registered in Microsoft Entra, the client secret (kept encrypted, never shown again), the allowed email domains, the redirect URI to copy into Entra, **Test the connection**, and *Off*, *On, alongside passwords* or *Required for everyone except administrators*. See [Set up Microsoft sign-in](admin#set-up-microsoft-sign-in).
-- CORE creates no accounts: a Microsoft account signs in the CORE account with the same work email, and is remembered on it. **Users & Access** shows who is linked, who has no email (and so cannot use it), a new **Sign-in email** for an account, and **Unlink Microsoft**. See [See who uses Microsoft sign-in, and unlink an account](admin#see-who-uses-microsoft-sign-in-and-unlink-an-account).
-- A Microsoft sign-in does not ask for CORE's 2-step code: Microsoft's checks count instead. Administrators signing in with a password still use CORE's 2-step verification.
+- **Sign in with Microsoft**: your company can let people sign in to CORE with their company Microsoft 365 account. It is optional: everyone's username and password keep working. It is off until an administrator sets it up; nothing changes for anyone before then. See [Sign in with Microsoft](getting-started#sign-in-with-microsoft).
+- Administrators set it up under **Admin panel → Sign-in & security → Microsoft sign-in**: the app registered in Microsoft Entra, the client secret (kept encrypted, never shown again), the allowed email domains, the redirect URI to copy into Entra, **Test the connection**, and *Off* or *On, alongside username and password*. See [Set up Microsoft sign-in](admin#set-up-microsoft-sign-in).
+- CORE creates no accounts: a Microsoft account signs in the CORE account whose **Sign-in email** (set by an administrator in **Users & Access**) is its Microsoft sign-in name, and is remembered on it. **Fill sign-in emails from HR work emails** shows which accounts could take the work email on their employee record, and why others are left out; only the accounts you tick are filled in. **Users & Access** shows who is linked, who has no sign-in email yet, and **Unlink Microsoft**. See [See who uses Microsoft sign-in, and unlink an account](admin#see-who-uses-microsoft-sign-in-and-unlink-an-account).
+- When a Microsoft sign-in is refused, the sign-in page says only *CORE couldn't sign you in with Microsoft. Ask your administrator.*; the reason is in the audit log.
+- A Microsoft sign-in does not ask for CORE's 2-step code: Microsoft's checks count instead. Signing in with a password works as before, 2-step verification included.
+- A backup restore and **Erase all data** keep this server's Microsoft sign-in settings.
 
 ### Settings & branding (0.82.1)
 - The **Sign-in headline** box is gone from Admin panel → Settings & branding: the new sign-in page has no headline to show. The brand colour and the logo are unchanged.

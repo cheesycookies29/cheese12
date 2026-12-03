@@ -273,7 +273,7 @@ When 2-step verification becomes required, people without it are asked to set it
 
 ### Set up Microsoft sign-in
 
-With Microsoft sign-in, people sign in to CORE with their company Microsoft 365 account (**Sign in with Microsoft** on the sign-in page). It is off until you set it up. CORE creates no accounts: a Microsoft account signs in the existing, active CORE account with the same email address, and only for your company's own Microsoft directory and email domain.
+With Microsoft sign-in, people can sign in to CORE with their company Microsoft 365 account (**Sign in with Microsoft** on the sign-in page). It is always optional: the username and password keep working for everyone, so nobody is locked out when Microsoft is down or an account is not set up yet. It is off until you set it up. CORE creates no accounts: a Microsoft account signs in the existing, active CORE account whose **Sign-in email** is that Microsoft account's sign-in name, and only for your company's own Microsoft directory and email domains.
 
 **In Microsoft Entra** (entra.microsoft.com, as a Microsoft 365 administrator):
 
@@ -282,33 +282,47 @@ With Microsoft sign-in, people sign in to CORE with their company Microsoft 365 
 3. **Redirect URI:** choose **Web** and paste the **Redirect URI** CORE shows under **Admin panel → Sign-in & security → Microsoft sign-in** (click **Copy** there), for example `https://ltdc-core.com/api/auth/microsoft/callback`. It must match exactly. Click **Register**.
 4. On the app's **Overview**, copy the **Application (client) ID** and the **Directory (tenant) ID**.
 5. Open **Certificates & secrets → Client secrets → New client secret**. Name it *CORE*, choose an expiry (24 months at most), and click **Add**. Copy its **Value** at once: Entra shows it only this once. Put a reminder in your calendar a month before it expires.
-6. Open **API permissions**. **Microsoft Graph → User.Read** is there already; click **Add a permission → Microsoft Graph → Delegated permissions** and tick **openid**, **email** and **profile**. Click **Grant admin consent for** your company, so nobody is asked to consent.
+6. Open **API permissions**. **Microsoft Graph → User.Read** is there already; click **Add a permission → Microsoft Graph → Delegated permissions** and tick **openid** and **profile**. Click **Grant admin consent for** your company, so nobody is asked to consent.
 
 **In CORE:**
 
 1. Open **Admin panel → Sign-in & security** and scroll to **Microsoft sign-in**.
 2. Paste the **Directory (tenant) ID** and the **Application (client) ID**, and the client secret's **Value** under **Client secret**. Type your **Allowed email domains**, for example *lancastertechdev.com* (several with commas).
 3. Click **Test the connection**. CORE checks that it can reach your directory at Microsoft, read Microsoft's signing keys, and that the app and its secret work, and says plainly what to fix if not.
-4. Under **Microsoft sign-in**, choose:
-   - *On, alongside passwords*: the **Sign in with Microsoft** button shows above the username and password; either works.
-   - *Required for everyone except administrators*: everyone but administrators signs in with Microsoft only. Their password is refused with a message that points to the Microsoft button. Administrators keep their password and CORE's 2-step verification, as the way in when Microsoft is down: on the sign-in page they choose **Administrator? Sign in with a password**.
+4. Under **Microsoft sign-in**, choose *On, alongside username and password*. The **Sign in with Microsoft** button then shows above the username and password, with an *or* line between them; either way works. *Off* hides the button.
 5. Click **Save Microsoft sign-in**.
+6. Give each account its **Sign-in email** (below). Until it has one, that person keeps signing in with their password.
 
 ![Microsoft sign-in settings](admin-microsoft-signin.jpg)
 
-How an account is found, at someone's first Microsoft sign-in: CORE compares the Microsoft account's email (or its sign-in name) with each account's **Sign-in email** (Users & Access → Edit) and, except for administrators, the work email on the linked employee record. Then it remembers that Microsoft account on the CORE account (**Linked** in Users & Access) and finds it by that link from then on, so a change of email at Microsoft does not matter, and an email address later given to someone new cannot reach the old account. An administrator account is matched only by its own **Sign-in email**, which only administrators can change; HR can change an employee record's email.
+**Sign-in emails.** Microsoft sign-in finds an account only by its **Sign-in email** (**Users & Access → Edit**), which only administrators can set. It must be the person's Microsoft 365 sign-in name (their user principal name, usually their work email address, as on the Microsoft sign-in page), in an allowed domain. CORE does not use the email address a Microsoft account shows elsewhere, nor the work email on the employee record (HR can change that), so changing an employee record never lets anyone into an account. Whoever has that sign-in name at Microsoft can sign in to the account, administrators' accounts included: check each one.
 
-What is refused, with a plain message on the sign-in page and the reason in the **Audit log** (*Microsoft sign-in failed*): a Microsoft account from another directory, a guest account, an email outside the allowed domains, no CORE account with that email (*Your Microsoft account isn't linked to a CORE account. Ask your administrator.*), two accounts with the same email, a disabled account, and a CORE account already linked to a different Microsoft account.
+**Fill sign-in emails from HR work emails.** To start, you can copy the work emails HR keeps on the employee records:
 
-> **Note:** A sign-in with Microsoft does not ask for CORE's 2-step code: Microsoft's own checks (your company's multi-factor authentication in Microsoft 365) count instead. Administrators who sign in with their password still use CORE's 2-step verification. When Microsoft sign-in is required, CORE's 2-step policy and temporary passwords no longer apply to the others, as their password is not used.
+1. Under **Microsoft sign-in**, click **Fill sign-in emails from HR work emails…**.
+2. The list shows each account that has no sign-in email yet and whose employee record has a work email in an allowed domain: the account, its sign-in email now (none) and the HR work email. Nothing is ticked.
+3. Under *… accounts left as they are*, CORE lists the others and why: administrators' accounts (type theirs yourself), accounts that already have a sign-in email, work emails outside the allowed domains, a work email that is already another account's sign-in email or is on two employee records, and records without a work email.
+4. Tick the accounts to fill in (the box at the top ticks all), check the addresses, and click **Fill in the ticked accounts**.
 
-**When the client secret expires**, Microsoft sign-in stops working (*CORE could not confirm your Microsoft sign-in*; the audit log says *the client secret has expired*). Administrators still sign in with their password. In Entra, add a new client secret (step 5 above); in CORE, click **Replace** under **Client secret**, paste the new Value, **Test the connection** and save. Then delete the old secret in Entra.
+![Fill sign-in emails from HR work emails](admin-microsoft-fill.jpg)
+
+Only the ticked accounts change, and only if their work email is still the one shown (if HR changed it meanwhile, CORE leaves it and says so). Each one is in the **Audit log** (*Filled in a sign-in email from HR*).
+
+How an account is found, at someone's first Microsoft sign-in: CORE compares the Microsoft sign-in name with each account's **Sign-in email**. Then it remembers that Microsoft account on the CORE account (**Linked** in Users & Access) and finds it by that link from then on, so a change of name at Microsoft does not matter, and a name later given to someone new cannot reach the old account. Changing the **Sign-in email** of an account that is already linked does not undo the link: CORE says so when you save, records it in the audit log, and **Users & Access** shows the new sign-in email under the linked one. Click **Unlink Microsoft** if the account should be linked again by its new sign-in email.
+
+What is refused: a Microsoft account from another directory, a guest account (invited from another organisation), a sign-in name outside the allowed domains, no CORE account with that sign-in email, two accounts with the same one, a disabled account, and a CORE account already linked to a different Microsoft account. The sign-in page says only *CORE couldn't sign you in with Microsoft. Ask your administrator.*, so it tells nobody which accounts exist; the reason is in the **Audit log** (*Microsoft sign-in failed*). Look there when someone asks.
+
+> **Note:** A sign-in with Microsoft does not ask for CORE's 2-step code: Microsoft's own checks (your company's multi-factor authentication in Microsoft 365) count instead. A sign-in with a password still uses CORE's 2-step verification, temporary passwords and the 2-step policy, as before.
+
+**When the client secret expires**, Microsoft sign-in stops working (*CORE could not confirm your Microsoft sign-in*; the audit log says *the client secret has expired*). Everyone can still sign in with their password. In Entra, add a new client secret (step 5 above); in CORE, click **Replace** under **Client secret**, paste the new Value, **Test the connection** and save. Then delete the old secret in Entra.
+
+**Backups.** A restore, and **Erase all data**, keep the Microsoft sign-in settings of this server as they are: the client secret is encrypted with this server's key and could not be read from a backup anyway, and a backup must not turn sign-in on or point it at another directory. The accounts in a backup keep their sign-in emails and Microsoft links. On a new server, set up Microsoft sign-in again (the same Entra app, with a new client secret, and the new server's redirect URI added in Entra).
 
 ### See who uses Microsoft sign-in, and unlink an account
 
-1. Open **Admin panel → Users & Access**. Once Microsoft sign-in is on, the **Microsoft** column shows, for each account, **Linked** (with the Microsoft email), *Not yet* (with the email it will be matched on), or **No email**.
-2. An account with **No email** cannot use Microsoft sign-in. Click **Edit** and type its **Sign-in email**, or link it to an employee record with a work email. Under **Admin panel → Sign-in & security → Microsoft sign-in**, the link *… active accounts have no email* lists them all.
-3. To unlink (the wrong person was matched, or the person has a new Microsoft account), click **Unlink Microsoft** on the row and confirm. They are signed out; their next Microsoft sign-in links the account again by its email.
+1. Open **Admin panel → Users & Access**. Once Microsoft sign-in is on, the **Microsoft** column shows, for each account, **Linked** (with the Microsoft sign-in name), *Not yet* (with the sign-in email it will be matched on), or **No sign-in email**.
+2. An account with **No sign-in email** cannot use Microsoft sign-in yet (its password still works). Click **Edit** and type its **Sign-in email**, or use **Fill sign-in emails from HR work emails** (above). Under **Admin panel → Sign-in & security → Microsoft sign-in**, the link *… active accounts have no sign-in email* lists them all.
+3. To unlink (the wrong person was matched, or the person has a new Microsoft account), click **Unlink Microsoft** on the row and confirm. They are signed out; their next Microsoft sign-in links the account again by its sign-in email.
 
 ![Users & Access with the Microsoft column](admin-users-microsoft.jpg)
 
@@ -353,7 +367,7 @@ Chat messages, groups and reports are in the backup file; the files sent in chat
 2. Click **Download backup**. CORE saves one file with all the company's data, named after today's date. The page (and the **Dashboard**) shows when the last backup was downloaded, and by whom.
 3. To go back to a backup, click **Restore backup…**, pick the file, enter **your password** and click **Restore**. Everything now in CORE is replaced by the backup.
 
-Download a backup regularly and keep it somewhere safe and private: it holds pay, government IDs, bank accounts and the user accounts (passwords are stored as secure hashes). Attached files (medical certificates, ticket files, files on project tasks and deliverables) and the audit log are not in the backup file; copy the `data` folder for those. A restore keeps the current user accounts when the backup has none. CORE checks the user accounts in the file first: a backup with an invalid account, or with no active Administrator, is refused and nothing is changed. Roles and permissions in a backup are taken only as CORE writes them: an *Administrators only* permission in the file is dropped.
+Download a backup regularly and keep it somewhere safe and private: it holds pay, government IDs, bank accounts and the user accounts (passwords are stored as secure hashes). Attached files (medical certificates, ticket files, files on project tasks and deliverables) and the audit log are not in the backup file; copy the `data` folder for those. A restore keeps the current user accounts when the backup has none. A restore keeps this server's **Microsoft sign-in** settings (see *Set up Microsoft sign-in*). CORE checks the user accounts in the file first: a backup with an invalid account, or with no active Administrator, is refused and nothing is changed. Roles and permissions in a backup are taken only as CORE writes them: an *Administrators only* permission in the file is dropped.
 
 > **Note:** Restore only backups you downloaded from CORE yourself. The user accounts in the file replace the current ones.
 
@@ -511,7 +525,7 @@ Setting these up is described in CORE's README file and in the server set-up ins
 | Settings center | Every setting with its value, its default and whether it differs; restore defaults; the change history with undo; export and import of the company's settings |
 | Modules | Turn Human Resource Management, IT Asset Management, IT Service Desk, Sales & CRM, Project Management, Document Management and PDF Studio on or off for the company; show or hide what is coming soon (modules, integrations, Data replication) |
 | Settings & branding | Company details printed on payslips, the default work schedule, the brand colour and the logo |
-| Sign-in & security | 2-step verification policy, session lengths, request and failed sign-in limits, common passwords; Microsoft sign-in (the Entra app, the email domains, the redirect URI, Test the connection, Off / On / Required) |
+| Sign-in & security | 2-step verification policy, session lengths, request and failed sign-in limits, common passwords; Microsoft sign-in (the Entra app, the email domains, the redirect URI, Test the connection, Off / On, Fill sign-in emails from HR work emails) |
 | Help & guides | Every guide and whether the company edited it; links to the guide editor |
 | Chat | Who may chat (one to one, groups, project chats, files), the offices people can write to, the largest file and the kinds accepted, the minutes to change a message; the messages people reported, to keep or remove |
 | Document control | Documents for the whole company: the kinds of file accepted, upload size, space per person and versions kept, sharing inside the company and by link, days in the trash and check-out hours; storage, working links (turn off one or all), refused uploads and the integrity check |
@@ -548,10 +562,10 @@ Yes, with one of their recovery codes instead of the app's code. If they have no
 2-step secrets are sealed with a key kept on the server (`data/secret.key`), not in the backup. Copy that file with the backup, or have people sign in with a recovery code and set up 2-step verification again (or reset it for them).
 
 **Microsoft is down. Can we still sign in?**
-Administrators can: **Administrator? Sign in with a password**, with CORE's 2-step code. If Microsoft sign-in is *Required*, an administrator can set it to *On, alongside passwords* (or *Off*) until Microsoft is back, so the others can use their passwords.
+Yes: everyone signs in with their username and password, as always. Microsoft sign-in is only ever an extra way in.
 
 **What does CORE keep from Microsoft?**
-Only the Microsoft account's identifiers (object and directory IDs) and its email, on the CORE account, to find it again. CORE never keeps Microsoft's tokens, and the client secret is kept encrypted and never shown again. CORE needs to reach `login.microsoftonline.com` over HTTPS.
+Only the Microsoft account's identifiers (object and directory IDs) and its sign-in name, on the CORE account, to find it again. CORE never keeps Microsoft's tokens, and the client secret is kept encrypted and never shown again. CORE needs to reach `login.microsoftonline.com` over HTTPS.
 
 **People in the office are told there are too many failed sign-ins from this network.**
 Everyone behind one internet address shares the count. Raise **Failed sign-ins per network address** in **Admin panel → Sign-in & security**, or wait 15 minutes.

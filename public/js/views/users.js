@@ -31,7 +31,7 @@ function userForm(user, employees, isNew) {
         <small class="muted">Lets the person see their own attendance and payslips.</small>
       </label>
       <label class="field span-2"><span>Sign-in email <small class="muted">(optional)</small></span><input type="email" name="email" value="${user.email || ''}" autocomplete="off" spellcheck="false" placeholder="name@company.com" />
-        <small class="muted">For Sign in with Microsoft. Empty: the linked employee record's work email is used, except for Administrators, who need this.</small></label>
+        <small class="muted">For Sign in with Microsoft: the person's Microsoft 365 sign-in name (usually their work email). Microsoft sign-in finds the account only by this. Whoever has this name at Microsoft can sign in here.</small></label>
       ${isNew
         ? html`
           <label class="field"><span>Temporary password</span><input type="text" name="password" autocomplete="off" required /><small class="muted">At least 8 characters. Share it with the person privately.</small></label>
@@ -50,11 +50,16 @@ function wireRoleHints(form) {
   sync();
 }
 
-// Sign in with Microsoft (0.83): whether the account is linked, can be matched by email, or has no email.
+// Sign in with Microsoft (0.83): whether the account is linked, can be matched by its sign-in email,
+// or has none. A linked account whose sign-in email is not the Microsoft name it is linked with says so
+// (the link counts, not the email).
 function microsoftCell(u) {
-  if (u.microsoftLinked) return html`${badge('Linked', 'green')}<small>${u.microsoftLinked.email || ''}</small>`;
-  if (u.microsoftEmails?.length) return html`<span class="muted">Not yet</span><small>${u.microsoftEmails[0]}</small>`;
-  return badge('No email', 'amber');
+  if (u.microsoftLinked) {
+    const differs = u.microsoftLinked.email && u.email && u.microsoftLinked.email !== u.email;
+    return html`${badge('Linked', 'green')}<small>${u.microsoftLinked.email || ''}</small>${differs ? html`<small class="warn">Sign-in email is now ${u.email}</small>` : ''}`;
+  }
+  if (u.email) return html`<span class="muted">Not yet</span><small>${u.email}</small>`;
+  return badge('No sign-in email', 'amber');
 }
 
 export async function usersView(el, params = {}, query = {}) {
@@ -66,14 +71,14 @@ export async function usersView(el, params = {}, query = {}) {
   // The Microsoft column: once the company uses Microsoft sign-in, or anyone is linked.
   const ms = Boolean(ctx.microsoftSignIn?.enabled) || users.some((u) => u.microsoftLinked);
   const noEmail = query.filter === 'no-email';
-  const shown = noEmail ? users.filter((u) => u.active && !u.microsoftEmails?.length) : users;
+  const shown = noEmail ? users.filter((u) => u.active && !u.email) : users;
 
   mount(el, html`
     <header class="page-head">
       <div><h1>Users &amp; Access</h1><p class="muted">Who can sign in, with which account type, and how they sign in.</p></div>
       <div class="actions"><button class="btn primary" id="add-user">+ Add user</button></div>
     </header>
-    ${noEmail ? html`<p class="card muted small" role="status"><strong>${shown.length} active account${shown.length === 1 ? ' has' : 's have'} no email</strong>, so ${shown.length === 1 ? 'it' : 'they'} cannot use Sign in with Microsoft. Give each a <strong>Sign-in email</strong> (Edit), or link it to an employee record with a work email. <a href="#/admin/users">Show everyone</a></p>` : ''}
+    ${noEmail ? html`<p class="card muted small" role="status"><strong>${shown.length} active account${shown.length === 1 ? ' has' : 's have'} no sign-in email</strong>, so ${shown.length === 1 ? 'it' : 'they'} cannot use Sign in with Microsoft yet (the password still works). Give each a <strong>Sign-in email</strong> (Edit), or use <a href="#/admin/security">Fill sign-in emails from HR work emails</a> under Microsoft sign-in. <a href="#/admin/users">Show everyone</a></p>` : ''}
     <section class="card scroll-x">
       <table class="table">
         <thead><tr><th>User</th><th>Account type</th><th>Linked employee</th><th>Status</th><th>2-step</th>${ms || noEmail ? html`<th>Microsoft</th>` : ''}<th>Last sign-in</th><th></th></tr></thead>
@@ -133,7 +138,7 @@ export async function usersView(el, params = {}, query = {}) {
     if (!user) return;
 
     // Sign in with Microsoft: forget the link (a wrong match, or a new Microsoft account for the person).
-    if (t.dataset.unlink && (await confirmDialog(`Unlink ${user.name}'s Microsoft account (${user.microsoftLinked.email || 'linked'})? They are signed out. Their next Microsoft sign-in links the account again by its email, to whichever Microsoft account has it then.`, { title: 'Unlink Microsoft account', confirmLabel: 'Unlink' }))) {
+    if (t.dataset.unlink && (await confirmDialog(`Unlink ${user.name}'s Microsoft account (${user.microsoftLinked.email || 'linked'})? They are signed out. Their next Microsoft sign-in links the account again by its sign-in email, to whichever Microsoft account has that sign-in name then.`, { title: 'Unlink Microsoft account', confirmLabel: 'Unlink' }))) {
       try {
         await api.post(`/api/users/${user.id}/microsoft/unlink`);
         toast('Microsoft account unlinked.');
@@ -175,12 +180,13 @@ export async function usersView(el, params = {}, query = {}) {
         body: userForm(user, employees, false),
         onSubmit: async (f) => {
           const fd = new FormData(f);
-          await api.put(`/api/users/${user.id}`, {
+          const saved = await api.put(`/api/users/${user.id}`, {
             name: fd.get('name'), username: fd.get('username'), employeeId: fd.get('employeeId'), companyRole: fd.get('companyRole'), email: fd.get('email'),
             role: user.id === ctx.user.id ? user.role : fd.get('role'),
             active: user.id === ctx.user.id ? true : fd.has('active'),
           });
-          toast('User updated.');
+          // A new sign-in email on an account linked to Microsoft: the link stays (said, not undone).
+          toast(saved.notice ? `User updated. ${saved.notice}` : 'User updated.');
           if (user.id === ctx.user.id) return location.reload();
           reload();
         },
