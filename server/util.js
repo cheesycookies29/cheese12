@@ -49,6 +49,14 @@ export class FileReply {
   read() { return readFileSync(this.path); }
 }
 
+// An answer that sends the browser elsewhere (302): Sign in with Microsoft (0.83), whose two routes
+// are pages the browser opens, not calls from CORE's pages.
+export class Redirect {
+  constructor(location) {
+    this.location = location;
+  }
+}
+
 // The data holds pay, government IDs and password hashes: its files are for the app's account
 // only (0600), in folders only that account can open (0700). Best effort: Windows has no such modes.
 export function keepPrivate(target, mode = 0o600) {

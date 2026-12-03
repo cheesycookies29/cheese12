@@ -23,6 +23,7 @@ import { DEFAULT_BRANDING } from '../shared/brand.js';
 import { DEFAULT_CHAT_SETTINGS, mergeChatSettings } from '../shared/chat.js';
 import { SECURITY_DEFAULTS, securitySettings, twoFactorRequired } from './security.js';
 import { approvalSettings } from './approvals.js';
+import { ssoSettings, safeSsoSettings, SSO_DEFAULTS } from './sso.js';
 import { emptyHelpdesk } from './helpdesk.js';
 import { AREAS, SETTINGS, areaInfo, labelOf } from '../shared/settings-catalog.js';
 import {
@@ -72,6 +73,8 @@ function definitions(db) {
     schedule: { get: (d) => clone(d.settings.schedule), defaults: () => clone(DEFAULT_SETTINGS.schedule), save: (v) => ['PUT', '/api/settings', { schedule: v }], watch: SETTINGS_PUT },
     branding: { get: (d) => ({ ...DEFAULT_BRANDING, ...clone(d.settings.branding) }), defaults: () => clone(DEFAULT_BRANDING), save: (v) => ['PUT', '/api/settings', { branding: v }], watch: SETTINGS_PUT },
     security: { get: () => clone(securitySettings(db)), defaults: () => clone(SECURITY_DEFAULTS), save: (v) => ['PUT', '/api/security-settings', v], watch: [['PUT', /^\/api\/security-settings$/]] },
+    // Microsoft sign-in (0.83): changed on its own screen only (never imported), and never its secret.
+    microsoft: { get: () => safeSsoSettings(ssoSettings(db)), defaults: () => clone(SSO_DEFAULTS), watch: [['PUT', /^\/api\/security-settings\/microsoft$/]] },
     modules: { get: (d) => cleanModuleConfig(d.modules), defaults: () => defaultModuleConfig(), save: (v) => ['PUT', '/api/admin/modules', { modules: v }], watch: [['PUT', /^\/api\/admin\/modules$/]] },
     roles: { get: (d) => cleanOverrides(d.roleOverrides), defaults: () => ({}), save: (v) => ['PUT', '/api/admin/roles', { overrides: v }], watch: [['PUT', /^\/api\/admin\/roles$/]] },
     location: { get: (d) => ({ ...DEFAULT_LOCATION_SETTINGS, ...clone(d.settings.location) }), defaults: () => clone(DEFAULT_LOCATION_SETTINGS), save: (v) => ['PUT', '/api/location-settings', v], watch: [['PUT', /^\/api\/location-settings$/]] },

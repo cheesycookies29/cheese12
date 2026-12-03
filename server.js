@@ -14,7 +14,7 @@ import { PDF_LIMITS } from './shared/pdf-studio.js';
 import { DIRECT_UPLOAD_BYTES } from './server/tools-pdf.js';
 import { DOCS_CHUNK_BYTES } from './server/documents.js';
 import { CHAT_FILE_BODY } from './server/chat.js';
-import { FileReply, errorBody } from './server/util.js';
+import { FileReply, Redirect, errorBody } from './server/util.js';
 
 // CORE_APP_DIR: where public/ and shared/ live (the single .exe unpacks them there).
 const ROOT = process.env.CORE_APP_DIR || path.dirname(fileURLToPath(import.meta.url));
@@ -26,7 +26,10 @@ const DB_FILE = process.env.DB_FILE || path.join(ROOT, 'data', 'db.json');
 
 const db = openDb(DB_FILE);
 // Rate limits are on; RATE_LIMITS=off only for scripted runs such as the guide screenshots.
-const api = createApi(db, { rateLimits: process.env.RATE_LIMITS !== 'off' });
+// SSO_TEST_AUTHORITY: a fake Microsoft on this computer (http://127.0.0.1:…), for the browser checks
+// and screenshots only (scripts/fake-microsoft.mjs); any other value is ignored.
+const testAuthority = /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.SSO_TEST_AUTHORITY || '') ? process.env.SSO_TEST_AUTHORITY : null;
+const api = createApi(db, { rateLimits: process.env.RATE_LIMITS !== 'off', ...(testAuthority ? { sso: { authority: testAuthority, allowHttp: true } } : {}) });
 // The Content-Security-Policy for CORE's pages, with the hashes of their small inline scripts.
 const PAGE_POLICY = pagePolicy(ROOT);
 // HTTPS directly, or through the HTTPS proxy on this computer (Caddy): then browsers are told to stay on HTTPS.
@@ -263,6 +266,8 @@ const server = http.createServer(async (req, res) => {
       });
     } else if (['POST', 'PUT', 'PATCH'].includes(req.method)) body = await readBody(req, bodyLimit(req, url));
     const { data, headers } = await api(req, url, body);
+    // Sign in with Microsoft: to Microsoft's sign-in page, or back into CORE.
+    if (data instanceof Redirect) return send(res, 302, '', 'text/plain', { ...headers, Location: data.location });
     // A file on disk (a large PDF export) is streamed from there.
     if (data instanceof FileReply) return sendFile(res, data, headers);
     // A file to download (project attachments) is sent as bytes; everything else as JSON.

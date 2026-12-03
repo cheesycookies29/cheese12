@@ -129,6 +129,10 @@ test('what the browser sees of an account never includes the password hash or 2-
   const u = publicUser({ id: '1', username: 'a', passwordHash: 'scrypt$x$y', twoFactor: { secret: 's', enabledAt: '2026-01-01', recovery: [{ hash: 'h' }] }, twoFactorPending: { secret: 'p' } });
   assert.deepEqual(Object.keys(u).sort(), ['id', 'twoFactorEnabled', 'username']);
   assert.equal(u.twoFactorEnabled, true);
+  // A link to a Microsoft account (0.83): when and with which email, never its ids.
+  const linked = publicUser({ id: '1', microsoft: { oid: 'o-1', tid: 't-1', linkedAt: '2026-12-10T00:00:00Z', email: 'a@x.com' } });
+  assert.deepEqual(linked.microsoftLinked, { at: '2026-12-10T00:00:00Z', email: 'a@x.com' });
+  assert.ok(!JSON.stringify(linked).includes('o-1') && !JSON.stringify(linked).includes('t-1'));
 });
 
 test('security settings: ranges, the 2-step policy, and idle time within the longest session', () => {

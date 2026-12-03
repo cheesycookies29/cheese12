@@ -48,10 +48,13 @@ import { registerCustomApp } from './customapp/index.js';
 import { CA_COLLECTIONS } from './customapp/events/model.js';
 import { addDemoEvent, removeDemoEvents } from './customapp/events/demo.js';
 import { registerChatRoutes, addChatDemo, removeChatDemo, restoreChat, forgetChatUser } from './chat.js';
+import { ssoSettings, passwordOff, publicSso, EMAIL_RE, GUID_RE } from './sso.js';
+import { registerSsoRoutes } from './sso-routes.js';
+import { PASSWORD_OFF_MESSAGE } from '../shared/sso.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // Changes that are records in themselves, or not about company data: no generic audit entry.
-const USER_AUDIT_FIELDS = ['name', 'username', 'role', 'companyRole', 'active', 'employeeId', 'helpdeskAgent', 'crmAccess', 'pmAccess', 'mustChangePassword'];
+const USER_AUDIT_FIELDS = ['name', 'username', 'email', 'role', 'companyRole', 'active', 'employeeId', 'helpdeskAgent', 'crmAccess', 'pmAccess', 'mustChangePassword'];
 const UNAUDITED = /^\/api\/(me\/clock|clock|auth\/logout|feedback|me\/feedback|public\/)/;
 // Requests a page makes by itself while open (GET): not activity for the idle sign-out.
 const UNATTENDED = new Set(['/api/notifications/count', '/api/me/chat/count', '/api/me/chat/wait']);
@@ -300,6 +303,17 @@ function validateUser(input, db, existingId) {
     if (other) throw new HttpError(400, `That employee is already linked to the account "${other.username}".`);
   }
   if (u.role === 'employee' && !u.employeeId) throw new HttpError(400, 'Employee accounts must be linked to an employee record.');
+  // The account's own sign-in email (0.83), for Sign in with Microsoft: optional; not sent: unchanged.
+  if (Object.hasOwn(input, 'email')) {
+    const email = String(input.email ?? '').trim().toLowerCase();
+    if (email && (email.length > 254 || !EMAIL_RE.test(email))) throw new HttpError(400, 'Write the sign-in email as a full address, e.g. ana.reyes@lancastertechdev.com, or leave it empty.');
+    if (email) {
+      const workEmail = (x) => x.employeeId && db.data.employees.find((e) => e.id === x.employeeId)?.email?.toLowerCase();
+      const other = db.data.users.find((x) => x.id !== existingId && (x.email === email || workEmail(x) === email));
+      if (other) throw new HttpError(400, `The email ${email} is already used by the account "${other.username}". Each account needs its own.`);
+    }
+    u.email = email || null;
+  }
   return u;
 }
 
@@ -353,6 +367,14 @@ function backupUsers(list) {
     for (const k of ['mustChangePassword', 'helpdeskAgent', 'crmAccess', 'pmAccess', 'pmDigest', 'demo']) if (!optional(raw[k], (v) => typeof v === 'boolean')) throw bad(i, `has an invalid "${k}"`);
     for (const k of ['createdAt', 'lastLoginAt']) if (!optional(raw[k], (v) => isText(v, 40))) throw bad(i, `has an invalid "${k}"`);
     const u = { id: raw.id, username: raw.username, name: raw.name.trim(), role: raw.role, employeeId: raw.employeeId || null, active: raw.active, passwordHash: raw.passwordHash };
+    // Sign in with Microsoft (0.83): the account's sign-in email and its link to a Microsoft account.
+    if (!optional(raw.email, (v) => isText(v, 254) && EMAIL_RE.test(v))) throw bad(i, 'has an invalid sign-in email');
+    if (raw.email) u.email = raw.email.toLowerCase();
+    if (raw.microsoft !== undefined && raw.microsoft !== null) {
+      const m = raw.microsoft;
+      if (typeof m !== 'object' || !GUID_RE.test(m.oid || '') || !GUID_RE.test(m.tid || '') || !optional(m.linkedAt, (v) => isText(v, 40)) || !optional(m.email, (v) => isText(v, 254))) throw bad(i, 'has an invalid link to a Microsoft account');
+      u.microsoft = { oid: m.oid, tid: m.tid, linkedAt: m.linkedAt || null, email: m.email || null };
+    }
     for (const k of ['mustChangePassword', 'helpdeskAgent', 'crmAccess', 'pmAccess', 'pmDigest', 'demo', 'createdAt', 'lastLoginAt']) if (raw[k] !== undefined && raw[k] !== null) u[k] = raw[k];
     // Modules pinned to the front of the CORE home (0.40): unknown ones are dropped, not refused.
     const pinned = cleanFavoriteModules(raw.favoriteModules);
@@ -542,7 +564,7 @@ function clock(db, emp, action, body = {}, source = 'self') {
 
 // rateLimits: on in the running app (server.js); off where tests call the API directly.
 // digestMail and digestClock: tests replace how the Projects digest sends and what time it is.
-export function createApi(db, { rateLimits = false, digestMail, digestClock, eventOutbox } = {}) {
+export function createApi(db, { rateLimits = false, digestMail, digestClock, eventOutbox, sso: ssoOptions = {} } = {}) {
   const secrets = createSecrets(db.dir);
   // The audit chain is sealed with a key made from the server key. Where keyed entries begin is
   // kept in the settings (never taken from a restored backup: see replaceData).
@@ -627,8 +649,14 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
     const token = sessions.create(user.id, client);
     return { data: { user: authUser(user) }, headers: { 'Set-Cookie': sessionCookie(token, { maxAge: sessions.maxAgeSeconds(), secure: client.https }) } };
   }
+  // Sign in with Microsoft required (0.83): a non-administrator's password is not used to sign in, so
+  // neither a temporary password to replace nor CORE's 2-step verification (Microsoft's own sign-in
+  // checks are what count) stands in their way.
+  const noPassword = (user) => passwordOff(ssoSettings(db), user);
+  const mustChangePassword = (user) => Boolean(user.mustChangePassword) && !noPassword(user);
+  const needsTwoFactorSetup = (user) => twoFactorRequired(sec(), user) && !user.twoFactor?.enabledAt && !noPassword(user);
   // The signed-in account as the browser sees it, with whether 2-step verification must be set up first.
-  const authUser = (user) => ({ ...publicUser(user), isApprover: isApprover(db, user), inProjects: isProjectMember(db, user), timesheet: timesheetAccess(db, user), twoFactorSetupRequired: twoFactorRequired(sec(), user) && !user.twoFactor?.enabledAt });
+  const authUser = (user) => ({ ...publicUser(user), mustChangePassword: mustChangePassword(user), isApprover: isApprover(db, user), inProjects: isProjectMember(db, user), timesheet: timesheetAccess(db, user), twoFactorSetupRequired: needsTwoFactorSetup(user) });
   const requirePassword = (user, password) => {
     if (!verifyPassword(String(password || ''), user.passwordHash)) throw new HttpError(400, 'Your password is not right.');
   };
@@ -672,6 +700,8 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
   // shows what the server allows.
   route('GET', '/api/auth/status', 'public', ({ user }) => ({
     setupRequired: users().length === 0, user: user ? authUser(user) : null, brand: publicBrand(db.data.settings),
+    // Sign in with Microsoft (0.83): only whether it is on, and whether passwords are folded away.
+    microsoftSignIn: publicSso(ssoSettings(db)),
     ...(user ? { roleOverrides: roleOverrides(), modules: cleanModuleConfig(db.data.modules) } : {}),
   }));
   route('POST', '/api/auth/setup', 'public', ({ body, client }) => {
@@ -704,6 +734,12 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
       throw new HttpError(401, rightPassword ? 'This account is disabled. Contact your administrator.' : 'Incorrect username or password.');
     }
     throttle.reset(username);
+    // Microsoft sign-in required (0.83): said only once the password is right, so it tells nobody
+    // which usernames are administrators'.
+    if (noPassword(user)) {
+      audit.record('auth.login-failed', { entity: 'user', entityId: user.id, label: username.slice(0, 64), note: 'Password sign-in is off: the company requires Microsoft sign-in', actor: { name: user.name, ip: client.ip } });
+      throw new HttpError(403, PASSWORD_OFF_MESSAGE, { code: 'password-off' });
+    }
     // With 2-step verification on, the password alone does not sign in: the code comes next.
     if (user.twoFactor?.enabledAt) {
       const challenge = randomBytes(24).toString('hex');
@@ -717,7 +753,7 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
   route('POST', '/api/auth/2fa', 'public', ({ body, client }) => {
     const id = String(body.challenge || '');
     const c = challenges.get(id);
-    const user = c && c.expires > Date.now() && users().find((u) => u.id === c.userId && u.active);
+    const user = c && c.expires > Date.now() && users().find((u) => u.id === c.userId && u.active && !noPassword(u));
     if (!user || !user.twoFactor?.enabledAt) {
       challenges.delete(id);
       throw new HttpError(401, 'The sign-in has expired. Enter your username and password again.');
@@ -842,6 +878,9 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
     return { ...next, policies: TWO_FACTOR_POLICIES };
   });
 
+  // ----- Sign in with Microsoft (server/sso.js, server/sso-routes.js, 0.83) -----
+  const sso = registerSsoRoutes(route, db, { audit, limits, secrets, sessions, startSession, ...ssoOptions });
+
   // ----- Profile pictures -----
   // Everyone's own small picture, shown instead of their initials. A square JPEG, PNG or WebP (by its
   // first bytes, never SVG), made small in the browser, at most 300 KB; or an animated GIF as it is
@@ -952,7 +991,7 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
     return profileOf(u, me);
   });
 
-  route('GET', '/api/users', 'users.manage', () => users().map((u) => ({ ...publicUser(u), sessions: sessions.list(u.id).length, twoFactorRequired: twoFactorRequired(sec(), u) })));
+  route('GET', '/api/users', 'users.manage', () => users().map((u) => ({ ...publicUser(u), sessions: sessions.list(u.id).length, twoFactorRequired: twoFactorRequired(sec(), u), microsoftEmails: sso.emailsOf(u) })));
   route('POST', '/api/users', 'users.manage', ({ body }) => {
     const user = { id: randomUUID(), ...validateUser(body, db) };
     const companyRole = companyRoleFrom(body);
@@ -1475,8 +1514,8 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
   function authorize(r, user, method, pathname) {
     if (r.permission !== 'public') {
       if (!user) throw new HttpError(401, 'Please sign in.');
-      if (user.mustChangePassword && !r.duringPasswordChange) throw new HttpError(403, 'Please change your password first.');
-      if (!r.duringPasswordChange && twoFactorRequired(sec(), user) && !user.twoFactor?.enabledAt) throw new HttpError(403, 'Set up 2-step verification first.');
+      if (mustChangePassword(user) && !r.duringPasswordChange) throw new HttpError(403, 'Please change your password first.');
+      if (!r.duringPasswordChange && needsTwoFactorSetup(user)) throw new HttpError(403, 'Set up 2-step verification first.');
     }
     const mod = moduleOfApi(method, pathname);
     if (mod && !moduleOn(db.data.modules, mod) && user?.role !== 'admin') throw new HttpError(403, `${moduleName(mod)} is turned off for the company. An administrator can turn it on in the Admin panel, under Modules.`);

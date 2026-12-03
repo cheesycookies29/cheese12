@@ -22,11 +22,12 @@ export function validatePassword(password, who = {}, settings) {
   checkPassword(password, who, settings);
 }
 
-// What the browser may see of an account: never the password hash or the 2-step secret or codes.
+// What the browser may see of an account: never the password hash or the 2-step secret or codes. Of a
+// link to a Microsoft account (0.83), when it was made and with which email, not its ids.
 export function publicUser(user) {
   if (!user) return null;
-  const { passwordHash, twoFactor, twoFactorPending, ...rest } = user;
-  return { ...rest, twoFactorEnabled: Boolean(twoFactor?.enabledAt) };
+  const { passwordHash, twoFactor, twoFactorPending, microsoft, ...rest } = user;
+  return { ...rest, twoFactorEnabled: Boolean(twoFactor?.enabledAt), ...(microsoft?.oid ? { microsoftLinked: { at: microsoft.linkedAt || null, email: microsoft.email || null } } : {}) };
 }
 
 export function parseCookies(header = '') {
