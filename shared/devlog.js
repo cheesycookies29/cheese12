@@ -29,6 +29,18 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.84.7-alpha',
+    date: '2026-12-03',
+    title: 'The guest page in CORE\'s look (Ink band)',
+    modules: ['customapp'],
+    notes: 'Draft B of three shown to the client ("Ink band"), chosen by them. Styling only: the flow, words and buttons are as they were.',
+    changes: [
+      ['improved', 'customapp', 'public/event.html: the header is a --brand band with a gold kicker (#ev-kicker), the event name and date, and a faint gold outline of the CORE mark (aria-hidden); main is lifted 34 px over it, the card has a soft shadow; header text and card share the 520 px column.'],
+      ['improved', 'customapp', 'public/event.html: the footer line "Data powered by Lancaster CORE technology" became the lockup: the CORE mark, CORE, a rule, Powered by Lancaster.'],
+      ['improved', 'customapp', 'public/js/event.js: kicker() sets Guest check-in, Your seat (seated) or Your invitation.'],
+    ],
+  },
+  {
     version: '0.84.6-alpha',
     date: '2026-12-03',
     title: 'Find guest: the whole list scrolls',

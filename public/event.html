@@ -29,12 +29,17 @@
     * { box-sizing: border-box; }
     html, body { margin: 0; background: var(--bg); }
     body { min-height: 100vh; display: flex; flex-direction: column; }
-    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 16px; }
+    /* Ink band (0.84.7): maroon band, faint gold CORE mark, the card lifted over it. */
+    header { background: var(--brand); color: #fff; padding: 18px 0 50px; position: relative; overflow: hidden; }
     header .in, main, footer { width: 100%; max-width: 520px; margin: 0 auto; }
-    header strong { display: block; font-size: 17px; overflow-wrap: anywhere; }
-    header small { color: var(--muted); font-size: 14px; }
-    main { flex: 1; padding: 20px 16px 32px; }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+    header .in { position: relative; padding: 0 16px; }
+    header .wm { position: absolute; top: -30px; right: max(-38px, calc((100% - 520px) / 2 - 38px)); width: 170px; height: 170px; opacity: 0.35; pointer-events: none; fill: none; stroke: #f2c373; stroke-width: 5; }
+    header .kicker { display: block; color: #f2c373; font-size: 12px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; }
+    header strong { display: block; font-size: 22px; line-height: 1.2; margin-top: 4px; padding-right: 72px; overflow-wrap: anywhere; }
+    header #ev-date { display: block; color: #f1d9dd; font-size: 14px; margin-top: 2px; }
+    main { flex: 1; padding: 0 16px 32px; margin-top: -34px; position: relative; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; box-shadow: 0 8px 24px rgba(17, 24, 39, 0.08); }
+    :root[data-theme='dark'] .card { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
     h1 { font-size: 24px; line-height: 1.25; margin: 0 0 10px; outline: none; overflow-wrap: anywhere; }
     p { margin: 8px 0; color: var(--text-2); }
     label { display: block; font-weight: 600; margin: 14px 0 6px; }
@@ -76,14 +81,18 @@
     .big { text-transform: uppercase; }
     footer { padding: 12px 16px 24px; color: var(--muted); font-size: 14px; text-align: center; }
     .keep { color: var(--muted); font-size: 15px; margin: 14px 0 0; }
-    footer .powered { display: block; margin-top: 10px; font-size: 12px; letter-spacing: 0.03em; }
+    /* CORE lockup (0.84.7). */
+    footer .lock { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; color: var(--text-2); font-size: 12px; letter-spacing: 0.03em; }
+    footer .lock svg { width: 20px; height: 20px; fill: var(--brand-text); flex: none; }
+    footer .lock .w { font-weight: 800; letter-spacing: 0.2em; color: var(--brand-text); font-size: 13px; }
+    footer .lock .sep { width: 1px; height: 16px; background: var(--border-strong); }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
   </style>
 </head>
 <body>
-  <header><div class="in"><strong id="ev-name">Event check-in</strong><small id="ev-date"></small></div></header>
+  <header><svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="m" viewBox="-266 -266 532 532"><polygon points="-154,-262 156,-262 228,-190 -6,-190 -112,-84 -84,-56 16,-156 262,-156 262,156 190,228 190,-6 84,-112 -84,56 -154,-14"/><polygon points="154,262 -156,262 -228,190 6,190 112,84 84,56 -16,156 -262,156 -262,-156 -190,-228 -190,6 -84,112 84,-56 154,14"/></symbol></svg><svg class="wm" aria-hidden="true" focusable="false"><use href="#m"/></svg><div class="in"><small class="kicker" id="ev-kicker">Guest check-in</small><strong id="ev-name">Event check-in</strong><small id="ev-date"></small></div></header>
   <main><div class="card" id="box" aria-live="polite"><p>Loading…</p></div><p class="status" id="updated" aria-live="off"></p></main>
-  <footer>If this page does not work, please go to the registration desk.<small class="powered">Data powered by Lancaster CORE technology</small></footer>
+  <footer>If this page does not work, please go to the registration desk.<span class="lock"><svg aria-hidden="true" focusable="false"><use href="#m"/></svg><span class="w">CORE</span><span class="sep" aria-hidden="true"></span><span class="by">Powered by Lancaster</span></span></footer>
   <script type="module" src="/js/event.js"></script>
 </body>
 </html>

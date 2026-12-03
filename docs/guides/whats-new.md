@@ -9,6 +9,9 @@ order: 2
 
 ## December 2026
 
+### The guest page in CORE's look (0.84.7)
+- Corp Comm YEP tool: the guest page (check-in, your seat, invitations) now shows the event's name on a maroon band with a faint gold CORE mark, a small gold line saying what the page is for (*Guest check-in*, *Your seat*, *Your invitation*), the card lifted over the band, and the CORE mark with *CORE | Powered by Lancaster* at the bottom (in place of the *Data powered by Lancaster CORE technology* line). Nothing a guest does changes. See [The guest page](custom-app-events#the-guest-page).
+
 ### Find guest: the whole list scrolls (0.84.6)
 - Corp Comm YEP tool: the **Find guest** list scrolls inside its box and loads more guests as you reach the end, so every guest can be reached (before, it stopped at 60 and asked you to type more of the name). The line under the list says how many are shown. See [Find a guest at the desk](custom-app-events#find-a-guest-at-the-desk).
 

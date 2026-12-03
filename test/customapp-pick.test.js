@@ -250,7 +250,18 @@ describe('Guest page: seated note and footer; Find guest: Upload guest list (0.8
     const seated = src.slice(src.indexOf("if (st.state === 'seated')"), src.indexOf("} else if (st.state === 'pending')"));
     assert.match(seated, /<p class="keep" id="keep-open">Keep this page open in your browser: if your table changes, it updates here\.<\/p>/);
     const page = fs.readFileSync(new URL('../public/event.html', import.meta.url), 'utf8');
-    assert.match(page, /<footer>If this page does not work, please go to the registration desk\.<small class="powered">Data powered by Lancaster CORE technology<\/small><\/footer>/);
+    // 0.84.7 (Ink band): the footer line became the CORE lockup: the mark, CORE, Powered by Lancaster.
+    assert.match(page, /<footer>If this page does not work, please go to the registration desk\.<span class="lock"><svg [^>]*aria-hidden="true"[^>]*>.*<\/svg><span class="w">CORE<\/span><span class="sep" aria-hidden="true"><\/span><span class="by">Powered by Lancaster<\/span><\/span><\/footer>/);
+  });
+  test('GIVEN the guest page WHEN it loads THEN the Ink band: the maroon header with the gold kicker and the faint CORE mark, the card lifted over it; the kicker follows the screen (0.84.7)', () => {
+    const page = fs.readFileSync(new URL('../public/event.html', import.meta.url), 'utf8');
+    assert.match(page, /header \{ background: var\(--brand\); color: #fff;/);
+    assert.match(page, /<header><svg [^>]*><symbol id="m"[^>]*>.*<\/symbol><\/svg><svg class="wm" aria-hidden="true" focusable="false"><use href="#m"\/><\/svg>/);
+    assert.match(page, /<small class="kicker" id="ev-kicker">Guest check-in<\/small>/);
+    assert.match(page, /main \{ flex: 1; padding: 0 16px 32px; margin-top: -34px;/);
+    const src = fs.readFileSync(new URL('../public/js/event.js', import.meta.url), 'utf8');
+    assert.match(src, /kicker\(st\.state === 'seated' \? 'Your seat' : 'Guest check-in'\)/);
+    assert.match(src, /kicker\('Your invitation'\)/);
   });
 
   test('GIVEN Find guest WHEN the Super Administrator opens it THEN Upload guest list opens the same upload as Setup (staff do not see it)', () => {

@@ -298,7 +298,7 @@ Each event has its own guest page, */event/* and the event's code (shown on **Ev
 - Anything else gives the desk code (see **Help a guest who shows a code**).
 - Checking in again from another phone shows the same status, never a second check-in; the guest's sheet then says *Verified again from another device* (the Super Administrator taps **Seen**). **End it on every device** on the sheet (the guest's owner) stops the page on a lost phone.
 - After the doors, with **Self check-in open** turned off, the page sends everyone to the desk.
-- Every guest page ends with *If this page does not work, please go to the registration desk.* and, in small type, *Data powered by Lancaster CORE technology*.
+- The guest page wears CORE's look: the event's name on a maroon band at the top (with a faint gold CORE mark), over a small gold line that says what the page is for (*Guest check-in*, *Your seat* once seated, *Your invitation* on an invitation link), and the card lifted over the band. Every guest page ends with *If this page does not work, please go to the registration desk.* and the CORE mark with *CORE | Powered by Lancaster*.
 
 **Check-in by name.** When the Super Administrator sets **Event control → Switches → Guest check-in** to *First and last name (guest list)*, the page says *Type your first and last name as they appear on your invitation (the guest list).* and asks for the **First name** and the **Last name** only (the phone offers the name it knows), with the same window, switches, presence key and limits as before. The name is checked against the guest list you uploaded:
 

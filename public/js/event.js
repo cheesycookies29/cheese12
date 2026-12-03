@@ -58,6 +58,11 @@ let seq = null;
 let backoff = 0;
 let pendingSince = Number(store.get(`${STORE}:pending`)) || 0;
 
+// The small gold line over the event's name in the Ink band (0.84.7): what this page is for now.
+const kicker = (t) => {
+  const k = document.getElementById('ev-kicker');
+  if (k) k.textContent = t;
+};
 function show(html, { focus = true } = {}) {
   // The status region announces each new screen; the name list turns it off while it updates (0.84).
   box.setAttribute('aria-live', 'polite');
@@ -74,6 +79,7 @@ function render(st, { focus = true, at = Date.now() } = {}) {
   last = { ...st, at };
   store.set(`${STORE}:last`, JSON.stringify(last));
   const name = st.title || st.firstName || '';
+  kicker(st.state === 'seated' ? 'Your seat' : 'Guest check-in');
   if (st.state === 'seated') {
     store.del(`${STORE}:pending`);
     // "Your table: TABLE 5 · Seat 3" (the table in capitals by the style, 0.84).
@@ -420,6 +426,7 @@ function renderInvite(v, { focus = true, changing = false } = {}) {
     return;
   }
   document.getElementById('ev-name').textContent = v.event.name;
+  kicker('Your invitation');
   document.title = `${v.event.name}: your invitation`;
   const name = v.guest.name || v.guest.firstName || '';
   const details = v.event.details?.length ? `<ul class="details" id="ev-details">${v.event.details.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : '';

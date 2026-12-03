@@ -1632,7 +1632,9 @@ await journey('Event pick your name (venue QR only): the switch needs the presen
   if (!/Your table:/.test(await textOf(p, '#box')) || (await textOf(p, '#st-tag')).trim() !== 'SEATED') throw new Error(`Seated: ${await textOf(p, '#box')}`);
   // 0.84.2: keep the page open for changes, and the quiet line at the bottom.
   if ((await textOf(p, '#keep-open')).trim() !== 'Keep this page open in your browser: if your table changes, it updates here.') throw new Error(`The keep-open note: ${await textOf(p, '#box')}`);
-  if ((await textOf(p, 'footer .powered')).trim() !== 'Data powered by Lancaster CORE technology') throw new Error('The footer line is missing.');
+  // 0.84.7 (Ink band): the CORE lockup at the bottom, and the kicker says Your seat.
+  if ((await textOf(p, 'footer .lock')).trim() !== 'COREPowered by Lancaster' || !(await p.locator('footer .lock svg use').count())) throw new Error(`The CORE lockup: ${await textOf(p, 'footer')}`);
+  if ((await textOf(p, '#ev-kicker')).trim() !== 'Your seat') throw new Error(`The kicker on the seated screen: ${await textOf(p, '#ev-kicker')}`);
   // A walk-in: a name on the list is told to pick it; a new name is checked in, seated, and sees the table.
   const w = await guestPhone();
   pages.push(w);
