@@ -354,7 +354,8 @@ export async function findGuestView(el, params, query) {
     <div class="chips ca-chips ca-rsvp-chips" role="group" aria-label="RSVP">
       ${[['', 'Any RSVP'], ['yes', 'Said Yes'], ['no', 'Said No'], ['noreply', 'No reply'], ['not_invited', 'Not invited']].map(([v, l]) => html`<button type="button" class="chip ${v === rsvp ? 'on' : ''}" data-rsvp-f="${v}" aria-pressed="${v === rsvp}">${l}</button>`)}
     </div>
-    <div id="ca-results" class="card ca-results" aria-live="polite"></div>
+    <div id="ca-results" class="card ca-results" tabindex="0" aria-label="Guests"></div>
+    <p class="muted small ca-count" id="ca-count" aria-live="polite"></p>
     <div class="ca-groupbar" data-groupbar hidden role="region" aria-label="Group"></div>
     <p class="ca-walkin-row"><button type="button" class="btn" data-walkin>${icon('userPlus', 16)} Add walk-in</button> <small class="muted">Someone not on the list, or tick guests waiting for a table to seat them together.</small></p>
     ${ev.role === 'super' ? html`<p class="ca-walkin-row"><button type="button" class="btn" data-add-guest>${icon('plus', 16)} Add guest</button> <small class="muted">Put one guest on the list by hand, with their details.</small></p>` : ''}
@@ -391,6 +392,10 @@ export async function findGuestView(el, params, query) {
   strip(ev.counts);
   let timer = 0;
   let seq = 0;
+  const PAGE = 100;
+  let want = PAGE;
+  let loaded = { count: 0, total: 0 };
+  let loading = false;
   async function search() {
     const n = ++seq;
     const q = el.querySelector('#ca-q').value.trim();
@@ -399,28 +404,62 @@ export async function findGuestView(el, params, query) {
       const found = await findOrReferral(id, q);
       if (n !== seq) return;
       mount(el.querySelector('#ca-results'), found.html);
+      mount(el.querySelector('#ca-count'), html``);
       return wireFound(el.querySelector('#ca-results'), id, found, async () => {
         search();
         strip((await api.get(`/api/customapp/events/${id}`)).counts);
       });
     }
-    const r = await api.get(`/api/customapp/events/${id}/guests?q=${encodeURIComponent(q)}&status=${status}${rsvp ? `&rsvp=${rsvp}` : ''}${mine ? '&mine=1' : ''}${door ? '&source=door' : ''}&limit=60`);
-    if (n !== seq) return;
-    lastGuests = r.guests;
-    mount(el.querySelector('#ca-results'), r.guests.length ? html`<ul class="ca-list">${r.guests.map((g) => html`<li class="${g.arrival?.state === 'checked_in' && !g.seat ? 'ca-qli' : ''}">${g.arrival?.state === 'checked_in' && !g.seat ? pickBox(g) : ''}<button type="button" class="ca-guest" data-guest="${g.id}">
+    // The whole list (0.84.6), a page at a time: the first 100, then more as the box is scrolled
+    // to its end (or with Show more). After a change the same number is loaded again, so the place
+    // in the list is kept; a new search or filter starts at the top.
+    const params = `q=${encodeURIComponent(q)}&status=${status}${rsvp ? `&rsvp=${rsvp}` : ''}${mine ? '&mine=1' : ''}${door ? '&source=door' : ''}`;
+    const shown = [];
+    let total = 0;
+    do {
+      const r = await api.get(`/api/customapp/events/${id}/guests?${params}&offset=${shown.length}&limit=${Math.min(300, want - shown.length)}`);
+      if (n !== seq) return;
+      total = r.total;
+      shown.push(...r.guests);
+      if (!r.guests.length) break;
+    } while (shown.length < Math.min(want, total));
+    lastGuests = shown;
+    loaded = { count: shown.length, total };
+    const box = el.querySelector('#ca-results');
+    mount(box, shown.length ? html`<ul class="ca-list">${shown.map((g) => html`<li class="${g.arrival?.state === 'checked_in' && !g.seat ? 'ca-qli' : ''}">${g.arrival?.state === 'checked_in' && !g.seat ? pickBox(g) : ''}<button type="button" class="ca-guest" data-guest="${g.id}">
         <span class="grow"><strong>${g.displayName}</strong><small>${[g.company, g.industry].filter(Boolean).join(' · ')}</small></span>
         <span class="ca-tags">${g.addedAtDoor ? doorBadge(g) : badge(g.classLabel, g.classification === 'preferred' ? 'brand' : '')}${statusBadge(g)}${rsvp || g.rsvpStatus === 'yes' || g.rsvpStatus === 'no' ? badge(`RSVP: ${g.rsvpLabel}`, RSVP_BADGE[g.rsvpStatus] || 'gray') : ''}</span>
-      </button></li>`)}</ul>${r.total > r.guests.length ? html`<p class="muted small">${r.total - r.guests.length} more: type more of the name.</p>` : ''}`
+      </button></li>`)}</ul>${total > shown.length ? html`<p class="ca-more"><button type="button" class="btn small-btn" data-more>Show more (${total - shown.length} left)</button></p>` : ''}`
       : html`<p class="muted ca-none">${q ? `No guest matches “${q}”. Check the spelling, try the company, or ask the Super Administrator about a walk-in.` : door ? 'Nobody has added themselves at the door.' : 'Nobody here.'}</p>`);
+    mount(el.querySelector('#ca-count'), html`${total ? (total > shown.length ? `Showing ${shown.length} of ${plural(total, 'guest')}: scroll the list for more.` : `All ${plural(total, 'guest')} shown.`) : ''}`);
+    box.querySelector('[data-more]')?.addEventListener('click', more);
     el.querySelectorAll('[data-guest]').forEach((b) => b.addEventListener('click', () => openGuest(id, b.dataset.guest, async () => {
       search();
       strip((await api.get(`/api/customapp/events/${id}`)).counts);
     })));
     picker.wire();
   }
+  function more() {
+    if (loading || loaded.count >= loaded.total) return;
+    loading = true;
+    want = loaded.count + PAGE;
+    search().finally(() => {
+      loading = false;
+    });
+  }
+  // A new search or filter: from the top again.
+  const fresh = () => {
+    want = PAGE;
+    el.querySelector('#ca-results').scrollTop = 0;
+    return search();
+  };
+  el.querySelector('#ca-results').addEventListener('scroll', (e) => {
+    const b = e.currentTarget;
+    if (b.scrollTop + b.clientHeight > b.scrollHeight - 400) more();
+  }, { passive: true });
   el.querySelector('#ca-q').addEventListener('input', () => {
     clearTimeout(timer);
-    timer = setTimeout(search, 200);
+    timer = setTimeout(fresh, 200);
   });
   el.querySelectorAll('[data-status]').forEach((b) => b.addEventListener('click', () => {
     status = b.dataset.status;
@@ -428,7 +467,7 @@ export async function findGuestView(el, params, query) {
       x.classList.toggle('on', x === b);
       x.setAttribute('aria-pressed', String(x === b));
     });
-    search();
+    fresh();
   }));
   el.querySelectorAll('[data-rsvp-f]').forEach((b) => b.addEventListener('click', () => {
     rsvp = b.dataset.rsvpF;
@@ -436,19 +475,19 @@ export async function findGuestView(el, params, query) {
       x.classList.toggle('on', x === b);
       x.setAttribute('aria-pressed', String(x === b));
     });
-    search();
+    fresh();
   }));
   el.querySelector('[data-mine]')?.addEventListener('click', (e) => {
     mine = !mine;
     e.currentTarget.classList.toggle('on', mine);
     e.currentTarget.setAttribute('aria-pressed', String(mine));
-    search();
+    fresh();
   });
   el.querySelector('[data-door]')?.addEventListener('click', (e) => {
     door = !door;
     e.currentTarget.classList.toggle('on', door);
     e.currentTarget.setAttribute('aria-pressed', String(door));
-    search();
+    fresh();
   });
   wireScan(el, id, async () => {
     search();

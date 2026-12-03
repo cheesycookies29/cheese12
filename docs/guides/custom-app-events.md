@@ -268,6 +268,7 @@ Codes are kept for 3 hours, and until CORE restarts; without the code, search by
 1. In **Find guest**, type part of the surname, the first name, the company or the ref (or a guest page code). Surnames are found with or without spaces and accents (*delacruz* finds *Dela Cruz*). A guest with their invitation at hand: tap **Scan QR** instead (see [Scan a guest's invitation QR](custom-app-events#scan-a-guest-s-invitation-qr)).
 2. For your own guests, the sheet shows their mobile and email masked (*•••• 4417*), enough to confirm who they are without reading the number out. For others' guests you see their name, company, industry and table.
 3. Anyone on the staff can **Check in** any guest. Seating is for the guest's owner (or the Super Administrator).
+4. The list scrolls inside its box, so every guest can be reached: the first 100 show at once and more load as you scroll to the end (or tap **Show more**). Under the list, *Showing 100 of 162 guests* says how many there are; *All 162 guests shown* once every one is loaded. Typing a name or choosing a filter starts again at the top.
 
 If the guest is not on the list, use **Add walk-in**; if they are here instead of an invitee, open the invitee and use **Record substitute** (see **Add a walk-in or record a substitute**). Both go to the Super Administrator to approve.
 

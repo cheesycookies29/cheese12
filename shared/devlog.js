@@ -29,6 +29,17 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.84.6-alpha',
+    date: '2026-12-03',
+    title: 'Find guest: the whole list scrolls',
+    modules: ['customapp'],
+    notes: 'Asked for: Find guest stopped at 60 guests ("N more: type more of the name").',
+    changes: [
+      ['improved', 'customapp', 'GET …/guests takes offset (clamped to the list); the answer carries offset.'],
+      ['improved', 'customapp', 'Find guest: #ca-results scrolls in its box (max(360px, 100dvh - 300px)); 100 guests a page, the next page loaded near the end or with Show more; after a change the same number is loaded again so the place is kept; a search or filter starts at the top; a count line under the list.'],
+    ],
+  },
+  {
     version: '0.84.5-alpha',
     date: '2026-12-03',
     title: 'Add, edit or remove a guest on Find guest',

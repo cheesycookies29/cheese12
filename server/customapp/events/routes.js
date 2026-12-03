@@ -174,7 +174,9 @@ export function registerEventRoutes(route, db, { ctx, audit, requirePassword = (
     });
     list.sort((a, b) => (a.name?.last || '').localeCompare(b.name?.last || '') || (a.name?.first || '').localeCompare(b.name?.first || ''));
     const limit = Math.min(Number(query.limit) || 50, 300);
-    return { total: list.length, guests: list.slice(0, limit).map((g) => view(g, ev, state, role, user)) };
+    // offset (0.84.6): Find guest loads the list a page at a time as it is scrolled.
+    const offset = Math.min(Math.max(0, Math.floor(Number(query.offset) || 0)), list.length);
+    return { total: list.length, offset, guests: list.slice(offset, offset + limit).map((g) => view(g, ev, state, role, user)) };
   });
   // The guest sheet: the guest, the tables they could sit at (with counts and free chairs; others'
   // tables read only) and their history.

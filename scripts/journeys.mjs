@@ -1147,6 +1147,22 @@ await journey('Delete an event: not for event staff, greyed while live, name typ
   if ((await admin('GET', D.base).catch((err) => err))?.id) throw new Error('The event still opens after Delete.');
 });
 
+// Find guest scrolls (0.84.6): every guest can be reached; more load as the list is scrolled.
+await journey('Find guest: a long list scrolls in its box and loads to the last guest', async (pages) => {
+  const many = Array.from({ length: 130 }, (_, i) => [`L${i + 1}`, `Guest${i + 1}`, `Long${String(i + 1).padStart(3, '0')}`, 'Acme', 'Banking', '', `0917 800 ${String(1000 + i)}`, 'regular', '']);
+  const L = await journeyEvent('Long List Gala', many);
+  const p = await signIn('eventlead.demo');
+  pages.push(p);
+  await p.goto(`${BASE}/#/customapp/find?e=${L.id}`);
+  await p.waitForFunction(() => /Showing 100 of 130 guests/.test(document.querySelector('#ca-count')?.textContent || ''), null, { timeout: 8000 });
+  const box = await p.$eval('#ca-results', (b) => ({ scroll: b.scrollHeight > b.clientHeight, overflow: getComputedStyle(b).overflowY }));
+  if (!box.scroll || box.overflow !== 'auto') throw new Error(`The list does not scroll in its box: ${JSON.stringify(box)}`);
+  await p.$eval('#ca-results', (b) => { b.scrollTop = b.scrollHeight; });
+  await p.waitForFunction(() => /All 130 guests shown/.test(document.querySelector('#ca-count')?.textContent || ''), null, { timeout: 8000 });
+  if ((await p.locator('#ca-results [data-guest]').count()) !== 130) throw new Error('Not every guest is in the list.');
+  if (!(await p.locator('#ca-results [data-guest]', { hasText: 'Long130' }).count())) throw new Error('The last guest is not reachable.');
+});
+
 // Add, edit and remove a guest on Find guest (0.84.5): the Super Administrator only.
 await journey('Find guest: the Super Administrator adds a guest, edits their details and removes them; staff see none of it', async (pages) => {
   const F = await journeyEvent('Edit Gala', [['E1', 'Elena', 'Edits', 'Acme', 'Banking', 'e1@example.com', '0917 777 1001', 'regular', 'event.demo']]);

@@ -9,6 +9,9 @@ order: 2
 
 ## December 2026
 
+### Find guest: the whole list scrolls (0.84.6)
+- Corp Comm YEP tool: the **Find guest** list scrolls inside its box and loads more guests as you reach the end, so every guest can be reached (before, it stopped at 60 and asked you to type more of the name). The line under the list says how many are shown. See [Find a guest at the desk](custom-app-events#find-a-guest-at-the-desk).
+
 ### Add, edit or remove a guest on Find guest (0.84.5)
 - Corp Comm YEP tool: the Super Administrator can **Add guest** on Find guest (one guest by hand, with the same checks as an upload), and on a guest's sheet **Edit details…** and **Remove from the list…** (their seat is freed; adding them again puts them back). See [Add, edit or remove a guest](custom-app-events#add-edit-or-remove-a-guest-super-administrator).
 - **Delete event…** now has a red button in its dialog.

@@ -93,4 +93,13 @@ describe('0.84.5: add, edit and remove a guest on Find guest', async () => {
     assert.ok((await lead('POST', `${e.base}/import/${pv.jobId}/apply`, {})).ok);
     assert.equal(e.guest('R1').active, true);
   });
+  test('GIVEN the list WHEN read with offset and limit (Find guest scrolls, 0.84.6) THEN the pages join up to the whole list in order', async () => {
+    const all = await lead('GET', `${e.base}/guests?limit=300`);
+    const a = await lead('GET', `${e.base}/guests?offset=0&limit=2`);
+    const b = await lead('GET', `${e.base}/guests?offset=2&limit=300`);
+    assert.equal(a.total, all.total);
+    assert.deepEqual([...a.guests, ...b.guests].map((g) => g.id), all.guests.map((g) => g.id));
+    assert.equal((await lead('GET', `${e.base}/guests?offset=9999`)).guests.length, 0);
+    assert.equal((await lead('GET', `${e.base}/guests?offset=-5&limit=1`)).offset, 0);
+  });
 });
