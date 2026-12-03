@@ -28,7 +28,7 @@ export async function dataView(el) {
     </section>
     <section class="card erase-card">
       <h2>${icon('alert')} Erase all data</h2>
-      <p>Permanently removes all employees, attendance, leave, payroll runs, IT assets and stock, service desk tickets, Sales & CRM records, projects and the company settings. User accounts are kept (except demo accounts), and so are the audit log, the dev log, feedback, guide edits, the service desk mail setup, the sales setup, roles & permissions, which modules are on and Microsoft sign-in. Download a backup first.</p>
+      <p>Permanently removes all employees, attendance, leave, payroll runs, IT assets and stock, service desk tickets, Sales & CRM records, projects and the company settings. User accounts are kept (except demo accounts), and so are the audit log, the dev log, feedback, guide edits, the service desk mail setup, the sales setup, roles & permissions, which modules are on and Keycloak sign-in. Download a backup first.</p>
       <div class="actions"><button type="button" class="btn danger ghost" id="reset">Erase all data</button></div>
     </section>`);
 
@@ -53,7 +53,7 @@ export async function dataView(el) {
     const { form } = modal({
       title: 'Restore backup',
       body: html`<p>Replace ALL current data with this backup? The user accounts in the backup replace the current ones.</p>
-        <p class="muted small">Microsoft sign-in stays as it is set up on this server (its client secret works only here); the backup's accounts keep their sign-in emails and Microsoft links.</p>
+        <p class="muted small">Keycloak sign-in stays as it is set up on this server (its client secret works only here); the backup's accounts keep their sign-in emails and Keycloak links.</p>
         <label class="field"><span>Your password</span><input type="password" name="password" autocomplete="current-password" required /></label>`,
       submitLabel: 'Restore',
       onSubmit: async (f) => {

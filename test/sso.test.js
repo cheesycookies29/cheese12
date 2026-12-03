@@ -78,7 +78,7 @@ const SETTINGS = () => ({ mode: 'on', tenantId: fake.tenant, clientId: fake.clie
 // whose employee record has a work email.
 async function company({ rateLimits = false } = {}) {
   const db = newDb();
-  const handle = createApi(db, { rateLimits, sso: { authority: fake.base, allowHttp: true, refetchMs: 0 } });
+  const handle = createApi(db, { rateLimits, sso: { offered: true, authority: fake.base, allowHttp: true, refetchMs: 0 } });
   const admin = browser(handle);
   await admin('POST', '/api/auth/setup', { name: 'Ada Admin', username: 'admin', password: PW });
   const emp = (first, last, email) => {
@@ -160,9 +160,11 @@ test('settings: administrators only, validated with plain messages, the secret s
   assert.equal(entries.length, 2);
   assert.deepEqual(entries[0].changes.find((c) => c.field === 'clientSecret'), { field: 'clientSecret', from: 'not set', to: 'replaced' });
   assert.ok(!fs.readFileSync(path.join(db.dir, 'audit-log.jsonl'), 'utf8').includes(fake.secret), 'never in the audit log');
-  // The Settings center lists it, without the secret, and does not export it.
+  // The Settings center: Microsoft sign-in is parked in this release, so it is not listed at all; never
+  // its secret, and it is not exported.
   const center = await admin('GET', '/api/admin/config');
-  assert.ok(JSON.stringify(center).includes(fake.tenant));
+  assert.ok(!JSON.stringify(center).includes(fake.tenant), 'not listed while parked');
+  assert.ok(!center.areas.some((a) => a.id === 'microsoft'));
   assert.ok(!JSON.stringify(center).includes(fake.secret) && !JSON.stringify(center).includes('clientSecret'));
   assert.ok(!JSON.stringify(await admin('GET', '/api/admin/config/export')).includes(fake.secret));
   // The public status: whether it is on, nothing else.
@@ -650,7 +652,7 @@ test('the sign-in page: Microsoft\'s button (logo, words, light and dark), the "
   assert.match(login, /<span>Sign in with Microsoft<\/span>/);
   assert.ok(!/Administrator\? Sign in with a password|pw-fold|show-password/.test(login), 'nothing is folded away: Microsoft sign-in is optional');
   assert.match(login, /<p class="auth-or" aria-hidden="true">or<\/p>` : ''}\s*<label class="field"><span>Username/);
-  assert.match(login, /ssoErrorMessage\(code\)/, 'the reason comes from a fixed list, never from the address');
+  assert.match(login, /ssoErrorMessage\(msCode\)/, 'the reason comes from a fixed list, never from the address');
   assert.match(css, /\.ms-signin \{[^}]*background: #fff;[^}]*color: #5e5e5e;/);
   assert.match(css, /:root\[data-theme='dark'\] \.ms-signin \{ background: #2f2f2f;[^}]*color: #fff;/);
   assert.ok(!/<script/i.test(login) && !/on(click|load)=/.test(login), 'nothing inline: the page policy allows no inline script');

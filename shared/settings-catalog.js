@@ -8,6 +8,7 @@
 // format: how to show the value: percent (0.09 → 9%), bool, shown, list, schedule, minutes, json; default: as is.
 // No secret is listed or kept: mailbox and outgoing-mail passwords never leave their screen.
 import { ROADMAP } from './modules.js';
+import { MICROSOFT_OFFERED } from './sso.js';
 
 export const MODULES = [
   ['admin', 'Admin panel'],
@@ -24,7 +25,9 @@ export const AREAS = [
   ['schedule', 'admin', 'Default work schedule', '#/admin/settings', 'settings.edit'],
   ['branding', 'admin', 'Branding', '#/admin/settings', 'settings.edit'],
   ['security', 'admin', 'Sign-in & security', '#/admin/security', 'users.manage'],
-  ['microsoft', 'admin', 'Microsoft sign-in (no client secret)', '#/admin/security', 'users.manage'],
+  ['keycloak', 'admin', 'Keycloak sign-in (no client secret)', '#/admin/security', 'users.manage'],
+  // Sign in with Microsoft is parked in this release (shared/sso.js): not listed.
+  ...(MICROSOFT_OFFERED ? [['microsoft', 'admin', 'Microsoft sign-in (no client secret)', '#/admin/security', 'users.manage']] : []),
   ['modules', 'admin', 'Modules', '#/admin/modules', 'modules.config'],
   ['roles', 'admin', 'Roles & permissions', '#/admin/roles', 'roles.manage'],
   ['location', 'hr', 'Clock-in locations (geotagging)', '#/clock-locations', 'attendance.location'],
@@ -56,11 +59,19 @@ export const SETTINGS = [
   ['security', 'requestsPerMinute', 'Requests per minute, per person', 'More than this is refused for a moment.'],
   ['security', 'signInFailuresPerAddress', 'Failed sign-ins per network address', 'In 15 minutes, any usernames; then that address waits.'],
   ['security', 'blockCommonPasswords', 'Refuse common passwords', 'And passwords with the username or name.', 'bool'],
-  // Sign in with Microsoft (0.83): the client secret stays sealed on its screen, never listed here.
-  ['microsoft', 'mode', 'Microsoft sign-in', 'Off, or on alongside username and password (always optional: passwords keep working).'],
-  ['microsoft', 'tenantId', 'Microsoft: Directory (tenant) ID', 'The company\'s Microsoft Entra directory. Only its accounts can sign in.'],
-  ['microsoft', 'clientId', 'Microsoft: Application (client) ID', 'CORE\'s app registration in Microsoft Entra.'],
-  ['microsoft', 'domains', 'Microsoft: allowed email domains', 'A Microsoft account is matched to a CORE account only with a sign-in name in these domains.', 'list'],
+  // Sign in with Keycloak (0.83): the client secret stays sealed on its screen, never listed here.
+  ['keycloak', 'mode', 'Keycloak sign-in', 'Off, or on alongside username and password (always optional: passwords keep working).'],
+  ['keycloak', 'issuer', 'Keycloak: Issuer URL', 'The realm\'s address, e.g. https://sso.example.com/realms/lancaster. CORE calls it over HTTPS.'],
+  ['keycloak', 'clientId', 'Keycloak: Client ID', 'CORE\'s client in the realm.'],
+  ['keycloak', 'domains', 'Keycloak: allowed email domains', 'Optional. When set, a Keycloak user is matched to a CORE account only with a verified email in these domains.', 'list'],
+  ['keycloak', 'buttonText', 'Keycloak: button text', 'The words on the sign-in button. Empty means "Sign in with Keycloak".'],
+  // Sign in with Microsoft (0.83, parked): the client secret stays sealed on its screen, never listed here.
+  ...(MICROSOFT_OFFERED ? [
+    ['microsoft', 'mode', 'Microsoft sign-in', 'Off, or on alongside username and password (always optional: passwords keep working).'],
+    ['microsoft', 'tenantId', 'Microsoft: Directory (tenant) ID', 'The company\'s Microsoft Entra directory. Only its accounts can sign in.'],
+    ['microsoft', 'clientId', 'Microsoft: Application (client) ID', 'CORE\'s app registration in Microsoft Entra.'],
+    ['microsoft', 'domains', 'Microsoft: allowed email domains', 'A Microsoft account is matched to a CORE account only with a sign-in name in these domains.', 'list'],
+  ] : []),
   ['modules', 'hr', 'Human Resource Management', 'Employees, attendance, leave, payroll and everyone\'s self-service.', 'bool'],
   ['modules', 'assets', 'IT Asset Management', 'Assets, stock, allocations and My Assets.', 'bool'],
   ['modules', 'helpdesk', 'IT Service Desk', 'Tickets, email, the public form and My tickets.', 'bool'],

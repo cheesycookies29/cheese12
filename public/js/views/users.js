@@ -3,6 +3,7 @@ import { ctx, roleLabel } from '../state.js';
 import { ROLES } from '/shared/roles.js';
 import { html, mount, badge, toast, modal, confirmDialog } from '../ui.js';
 import { avatar, loadAvatars } from '../avatars.js';
+import { MICROSOFT_OFFERED } from '/shared/sso.js';
 
 const ROLE_BADGE = { admin: 'maroon', hr: 'blue', payroll: 'amber', it: 'green', support: 'maroon-soft', sales: 'brand', salesmgr: 'brand', pm: 'green', employee: 'gray' };
 
@@ -31,7 +32,7 @@ function userForm(user, employees, isNew) {
         <small class="muted">Lets the person see their own attendance and payslips.</small>
       </label>
       <label class="field span-2"><span>Sign-in email <small class="muted">(optional)</small></span><input type="email" name="email" value="${user.email || ''}" autocomplete="off" spellcheck="false" placeholder="name@company.com" />
-        <small class="muted">For Sign in with Microsoft: the person's Microsoft 365 sign-in name (usually their work email). Microsoft sign-in finds the account only by this. Whoever has this name at Microsoft can sign in here.</small></label>
+        <small class="muted">For single sign-on (Keycloak): the person's email in Keycloak (usually their work email). Keycloak sign-in finds the account only by this, and only when Keycloak has verified that email. Whoever has this email in Keycloak can sign in here.</small></label>
       ${isNew
         ? html`
           <label class="field"><span>Temporary password</span><input type="text" name="password" autocomplete="off" required /><small class="muted">At least 8 characters. Share it with the person privately.</small></label>
@@ -50,13 +51,13 @@ function wireRoleHints(form) {
   sync();
 }
 
-// Sign in with Microsoft (0.83): whether the account is linked, can be matched by its sign-in email,
-// or has none. A linked account whose sign-in email is not the Microsoft name it is linked with says so
-// (the link counts, not the email).
-function microsoftCell(u) {
-  if (u.microsoftLinked) {
-    const differs = u.microsoftLinked.email && u.email && u.microsoftLinked.email !== u.email;
-    return html`${badge('Linked', 'green')}<small>${u.microsoftLinked.email || ''}</small>${differs ? html`<small class="warn">Sign-in email is now ${u.email}</small>` : ''}`;
+// Single sign-on (0.83; Keycloak, and Microsoft while it is parked): whether the account is linked, can
+// be matched by its sign-in email, or has none. A linked account whose sign-in email is not the email it
+// is linked with says so (the link counts, not the email).
+function linkCell(u, link) {
+  if (link) {
+    const differs = link.email && u.email && link.email !== u.email;
+    return html`${badge('Linked', 'green')}<small>${link.email || ''}</small>${differs ? html`<small class="warn">Sign-in email is now ${u.email}</small>` : ''}`;
   }
   if (u.email) return html`<span class="muted">Not yet</span><small>${u.email}</small>`;
   return badge('No sign-in email', 'amber');
@@ -68,9 +69,11 @@ export async function usersView(el, params = {}, query = {}) {
   const empById = new Map(employees.map((e) => [e.id, e]));
   const reload = () => usersView(el, params, query);
   users.sort((a, b) => Object.keys(ROLES).indexOf(a.role) - Object.keys(ROLES).indexOf(b.role) || a.name.localeCompare(b.name));
-  // The Microsoft column: once the company uses Microsoft sign-in, or anyone is linked.
-  const ms = Boolean(ctx.microsoftSignIn?.enabled) || users.some((u) => u.microsoftLinked);
+  // The Keycloak column: once the company uses Keycloak sign-in, or anyone is linked (or the list of
+  // accounts without a sign-in email is open). Microsoft's only while it is offered (parked in 0.83).
   const noEmail = query.filter === 'no-email';
+  const kc = Boolean(ctx.keycloakSignIn?.on) || users.some((u) => u.keycloakLinked) || noEmail;
+  const ms = MICROSOFT_OFFERED && (Boolean(ctx.microsoftSignIn?.enabled) || users.some((u) => u.microsoftLinked));
   const shown = noEmail ? users.filter((u) => u.active && !u.email) : users;
 
   mount(el, html`
@@ -78,10 +81,10 @@ export async function usersView(el, params = {}, query = {}) {
       <div><h1>Users &amp; Access</h1><p class="muted">Who can sign in, with which account type, and how they sign in.</p></div>
       <div class="actions"><button class="btn primary" id="add-user">+ Add user</button></div>
     </header>
-    ${noEmail ? html`<p class="card muted small" role="status"><strong>${shown.length} active account${shown.length === 1 ? ' has' : 's have'} no sign-in email</strong>, so ${shown.length === 1 ? 'it' : 'they'} cannot use Sign in with Microsoft yet (the password still works). Give each a <strong>Sign-in email</strong> (Edit), or use <a href="#/admin/security">Fill sign-in emails from HR work emails</a> under Microsoft sign-in. <a href="#/admin/users">Show everyone</a></p>` : ''}
+    ${noEmail ? html`<p class="card muted small" role="status"><strong>${shown.length} active account${shown.length === 1 ? ' has' : 's have'} no sign-in email</strong>, so ${shown.length === 1 ? 'it' : 'they'} cannot use Keycloak sign-in yet (the password still works). Give each a <strong>Sign-in email</strong> (Edit), or use <a href="#/admin/security">Fill sign-in emails from HR work emails</a> under Keycloak sign-in. <a href="#/admin/users">Show everyone</a></p>` : ''}
     <section class="card scroll-x">
       <table class="table">
-        <thead><tr><th>User</th><th>Account type</th><th>Linked employee</th><th>Status</th><th>2-step</th>${ms || noEmail ? html`<th>Microsoft</th>` : ''}<th>Last sign-in</th><th></th></tr></thead>
+        <thead><tr><th>User</th><th>Account type</th><th>Linked employee</th><th>Status</th><th>2-step</th>${kc ? html`<th>Keycloak</th>` : ''}${ms ? html`<th>Microsoft</th>` : ''}<th>Last sign-in</th><th></th></tr></thead>
         <tbody>${shown.map((u) => {
           const emp = empById.get(u.employeeId);
           return html`<tr>
@@ -91,14 +94,16 @@ export async function usersView(el, params = {}, query = {}) {
             <td>${emp ? html`<a href="#/employees/${emp.id}">${emp.firstName} ${emp.lastName}</a>` : html`<span class="muted">—</span>`}</td>
             <td>${u.active ? badge('Active', 'green') : badge('Disabled', 'gray')} ${u.mustChangePassword ? badge('Temp. password', 'amber') : ''} ${u.demo ? badge('Demo', 'gray') : ''}</td>
             <td>${u.twoFactorEnabled ? badge('On', 'green') : u.twoFactorRequired ? badge('Not set up', 'amber') : html`<span class="muted">Off</span>`}</td>
-            ${ms || noEmail ? html`<td>${microsoftCell(u)}</td>` : ''}
+            ${kc ? html`<td>${linkCell(u, u.keycloakLinked)}</td>` : ''}
+            ${ms ? html`<td>${linkCell(u, u.microsoftLinked)}</td>` : ''}
             <td>${fmtWhen(u.lastLoginAt)}${u.sessions ? html`<small>Signed in on ${u.sessions} device${u.sessions === 1 ? '' : 's'}</small>` : ''}</td>
             <td class="row-actions">
               <button class="link" data-edit="${u.id}">Edit</button>
               <button class="link" data-reset="${u.id}">Reset password</button>
               ${u.sessions && u.id !== ctx.user.id ? html`<button class="link" data-signout="${u.id}">Sign out everywhere</button>` : ''}
               ${u.twoFactorEnabled && u.id !== ctx.user.id ? html`<button class="link" data-tfa="${u.id}">Reset 2-step</button>` : ''}
-              ${u.microsoftLinked ? html`<button class="link" data-unlink="${u.id}">Unlink Microsoft</button>` : ''}
+              ${u.keycloakLinked ? html`<button class="link" data-kc-unlink="${u.id}">Unlink Keycloak</button>` : ''}
+              ${MICROSOFT_OFFERED && u.microsoftLinked ? html`<button class="link" data-unlink="${u.id}">Unlink Microsoft</button>` : ''}
               ${u.avatar && u.id !== ctx.user.id ? html`<button class="link" data-pic="${u.id}">Remove picture</button>` : ''}
               ${u.id === ctx.user.id ? '' : html`<button class="link danger" data-delete="${u.id}">Delete</button>`}
             </td>
@@ -134,10 +139,21 @@ export async function usersView(el, params = {}, query = {}) {
 
   el.querySelector('tbody').addEventListener('click', async (e) => {
     const t = e.target;
-    const user = users.find((u) => u.id === (t.dataset.edit || t.dataset.reset || t.dataset.delete || t.dataset.signout || t.dataset.tfa || t.dataset.pic || t.dataset.unlink));
+    const user = users.find((u) => u.id === (t.dataset.edit || t.dataset.reset || t.dataset.delete || t.dataset.signout || t.dataset.tfa || t.dataset.pic || t.dataset.unlink || t.dataset.kcUnlink));
     if (!user) return;
 
-    // Sign in with Microsoft: forget the link (a wrong match, or a new Microsoft account for the person).
+    // Sign in with Keycloak: forget the link (a wrong match, or a new Keycloak user for the person).
+    if (t.dataset.kcUnlink && (await confirmDialog(`Unlink ${user.name}'s Keycloak user (${user.keycloakLinked.email || 'linked'})? They are signed out of CORE everywhere. Their next Keycloak sign-in links the account again by its sign-in email, to whichever Keycloak user has that verified email then.`, { title: 'Unlink Keycloak user', confirmLabel: 'Unlink' }))) {
+      try {
+        await api.post(`/api/users/${user.id}/keycloak/unlink`);
+        toast('Keycloak user unlinked.');
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+      reload();
+    }
+
+    // Sign in with Microsoft (parked): forget the link (a wrong match, or a new Microsoft account for the person).
     if (t.dataset.unlink && (await confirmDialog(`Unlink ${user.name}'s Microsoft account (${user.microsoftLinked.email || 'linked'})? They are signed out. Their next Microsoft sign-in links the account again by its sign-in email, to whichever Microsoft account has that sign-in name then.`, { title: 'Unlink Microsoft account', confirmLabel: 'Unlink' }))) {
       try {
         await api.post(`/api/users/${user.id}/microsoft/unlink`);
@@ -185,7 +201,7 @@ export async function usersView(el, params = {}, query = {}) {
             role: user.id === ctx.user.id ? user.role : fd.get('role'),
             active: user.id === ctx.user.id ? true : fd.has('active'),
           });
-          // A new sign-in email on an account linked to Microsoft: the link stays (said, not undone).
+          // A new sign-in email on an account linked to Keycloak (or Microsoft): the link stays (said, not undone).
           toast(saved.notice ? `User updated. ${saved.notice}` : 'User updated.');
           if (user.id === ctx.user.id) return location.reload();
           reload();

@@ -9,13 +9,13 @@ order: 2
 
 ## December 2026
 
-### Sign in with Microsoft (0.83)
-- **Sign in with Microsoft**: your company can let people sign in to CORE with their company Microsoft 365 account. It is optional: everyone's username and password keep working. It is off until an administrator sets it up; nothing changes for anyone before then. See [Sign in with Microsoft](getting-started#sign-in-with-microsoft).
-- Administrators set it up under **Admin panel → Sign-in & security → Microsoft sign-in**: the app registered in Microsoft Entra, the client secret (kept encrypted, never shown again), the allowed email domains, the redirect URI to copy into Entra, **Test the connection**, and *Off* or *On, alongside username and password*. See [Set up Microsoft sign-in](admin#set-up-microsoft-sign-in).
-- CORE creates no accounts: a Microsoft account signs in the CORE account whose **Sign-in email** (set by an administrator in **Users & Access**) is its Microsoft sign-in name, and is remembered on it. **Fill sign-in emails from HR work emails** shows which accounts could take the work email on their employee record, and why others are left out; only the accounts you tick are filled in. **Users & Access** shows who is linked, who has no sign-in email yet, and **Unlink Microsoft**. See [See who uses Microsoft sign-in, and unlink an account](admin#see-who-uses-microsoft-sign-in-and-unlink-an-account).
-- When a Microsoft sign-in is refused, the sign-in page says only *CORE couldn't sign you in with Microsoft. Ask your administrator.*; the reason is in the audit log.
-- A Microsoft sign-in does not ask for CORE's 2-step code: Microsoft's checks count instead. Signing in with a password works as before, 2-step verification included.
-- A backup restore and **Erase all data** keep this server's Microsoft sign-in settings.
+### Sign in with Keycloak (0.83)
+- **Single sign-on with Keycloak**: your company can let people sign in to CORE with their company account in Keycloak, with a button whose words the company chooses (for example *Sign in with LTDC ID*) above the username and password. It is optional: everyone's username and password keep working. It is off until an administrator sets it up; nothing changes for anyone before then. See [Sign in with your company account](getting-started#sign-in-with-your-company-account-single-sign-on).
+- Administrators set it up under **Admin panel → Sign-in & security → Keycloak sign-in**: the realm's **Issuer URL**, CORE's **Client ID** and **Client secret** (kept encrypted, never shown again), optional **Allowed email domains**, the **Button text**, the redirect URI to copy into Keycloak, **Test the connection**, and *Off* or *On, alongside username and password*. See [Set up Keycloak sign-in](admin#set-up-keycloak-sign-in).
+- CORE creates no accounts: a Keycloak user signs in the CORE account whose **Sign-in email** (set by an administrator in **Users & Access**) is their email in Keycloak, only when Keycloak has verified it, and is then remembered on the account by their Keycloak user ID. **Fill sign-in emails from HR work emails** shows which accounts could take the work email on their employee record, and why others are left out; only the accounts you tick are filled in. **Users & Access** shows who is linked, who has no sign-in email yet, and **Unlink Keycloak**. See [See who uses Keycloak sign-in, and unlink an account](admin#see-who-uses-keycloak-sign-in-and-unlink-an-account).
+- When a single sign-on is refused, the sign-in page says only *CORE couldn't sign you in with single sign-on. Ask your administrator.*; the reason is in the audit log.
+- A Keycloak sign-in does not ask for CORE's 2-step code: Keycloak's own checks count instead. Signing in with a password works as before, 2-step verification included.
+- A backup restore and **Erase all data** keep this server's Keycloak sign-in settings.
 
 ### Settings & branding (0.82.1)
 - The **Sign-in headline** box is gone from Admin panel → Settings & branding: the new sign-in page has no headline to show. The brand colour and the logo are unchanged.

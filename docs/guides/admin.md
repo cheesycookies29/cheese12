@@ -1,7 +1,7 @@
 ---
 id: admin
 title: Administering CORE
-summary: For administrators: the Admin panel. User accounts, roles and permissions, access grants, modules, the Settings center, company settings and branding, sign-in security, Sign in with Microsoft, Document control, Chat (its switches and reported messages), the security monitor, the audit log, the dev log, feedback, backups and demo data, editing the Help guides, and setting up CORE's email with Amazon SES.
+summary: For administrators: the Admin panel. User accounts, roles and permissions, access grants, modules, the Settings center, company settings and branding, sign-in security, Sign in with Keycloak (single sign-on), Document control, Chat (its switches and reported messages), the security monitor, the audit log, the dev log, feedback, backups and demo data, editing the Help guides, and setting up CORE's email with Amazon SES.
 roles: admin
 apps: system, home
 order: 60
@@ -271,65 +271,71 @@ When 2-step verification becomes required, people without it are asked to set it
 
 > **Note:** Always on: the username lock after 5 wrong passwords; a password change, an account type change or turning on 2-step verification signs the account out on other devices; and every sign-in, failed sign-in, lock and 2-step change is in the audit log.
 
-### Set up Microsoft sign-in
+### Set up Keycloak sign-in
 
-With Microsoft sign-in, people can sign in to CORE with their company Microsoft 365 account (**Sign in with Microsoft** on the sign-in page). It is always optional: the username and password keep working for everyone, so nobody is locked out when Microsoft is down or an account is not set up yet. It is off until you set it up. CORE creates no accounts: a Microsoft account signs in the existing, active CORE account whose **Sign-in email** is that Microsoft account's sign-in name, and only for your company's own Microsoft directory and email domains.
+With Keycloak sign-in, people can sign in to CORE with their company account in your Keycloak (single sign-on): a button on the sign-in page, with the words you choose (for example **Sign in with LTDC ID**), above the username and password. It is always optional: the username and password keep working for everyone, so nobody is locked out when Keycloak is down or an account is not set up yet. It is off until you set it up, and nothing changes for anyone before then. CORE creates no accounts: a Keycloak user signs in the existing, active CORE account whose **Sign-in email** is that user's email in Keycloak, and only when Keycloak has verified that email.
 
-**In Microsoft Entra** (entra.microsoft.com, as a Microsoft 365 administrator):
+**In Keycloak** (the Admin Console, as an administrator of your company's realm):
 
-1. Open **Identity → Applications → App registrations** and click **New registration**.
-2. **Name:** *CORE ERP*. **Supported account types:** *Accounts in this organizational directory only (single tenant)*.
-3. **Redirect URI:** choose **Web** and paste the **Redirect URI** CORE shows under **Admin panel → Sign-in & security → Microsoft sign-in** (click **Copy** there), for example `https://ltdc-core.com/api/auth/microsoft/callback`. It must match exactly. Click **Register**.
-4. On the app's **Overview**, copy the **Application (client) ID** and the **Directory (tenant) ID**.
-5. Open **Certificates & secrets → Client secrets → New client secret**. Name it *CORE*, choose an expiry (24 months at most), and click **Add**. Copy its **Value** at once: Entra shows it only this once. Put a reminder in your calendar a month before it expires.
-6. Open **API permissions**. **Microsoft Graph → User.Read** is there already; click **Add a permission → Microsoft Graph → Delegated permissions** and tick **openid** and **profile**. Click **Grant admin consent for** your company, so nobody is asked to consent.
-7. Open **Token configuration → Add optional claim → ID** and tick **acct**, **idp** and **upn**, then **Add**. CORE uses them to refuse guest accounts from other organisations.
-8. Open **Enterprise applications → CORE ERP → Properties**, set **Assignment required?** to **Yes** and save; then under **Users and groups** add your staff (or a group of them). Only people assigned there can use Microsoft sign-in, so guests invited into your directory cannot.
-9. Under **External Identities → External collaboration settings**, make sure only administrators (or people you choose) can invite guests.
+1. Pick your company's realm (for example *lancaster*) in the realm list at the top left, not *master*.
+2. Open **Clients** and click **Create client**. **Client type:** *OpenID Connect*. **Client ID:** *core-erp*. **Name:** *CORE ERP*. Click **Next**.
+3. **Capability config:** turn **Client authentication** **On** (a confidential client, with a secret). Under **Authentication flow**, tick **Standard flow** only: untick *Direct access grants*, *Implicit flow*, *Service accounts roles* and the device and CIBA grants. Click **Next**.
+4. **Login settings:** **Root URL** and **Home URL**: CORE's address, for example `https://ltdc-core.com`. **Valid redirect URIs**: paste the **Redirect URI** CORE shows under **Admin panel → Sign-in & security → Keycloak sign-in** (click **Copy** there), for example `https://ltdc-core.com/api/auth/keycloak/callback`. Exactly that one address, with no `*`. **Web origins**: CORE's address again. Click **Save**.
+5. On the client's **Advanced** tab, under **Advanced settings**, set **Proof Key for Code Exchange Code Challenge Method** to **S256** and click **Save**. Keycloak then accepts only sign-ins protected the way CORE starts them (PKCE).
+6. On the client's **Client scopes** tab, check that **email** and **profile** are listed as *Default* (they are, in a new client). They put the person's email, whether it is verified, and their name into what Keycloak sends CORE. Leave their mappers as they are.
+7. On the client's **Credentials** tab (**Client Authenticator:** *Client Id and Secret*), copy the **Client Secret**.
+8. Make sure people's emails are verified. In **Realm settings → Login**, turn on **Verify email** (Keycloak sends each person a link), or, if your users come from Active Directory or LDAP, turn on **Trust Email** for that user federation. **Users →** a person **→ Email verified** shows it. CORE refuses a Keycloak user whose email is not verified.
+9. Open **Realm settings → General** and click **OpenID Endpoint Configuration** under **Endpoints**. The first line, **issuer**, is your **Issuer URL**, for example `https://sso.lancastertechdev.com/realms/lancaster`.
+10. Recommended: turn on multi-factor authentication in Keycloak (for example **Authentication → Required actions → Configure OTP**, or a flow with OTP or a security key), because CORE does not ask for its own 2-step code after a Keycloak sign-in.
+
+Keycloak signs with RS256 by default (**Realm settings → Keys**); CORE also accepts ES256. Leave the keys as they are.
 
 **In CORE:**
 
-1. Open **Admin panel → Sign-in & security** and scroll to **Microsoft sign-in**.
-2. Paste the **Directory (tenant) ID** and the **Application (client) ID**, and the client secret's **Value** under **Client secret**. Type your **Allowed email domains**, for example *lancastertechdev.com* (several with commas).
-3. Click **Test the connection**. CORE checks that it can reach your directory at Microsoft, read Microsoft's signing keys, and that the app and its secret work, and says plainly what to fix if not.
-4. Under **Microsoft sign-in**, choose *On, alongside username and password*. The **Sign in with Microsoft** button then shows above the username and password, with an *or* line between them; either way works. *Off* hides the button.
-5. Click **Save Microsoft sign-in**.
-6. Give each account its **Sign-in email** (below). Until it has one, that person keeps signing in with their password.
+1. Open **Admin panel → Sign-in & security** and scroll to **Keycloak sign-in**.
+2. Paste the **Issuer URL**, the **Client ID** and the **Client secret**. It must start with `https://`; CORE takes off a trailing `/` for you.
+3. Optional: **Allowed email domains**, for example *lancastertechdev.com* (several with commas): only Keycloak users whose verified email is in these domains are matched. Empty means any domain.
+4. Optional: **Button text**, the words on the sign-in button (at most 40 characters, plain text). Empty means *Sign in with Keycloak*.
+5. Click **Test the connection**. CORE checks that it can reach your realm and that the realm names itself with this Issuer URL, reads the realm's signing keys, and checks that Keycloak accepts the client ID and secret, and says plainly what to fix if not.
+6. Under **Keycloak sign-in**, choose *On, alongside username and password*, and click **Save Keycloak sign-in**. The button then shows above the username and password, with an *or* line between them; either way works. *Off* hides the button again.
+7. Give each account its **Sign-in email** (below). Until it has one, that person keeps signing in with their password.
 
-![Microsoft sign-in settings](admin-microsoft-signin.jpg)
+![Keycloak sign-in settings](admin-keycloak-signin.jpg)
 
-**Sign-in emails.** Microsoft sign-in finds an account only by its **Sign-in email** (**Users & Access → Edit**), which only administrators can set. It must be the person's Microsoft 365 sign-in name (their user principal name, usually their work email address, as on the Microsoft sign-in page), in an allowed domain. CORE does not use the email address a Microsoft account shows elsewhere, nor the work email on the employee record (HR can change that), so changing an employee record never lets anyone into an account. Whoever has that sign-in name at Microsoft can sign in to the account, administrators' accounts included: check each one.
+CORE's server must reach your Keycloak over HTTPS at the Issuer URL's address, and Keycloak must show browsers and CORE that same address: its authorization, token and keys addresses must be on the same host as the Issuer URL (Keycloak's default). Behind a reverse proxy, set Keycloak's hostname (or the realm's **Frontend URL**) to the public address; **Test the connection** says when they differ. Only administrators can set the Issuer URL, and CORE calls only that address.
+
+**Sign-in emails.** Keycloak sign-in finds an account only by its **Sign-in email** (**Users & Access → Edit**), which only administrators can set. It must be the person's email in Keycloak, and Keycloak must have verified it. Capitals do not matter. CORE does not use the work email on the employee record (HR can change that), so changing an employee record never lets anyone into an account. Whoever has that verified email in Keycloak can sign in to the account, administrators' accounts included: check each one.
 
 **Fill sign-in emails from HR work emails.** To start, you can copy the work emails HR keeps on the employee records:
 
-1. Under **Microsoft sign-in**, click **Fill sign-in emails from HR work emails…**.
-2. The list shows each account that has no sign-in email yet and whose employee record has a work email in an allowed domain: the account, its sign-in email now (none) and the HR work email. Nothing is ticked.
+1. Under **Keycloak sign-in**, click **Fill sign-in emails from HR work emails…**.
+2. The list shows each account that has no sign-in email yet and whose employee record has a work email (in an allowed domain, when you set some): the account, its sign-in email now (none) and the HR work email. Nothing is ticked.
 3. Under *… accounts left as they are*, CORE lists the others and why: administrators' accounts (type theirs yourself), accounts that already have a sign-in email, work emails outside the allowed domains, a work email that is already another account's sign-in email or is on two employee records, and records without a work email.
 4. Tick the accounts to fill in (the box at the top ticks all), check the addresses, and click **Fill in the ticked accounts**. HR can edit work emails, so check that each address really is that person's own before you tick it, especially for accounts with powerful roles (payroll, HR, sales manager).
 
-![Fill sign-in emails from HR work emails](admin-microsoft-fill.jpg)
+![Fill sign-in emails from HR work emails](admin-keycloak-fill.jpg)
 
 Only the ticked accounts change, and only if their work email is still the one shown (if HR changed it meanwhile, CORE leaves it and says so). Each one is in the **Audit log** (*Filled in a sign-in email from HR*).
 
-How an account is found, at someone's first Microsoft sign-in: CORE compares the Microsoft sign-in name with each account's **Sign-in email**. Then it remembers that Microsoft account on the CORE account (**Linked** in Users & Access) and finds it by that link from then on, so a change of name at Microsoft does not matter, and a name later given to someone new cannot reach the old account. Changing the **Sign-in email** of an account that is already linked does not undo the link: CORE says so when you save, records it in the audit log, and **Users & Access** shows the new sign-in email under the linked one. Click **Unlink Microsoft** if the account should be linked again by its new sign-in email.
+How an account is found, at someone's first Keycloak sign-in: CORE compares the person's verified email in Keycloak with each account's **Sign-in email**. Then it remembers that Keycloak user (its user ID in your realm) on the CORE account (**Linked** in Users & Access) and finds it by that link from then on, so a change of email in Keycloak does not matter, and an email later given to someone new cannot reach the old account. Changing the **Sign-in email** of an account that is already linked does not undo the link: CORE says so when you save, records it in the audit log, and **Users & Access** shows the new sign-in email under the linked one. Click **Unlink Keycloak** if the account should be linked again by its new sign-in email.
 
-What is refused: a Microsoft account from another directory, a guest account (invited from another organisation), a sign-in name outside the allowed domains, no CORE account with that sign-in email, two accounts with the same one, a disabled account, and a CORE account already linked to a different Microsoft account. The sign-in page says only *CORE couldn't sign you in with Microsoft. Ask your administrator.*, so it tells nobody which accounts exist; the reason is in the **Audit log** (*Microsoft sign-in failed*). Look there when someone asks.
+What is refused: a Keycloak user whose email is not verified or who has no email, an email outside the allowed domains, no CORE account with that sign-in email, two accounts with the same one, a disabled account, an account whose type can open nothing that is on, and a CORE account already linked to a different user of the realm. The sign-in page says only *CORE couldn't sign you in with single sign-on. Ask your administrator.*, so it tells nobody which accounts exist; the reason is in the **Audit log** (*Keycloak sign-in failed*). Look there when someone asks.
 
-> **Note:** A sign-in with Microsoft does not ask for CORE's 2-step code: Microsoft's own checks (your company's multi-factor authentication in Microsoft 365) count instead. A sign-in with a password still uses CORE's 2-step verification, temporary passwords and the 2-step policy, as before.
+> **Note:** A sign-in with Keycloak does not ask for CORE's 2-step code: Keycloak's own checks (its multi-factor authentication, step 10 above) count instead. A sign-in with a password still uses CORE's 2-step verification and temporary passwords as before, and when your 2-step policy requires 2-step verification, people who have not set it up are still asked to, so their password sign-in is protected too.
 
-**When the client secret expires**, Microsoft sign-in stops working (*CORE could not confirm your Microsoft sign-in*; the audit log says *the client secret has expired*). Everyone can still sign in with their password. In Entra, add a new client secret (step 5 above); in CORE, click **Replace** under **Client secret**, paste the new Value, **Test the connection** and save. Then delete the old secret in Entra.
+**Changing the client secret.** In Keycloak, open the client's **Credentials** tab and click **Regenerate**; the old secret stops working at once, so Keycloak sign-in fails until CORE has the new one (passwords keep working): do it at a quiet time. In CORE, click **Replace** under **Client secret**, paste the new one, click **Test the connection**, and save. The secret is kept encrypted, never shown again, and the audit log says only that it was replaced.
 
-**Backups.** A restore, and **Erase all data**, keep the Microsoft sign-in settings of this server as they are: the client secret is encrypted with this server's key and could not be read from a backup anyway, and a backup must not turn sign-in on or point it at another directory. The accounts in a backup keep their sign-in emails and Microsoft links. On a new server, set up Microsoft sign-in again (the same Entra app, with a new client secret, and the new server's redirect URI added in Entra).
+**Backups.** A restore, and **Erase all data**, keep the Keycloak sign-in settings of this server as they are: the client secret is encrypted with this server's key and could not be read from a backup anyway, and a backup must not turn sign-in on or point it at another realm. The accounts in a backup keep their sign-in emails and Keycloak links. On a new server, set up Keycloak sign-in again (the same client, with the new server's redirect URI added in Keycloak).
 
-### See who uses Microsoft sign-in, and unlink an account
+### See who uses Keycloak sign-in, and unlink an account
 
-1. Open **Admin panel → Users & Access**. Once Microsoft sign-in is on, the **Microsoft** column shows, for each account, **Linked** (with the Microsoft sign-in name), *Not yet* (with the sign-in email it will be matched on), or **No sign-in email**.
-2. An account with **No sign-in email** cannot use Microsoft sign-in yet (its password still works). Click **Edit** and type its **Sign-in email**, or use **Fill sign-in emails from HR work emails** (above). Under **Admin panel → Sign-in & security → Microsoft sign-in**, the link *… active accounts have no sign-in email* lists them all.
-3. To unlink (the wrong person was matched, or the person has a new Microsoft account), click **Unlink Microsoft** on the row and confirm. They are signed out; their next Microsoft sign-in links the account again by its sign-in email.
+1. Open **Admin panel → Users & Access**. Once Keycloak sign-in is on, the **Keycloak** column shows, for each account, **Linked** (with the person's email in Keycloak), *Not yet* (with the sign-in email it will be matched on), or **No sign-in email**.
+2. An account with **No sign-in email** cannot use Keycloak sign-in yet (its password still works). Click **Edit** and type its **Sign-in email**, or use **Fill sign-in emails from HR work emails** (above). Under **Admin panel → Sign-in & security → Keycloak sign-in**, the link *… active accounts have no sign-in email* lists them all.
+3. To unlink (the wrong person was matched, or the person has a new Keycloak user), click **Unlink Keycloak** on the row and confirm. They are signed out of CORE everywhere; their next Keycloak sign-in links the account again by its sign-in email.
 
-![Users & Access with the Microsoft column](admin-users-microsoft.jpg)
+![Users & Access with the Keycloak column](admin-users-keycloak.jpg)
 
-Unlinking is in the audit log (*Unlinked a Microsoft account*).
+Unlinking is in the audit log (*Unlinked a Keycloak user*).
 
 ### Set up Document control
 
@@ -370,7 +376,7 @@ Chat messages, groups and reports are in the backup file; the files sent in chat
 2. Click **Download backup**. CORE saves one file with all the company's data, named after today's date. The page (and the **Dashboard**) shows when the last backup was downloaded, and by whom.
 3. To go back to a backup, click **Restore backup…**, pick the file, enter **your password** and click **Restore**. Everything now in CORE is replaced by the backup.
 
-Download a backup regularly and keep it somewhere safe and private: it holds pay, government IDs, bank accounts and the user accounts (passwords are stored as secure hashes). Attached files (medical certificates, ticket files, files on project tasks and deliverables) and the audit log are not in the backup file; copy the `data` folder for those. A restore keeps the current user accounts when the backup has none. A restore keeps this server's **Microsoft sign-in** settings (see *Set up Microsoft sign-in*). CORE checks the user accounts in the file first: a backup with an invalid account, or with no active Administrator, is refused and nothing is changed. Roles and permissions in a backup are taken only as CORE writes them: an *Administrators only* permission in the file is dropped.
+Download a backup regularly and keep it somewhere safe and private: it holds pay, government IDs, bank accounts and the user accounts (passwords are stored as secure hashes). Attached files (medical certificates, ticket files, files on project tasks and deliverables) and the audit log are not in the backup file; copy the `data` folder for those. A restore keeps the current user accounts when the backup has none. A restore keeps this server's **Keycloak sign-in** settings (see *Set up Keycloak sign-in*). CORE checks the user accounts in the file first: a backup with an invalid account, or with no active Administrator, is refused and nothing is changed. Roles and permissions in a backup are taken only as CORE writes them: an *Administrators only* permission in the file is dropped.
 
 > **Note:** Restore only backups you downloaded from CORE yourself. The user accounts in the file replace the current ones.
 
@@ -522,13 +528,13 @@ Setting these up is described in CORE's README file and in the server set-up ins
 | Screen (Admin panel) | What it is for |
 |---|---|
 | Dashboard | A read-only overview: version and build; accounts by type, signed in now, 2-step adoption, temporary passwords; failed sign-ins and locks in the last 24 hours and the audit log check; modules on or off; feedback awaiting a reply and unopened dev log releases; data size, the last backup and the demo data |
-| Users & Access | Accounts: add, edit, disable, reset passwords, delete; 2-step status, sign out everywhere, reset 2-step; link to an employee record; the sign-in email and the link to a Microsoft account, Unlink Microsoft |
+| Users & Access | Accounts: add, edit, disable, reset passwords, delete; 2-step status, sign out everywhere, reset 2-step; link to an employee record; the sign-in email and the link to a Keycloak user, Unlink Keycloak |
 | Roles & permissions | What each account type may do, per part of CORE; defaults marked; **Restore defaults** per account type (administrators only) |
 | Access grants | One table of the access given to (or taken from) one person: Service Desk agent, Sales & CRM, Projects |
 | Settings center | Every setting with its value, its default and whether it differs; restore defaults; the change history with undo; export and import of the company's settings |
 | Modules | Turn Human Resource Management, IT Asset Management, IT Service Desk, Sales & CRM, Project Management, Document Management and PDF Studio on or off for the company; show or hide what is coming soon (modules, integrations, Data replication) |
 | Settings & branding | Company details printed on payslips, the default work schedule, the brand colour and the logo |
-| Sign-in & security | 2-step verification policy, session lengths, request and failed sign-in limits, common passwords; Microsoft sign-in (the Entra app, the email domains, the redirect URI, Test the connection, Off / On, Fill sign-in emails from HR work emails) |
+| Sign-in & security | 2-step verification policy, session lengths, request and failed sign-in limits, common passwords; Keycloak sign-in (the Issuer URL, the client and its secret, the email domains, the button text, the redirect URI, Test the connection, Off / On, Fill sign-in emails from HR work emails) |
 | Help & guides | Every guide and whether the company edited it; links to the guide editor |
 | Chat | Who may chat (one to one, groups, project chats, files), the offices people can write to, the largest file and the kinds accepted, the minutes to change a message; the messages people reported, to keep or remove |
 | Document control | Documents for the whole company: the kinds of file accepted, upload size, space per person and versions kept, sharing inside the company and by link, days in the trash and check-out hours; storage, working links (turn off one or all), refused uploads and the integrity check |
@@ -564,11 +570,14 @@ Yes, with one of their recovery codes instead of the app's code. If they have no
 **We moved CORE to a new server from a backup, and 2-step codes stopped working.**
 2-step secrets are sealed with a key kept on the server (`data/secret.key`), not in the backup. Copy that file with the backup, or have people sign in with a recovery code and set up 2-step verification again (or reset it for them).
 
-**Microsoft is down. Can we still sign in?**
-Yes: everyone signs in with their username and password, as always. Microsoft sign-in is only ever an extra way in.
+**Keycloak is down. Can we still sign in?**
+Yes: everyone signs in with their username and password, as always. Keycloak sign-in is only ever an extra way in.
 
-**What does CORE keep from Microsoft?**
-Only the Microsoft account's identifiers (object and directory IDs) and its sign-in name, on the CORE account, to find it again. CORE never keeps Microsoft's tokens, and the client secret is kept encrypted and never shown again. CORE needs to reach `login.microsoftonline.com` over HTTPS.
+**What does CORE keep from Keycloak?**
+Only the realm's address (issuer), the Keycloak user's ID in that realm and their verified email, on the CORE account, to find it again. CORE never keeps Keycloak's tokens, and the client secret is kept encrypted and never shown again. CORE's server needs to reach your Keycloak over HTTPS.
+
+**Can people sign in with Microsoft?**
+Not in this release. Sign in with Keycloak is CORE's single sign-on for now; if your Keycloak brokers Microsoft 365 accounts (Keycloak's **Identity providers**), people can use those through the Keycloak button.
 
 **People in the office are told there are too many failed sign-ins from this network.**
 Everyone behind one internet address shares the count. Raise **Failed sign-ins per network address** in **Admin panel → Sign-in & security**, or wait 15 minutes.

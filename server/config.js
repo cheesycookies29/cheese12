@@ -24,6 +24,7 @@ import { DEFAULT_CHAT_SETTINGS, mergeChatSettings } from '../shared/chat.js';
 import { SECURITY_DEFAULTS, securitySettings, twoFactorRequired } from './security.js';
 import { approvalSettings } from './approvals.js';
 import { ssoSettings, safeSsoSettings, SSO_DEFAULTS } from './sso.js';
+import { keycloakSettings, safeKeycloakSettings, KC_DEFAULTS } from './keycloak.js';
 import { emptyHelpdesk } from './helpdesk.js';
 import { AREAS, SETTINGS, areaInfo, labelOf } from '../shared/settings-catalog.js';
 import {
@@ -75,6 +76,8 @@ function definitions(db) {
     security: { get: () => clone(securitySettings(db)), defaults: () => clone(SECURITY_DEFAULTS), save: (v) => ['PUT', '/api/security-settings', v], watch: [['PUT', /^\/api\/security-settings$/]] },
     // Microsoft sign-in (0.83): changed on its own screen only (never imported), and never its secret.
     microsoft: { get: () => safeSsoSettings(ssoSettings(db)), defaults: () => clone(SSO_DEFAULTS), watch: [['PUT', /^\/api\/security-settings\/microsoft$/]] },
+    // Keycloak sign-in (0.83): the same, changed on its own screen only, never its secret.
+    keycloak: { get: () => safeKeycloakSettings(keycloakSettings(db)), defaults: () => clone(KC_DEFAULTS), watch: [['PUT', /^\/api\/security-settings\/keycloak$/]] },
     modules: { get: (d) => cleanModuleConfig(d.modules), defaults: () => defaultModuleConfig(), save: (v) => ['PUT', '/api/admin/modules', { modules: v }], watch: [['PUT', /^\/api\/admin\/modules$/]] },
     roles: { get: (d) => cleanOverrides(d.roleOverrides), defaults: () => ({}), save: (v) => ['PUT', '/api/admin/roles', { overrides: v }], watch: [['PUT', /^\/api\/admin\/roles$/]] },
     location: { get: (d) => ({ ...DEFAULT_LOCATION_SETTINGS, ...clone(d.settings.location) }), defaults: () => clone(DEFAULT_LOCATION_SETTINGS), save: (v) => ['PUT', '/api/location-settings', v], watch: [['PUT', /^\/api\/location-settings$/]] },

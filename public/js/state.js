@@ -22,7 +22,9 @@ export const ctx = {
   applyStatus(status) {
     setRoleOverrides(status.roleOverrides || {});
     ctx.modules = status.modules || {};
-    // Sign in with Microsoft (0.83): whether its button shows (passwords always work too).
+    // Single sign-on (0.83): whether the Keycloak button shows and its words (passwords always work
+    // too); Microsoft's is parked and absent from the status.
+    ctx.keycloakSignIn = status.keycloakSignIn || { on: false };
     ctx.microsoftSignIn = status.microsoftSignIn || { enabled: false };
     if (status.brand) applyBrand((ctx.brand = status.brand));
   },

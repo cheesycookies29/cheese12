@@ -44,15 +44,16 @@ const freePort = () => new Promise((resolve) => {
   });
 });
 
-// ----- A fake Microsoft (Sign in with Microsoft, 0.83) -----
-// At "localhost", so it is another site than CORE at 127.0.0.1, as Microsoft is: the sign-in cookie
-// (SameSite=Lax) and the session cookie (Strict) are checked as a browser treats them.
-const { startFakeMicrosoft } = await import('../test/support/fake-microsoft.js');
-const microsoft = await startFakeMicrosoft({
+// ----- A fake Keycloak (Sign in with Keycloak, 0.83) -----
+// At "localhost", so it is another site than CORE at 127.0.0.1, as a real Keycloak is: the sign-in
+// cookie (SameSite=Lax) and the session cookie (Strict) are checked as a browser treats them.
+const { startFakeKeycloak } = await import('../test/support/fake-oidc.js');
+const keycloak = await startFakeKeycloak({
   host: 'localhost',
+  realm: 'lancaster',
   accounts: {
-    juan: { oid: '0b6d2f4e-1c3a-4f5b-8e7d-9a0b1c2d3e4f', upn: 'juan.delacruz@example.com', email: 'juan.delacruz@example.com', name: 'Juan Dela Cruz' },
-    stranger: { oid: '7e8f9a0b-1c2d-4e3f-8a9b-0c1d2e3f4a5b', upn: 'not.in.core@example.com', name: 'Not In Core' },
+    juan: { sub: 'b7c1e0a2-5f43-4d8e-9a61-2c3d4e5f6a7b', email: 'Juan.DelaCruz@example.com', name: 'Juan Dela Cruz', username: 'juan' },
+    stranger: { sub: '1d2e3f4a-5b6c-4d7e-8f90-a1b2c3d4e5f6', email: 'not.in.core@example.com', name: 'Not In Core', username: 'stranger' },
   },
 });
 
@@ -61,7 +62,7 @@ const port = await freePort();
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'core-journeys-'));
 // The server runs in Philippine time, as production does (deploy/aws sets Asia/Manila): between
 // midnight and 8 AM Manila a UTC server would still be on the previous day.
-const server = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, TZ: 'Asia/Manila', PORT: String(port), HOST: '127.0.0.1', DB_FILE: path.join(dir, 'db.json'), RATE_LIMITS: 'off', OPEN_BROWSER: '', NODE_ENV: 'test', SSO_TEST_AUTHORITY: microsoft.base }, stdio: ['ignore', 'ignore', 'inherit'] });
+const server = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, TZ: 'Asia/Manila', PORT: String(port), HOST: '127.0.0.1', DB_FILE: path.join(dir, 'db.json'), RATE_LIMITS: 'off', OPEN_BROWSER: '', NODE_ENV: 'test', SSO_TEST_AUTHORITY: keycloak.base }, stdio: ['ignore', 'ignore', 'inherit'] });
 const BASE = `http://127.0.0.1:${port}`;
 for (let i = 0; i < 150; i++) {
   try {
@@ -207,12 +208,14 @@ await journey('Sign in on a phone: wrong password announced, then Sign in', asyn
   await p.waitForSelector('#user-btn', { state: 'attached', timeout: 15000 });
 });
 
-// Sign in with Microsoft (0.83), against the fake Microsoft: the button on the sign-in page with the
-// password form always under it (Microsoft sign-in is optional), an administrator filling a sign-in
-// email from HR work emails (only the ticked account), the round trip into CORE, a refused account back
-// on the sign-in page with the one generic message, and the password still working. Off again after.
-await journey('Sign in with Microsoft: button beside the password, fill from HR, round trip, refusal', async (pages) => {
-  const msSettings = { tenantId: microsoft.tenant, clientId: microsoft.clientId, clientSecret: microsoft.secret, domains: 'example.com' };
+// Sign in with Keycloak (0.83), against the fake Keycloak: off by default (no button, and never
+// Microsoft's, which is parked); the administrator's settings section; the button with the company's
+// words above the password form (always there); an administrator filling a sign-in email from HR work
+// emails (only the ticked account); the round trip into CORE; the Keycloak column and Unlink in Users &
+// Access; a refused account back on the sign-in page with the one generic message; the password still
+// working. Off again after.
+await journey('Sign in with Keycloak: button with the company\'s words, fill from HR, round trip, unlink, refusal', async (pages) => {
+  const kcSettings = { issuer: keycloak.issuer(), clientId: keycloak.clientId, clientSecret: keycloak.secret, buttonText: 'Sign in with LTDC ID' };
   const open = async (opts = DESK) => {
     const context = await browser.newContext(opts);
     const p = await context.newPage();
@@ -223,15 +226,30 @@ await journey('Sign in with Microsoft: button beside the password, fill from HR,
     return p;
   };
   try {
-    // Off (the default): no button.
+    // Off (the default): no button, Keycloak's or Microsoft's.
     const off = await open();
     await off.waitForSelector('.auth-card [name=username]');
-    if (await off.locator('#ms-signin').count()) throw new Error('The Microsoft button shows while Microsoft sign-in is off.');
-    await admin('PUT', '/api/security-settings/microsoft', { ...msSettings, mode: 'on' });
-    // The administrator fills Juan's sign-in email from his HR work email, ticking only his row.
+    if (await off.locator('#kc-signin, #ms-signin, .auth-or').count()) throw new Error('A single sign-on button shows while it is off.');
+    // The administrator's screen: the Keycloak section (Microsoft's is parked), Test the connection.
     const ad = await signIn(ADMIN.username, ADMIN.password);
     pages.push(ad);
     await go(ad, '/admin/security');
+    await ad.waitForSelector('#kc-form');
+    if (await ad.locator('#ms-form').count()) throw new Error('The Microsoft sign-in section shows; it is parked in this release.');
+    await ad.fill('#kc-form [name=issuer]', kcSettings.issuer);
+    await ad.fill('#kc-form [name=clientId]', kcSettings.clientId);
+    await ad.fill('#kc-form [name=clientSecret]', kcSettings.clientSecret);
+    await ad.fill('#kc-form [name=buttonText]', kcSettings.buttonText);
+    await ad.getByRole('button', { name: 'Test the connection' }).click();
+    await ad.locator('.kc-test').getByText('The connection works.').waitFor({ timeout: 10000 });
+    await ad.selectOption('#kc-form [name=mode]', 'on');
+    await ad.getByRole('button', { name: 'Save Keycloak sign-in' }).click();
+    await ad.waitForTimeout(800);
+    await noErrorToast(ad, 'Save Keycloak sign-in');
+    const saved = await admin('GET', '/api/security-settings/keycloak');
+    if (!saved.ready || saved.buttonText !== kcSettings.buttonText) throw new Error(`Keycloak sign-in was not saved on: ${JSON.stringify({ ready: saved.ready, buttonText: saved.buttonText })}`);
+    // The administrator fills Juan's sign-in email from his HR work email, ticking only his row.
+    await ad.waitForSelector('#kc-fill');
     await ad.getByRole('button', { name: 'Fill sign-in emails from HR work emails…' }).click();
     const tick = ad.getByRole('checkbox', { name: 'Fill in juan.delacruz@example.com for Juan Dela Cruz' });
     await tick.waitFor({ timeout: 5000 });
@@ -241,29 +259,42 @@ await journey('Sign in with Microsoft: button beside the password, fill from HR,
     const after = await admin('GET', '/api/users');
     const filled = after.filter((u) => u.email && u.username !== 'admin');
     if (filled.length !== 1 || filled[0].username !== 'employee.demo') throw new Error(`Filled: ${filled.map((u) => u.username).join(', ') || 'none'}; only employee.demo was ticked.`);
-    // On: the button, the "or" line, the form under it; the round trip signs Juan in.
+    // On: the button with the company's words, the "or" line, the form under it; the round trip signs Juan in.
     const p = await open();
-    const btn = p.getByRole('link', { name: 'Sign in with Microsoft' });
+    const btn = p.getByRole('link', { name: 'Sign in with LTDC ID' });
     await btn.waitFor({ timeout: 5000 });
-    if (!(await p.locator('.auth-or').isVisible()) || !(await p.locator('[name=username]').isVisible())) throw new Error('With Microsoft sign-in on, the "or" line or the password form is missing.');
+    if (!(await p.locator('#kc-signin svg').count())) throw new Error('The Keycloak button has no key icon.');
+    if (!(await p.locator('.auth-or').isVisible()) || !(await p.locator('[name=username]').isVisible())) throw new Error('With Keycloak sign-in on, the "or" line or the password form is missing.');
+    if (await p.locator('#ms-signin').count()) throw new Error('The Microsoft button shows; it is parked.');
     await btn.click();
-    await p.waitForURL(/localhost:\d+\/.*authorize/, { timeout: 10000 });
+    await p.waitForURL(/localhost:\d+\/realms\/lancaster\/protocol\/openid-connect\/auth/, { timeout: 10000 });
     await p.click('#pick-juan');
     await p.waitForSelector('#user-btn', { state: 'attached', timeout: 15000 });
     const me = await p.evaluate(() => fetch('/api/auth/status').then((r) => r.json()));
     if (me.user?.username !== 'employee.demo') throw new Error(`Signed in as ${me.user?.username || 'nobody'}, not employee.demo.`);
-    if (/sso_error|code=/.test(p.url())) throw new Error(`The address still carries the sign-in: ${p.url()}`);
-    // A Microsoft account with no CORE account: back on the sign-in page, the generic reason announced.
+    if (/kc_error|code=/.test(p.url())) throw new Error(`The address still carries the sign-in: ${p.url()}`);
+    // Users & Access: the Keycloak column says Linked; Unlink signs Juan out.
+    await go(ad, '/admin/users');
+    await ad.getByRole('columnheader', { name: 'Keycloak' }).waitFor({ timeout: 5000 });
+    const row = ad.locator('tr', { hasText: 'employee.demo' });
+    if (!/Linked/.test(await row.textContent())) throw new Error('Users & Access does not show Juan as linked to Keycloak.');
+    await row.getByRole('button', { name: 'Unlink Keycloak' }).click();
+    await submitModal(ad, 'Unlink Keycloak');
+    const juanNow = (await admin('GET', '/api/users')).find((u) => u.username === 'employee.demo');
+    if (juanNow.keycloakLinked) throw new Error('Unlink Keycloak left the link.');
+    const signedOut = await p.evaluate(() => fetch('/api/auth/status').then((r) => r.json()));
+    if (signedOut.user) throw new Error('Unlinking did not sign Juan out.');
+    // A Keycloak user with no CORE account: back on the sign-in page, the generic reason announced.
     const q = await open(PHONE);
-    await q.getByRole('link', { name: 'Sign in with Microsoft' }).tap();
-    await q.waitForURL(/authorize/, { timeout: 10000 });
+    await q.getByRole('link', { name: 'Sign in with LTDC ID' }).tap();
+    await q.waitForURL(/openid-connect\/auth/, { timeout: 10000 });
     await q.tap('#pick-stranger');
     const alert = q.getByRole('alert');
     await alert.waitFor({ timeout: 10000 });
-    if (!/couldn't sign you in with Microsoft\. Ask your administrator/.test(await alert.textContent())) throw new Error(`The refusal says: ${await alert.textContent()}`);
-    if (q.url().includes('sso_error')) throw new Error('The error code stays in the address after it is shown.');
+    if (!/couldn't sign you in with single sign-on\. Ask your administrator/.test(await alert.textContent())) throw new Error(`The refusal says: ${await alert.textContent()}`);
+    if (q.url().includes('kc_error')) throw new Error('The error code stays in the address after it is shown.');
     const wide = await q.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    if (wide > 0) throw new Error(`The sign-in page with the Microsoft button scrolls ${wide} px sideways on a phone.`);
+    if (wide > 0) throw new Error(`The sign-in page with the Keycloak button scrolls ${wide} px sideways on a phone.`);
     // The password still works for everyone, Juan included.
     const e = await open();
     await e.fill('[name=username]', 'employee.demo');
@@ -271,7 +302,7 @@ await journey('Sign in with Microsoft: button beside the password, fill from HR,
     await e.getByRole('button', { name: 'Sign in', exact: true }).click();
     await e.waitForSelector('#user-btn', { state: 'attached', timeout: 15000 });
   } finally {
-    await admin('PUT', '/api/security-settings/microsoft', { mode: 'off' });
+    await admin('PUT', '/api/security-settings/keycloak', { mode: 'off' });
   }
 });
 
@@ -1614,7 +1645,7 @@ for (const [who, pw = DEMO_PW] of ROLES) {
 }
 
 await browser.close();
-await microsoft.close();
+await keycloak.close();
 // The server saves its last minute on the way out (data/monitor.json): remove its folder after it exits.
 await new Promise((resolve) => {
   server.once('exit', resolve);

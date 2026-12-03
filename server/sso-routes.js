@@ -7,15 +7,36 @@
 //   GET  /api/security-settings/microsoft/sign-in-emails → Fill sign-in emails from HR work emails: the preview
 //   POST /api/security-settings/microsoft/sign-in-emails → apply the rows an administrator confirmed (audited)
 //   POST /api/users/:id/microsoft/unlink         → forget an account's Microsoft account (audited)
+//
+// PARKED in this release (shared/sso.js MICROSOFT_OFFERED is false): the same paths are answered, but
+// start and callback go back to the sign-in page as "off" and the others are not found. The tests pass
+// offered: true to exercise Microsoft sign-in through the shared engine as before.
 import { HttpError, Redirect } from './util.js';
-import { parseCookies, SESSION_COOKIE } from './auth.js';
-import { SSO_MODES, SSO_START_PATH } from '../shared/sso.js';
+import { parseCookies } from './auth.js';
+import { SSO_MODES, SSO_START_PATH, SSO_CALLBACK_PATH, MICROSOFT_OFFERED } from '../shared/sso.js';
 import {
   createOidc, createFlows, ssoSettings, safeSsoSettings, validateSsoSettings, ssoReady, ssoCookie, SSO_COOKIE,
   redirectUriFor, siteOrigin, matchAccount, signInEmailOf, planSignInEmails, opensSomething, claimLabel, SsoRefusal,
 } from './sso.js';
+import { applySignInEmails } from './sso-accounts.js';
 
-export function registerSsoRoutes(route, db, { audit, limits, secrets, sessions, startSession, authority, allowHttp = false, refetchMs, now } = {}) {
+const ADMIN_PATHS = [
+  ['GET', '/api/security-settings/microsoft'], ['PUT', '/api/security-settings/microsoft'], ['POST', '/api/security-settings/microsoft/test'],
+  ['GET', '/api/security-settings/microsoft/sign-in-emails'], ['POST', '/api/security-settings/microsoft/sign-in-emails'], ['POST', '/api/users/:id/microsoft/unlink'],
+];
+
+export function registerSsoRoutes(route, db, { audit, limits, secrets, sessions, startSession, authority, allowHttp = false, refetchMs, now, offered = MICROSOFT_OFFERED } = {}) {
+  if (!offered) {
+    const off = ({ client }) => ({ data: new Redirect('/?sso_error=off'), headers: { 'Set-Cookie': ssoCookie('', { secure: client.https, clear: true }) } });
+    route('GET', SSO_START_PATH, 'public', off);
+    route('GET', SSO_CALLBACK_PATH, 'public', off);
+    for (const [method, path] of ADMIN_PATHS) {
+      route(method, path, 'users.manage', () => {
+        throw new HttpError(404, 'Microsoft sign-in is not available in this release.');
+      });
+    }
+    return { oidc: null, flows: null };
+  }
   const oidc = createOidc({ ...(authority ? { authority } : {}), allowHttp, ...(refetchMs !== undefined ? { refetchMs } : {}), ...(now ? { now } : {}) });
   const flows = createFlows(now ? { now } : {});
   const settings = () => ssoSettings(db);
@@ -54,7 +75,7 @@ export function registerSsoRoutes(route, db, { audit, limits, secrets, sessions,
   });
 
   // ----- Callback: from Microsoft, into CORE -----
-  route('GET', '/api/auth/microsoft/callback', 'public', async ({ query, client, origin, headers, token }) => {
+  route('GET', SSO_CALLBACK_PATH, 'public', async ({ query, client, origin, headers, token }) => {
     let claims = null;
     try {
       try {
@@ -161,36 +182,8 @@ export function registerSsoRoutes(route, db, { audit, limits, secrets, sessions,
   });
   route('POST', '/api/security-settings/microsoft/sign-in-emails', 'users.manage', ({ user, body }) => {
     adminOnly(user);
-    const picked = Array.isArray(body?.accounts) ? body.accounts : null;
-    if (!picked || !picked.length) throw new HttpError(400, 'Tick the accounts whose sign-in email to fill in.');
-    if (picked.length > 5000) throw new HttpError(400, 'Too many accounts at once.');
-    const plan = new Map(planSignInEmails(db, settings()).rows.map((r) => [r.id, r]));
-    const applied = [];
-    const notApplied = [];
-    const seen = new Set();
-    for (const p of picked) {
-      const id = typeof p?.id === 'string' ? p.id : '';
-      const email = typeof p?.email === 'string' ? p.email.trim().toLowerCase() : '';
-      if (!id || seen.has(id)) continue;
-      seen.add(id);
-      const row = plan.get(id);
-      const target = users().find((u) => u.id === id);
-      if (!row || !target || row.proposed !== email) {
-        notApplied.push({ id, username: target?.username || null, reason: 'Changed since the preview: open it again.' });
-        continue;
-      }
-      target.email = row.proposed;
-      target.updatedAt = new Date().toISOString();
-      applied.push(row);
-    }
-    if (applied.length) db.save();
-    for (const r of applied) {
-      audit.record('user.sign-in-email', {
-        entity: 'user', entityId: r.id, label: `${r.name} (${r.username})`, changes: [{ field: 'email', from: '(empty)', to: r.proposed }],
-        note: `Sign-in email filled in from the HR work email on the employee record, confirmed by ${user.name}${r.linked ? '. The account stays linked to its Microsoft account' : ''}`,
-      });
-    }
-    return { applied: applied.length, notApplied, ...planSignInEmails(db, settings()) };
+    const done = applySignInEmails({ db, audit, plan: planSignInEmails(db, settings()), picked: Array.isArray(body?.accounts) ? body.accounts : null, by: user, linkedNote: 'The account stays linked to its Microsoft account' });
+    return { ...done, ...planSignInEmails(db, settings()) };
   });
 
   // ----- Users & Access: unlink -----

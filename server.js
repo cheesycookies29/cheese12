@@ -15,7 +15,7 @@ import { DIRECT_UPLOAD_BYTES } from './server/tools-pdf.js';
 import { DOCS_CHUNK_BYTES } from './server/documents.js';
 import { CHAT_FILE_BODY } from './server/chat.js';
 import { FileReply, Redirect, errorBody } from './server/util.js';
-import { testAuthorityFrom } from './server/sso.js';
+import { testAuthorityFrom } from './server/sso-accounts.js';
 
 // CORE_APP_DIR: where public/ and shared/ live (the single .exe unpacks them there).
 const ROOT = process.env.CORE_APP_DIR || path.dirname(fileURLToPath(import.meta.url));
@@ -27,11 +27,12 @@ const DB_FILE = process.env.DB_FILE || path.join(ROOT, 'data', 'db.json');
 
 const db = openDb(DB_FILE);
 // Rate limits are on; RATE_LIMITS=off only for scripted runs such as the guide screenshots.
-// SSO_TEST_AUTHORITY: a fake Microsoft on this computer (http://127.0.0.1:…), for the browser checks
-// only (scripts/journeys.mjs, test/support/fake-microsoft.js). Used only with NODE_ENV=test and never
-// with COOKIE_SECURE=1 (server/sso.js testAuthorityFrom); otherwise ignored.
+// SSO_TEST_AUTHORITY: a fake identity provider on this computer (http://127.0.0.1:… or localhost), for
+// the browser checks only (scripts/journeys.mjs, test/support/fake-oidc.js): a Keycloak Issuer URL may
+// then be at that one plain-HTTP address. Used only with NODE_ENV=test and never with COOKIE_SECURE=1
+// (server/sso-accounts.js testAuthorityFrom); otherwise ignored.
 const testAuthority = testAuthorityFrom(process.env);
-const api = createApi(db, { rateLimits: process.env.RATE_LIMITS !== 'off', ...(testAuthority ? { sso: { authority: testAuthority, allowHttp: true } } : {}) });
+const api = createApi(db, { rateLimits: process.env.RATE_LIMITS !== 'off', ...(testAuthority ? { keycloak: { allowHttpOrigin: testAuthority } } : {}) });
 // The Content-Security-Policy for CORE's pages, with the hashes of their small inline scripts.
 const PAGE_POLICY = pagePolicy(ROOT);
 // HTTPS directly, or through the HTTPS proxy on this computer (Caddy): then browsers are told to stay on HTTPS.
@@ -268,7 +269,7 @@ const server = http.createServer(async (req, res) => {
       });
     } else if (['POST', 'PUT', 'PATCH'].includes(req.method)) body = await readBody(req, bodyLimit(req, url));
     const { data, headers } = await api(req, url, body);
-    // Sign in with Microsoft: to Microsoft's sign-in page, or back into CORE.
+    // Single sign-on (Keycloak): to the provider's sign-in page, or back into CORE.
     if (data instanceof Redirect) return send(res, 302, '', 'text/plain', { ...headers, Location: data.location });
     // A file on disk (a large PDF export) is streamed from there.
     if (data instanceof FileReply) return sendFile(res, data, headers);
@@ -322,7 +323,7 @@ server.listen(PORT, HOST, () => {
     }
   }
   console.log(`  Data file: ${DB_FILE}`);
-  if (testAuthority) console.warn(`  TEST ONLY: Sign in with Microsoft uses a fake Microsoft at ${testAuthority} (SSO_TEST_AUTHORITY).`);
+  if (testAuthority) console.warn(`  TEST ONLY: a Keycloak Issuer URL may be the fake identity provider at ${testAuthority} (SSO_TEST_AUTHORITY).`);
   else if (process.env.SSO_TEST_AUTHORITY) console.warn('  SSO_TEST_AUTHORITY is ignored: it is only for the browser checks (NODE_ENV=test, without COOKIE_SECURE=1).');
   console.log('  Press Ctrl+C to stop.\n');
   if (process.env.OPEN_BROWSER) {

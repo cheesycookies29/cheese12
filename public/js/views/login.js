@@ -2,7 +2,9 @@ import { api } from '../api.js';
 import { ctx } from '../state.js';
 import { html, mount, modal, toast } from '../ui.js';
 import { twoFactorSetup } from './security.js';
-import { ssoErrorMessage, SSO_START_PATH } from '/shared/sso.js';
+import { icon } from '../icons.js';
+import { ssoErrorMessage, SSO_START_PATH, MICROSOFT_OFFERED } from '/shared/sso.js';
+import { kcErrorMessage, KEYCLOAK_START_PATH, KC_BUTTON_DEFAULT } from '/shared/keycloak.js';
 
 const DEFAULT_COMPANY = 'Lancaster Technology and Development Corporation';
 
@@ -90,27 +92,36 @@ function helpLine(el) {
 // Microsoft's four-square logo, as its sign-in button guidance draws it.
 const MS_LOGO = html`<svg viewBox="0 0 21 21" aria-hidden="true" focusable="false"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>`;
 
-// A Microsoft sign-in that did not work comes back as /?sso_error=<code>: its sentence, once (the
-// address is cleaned so a reload does not show it again).
+// A single sign-on that did not work comes back as /?kc_error=<code> (Keycloak) or /?sso_error=<code>
+// (Microsoft, parked): its sentence from a fixed list, once (the address is cleaned so a reload does not
+// show it again).
 function ssoErrorFromAddress() {
   const params = new URLSearchParams(location.search);
-  const code = params.get('sso_error');
-  if (!code) return '';
+  const code = params.get('kc_error');
+  const msCode = params.get('sso_error');
+  if (!code && !msCode) return '';
+  params.delete('kc_error');
   params.delete('sso_error');
   const rest = params.toString();
   history.replaceState(null, '', `${location.pathname}${rest ? `?${rest}` : ''}${location.hash}`);
-  return ssoErrorMessage(code);
+  return code ? kcErrorMessage(code) : ssoErrorMessage(msCode);
 }
 
 export function loginView(el, { onSignedIn, error = '' }) {
-  // Sign in with Microsoft (0.83): its button above the form when the company has it on. It is always
-  // optional: the username and password form is always there, under an "or" line.
-  const sso = ctx.microsoftSignIn || {};
+  // Single sign-on (0.83): Keycloak's button, with the company's words and a key, above the form when
+  // the company has it on (Microsoft's is parked in this release). Always optional: the username and
+  // password form is always there, under an "or" line.
+  const kc = ctx.keycloakSignIn || {};
+  const ms = ctx.microsoftSignIn || {};
+  const buttons = [
+    kc.on && html`<a class="btn block kc-signin" id="kc-signin" href="${KEYCLOAK_START_PATH}">${icon('key')}<span>${kc.buttonText || KC_BUTTON_DEFAULT}</span></a>`,
+    MICROSOFT_OFFERED && ms.enabled && html`<a class="ms-signin" id="ms-signin" href="${SSO_START_PATH}">${MS_LOGO}<span>Sign in with Microsoft</span></a>`,
+  ].filter(Boolean);
   const form = authScreen(el, html`
     <form class="auth-card" novalidate>
       <h1>Sign in</h1>
       ${companyLine()}
-      ${sso.enabled ? html`<a class="ms-signin" id="ms-signin" href="${SSO_START_PATH}">${MS_LOGO}<span>Sign in with Microsoft</span></a>
+      ${buttons.length ? html`${buttons}
         <p class="auth-or" aria-hidden="true">or</p>` : ''}
       <label class="field"><span>Username</span><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required /></label>
       ${passwordField('Password', 'password', 'current-password')}

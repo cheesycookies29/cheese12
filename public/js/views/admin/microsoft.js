@@ -1,10 +1,12 @@
-// Admin panel → Sign-in & security → Microsoft sign-in (0.83): the company's Microsoft Entra app
+// Admin panel → Sign-in & security → Microsoft sign-in (0.83; parked in this release: not shown while
+// shared/sso.js MICROSOFT_OFFERED is false): the company's Microsoft Entra app
 // (directory, application, client secret), the email domains, the redirect URI to enter in Entra, Test
 // the connection, Off or On (always alongside username and password), and "Fill sign-in emails from HR
 // work emails" (a preview the administrator ticks, then applies). The client secret is sent once and
 // never comes back: the screen shows "Set, ending …1234" with Replace.
 import { api } from '../../api.js';
-import { html, mount, toast, formErrors, modal } from '../../ui.js';
+import { html, mount, toast, formErrors } from '../../ui.js';
+import { fillFromHr } from './sign-in-emails.js';
 
 const fmtDay = (iso) => (iso ? new Date(iso).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 
@@ -61,7 +63,7 @@ export async function microsoftSection(box) {
       toast('Press Ctrl+C (⌘C on a Mac) to copy it.');
     }
   });
-  form.querySelector('#ms-fill').addEventListener('click', () => fillFromHr(() => microsoftSection(box)).catch((err) => toast(err.message, 'error')));
+  form.querySelector('#ms-fill').addEventListener('click', () => fillFromHr(() => microsoftSection(box), { endpoint: '/api/security-settings/microsoft/sign-in-emails', provider: 'Microsoft' }).catch((err) => toast(err.message, 'error')));
   const values = () => ({ mode: form.mode.value, tenantId: form.tenantId.value.trim(), clientId: form.clientId.value.trim(), domains: form.domains.value, ...(secretInput.value.trim() ? { clientSecret: secretInput.value.trim() } : {}) });
   form.querySelector('#ms-test').addEventListener('click', async (e) => {
     const out = form.querySelector('.ms-test');
@@ -87,44 +89,5 @@ export async function microsoftSection(box) {
     } catch (err) {
       errors.server(err);
     }
-  });
-}
-
-// Fill sign-in emails from HR work emails: the accounts that would get their employee record's work
-// email as their Sign-in email (each with a tick box, none ticked), and those left as they are, with
-// why. Only the ticked rows are sent; the server applies those still exactly as shown.
-async function fillFromHr(done) {
-  const plan = await api.get('/api/security-settings/microsoft/sign-in-emails');
-  const rowsTable = plan.rows.length
-    ? html`<table class="table ms-fill-table">
-        <thead><tr><th><input type="checkbox" id="ms-fill-all" aria-label="Tick every account" /></th><th>Account</th><th>Sign-in email now</th><th>HR work email</th></tr></thead>
-        <tbody>${plan.rows.map((r) => html`<tr>
-          <td><input type="checkbox" name="pick" value="${r.id}" data-email="${r.proposed}" aria-label="Fill in ${r.proposed} for ${r.name}" /></td>
-          <td>${r.name}<small>${r.username}${r.active ? '' : ' (disabled)'}${r.linked ? ' · linked to Microsoft' : ''}</small></td>
-          <td><span class="muted">none</span></td>
-          <td>${r.proposed}</td></tr>`)}</tbody></table>`
-    : html`<p class="muted">No account can take a work email from its employee record now.</p>`;
-  const skippedList = plan.skipped.length
-    ? html`<details class="ms-fill-skipped"><summary>${plan.skipped.length} account${plan.skipped.length === 1 ? '' : 's'} left as they are</summary>
-        <table class="table"><thead><tr><th>Account</th><th>Sign-in email now</th><th>HR work email</th><th>Why</th></tr></thead>
-        <tbody>${plan.skipped.map((r) => html`<tr><td>${r.name}<small>${r.username}</small></td><td>${r.current || html`<span class="muted">none</span>`}</td><td>${r.proposed || html`<span class="muted">none</span>`}</td><td>${r.reason}</td></tr>`)}</tbody></table></details>`
-    : '';
-  const { form } = modal({
-    title: 'Fill sign-in emails from HR work emails',
-    subtitle: 'Microsoft sign-in matches an account only by its Sign-in email. Tick the accounts to copy the work email from their employee record.',
-    wide: true,
-    body: html`<p class="muted small">Only accounts without a sign-in email are offered; administrators' accounts never (type theirs in Users &amp; Access). Check each address: whoever has it at Microsoft can sign in to that account. Each one is in the audit log.</p>
-      ${rowsTable}${skippedList}`,
-    submitLabel: plan.rows.length ? 'Fill in the ticked accounts' : null,
-    onSubmit: async (f) => {
-      const accounts = [...f.querySelectorAll('[name=pick]:checked')].map((c) => ({ id: c.value, email: c.dataset.email }));
-      if (!accounts.length) throw new Error('Tick at least one account, or Cancel.');
-      const r = await api.post('/api/security-settings/microsoft/sign-in-emails', { accounts });
-      toast(`${r.applied} sign-in email${r.applied === 1 ? '' : 's'} filled in.${r.notApplied.length ? ` ${r.notApplied.length} changed since the list was shown and ${r.notApplied.length === 1 ? 'was' : 'were'} left as ${r.notApplied.length === 1 ? 'it was' : 'they were'}.` : ''}`, r.notApplied.length ? 'error' : undefined);
-      done();
-    },
-  });
-  form.querySelector('#ms-fill-all')?.addEventListener('change', (e) => {
-    for (const c of form.querySelectorAll('[name=pick]')) c.checked = e.target.checked;
   });
 }

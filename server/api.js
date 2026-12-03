@@ -50,6 +50,9 @@ import { addDemoEvent, removeDemoEvents } from './customapp/events/demo.js';
 import { registerChatRoutes, addChatDemo, removeChatDemo, restoreChat, forgetChatUser } from './chat.js';
 import { ssoSettings, publicSso, signInEmailOf, EMAIL_RE, GUID_RE } from './sso.js';
 import { registerSsoRoutes } from './sso-routes.js';
+import { keycloakSettings, publicKeycloak } from './keycloak.js';
+import { registerKeycloakRoutes } from './keycloak-routes.js';
+import { MICROSOFT_OFFERED } from '../shared/sso.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // Changes that are records in themselves, or not about company data: no generic audit entry.
@@ -302,7 +305,7 @@ function validateUser(input, db, existingId) {
     if (other) throw new HttpError(400, `That employee is already linked to the account "${other.username}".`);
   }
   if (u.role === 'employee' && !u.employeeId) throw new HttpError(400, 'Employee accounts must be linked to an employee record.');
-  // The account's own sign-in email (0.83), for Sign in with Microsoft: optional; not sent: unchanged.
+  // The account's own sign-in email (0.83), for single sign-on (Keycloak): optional; not sent: unchanged.
   if (Object.hasOwn(input, 'email')) {
     const email = String(input.email ?? '').trim().toLowerCase();
     if (email && (email.length > 254 || !EMAIL_RE.test(email))) throw new HttpError(400, 'Write the sign-in email as a full address, e.g. ana.reyes@lancastertechdev.com, or leave it empty.');
@@ -372,6 +375,12 @@ function backupUsers(list) {
       const m = raw.microsoft;
       if (typeof m !== 'object' || !GUID_RE.test(m.oid || '') || !GUID_RE.test(m.tid || '') || !optional(m.linkedAt, (v) => isText(v, 40)) || !optional(m.email, (v) => isText(v, 254))) throw bad(i, 'has an invalid link to a Microsoft account');
       u.microsoft = { oid: m.oid, tid: m.tid, linkedAt: m.linkedAt || null, email: m.email || null };
+    }
+    // Sign in with Keycloak (0.83): the account's link to a Keycloak user (the realm's issuer and its sub).
+    if (raw.keycloak !== undefined && raw.keycloak !== null) {
+      const k = raw.keycloak;
+      if (typeof k !== 'object' || Array.isArray(k) || !isText(k.iss, 300) || !/^https?:\/\/[^\s?#]+$/.test(k.iss) || !isText(k.sub, 255) || !k.sub || !optional(k.linkedAt, (v) => isText(v, 40)) || !optional(k.email, (v) => isText(v, 254))) throw bad(i, 'has an invalid link to a Keycloak user');
+      u.keycloak = { iss: k.iss, sub: k.sub, linkedAt: k.linkedAt || null, email: k.email || null };
     }
     for (const k of ['mustChangePassword', 'helpdeskAgent', 'crmAccess', 'pmAccess', 'pmDigest', 'demo', 'createdAt', 'lastLoginAt']) if (raw[k] !== undefined && raw[k] !== null) u[k] = raw[k];
     // Modules pinned to the front of the CORE home (0.40): unknown ones are dropped, not refused.
@@ -453,10 +462,10 @@ export function eventDataFor(live, next) {
   return Object.fromEntries(CA_COLLECTIONS.map((k) => [k, holds ? live[k] || [] : Array.isArray(next[k]) ? next[k] : []]));
 }
 
-// The backup's settings, with this server's audit counter and Microsoft sign-in settings.
+// The backup's settings, with this server's audit counter and its Keycloak and Microsoft sign-in settings.
 export function keepServerSettings(live = {}, incoming = {}) {
-  const { microsoft: _ignored, ...rest } = incoming && typeof incoming === 'object' && !Array.isArray(incoming) ? incoming : {};
-  return { ...rest, auditKeyedFrom: live.auditKeyedFrom, ...(live.microsoft ? { microsoft: live.microsoft } : {}) };
+  const { microsoft: _ignored, keycloak: _ignoredToo, ...rest } = incoming && typeof incoming === 'object' && !Array.isArray(incoming) ? incoming : {};
+  return { ...rest, auditKeyedFrom: live.auditKeyedFrom, ...(live.microsoft ? { microsoft: live.microsoft } : {}), ...(live.keycloak ? { keycloak: live.keycloak } : {}) };
 }
 
 function replaceData(db, next, { keepAdmin = false } = {}) {
@@ -466,9 +475,9 @@ function replaceData(db, next, { keepAdmin = false } = {}) {
     ...next,
     ...eventDataFor(db.data, next),
     // Where the audit log's keyed entries begin belongs to this server's log, not to the backup. So does
-    // Microsoft sign-in (0.83): its client secret is sealed with this server's key and unreadable
+    // Keycloak and Microsoft sign-in (0.83): their client secrets are sealed with this server's key and unreadable
     // anywhere else, and a backup must not switch it on, off or to another directory. A backup's own
-    // settings.microsoft is never read.
+    // settings.keycloak and settings.microsoft are never read.
     settings: keepServerSettings(db.data.settings, next.settings),
     devlog: next.devlog?.entries?.length ? next.devlog : db.data.devlog,
     feedback: Array.isArray(next.feedback) && next.feedback.length ? cleanFeedback(next.feedback) : db.data.feedback,
@@ -571,7 +580,11 @@ function clock(db, emp, action, body = {}, source = 'self') {
 
 // rateLimits: on in the running app (server.js); off where tests call the API directly.
 // digestMail and digestClock: tests replace how the Projects digest sends and what time it is.
-export function createApi(db, { rateLimits = false, digestMail, digestClock, eventOutbox, sso: ssoOptions = {} } = {}) {
+// sso: options for the parked Sign in with Microsoft (the tests pass offered: true and a fake
+// authority); keycloak: for Sign in with Keycloak (allowHttpOrigin: the tests' fake Keycloak, or
+// SSO_TEST_AUTHORITY in the browser checks).
+export function createApi(db, { rateLimits = false, digestMail, digestClock, eventOutbox, sso: ssoOptions = {}, keycloak: kcOptions = {} } = {}) {
+  const microsoftOffered = ssoOptions.offered ?? MICROSOFT_OFFERED;
   const secrets = createSecrets(db.dir);
   // The audit chain is sealed with a key made from the server key. Where keyed entries begin is
   // kept in the settings (never taken from a restored backup: see replaceData).
@@ -701,8 +714,10 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
   // shows what the server allows.
   route('GET', '/api/auth/status', 'public', ({ user }) => ({
     setupRequired: users().length === 0, user: user ? authUser(user) : null, brand: publicBrand(db.data.settings),
-    // Sign in with Microsoft (0.83): only whether it is on (passwords always keep working).
-    microsoftSignIn: publicSso(ssoSettings(db)),
+    // Sign in with Keycloak (0.83): only whether it is on, and its button's words (passwords always keep
+    // working). Sign in with Microsoft is parked: nothing of it unless it is offered.
+    keycloakSignIn: publicKeycloak(keycloakSettings(db), kcOptions.allowHttpOrigin || null),
+    ...(microsoftOffered ? { microsoftSignIn: publicSso(ssoSettings(db)) } : {}),
     ...(user ? { roleOverrides: roleOverrides(), modules: cleanModuleConfig(db.data.modules) } : {}),
   }));
   route('POST', '/api/auth/setup', 'public', ({ body, client }) => {
@@ -874,7 +889,9 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
   });
 
   // ----- Sign in with Microsoft (server/sso.js, server/sso-routes.js, 0.83) -----
-  registerSsoRoutes(route, db, { audit, limits, secrets, sessions, startSession, ...ssoOptions });
+  registerSsoRoutes(route, db, { audit, limits, secrets, sessions, startSession, ...ssoOptions, offered: microsoftOffered });
+  // ----- Sign in with Keycloak (server/keycloak.js, server/keycloak-routes.js, 0.83) -----
+  registerKeycloakRoutes(route, db, { audit, limits, secrets, sessions, startSession, ...kcOptions });
 
   // ----- Profile pictures -----
   // Everyone's own small picture, shown instead of their initials. A square JPEG, PNG or WebP (by its
@@ -1016,12 +1033,18 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
     // A disabled account, or one whose role changed, signs in again (with its new access).
     if (!user.active || before.role !== user.role) sessions.destroyForUser(user.id);
     db.save();
-    // A new Sign-in email on an account already linked to a Microsoft account changes nothing about
-    // the link (it is found by the link, not the email): said in the audit entry and to the screen.
+    // A new Sign-in email on an account already linked to a Keycloak user (or a Microsoft account)
+    // changes nothing about the link (it is found by the link, not the email): said in the audit entry
+    // and to the screen.
     const emailChanged = before.email !== signInEmailOf(user);
-    const stillLinked = emailChanged && user.microsoft?.oid ? `The account stays linked to the Microsoft account ${user.microsoft.email || ''}`.trim() : '';
-    audit.record('user.update', { entity: 'user', entityId: user.id, label: `${user.name} (${user.username})`, changes: diff(before, adminUser(user), USER_AUDIT_FIELDS), ...(stillLinked ? { note: `${stillLinked}; Unlink Microsoft to link it again by the new sign-in email` } : {}) });
-    return { ...adminUser(user), ...(stillLinked ? { notice: `${stillLinked}. To link it by the new sign-in email instead, choose Unlink Microsoft.` } : {}) };
+    const links = [
+      user.keycloak?.sub && { what: `the Keycloak user ${user.keycloak.email || ''}`.trim(), unlink: 'Unlink Keycloak' },
+      user.microsoft?.oid && { what: `the Microsoft account ${user.microsoft.email || ''}`.trim(), unlink: 'Unlink Microsoft' },
+    ].filter(Boolean);
+    const stillLinked = emailChanged && links.length ? `The account stays linked to ${links.map((l) => l.what).join(' and ')}` : '';
+    const unlink = links.map((l) => l.unlink).join(' or ');
+    audit.record('user.update', { entity: 'user', entityId: user.id, label: `${user.name} (${user.username})`, changes: diff(before, adminUser(user), USER_AUDIT_FIELDS), ...(stillLinked ? { note: `${stillLinked}; ${unlink} to link it again by the new sign-in email` } : {}) });
+    return { ...adminUser(user), ...(stillLinked ? { notice: `${stillLinked}. To link it by the new sign-in email instead, choose ${unlink}.` } : {}) };
   });
   route('POST', '/api/users/:id/reset-password', 'users.manage', ({ params, body }) => {
     const user = findUser(db, params.id);
@@ -1425,7 +1448,7 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
     syncLedger(db) && db.save();
     // The accounts after a restore are on record: an account the backup added shows here.
     const admins = activeAdmins().map((u) => u.username).join(', ');
-    audit.record('data.import', { label: 'Backup restored', note: `${db.data.employees.length} employees, ${db.data.payrollRuns.length} payroll runs, ${users().length} user accounts (administrators: ${admins}); Microsoft sign-in kept as set up on this server`.slice(0, 500) });
+    audit.record('data.import', { label: 'Backup restored', note: `${db.data.employees.length} employees, ${db.data.payrollRuns.length} payroll runs, ${users().length} user accounts (administrators: ${admins}); Keycloak and Microsoft sign-in kept as set up on this server`.slice(0, 500) });
     return { ok: true };
   });
   // Demo data is added next to the real data (server/demo.js); loading again refreshes it.

@@ -7,6 +7,8 @@ import { icon } from '../icons.js';
 import { THEMES, HEX_RE, LOGO_MAX_BYTES, MIN_CONTRAST, contrast, themeColors } from '/shared/brand.js';
 import { pageHead } from './admin/common.js';
 import { microsoftSection } from './admin/microsoft.js';
+import { keycloakSection } from './admin/keycloak.js';
+import { MICROSOFT_OFFERED } from '/shared/sso.js';
 
 // A picked logo, made at most 400 px wide or high and re-drawn as a PNG (or a JPEG if that is
 // smaller), so it is small and carries nothing but the picture. SVG is not accepted.
@@ -182,9 +184,11 @@ export async function securityView(el) {
       <p class="form-error" role="alert" hidden></p>
       <div class="actions end"><a class="btn ghost" href="#/admin/config?q=sign-in">Compare with the defaults</a><button class="btn primary" type="submit">Save sign-in settings</button></div>
     </form>
-    <div id="ms-box"></div>`);
-  // Sign in with Microsoft (0.83): its own form, saved on its own.
-  microsoftSection(el.querySelector('#ms-box')).catch((err) => toast(err.message, 'error'));
+    <div id="kc-box"></div>
+    ${MICROSOFT_OFFERED ? html`<div id="ms-box"></div>` : ''}`);
+  // Sign in with Keycloak (0.83): its own form, saved on its own. Microsoft's is parked in this release.
+  keycloakSection(el.querySelector('#kc-box')).catch((err) => toast(err.message, 'error'));
+  if (MICROSOFT_OFFERED) microsoftSection(el.querySelector('#ms-box')).catch((err) => toast(err.message, 'error'));
   const secErrors = formErrors(el.querySelector('#security-form'));
   el.querySelector('#security-form').addEventListener('submit', async (e) => {
     e.preventDefault();
