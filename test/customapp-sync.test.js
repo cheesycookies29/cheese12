@@ -47,7 +47,10 @@ describe('US-019: Live sync by short poll', () => {
     const room = await c.as.tess('GET', `${e.base}/changes?tab=room`);
     const chair = room.board.tables.find((t) => t.number === 3).chairs[0];
     assert.deepEqual([chair.name, chair.company, chair.industry, chair.mine], ['Ana Cruz', 'Northbay Bank', 'Banking', false]);
-    assert.doesNotMatch(JSON.stringify(room.board), /0917|example\.com|•••/, 'no contact field anywhere on the room board');
+    // Random ids are left out first: one may hold the digits 0917 by chance ("a091796e-…").
+    const text = JSON.stringify(room.board).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '');
+    assert.doesNotMatch(text, /0917|example\.com|•••/, 'no contact field anywhere on the room board');
+    assert.doesNotMatch(JSON.stringify(room.board), /"(mobile|email|phone)"/, 'no contact key on the room board');
   });
 
   test('GIVEN a poll with wait=25 WHEN it is answered THEN it returns at once as if wait were absent', async () => {

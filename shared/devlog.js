@@ -37,6 +37,7 @@ export const DEVLOG = [
     changes: [
       ['fixed', 'customapp', 'Reception QR sheet with the presence key on: a confirm (Make a new key and QR) posts /qr-key { on: true } and opens the sheet with #k=<new key>; with the key off it still shows the plain address. The switch and the button share one makeKey() (switch state, the pick choice enabled, the sheet). A new key while Guest check-in is pick keeps pick; the old key is refused; status tokens are unchanged.'],
       ['fixed', 'customapp', 'Second security review of pick mode (Medium): picks and walk-ins hit event-token per phone (pd:<device>) and per address (pa:<address>), 90 a minute each, then their own share of the event bucket (event-verify "pick:<event>"), so they can no longer fill the bucket invitation links and the other modes use.'],
+      ['fixed', 'customapp', 'Tests: customapp-sync\'s room-board privacy check searched the raw JSON for "0917" and failed in CI when a random table id held those digits (a091796e-…); ids are left out before the search, and a second check refuses any mobile, email or phone key.'],
       ['improved', 'customapp', 'Tests: customapp-pick (a new key in pick mode; the button offers a new key, never the plain QR; a flood of picks and walk-ins from eleven addresses leaves the event bucket free).'],
     ],
   },
