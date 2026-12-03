@@ -1,16 +1,14 @@
 // A fake Microsoft Entra ID (OpenID Connect provider) on this computer, for the tests, the browser
-// checks and the guide screenshots of Sign in with Microsoft (0.83). Nothing reaches Microsoft.
+// checks and the guide screenshots of Sign in with Microsoft (0.83, parked). Nothing reaches Microsoft.
+// Its keys and signing are the generalised fake provider's (fake-oidc.js), which also plays Keycloak.
 // It serves what CORE uses (discovery, signing keys, the authorize page, the token endpoint) and signs
 // ID tokens with an RSA key made here. host: the name CORE uses for it ("localhost" makes it another
 // site than CORE at 127.0.0.1, as Microsoft is, for the browser checks). Tests can rotate the key, and change the next token (tamper).
 import http from 'node:http';
-import { generateKeyPairSync, createHash, randomBytes, randomUUID, sign } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { newSigningKey, signJwt } from './fake-oidc.js';
 
-const b64 = (v) => Buffer.from(typeof v === 'string' ? v : JSON.stringify(v)).toString('base64url');
-const newKey = () => {
-  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-  return { kid: randomBytes(8).toString('hex'), privateKey, jwk: { ...publicKey.export({ format: 'jwk' }), use: 'sig', alg: 'RS256' } };
-};
+const newKey = () => newSigningKey('RS256');
 
 export async function startFakeMicrosoft({ tenant = randomUUID(), clientId = randomUUID(), secret = `fake~${randomBytes(18).toString('base64url')}`, port = 0, host = '127.0.0.1', accounts = {} } = {}) {
   let key = newKey();
@@ -34,9 +32,7 @@ export async function startFakeMicrosoft({ tenant = randomUUID(), clientId = ran
     },
     issuer: () => `${fake.base}/${tenant}/v2.0`,
     sign(claims, header = {}, withKey = key) {
-      const h = b64({ alg: 'RS256', typ: 'JWT', kid: withKey.kid, ...header });
-      const p = b64(claims);
-      return `${h}.${p}.${sign('RSA-SHA256', Buffer.from(`${h}.${p}`), withKey.privateKey).toString('base64url')}`;
+      return signJwt(claims, header, withKey);
     },
     // The claims of an ID token for an account, as Microsoft writes them.
     claimsFor(account, nonce) {
