@@ -175,6 +175,31 @@ describe('Pick your name (0.84): the switch and the presence key', () => {
   });
 });
 
+describe('Reception QR sheet with the presence key on (0.84.1)', () => {
+  test('GIVEN pick mode with the key on WHEN a new key is made THEN it stays in pick mode, the old QR\'s key is refused, the new one lists names, and guests already checked in keep their page', async () => {
+    const { c, e, code, key, names, labelOf, pick, status } = await setup();
+    const done = await pick((await labelOf('reyes', 'REYES, Ana')).pick);
+    assert.equal(done.body.state, 'pending');
+    const again = await c.as.lead('POST', `${e.base}/qr-key`, { on: true });
+    assert.ok(again.key && again.key !== key);
+    assert.match(again.url, new RegExp(`/event/${code}#k=${again.key}$`));
+    assert.equal(guestCheckInOf(c.db.data.caEvents[0].flags), 'pick');
+    assert.equal((await names('dela', { k: key })).body.state, 'referred', 'the old QR no longer lists names');
+    assert.equal((await names('dela', { k: again.key })).body.state, 'names');
+    assert.equal((await status(done.body.token)).body.state, 'pending', 'a guest already checked in keeps their page');
+  });
+
+  test('GIVEN the staff screen WHEN Reception QR sheet is tapped with the key on THEN it offers a new key and its QR, never a QR of the plain address', () => {
+    const src = fs.readFileSync(new URL('../public/js/views/customapp.js', import.meta.url), 'utf8');
+    const btn = src.slice(src.indexOf("el.querySelector('#ca-qr')"), src.indexOf("keySwitch()?.addEventListener('change'"));
+    assert.match(btn, /if \(!keySwitch\(\)\?\.checked\) return qrSheet\(`\$\{location\.origin\}\/event\/\$\{ev\.code\}`, false\)/);
+    assert.match(btn, /confirmLabel: 'Make a new key and QR'/);
+    assert.match(btn, /await makeKey\(true\)/);
+    const make = src.slice(src.indexOf('const makeKey = async'), src.indexOf("el.querySelector('#ca-qr')"));
+    assert.match(make, /qrSheet\(`\$\{location\.origin\}\$\{new URL\(r\.url, location\.origin\)\.pathname\}#k=\$\{r\.key\}`, true\)/);
+  });
+});
+
 describe('Pick your name (0.84): the type-ahead', () => {
   test('GIVEN guests on the list WHEN fewer than 3 letters are typed THEN no names; with 3 or more THEN "SURNAME, First name" of guests whose surname starts so, at most 8, and nothing else about them', async () => {
     const { names } = await setup();

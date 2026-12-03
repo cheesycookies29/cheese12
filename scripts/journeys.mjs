@@ -1597,6 +1597,32 @@ await journey('Event pick your name (venue QR only): the switch needs the presen
   await w.waitForSelector('#table-no', { timeout: 12000 });
   if ((await textOf(w, '#table-no')).trim() !== 'Table 13' || !/Seat 2/.test(await textOf(w, '#box'))) throw new Error(`The walk-in's phone: ${await textOf(w, '#box')}`);
   for (const x of [typed, p, two, w]) if (GUEST_NEVER.test(await textOf(x))) throw new Error(`The guest page said: ${(await textOf(x)).match(GUEST_NEVER)[0]}`);
+  // Reception QR sheet with the key on (0.84.1): never the plain address; it offers a new key and its QR.
+  await d.goto(`${BASE}/#/customapp/control?e=${P.id}`);
+  await d.waitForSelector('#ca-qr');
+  await d.click('#ca-qr');
+  await d.waitForSelector('.modal-backdrop:last-child .modal');
+  if (!/cannot check anyone in/.test(await textOf(d, '.modal-backdrop:last-child .modal')) || (await textOf(d, '.modal-backdrop:last-child button[type=submit]')).trim() !== 'Make a new key and QR') throw new Error(`Reception QR sheet with the key on: ${await textOf(d, '.modal-backdrop:last-child .modal')}`);
+  const made = d.waitForResponse((r) => r.url().endsWith('/qr-key') && r.request().method() === 'POST');
+  await d.click('.modal-backdrop:last-child button[type=submit]');
+  const fresh = await (await made).json();
+  await d.waitForSelector('.modal-backdrop:last-child .ca-qr svg');
+  if (!/shown only this once/.test(await textOf(d, '.modal-backdrop:last-child .modal'))) throw new Error('The new QR sheet does not say the key is shown once.');
+  await noErrorToast(d, 'A new key from Reception QR sheet');
+  if (!fresh.key || fresh.key === on.key) throw new Error(`The new key: ${JSON.stringify(fresh)}`);
+  if ((await d.locator('[data-qrkey]').isChecked()) !== true || (await textOf(d, '[data-mode-state]')).trim() !== 'Pick your name from the list (venue QR only)') throw new Error('A new key changed the switches.');
+  const old = await guestPhone();
+  pages.push(old);
+  await old.goto(`${BASE}/event/${P.code}#k=${on.key}`);
+  // The old QR: the desk code at once, no surname box.
+  await old.waitForFunction(() => /Please see the registration desk and show this code/.test(document.getElementById('box').textContent), null, { timeout: 8000 });
+  if (await old.locator('#pk-q').count()) throw new Error('The old QR still shows the surname box.');
+  const now = await guestPhone();
+  pages.push(now);
+  await now.goto(`${BASE}/event/${P.code}#k=${fresh.key}`);
+  await now.waitForSelector('#pk-q');
+  await now.type('#pk-q', 'san');
+  await now.waitForSelector('.picks button', { timeout: 6000 });
 });
 
 await journey('Event invitation: invite, open the link, Yes, seated at once, emails, door check-in by the link', async (pages) => {

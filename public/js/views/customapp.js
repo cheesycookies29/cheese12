@@ -1341,7 +1341,7 @@ export async function eventControlView(el, params, query) {
     q.make();
     modal({
       title: 'Reception QR sheet',
-      subtitle: fresh ? 'Print it now: the presence key is shown only this once (only its fingerprint is kept). Turning the key off and on again makes a new one.' : 'The guest page address. With the presence key on, print the sheet when you turn the key on.',
+      subtitle: fresh ? 'Print it now: the presence key is shown only this once (only its fingerprint is kept). Turning the key off and on again makes a new one.' : 'The guest page address, for when the presence key is off.',
       body: html`<div class="ca-qr">${raw(q.createSvgTag({ cellSize: 6, margin: 2, scalable: true, alt: 'QR code for the guest page' }))}<p><strong>${ev.name}</strong>: scan to check in.</p><p data-howto>${POSTER_HOWTO[mode()]}</p><p class="small muted">If this page doesn't open, please go to the registration desk.</p><p class="small mono">${url.replace(/#k=.*/, '#k=…')}</p></div>
         <div class="ca-poster">
           <label class="field"><span>Poster</span><select data-poster-size>${Object.entries(POSTER_SIZES).map(([k, s]) => html`<option value="${k}">${s.label}</option>`)}</select></label>
@@ -1369,8 +1369,37 @@ export async function eventControlView(el, params, query) {
       }
     }));
   };
-  el.querySelector('#ca-qr')?.addEventListener('click', () => qrSheet(`${location.origin}/event/${ev.code}`, false));
-  el.querySelector('[data-qrkey]')?.addEventListener('change', async (e) => {
+  // A new presence key and the QR sheet that carries it (shown only this once). The old key and every
+  // QR printed with it stop working. Returns false when the server refused.
+  const keySwitch = () => el.querySelector('[data-qrkey]');
+  const makeKey = async (on) => {
+    const r = await api.post(`${base}/qr-key`, { on, opId: opId() });
+    const sw = keySwitch();
+    if (sw) {
+      sw.checked = on;
+      sw.closest('label').querySelector('.state').textContent = on ? 'On' : 'Off';
+    }
+    // Pick your name (0.84) can be chosen only with the key on.
+    const pickInput = el.querySelector('[data-checkin-mode][value="pick"]');
+    if (pickInput) pickInput.disabled = !on && !pickInput.checked;
+    el.querySelector('[data-pick-needs-key]')?.toggleAttribute('hidden', on);
+    if (on) qrSheet(`${location.origin}${new URL(r.url, location.origin).pathname}#k=${r.key}`, true);
+    return r;
+  };
+  // Reception QR sheet (0.84.1): with the presence key on, a QR of the plain address cannot check
+  // anyone in (the key is shown only when it is made), so the button offers a new key and its QR.
+  el.querySelector('#ca-qr')?.addEventListener('click', async () => {
+    if (!keySwitch()?.checked) return qrSheet(`${location.origin}/event/${ev.code}`, false);
+    const ok = await confirmDialog('The presence key is on, so a QR code of the plain guest page address cannot check anyone in. The key is in the QR code and is shown only when it is made. Make a new key and its QR sheet? Every QR code and poster printed before stops working: print or download the new one now and replace them.', { confirmLabel: 'Make a new key and QR', danger: false, title: 'Reception QR sheet' });
+    if (!ok) return;
+    try {
+      await makeKey(true);
+      toast('New presence key made. Print the new QR sheet now.');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+  keySwitch()?.addEventListener('change', async (e) => {
     const on = e.target.checked;
     // Pick your name (0.84) needs the key: switch Guest check-in to another way first.
     if (!on && mode() === 'pick') {
@@ -1380,14 +1409,8 @@ export async function eventControlView(el, params, query) {
     const msg = on ? 'Turn on the presence key? Only phones that scanned the new reception QR can check in; a guest who types the address gets the desk. Turn it on only after load test 1 passed, and print the new QR sheet now.' : 'Turn off the presence key? Anyone with the guest page address can check in while self check-in is open.';
     if (!(await confirmDialog(msg, { confirmLabel: 'Confirm', danger: false, title: 'Presence key' }))) return (e.target.checked = !on);
     try {
-      const r = await api.post(`${base}/qr-key`, { on, opId: opId() });
-      e.target.closest('label').querySelector('.state').textContent = on ? 'On' : 'Off';
+      await makeKey(on);
       toast(`Presence key ${on ? 'on' : 'off'}.`);
-      // Pick your name (0.84) can be chosen only with the key on.
-      const pickInput = el.querySelector('[data-checkin-mode][value="pick"]');
-      if (pickInput) pickInput.disabled = !on && !pickInput.checked;
-      el.querySelector('[data-pick-needs-key]')?.toggleAttribute('hidden', on);
-      if (on) qrSheet(`${location.origin}${new URL(r.url, location.origin).pathname}#k=${r.key}`, true);
     } catch (err) {
       e.target.checked = !on;
       toast(err.message, 'error');

@@ -29,6 +29,18 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.84.1-alpha',
+    date: '2026-12-03',
+    title: 'Reception QR sheet with the presence key on',
+    modules: ['customapp'],
+    notes: 'Found while testing pick mode on the live event: with the presence key on, Event control → Reception QR sheet drew a QR code of the plain /event/:code address (no #k=), so a phone that scanned it was told to scan the reception QR. The key is shown only when it is made (only its hash is kept), so the button now offers a new key and its sheet instead.',
+    changes: [
+      ['fixed', 'customapp', 'Reception QR sheet with the presence key on: a confirm (Make a new key and QR) posts /qr-key { on: true } and opens the sheet with #k=<new key>; with the key off it still shows the plain address. The switch and the button share one makeKey() (switch state, the pick choice enabled, the sheet). A new key while Guest check-in is pick keeps pick; the old key is refused; status tokens are unchanged.'],
+      ['fixed', 'customapp', 'Second security review of pick mode (Medium): picks and walk-ins hit event-token per phone (pd:<device>) and per address (pa:<address>), 90 a minute each, then their own share of the event bucket (event-verify "pick:<event>"), so they can no longer fill the bucket invitation links and the other modes use.'],
+      ['improved', 'customapp', 'Tests: customapp-pick (a new key in pick mode; the button offers a new key, never the plain QR; a flood of picks and walk-ins from eleven addresses leaves the event bucket free).'],
+    ],
+  },
+  {
     version: '0.84.0-alpha',
     date: '2026-12-03',
     title: 'Pick your name from the list at the door',

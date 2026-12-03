@@ -9,6 +9,9 @@ order: 2
 
 ## December 2026
 
+### Reception QR sheet with the presence key on (0.84.1)
+- Corp Comm YEP tool: with the presence key on, **Event control → Switches → Reception QR sheet** used to print a QR code of the plain guest page address, which cannot check anyone in (the guest saw *Scan the QR code at the reception*). It now asks *Make a new key and its QR sheet?*: **Make a new key and QR** makes a new key and opens the QR sheet and poster that carry it. QR codes printed before stop working; guests already checked in keep their page. See [Event control](custom-app-events#event-control-super-administrator).
+
 ### Pick your name from the list at the door (0.84)
 - Corp Comm YEP tool: a third way for guests to check in, **Guest check-in** → *Pick your name from the list (venue QR only)*. On a phone that scanned the reception QR, the guest types the first 3 letters of their surname, taps *DELA CRUZ, Juan* from up to 8 guests on the list not yet here (two of a name show their company), and taps **Yes, this is me**. The page shows **PENDING SEATING**, then *Your table:* **TABLE 5** and the seat as soon as staff seat them. See [Pick your name from the list](custom-app-events#pick-your-name-from-the-list-venue-qr-only).
 - It needs the event's **presence key**: the choice is greyed until the key is on, and the key cannot be turned off while it is chosen. A phone that did not scan the reception QR is asked to scan it, or gets the desk code. The poster says *Scan, type the first 3 letters of your surname and pick your name, or tap Walk-in.*
