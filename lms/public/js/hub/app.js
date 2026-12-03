@@ -430,7 +430,7 @@ function systemCard(s, side, figures = []) {
   // The admin panel has its own place under Administration; from here it is where Learn is run.
   const openLabel = s.id === 'lms' && side === 'admin' ? 'Manage Learn' : `Open ${s.product}`;
   const body = html`
-    <span class="sys-top"><span class="sys-ic">${glyph(s.glyph, 28)}</span>${live ? html`<span class="sys-code">${s.short}</span>` : html`<span class="badge gray">${icon('lock', 12)} Coming soon</span>`}</span>
+    <span class="sys-top"><span class="sys-ic">${glyph(s.glyph, 28)}</span>${live ? '' : html`<span class="badge gray">${icon('lock', 12)} Coming soon</span>`}</span>
     <span class="sys-name" title="${s.title}">${noBreak(s.product)}</span>
     <p>${s.description}</p>
     ${live && figures.length ? html`<ul class="sys-figs">${figures.map((f) => html`<li>${f}</li>`)}</ul>` : ''}
@@ -547,7 +547,7 @@ function toolsSection(status, view) {
   const tools = status.tools || [];
   if (!tools.length) return '';
   const card = (t) => html`<a class="sys-card tool-card" href="${t.path}" data-tool="${t.id}">
-      <span class="sys-top"><span class="sys-ic">${glyph(t.glyph, 28)}</span><span class="tool-badge">${t.code}</span></span>
+      <span class="sys-top"><span class="sys-ic">${glyph(t.glyph, 28)}</span></span>
       <span class="sys-name">${t.product}</span>
       <p>${t.description}</p>
       ${(t.features || []).length ? html`<ul class="tool-feats" aria-label="What it does">${t.features.map((f) => html`<li>${f}</li>`)}</ul>` : ''}

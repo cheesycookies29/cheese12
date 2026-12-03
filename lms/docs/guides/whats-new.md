@@ -9,6 +9,10 @@ order: 2
 
 ## December 2026
 
+### A dark top bar; no system codes on the home page (3 December)
+- **The top bar is dark** (as in Lancaster CORE): a warm near-black in light mode, a slate lighter than the page in dark mode, so it stands apart from the page and its white cards. The school's colour stays in the line under a button you point at or reach with the Tab key; the menus that open from the bar look as before. The Help and Chat pages share it.
+- **The codes UIS, LMS, HRIS, FMIS and TOOL-01 are off the system and tool cards** on the home page. They were for the project, not for the people using ATLAS.
+
 ### The home page's Today line; Chat on phones (3 December)
 - **The banner on the ATLAS home page is replaced by a Today line** (as in Lancaster CORE): your greeting and today's date in Philippine time (they followed the computer's clock), the term and your campus (**switch campus** for those at more than one), and the school's seal when the school uses its own brand. Employees see their attendance with **Clock in** or **Clock out**, the same as **My day**. Up to three links show what is waiting for you, only when there is something: *To grade* for teachers, *To do* or *Work due* for students, *Approvals*, *Enrollment*, *Grade sheets* or *Vouchers* for the offices. The systems now start near the top of the page. See [Your first steps](getting-started#walkthrough).
 - **Chat on phones:** a long message preview no longer pushes **New chat** off the screen; previews end in "…" as on a computer.

@@ -93,7 +93,7 @@ export const poweredBy = (cls = '') => html`<span class="powered-by ${cls}">${th
 // brand leads (none until one is uploaded: the short name stands alone).
 function drawTopLogo(img) {
   const seal = schoolBrand() ? currentBrand().logo || '' : '';
-  img.src = seal || markSrc(isDark());
+  img.src = seal || markSrc(true); // the ink top bar is dark in both themes (as CORE 0.81)
   img.classList.toggle('seal', Boolean(seal));
   img.hidden = schoolBrand() && !seal;
 }

@@ -101,3 +101,29 @@ test('CORE 0.78.1 fixes: a DTR record goes to the employee chosen; a payslip sen
   assert.deepEqual(Object.keys(got.run).sort(), ['campusName', 'id', 'kind', 'name', 'payDate', 'payFrequency', 'periodEnd', 'periodStart', 'status', 'system', 'year']);
   assert.equal(got.payslip.employeeId, env.db.data.users.find((u) => u.username === 'teacher.demo').employeeId);
 });
+
+// Ink (as CORE 0.81): the bar is a warm near-black (lighter than the page in dark mode); its words, the muted lines
+// and the hover line stay readable on it, whatever the school's colour; the menus keep their own colours.
+test('the Ink top bar: readable words on it in light and dark, a brand-tinted hover line for every preset', () => {
+  const line = (sel) => css.split('\n').find((l) => l.startsWith(`${sel} { --hd-bg:`)) || '';
+  const tok = (sel, name) => line(sel).match(new RegExp(`--${name}: (#[0-9a-f]{6})`, 'i'))?.[1];
+  for (const sel of [':root', ":root[data-theme='dark']"]) {
+    const bg = tok(sel, 'hd-bg');
+    assert.ok(bg, `--hd-bg in ${sel}`);
+    for (const name of ['hd-text', 'hd-muted']) {
+      const fg = tok(sel, name) || tok(':root', name);
+      assert.ok(contrast(fg, bg) >= 4.5, `${name} on ${bg}: ${contrast(fg, bg).toFixed(2)}`);
+    }
+    assert.ok(contrast('#ffffff', bg) >= 4.5, `white on ${bg}`);
+    // The hover line: 35% of the school's colour with white, at least 3 : 1 on the bar.
+    for (const { brand } of Object.values(THEMES)) assert.ok(contrast(mix(brand, '#ffffff', 0.65), bg) >= 3, `hover line for ${brand} on ${bg}`);
+  }
+  assert.doesNotMatch(css, /\.topbar \{ background: var\(--hd-bg\);[^}]*[;{] *color:/, 'nothing sets the bar\'s own text colour');
+  assert.match(shell, /img\.src = seal \|\| markSrc\(true\);/, 'the ATLAS mark for dark backgrounds');
+  for (const p of ['index.html', 'hris/index.html', 'lms/index.html', 'help/index.html', 'chat/index.html']) assert.match(read(`public/${p}`), /<img id="brand-logo" src="\/img\/brand\/atlas-mark-dark\.svg"/, p);
+});
+
+test('no system or tool codes on screen (as CORE 0.81): they stay in the data', () => {
+  const hub = read('public/js/hub/app.js');
+  assert.doesNotMatch(hub, /sys-code|tool-badge|\$\{s\.short\}|\$\{t\.code\}/);
+});
