@@ -175,6 +175,87 @@ describe('Pick your name (0.84): the switch and the presence key', () => {
   });
 });
 
+describe('Pick your name: the whole list as a drop-down (0.84.2)', () => {
+  const all = (t, { k = t.key, device = t.DEV, remote = '10.0.0.50' } = {}) => pub(t.c, 'GET', `/api/public/event/${t.code}/names?all=1`, {}, { remote, headers: { ...(k ? { 'x-event-key': k } : {}), ...(device ? { 'x-event-device': device } : {}) } });
+  test('GIVEN pick mode WHEN the phone asks for the whole list THEN every guest on the list not yet here, "SURNAME, First name" by surname, two of a name with their company, and nothing else about them', async () => {
+    const t = await setup();
+    const r = await all(t);
+    assert.equal(r.body.state, 'names');
+    assert.equal(r.headers['Cache-Control'], 'no-store');
+    const labels = r.body.names.map((x) => x.label);
+    assert.equal(labels.length, ROWS.length, 'every guest on the list (none here yet)');
+    assert.deepEqual(labels, [...labels].sort((a, b) => a.localeCompare(b, 'en')), 'by surname');
+    assert.ok(labels.includes('DELA CRUZ, Juan'));
+    assert.ok(labels.includes('SANTOS, Maria (Acme Corp)') && labels.includes('SANTOS, Maria (Harbor Life)'));
+    for (const x of r.body.names) assert.deepEqual(Object.keys(x).sort(), ['label', 'pick']);
+    assert.doesNotMatch(JSON.stringify(r.body), /example\.com|0917|Banking/, 'no contact or other details');
+    // Checked in: off the list, for the next phone too.
+    const juan = r.body.names.find((x) => x.label === 'DELA CRUZ, Juan');
+    assert.equal((await t.pick(juan.pick)).body.state, 'pending');
+    assert.ok(!(await all(t, { device: t.DEV2 })).body.names.some((x) => x.label === 'DELA CRUZ, Juan'));
+  });
+
+  test('GIVEN the whole list WHEN asked without the presence key or a signed phone id, or with the name list paused THEN the quiet reply or the referral, never a name', async () => {
+    const t = await setup();
+    for (const r of [await all(t, { k: '' }), await all(t, { k: 'wrong' }), await all(t, { device: '' }), await all(t, { device: 'x'.repeat(22) + '.' + 'y'.repeat(22) })]) {
+      assert.notEqual(r.body.state, 'names');
+      assert.ok(!r.body.names);
+    }
+    const ev = t.c.db.data.caEvents[0];
+    for (let i = 0; i < 400; i++) t.c.handle.customapp.gate.pick.listWhy(ev, `d${i}`, `10.3.${i}.1`, 20);
+    const r = await all(t);
+    assert.equal(r.body.state, 'referred');
+    assert.equal(await t.reason(r.body.referral), 'names_paused');
+  });
+
+  test('GIVEN one phone WHEN it asks for the whole list more than 6 times in 15 minutes THEN the desk code (names_capped); another phone still gets it', async () => {
+    const t = await setup();
+    for (let i = 0; i < PICK_LIMITS.listsPerDevice; i++) assert.equal((await all(t)).body.state, 'names', `list ${i + 1}`);
+    const r = await all(t);
+    assert.equal(await t.reason(r.body.referral), 'names_capped');
+    assert.equal((await all(t, { device: t.DEV2 })).body.state, 'names');
+  });
+
+  test('GIVEN the guest page WHEN in pick mode THEN a drop-down of the names (grouped by letter), Next, then Is this you?; a list older than 10 minutes is asked for again before the pick is sent', () => {
+    const src = fs.readFileSync(new URL('../public/js/event.js', import.meta.url), 'utf8');
+    const form = src.slice(src.indexOf('async function loadNames()'), src.indexOf('// "I\'m a walk-in"'));
+    assert.match(form, /names\?all=1/);
+    assert.match(form, /<select id="pk-sel"/);
+    assert.match(form, /<optgroup label=/);
+    assert.match(form, /Choose your name from the list\./);
+    assert.match(form, /id="pk-next"/);
+    assert.match(form, /Is this you\?/);
+    assert.match(form, /Date\.now\(\) - loadedAt > LIST_FRESH_MS/);
+    assert.doesNotMatch(form, /names\?q=/, 'no type-ahead on the guest page');
+    assert.match(fs.readFileSync(new URL('../public/js/poster.js', import.meta.url), 'utf8'), /pick: 'Scan, choose your name from the list, or tap I\\'m a walk-in\.'/);
+  });
+});
+
+describe('Guest page: seated note and footer; Find guest: Upload guest list (0.84.2)', () => {
+  test('GIVEN a seated guest WHEN the page shows the table THEN it says to keep the page open, and every guest page ends with Data powered by Lancaster CORE technology', () => {
+    const src = fs.readFileSync(new URL('../public/js/event.js', import.meta.url), 'utf8');
+    const seated = src.slice(src.indexOf("if (st.state === 'seated')"), src.indexOf("} else if (st.state === 'pending')"));
+    assert.match(seated, /<p class="keep" id="keep-open">Keep this page open in your browser: if your table changes, it updates here\.<\/p>/);
+    const page = fs.readFileSync(new URL('../public/event.html', import.meta.url), 'utf8');
+    assert.match(page, /<footer>If this page does not work, please go to the registration desk\.<small class="powered">Data powered by Lancaster CORE technology<\/small><\/footer>/);
+  });
+
+  test('GIVEN Find guest WHEN the Super Administrator opens it THEN Upload guest list opens the same upload as Setup (staff do not see it)', () => {
+    const src = fs.readFileSync(new URL('../public/js/views/customapp.js', import.meta.url), 'utf8');
+    const find = src.slice(src.indexOf('export async function findGuestView('), src.indexOf('async function search()', src.indexOf('export async function findGuestView(')));
+    assert.match(find, /\$\{ev\.role === 'super' \? html`<p class="ca-walkin-row"><button type="button" class="btn" data-upload-guests>/);
+    assert.match(find, /wireGuestImport\(form, base,/);
+    const setupView = src.slice(src.indexOf('export async function eventSetupView('));
+    assert.match(setupView, /wireGuestImport\(el\.querySelector\('#ca-import'\), base,/);
+  });
+
+  test('GIVEN the upload WHEN a staff member (not the Super Administrator) sends a file THEN it is refused', async () => {
+    const { c, e } = await setup();
+    const r = await c.as.sam('POST', `${e.base}/import`, { format: 'csv', data: 'Ref,First name,Surname\nZ1,Zed,Zulu\n' }).catch((err) => err);
+    assert.ok(r.status >= 400 || r.error, JSON.stringify(r));
+  });
+});
+
 describe('Reception QR sheet with the presence key on (0.84.1)', () => {
   test('GIVEN pick mode with the key on WHEN a new key is made THEN it stays in pick mode, the old QR\'s key is refused, the new one lists names, and guests already checked in keep their page', async () => {
     const { c, e, code, key, names, labelOf, pick, status } = await setup();
@@ -535,7 +616,7 @@ describe('Pick your name (0.84): walk-ins', () => {
     const { c, e, walkin, reason, DEV2 } = await setup();
     const before = stored(c);
     const r = await walkin({ surname: 'DELA-CRUZ', first: ' juan ', company: 'Anything' });
-    assert.deepEqual(r.body, { state: 'pick_instead', message: 'Your name is on the guest list. Type the first 3 letters of your surname and pick your name.' });
+    assert.deepEqual(r.body, { state: 'pick_instead', message: 'Your name is on the guest list. Choose it from the list.' });
     assert.equal(stored(c), before);
     // Fields: all needed, plain text, within their lengths.
     for (const body of [{ surname: 'Lim', first: 'Ben', company: '' }, { surname: 'Lim', first: '', company: 'Acme' }, { surname: '<b>Lim</b>', first: 'Ben', company: 'Acme' }, { surname: 'Lim', first: 'Ben', company: 'http://x.example' }, { surname: 'L'.repeat(81), first: 'Ben', company: 'Acme' }, { surname: 'Lim', first: 'Ben', company: 'A'.repeat(121) }, { surname: '123', first: 'Ben', company: 'Acme' }, { surname: 'Lim', first: 'Ben' }]) {

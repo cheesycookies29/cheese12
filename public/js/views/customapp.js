@@ -332,11 +332,30 @@ export async function findGuestView(el, params, query) {
     </div>
     <div id="ca-results" class="card ca-results" aria-live="polite"></div>
     <div class="ca-groupbar" data-groupbar hidden role="region" aria-label="Group"></div>
-    <p class="ca-walkin-row"><button type="button" class="btn" data-walkin>${icon('userPlus', 16)} Add walk-in</button> <small class="muted">Someone not on the list, or tick guests waiting for a table to seat them together.</small></p>`);
+    <p class="ca-walkin-row"><button type="button" class="btn" data-walkin>${icon('userPlus', 16)} Add walk-in</button> <small class="muted">Someone not on the list, or tick guests waiting for a table to seat them together.</small></p>
+    ${ev.role === 'super' ? html`<p class="ca-walkin-row"><button type="button" class="btn" data-upload-guests>${icon('upload', 16)} Upload guest list</button> <small class="muted">A CSV or Excel file: new guests are added, guests already on the list are updated by their Ref.</small></p>` : ''}`);
   wireSwitcher(el, '/customapp/find');
   let lastGuests = [];
   const picker = groupPicker(el, id, { onChange: () => search(), getGuests: () => lastGuests.filter((g) => g.arrival?.state === 'checked_in' && !g.seat) });
   el.querySelector('[data-walkin]').addEventListener('click', () => addWalkIn(id, ev, () => search()));
+  // Upload guest list (0.84.2): the same upload as Setup → Guest list, in a dialog.
+  el.querySelector('[data-upload-guests]')?.addEventListener('click', () => {
+    const base = `/api/customapp/events/${id}`;
+    const { form, close } = modal({
+      title: 'Upload guest list',
+      wide: true,
+      submitLabel: null,
+      body: html`<p class="muted small">${IMPORT_HELP}</p>
+        <label class="btn">${icon('upload', 16)} Choose a file… <input type="file" data-import-file accept=".csv,.xlsx,text/csv" hidden /></label>
+        <div data-import-preview aria-live="polite"></div>`,
+    });
+    wireGuestImport(form, base, async (a, r) => {
+      close();
+      toast(`${a.added} guests added, ${a.updated} updated.${r.issues.total ? ` ${plural(r.issues.total, 'issue')} to look at in Setup → Import check.` : ''}`);
+      search();
+      strip((await api.get(base)).counts);
+    });
+  });
   const strip = (c) => mount(el.querySelector('#ca-strip'), html`<div><small>Checked in</small><strong>${c.checkedIn}</strong></div><div><small>Waiting</small><strong>${c.waiting}</strong></div><div><small>Not arrived</small><strong>${c.notArrived}</strong></div><div><small>Seats left</small><strong>${c.seatsLeft}</strong></div>`);
   strip(ev.counts);
   let timer = 0;
@@ -905,12 +924,12 @@ const FLAG_EFFECT = {
 const CHECKIN_EFFECT = {
   mobile: 'Guests type their surname and the last 4 digits of their mobile. Only guests on the list check in; anyone else gets a code for the desk.',
   name: 'Guests type their first and last name as on the guest list. Only names on the uploaded list check in; anyone else gets a code for the desk, where staff can record them as a walk-in for approval. Anyone who knows a listed guest\'s name can check in as them.',
-  pick: 'Only phones that scanned the reception QR (the presence key, needed for this choice). Guests type the first 3 letters of their surname and pick "SURNAME, First name" from guests on the list not yet here, then tap Yes, this is me. Walk-ins tap I\'m a walk-in and type their surname, first name and company: they are checked in at once with no approval and wait for a table. Every staff member is told of each arrival. A wrong pick: Undo check-in on the guest\'s sheet.',
+  pick: 'Only phones that scanned the reception QR (the presence key, needed for this choice). Guests choose "SURNAME, First name" from a drop-down of every guest on the list not yet here, then tap Yes, this is me. Anyone with the reception QR can see every name on it. Walk-ins tap I\'m a walk-in and type their surname, first name and company: they are checked in at once with no approval and wait for a table. Every staff member is told of each arrival. A wrong pick: Undo check-in on the guest\'s sheet.',
 };
 const CHECKIN_CONFIRM = {
   name: 'Switch guest check-in to first and last name (guest list)? Guests then type their first and last name as on the guest list. Only names on the uploaded list check in; anyone else, and two guests with the same name, get a code for the desk. Anyone who knows a listed guest\'s name can check in as them; switch back to Surname and mobile digits if that happens: it applies at once.',
   mobile: 'Switch guest check-in back to surname and mobile digits? From the next check-in guests on the list type their surname and the last 4 digits of their mobile; anyone else gets a code for the desk, as before.',
-  pick: 'Switch guest check-in to pick your name from the list? Only phones that scanned the reception QR with the presence key can use it. Guests type 3 letters of their surname and see up to 8 names of guests on the list not yet here, then confirm theirs; anyone in the room could pick someone else\'s name (staff undo it on the guest\'s sheet). Walk-ins add themselves with their company, are checked in at once with no approval and wait for a table. Every staff member gets a notification for each arrival. Print the poster again: it says what to do.',
+  pick: 'Switch guest check-in to pick your name from the list? Only phones that scanned the reception QR with the presence key can use it. Guests choose their name from a drop-down of every guest on the list not yet here (anyone with the reception QR sees every name), then confirm theirs; anyone in the room could pick someone else\'s name (staff undo it on the guest\'s sheet). Walk-ins add themselves with their company, are checked in at once with no approval and wait for a table. Every staff member gets a notification for each arrival. Print the poster again: it says what to do.',
 };
 const INBOX_KIND = { alarm: 'Guest page alarm', scrape: 'Name list alarm', picks: 'Many picks', walkins: 'Many walk-ins', walkin: 'Walk-in', substitute: 'Substitute', no_seat_in_scope: 'No seat in scope', no_seat: 'No eligible seat', released_arrived: 'Released, arrived', group: 'Group', capped: 'Guest page paused', email_failed: 'Email failed', rsvp_no_seat: 'Yes, no seat', rsvp_no_reserved: 'No, seat held', invite_failed: 'Invitation failed' };
 // Event control (US-024): the counts, the exceptions inbox, the health strip, the room plan, the
@@ -1507,6 +1526,47 @@ const ageText = (iso) => {
   return m < 1 ? 'under a minute ago' : `${m} min ago`;
 };
 
+
+// The guest list upload (CSV or Excel): choose a file, see the check, then add or update the guests.
+// In Setup and, for the Super Administrator, on Find guest (0.84.2). root holds [data-import-file]
+// and [data-import-preview]; onApplied(result, report) runs after the guests are saved.
+const IMPORT_HELP = 'Import the list as CSV or Excel (.xlsx), up to 2,000 rows and 2 MB. The first row names the columns: Ref, First name, Surname (or Name), Designation, Company, Industry, Email, Mobile, Classification (preferred, regular, employee), RSVP, Personnel (a staff username), Table, Seat. Nothing is added until you have seen the check. Importing again updates guests by their Ref.';
+function wireGuestImport(root, base, onApplied) {
+  root.querySelector('[data-import-file]').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const out = root.querySelector('[data-import-preview]');
+    if (file.size > 2 * 1024 * 1024) return toast('The file is larger than 2 MB.', 'error');
+    const xlsx = /\.xlsx$/i.test(file.name);
+    let data;
+    if (xlsx) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      data = btoa(bin);
+    } else data = await file.text();
+    try {
+      const pv = await api.post(`${base}/import`, { format: xlsx ? 'xlsx' : 'csv', data });
+      const r = pv.report;
+      const lines = [['unknownClass', 'Classification not known'], ['unknownTable', 'No such table'], ['wrongTable', 'Table of another type'], ['seatConflict', 'Chair taken or not at that table'], ['missingSeat', 'Preferred guest without a chair number'], ['overCapacity', 'Table over its chairs'], ['repeatedKey', 'The same Ref twice']].filter(([k]) => r[k].length);
+      mount(out, html`<div class="ca-pv"><p><strong>${r.rows}</strong> rows read: <strong>${r.adds}</strong> new guests, <strong>${r.updates}</strong> to update. The room seats ${r.capacity}; with this list there would be ${r.total}.</p>
+        ${r.tooMany ? html`<p class="ca-notice" role="alert">${icon('alert', 16)} ${r.tooMany} more guests than seats. Shorten the list to ${r.capacity} and choose it again.</p>` : ''}
+        ${lines.length ? html`<p class="ca-notice" role="alert">${icon('alert', 16)} Fix these in the file, then choose it again:</p><ul>${lines.map(([k, l]) => html`<li>${l}: ${r[k].length} (${r[k].slice(0, 5).map((x) => (x.line ? `row ${x.line}` : x.value)).join(', ')})</li>`)}</ul>` : ''}
+        ${r.unknownIndustry.length || r.unknownOwner.length ? html`<p class="muted small">${r.unknownIndustry.length ? `${plural(r.unknownIndustry.length, 'industry', 'industries')} not in the event's list (kept as text, shown in the import check). ` : ''}${r.unknownOwner.length ? `${plural(r.unknownOwner.length, 'personnel name')} not on the staff: those guests go to the Super Administrator's queue.` : ''}</p>` : ''}
+        <p class="small">After the import, the check would show ${plural(r.issues.total, 'issue')}: ${r.issues.ambiguous.length} ambiguous pairs, ${r.issues.noContact.length} without mobile or email, ${r.issues.duplicates.length} possible duplicates.</p>
+        ${pv.sample.length ? html`<p class="muted small">First new guests: ${pv.sample.map((g) => `${g.ref} ${g.name}`).join(', ')}</p>` : ''}
+        <div class="actions"><button type="button" class="btn primary" id="ca-apply" ${r.blocking || !(r.adds + r.updates) ? 'disabled' : ''}>${r.adds ? `Add ${r.adds} guests` : 'Update guests'}${r.updates && r.adds ? ` and update ${r.updates}` : ''}</button></div></div>`);
+      out.querySelector('#ca-apply')?.addEventListener('click', async () => {
+        const a = await api.post(`${base}/import/${pv.jobId}/apply`, {});
+        onApplied(a, r);
+      });
+    } catch (err) {
+      mount(out, html`<p class="ca-notice" role="alert">${icon('alert', 16)} ${err.message}</p>`);
+    }
+  });
+}
+
 // ----- Setup -----
 export async function eventSetupView(el, params, query) {
   const { events, canCreate, id } = await pickEvent(query);
@@ -1522,9 +1582,9 @@ export async function eventSetupView(el, params, query) {
   const blocked = issues.total > (ev.importAck?.count ?? -1) && issues.total > 0;
   mount(el, html`${head(html`${icon('settings', 22)} Setup`, ev, events)}
     <section class="card" id="ca-import"><h2>${icon('upload')} Guest list</h2>
-      <p class="muted small">Import the list as CSV or Excel (.xlsx), up to 2,000 rows and 2 MB. The first row names the columns: Ref, First name, Surname (or Name), Designation, Company, Industry, Email, Mobile, Classification (preferred, regular, employee), RSVP, Personnel (a staff username), Table, Seat. Nothing is added until you have seen the check. Importing again updates guests by their Ref.</p>
-      <label class="btn">${icon('upload', 16)} Choose a file… <input type="file" id="ca-file" accept=".csv,.xlsx,text/csv" hidden /></label>
-      <div id="ca-preview" aria-live="polite"></div>
+      <p class="muted small">${IMPORT_HELP}</p>
+      <label class="btn">${icon('upload', 16)} Choose a file… <input type="file" id="ca-file" data-import-file accept=".csv,.xlsx,text/csv" hidden /></label>
+      <div id="ca-preview" data-import-preview aria-live="polite"></div>
     </section>
     <section class="card" id="ca-issues"><h2>${icon('alert')} Import check</h2>
       ${issues.total ? html`<p>${plural(issues.total, 'issue')} to resolve. ${blocked ? html`<strong>Self check-in stays closed</strong> until they are resolved or acknowledged.` : html`Acknowledged by the Super Administrator: self check-in may open.`}</p>`
@@ -1654,38 +1714,8 @@ export async function eventSetupView(el, params, query) {
       },
     });
   }));
-  el.querySelector('#ca-file').addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    e.target.value = '';
-    if (!file) return;
-    const out = el.querySelector('#ca-preview');
-    if (file.size > 2 * 1024 * 1024) return toast('The file is larger than 2 MB.', 'error');
-    const xlsx = /\.xlsx$/i.test(file.name);
-    let data;
-    if (xlsx) {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      let bin = '';
-      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-      data = btoa(bin);
-    } else data = await file.text();
-    try {
-      const pv = await api.post(`${base}/import`, { format: xlsx ? 'xlsx' : 'csv', data });
-      const r = pv.report;
-      const lines = [['unknownClass', 'Classification not known'], ['unknownTable', 'No such table'], ['wrongTable', 'Table of another type'], ['seatConflict', 'Chair taken or not at that table'], ['missingSeat', 'Preferred guest without a chair number'], ['overCapacity', 'Table over its chairs'], ['repeatedKey', 'The same Ref twice']].filter(([k]) => r[k].length);
-      mount(out, html`<div class="ca-pv"><p><strong>${r.rows}</strong> rows read: <strong>${r.adds}</strong> new guests, <strong>${r.updates}</strong> to update. The room seats ${r.capacity}; with this list there would be ${r.total}.</p>
-        ${r.tooMany ? html`<p class="ca-notice" role="alert">${icon('alert', 16)} ${r.tooMany} more guests than seats. Shorten the list to ${r.capacity} and choose it again.</p>` : ''}
-        ${lines.length ? html`<p class="ca-notice" role="alert">${icon('alert', 16)} Fix these in the file, then choose it again:</p><ul>${lines.map(([k, l]) => html`<li>${l}: ${r[k].length} (${r[k].slice(0, 5).map((x) => (x.line ? `row ${x.line}` : x.value)).join(', ')})</li>`)}</ul>` : ''}
-        ${r.unknownIndustry.length || r.unknownOwner.length ? html`<p class="muted small">${r.unknownIndustry.length ? `${plural(r.unknownIndustry.length, 'industry', 'industries')} not in the event's list (kept as text, shown in the import check). ` : ''}${r.unknownOwner.length ? `${plural(r.unknownOwner.length, 'personnel name')} not on the staff: those guests go to the Super Administrator's queue.` : ''}</p>` : ''}
-        <p class="small">After the import, the check would show ${plural(r.issues.total, 'issue')}: ${r.issues.ambiguous.length} ambiguous pairs, ${r.issues.noContact.length} without mobile or email, ${r.issues.duplicates.length} possible duplicates.</p>
-        ${pv.sample.length ? html`<p class="muted small">First new guests: ${pv.sample.map((g) => `${g.ref} ${g.name}`).join(', ')}</p>` : ''}
-        <div class="actions"><button type="button" class="btn primary" id="ca-apply" ${r.blocking || !(r.adds + r.updates) ? 'disabled' : ''}>${r.adds ? `Add ${r.adds} guests` : 'Update guests'}${r.updates && r.adds ? ` and update ${r.updates}` : ''}</button></div></div>`);
-      out.querySelector('#ca-apply')?.addEventListener('click', async () => {
-        const a = await api.post(`${base}/import/${pv.jobId}/apply`, {});
-        toast(`${a.added} guests added, ${a.updated} updated.`);
-        reload();
-      });
-    } catch (err) {
-      mount(out, html`<p class="ca-notice" role="alert">${icon('alert', 16)} ${err.message}</p>`);
-    }
+  wireGuestImport(el.querySelector('#ca-import'), base, (a) => {
+    toast(`${a.added} guests added, ${a.updated} updated.`);
+    reload();
   });
 }

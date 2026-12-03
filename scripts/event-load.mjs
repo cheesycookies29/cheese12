@@ -40,9 +40,8 @@
 //
 // Pick your name (0.84): with --check-in pick, the event needs its presence key: the script uses
 // --qr-key, or turns a new key on (staging only: print the new reception QR afterwards). Each guest
-// page user is a phone with its own device id: it types the first 3 letters of the surname (then 5,
-// then all of it while their name is not among the 8 shown; a share types them in another case
-// first), picks their "SURNAME, First name" and confirms; the --strangers are walk-ins who type their
+// page user is a phone with its own device id: it loads the whole name list (the drop-down, 0.84.2),
+// chooses their "SURNAME, First name" and confirms; the --strangers are walk-ins who type their
 // surname, first name and company and wait for a table, seated by the Super Administrator.
 //
 // Options: node scripts/event-load.mjs --help
@@ -712,34 +711,23 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
       }
     }
 
-    // Pick your name (0.84): the type-ahead (3 letters, then 5, then the whole surname while the name is
-    // not among those shown), the pick, then the status as any phone.
+    // Pick your name (0.84.2): the whole name list (the drop-down), the pick, then the status as any phone.
     async function pickPhone(g, extra) {
       const phone = { actor: 'guest' };
       // The phone's id, made and signed by the server (0.84).
       const dev = await client.request({ method: 'POST', path: `/api/public/event/${code}/device`, body: { k: qrKey }, key: 'POST device', ...phone });
       const device = dev.data?.device || '';
       const want = `${g.last.toLocaleUpperCase('en-PH')}, ${g.first}`;
-      const variant = rand() < cfg.mistype;
-      if (variant) tally.variants += 1;
       let choice = null;
       let refused = null;
-      for (const n of [3, 5, 80]) {
-        const q = variant ? sloppy(g.last.slice(0, n)) : g.last.slice(0, n);
-        let r;
-        for (let attempt = 0; attempt < 3; attempt++) {
-          r = await client.request({ path: `/api/public/event/${code}/names?q=${encodeURIComponent(q)}`, headers: { 'X-Event-Key': qrKey, 'X-Event-Device': device }, key: 'GET names', ...phone });
-          if (r.status !== 0 && r.status < 500) break;
-          await nap(3000);
-        }
-        if (r.data?.state !== 'names') {
-          refused = r;
-          break;
-        }
-        choice = (r.data.names || []).find((x) => x.label === want || x.label.startsWith(`${want} (`));
-        if (choice) break;
-        await nap(400);
+      let list;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        list = await client.request({ path: `/api/public/event/${code}/names?all=1`, headers: { 'X-Event-Key': qrKey, 'X-Event-Device': device }, key: 'GET names', ...phone });
+        if (list.status !== 0 && list.status < 500) break;
+        await nap(3000);
       }
+      if (list.data?.state !== 'names') refused = list;
+      else choice = (list.data.names || []).find((x) => x.label === want || x.label.startsWith(`${want} (`));
       let r = refused;
       if (choice) {
         await nap(800 + rand() * 1200);
@@ -1117,7 +1105,7 @@ export async function main(argv = process.argv.slice(2), { log = (m) => console.
     }
     log('');
     log(`Guests: ${report.guests.checkedIn}/${all.length} checked in (${tally.selfOk} on the guest page, ${tally.deskOk} at the desk), ${report.guests.seated} seated; checked in to seated p50 ${report.guests.checkedInToSeatedSec.p50 ?? '-'} s, p90 ${report.guests.checkedInToSeatedSec.p90 ?? '-'} s.`);
-    if (report.strangers && pickMode) log(`Pick your name: ${report.strangers.added}/${report.strangers.sent} walk-ins added themselves at the door, ${report.strangers.seatedOnTheirPhone} saw their table on their phone, ${report.strangers.referred} sent to the desk; ${tally.variants} guests typed their surname another way.`);
+    if (report.strangers && pickMode) log(`Pick your name: ${report.strangers.added}/${report.strangers.sent} walk-ins added themselves at the door, ${report.strangers.seatedOnTheirPhone} saw their table on their phone, ${report.strangers.referred} sent to the desk.`);
     else if (report.strangers) log(`Check-in by name: ${report.strangers.referred}/${report.strangers.sent} names not on the list sent to the desk, ${report.strangers.added} added at the door; ${tally.variants} guests typed their name another way.`);
     if (Object.keys(tally.referrals).length) log(`Guest page referrals to the desk: ${Object.entries(tally.referrals).map(([k, v]) => `${k} ${v}`).join(', ')} (after ${tally.mistyped} deliberate mistypes).`);
     for (const n of report.notes) log(`Note: ${n}`);

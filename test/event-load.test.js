@@ -200,7 +200,7 @@ test('check-in by name (guest list, 0.83.1): guests type their first and last na
   }
 });
 
-test('pick your name (0.84, venue QR only): the script turns the presence key on, phones type 3 letters and pick their name (some in another case), walk-ins add themselves and are seated, staff are told, and every gate still passes', async () => {
+test('pick your name (0.84, venue QR only): the script turns the presence key on, phones load the whole name list and pick their name, walk-ins add themselves and are seated, staff are told, and every gate still passes', async () => {
   const c = await core();
   try {
     const report = path.join(c.dir, 'report.json');

@@ -89,7 +89,12 @@ export const PUBLIC_LIMITS = Object.freeze({
 //   walkinsPerDevice/Ip/Event walk-ins in 15 minutes; walkinsAlarm: per event in 10 minutes
 //   badPicks, badPicksPerIp  pick values that are not a guest's, per phone / address in 15 minutes
 //   slotMs                   a pick value's time slot: it works in its slot and the next (15 to 30 minutes)
+//   listsPerDevice           the whole name list (0.84.2, ?all=1) per phone in 15 minutes
+//   listsPerIpMinute         the whole list per address a minute (a busy door on one Wi-Fi)
+//   listsPerHour…            the whole list per event in an hour: max(min, per guest x guests on the
+//                            list); past it the name list pauses as after the scrape alarm
 export const PICK_LIMITS = Object.freeze({
+  listsPerDevice: 6, listsPerIpMinute: 60, listsPerHourMin: 300, listsPerHourPerGuest: 4,
   minLetters: 3, maxResults: 8, prefixCap: 8, rootsPerIpMinute: 45, rootsPerIpQuarter: 300, rootsPerEventMinute: 60,
   namesPerHourMin: 3000, namesPerHourPerGuest: 25, cappedPhonesAlarm: 3, pauseMs: 5 * 60000, devicesPerIpMinute: 40,
   picksPerDevice: 2, picksPerIpMinute: 30, picksPerIpQuarter: 300, picksAlarm: 15,
@@ -139,12 +144,12 @@ export const REASONS = Object.freeze({
   // Pick your name (0.84).
   pick_invalid: 'The name picked on the phone is not one that works now: the list was open too long (more than 15 minutes), it came from another phone or event, or it was made up. Ask the guest to type their surname again, or check them in here.',
   already_here: 'This guest is already checked in: someone picked this name on another phone, or they checked in before. Check who they are; if the earlier check-in was wrong, Undo check-in on the guest\'s sheet, then check them in.',
-  names_capped: 'This phone asked for too many different surnames in 15 minutes (the soft cap on the name list, against someone copying the guest list). Check the guest in here.',
+  names_capped: 'This phone asked for the name list too often in 15 minutes (the soft cap, against someone copying the guest list). Check the guest in here.',
   pick_capped: 'This phone sent 8 names in 15 minutes that could not be checked in (the list was open too long, the guest was already here, or the name was made up). Check the guest in here.',
   walkin_capped: 'This phone (2) or this network (5) already added as many walk-ins as it may in 15 minutes. Check the guest in here, or add them as a walk-in for approval.',
   walkin_event_capped: 'Ten walk-ins added themselves on the guest page in the last 15 minutes, the most the event takes. Check the guest in here, or add them as a walk-in for approval.',
   names_paused: 'The name list on the guest page is paused: someone seemed to be copying the guest list (Event control → Exceptions; the Super Administrator can resume it). Check the guest in here.',
-  names_busy: 'Very many different surnames were asked for in the last minute (from this network, or the whole event). Ask the guest to try again in a minute, or check them in here.',
+  names_busy: 'The name list was asked for very often in the last minute (from this network, or the whole event). Ask the guest to try again in a minute, or check them in here.',
   pick_limit: 'This phone already checked in 2 guests by picking a name in 15 minutes (or this network very many). Check the guest in here.',
   walkin_here: 'A guest of this name is already checked in. Check who they are at the desk.',
   walkin_again: 'A walk-in of this name already checked in on the guest page (another phone?). Find them by name.',
@@ -373,6 +378,21 @@ export function createPublicGate({ now = () => Date.now(), limits = { hit() {} }
       }
       stamp(`names|${ev.id}`, n);
       return true;
+    },
+    // The whole name list (0.84.2): null when it may be sent, else the reason.
+    listWhy(ev, device, ip, listed) {
+      if (pick.paused(ev.id)) return 'names_paused';
+      if (count(`ls|${ev.id}|${device}`) >= L.listsPerDevice) return 'names_capped';
+      if (count(`lsip|${ev.id}|${ip}`, M) >= L.listsPerIpMinute) return 'names_busy';
+      const cap = Math.max(L.listsPerHourMin, L.listsPerHourPerGuest * listed);
+      if (count(`lsev|${ev.id}`, 3600000) >= cap) {
+        raise(ev, 'scrape', { why: `the name list was asked for more than ${cap} times in an hour` });
+        return 'names_paused';
+      }
+      stamp(`ls|${ev.id}|${device}`);
+      stamp(`lsip|${ev.id}|${ip}`);
+      stamp(`lsev|${ev.id}`);
+      return null;
     },
     badPick(eventId, device, ip) {
       stamp(`bad|${eventId}|${device}`);
@@ -741,6 +761,15 @@ export function registerPublicRoutes(route, db, { ctx, gate, limits = { hit() {}
     if (why) return gate.refer(ev, why, typed);
     if (isBot(null, client, headers)) return gate.refer(ev, 'bot', typed);
     if (gate.pick.paused(ev.id)) return gate.refer(ev, 'names_paused', typed);
+    // The whole list (0.84.2, ?all=1): every guest on the list not yet here, by surname, for the
+    // guest page's drop-down. Anyone with the reception QR sees every name: the event's choice.
+    if (query?.all === '1') {
+      const all = guestsOf(db, ev.id);
+      const capped = gate.pick.listWhy(ev, device, String(ip || ''), all.filter((g) => g.active !== false && g.classification !== 'unlisted').length);
+      if (capped) return gate.refer(ev, capped, typed);
+      const list = all.filter(pickable).map((g) => ({ g, label: pickLabel(g) })).sort((a, b) => a.label.localeCompare(b.label, 'en') || String(a.g.company || '').localeCompare(String(b.g.company || '')));
+      return { data: { state: 'names', names: labelled(ev, list, device), more: false, all: true }, headers: NO_STORE };
+    }
     // 3. What was typed: fewer than 3 letters → no names.
     const raw = typeof query?.q === 'string' ? query.q : '';
     if (cleanText(raw, 200).length > PUBLIC_LIMITS.surnameMax) return gate.refer(ev, 'malformed', typed);
@@ -754,13 +783,16 @@ export function registerPublicRoutes(route, db, { ctx, gate, limits = { hit() {}
     const hits = all.filter((g) => pickable(g) && (g.lookup?.surnames || []).some((sn) => sn.startsWith(q)));
     const list = hits.map((g) => ({ g, label: pickLabel(g) })).sort((a, b) => a.label.localeCompare(b.label, 'en') || String(a.g.company || '').localeCompare(String(b.g.company || ''))).slice(0, PICK_LIMITS.maxResults);
     if (!gate.pick.noteNames(ev, list.length, all.filter((g) => g.active !== false && g.classification !== 'unlisted').length)) return gate.refer(ev, 'names_paused', typed, q);
-    // Two of the same label: the company tells them apart.
+    return { data: { state: 'names', names: labelled(ev, list, device), more: hits.length > list.length }, headers: NO_STORE };
+  }
+  // The names as sent: a pick value for this phone and slot, and the label; two of the same label
+  // show their company.
+  const labelled = (ev, list, device) => {
     const count = new Map();
     for (const x of list) count.set(x.label, (count.get(x.label) || 0) + 1);
     const slot = slotOf(clock());
-    const names = list.map(({ g, label }) => ({ pick: pickOf(ev.id, g.id, device, slot), label: count.get(label) > 1 && g.company ? `${label} (${cleanText(g.company, 80)})` : label }));
-    return { data: { state: 'names', names, more: hits.length > list.length }, headers: NO_STORE };
-  }
+    return list.map(({ g, label }) => ({ pick: pickOf(ev.id, g.id, device, slot), label: count.get(label) > 1 && g.company ? `${label} (${cleanText(g.company, 80)})` : label }));
+  };
 
   // A name picked and confirmed: that guest is checked in, as by verify.
   function pickNow({ params, body, headers, ip, client }) {
@@ -828,7 +860,7 @@ export function registerPublicRoutes(route, db, { ctx, gate, limits = { hit() {}
     // else of that name goes to the desk.
     const keys = nameKeysOf(fold(body.first), [fold(body.surname)]);
     const hits = guestsOf(db, ev.id).filter((g) => sameName(keys, g));
-    if (hits.some(pickable)) return { data: { state: 'pick_instead', message: 'Your name is on the guest list. Type the first 3 letters of your surname and pick your name.' }, headers: NO_STORE };
+    if (hits.some(pickable)) return { data: { state: 'pick_instead', message: 'Your name is on the guest list. Choose it from the list.' }, headers: NO_STORE };
     if (hits.length) return gate.refer(ev, hits.some((g) => g.source === 'guest-page') ? 'walkin_again' : hits.some((g) => g.arrival?.state === 'checked_in') ? 'walkin_here' : notPickableWhy(hits[0]) || 'walkin_here', typed, surnameKey);
     // Walk-ins per phone, address and event (security review M2).
     const limit = gate.pick.walkinWhy(ev.id, device, addr);

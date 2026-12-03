@@ -36,8 +36,8 @@ export const FLAG_LABELS = Object.freeze({
 //           selfRegister). The stored value stays 'name'.
 //   pick    (0.84) pick your name from the list, on a phone that scanned the reception QR only (the
 //           event's presence key is required: the switch cannot be set to it without one). The guest
-//           types the first 3 letters of their surname, picks "SURNAME, First name" from at most 8
-//           guests on the list not yet checked in, and confirms; or taps "I'm a walk-in" and types
+//           chooses "SURNAME, First name" from a drop-down of every guest on the list not yet
+//           checked in (0.84.2; the type-ahead before), and confirms; or taps "I'm a walk-in" and types
 //           their surname, first name and company: they are added, checked in at once and wait for a
 //           table (selfRegister, source 'guest-page'). Either way every event staff member is told.
 export const GUEST_CHECKIN = Object.freeze(['mobile', 'name', 'pick']);

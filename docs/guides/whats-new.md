@@ -9,6 +9,11 @@ order: 2
 
 ## December 2026
 
+### Pick your name: a drop-down of every name; Upload guest list on Find guest (0.84.2)
+- Corp Comm YEP tool: in *Pick your name from the list (venue QR only)*, the guest page now shows a **drop-down of every guest on the list not yet here** (*DELA CRUZ, Juan*, by surname, grouped by letter) instead of asking for 3 letters of the surname. The guest chooses their name, taps **Next**, then **Yes, this is me**. Anyone with the reception QR can see every name: keep the QR inside the venue. The poster now says *Scan, choose your name from the list, or tap I'm a walk-in.* See [Pick your name from the list](custom-app-events#pick-your-name-from-the-list-venue-qr-only).
+- Once seated, the guest page adds *Keep this page open in your browser: if your table changes, it updates here.*, and every guest page ends with *Data powered by Lancaster CORE technology* in small type.
+- **Find guest → Upload guest list** (Super Administrator): the same CSV or Excel upload as **Setup → Guest list**, in a dialog, for late names at the desk. See [Find a guest at the desk](custom-app-events#find-a-guest-at-the-desk).
+
 ### Reception QR sheet with the presence key on (0.84.1)
 - Corp Comm YEP tool: with the presence key on, **Event control → Switches → Reception QR sheet** used to print a QR code of the plain guest page address, which cannot check anyone in (the guest saw *Scan the QR code at the reception*). It now asks *Make a new key and its QR sheet?*: **Make a new key and QR** makes a new key and opens the QR sheet and poster that carry it. QR codes printed before stop working; guests already checked in keep their page. See [Event control](custom-app-events#event-control-super-administrator).
 

@@ -5,9 +5,9 @@
 // last name as on their invitation: a name on the uploaded guest list checks that guest in and the
 // page waits for the table as above; any other name gets the desk code like every other failure.
 // On "Pick your name from the list (venue QR only)" (0.84), only a phone that scanned the reception
-// QR (its presence key) can check in: the guest types the first 3 letters of their surname, picks
-// "SURNAME, First name" from at most 8 guests on the list not yet here (large buttons, arrow keys
-// move between them), and taps "Yes, this is me"; or taps "I'm a walk-in" and types their surname,
+// QR (its presence key) can check in: the guest chooses "SURNAME, First name" from a drop-down of
+// every guest on the list not yet here (0.84.2; grouped by the surname's first letter), taps Next
+// and "Yes, this is me"; or taps "I'm a walk-in" and types their surname,
 // first name and company. Either way the page then shows PENDING SEATING, and the table once staff
 // choose it. The phone's device id (random, kept in this browser) goes with each of these requests.
 //
@@ -77,7 +77,7 @@ function render(st, { focus = true, at = Date.now() } = {}) {
   if (st.state === 'seated') {
     store.del(`${STORE}:pending`);
     // "Your table: TABLE 5 · Seat 3" (the table in capitals by the style, 0.84).
-    show(`<p class="tag seated" id="st-tag">SEATED</p><h1 tabindex="-1">Welcome${name ? `, ${esc(name)}` : ''}.</h1><p>Your table:</p><span class="big" id="table-no">Table ${esc(st.table)}</span>${st.seat ? `<p class="seat">Seat ${esc(st.seat)}</p>` : ''}${st.emailed ? '<p class="ok" id="mail-line">We have emailed your table to you as well.</p>' : '<p class="ok" id="mail-line">Screenshot this screen to show the usher.</p>'}`, { focus });
+    show(`<p class="tag seated" id="st-tag">SEATED</p><h1 tabindex="-1">Welcome${name ? `, ${esc(name)}` : ''}.</h1><p>Your table:</p><span class="big" id="table-no">Table ${esc(st.table)}</span>${st.seat ? `<p class="seat">Seat ${esc(st.seat)}</p>` : ''}${st.emailed ? '<p class="ok" id="mail-line">We have emailed your table to you as well.</p>' : '<p class="ok" id="mail-line">Screenshot this screen to show the usher.</p>'}<p class="keep" id="keep-open">Keep this page open in your browser: if your table changes, it updates here.</p>`, { focus });
   } else if (st.state === 'pending') {
     if (!pendingSince) {
       pendingSince = Date.now();
@@ -241,85 +241,83 @@ async function pickPost(path, body, again) {
     return null;
   }
 }
-function pickForm(surname = '') {
+// The whole name list (0.84.2): every guest on the list not yet here, "SURNAME, First name".
+async function loadNames() {
+  try {
+    const r = await fetch(`${api}/names?all=1`, { headers: { 'X-Event-Key': presenceKey(), 'X-Event-Device': deviceId() }, cache: 'no-store', referrerPolicy: 'no-referrer' });
+    return { ...(await r.json()), loadedAt: Date.now() };
+  } catch {
+    return null;
+  }
+}
+// A pick value works for 15 to 30 minutes: a list older than this is asked for again before sending.
+const LIST_FRESH_MS = 10 * 60000;
+function pickForm(chosen = '') {
   if (!presenceKey()) return scanFirst();
-  if (!deviceId()) return withDevice(() => pickForm(surname));
+  if (!deviceId()) return withDevice(() => pickForm(chosen));
   const shownAt = Date.now();
-  show(`<h1 tabindex="-1">Check in</h1><p id="pk-intro">Type the first 3 letters of your surname.</p>
-    <label for="pk-q">Surname</label>
-    <input id="pk-q" name="surname" type="search" maxlength="80" placeholder="e.g. Dela Cruz" autocapitalize="words" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-describedby="pk-help" aria-controls="pk-list" />
-    <p class="hint" id="pk-help" role="status" aria-live="polite">Your name shows after 3 letters.</p>
-    <ul class="picks" id="pk-list" aria-label="Names on the guest list"></ul>
+  show(`<h1 tabindex="-1">Check in</h1><p id="pk-intro">Choose your name from the list.</p>
+    <label for="pk-sel">Your name</label>
+    <select id="pk-sel" aria-describedby="pk-help" disabled><option value="">Loading the names…</option></select>
+    <p class="hint" id="pk-help" role="status" aria-live="polite"></p>
+    <button type="button" id="pk-next" disabled>Next</button>
     <div class="or"><span>Not on the list?</span></div>
     <button type="button" class="secondary" id="walkin">I'm a walk-in</button>`, { focus: false });
-  // The list changes with every letter: only the short line under the box is announced.
-  box.setAttribute('aria-live', 'off');
-  const q = document.getElementById('pk-q');
+  const sel = document.getElementById('pk-sel');
   const help = document.getElementById('pk-help');
-  const list = document.getElementById('pk-list');
-  let timer = 0;
-  let asked = 0;
-  const buttons = () => [...list.querySelectorAll('button')];
-  const ask = async () => {
-    const n = ++asked;
-    const v = q.value;
-    if (letters(v) < 3) {
-      list.innerHTML = '';
-      help.textContent = letters(v) ? `Type ${3 - letters(v)} more letter${3 - letters(v) === 1 ? '' : 's'}.` : 'Your name shows after 3 letters.';
-      return;
-    }
-    let out;
-    try {
-      const r = await fetch(`${api}/names?q=${encodeURIComponent(v.slice(0, 80))}`, { headers: { 'X-Event-Key': presenceKey(), 'X-Event-Device': deviceId() }, cache: 'no-store', referrerPolicy: 'no-referrer' });
-      out = await r.json();
-    } catch {
-      if (n === asked) help.textContent = 'No connection. Keep typing, or try again in a moment.';
-      return;
-    }
-    if (n !== asked) return;
-    if (out.state !== 'names') return checkedIn(out, () => start(), PICK_HELP);
-    list.innerHTML = out.names.map((x, i) => `<li><button type="button" class="pick" data-i="${i}">${esc(x.label)}</button></li>`).join('');
-    help.textContent = out.names.length ? `${out.names.length} name${out.names.length === 1 ? '' : 's'}${out.more ? ': type more of your surname to see yours' : ''}. Tap yours.` : 'No name on the list starts with that. Check the spelling, or tap I\'m a walk-in.';
-    buttons().forEach((b) => b.addEventListener('click', () => confirmPick(out.names[Number(b.dataset.i)], shownAt, q.value)));
-  };
-  q.addEventListener('input', () => {
-    clearTimeout(timer);
-    timer = setTimeout(ask, 250);
-  });
-  // The keyboard: down from the box to the first name, up and down between names, up from the first back to the box.
-  q.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown' && buttons().length) {
-      e.preventDefault();
-      buttons()[0].focus();
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      clearTimeout(timer);
-      ask();
-    }
-  });
-  list.addEventListener('keydown', (e) => {
-    const all = buttons();
-    const i = all.indexOf(document.activeElement);
-    if (i < 0 || !['ArrowDown', 'ArrowUp'].includes(e.key)) return;
-    e.preventDefault();
-    if (e.key === 'ArrowDown') all[Math.min(all.length - 1, i + 1)].focus();
-    else if (i === 0) q.focus();
-    else all[i - 1].focus();
-  });
+  const next = document.getElementById('pk-next');
   document.getElementById('walkin').addEventListener('click', () => walkinForm());
-  q.value = surname;
-  q.focus();
-  if (surname) ask();
+  let list = null;
+  (async () => {
+    const out = await loadNames();
+    if (!out) return noConnection(() => pickForm(chosen));
+    if (out.state !== 'names') return checkedIn(out, () => start(), PICK_HELP);
+    list = out;
+    if (!out.names.length) {
+      sel.innerHTML = '<option value="">No names left on the list</option>';
+      help.textContent = 'Everyone on the list has checked in. Tap I\'m a walk-in, or go to the registration desk.';
+      return;
+    }
+    // Grouped by the surname's first letter, so a long list is quick to scroll.
+    const groups = new Map();
+    out.names.forEach((x, i) => {
+      const letter = x.label.charAt(0).toUpperCase();
+      if (!groups.has(letter)) groups.set(letter, []);
+      groups.get(letter).push(`<option value="${i}"${x.label === chosen ? ' selected' : ''}>${esc(x.label)}</option>`);
+    });
+    sel.innerHTML = `<option value=""${chosen ? '' : ' selected'}>Choose your name</option>${[...groups].map(([l, o]) => `<optgroup label="${esc(l)}">${o.join('')}</optgroup>`).join('')}`;
+    sel.disabled = false;
+    next.disabled = sel.value === '';
+    help.textContent = `${out.names.length} name${out.names.length === 1 ? '' : 's'}, by surname.`;
+  })();
+  sel.addEventListener('change', () => {
+    next.disabled = sel.value === '';
+  });
+  next.addEventListener('click', () => {
+    if (!list || sel.value === '') return;
+    confirmPick(list.names[Number(sel.value)], shownAt, list.loadedAt);
+  });
 }
-function confirmPick(choice, shownAt, typed) {
+function confirmPick(choice, shownAt, loadedAt) {
   show(`<h1 tabindex="-1">Is this you?</h1><p class="chosen" id="pk-chosen">${esc(choice.label)}</p>
     <form id="pf" novalidate>${TRAP}<button type="submit" id="go">Yes, this is me</button></form>
     <button type="button" class="secondary" id="pk-back">No, go back</button>`);
-  document.getElementById('pk-back').addEventListener('click', () => pickForm(typed));
+  document.getElementById('pk-back').addEventListener('click', () => pickForm(choice.label));
   document.getElementById('pf').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const website = e.target.website.value;
     busy();
-    const out = await pickPost('pick', { pick: choice.pick, website: e.target.website.value, elapsedMs: Date.now() - shownAt }, () => start());
+    // A list left open a while: the same name from a fresh list (its pick value has a time slot).
+    let pick = choice.pick;
+    if (Date.now() - loadedAt > LIST_FRESH_MS) {
+      const fresh = await loadNames();
+      if (!fresh) return noConnection(() => confirmPick(choice, shownAt, loadedAt));
+      if (fresh.state !== 'names') return checkedIn(fresh, () => start(), PICK_HELP);
+      const same = fresh.names.find((x) => x.label === choice.label);
+      if (!same) return pickForm();
+      pick = same.pick;
+    }
+    const out = await pickPost('pick', { pick, website, elapsedMs: Date.now() - shownAt }, () => start());
     if (out) checkedIn(out, () => start(), PICK_HELP);
   });
 }
@@ -341,7 +339,7 @@ function walkinForm(values = {}) {
   const f = document.getElementById('wf');
   for (const k of ['surname', 'first', 'company']) f[k].value = values[k] || '';
   f.surname.focus();
-  document.getElementById('wk-back').addEventListener('click', () => pickForm(f.surname.value));
+  document.getElementById('wk-back').addEventListener('click', () => pickForm());
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const words = { surname: 'surname', first: 'first name', company: 'company' };
@@ -360,7 +358,7 @@ function walkinForm(values = {}) {
     if (!out) return;
     if (out.state === 'pick_instead') {
       show(`<h1 tabindex="-1">Your name is on the guest list.</h1><p id="wk-pick">${esc(out.message)}</p><button type="button" id="pk-find">Find my name</button>`);
-      return document.getElementById('pk-find').addEventListener('click', () => pickForm(typed.surname));
+      return document.getElementById('pk-find').addEventListener('click', () => pickForm());
     }
     checkedIn(out, () => start(), PICK_HELP);
   });

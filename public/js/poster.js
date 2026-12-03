@@ -71,7 +71,7 @@ export const POSTER_HOWTO = Object.freeze({
   mobile: 'Type your surname and the last 4 digits of your mobile, then see your table on your phone.',
   name: 'Type your first and last name, then see your table on your phone.',
   // Pick your name (0.84): only from this QR (it carries the presence key).
-  pick: 'Scan, type the first 3 letters of your surname and pick your name, or tap Walk-in.',
+  pick: 'Scan, choose your name from the list, or tap I\'m a walk-in.',
 });
 
 // opts: { qr (qrcode-generator object, made), url (shown under the code), eventName, details: [lines],

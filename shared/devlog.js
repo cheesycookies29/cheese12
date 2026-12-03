@@ -29,6 +29,20 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.84.2-alpha',
+    date: '2026-12-03',
+    title: 'Pick your name: a drop-down of every name; Upload guest list on Find guest',
+    modules: ['customapp'],
+    notes: 'At the client\'s request after testing 0.84.1: the guest page in pick mode shows every guest on the list not yet here in one drop-down instead of the 3-letter type-ahead (the client accepts that anyone with the reception QR sees every name); the seated page says to keep it open; the guest page carries a quiet "Data powered by Lancaster CORE technology"; and the Super Administrator can upload the guest list from Find guest.',
+    changes: [
+      ['new', 'customapp', 'GET /api/public/event/:code/names?all=1 (X-Event-Key, a signed X-Event-Device): every pickable guest as { label, pick } sorted by label (company on duplicate labels), { state, names, more: false, all: true }. Limits (gate.pick.listWhy): 6 per phone in 15 minutes (names_capped), 60 per address a minute (names_busy), per event max(300, 4 x guests on the list) an hour (the scrape alarm and the 5-minute pause); the pause and the event bucket as before. The ?q= type-ahead stays on the server, unused by the page.'],
+      ['improved', 'customapp', 'Guest page (event.js): pickForm is a <select> of the names, grouped by the label\'s first letter in <optgroup>s, Next (disabled until a name is chosen), then Is this you? as before; a list older than 10 minutes is fetched again and the same label\'s pick value sent (pick values have a 15-minute slot). Walk-in pick_instead says "Choose it from the list."; the poster line and Event control texts follow.'],
+      ['new', 'customapp', 'Guest page: the seated status adds "Keep this page open in your browser: if your table changes, it updates here." (#keep-open); the footer adds "Data powered by Lancaster CORE technology" (12 px, muted).'],
+      ['new', 'customapp', 'Find guest: Upload guest list (Super Administrator only) opens the Setup upload in a dialog; the upload is one function, wireGuestImport(root, base, onApplied), used by both.'],
+      ['improved', 'customapp', 'Tests and checks: customapp-pick (the whole list, its limits and the quiet reply, the page and poster, the seated note and footer, the upload button), the pick journey (drop-down, letter groups, Next, keep-open, footer, Upload guest list from Find guest; staff do not see it), the load script loads the whole list.'],
+    ],
+  },
+  {
     version: '0.84.1-alpha',
     date: '2026-12-03',
     title: 'Reception QR sheet with the presence key on',
