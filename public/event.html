@@ -44,6 +44,8 @@
     input:focus-visible, select:focus-visible, button:focus-visible, .link:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
     button { font: inherit; font-weight: 700; min-height: 52px; width: 100%; margin-top: 18px; border-radius: 10px; border: 1px solid var(--brand); background: var(--brand); color: var(--brand-ink); cursor: pointer; font-size: 18px; }
     button[disabled] { opacity: 0.7; cursor: progress; }
+    /* Next before a name is chosen (0.84.3): plainly greyed, not a faded brand button. */
+    #pk-next:disabled { background: var(--border); border-color: var(--border); color: var(--muted); opacity: 1; cursor: not-allowed; }
     .link { background: none; border: 0; color: var(--brand-text); text-decoration: underline; font-weight: 600; width: auto; min-height: 48px; margin: 6px 0 0; padding: 0; font-size: 16px; }
     .trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
     .big { display: block; font-size: 64px; font-weight: 800; line-height: 1.05; color: var(--brand-text); margin: 6px 0; font-variant-numeric: tabular-nums; }

@@ -29,6 +29,17 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.84.3-alpha',
+    date: '2026-12-03',
+    title: 'Pick your name: clearer when there are no names',
+    modules: ['customapp'],
+    notes: 'Found while testing 0.84.2 on a live test event with no guests waiting: the empty drop-down said everyone had checked in, which is wrong when no list was uploaded, and the disabled Next looked almost active.',
+    changes: [
+      ['fixed', 'customapp', 'Guest page: an empty name list shows "No names to choose from" and "There are no names to choose from. Tap I\'m a walk-in, or go to the registration desk."'],
+      ['fixed', 'customapp', 'Guest page: #pk-next:disabled is greyed (border background, muted text) instead of the faded brand colour.'],
+    ],
+  },
+  {
     version: '0.84.2-alpha',
     date: '2026-12-03',
     title: 'Pick your name: a drop-down of every name; Upload guest list on Find guest',

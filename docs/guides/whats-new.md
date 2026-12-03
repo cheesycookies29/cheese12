@@ -9,6 +9,9 @@ order: 2
 
 ## December 2026
 
+### Pick your name: clearer when there are no names (0.84.3)
+- Corp Comm YEP tool: when the guest page has no names to offer (everyone is here, or no guest list was uploaded to the event), it now says *There are no names to choose from. Tap I'm a walk-in, or go to the registration desk.* instead of saying everyone had checked in. **Next** is plainly greyed until a name is chosen.
+
 ### Pick your name: a drop-down of every name; Upload guest list on Find guest (0.84.2)
 - Corp Comm YEP tool: in *Pick your name from the list (venue QR only)*, the guest page now shows a **drop-down of every guest on the list not yet here** (*DELA CRUZ, Juan*, by surname, grouped by letter) instead of asking for 3 letters of the surname. The guest chooses their name, taps **Next**, then **Yes, this is me**. Anyone with the reception QR can see every name: keep the QR inside the venue. The poster now says *Scan, choose your name from the list, or tap I'm a walk-in.* See [Pick your name from the list](custom-app-events#pick-your-name-from-the-list-venue-qr-only).
 - Once seated, the guest page adds *Keep this page open in your browser: if your table changes, it updates here.*, and every guest page ends with *Data powered by Lancaster CORE technology* in small type.

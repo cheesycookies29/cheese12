@@ -274,8 +274,8 @@ function pickForm(chosen = '') {
     if (out.state !== 'names') return checkedIn(out, () => start(), PICK_HELP);
     list = out;
     if (!out.names.length) {
-      sel.innerHTML = '<option value="">No names left on the list</option>';
-      help.textContent = 'Everyone on the list has checked in. Tap I\'m a walk-in, or go to the registration desk.';
+      sel.innerHTML = '<option value="">No names to choose from</option>';
+      help.textContent = 'There are no names to choose from. Tap I\'m a walk-in, or go to the registration desk.';
       return;
     }
     // Grouped by the surname's first letter, so a long list is quick to scroll.

@@ -195,6 +195,14 @@ describe('Pick your name: the whole list as a drop-down (0.84.2)', () => {
     assert.ok(!(await all(t, { device: t.DEV2 })).body.names.some((x) => x.label === 'DELA CRUZ, Juan'));
   });
 
+  test('GIVEN an event in pick mode with no guest list WHEN nobody is left to choose THEN an empty list, not a refusal (the page says there are no names to choose from)', async () => {
+    const t = await setup();
+    // Nobody left to choose: every guest taken off the list (as if none had been uploaded).
+    for (const g of t.c.db.data.caGuests) g.active = false;
+    const r = await all(t);
+    assert.deepEqual([r.body.state, r.body.names], ['names', []]);
+  });
+
   test('GIVEN the whole list WHEN asked without the presence key or a signed phone id, or with the name list paused THEN the quiet reply or the referral, never a name', async () => {
     const t = await setup();
     for (const r of [await all(t, { k: '' }), await all(t, { k: 'wrong' }), await all(t, { device: '' }), await all(t, { device: 'x'.repeat(22) + '.' + 'y'.repeat(22) })]) {
@@ -227,6 +235,11 @@ describe('Pick your name: the whole list as a drop-down (0.84.2)', () => {
     assert.match(form, /Is this you\?/);
     assert.match(form, /Date\.now\(\) - loadedAt > LIST_FRESH_MS/);
     assert.doesNotMatch(form, /names\?q=/, 'no type-ahead on the guest page');
+    // 0.84.3: no names (none left, or no list uploaded) says so plainly; Next is greyed until a name is chosen.
+    assert.match(form, /'<option value="">No names to choose from<\/option>'/);
+    assert.match(form, /There are no names to choose from\. Tap I\\'m a walk-in, or go to the registration desk\./);
+    assert.doesNotMatch(form, /Everyone on the list has checked in/);
+    assert.match(fs.readFileSync(new URL('../public/event.html', import.meta.url), 'utf8'), /#pk-next:disabled \{ background: var\(--border\); border-color: var\(--border\); color: var\(--muted\); opacity: 1;/);
     assert.match(fs.readFileSync(new URL('../public/js/poster.js', import.meta.url), 'utf8'), /pick: 'Scan, choose your name from the list, or tap I\\'m a walk-in\.'/);
   });
 });
