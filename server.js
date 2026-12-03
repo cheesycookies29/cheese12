@@ -320,6 +320,7 @@ server.listen(PORT, HOST, () => {
     }
   }
   console.log(`  Data file: ${DB_FILE}`);
+  if (testAuthority) console.warn(`  TEST ONLY: Sign in with Microsoft uses a fake Microsoft at ${testAuthority} (SSO_TEST_AUTHORITY).`);
   console.log('  Press Ctrl+C to stop.\n');
   if (process.env.OPEN_BROWSER) {
     const url = `http://localhost:${PORT}`;

@@ -120,6 +120,9 @@ try {
     const wait = s.wait ?? 800;
     const signIn = async () => {
       await page.goto(`${server.url}/`);
+      // Microsoft sign-in required (0.83): the password form is folded away for administrators.
+      await page.waitForSelector('.auth-card');
+      if (await page.locator('#show-password').isVisible()) await page.click('#show-password');
       await page.fill('input[name=username]', s.user);
       await page.fill('input[name=password]', s.password || (s.user === 'admin' ? ADMIN.password : 'demo1234'));
       await page.click('button[type=submit]');

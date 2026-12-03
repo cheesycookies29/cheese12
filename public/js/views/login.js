@@ -2,6 +2,7 @@ import { api } from '../api.js';
 import { ctx } from '../state.js';
 import { html, mount, modal, toast } from '../ui.js';
 import { twoFactorSetup } from './security.js';
+import { ssoErrorMessage, SSO_START_PATH } from '/shared/sso.js';
 
 const DEFAULT_COMPANY = 'Lancaster Technology and Development Corporation';
 
@@ -86,18 +87,53 @@ function helpLine(el) {
   }).catch(() => {});
 }
 
+// Microsoft's four-square logo, as its sign-in button guidance draws it.
+const MS_LOGO = html`<svg viewBox="0 0 21 21" aria-hidden="true" focusable="false"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>`;
+
+// A Microsoft sign-in that did not work comes back as /?sso_error=<code>: its sentence, once (the
+// address is cleaned so a reload does not show it again).
+function ssoErrorFromAddress() {
+  const params = new URLSearchParams(location.search);
+  const code = params.get('sso_error');
+  if (!code) return '';
+  params.delete('sso_error');
+  const rest = params.toString();
+  history.replaceState(null, '', `${location.pathname}${rest ? `?${rest}` : ''}${location.hash}`);
+  return ssoErrorMessage(code);
+}
+
 export function loginView(el, { onSignedIn, error = '' }) {
+  // Sign in with Microsoft (0.83): its button above the form when the company has it on; when it is
+  // required for everyone but administrators, the password form is folded away behind a link.
+  const sso = ctx.microsoftSignIn || {};
+  const folded = sso.enabled && sso.mode === 'required';
+  const fields = html`
+      <label class="field"><span>Username</span><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required /></label>
+      ${passwordField('Password', 'password', 'current-password')}
+      <button class="btn primary block" type="submit">Sign in</button>`;
   const form = authScreen(el, html`
     <form class="auth-card" novalidate>
       <h1>Sign in</h1>
       ${companyLine()}
-      <label class="field"><span>Username</span><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required /></label>
-      ${passwordField('Password', 'password', 'current-password')}
-      <button class="btn primary block" type="submit">Sign in</button>
+      ${sso.enabled ? html`<a class="ms-signin" id="ms-signin" href="${SSO_START_PATH}">${MS_LOGO}<span>Sign in with Microsoft</span></a>` : ''}
+      ${sso.enabled && !folded ? html`<p class="auth-or" aria-hidden="true">or</p>` : ''}
+      ${folded ? html`<p class="auth-foot"><button type="button" class="link" id="show-password" aria-expanded="false" aria-controls="pw-fold">Administrator? Sign in with a password</button></p>
+        <div class="pw-fold" id="pw-fold" hidden>${fields}</div>` : fields}
       ${formError}
-    </form>`, { help: html`<p class="auth-help">Can't sign in? Ask your administrator to reset your password.</p>` });
+    </form>`, { help: sso.enabled ? html`<p class="auth-help">Can't sign in? Ask your administrator.</p>` : html`<p class="auth-help">Can't sign in? Ask your administrator to reset your password.</p>` });
   helpLine(el);
-  if (error) showError(form.querySelector('.form-error'), error);
+  // The Microsoft button is where to start; the cursor is not put in a folded-away field.
+  if (sso.enabled) form.querySelector('#ms-signin').focus();
+  if (folded) {
+    form.querySelector('#show-password').addEventListener('click', (e) => {
+      form.querySelector('#pw-fold').hidden = false;
+      e.target.setAttribute('aria-expanded', 'true');
+      e.target.closest('.auth-foot').hidden = true;
+      form.querySelector('[name=username]').focus();
+    });
+  }
+  const shown = error || ssoErrorFromAddress();
+  if (shown) showError(form.querySelector('.form-error'), shown);
   onSubmit(form, async ({ username, password }) => {
     if (!username || !password) throw new Error('Enter your username and password.');
     const res = await api.post('/api/auth/login', { username, password });

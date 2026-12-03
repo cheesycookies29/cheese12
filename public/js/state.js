@@ -22,6 +22,8 @@ export const ctx = {
   applyStatus(status) {
     setRoleOverrides(status.roleOverrides || {});
     ctx.modules = status.modules || {};
+    // Sign in with Microsoft (0.83): whether its button shows, and whether passwords are folded away.
+    ctx.microsoftSignIn = status.microsoftSignIn || { enabled: false, mode: 'off' };
     if (status.brand) applyBrand((ctx.brand = status.brand));
   },
   async refreshStatus() {

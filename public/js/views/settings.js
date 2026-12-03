@@ -6,6 +6,7 @@ import { html, mount, toast, formErrors, WEEKDAYS } from '../ui.js';
 import { icon } from '../icons.js';
 import { THEMES, HEX_RE, LOGO_MAX_BYTES, MIN_CONTRAST, contrast, themeColors } from '/shared/brand.js';
 import { pageHead } from './admin/common.js';
+import { microsoftSection } from './admin/microsoft.js';
 
 // A picked logo, made at most 400 px wide or high and re-drawn as a PNG (or a JPEG if that is
 // smaller), so it is small and carries nothing but the picture. SVG is not accepted.
@@ -180,7 +181,10 @@ export async function securityView(el) {
       <p class="muted small">Always on: a username is locked for 5, then 15, then 60 minutes after 5 wrong passwords in a row; changing a password, a role or 2-step verification signs the account out elsewhere; every sign-in, failure and lock is in the <a href="#/admin/audit?area=auth">Audit log</a>.</p>
       <p class="form-error" role="alert" hidden></p>
       <div class="actions end"><a class="btn ghost" href="#/admin/config?q=sign-in">Compare with the defaults</a><button class="btn primary" type="submit">Save sign-in settings</button></div>
-    </form>`);
+    </form>
+    <div id="ms-box"></div>`);
+  // Sign in with Microsoft (0.83): its own form, saved on its own.
+  microsoftSection(el.querySelector('#ms-box')).catch((err) => toast(err.message, 'error'));
   const secErrors = formErrors(el.querySelector('#security-form'));
   el.querySelector('#security-form').addEventListener('submit', async (e) => {
     e.preventDefault();

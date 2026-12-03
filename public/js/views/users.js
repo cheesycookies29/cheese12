@@ -30,6 +30,8 @@ function userForm(user, employees, isNew) {
         </select>
         <small class="muted">Lets the person see their own attendance and payslips.</small>
       </label>
+      <label class="field span-2"><span>Sign-in email <small class="muted">(optional)</small></span><input type="email" name="email" value="${user.email || ''}" autocomplete="off" spellcheck="false" placeholder="name@company.com" />
+        <small class="muted">For Sign in with Microsoft. Empty: the linked employee record's work email is used, except for Administrators, who need this.</small></label>
       ${isNew
         ? html`
           <label class="field"><span>Temporary password</span><input type="text" name="password" autocomplete="off" required /><small class="muted">At least 8 characters. Share it with the person privately.</small></label>
@@ -48,22 +50,34 @@ function wireRoleHints(form) {
   sync();
 }
 
-export async function usersView(el) {
+// Sign in with Microsoft (0.83): whether the account is linked, can be matched by email, or has no email.
+function microsoftCell(u) {
+  if (u.microsoftLinked) return html`${badge('Linked', 'green')}<small>${u.microsoftLinked.email || ''}</small>`;
+  if (u.microsoftEmails?.length) return html`<span class="muted">Not yet</span><small>${u.microsoftEmails[0]}</small>`;
+  return badge('No email', 'amber');
+}
+
+export async function usersView(el, params = {}, query = {}) {
   const [users, employees] = await Promise.all([api.get('/api/users'), api.get('/api/employees'), loadAvatars()]);
   employees.sort((a, b) => a.lastName.localeCompare(b.lastName));
   const empById = new Map(employees.map((e) => [e.id, e]));
-  const reload = () => usersView(el);
+  const reload = () => usersView(el, params, query);
   users.sort((a, b) => Object.keys(ROLES).indexOf(a.role) - Object.keys(ROLES).indexOf(b.role) || a.name.localeCompare(b.name));
+  // The Microsoft column: once the company uses Microsoft sign-in, or anyone is linked.
+  const ms = Boolean(ctx.microsoftSignIn?.enabled) || users.some((u) => u.microsoftLinked);
+  const noEmail = query.filter === 'no-email';
+  const shown = noEmail ? users.filter((u) => u.active && !u.microsoftEmails?.length) : users;
 
   mount(el, html`
     <header class="page-head">
       <div><h1>Users &amp; Access</h1><p class="muted">Who can sign in, with which account type, and how they sign in.</p></div>
       <div class="actions"><button class="btn primary" id="add-user">+ Add user</button></div>
     </header>
+    ${noEmail ? html`<p class="card muted small" role="status"><strong>${shown.length} active account${shown.length === 1 ? ' has' : 's have'} no email</strong>, so ${shown.length === 1 ? 'it' : 'they'} cannot use Sign in with Microsoft. Give each a <strong>Sign-in email</strong> (Edit), or link it to an employee record with a work email. <a href="#/admin/users">Show everyone</a></p>` : ''}
     <section class="card scroll-x">
       <table class="table">
-        <thead><tr><th>User</th><th>Account type</th><th>Linked employee</th><th>Status</th><th>2-step</th><th>Last sign-in</th><th></th></tr></thead>
-        <tbody>${users.map((u) => {
+        <thead><tr><th>User</th><th>Account type</th><th>Linked employee</th><th>Status</th><th>2-step</th>${ms || noEmail ? html`<th>Microsoft</th>` : ''}<th>Last sign-in</th><th></th></tr></thead>
+        <tbody>${shown.map((u) => {
           const emp = empById.get(u.employeeId);
           return html`<tr>
             <td><div class="person">${avatar(u.id, u.name)}
@@ -72,12 +86,14 @@ export async function usersView(el) {
             <td>${emp ? html`<a href="#/employees/${emp.id}">${emp.firstName} ${emp.lastName}</a>` : html`<span class="muted">—</span>`}</td>
             <td>${u.active ? badge('Active', 'green') : badge('Disabled', 'gray')} ${u.mustChangePassword ? badge('Temp. password', 'amber') : ''} ${u.demo ? badge('Demo', 'gray') : ''}</td>
             <td>${u.twoFactorEnabled ? badge('On', 'green') : u.twoFactorRequired ? badge('Not set up', 'amber') : html`<span class="muted">Off</span>`}</td>
+            ${ms || noEmail ? html`<td>${microsoftCell(u)}</td>` : ''}
             <td>${fmtWhen(u.lastLoginAt)}${u.sessions ? html`<small>Signed in on ${u.sessions} device${u.sessions === 1 ? '' : 's'}</small>` : ''}</td>
             <td class="row-actions">
               <button class="link" data-edit="${u.id}">Edit</button>
               <button class="link" data-reset="${u.id}">Reset password</button>
               ${u.sessions && u.id !== ctx.user.id ? html`<button class="link" data-signout="${u.id}">Sign out everywhere</button>` : ''}
               ${u.twoFactorEnabled && u.id !== ctx.user.id ? html`<button class="link" data-tfa="${u.id}">Reset 2-step</button>` : ''}
+              ${u.microsoftLinked ? html`<button class="link" data-unlink="${u.id}">Unlink Microsoft</button>` : ''}
               ${u.avatar && u.id !== ctx.user.id ? html`<button class="link" data-pic="${u.id}">Remove picture</button>` : ''}
               ${u.id === ctx.user.id ? '' : html`<button class="link danger" data-delete="${u.id}">Delete</button>`}
             </td>
@@ -95,7 +111,7 @@ export async function usersView(el) {
       onSubmit: async (f) => {
         const fd = new FormData(f);
         await api.post('/api/users', {
-          name: fd.get('name'), username: fd.get('username'), role: fd.get('role'), employeeId: fd.get('employeeId'), companyRole: fd.get('companyRole'),
+          name: fd.get('name'), username: fd.get('username'), role: fd.get('role'), employeeId: fd.get('employeeId'), companyRole: fd.get('companyRole'), email: fd.get('email'),
           password: fd.get('password'), mustChangePassword: fd.has('mustChangePassword'),
         });
         toast(`User ${fd.get('username')} created.`);
@@ -113,8 +129,19 @@ export async function usersView(el) {
 
   el.querySelector('tbody').addEventListener('click', async (e) => {
     const t = e.target;
-    const user = users.find((u) => u.id === (t.dataset.edit || t.dataset.reset || t.dataset.delete || t.dataset.signout || t.dataset.tfa || t.dataset.pic));
+    const user = users.find((u) => u.id === (t.dataset.edit || t.dataset.reset || t.dataset.delete || t.dataset.signout || t.dataset.tfa || t.dataset.pic || t.dataset.unlink));
     if (!user) return;
+
+    // Sign in with Microsoft: forget the link (a wrong match, or a new Microsoft account for the person).
+    if (t.dataset.unlink && (await confirmDialog(`Unlink ${user.name}'s Microsoft account (${user.microsoftLinked.email || 'linked'})? They are signed out. Their next Microsoft sign-in links the account again by its email, to whichever Microsoft account has it then.`, { title: 'Unlink Microsoft account', confirmLabel: 'Unlink' }))) {
+      try {
+        await api.post(`/api/users/${user.id}/microsoft/unlink`);
+        toast('Microsoft account unlinked.');
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+      reload();
+    }
 
     if (t.dataset.signout && (await confirmDialog(`Sign ${user.name} out of CORE on every device? They can sign in again with their password.`, { title: 'Sign out everywhere', confirmLabel: 'Sign out', danger: false }))) {
       const { signedOut } = await api.post(`/api/users/${user.id}/sign-out`);
@@ -149,7 +176,7 @@ export async function usersView(el) {
         onSubmit: async (f) => {
           const fd = new FormData(f);
           await api.put(`/api/users/${user.id}`, {
-            name: fd.get('name'), username: fd.get('username'), employeeId: fd.get('employeeId'), companyRole: fd.get('companyRole'),
+            name: fd.get('name'), username: fd.get('username'), employeeId: fd.get('employeeId'), companyRole: fd.get('companyRole'), email: fd.get('email'),
             role: user.id === ctx.user.id ? user.role : fd.get('role'),
             active: user.id === ctx.user.id ? true : fd.has('active'),
           });
