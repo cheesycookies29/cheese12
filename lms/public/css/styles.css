@@ -555,7 +555,6 @@ a.list-item:hover strong { color: var(--brand-text); }
 .plate-initials { color: #fff; font-weight: 800; font-size: 15px; letter-spacing: 0.06em; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .auth-powered { margin: 18px 0 0; text-align: center; line-height: 1; }
 .auth-powered .powered-by { opacity: 0.85; }
-.hub-hero .hero-mark.hero-seal { opacity: 0.16; width: 200px; filter: grayscale(1) brightness(1.8); }
 @media (max-width: 480px) {
   .topbar .brand img#brand-logo.seal { height: 32px; max-width: 40px; }
   /* No seal uploaded yet: the short name stays, as nothing else would show. */
@@ -712,17 +711,43 @@ a.list-item:hover strong { color: var(--brand-text); }
 .hub-main { padding: 0 0 0; max-width: none; display: block; min-height: calc(100vh - var(--topbar)); display: flex; flex-direction: column; }
 .hub-wrap { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 24px; }
 section.hub-wrap { margin-top: 28px; }
-.hub-hero { color: #fff; padding: 40px 0 46px; position: relative; overflow: hidden;
-  background: radial-gradient(circle at 85% 20%, color-mix(in srgb, var(--accent) 35%, transparent), transparent 35%), linear-gradient(135deg, var(--brand) 0%, color-mix(in srgb, var(--brand) 62%, #000) 100%); }
-.hub-hero .hub-wrap { position: relative; z-index: 1; }
-.hub-hero .hero-mark { position: absolute; right: 6%; top: 50%; transform: translateY(-50%); width: 230px; height: auto; opacity: 0.12; z-index: 0; pointer-events: none; }
-.hub-hero h1 { color: #fff; font-size: 34px; margin: 4px 0 8px; }
-.hub-hero p { margin: 0; opacity: 0.9; font-size: 15px; max-width: 640px; }
-.hub-kicker { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.85 !important; }
-.hub-role { display: inline-flex; align-items: center; gap: 6px; margin-top: 16px; padding: 4px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); font-size: 13px; font-weight: 600; }
-.hub-role + .hub-role { margin-left: 8px; }
-.hub-switch { color: #fff; text-decoration: underline; padding: 0; font-weight: 600; }
-.hub-soon-tag { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); font-size: 11px; font-weight: 600; }
+/* The Today line (as Lancaster CORE 0.80), in place of the banner: one band under the top bar with the greeting
+   and the date (with the term and campus), the attendance with its button, and up to three links to what is
+   due. About 72 px on a laptop; on a phone it stacks. */
+.today-line { background: var(--surface); border-bottom: 1px solid var(--border); padding-block: 14px; }
+.today-row { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; }
+.today-logo { display: block; height: 36px; width: auto; max-width: 140px; object-fit: contain; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 3px 6px; flex: none; }
+.today-hello { display: grid; gap: 1px; margin-right: auto; min-width: 0; }
+.today-hello h1 { margin: 0; font-size: 19px; line-height: 1.25; font-weight: 700; color: var(--text); }
+.today-hello p { margin: 0; font-size: 13px; color: var(--muted); }
+.today-switch { padding: 0; font-size: inherit; font-weight: 600; }
+.today-clock { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 4px 4px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 13.5px; color: var(--text); background: var(--surface); }
+.today-clock:not(:has(.today-btn)) { padding-right: 12px; }
+.today-clock:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.today-att b { font-weight: 700; }
+.today-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex: none; }
+.today-clock[data-state='in'] .today-dot { background: var(--success); }
+.today-clock[data-state='done'] .today-dot { background: var(--muted); }
+.today-clock:is([data-state='leave'], [data-state='remote'], [data-state='lunch']) .today-dot { background: var(--info); }
+.today-btn { min-height: 34px; padding: 6px 12px; font-size: 13px; }
+.today-btn:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.today-due { display: flex; gap: 8px; flex-wrap: wrap; }
+.today-link { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.today-link svg { color: var(--brand-text); }
+.today-link:hover { border-color: var(--brand-text); text-decoration: none; }
+.today-link:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.today-link b { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.today-link.late b { color: var(--danger); }
+@media (prefers-reduced-motion: no-preference) { .today-link, .today-btn { transition: border-color 0.12s ease, background-color 0.12s ease; } }
+@media (max-width: 760px) {
+  .today-line { padding-block: 12px 14px; }
+  .today-hello { flex: 1 1 100%; margin-right: 0; }
+  .today-logo { height: 32px; }
+  .today-row:has(.today-logo) .today-hello { flex: 1 1 0; }
+  .today-clock { flex: 1 1 100%; justify-content: space-between; }
+  .today-att { flex: 1; min-width: 0; }
+}
+@media (pointer: coarse) { .today-btn, .today-link { min-height: 44px; } }
 /* Your systems: a carousel. Cards keep one size and snap into place; four show at a time on wide
    screens, three on laptops, two on tablets, one and a peek of the next on phones. */
 .sys-nav { display: flex; align-items: center; gap: 12px; }
@@ -861,7 +886,6 @@ body.hub .topbar { padding-left: 24px; }
   .grid, .grid.two { grid-template-columns: minmax(0, 1fr); }
   .span-2, .span-3 { grid-column: auto; }
   .hub-wrap { padding: 0 16px; }
-  .hub-hero h1 { font-size: 26px; }
   body.hub .topbar { padding-left: 12px; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .stats strong { font-size: clamp(14px, 4vw, 22px); }
@@ -893,7 +917,6 @@ body.hub .topbar { padding-left: 24px; }
   .topbar .brand small { display: none; }
   .topbar .brand .atlas-word strong { font-size: 15px; letter-spacing: 0.1em; }
   .topbar .brand .atlas-word em { display: none; }
-  .hub-hero .hero-mark { display: none; }
   /* Tables become a list of small cards of "Label: value" lines. */
   .scroll-x:has(.table.stackable) { overflow-x: visible; }
   .card.scroll-x:has(.table.stackable) { padding: 0 16px 6px; }
@@ -1359,8 +1382,6 @@ fieldset.plain { border: 0; padding: 0; margin: 0; }
 .quick-x { flex: none; width: 30px !important; height: 30px; padding: 0 !important; justify-content: center; font-size: 18px; color: var(--muted) !important; }
 .quick-x:hover { color: var(--danger) !important; }
 .menu-pop button[disabled] { opacity: 0.55; cursor: not-allowed; }
-a.hub-role { color: inherit; }
-a.hub-role:hover { background: rgba(255, 255, 255, 0.26); text-decoration: none; }
 /* Phones: Help gives way to "Help & guides" in the menu under your name (as CORE 0.79), so Systems, Quick
    access, Chat and Notifications fit in 360 px; each keeps a 44 px target. */
 @media (max-width: 600px) {
@@ -2089,7 +2110,11 @@ form#sec .grid + h2 { margin-top: 24px; padding-top: 18px; border-top: 1px solid
 .chat-settings .form-actions { margin-top: 12px; }
 
 @media (max-width: 760px) {
-  .chat-page { grid-template-columns: 1fr; height: calc(100vh - var(--topbar) - 40px); height: calc(100dvh - var(--topbar) - 40px); }
+  /* minmax(0, 1fr), not 1fr (as CORE 0.80.1): a 1fr column is at least as wide as its content, so a long
+     one-line preview made the conversation list wider than the phone, with New chat off-screen. The
+     previews end in an ellipsis, as on a computer. */
+  .chat-page { grid-template-columns: minmax(0, 1fr); height: calc(100vh - var(--topbar) - 40px); height: calc(100dvh - var(--topbar) - 40px); }
+  .chat-side, .chat-main { min-width: 0; }
   .chat-page.has-open .chat-side { display: none; }
   .chat-page:not(.has-open) .chat-main { display: none; }
   .chat-side { border-right: 0; }
@@ -2109,7 +2134,7 @@ form#sec .grid + h2 { margin-top: 24px; padding-top: 18px; border-top: 1px solid
 .chat-app .chat-page { height: calc(100vh - var(--topbar)); height: calc(100dvh - var(--topbar)); border: 0; border-radius: 0; box-shadow: none; grid-template-columns: minmax(280px, 380px) 1fr; }
 .chat-app .chat-none { max-width: 560px; margin: 48px auto; }
 @media (max-width: 760px) {
-  .chat-app .chat-page { grid-template-columns: 1fr; }
+  .chat-app .chat-page { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Files on messages, and the files waiting to go with the next one */

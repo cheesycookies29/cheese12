@@ -11,7 +11,8 @@ import { statusBadge, kindBadge, dateRange, certificateCell, requestCell, waitin
 import { entryFields, entryLabel, merfWindowStart, MERF_REASON_MAX } from '/shared/merf.js';
 import { ACCEPT, prepareUpload, viewAttachment } from '../attachments.js';
 import { payslipCard } from './payroll.js';
-import { readClockLocation, LOCATION_NOTICE } from '../geo.js';
+import { LOCATION_NOTICE } from '../geo.js';
+import { clockFromButton } from '../../account/clock.js';
 import { workExperienceCard } from '../work-experience.js';
 import { myAppointmentPapersCard } from './appointment.js';
 import { myDueDatesCard } from './due-dates.js';
@@ -153,22 +154,9 @@ export async function meHomeView(el) {
         </div>
       </div>`);
 
+    // The same clock as the ATLAS home's Today line (account/clock.js).
     const clock = async (action) => {
-      const btn = el.querySelector(`#btn-${action}`);
-      const label = btn.innerHTML;
-      btn.disabled = true;
-      try {
-        // Clocking in also records where (never blocks: without a location it is recorded without one).
-        if (action === 'in') btn.textContent = 'Getting location…';
-        const where = action === 'in' ? await readClockLocation() : {};
-        const res = await api.post('/api/hris/me/clock', { action, ...where });
-        toast(res.message.replace(emp.firstName, 'You') + (where.locationError ? ' Your location could not be read, so it was recorded without it.' : ''));
-        render();
-      } catch (err) {
-        toast(err.message, 'error');
-        btn.innerHTML = label;
-        btn.disabled = false;
-      }
+      if (await clockFromButton(el.querySelector(`#btn-${action}`), action)) render();
     };
     el.querySelector('#btn-in').addEventListener('click', () => clock('in'));
     el.querySelector('#btn-out').addEventListener('click', () => clock('out'));

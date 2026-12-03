@@ -905,7 +905,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   // campus rule applies unchanged. A figure that cannot be worked out is left out, never an error.
   const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
   async function figuresFor(user) {
-    if (user.role === 'applicant') return { uis: [], lms: [], hris: [], fmis: [], dms: [] }; // the jobs area only
+    if (user.role === 'applicant') return { uis: [], lms: [], hris: [], fmis: [], dms: [], due: [] }; // the jobs area only
     const ask = async (path) => {
       try {
         return await ctx.invoke(user, 'GET', path);
@@ -915,6 +915,10 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     };
     const may = (p) => userCan(user, p);
     const out = { uis: [], lms: [], hris: [], fmis: [], dms: [] };
+    // The Today line's links to what is due (shared/home-today.js; as CORE 0.80): most pressing first, each
+    // from what this person may see; the band shows at most three, only above zero.
+    const due = [];
+    const s = (n) => (n === 1 ? '' : 's');
     // Learn
     if (['teacher', 'student'].includes(user.role)) {
       const d = await ask('/api/home');
@@ -922,9 +926,14 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
         out.lms.push(plural(d.classes.length, 'section') + ' you teach');
         const waiting = d.toGrade.reduce((a, x) => a + x.waiting, 0);
         if (waiting) out.lms.push(`${waiting} to grade`);
+        due.push({ id: 'grade', label: 'To grade', count: waiting, href: '/lms/#/home', title: `${waiting} submission${s(waiting)} waiting for your grade` });
       } else if (d) {
         out.lms.push(plural(d.classes.length, 'class', 'classes') + ' this term');
         if (d.due.length) out.lms.push(`${d.due.length} to do${d.due.some((x) => x.overdue) ? `, ${d.due.filter((x) => x.overdue).length} overdue` : ''}`);
+        const late = d.due.filter((x) => x.overdue).length;
+        due.push(late
+          ? { id: 'due', label: 'Work due', count: late, late: true, href: '/lms/#/home', title: `${late} of your activities ${late === 1 ? 'is' : 'are'} past the due date` }
+          : { id: 'due', label: 'To do', count: d.due.length, href: '/lms/#/home', title: `${d.due.length} activit${d.due.length === 1 ? 'y' : 'ies'} to do` });
         if (d.requests?.length) out.lms.push(plural(d.requests.length, 'enrollment request') + ' waiting');
       }
     } else if (user.role === 'guardian') {
@@ -933,12 +942,15 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     } else if (may('enrollment.manage')) {
       const e = await ask('/api/admin/enrollments/summary');
       if (e?.pending) out.lms.push(plural(e.pending, 'enrollment request') + ' to review');
+      due.push({ id: 'enrollment', label: 'Enrollment', count: e?.pending || 0, href: '/admin#/enrollment', title: `${e?.pending || 0} enrollment request${s(e?.pending || 0)} to review` });
       if (e?.applicants) out.lms.push(plural(e.applicants, 'applicant') + ' to admit');
     }
     // Academic
     if (ACADEMIC_ROLES.includes(user.role) && may('academic.view')) {
       const a = await ask('/api/academic/dashboard');
       if (a && may('grades.approve') && a.queue.submitted) out.uis.push(plural(a.queue.submitted, 'grade sheet') + ' to approve');
+      const sheets = a ? (may('grades.approve') ? a.queue.submitted || 0 : 0) + (may('academic.records') ? a.queue.approved || 0 : 0) : 0;
+      due.push({ id: 'sheets', label: 'Grade sheets', count: sheets, href: '/academic/#/grade-sheets', title: `${sheets} grade sheet${s(sheets)} waiting for you` });
       if (a && may('academic.records') && a.queue.approved) out.uis.push(plural(a.queue.approved, 'grade sheet') + ' to post');
       if (a && may('academic.records') && a.requestsOpen) out.uis.push(plural(a.requestsOpen, 'document request') + ' open');
       if (a && may('grades.approve') && a.changesPending) out.uis.push(plural(a.changesPending, 'grade change') + ' to decide');
@@ -948,6 +960,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
       if (may('leave.manage')) {
         const r = await ask('/api/hris/requests/summary');
         if (r?.pending) out.hris.push(plural(r.pending, 'leave request') + ' waiting');
+        if (may('leave.approve')) due.unshift({ id: 'approvals', label: 'Approvals', count: r?.pending || 0, href: '/hris/#/leave?tab=requests', title: `${r?.pending || 0} request${s(r?.pending || 0)} waiting for your decision` });
       }
       const me = hris.employeeSummary(user);
       if (me?.position) out.hris.push(me.position);
@@ -958,6 +971,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
         const q = (await ask('/api/finance/dashboard'))?.queue;
         const dv = q ? (may('finance.accounts') ? q.dvToCertify : 0) + (may('finance.approve') ? q.dvToApprove : 0) + (may('finance.disburse') ? q.dvToPay : 0) : 0;
         if (dv) out.fmis.push(plural(dv, 'voucher') + ' waiting for you');
+        due.push({ id: 'vouchers', label: 'Vouchers', count: dv, href: '/finance/#/dvs', title: `${dv} disbursement voucher${s(dv)} waiting for you` });
         if (q && may('finance.approve') && q.prToApprove) out.fmis.push(plural(q.prToApprove, 'purchase request') + ' to approve');
         if (q && may('finance.collect') && q.undeposited) out.fmis.push(plural(q.undeposited, 'collection report') + ' to deposit');
       } else if (user.role === 'student') {
@@ -968,6 +982,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     // Documents: employees and students (one pass over the documents, no route)
     if (user.role !== 'guardian') out.dms = documents.figures(user);
     for (const k of Object.keys(out)) out[k] = out[k].slice(0, 3);
+    out.due = due.filter((x) => x.count > 0);
     return out;
   }
   // Cached for a minute per person and campus: each home page load would otherwise work out every

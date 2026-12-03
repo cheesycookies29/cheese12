@@ -5,19 +5,8 @@ import { icon } from '../icons.js';
 import { hr } from './state.js';
 import { LOCATION_STATUS, CLOCK_SOURCES, fmtDistance, hasOffice } from '/shared/geo.js';
 
-// Resolves to { location: { lat, lng, accuracy } } or { locationError }; never rejects,
-// so a missing location never stops anyone from clocking in.
-export function readClockLocation() {
-  if (!window.isSecureContext) return Promise.resolve({ locationError: 'insecure' });
-  if (!navigator.geolocation) return Promise.resolve({ locationError: 'unsupported' });
-  return new Promise((resolve) => {
-    navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ location: { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy } }),
-      (err) => resolve({ locationError: { 1: 'denied', 2: 'unavailable', 3: 'timeout' }[err.code] || 'unavailable' }),
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 },
-    );
-  });
-}
+// Reading the device location moved to ../account/clock.js (shared with the ATLAS home's Today line).
+export { readClockLocation } from '../account/clock.js';
 
 export const LOCATION_NOTICE = 'Your location is recorded when you clock in. Only HR and administrators can see it.';
 

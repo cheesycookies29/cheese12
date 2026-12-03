@@ -36,7 +36,7 @@ const freePort = () => new Promise((resolve) => {
 async function startServer() {
   const port = await freePort();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-shots-'));
-  const child = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(port), DB_FILE: path.join(dir, 'db.json') }, stdio: 'ignore' });
+  const child = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(port), DB_FILE: path.join(dir, 'db.json'), TZ: 'Asia/Manila' } /* Philippine time, as production (deploy/aws/server-setup.sh) */, stdio: 'ignore' });
   const url = `http://localhost:${port}`;
   for (let i = 0; i < 50; i++) {
     try {

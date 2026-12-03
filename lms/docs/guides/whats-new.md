@@ -9,6 +9,10 @@ order: 2
 
 ## December 2026
 
+### The home page's Today line; Chat on phones (3 December)
+- **The banner on the ATLAS home page is replaced by a Today line** (as in Lancaster CORE): your greeting and today's date in Philippine time (they followed the computer's clock), the term and your campus (**switch campus** for those at more than one), and the school's seal when the school uses its own brand. Employees see their attendance with **Clock in** or **Clock out**, the same as **My day**. Up to three links show what is waiting for you, only when there is something: *To grade* for teachers, *To do* or *Work due* for students, *Approvals*, *Enrollment*, *Grade sheets* or *Vouchers* for the offices. The systems now start near the top of the page. See [Your first steps](getting-started#walkthrough).
+- **Chat on phones:** a long message preview no longer pushes **New chat** off the screen; previews end in "…" as on a computer.
+
 ### The top bar says what each button does; three fixes (2 December)
 - The round buttons at the top are now **Systems**, **Quick access**, **Chat**, **Notifications** and **Help**, each with its word (as in Lancaster CORE). Pointing at one, or reaching it with the Tab key, underlines it in the school's colour; on narrower screens only the icons show, and each keeps its name. Unread counts are small red numbers after the word. **Dark mode** is now in the menu under your name; on a phone, **Help & guides** is there too. See [Your first steps](getting-started#walkthrough).
 - **Attendance (DTR):** a record added with **Add record** now goes to the employee chosen in the dialog (it went to the one the page was showing).

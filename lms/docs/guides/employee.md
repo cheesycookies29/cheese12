@@ -27,7 +27,7 @@ This guide is for **everyone with an employee record**: teachers, registrars, de
 
 ![My day: the clock, this pay period, leave and the latest payslip](employee-my-day.jpg)
 
-On a phone, **My day** shows the same clock. It works the same way.
+On a phone, **My day** shows the same clock. It works the same way. You can also clock in and out from the **Today** line at the top of the ATLAS home page: it shows whether you are in, since when and for how long.
 
 ![My day on a phone](employee-my-day-phone.jpg)
 

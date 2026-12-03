@@ -15,6 +15,8 @@ import { SEXES, EDUCATION_LEVELS, ADDRESS_MAX, EARLIEST_BIRTH_DATE, listInWords 
 import { poolTickText, poolPrivacyText } from '/shared/recruitment-assess.js';
 import { NAME_MAX, EMAIL_MAX, PASSWORDS_DIFFER, formatMobile, ADDRESS_MAX as REG_ADDRESS_MAX } from '/shared/registration.js';
 import { formsCss, formGroups, wireSearch, formLink } from '../forms.js';
+import { greetingAt, dateLabel, attendanceToday, attendanceText, dueLinks } from '/shared/home-today.js';
+import { clockFromButton } from '../account/clock.js';
 
 const authEl = document.getElementById('auth');
 const appEl = document.getElementById('app');
@@ -559,10 +561,44 @@ function toolsSection(status, view) {
   </section>`;
 }
 
+// ----- The Today line (as Lancaster CORE 0.80), in place of the banner -----
+// One band: the greeting and the date in Philippine time (with the term, and the campus with "switch" for
+// those at more than one), the school's seal when it uses its own brand, the attendance with Clock in or
+// Clock out for those linked to an employee record, and up to three links to what is due.
+const LINK_ICON = { approvals: 'checkCircle', grade: 'clipboard', due: 'clipboard', sheets: 'file', enrollment: 'userPlus', vouchers: 'wallet' };
+// Attendance is People's self-service: for an account linked to an employee record, where People is open to it.
+const keepsAttendance = (status) => Boolean(status.user.employeeId) && !['student', 'guardian', 'applicant'].includes(status.user.role)
+  && status.systems.some((s) => s.id === 'hris' && canOpen(s));
+// Their own records of the last few weeks: today's, and one left open (not clocked out).
+const recentEntries = () => {
+  const from = new Date(Date.now() - 35 * 86400000).toISOString().slice(0, 10);
+  return api.get(`/api/hris/me/time-entries?from=${from}`).catch(() => null);
+};
+// The attendance in words, with its time in bold ("In since **8:42 AM** · 3 h 10 min").
+const attWords = (att) => {
+  const [before, time, after] = attendanceText(att).split(/(\d{1,2}:\d{2} [AP]M)/);
+  return time ? html`${before}<b>${time}</b>${after}` : before;
+};
+function todayLine(status, entries, due) {
+  const u = status.user;
+  const now = new Date();
+  const att = entries ? attendanceToday(entries, now) : null;
+  const links = dueLinks(due);
+  const clockBtn = att?.canOut
+    ? html`<button type="button" class="btn today-btn" id="today-clock-btn" data-action="out">${icon('clock', 16)} Clock out</button>`
+    : att?.canIn ? html`<button type="button" class="btn primary today-btn" id="today-clock-btn" data-action="in">${icon('clock', 16)} Clock in</button>` : '';
+  const where = [status.branding.termName, status.campusName].filter(Boolean);
+  return html`<div class="hub-wrap today-row">
+      ${schoolBrand() && status.branding.logo ? html`<img class="today-logo" src="${status.branding.logo}" alt="${status.branding.schoolName}" />` : ''}
+      <div class="today-hello"><h1 id="today-greeting">${greetingAt(now)}, ${u.name.split(' ')[0]}</h1>
+        <p><span id="today-date">${dateLabel(now)}</span>${where.length ? ` · ${where.join(' · ')}` : ''}${status.campuses?.length > 1 ? html` · <button type="button" class="link today-switch" id="hub-switch">switch campus</button>` : ''}</p></div>
+      ${att ? html`<div class="today-clock" id="today-clock" data-state="${att.state}" tabindex="-1"><span class="today-dot" aria-hidden="true"></span><span class="today-att" id="today-att">${attWords(att)}</span>${clockBtn}</div>` : ''}
+      ${links.length ? html`<nav class="today-due" id="today-due" aria-label="Due for you">${links.map((l) => html`<a class="today-link${l.late ? ' late' : ''}" href="${l.href}" data-due="${l.id}" title="${l.title}" aria-label="${l.label}: ${l.title}">${icon(LINK_ICON[l.id] || 'flag', 16)}<span>${l.label}</span><b>${l.countText}</b></a>`)}</nav>` : ''}
+    </div>`;
+}
+
 async function homeView(status) {
   const u = status.user;
-  const hour = new Date().getHours();
-  const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   // Pinned first (in the order pinned), then the others you can open, then coming soon (shared/systems.js).
   const pinned = () => (u.favoriteSystems || []).filter((id) => status.systems.some((s) => s.id === id && canOpen(s)));
   const ordered = () => orderSystems(status.systems, pinned());
@@ -579,13 +615,7 @@ async function homeView(status) {
     if (chosen === 'compact' || chosen === 'cards') view = chosen;
   } catch {}
   mount(appEl, html`
-    <section class="hub-hero">${schoolBrand() ? (status.branding.logo ? html`<img class="hero-mark hero-seal" src="${status.branding.logo}" alt="" />` : '') : html`<img class="hero-mark" src="/img/brand/atlas-mark-white.svg" alt="" />`}<div class="hub-wrap">
-      <p class="hub-kicker">${new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}${status.branding.termName ? ` · ${status.branding.termName}` : ''}</p>
-      <h1>${hello}, ${u.name.split(' ')[0]}</h1>
-      <p>${schoolBrand() ? `Welcome to ${brand()}'s online services. Choose a system to continue.` : `Welcome to ATLAS, the education platform of ${status.branding.schoolName}. Choose a system to continue.`}</p>
-      <a class="hub-role" href="${accountHref(u, 'profile')}" title="My profile">${icon('user', 14)} ${u.title || roleLabel(u.role)}${u.studentNo ? ` · ${u.studentNo}` : ''}</a>
-      ${status.campusName ? html`<span class="hub-role">${icon('building', 14)} ${status.campusName}${status.campuses.length > 1 ? html` · <button type="button" class="link hub-switch" id="hub-switch">switch</button>` : ''}</span>` : ''}
-    </div></section>
+    <section class="today-line" id="today-line" aria-labelledby="today-greeting">${todayLine(status, null, [])}</section>
     <section class="hub-wrap sys-section${view === 'compact' ? ' compact' : ''}" id="sys-section">
       <div class="card-head"><h2 id="sys-heading">${icon('grid')} Your systems</h2>
         <div class="sys-nav"><span class="muted small sys-count">${live} available to you${soon ? ` · ${soon} coming soon` : ''}</span>
@@ -602,6 +632,51 @@ async function homeView(status) {
     ${administration(status)}
     <section class="hub-wrap cols wide-left" id="feed"></section>
     <footer class="hub-foot"><div class="hub-wrap"><span>© ${new Date().getFullYear()} ${status.branding.schoolName}</span>${schoolBrand() ? html`<span class="atlas-foot">${poweredBy()}</span>` : html`<span class="atlas-foot"><img src="${markSrc(isDark())}" alt="" />ATLAS · ${BYLINE}</span>`}</div></footer>`);
+  // The Today line: attendance and what is due arrive after the page (it does not wait for them); Clock in or
+  // out from its button (the same as My day's), then the band shows the new state; the greeting, the date and
+  // the time since clocking in keep up while the page is open.
+  const band = appEl.querySelector('#today-line');
+  let latest = null;
+  let dueNow = [];
+  let busy = false;
+  const stateOf = () => (latest ? attendanceToday(latest) : null);
+  const key = () => JSON.stringify([stateOf()?.state, stateOf()?.canIn, dueNow.map((d) => `${d.id}:${d.count}`)]);
+  let drawn = key();
+  const drawBand = () => {
+    const focused = band.contains(document.activeElement);
+    mount(band, todayLine(status, latest, dueNow));
+    drawn = key();
+    wireSwitch();
+    if (focused) (band.querySelector('#today-clock-btn') || band.querySelector('#today-clock'))?.focus({ preventScroll: true });
+  };
+  if (keepsAttendance(status)) recentEntries().then((e) => {
+    latest = e;
+    if (e && appEl.contains(band)) drawBand();
+  });
+  band.addEventListener('click', async (e) => {
+    const btn = e.target.closest('#today-clock-btn');
+    if (!btn || busy) return;
+    busy = true;
+    try {
+      if (!(await clockFromButton(btn, btn.dataset.action))) return;
+      latest = (await recentEntries()) || latest;
+      drawBand();
+    } finally {
+      busy = false;
+    }
+  });
+  // Every 30 s: the words change in place; the band is drawn again only when the day's state changes (past
+  // midnight), and not while it is being used.
+  const tick = setInterval(() => {
+    if (!appEl.contains(band)) return clearInterval(tick);
+    if (busy) return;
+    const now = new Date();
+    if (key() !== drawn && !band.contains(document.activeElement)) return drawBand();
+    band.querySelector('#today-greeting').textContent = `${greetingAt(now)}, ${u.name.split(' ')[0]}`;
+    band.querySelector('#today-date').textContent = dateLabel(now);
+    const att = stateOf();
+    if (att && band.querySelector('#today-att')) mount(band.querySelector('#today-att'), attWords(att));
+  }, 30000);
   const refresh = systemsCarousel(appEl.querySelector('#sys-carousel'));
   const track = appEl.querySelector('#sys-track');
   const compact = appEl.querySelector('#sys-compact');
@@ -653,11 +728,17 @@ async function homeView(status) {
   api.get('/api/hub/figures').then((f) => {
     figures = f || {};
     if (appEl.contains(track)) redraw();
+    dueNow = Array.isArray(figures.due) ? figures.due : [];
+    if (dueNow.length && appEl.contains(band) && !band.contains(document.activeElement)) drawBand();
   }).catch(() => {});
-  appEl.querySelector('#hub-switch')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    document.getElementById('user-pop').hidden = false;
-  });
+  // "switch campus": the campus list in the menu under your name.
+  function wireSwitch() {
+    band.querySelector('#hub-switch')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.getElementById('user-pop').hidden = false;
+    });
+  }
+  wireSwitch();
   // Forms & downloads: the school-wide forms for this person (Document circulation), when there are any.
   api.get('/api/forms?module=home').then((d) => {
     const box = appEl.querySelector('#hub-forms');

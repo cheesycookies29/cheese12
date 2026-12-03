@@ -25,7 +25,7 @@ This guide is for everyone. The guides for your own job are listed on the **Help
 This tour uses the demo school. Sign in as `teacher.demo` with the password `demo1234`.
 
 1. Open the ATLAS home page. Type `teacher.demo` under **Username or email** and `demo1234` under **Password**, then choose **Sign in**.
-2. The home page greets you by name. Under the greeting are your account type (*Teacher*) and your campus (*Main Campus*). Below that, **Your systems** shows every system your account may use as a small tile (**Compact**, the default), with how many are available and the first figure from your own work under each name (for example *8 to grade*; figures can be up to a minute old). Choose **Cards** for large cards with more figures, in a row: choose the arrows beside *… available to you* or the dots under the cards, swipe the row on a phone or tablet, or press `Tab` until the row itself is selected and then the left and right arrow keys.
+2. The **Today** line at the top greets you by name, with today's date (in Philippine time), the term and your campus. If you are an employee, it shows your attendance (*Not clocked in*, *In since 7:54 AM · 1 h 30 min*) with **Clock in** or **Clock out**, the same as **My day** in People. On the right are up to three links to what is waiting for you, only when there is something: *To grade 8* for a teacher, *To do 2* (or *Work due 1 late*) for a student, *Approvals*, *Enrollment*, *Grade sheets* or *Vouchers* for the offices. Below that, **Your systems** shows every system your account may use as a small tile (**Compact**, the default), with how many are available and the first figure from your own work under each name (for example *8 to grade*; figures can be up to a minute old). Choose **Cards** for large cards with more figures, in a row: choose the arrows beside *… available to you* or the dots under the cards, swipe the row on a phone or tablet, or press `Tab` until the row itself is selected and then the left and right arrow keys.
 
 ![The ATLAS home page after signing in](getting-started-home.jpg)
 
@@ -222,7 +222,7 @@ Only accounts that work at more than one campus can do this, such as a teacher w
 1. Choose your name at the top right.
 2. Under **Switch campus**, choose the campus. A tick shows the one you are looking at.
 
-The page reloads and says *Switched to …*. Every list in every system now shows that campus: its sections, students, news and events. On the home page you can also choose **switch** next to your campus under the greeting.
+The page reloads and says *Switched to …*. Every list in every system now shows that campus: its sections, students, news and events. On the home page you can also choose **switch campus** on the Today line.
 
 ### Turn dark mode on or off
 
@@ -337,7 +337,7 @@ Fill the form in and hand it in where it says. A form you cannot find may not be
 | Notifications | The full list, by system and unread, with **Show more** |
 | Chat (top bar) | Beside Notifications: unread messages, the latest conversations, **New** and **Open chat** |
 | Chat | A page of its own (`/chat/`, its own tab): your conversations on the left (one to one, class chats, groups and offices, with **Find a conversation**), the open one on the right with the **paper clip** for files; **New chat**; the smiley on a message for reactions; the gear for **Mute**, **People** and, for a class's teacher, **Only I can post** |
-| ATLAS home page | Your greeting, account type and campus, **Your systems** (all at once in **Compact**, the default, or as **Cards** with figures from your work in a row with arrows and dots; a star to pin), **Tools** (PDF Studio, for the account types that have it), **Administration** (administrators and registrars: the Admin panel and shortcuts into it), **Announcements** and **Upcoming events** |
+| ATLAS home page | The **Today** line (your greeting, the date, term and campus, your attendance with **Clock in** or **Clock out**, and links to what is waiting for you), **Your systems** (all at once in **Compact**, the default, or as **Cards** with figures from your work in a row with arrows and dots; a star to pin), **Tools** (PDF Studio, for the account types that have it), **Administration** (administrators and registrars: the Admin panel and shortcuts into it), **Announcements** and **Upcoming events** |
 | Academic tile | Academic records: student records, registration, grades and registrar services. For students, teachers, registrars, deans and administrators |
 | Learn tile | Classes, lessons, quizzes, attendance, grades and enrollment. For students, parents and guardians, and teachers; registrars and administrators open its admin panel |
 | People tile | HR: employee records, time clock, attendance, leave and payslips. For every employee; not for students or parents |
