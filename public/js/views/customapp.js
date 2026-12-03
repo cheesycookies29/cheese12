@@ -64,6 +64,7 @@ const deleteCard = (ev) => html`<section class="card ca-danger" id="ca-delete"><
   <div class="actions"><button type="button" class="btn danger ghost" id="ca-delete-btn" ${ev.status === 'live' ? 'disabled' : ''}>${icon('trash', 16)} Delete event…</button></div></section>`;
 function wireDelete(el, ev) {
   el.querySelector('#ca-delete-btn')?.addEventListener('click', () => modal({
+    className: 'ca-delete-dialog',
     title: 'Delete this event?',
     subtitle: ev.name,
     submitLabel: 'Delete event',
@@ -356,11 +357,18 @@ export async function findGuestView(el, params, query) {
     <div id="ca-results" class="card ca-results" aria-live="polite"></div>
     <div class="ca-groupbar" data-groupbar hidden role="region" aria-label="Group"></div>
     <p class="ca-walkin-row"><button type="button" class="btn" data-walkin>${icon('userPlus', 16)} Add walk-in</button> <small class="muted">Someone not on the list, or tick guests waiting for a table to seat them together.</small></p>
+    ${ev.role === 'super' ? html`<p class="ca-walkin-row"><button type="button" class="btn" data-add-guest>${icon('plus', 16)} Add guest</button> <small class="muted">Put one guest on the list by hand, with their details.</small></p>` : ''}
     ${ev.role === 'super' ? html`<p class="ca-walkin-row"><button type="button" class="btn" data-upload-guests>${icon('upload', 16)} Upload guest list</button> <small class="muted">A CSV or Excel file: new guests are added, guests already on the list are updated by their Ref.</small></p>` : ''}`);
   wireSwitcher(el, '/customapp/find');
   let lastGuests = [];
   const picker = groupPicker(el, id, { onChange: () => search(), getGuests: () => lastGuests.filter((g) => g.arrival?.state === 'checked_in' && !g.seat) });
   el.querySelector('[data-walkin]').addEventListener('click', () => addWalkIn(id, ev, () => search()));
+  // Add guest (0.84.5): one guest on the list by hand; their sheet opens once added.
+  el.querySelector('[data-add-guest]')?.addEventListener('click', () => addGuest(id, ev, async (guestId) => {
+    search();
+    strip((await api.get(`/api/customapp/events/${id}`)).counts);
+    openGuest(id, guestId, search);
+  }));
   // Upload guest list (0.84.2): the same upload as Setup → Guest list, in a dialog.
   el.querySelector('[data-upload-guests]')?.addEventListener('click', () => {
     const base = `/api/customapp/events/${id}`;
@@ -571,6 +579,8 @@ export function openGuest(eventId, guestId, onChange = () => {}, opts = {}) {
         ${d.devices ? html`<p class="small">Guest page open on ${plural(d.devices, 'device')}. <button type="button" class="link-btn" data-revoke>End it on every device</button></p>` : ''}
         ${d.role === 'super' && d.staff.length ? html`<label class="field ca-give"><span>Owner</span><select data-owner><option value="">No owner (your queue)</option>${d.staff.map((x) => option(x.userId, x.name, x.userId === g.ownerUserId))}</select></label>` : ''}
       </section>` : ''}
+      ${d.role === 'super' && g.active ? html`<section class="ca-step" data-details-step><h3>Details</h3>
+        <div class="actions ca-actions"><button type="button" class="btn small-btn" data-edit-guest>${icon('edit', 14)} Edit details…</button>${d.door ? '' : html`<button type="button" class="btn danger ghost small-btn" data-remove-guest>${icon('trash', 14)} Remove from the list…</button>`}</div></section>` : ''}
       ${d.history.length ? html`<details class="ca-history"><summary>History (${d.history.length})</summary><ul>${d.history.map((h) => html`<li><span class="muted">${fmtManila(h.at)}</span> ${HISTORY[h.type] || h.type}, by ${h.by}${h.reason ? ` (${h.reason})` : ''}</li>`)}</ul></details>` : ''}`);
     const on = (sel, fn) => box.querySelectorAll(sel).forEach((b) => b.addEventListener('click', fn));
     on('[data-checkin]', async () => {
@@ -583,6 +593,15 @@ export function openGuest(eventId, guestId, onChange = () => {}, opts = {}) {
     });
     on('[data-resend]', () => send({ type: 'notify', guestId }, `Seat email to ${g.displayName} queued again.`));
     const evInfo = { industries: d.industries || [], staff: d.staff.map((x) => ({ ...x, active: true })) };
+    on('[data-edit-guest]', () => editGuest(eventId, evInfo, g, () => {
+      onChange();
+      load();
+    }));
+    on('[data-remove-guest]', async () => {
+      const seatText = g.seat ? ` Their ${g.seat.status === 'reserved' ? 'reserved ' : ''}seat (table ${g.seat.number}${g.seat.seatNo ? `, seat ${g.seat.seatNo}` : ''}) is freed.` : '';
+      if (!(await confirmDialog(`Remove ${g.displayName} from the guest list? They leave every list and count.${seatText}${here ? ' They are checked in: their phone says to see the registration desk.' : ''} Adding them again (Add guest, or the guest list upload) puts them back.`, { confirmLabel: 'Remove', danger: true, title: 'Remove from the list' }))) return;
+      if (await send({ type: 'guest.remove', guestId }, `${g.displayName} removed from the list.`)) close();
+    });
     on('[data-substitute]', () => recordSubstitute(eventId, evInfo, g, d.role === 'super', () => {
       onChange();
       load();
@@ -695,7 +714,7 @@ export function openGuest(eventId, guestId, onChange = () => {}, opts = {}) {
 const RSVP_BADGE = { yes: 'green', no: 'red', opened: 'blue', invited: 'amber', not_invited: 'gray' };
 const INVITE_TEXT = { none: 'Invitation not sent', queued: 'Invitation waiting to go', sending: 'Invitation sending', sent: 'Invitation sent', failed: 'Invitation failed', revoked: 'Invitation link revoked' };
 const EMAIL_TEXT = { none: 'No email sent yet', not_applicable: 'No email address', queued: 'Seat email waiting to go', sending: 'Seat email sending', sent: 'Seat email sent', failed: 'Seat email failed' };
-const HISTORY = { undoGuestPage: 'Guest page check-in undone (with others since a time)', selfRegister: 'Added themselves at the door (guest page)', invite: 'Invitation sent', revokeInvite: 'Invitation link revoked', inviteOpened: 'Opened their invitation', rsvp: 'Answered the invitation', createUnlisted: 'Walk-in recorded', approve: 'Approved', reject: 'Not admitted', substitute: 'Substitute recorded', refer: 'Sent to the Super Administrator', notify: 'Seat email sent again', checkIn: 'Checked in', selfCheckIn: 'Checked in on their phone', undoCheckIn: 'Check-in undone', assign: 'Seated', transfer: 'Moved', swap: 'Seats swapped', unseat: 'Sent back to waiting', reserve: 'Seat reserved', release: 'Reservation released', 'guest.update': 'Details changed', import: 'Imported', 'table.relocate': 'Moved with their table' };
+const HISTORY = { undoGuestPage: 'Guest page check-in undone (with others since a time)', selfRegister: 'Added themselves at the door (guest page)', invite: 'Invitation sent', revokeInvite: 'Invitation link revoked', inviteOpened: 'Opened their invitation', rsvp: 'Answered the invitation', createUnlisted: 'Walk-in recorded', approve: 'Approved', reject: 'Not admitted', substitute: 'Substitute recorded', refer: 'Sent to the Super Administrator', notify: 'Seat email sent again', checkIn: 'Checked in', selfCheckIn: 'Checked in on their phone', undoCheckIn: 'Check-in undone', assign: 'Seated', transfer: 'Moved', swap: 'Seats swapped', unseat: 'Sent back to waiting', reserve: 'Seat reserved', release: 'Reservation released', 'guest.update': 'Details changed', 'guest.remove': 'Removed from the list', import: 'Imported', 'table.relocate': 'Moved with their table' };
 
 // ----- Groups (Tier 2, US-021) -----
 // A group arriving together: only tables with room for all of them are offered ("Seat together at
@@ -839,6 +858,54 @@ export function addWalkIn(eventId, ev, onChange = () => {}) {
       await api.post(`/api/customapp/events/${eventId}/commands`, { type: 'createUnlisted', guest: personOf(f), note: f.note.value, opId: opId() });
       toast('Sent to the Super Administrator for approval.');
       onChange();
+    },
+  });
+}
+// Add guest and Edit details (0.84.5, the Super Administrator): the guest's details by hand.
+const CLASS_CHOICES = [['regular', 'Regular'], ['preferred', 'Preferred'], ['employee', 'Employee']];
+export function addGuest(eventId, ev, onAdded = () => {}) {
+  const staff = [{ userId: ev.superAdmin?.id, name: `${ev.superAdmin?.name || 'You'} (Super Administrator)` }, ...(ev.staff || []).filter((x) => x.active !== false)];
+  modal({
+    title: 'Add guest',
+    subtitle: 'On the guest list like an uploaded guest: not checked in yet. A guest already on the list is not added twice.',
+    body: html`${personFields(ev)}
+      <div class="ca-pair"><label class="field"><span>Classification</span><select name="classification">${CLASS_CHOICES.map(([v, l]) => option(v, l, v === 'regular'))}</select></label>
+        <label class="field"><span>Owner (staff)</span><select name="owner"><option value="">No owner (your queue)</option>${staff.filter((x) => x.userId && x.userId !== ev.superAdmin?.id).map((x) => option(x.userId, x.name))}</select></label></div>
+      <label class="field"><span>Ref (optional)</span><input name="ref" maxlength="60" autocomplete="off" placeholder="Your own number for the guest, as in the guest list file" /></label>`,
+    submitLabel: 'Add guest',
+    onSubmit: async (f) => {
+      const r = await api.post(`/api/customapp/events/${eventId}/guests`, { ...personOf(f), classification: f.classification.value, ownerUserId: f.owner.value || null, ref: f.ref.value, opId: opId() });
+      toast(r.back ? `${f.first.value} ${f.last.value} is back on the list (${r.ref}).` : `${f.first.value} ${f.last.value} added (${r.ref}).`);
+      onAdded(r.guestId);
+    },
+  });
+}
+function editGuest(eventId, evInfo, g, onSaved) {
+  const listed = g.classification !== 'unlisted';
+  modal({
+    title: 'Edit details',
+    subtitle: g.displayName,
+    body: html`<div class="ca-pair"><label class="field"><span>First name</span><input name="first" maxlength="80" autocomplete="off" value="${g.name?.first || ''}" /></label><label class="field"><span>Surname <em>*</em></span><input name="last" required maxlength="80" autocomplete="off" value="${g.name?.last || ''}" /></label></div>
+      <div class="ca-pair"><label class="field"><span>Company</span><input name="company" maxlength="160" value="${g.company || ''}" /></label><label class="field"><span>Designation</span><input name="designation" maxlength="120" value="${g.designation || ''}" /></label></div>
+      <div class="ca-pair"><label class="field"><span>Industry</span><select name="industryId">${industryOptions(evInfo, g.industryId || '')}</select></label>
+        ${listed ? html`<label class="field"><span>Classification</span><select name="classification">${CLASS_CHOICES.map(([v, l]) => option(v, l, v === g.classification))}</select></label>` : ''}</div>
+      <div class="ca-pair"><label class="field"><span>Email</span><input type="email" name="email" maxlength="254" placeholder="${g.hasEmail ? `Leave blank to keep ${g.email}` : 'None yet'}" /></label><label class="field"><span>Mobile</span><input type="tel" name="mobile" maxlength="40" placeholder="${g.hasMobile ? `Leave blank to keep ${g.mobile}` : 'None yet'}" /></label></div>
+      <label class="field check"><input type="checkbox" name="deskOnly" ${g.deskOnly ? 'checked' : ''} /><span>Desk only (checked in at the desk, not on the guest page)</span></label>`,
+    submitLabel: 'Save',
+    onSubmit: async (f) => {
+      const cmd = { type: 'guest.update', guestId: g.id };
+      if (f.first.value.trim() !== (g.name?.first || '') || f.last.value.trim() !== (g.name?.last || '')) Object.assign(cmd, { first: f.first.value, last: f.last.value });
+      if (f.company.value.trim() !== (g.company || '')) cmd.company = f.company.value;
+      if (f.designation.value.trim() !== (g.designation || '')) cmd.designation = f.designation.value;
+      if ((f.industryId.value || null) !== (g.industryId || null)) cmd.industryId = f.industryId.value || null;
+      if (listed && f.classification.value !== g.classification) cmd.classification = f.classification.value;
+      if (f.email.value.trim()) cmd.email = f.email.value;
+      if (f.mobile.value.trim()) cmd.mobile = f.mobile.value;
+      if (f.deskOnly.checked !== Boolean(g.deskOnly)) cmd.deskOnly = f.deskOnly.checked;
+      if (Object.keys(cmd).length === 2) return;
+      await api.post(`/api/customapp/events/${eventId}/commands`, { ...cmd, opId: opId() });
+      toast('Details saved.');
+      onSaved();
     },
   });
 }

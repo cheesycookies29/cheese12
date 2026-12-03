@@ -188,6 +188,8 @@ export function previewImport(state, rows, { users = [], now = new Date().toISOS
       const patch = {};
       for (const f of FIELDS) if (JSON.stringify(g[f] ?? null) !== JSON.stringify(rec[f] ?? null) && !(f === 'ownerUserId' && !rec.ownerUserId)) patch[f] = rec[f];
       if (rec.deskOnly && !g.deskOnly) patch.deskOnly = true;
+      // A guest taken off the list (0.84.5) who is in the file again comes back.
+      if (g.active === false) patch.active = true;
       if (Object.keys(patch).length) updates.push({ id: g.id, patch });
       continue;
     }

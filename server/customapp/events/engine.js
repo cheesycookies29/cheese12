@@ -903,6 +903,22 @@ const COMMANDS = {
     if (patch.mobile !== undefined || patch.altSurnames !== undefined || patch.name !== undefined) patch.lookup = lookupOf({ ...g, ...patch });
     return { type: 'guest.update', changes: [setGuest(g, patch)], guestIds: [g.id], tableIds: [], write: actor.role === 'super' ? null : writeOf(actor, [g], []), audit: { action: 'guest', entityId: g.id, label: guestLabel(g), note: `Changed: ${Object.keys(patch).filter((k) => k !== 'lookup').join(', ')}` }, result: { guestId: g.id } };
   },
+  // Remove a guest from the list (0.84.5, Find guest → Remove guest): the Super Administrator. In one
+  // change their seat or reservation is freed, their guest page ends (their phone says to see the
+  // desk) and they leave every list and count. The record stays for the history; adding them again
+  // (Add guest, or the guest list upload) puts them back.
+  'guest.remove'(state, cmd, actor) {
+    const g = mustGuest(state, cmd.guestId);
+    needSuper(actor, state, g.id);
+    if (g.active === false) throw bad('This guest is already off the list.');
+    const patch = { active: false, seat: null, statusTokens: [] };
+    return {
+      type: 'guest.remove', changes: [setGuest(g, patch)], guestIds: [g.id], tableIds: g.seat ? [g.seat.tableId] : [], reason: cleanText(cmd.reason, 200),
+      diff: [{ id: g.id, f: 'active', from: true, to: false }, ...(g.seat ? [{ id: g.id, f: 'seat', from: seatText(state, g.seat), to: null }] : [])],
+      audit: { action: 'guest', entityId: g.id, label: guestLabel(g), note: `Removed from the list${g.seat ? `; ${seatText(state, g.seat)} freed` : ''}${g.arrival?.state === 'checked_in' ? '; was checked in' : ''}` },
+      result: { guestId: g.id },
+    };
+  },
   // A guest list, read and checked by io.js (the preview), applied in one commit. New guests are
   // added; existing ones (matched by their key) get their details. Once the event is live, an
   // import never changes anyone's arrival, seat or owner.

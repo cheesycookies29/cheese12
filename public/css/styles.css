@@ -4548,6 +4548,7 @@ a.dm-main:hover strong { color: var(--brand-text); }
 .ca-form { display: grid; gap: 12px; }
 .card.ca-danger { border-color: color-mix(in srgb, var(--danger) 35%, var(--border)); }
 .card.ca-danger h2 { color: var(--danger); }
+.ca-delete-dialog button[type=submit] { background: var(--danger-fill); border-color: var(--danger-fill); color: #fff; }
 .ca-form input, .ca-form select, .ca-form textarea, #ca-ind textarea { font-size: 16px; }
 #ca-ind textarea { width: 100%; }
 .ca-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

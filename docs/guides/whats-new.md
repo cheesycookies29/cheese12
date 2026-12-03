@@ -9,6 +9,10 @@ order: 2
 
 ## December 2026
 
+### Add, edit or remove a guest on Find guest (0.84.5)
+- Corp Comm YEP tool: the Super Administrator can **Add guest** on Find guest (one guest by hand, with the same checks as an upload), and on a guest's sheet **Edit details…** and **Remove from the list…** (their seat is freed; adding them again puts them back). See [Add, edit or remove a guest](custom-app-events#add-edit-or-remove-a-guest-super-administrator).
+- **Delete event…** now has a red button in its dialog.
+
 ### Delete an event (0.84.4)
 - Corp Comm YEP tool: **Setup → Delete this event** removes an event with its tables, guest list, seats, history and queued emails. Administrators only; the event must not be *Live* (close it first), and you type its name to confirm. It cannot be undone. See [Delete an event](custom-app-events#delete-an-event-administrators).
 

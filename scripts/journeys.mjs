@@ -1147,6 +1147,40 @@ await journey('Delete an event: not for event staff, greyed while live, name typ
   if ((await admin('GET', D.base).catch((err) => err))?.id) throw new Error('The event still opens after Delete.');
 });
 
+// Add, edit and remove a guest on Find guest (0.84.5): the Super Administrator only.
+await journey('Find guest: the Super Administrator adds a guest, edits their details and removes them; staff see none of it', async (pages) => {
+  const F = await journeyEvent('Edit Gala', [['E1', 'Elena', 'Edits', 'Acme', 'Banking', 'e1@example.com', '0917 777 1001', 'regular', 'event.demo']]);
+  const s = await signIn('event.demo');
+  pages.push(s);
+  await s.goto(`${BASE}/#/customapp/find?e=${F.id}`);
+  await s.waitForSelector('[data-walkin]');
+  if (await s.locator('[data-add-guest]').count()) throw new Error('Staff are offered Add guest.');
+  await s.fill('#ca-q', 'Edits');
+  await s.locator('#ca-results [data-guest]').first().click();
+  await s.waitForSelector('.ca-sheet [data-checkin], .ca-sheet .ca-step');
+  if (await s.locator('.ca-sheet [data-edit-guest], .ca-sheet [data-remove-guest]').count()) throw new Error('Staff are offered Edit details or Remove.');
+  const p = await signIn('eventlead.demo');
+  pages.push(p);
+  await p.goto(`${BASE}/#/customapp/find?e=${F.id}`);
+  await p.click('[data-add-guest]');
+  await p.fill('.modal [name=first]', 'Nico');
+  await p.fill('.modal [name=last]', 'Nuevo');
+  await p.fill('.modal [name=company]', 'Bitwise');
+  await p.selectOption('.modal [name=classification]', 'preferred');
+  await p.click('.modal button[type=submit]');
+  await p.waitForSelector('.ca-sheet [data-edit-guest]');
+  if ((await textOf(p, '.ca-sheet .modal-title h2')).trim() !== 'Nico Nuevo') throw new Error('The added guest\'s sheet did not open.');
+  await p.click('.ca-sheet [data-edit-guest]');
+  await p.fill('.modal-backdrop:last-child [name=company]', 'Bitwise Labs');
+  await p.click('.modal-backdrop:last-child button[type=submit]');
+  await p.waitForFunction(() => /Bitwise Labs/.test(document.querySelector('.ca-sheet .ca-who')?.textContent || ''), null, { timeout: 5000 });
+  await p.click('.ca-sheet [data-remove-guest]');
+  await p.click('.modal-backdrop:last-child button.danger, .modal-backdrop:last-child [data-confirm]');
+  await p.waitForFunction(() => !document.querySelector('.ca-sheet'), null, { timeout: 5000 });
+  const left = (await lead('GET', `${F.base}/guests?q=Nuevo`)).guests;
+  if (left.length) throw new Error('The removed guest is still on the list.');
+});
+
 // ----- CUSTOM APP (0.73, Tier 2): groups, walk-ins and substitutes, email cut, Event control -----
 const evRow = (ref, first, last, owner, extra = {}) => [ref, first, last, extra.company || 'Isla Savings', extra.industry || 'Banking', extra.email ?? `${ref.toLowerCase()}@example.com`, extra.mobile || `0917 66${String(ref.charCodeAt(0)).padStart(2, '0')} ${String(1000 + Number(ref.slice(1) || 0))}`, extra.cls || 'regular', owner];
 const guestOf = async (E, ref) => (await lead('GET', `${E.base}/guests?limit=300`)).guests.find((x) => x.externalKey === ref || x.ref === ref);

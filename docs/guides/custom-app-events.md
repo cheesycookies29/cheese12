@@ -275,6 +275,18 @@ If the guest is not on the list, use **Add walk-in**; if they are here instead o
 
 ![Upload guest list on Find guest](custom-app-events-find-upload.jpg)
 
+### Add, edit or remove a guest (Super Administrator)
+
+For a change to one guest, there is no need to upload a file:
+
+- **Add guest** (on **Find guest**, above **Upload guest list**): first name, surname, company, designation, industry, email, mobile, classification, owner and, if you use one, their Ref. They go on the list like an uploaded guest, not checked in yet, and their sheet opens. The same checks as an upload apply: a guest already on the list (the same Ref, or the same name and company) is not added twice, and the room must have a seat for them.
+- **Edit details…** (on the guest's sheet, under **Details**): change the name, company, designation, industry, classification, email, mobile or **Desk only**. Email and mobile are shown masked: leave them blank to keep them, or type a new one. A seated guest's classification can change only to one their table takes: move them first.
+- **Remove from the list…** (on the guest's sheet): the guest leaves every list and count. If they have a seat or a reserved chair, it is freed; if they are checked in, their phone says to see the registration desk. The change is in the event's history. **Add guest** (or an upload with them in it) puts them back, as the same guest.
+
+Staff see none of these: they tell the Super Administrator.
+
+![Add guest on Find guest](custom-app-events-find-add.jpg)
+
 ### The guest page
 
 Each event has its own guest page, */event/* and the event's code (shown on **Event control**). It answers only while the event is *live*.

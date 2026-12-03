@@ -17,7 +17,7 @@ import { createHash } from 'node:crypto';
 import { randomBytes } from 'node:crypto';
 import { checkInvariants } from '../../../shared/customapp/invariants.js';
 import { commit, createEvent, deleteEvent, saveP95 } from './commit.js';
-import { mustEvent, eventsOf, stateOf, roleOf, guestView, refusal, bad, canonSurname, guestLabel, rsvpStatusOf } from './model.js';
+import { mustEvent, eventsOf, stateOf, roleOf, guestView, refusal, bad, canonSurname, guestLabel, rsvpStatusOf, cleanText } from './model.js';
 import { roomOf, queueBoard, pollReply, exceptionsOf, workloadOf, substituteLine } from './board.js';
 import { referralFor, qrKeyHashOf } from './public.js';
 import { eventCan } from './engine.js';
@@ -255,6 +255,37 @@ export function registerEventRoutes(route, db, { ctx, audit, requirePassword = (
     const r = commit(ctx, ev.id, user, { type: 'import', opId: `import:${params.jobId}`, adds: job.adds, updates: job.updates, capacity: job.capacity });
     jobs.delete(params.jobId);
     return { ok: true, added: r.added ?? 0, updated: r.updated ?? 0, seq: r.seq };
+  }));
+  // Add one guest by hand (0.84.5, Find guest → Add guest): the Super Administrator. The same checks
+  // as a guest list upload of one row (previewImport), applied in one commit. A guest with the same
+  // Ref (or, with no Ref, the same name and company) is not added twice: taken off the list, they come
+  // back; still on it, the answer says so.
+  route('POST', `${base}/guests`, 'customapp.use', mutation(({ user, params, body }) => {
+    const { ev } = access(user, params.id, 'super');
+    const b = body || {};
+    const owner = b.ownerUserId ? users().find((u) => u.id === String(b.ownerUserId)) : null;
+    if (b.ownerUserId && !owner) throw bad('The owner must be active event staff.');
+    const head = ['Ref', 'First name', 'Surname', 'Designation', 'Company', 'Industry', 'Email', 'Mobile', 'Classification', 'Personnel'];
+    const industry = b.industry ?? (b.industryId ? (ev.industries || []).find((i) => i.id === String(b.industryId))?.name || 'not an industry of this event' : '');
+    const row = [b.ref, b.first, b.last, b.designation, b.company, industry, b.email, b.mobile, b.classification || 'regular', owner?.username].map((v) => (v == null || typeof v === 'object' ? '' : String(v)));
+    if (!cleanText(b.last, 80)) throw bad('Write the guest\'s surname.');
+    const state = stateOf(db, ev);
+    const pv = previewImport(state, [head, row], { users: users(), now: ctx.now() });
+    const r = pv.report;
+    const why = r.unknownClass.length ? 'A guest is preferred, regular or employee.' : r.unknownIndustry.length ? 'Choose an industry of this event.' : r.unknownOwner.length ? 'The owner must be active event staff.' : r.tooMany ? 'The room has no seat left for another guest: add a table or chairs first (Setup → Room and tables).' : r.blocking ? 'This guest cannot be added as written.' : '';
+    if (why) throw bad(why);
+    const email = cleanText(b.email, 254);
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw bad('That email address is not valid.');
+    // The guest the row matches (the upload's key: the Ref, or surname, first name and company).
+    const key = cleanText(b.ref, 60) || `${canonSurname(cleanText(b.last, 80))}|${canonSurname(cleanText(b.first, 80))}|${cleanText(b.company, 160).toLowerCase()}`;
+    const same = pv.adds.length ? null : state.guests.find((g) => g.externalKey === key);
+    if (same && same.active !== false) throw new HttpError(409, `${same.name?.display || 'This guest'} is already on the list (${same.ref}). Open them in Find guest to change their details.`);
+    if (!pv.adds.length && !same) throw bad('This guest cannot be added as written.');
+    const c = commit(ctx, ev.id, user, { type: 'import', opId: b.opId ? `add:${String(b.opId).slice(0, 80)}` : undefined, adds: pv.adds, updates: pv.adds.length ? [] : (pv.updates.length ? pv.updates : [{ id: same.id, patch: { active: true } }]), capacity: pv.capacity });
+    const id = pv.adds[0]?.id || same.id;
+    const g = stateOf(db, mustEvent(db, ev.id)).guests.find((x) => x.id === id);
+    audit?.record('customapp.guest', { entity: 'caGuest', entityId: id, label: g?.ref || '', note: pv.adds.length ? 'Added by hand (Find guest → Add guest)' : 'Put back on the list (Find guest → Add guest)' });
+    return { ok: true, guestId: id, ref: g?.ref || '', back: !pv.adds.length, seq: c.seq };
   }));
   // The import check, guest by guest (Setup → Import check).
   route('GET', `${base}/issues`, 'customapp.use', ({ user, params }) => {

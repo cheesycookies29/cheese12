@@ -29,6 +29,20 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.84.5-alpha',
+    date: '2026-12-03',
+    title: 'Add, edit or remove a guest on Find guest',
+    modules: ['customapp'],
+    notes: 'Asked for so one-guest changes do not need a file. Add goes through previewImport with one row, so its checks are the upload\'s.',
+    changes: [
+      ['new', 'customapp', 'POST /api/customapp/events/:id/guests (Super Administrator): one guest through previewImport and the import commit; 409 when the Ref (or name and company) is already listed; a guest taken off the list comes back.'],
+      ['new', 'customapp', 'Command guest.remove (Super Administrator): active false, seat freed, status tokens cleared, in one commit; in CHANGE_TYPES and the history.'],
+      ['new', 'customapp', 'Find guest: Add guest; the guest sheet\'s Details step with Edit details… (guest.update with the changed fields only) and Remove from the list….'],
+      ['improved', 'customapp', 'The guest list upload puts back a guest taken off the list when they are in the file again.'],
+      ['improved', 'customapp', 'Delete event dialog: the submit button is red.'],
+    ],
+  },
+  {
     version: '0.84.4-alpha',
     date: '2026-12-03',
     title: 'Delete an event',
