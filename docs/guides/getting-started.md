@@ -33,7 +33,7 @@ This guide is for everyone. The guide for your own job opens from **Help** in th
 
 This tour uses the demo data. Sign in as `employee.demo` with the password `demo1234`. That is Juan Dela Cruz, a software engineer and team lead.
 
-1. Open CORE. Type `employee.demo` under **Username** and `demo1234` under **Password**, then choose **Sign in**.
+1. Open CORE. The sign-in page has the dark CORE bar across the top, as inside CORE, and one card in the middle with **Sign in** and your company's name. Type `employee.demo` under **Username** and `demo1234` under **Password**, then choose **Sign in**.
 
 ![The CORE sign-in page](getting-started-signin.jpg)
 
@@ -77,13 +77,15 @@ Below them, **Tools** holds what anyone can use, whatever their module. **PDF St
 
 ### Sign in
 
-1. Open CORE's address.
-2. Type your **Username** and **Password**.
-3. Choose **Sign in**.
+1. Open CORE's address. The sign-in page opens with the cursor already in **Username**.
+2. Type your **Username** and **Password**. **Show** shows the password as you type it; **Hide** hides it again. Your browser or password manager can fill both in.
+3. Choose **Sign in** (or press **Enter**).
+
+If the username or password is wrong, a message in red appears under **Sign in** and stays there until you try again. Under the card, **Can't sign in?** reminds you that your administrator resets passwords and, when your company has the IT Service Desk's public form on, links to it (**contact the IT Service Desk**).
 
 The CORE home opens. The first time, CORE asks you to choose your own password: type the temporary one, then a new one of at least 8 characters twice, and choose **Save and continue**. CORE refuses common passwords (such as *password123*) and passwords that contain your username or name.
 
-If you use 2-step verification, CORE then shows **Enter your code**: open your authenticator app, type the 6-digit code it shows for **CORE ERP** and choose **Verify and sign in**. Without your phone, choose **Lost your phone? Use a recovery code** and type one of your recovery codes.
+If you use 2-step verification, CORE then shows **Enter your code**: open your authenticator app, type the 6-digit code it shows for **CORE ERP** and choose **Verify and sign in**. Without your phone, choose **Lost your phone? Use a recovery code** and type one of your recovery codes. **Back to sign in** returns to the password. After too many wrong codes, or when the code screen has been open too long, CORE goes back to **Sign in** and says why under the button.
 
 If your company requires 2-step verification and you have not set it up, CORE shows **Set up 2-step verification** right after your password. Follow [Turn on 2-step verification](#turn-on-2-step-verification) from step 3; **Sign out** leaves it for later, but CORE stays closed until it is done.
 
@@ -292,7 +294,7 @@ The company's downloadable forms are kept in one place, **Document circulation**
 
 | Screen | What it is for |
 |---|---|
-| Sign-in page | Your username and password; the 2-step code; choosing your own password the first time |
+| Sign-in page | The dark CORE bar and one card: your username and password; the 2-step code or a recovery code; choosing your own password the first time; **Can't sign in?** under the card |
 | CORE home | Today's line: the greeting and date, your attendance with **Clock in** or **Clock out**, and links to what is due (**Approvals**, **Tasks due**, **Ticket reply**); your modules all at once as tiles (**Compact**, how CORE starts), or in a sliding row of larger **Cards** (the ones you pinned first, then the others you may open, with live figures, then the ones coming soon); for administrators, the **Admin panel** card and shortcuts |
 | Admin panel | For administrators: users, roles, modules, settings, records and backups (see [the administrator's guide](admin)) |
 | Modules menu (**Modules** in the top bar) | Switching modules from anywhere |
@@ -310,7 +312,7 @@ The screens of each module are described in its guide: [the employee guide](empl
 ## Questions
 
 **I forgot my password. What do I do?**
-Ask an administrator. They set a temporary password in **Admin panel → Users & Access**, and CORE asks you to choose your own when you sign in.
+Ask an administrator, as **Can't sign in?** under the sign-in card says. They set a temporary password in **Admin panel → Users & Access**, and CORE asks you to choose your own when you sign in. If your company has the IT Service Desk's public form on, the same line links to it (**contact the IT Service Desk**), so you can ask without signing in.
 
 **I lost my phone and my recovery codes. How do I sign in?**
 Ask an administrator to reset your 2-step verification in **Admin panel → Users & Access**. You then sign in with your password and, if your company requires it, set it up again on your new phone.

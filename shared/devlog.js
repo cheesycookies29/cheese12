@@ -29,6 +29,19 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.82.0-alpha',
+    date: '2026-12-03',
+    title: 'Sign-in: the Ink frame, and the QA accessibility fixes',
+    modules: ['system'],
+    notes: 'Draft 1 ("Ink frame") of the sign-in drafts of 3 December: the old page (a maroon gradient half with a slogan, an uppercase kicker, gold outline shapes and a five-module list, beside a cream panel with square inputs and a gold-striped button) looked like a generated landing page and unlike CORE since the Ink bar. Only the sign-in screens change (login.js and the .auth-* styles), before the 7 December freeze. The Sign-in headline setting stays in Settings & branding (data) but is no longer shown.',
+    changes: [
+      ['improved', 'system', 'Every screen drawn by authScreen() (sign in, the 2-step code and recovery code, required 2-step setup, first-run setup, the forced password change): a 56 px bar in the --hd-* Ink colours with the light CORE mark, "CORE" and "ERP by Lancaster"; the --bg page; one card (400 px, 12 px radius, 1 px border) with an h1, the company name under "Sign in", 46 px inputs with 8 px corners and a plain full-width button in --brand; the company logo, when set, at the top of the card; "© year company" at the foot. The card sits 11vh from the top rather than centred, so a message under the button moves nothing above it. Phones (600 px and narrower): no card border, full width under the bar; fields keep 96 px below them in view for the keyboard. The stage, slogan, kicker, gold shapes, module list, cream panel and their dark-mode and brand overrides are gone from styles.css (core-mark-line.svg stays on disk).'],
+      ['improved', 'system', 'The button reads "Sign in", as the guides say (QA X-24). Under the card: "Can\'t sign in? Ask your administrator to reset your password", plus "or contact the IT Service Desk" linking to /support when GET /api/public/helpdesk (the public answer the support page already reads) says the form is on; no new endpoint.'],
+      ['fixed', 'system', 'Accessibility (QA): the form message has role="alert", sits under the button and stays until the next answer (the same message again is announced again); too many wrong 2-step codes put the reason on the sign-in form instead of a toast. Show is a toggle named "Show password" / "Hide password" with aria-pressed. The first field has focus on load (the code field on the code screen). Inputs, buttons and links have a 2 px --brand-text focus ring (at least 3 : 1 on the card and page for every preset, light and dark); the help link is underlined. No transitions with reduced motion.'],
+      ['improved', 'system', 'Tests: test/signin.test.js (no old markup, the frame, "Sign in", role="alert" under the button, the Show toggle, focus and ring contrast for every preset, the help line, autocomplete and 2-step markup kept). Journey "Sign in on a phone: wrong password announced, then Sign in". Getting started, the administrator and service desk guides updated; the sign-in screenshot retaken.'],
+    ],
+  },
+  {
     version: '0.81.0-alpha',
     date: '2026-12-02',
     title: 'Ink top bar, and no more module codes on screen',

@@ -9,6 +9,11 @@ order: 2
 
 ## December 2026
 
+### A new sign-in page (0.82)
+- The **sign-in page** now looks like the rest of CORE: the same dark bar across the top, the light grey page and one white card with **Sign in**, your company's name, **Username**, **Password** and a **Sign in** button in your company's colour. The big slogan and the maroon and cream halves are gone. The 2-step code, recovery code, first-time setup and new-password screens use the same card. On a phone the card fills the screen under the bar. See [Sign in](getting-started#sign-in).
+- Under the card, **Can't sign in?** says to ask your administrator to reset your password and, when your company has the IT Service Desk's public form on, links to it.
+- Easier with a screen reader or the keyboard: a wrong password is read out and stays on screen under the button, **Show** is read as *Show password* (and says whether the password shows), the cursor starts in the first field (the code field on the code screen), and the focused field or button has a clear outline.
+
 ### A darker top bar, and no more module codes (0.81)
 - The **top bar** is now a dark charcoal, so it stands apart from the light page below it; in dark mode it is a lighter slate than the page. Your company's colour shows in the line under a button you point at. The menus that open from the bar (Modules, Notifications, the one under your name) look as before. The **Chat** and **Help & guides** pages have the same bar.
 - The codes **MOD-01**, **MOD-02**… are gone from the CORE home, the top of each module's side menu and Admin panel → Modules, and **INT-** and **TOOL-** from the integration and tool cards. Admin panel → Modules shows what each module is for instead.

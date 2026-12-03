@@ -119,7 +119,7 @@ When an administrator has set up the helpdesk address, CORE checks the mailbox e
 
 ### Tickets from the public form
 
-The public form at `https://<your CORE address>/support` lets anyone, with or without an account, send a complaint or request. An administrator turns it on.
+The public form at `https://<your CORE address>/support` lets anyone, with or without an account, send a complaint or request. An administrator turns it on. While it is on, the sign-in page links to it too: **Can't sign in? … or contact the IT Service Desk**, under the sign-in card, so people locked out of CORE can ask for help.
 
 ![The public form at /support](desk-public-form.jpg)
 

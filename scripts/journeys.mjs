@@ -161,6 +161,40 @@ const day = await (async () => {
   return ymd(d);
 })();
 
+// Sign in on a phone (0.82, Ink frame): the username field is ready, nothing scrolls sideways, Show is
+// named and pressed, a wrong password is announced (role="alert") under the Sign in button without
+// moving it, and the right one signs in.
+await journey('Sign in on a phone: wrong password announced, then Sign in', async (pages) => {
+  const context = await browser.newContext(PHONE);
+  const p = await context.newPage();
+  p.errors = [];
+  p.on('pageerror', (e) => p.errors.push(`page error: ${e.message}`));
+  pages.push(p);
+  await p.goto(`${BASE}/`);
+  await p.waitForSelector('.auth-card [name=username]');
+  if ((await p.evaluate(() => document.activeElement?.name)) !== 'username') throw new Error('The username field is not focused on load.');
+  const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  if (wide > 0) throw new Error(`The sign-in page scrolls ${wide} px sideways on a 390 px phone.`);
+  if ((await p.getByRole('button', { name: 'Show password' }).getAttribute('aria-pressed')) !== 'false') throw new Error('Show password is not a toggle button.');
+  await p.getByRole('button', { name: 'Show password' }).tap();
+  const hide = p.getByRole('button', { name: 'Hide password' });
+  if ((await hide.getAttribute('aria-pressed', { timeout: 3000 })) !== 'true' || (await p.getAttribute('[name=password]', 'type')) !== 'text') throw new Error('Hide password is not pressed, or the password is not shown.');
+  await hide.tap();
+  const signInBtn = p.getByRole('button', { name: 'Sign in', exact: true });
+  await p.fill('[name=username]', 'nobody.journeys');
+  await p.fill('[name=password]', 'not-the-password');
+  const before = await signInBtn.boundingBox();
+  await signInBtn.tap();
+  const alert = p.getByRole('alert');
+  await alert.waitFor({ timeout: 5000 });
+  if (!(await alert.textContent()).trim()) throw new Error('The wrong-password message is empty.');
+  if ((await signInBtn.boundingBox()).y !== before.y) throw new Error('The Sign in button moved when the message appeared.');
+  await p.fill('[name=username]', 'employee.demo');
+  await p.fill('[name=password]', DEMO_PW);
+  await signInBtn.tap();
+  await p.waitForSelector('#user-btn', { state: 'attached', timeout: 15000 });
+});
+
 // 1. Leave through three approval levels
 await journey('Leave through three approval levels', async (pages) => {
   const emp = await signIn('employee.demo');

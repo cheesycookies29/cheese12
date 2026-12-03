@@ -3,47 +3,63 @@ import { ctx } from '../state.js';
 import { html, mount, modal, toast } from '../ui.js';
 import { twoFactorSetup } from './security.js';
 
-const MODULES = ['Human Resource Management', 'IT Assets', 'Service Desk', 'Sales & CRM', 'Projects'];
+const DEFAULT_COMPANY = 'Lancaster Technology and Development Corporation';
 
-// The sign-in screens: CORE's own ground (the brand colour, the mark drawn large in the accent's
-// line) beside a cream panel that holds the form. On a phone the ground shrinks to a band above the
-// form. The colour, the company's logo and the headline come from Admin panel → Settings & branding.
-function authScreen(el, card) {
+// The sign-in screens (Ink frame, 0.82): the same Ink bar as inside CORE across the top, the light grey
+// page, and one white card in the middle with the form; under it a help line where there is one, and
+// the company's copyright at the foot. On a phone the card loses its border and fills the width. The
+// button and links take the company colour (Admin panel → Settings & branding), and the company's
+// logo, when it has one, sits at the top of the card.
+function authScreen(el, card, { help = '' } = {}) {
   const b = ctx.brand || {};
-  const company = b.companyName || 'Lancaster Technology and Development Corporation';
+  const company = b.companyName || DEFAULT_COMPANY;
   mount(el, html`
     <div class="auth-screen">
-      <section class="auth-stage">
-        <img class="auth-stage-mark" src="/img/core-mark-line.svg" alt="" />
-        <div class="auth-wordmark"><img src="/img/core-mark.svg" alt="" /><span>CORE</span>${b.logo ? html`<img class="auth-logo" src="${b.logo}" alt="${company}" />` : ''}</div>
-        <div class="auth-intro">
-          <p class="auth-kicker">ERP by Lancaster</p>
-          <h1>${b.headline || 'Every part of the company, on one core.'}</h1>
-          <p>One sign-in for the people, equipment, service, sales and project work of ${company}.</p>
-        </div>
-        <ul class="auth-modules" aria-label="Modules">${MODULES.map((m) => html`<li>${m}</li>`)}</ul>
-      </section>
-      <section class="auth-panel">
+      <header class="auth-bar">
+        <img class="auth-bar-mark" src="/img/core-mark.svg" alt="" />
+        <span class="auth-bar-word"><strong>CORE</strong><em>ERP by Lancaster</em></span>
+      </header>
+      <main class="auth-main">
         ${card}
-        <p class="auth-legal">© ${new Date().getFullYear()} ${company}</p>
-      </section>
+        ${help}
+      </main>
+      <footer class="auth-legal">© ${new Date().getFullYear()} ${company}</footer>
     </div>`);
   const form = el.querySelector('.auth-card');
+  if (b.logo) form.insertAdjacentHTML('afterbegin', html`<img class="auth-logo" src="${b.logo}" alt="${company}" />`.toString());
+  // The first field is ready to type in (the code field on the code screen).
   form.querySelector('input')?.focus();
+  // Show / Hide: named for what it does, and pressed while the password shows (QA: it was read as "Password Show").
   form.querySelectorAll('[data-toggle-pw]').forEach((btn) =>
     btn.addEventListener('click', () => {
       const input = btn.previousElementSibling;
-      input.type = input.type === 'password' ? 'text' : 'password';
-      btn.textContent = input.type === 'password' ? 'Show' : 'Hide';
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Hide' : 'Show';
+      btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      btn.setAttribute('aria-pressed', String(show));
     }),
   );
   return form;
 }
 
+// The company name under "Sign in", as the page shows it everywhere else.
+const companyLine = () => html`<p class="auth-sub">${(ctx.brand || {}).companyName || DEFAULT_COMPANY}</p>`;
+
 const passwordField = (label, name, autocomplete) => html`
   <label class="field"><span>${label}</span>
-    <div class="pw-wrap"><input type="password" name="${name}" autocomplete="${autocomplete}" required /><button type="button" class="link" data-toggle-pw>Show</button></div>
+    <div class="pw-wrap"><input type="password" name="${name}" autocomplete="${autocomplete}" required /><button type="button" class="link" data-toggle-pw aria-label="Show password" aria-pressed="false">Show</button></div>
   </label>`;
+
+// The form's message: announced by screen readers (role="alert"), under the button so nothing above it
+// moves when it appears, and left on screen until the next answer replaces it.
+const formError = html`<p class="form-error" role="alert" hidden></p>`;
+function showError(errorEl, message) {
+  // The same message again (another wrong password) is announced again: a zero-width space alternates.
+  const again = errorEl.textContent.replace(/\u200b$/, '') === message && !errorEl.textContent.endsWith('\u200b');
+  errorEl.textContent = again ? `${message}\u200b` : message;
+  errorEl.hidden = false;
+}
 
 function onSubmit(form, handler) {
   const errorEl = form.querySelector('.form-error');
@@ -51,28 +67,37 @@ function onSubmit(form, handler) {
     e.preventDefault();
     const btn = form.querySelector('[type=submit]');
     btn.disabled = true;
-    errorEl.hidden = true;
     try {
       await handler(Object.fromEntries(new FormData(form)));
     } catch (err) {
-      errorEl.textContent = err.message;
-      errorEl.hidden = false;
+      showError(errorEl, err.message);
       btn.disabled = false;
     }
   });
 }
 
-export function loginView(el, { onSignedIn }) {
+// Under the sign-in card: who to ask, and the IT Service Desk's public form when the company has it on
+// (the same public answer the /support page reads; nothing is shown about it when it is off).
+function helpLine(el) {
+  const p = el.querySelector('.auth-help');
+  api.get('/api/public/helpdesk').then((cfg) => {
+    if (!cfg?.enabled || !p.isConnected) return;
+    mount(p, html`Can't sign in? Ask your administrator to reset your password, or <a href="/support">contact the IT Service Desk</a>.`);
+  }).catch(() => {});
+}
+
+export function loginView(el, { onSignedIn, error = '' }) {
   const form = authScreen(el, html`
     <form class="auth-card" novalidate>
-      <h2>Sign in</h2>
-      <p class="muted">Use the account your administrator gave you.</p>
+      <h1>Sign in</h1>
+      ${companyLine()}
       <label class="field"><span>Username</span><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required /></label>
       ${passwordField('Password', 'password', 'current-password')}
-      <p class="form-error" hidden></p>
-      <button class="btn primary block" type="submit">Sign in to CORE</button>
-      <p class="auth-foot">Forgot your password? Ask your administrator to reset it.</p>
-    </form>`);
+      <button class="btn primary block" type="submit">Sign in</button>
+      ${formError}
+    </form>`, { help: html`<p class="auth-help">Can't sign in? Ask your administrator to reset your password.</p>` });
+  helpLine(el);
+  if (error) showError(form.querySelector('.form-error'), error);
   onSubmit(form, async ({ username, password }) => {
     if (!username || !password) throw new Error('Enter your username and password.');
     const res = await api.post('/api/auth/login', { username, password });
@@ -86,11 +111,11 @@ export function loginView(el, { onSignedIn }) {
 function codeView(el, { challenge, onSignedIn }) {
   const form = authScreen(el, html`
     <form class="auth-card" novalidate>
-      <h2>Enter your code</h2>
-      <p class="muted code-hint">Open your authenticator app and enter the 6&#8209;digit code for <strong>CORE ERP</strong>.</p>
+      <h1>Enter your code</h1>
+      <p class="auth-sub code-hint">Open your authenticator app and enter the 6&#8209;digit code for <strong>CORE ERP</strong>.</p>
       <label class="field"><span class="code-label">Code</span><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required /></label>
-      <p class="form-error" hidden></p>
       <button class="btn primary block" type="submit">Verify and sign in</button>
+      ${formError}
       <p class="auth-foot"><button type="button" class="link" id="use-recovery">Lost your phone? Use a recovery code</button></p>
       <p class="auth-foot"><button type="button" class="link" id="start-over">Back to sign in</button></p>
     </form>`);
@@ -101,7 +126,7 @@ function codeView(el, { challenge, onSignedIn }) {
     input.setAttribute('autocomplete', 'off');
     form.querySelector('.code-label').textContent = 'Recovery code';
     form.querySelector('.code-hint').textContent = 'Enter one of the recovery codes you saved, for example K7QPM-2XW4D. Each works once.';
-    e.target.hidden = true;
+    e.target.closest('.auth-foot').hidden = true;
     // The old error said to use a recovery code: it no longer applies.
     const err = form.querySelector('.form-error');
     err.hidden = true;
@@ -115,12 +140,8 @@ function codeView(el, { challenge, onSignedIn }) {
     try {
       await api.post('/api/auth/2fa', { challenge, code });
     } catch (err) {
-      // The sign-in expired or too many wrong codes: back to the password.
-      if (/username and password again/.test(err.message)) {
-        loginView(el, { onSignedIn });
-        toast(err.message, 'error');
-        return;
-      }
+      // The sign-in expired or too many wrong codes: back to the password, with the reason on the form.
+      if (/username and password again/.test(err.message)) return loginView(el, { onSignedIn, error: err.message });
       throw err;
     }
     onSignedIn();
@@ -131,8 +152,8 @@ function codeView(el, { challenge, onSignedIn }) {
 export function forceTwoFactorView(el, { onSignedIn, onSignOut }) {
   const card = authScreen(el, html`
     <div class="auth-card">
-      <h2>Set up 2-step verification</h2>
-      <p class="muted">Your company requires 2-step verification for your account. It takes a minute, with an app on your phone.</p>
+      <h1>Set up 2-step verification</h1>
+      <p class="auth-sub">Your company requires 2-step verification for your account. It takes a minute, with an app on your phone.</p>
       <div class="tfa-box"></div>
       <p class="auth-foot"><button type="button" class="link" id="sign-out-link">Sign out</button></p>
     </div>`);
@@ -143,14 +164,14 @@ export function forceTwoFactorView(el, { onSignedIn, onSignOut }) {
 export function setupView(el, { onSignedIn }) {
   const form = authScreen(el, html`
     <form class="auth-card" novalidate>
-      <h2>Welcome! Let's get set up</h2>
-      <p class="muted">Create the first <strong>Administrator</strong> account. You can add HR, payroll, IT and employee accounts after signing in.</p>
+      <h1>Welcome! Let's get set up</h1>
+      <p class="auth-sub">Create the first <strong>Administrator</strong> account. You can add HR, payroll, IT and employee accounts after signing in.</p>
       <label class="field"><span>Your full name</span><input name="name" autocomplete="name" required /></label>
       <label class="field"><span>Username</span><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. admin" required /></label>
       ${passwordField('Password (at least 8 characters)', 'password', 'new-password')}
       ${passwordField('Confirm password', 'confirm', 'new-password')}
-      <p class="form-error" hidden></p>
       <button class="btn primary block" type="submit">Create account and sign in</button>
+      ${formError}
     </form>`);
   onSubmit(form, async ({ name, username, password, confirm }) => {
     if (password !== confirm) throw new Error('The passwords do not match.');
@@ -163,13 +184,13 @@ export function setupView(el, { onSignedIn }) {
 export function forcePasswordView(el, { onSignedIn, onSignOut }) {
   const form = authScreen(el, html`
     <form class="auth-card" novalidate>
-      <h2>Choose a new password</h2>
-      <p class="muted">Hi ${ctx.user.name}. Your password was set by an administrator, so please replace it before continuing.</p>
+      <h1>Choose a new password</h1>
+      <p class="auth-sub">Hi ${ctx.user.name}. Your password was set by an administrator, so please replace it before continuing.</p>
       ${passwordField('Current (temporary) password', 'currentPassword', 'current-password')}
       ${passwordField('New password (at least 8 characters)', 'newPassword', 'new-password')}
       ${passwordField('Confirm new password', 'confirm', 'new-password')}
-      <p class="form-error" hidden></p>
       <button class="btn primary block" type="submit">Save and continue</button>
+      ${formError}
       <p class="auth-foot"><button type="button" class="link" id="sign-out-link">Sign out</button></p>
     </form>`);
   form.querySelector('#sign-out-link').addEventListener('click', onSignOut);

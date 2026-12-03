@@ -249,10 +249,10 @@ Pay rules, rates and tax tables are not here: they are in **Payroll Setup** (see
 1. Open **Admin panel → Settings & branding** and scroll to **Branding**.
 2. Under **Brand colour**, choose a preset (**CORE Maroon** is the default) or **Company colour**. For your own colour, pick it with the colour box or type it, e.g. `#1e3a5f`. CORE checks that white text on it is readable (a contrast of at least 4.5 : 1) and refuses a colour that is too light.
 3. **Upload logo**: a PNG, JPEG or WebP picture. CORE makes it at most 400 pixels and refuses it if it is still over 300 KB. **Remove the logo** goes back to the CORE mark. SVG pictures are not accepted.
-4. Type a **Sign-in headline**: the large line on the sign-in page. Empty, it is *Every part of the company, on one core.*
+4. **Sign-in headline** is kept with the branding, but the sign-in page no longer shows it (since version 0.82 the page is the CORE bar and one card with **Sign in** and the company name). You can leave it as it is.
 5. Click **Save settings**.
 
-The colour changes on screen as you choose it, so you can try colours before saving; leaving the page without saving puts the saved one back. Once saved, every module, the Admin panel, Help & guides and the sign-in page use it, in light and dark mode; the logo shows on the sign-in page and, small, at the start of the line at the top of the CORE home.
+The colour changes on screen as you choose it, so you can try colours before saving; leaving the page without saving puts the saved one back. Once saved, every module, the Admin panel, Help & guides and the sign-in page use it, in light and dark mode; the logo shows at the top of the sign-in card and, small, at the start of the line at the top of the CORE home. The sign-in page's button and links take the brand colour; its top bar is the same dark bar as inside CORE.
 
 ![Branding: brand colour, logo and sign-in headline](admin-branding.jpg)
 
