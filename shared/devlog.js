@@ -29,6 +29,16 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.82.1-alpha',
+    date: '2026-12-03',
+    title: 'The sign-in headline setting is removed',
+    modules: ['system'],
+    notes: 'Since 0.82 the sign-in page has no headline. The server still accepts and keeps a stored headline (backups and restores carry it), but nothing shows or edits it.',
+    changes: [
+      ['improved', 'system', 'Admin panel → Settings & branding: the Sign-in headline field is removed, the form no longer sends it, and Settings center no longer lists it (shared/settings-catalog.js). The administrator\'s guide section is now "Change the brand colour and logo"; its screenshot is retaken.'],
+    ],
+  },
+  {
     version: '0.82.0-alpha',
     date: '2026-12-03',
     title: 'Sign-in: the Ink frame, and the QA accessibility fixes',

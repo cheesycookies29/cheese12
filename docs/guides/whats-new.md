@@ -9,6 +9,9 @@ order: 2
 
 ## December 2026
 
+### Settings & branding (0.82.1)
+- The **Sign-in headline** box is gone from Admin panel → Settings & branding: the new sign-in page has no headline to show. The brand colour and the logo are unchanged.
+
 ### A new sign-in page (0.82)
 - The **sign-in page** now looks like the rest of CORE: the same dark bar across the top, the light grey page and one white card with **Sign in**, your company's name, **Username**, **Password** and a **Sign in** button in your company's colour. The big slogan and the maroon and cream halves are gone. The 2-step code, recovery code, first-time setup and new-password screens use the same card. On a phone the card fills the screen under the bar. See [Sign in](getting-started#sign-in).
 - Under the card, **Can't sign in?** says to ask your administrator to reset your password and, when your company has the IT Service Desk's public form on, links to it.
@@ -310,7 +313,7 @@ order: 2
 - **Access grants**: the service desk, Sales & CRM and Projects access of each person in one table. See [the administrator's guide](admin#give-someone-the-service-desk-sales-crm-or-projects).
 - **Modules**: turn a module off for the company; it disappears for everyone but administrators, and nothing is deleted. See [the administrator's guide](admin#turn-a-module-on-or-off).
 - The **Settings center**: every setting in one searchable list with its default, the change history with **Undo**, and export and import of the company's settings. See [the administrator's guide](admin#find-any-setting-and-compare-it-with-the-default).
-- **Branding**: the company's colour, logo and sign-in headline, on every page and the sign-in page. See [the administrator's guide](admin#change-the-brand-colour-logo-and-sign-in-headline).
+- **Branding**: the company's colour, logo and sign-in headline, on every page and the sign-in page. See [the administrator's guide](admin#change-the-brand-colour-and-logo).
 
 ### Projects: watchers, daily digest, bulk edit, files, milestones and billing forecast, CSV import (0.15)
 - **Watch** a task to hear of its comments and of it being done or cancelled; you watch tasks you add, are assigned or comment on. See [the projects guide](projects#watch-a-task).

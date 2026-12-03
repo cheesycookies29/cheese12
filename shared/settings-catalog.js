@@ -49,7 +49,6 @@ export const SETTINGS = [
   ['branding', 'theme', 'Brand colour', 'A preset, or the company\'s own colour (custom).'],
   ['branding', 'color', 'Company colour', 'The brand colour when the theme is the company\'s own. Must be readable with white text (4.5 : 1).'],
   ['branding', 'logo', 'Company logo', 'On the sign-in page and in the top bar.', 'picture'],
-  ['branding', 'headline', 'Sign-in headline', 'The large line on the sign-in page.'],
   ['security', 'twoFactor', '2-step verification', 'Optional, required for administrators, or required for everyone.'],
   ['security', 'sessionIdleMinutes', 'Sign out after (idle minutes)', 'Without using CORE.', 'minutes'],
   ['security', 'sessionMaxHours', 'Longest session (hours)', 'Then sign in again, even if in use.'],

@@ -1,10 +1,10 @@
-// Admin panel → Settings & branding (company details, default schedule, brand colour, logo and the
-// sign-in headline) and Admin panel → Sign-in & security. Backups and demo data are in admin/data.js.
+// Admin panel → Settings & branding (company details, default schedule, brand colour and logo)
+// and Admin panel → Sign-in & security. Backups and demo data are in admin/data.js.
 import { api } from '../api.js';
 import { ctx, applyBrand } from '../state.js';
 import { html, mount, toast, formErrors, WEEKDAYS } from '../ui.js';
 import { icon } from '../icons.js';
-import { THEMES, HEX_RE, DEFAULT_HEADLINE, HEADLINE_MAX, LOGO_MAX_BYTES, MIN_CONTRAST, contrast, themeColors } from '/shared/brand.js';
+import { THEMES, HEX_RE, LOGO_MAX_BYTES, MIN_CONTRAST, contrast, themeColors } from '/shared/brand.js';
 import { pageHead } from './admin/common.js';
 
 // A picked logo, made at most 400 px wide or high and re-drawn as a PNG (or a JPEG if that is
@@ -40,7 +40,7 @@ export async function settingsView(el) {
   const custom = b.theme === 'custom' ? b.color : '#1e3a5f';
 
   mount(el, html`
-    ${pageHead('Settings & branding', 'Company details, the default work schedule, and how CORE looks: the brand colour, the logo and the sign-in headline.', html`<a class="btn ghost" href="#/admin/config?module=admin">${icon('search', 16)} Compare with the defaults</a>`)}
+    ${pageHead('Settings & branding', 'Company details, the default work schedule, and how CORE looks: the brand colour and the logo.', html`<a class="btn ghost" href="#/admin/config?module=admin">${icon('search', 16)} Compare with the defaults</a>`)}
     <form id="settings-form" class="stack" novalidate>
       <section class="card">
         <h2>Company</h2>
@@ -80,7 +80,6 @@ export async function settingsView(el) {
               <div class="stack tight"><label class="btn sm">${icon('upload', 15)} Upload logo<input type="file" id="logo" accept="image/png,image/jpeg,image/webp" hidden /></label>
                 <button type="button" class="link" id="logo-reset" ${b.logo ? '' : 'hidden'}>Remove the logo</button>
                 <span class="hint muted small">PNG, JPEG or WebP, under 300 KB once shrunk (CORE makes it at most 400 pixels). Shown on the sign-in page and the CORE home. SVG is not accepted.</span></div></div></div>
-          <label class="field"><span>Sign-in headline</span><input name="headline" value="${b.headline}" placeholder="${DEFAULT_HEADLINE}" maxlength="${HEADLINE_MAX}" /><small class="muted">The large line on the sign-in page. Empty: “${DEFAULT_HEADLINE}”</small></label>
         </div>
       </section>
       <p class="form-error" role="alert" hidden></p>
@@ -142,7 +141,7 @@ export async function settingsView(el) {
     e.preventDefault();
     if (!errors.validate()) return;
     const fd = new FormData(form);
-    const branding = { theme: fd.get('theme'), color: fd.get('theme') === 'custom' ? String(fd.get('color')).trim().toLowerCase() : '', headline: fd.get('headline') };
+    const branding = { theme: fd.get('theme'), color: fd.get('theme') === 'custom' ? String(fd.get('color')).trim().toLowerCase() : '' };
     if (logo !== undefined) branding.logo = logo;
     try {
       await api.put('/api/settings', {

@@ -50,7 +50,7 @@ A first tour of the Admin panel, signed in as `admin` with the demo data loaded.
 
 1. Choose **Settings center**. Every setting of every module is listed by group, with its value **Now** and its **Default**. Type *SLA* in **Find a setting** to find the service desk's service levels.
 2. Choose **Modules**. Each module has a switch; all are on.
-3. Choose **Settings & branding**. Under **Company**, the **Company name**, **TIN** and **Address** are printed on every payslip; the name also shows in the top bar of the CORE home and on the sign-in page. **Default work schedule** is the schedule new employee records start with. **Branding** holds the brand colour, the logo and the sign-in headline.
+3. Choose **Settings & branding**. Under **Company**, the **Company name**, **TIN** and **Address** are printed on every payslip; the name also shows in the top bar of the CORE home and on the sign-in page. **Default work schedule** is the schedule new employee records start with. **Branding** holds the brand colour and the logo.
 4. Choose **Sign-in & security** for the 2-step verification policy, session lengths and the limits on requests and failed sign-ins.
 
 ### Records and data
@@ -244,17 +244,16 @@ Pay rules, rates and tax tables are not here: they are in **Payroll Setup** (see
 
 ![Settings & branding: company details and the default schedule](admin-settings.jpg)
 
-### Change the brand colour, logo and sign-in headline
+### Change the brand colour and logo
 
 1. Open **Admin panel → Settings & branding** and scroll to **Branding**.
 2. Under **Brand colour**, choose a preset (**CORE Maroon** is the default) or **Company colour**. For your own colour, pick it with the colour box or type it, e.g. `#1e3a5f`. CORE checks that white text on it is readable (a contrast of at least 4.5 : 1) and refuses a colour that is too light.
 3. **Upload logo**: a PNG, JPEG or WebP picture. CORE makes it at most 400 pixels and refuses it if it is still over 300 KB. **Remove the logo** goes back to the CORE mark. SVG pictures are not accepted.
-4. **Sign-in headline** is kept with the branding, but the sign-in page no longer shows it (since version 0.82 the page is the CORE bar and one card with **Sign in** and the company name). You can leave it as it is.
-5. Click **Save settings**.
+4. Click **Save settings**.
 
 The colour changes on screen as you choose it, so you can try colours before saving; leaving the page without saving puts the saved one back. Once saved, every module, the Admin panel, Help & guides and the sign-in page use it, in light and dark mode; the logo shows at the top of the sign-in card and, small, at the start of the line at the top of the CORE home. The sign-in page's button and links take the brand colour; its top bar is the same dark bar as inside CORE.
 
-![Branding: brand colour, logo and sign-in headline](admin-branding.jpg)
+![Branding: brand colour and logo](admin-branding.jpg)
 
 ### Set the sign-in and security rules
 
@@ -468,7 +467,7 @@ Setting these up is described in CORE's README file and in the server set-up ins
 | Access grants | One table of the access given to (or taken from) one person: Service Desk agent, Sales & CRM, Projects |
 | Settings center | Every setting with its value, its default and whether it differs; restore defaults; the change history with undo; export and import of the company's settings |
 | Modules | Turn Human Resource Management, IT Asset Management, IT Service Desk, Sales & CRM, Project Management, Document Management and PDF Studio on or off for the company; show or hide what is coming soon (modules, integrations, Data replication) |
-| Settings & branding | Company details printed on payslips, the default work schedule, the brand colour, the logo and the sign-in headline |
+| Settings & branding | Company details printed on payslips, the default work schedule, the brand colour and the logo |
 | Sign-in & security | 2-step verification policy, session lengths, request and failed sign-in limits, common passwords |
 | Help & guides | Every guide and whether the company edited it; links to the guide editor |
 | Chat | Who may chat (one to one, groups, project chats, files), the offices people can write to, the largest file and the kinds accepted, the minutes to change a message; the messages people reported, to keep or remove |
