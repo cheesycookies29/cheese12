@@ -1064,6 +1064,130 @@ const INBOX_KIND = { alarm: 'Guest page alarm', scrape: 'Name list alarm', picks
 // Event control (US-024): the counts, the exceptions inbox, the health strip, the room plan, the
 // staff and their queues, the switches, the exports, the offline pack and paper reconciliation. The
 // counts, inbox, health and workload refresh by the same short poll as every screen (tab=control).
+// ----- Generate QR (0.85) -----
+// One place for the QR code guests scan at the reception, its poster, whether the guest page lets
+// guests check in right now (and why not), and a sample of the guest page to try.
+const posterDetails = (ev) => [
+  ev.date ? new Date(`${ev.date}T04:00:00Z`).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + (ev.settings?.invitation?.time ? ` · ${ev.settings.invitation.time}` : '') : '',
+  ev.venue || '',
+];
+// The QR code of a guest page address, what a guest reads beside it, and the poster downloads.
+function qrMarkup(ev, url, checkIn, fresh) {
+  const q = qrcode(0, 'M');
+  q.addData(url);
+  q.make();
+  return { q, markup: html`<div class="ca-qr">${raw(q.createSvgTag({ cellSize: 6, margin: 2, scalable: true, alt: 'QR code for the guest page' }))}<p><strong>${ev.name}</strong>: scan to check in.</p><p data-howto>${POSTER_HOWTO[checkIn]}</p><p class="small muted">If this page doesn't open, please go to the registration desk.</p><p class="small mono">${url.replace(/#k=.*/, '#k=…')}</p></div>
+    <div class="ca-poster no-print">
+      <label class="field"><span>Poster</span><select data-poster-size>${Object.entries(POSTER_SIZES).map(([k, x]) => html`<option value="${k}">${x.label}</option>`)}</select></label>
+      <div class="actions"><button type="button" class="btn" data-poster="pdf">${icon('download', 16)} Download PDF</button><button type="button" class="btn" data-poster="png">${icon('download', 16)} Download PNG</button></div>
+      <p class="small muted">The poster has the company, the event${ev.date || ev.venue ? ', its date and venue' : ''}, the QR code, how to check in (as Guest check-in is set now: download it again if you change it), and the desk line. ${fresh ? 'With the presence key in it: download it now, it cannot be made again.' : ''}</p>
+    </div>` };
+}
+// The poster (0.75.3), drawn in this browser from the same QR code.
+function wirePosters(root, ev, q, url, checkIn) {
+  root.querySelectorAll('[data-poster]').forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    try {
+      const size = root.querySelector('[data-poster-size]')?.value || 'a4';
+      const brand = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#5d0013';
+      saveBlob(await posterBlob({ qr: q, url: url.replace(/#k=.*/, ''), eventName: ev.name, details: posterDetails(ev), company: ctx.settings?.companyName || '', brand, size, slug: ev.code, checkIn: checkIn() }, b.dataset.poster));
+    } catch (err) {
+      toast(`The poster could not be made: ${err.message}`, 'error');
+    } finally {
+      b.disabled = false;
+    }
+  }));
+}
+// Whether a guest who scans now can check in, and what they see if not (the same rules as the server).
+export function guestPageNow(ev, now = new Date().toISOString()) {
+  const w = ev.window || {};
+  const desk = '"Please see the registration desk."';
+  if (ev.status !== 'live') return { open: false, why: `The event is not live (its status is ${ev.status}), so guests who scan see ${desk}`, fix: 'Set Status to Live in Setup → Event.', where: 'setup' };
+  if (w.opensAt && now < w.opensAt) return { open: false, soon: true, why: `Self check-in opens at ${fmtManila(w.opensAt)} (Manila time). Until then guests see "Registration opens at…".`, fix: 'Change the window in Setup → Event if it should open sooner.', where: 'setup' };
+  if (w.closesAt && now > w.closesAt) return { open: false, why: `The self check-in window closed at ${fmtManila(w.closesAt)} (Manila time), so guests see ${desk}`, fix: 'Move the closing time later in Setup → Event.', where: 'setup' };
+  if (!ev.flags?.registrationOpen) return { open: false, why: `Self check-in is off, so guests see ${desk}`, fix: 'Turn on Self check-in in Event control → Switches.', where: 'control' };
+  if (ev.flags?.readOnly) return { open: false, why: `Read only is on, so guests see ${desk}`, fix: 'Turn off Read only in Event control → Switches.', where: 'control' };
+  return { open: true, why: `Guests who scan the QR code can check in now${w.closesAt ? `, until ${fmtManila(w.closesAt)} (Manila time)` : ''}.` };
+}
+const sampleUrl = (ev, way) => `/event/sample?t=${Date.now()}#sample=${way}&n=${encodeURIComponent(ev.name)}&d=${ev.date || ''}`;
+
+export async function generateQrView(el, params, query) {
+  const { events, canCreate, id } = await pickEvent(query);
+  if (!id) return mount(el, noEvent(canCreate));
+  const ev = await api.get(`/api/customapp/events/${id}`);
+  const sa = ev.role === 'super';
+  const base = `/api/customapp/events/${id}`;
+  const way = guestCheckInOf(ev.flags);
+  // The key is needed when the presence key is on (Pick your name always has it on).
+  const keyed = sa && ev.qrKey;
+  const now = guestPageNow(ev);
+  mount(el, html`${head(html`${icon('qr', 22)} Generate QR`, ev, events)}
+    <section class="card ca-page-now ${now.open ? 'is-open' : 'is-closed'}" id="ca-page-now" aria-labelledby="ca-now-h">
+      <h2 id="ca-now-h">${icon(now.open ? 'checkCircle' : 'alert')} Guest page right now: <span data-now-state>${now.open ? 'Open' : now.soon ? 'Not open yet' : 'Closed'}</span></h2>
+      <p data-now-why>${now.why}</p>
+      ${now.open ? '' : html`<p class="small"><strong>To open it:</strong> ${now.fix} ${sa || can('customapp.manage') ? html`<a href="#/customapp/${now.where}?e=${id}">Go there</a>` : 'Ask the event\'s Super Administrator.'}</p>`}
+      <p class="small muted">Guest check-in: <strong>${GUEST_CHECKIN_LABELS[way]}</strong> (Event control → Switches).</p>
+    </section>
+    <div class="ca-qr-grid">
+      <section class="card" id="ca-qr-card" aria-labelledby="ca-qr-h"><h2 id="ca-qr-h">${icon('qr')} QR code for the reception</h2>
+        ${sa ? html`<p class="muted small">${keyed
+          ? 'The presence key is on: the QR code carries a key, so only phones that scan it at the venue can check in. Each time you generate a QR code a new key is made, and every QR code and poster printed before stops working: print or download the new one and replace them.'
+          : html`The QR code opens the guest page, <span class="mono">/event/${ev.code}</span>. It stays the same, so a QR code printed before keeps working.`}</p>
+          <div class="actions"><button type="button" class="btn primary" data-generate-qr>${icon('qr', 16)} Generate QR</button></div>
+          <div id="ca-qr-print" data-qr-out aria-live="polite"></div>`
+        : html`<p class="muted">Only the event's Super Administrator generates the reception QR code.</p>`}
+      </section>
+      <section class="card ca-sample" id="ca-sample" aria-labelledby="ca-sample-h"><h2 id="ca-sample-h">${icon('eye')} Sample guest page</h2>
+        <p class="muted small">What guests see when they scan, with made-up names and Table 5: try it. Nothing here checks anyone in or is saved.</p>
+        <label class="field"><span>Show the way guests check in</span><select data-sample-way>${GUEST_CHECKIN.map((k) => option(k, `${GUEST_CHECKIN_LABELS[k]}${k === way ? ' (set now)' : ''}`, k === way))}</select></label>
+        <div class="ca-phone"><iframe title="Sample guest page" data-sample src="${sampleUrl(ev, way)}" loading="lazy"></iframe></div>
+        <div class="actions"><button type="button" class="btn" data-sample-reset>${icon('rotateCcw', 16)} Start over</button><a class="btn" data-sample-tab href="${sampleUrl(ev, way)}" target="_blank" rel="noopener">${icon('external', 16)} Open in a new tab</a></div>
+      </section>
+    </div>`);
+  wireSwitcher(el, '/customapp/qr');
+
+  // The sample: another way, or from the start.
+  const frame = el.querySelector('[data-sample]');
+  const pickWay = el.querySelector('[data-sample-way]');
+  const reload = () => {
+    const u = sampleUrl(ev, pickWay.value);
+    frame.src = u;
+    el.querySelector('[data-sample-tab]').href = u;
+  };
+  pickWay.addEventListener('change', reload);
+  el.querySelector('[data-sample-reset]').addEventListener('click', reload);
+
+  // Generate QR: the plain address (key off), or a new key and its QR code (key on, shown only now).
+  const out = el.querySelector('[data-qr-out]');
+  el.querySelector('[data-generate-qr]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget; // null once the confirm has been awaited
+    let url = `${location.origin}/event/${ev.code}`;
+    if (keyed) {
+      const ok = await confirmDialog('Generate a new QR code? It carries a new presence key: every QR code and poster printed before stops working. Print or download the new one now and replace them.', { confirmLabel: 'Generate QR', danger: false, title: 'Generate QR' });
+      if (!ok) return;
+      btn.disabled = true;
+      try {
+        const r = await api.post(`${base}/qr-key`, { on: true, opId: opId() });
+        url = `${location.origin}${new URL(r.url, location.origin).pathname}#k=${r.key}`;
+        toast('New QR code made. Print or download it now: the key is shown only this once.');
+      } catch (err) {
+        return toast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+    const { q, markup } = qrMarkup(ev, url, way, keyed);
+    mount(out, html`${keyed ? html`<p class="ca-notice no-print" role="status">${icon('key', 16)} Shown only now: print or download it before you leave this page.</p>` : ''}${markup}
+      <div class="actions no-print"><button type="button" class="btn primary" data-print-qr>${icon('file', 16)} Print</button></div>`);
+    wirePosters(out, ev, q, url, () => way);
+    out.querySelector('[data-print-qr]').addEventListener('click', () => {
+      document.body.classList.add('ca-print-qr');
+      window.print();
+      setTimeout(() => document.body.classList.remove('ca-print-qr'), 500);
+    });
+  });
+}
+
 export async function eventControlView(el, params, query) {
   const { events, canCreate, id } = await pickEvent(query);
   if (!id) return mount(el, noEvent(canCreate));
@@ -1109,7 +1233,7 @@ export async function eventControlView(el, params, query) {
           <small class="muted">When someone checked in names that were not theirs. Only check-ins made on the guest page since then, of guests with no seat (or only the reservation they had): they show as not arrived again and their phones say to see the desk. Seats staff gave are kept.</small></li>
         <li><label class="field ca-poll"><span>${FLAG_LABELS.pollMs}</span><input type="number" min="1000" max="30000" step="500" value="${ev.flags.pollMs}" data-poll ${sa ? '' : 'disabled'} /></label><small class="muted">Staff screens ask this often; a guest's page waiting for a table twice as often, once seated five times.</small></li>
         <li><label class="switch"><input type="checkbox" data-qrkey ${ev.qrKey ? 'checked' : ''} ${sa ? '' : 'disabled'} /> <span>Presence key on the reception QR: <strong class="state">${ev.qrKey ? 'On' : 'Off'}</strong> <small class="muted">· only after load test 1 passes</small></span></label></li></ul>
-      ${sa ? html`<p><button type="button" class="btn" id="ca-qr">${icon('grid', 16)} Reception QR sheet</button> <a class="small" href="/event/${ev.code}" target="_blank" rel="noopener">Guest page: /event/${ev.code}</a></p>` : ''}
+      ${sa ? html`<p><a class="btn" href="#/customapp/qr?e=${id}" id="ca-qr">${icon('qr', 16)} Generate QR</a> <span class="small muted">The reception QR code, its poster, and a sample guest page.</span></p>` : ''}
       ${ev.window?.opensAt ? html`<p class="small">Window: ${fmtManila(ev.window.opensAt)} to ${ev.window.closesAt ? fmtManila(ev.window.closesAt) : 'the end of the day'} (Manila time) · status ${ev.status}</p>` : html`<p class="small muted">No window set yet (Setup).</p>`}
     </section>
     ${sa ? html`<section class="card"><h2>${icon('download')} Exports, the printed plan and the offline pack</h2>
@@ -1468,7 +1592,8 @@ export async function eventControlView(el, params, query) {
   el.querySelector('[data-reconcile]')?.addEventListener('click', async (e) => {
     const text = el.querySelector('[data-paper]').value;
     const out = el.querySelector('[data-recon-out]');
-    e.currentTarget.disabled = true;
+    const btn = e.currentTarget; // null after the await
+    btn.disabled = true;
     try {
       const r = await api.post(`${base}/reconcile`, { text });
       mount(out, html`<p class="small" data-recon-summary>${plural(r.lines, 'line')} read: ${plural(r.applied, 'change')} entered, ${r.already} already in CORE${r.cards.length ? `, ${r.cards.length} to resolve` : ''}.</p>
@@ -1477,45 +1602,22 @@ export async function eventControlView(el, params, query) {
     } catch (err) {
       mount(out, html`<p class="ca-notice" role="alert">${icon('alert', 16)} ${err.message}</p>`);
     } finally {
-      e.currentTarget.disabled = false;
+      btn.disabled = false;
     }
   });
 
   // The Guest check-in switch as it is now (it may have changed on this screen since it opened).
   const mode = () => el.querySelector('[data-mode-state]')?.dataset.mode || guestCheckInOf(ev.flags);
   const qrSheet = (url, fresh) => {
-    const q = qrcode(0, 'M');
-    q.addData(url);
-    q.make();
-    modal({
+    const { q, markup } = qrMarkup(ev, url, mode(), fresh);
+    const { form } = modal({
       title: 'Reception QR sheet',
       subtitle: fresh ? 'Print it now: the presence key is shown only this once (only its fingerprint is kept). Turning the key off and on again makes a new one.' : 'The guest page address, for when the presence key is off.',
-      body: html`<div class="ca-qr">${raw(q.createSvgTag({ cellSize: 6, margin: 2, scalable: true, alt: 'QR code for the guest page' }))}<p><strong>${ev.name}</strong>: scan to check in.</p><p data-howto>${POSTER_HOWTO[mode()]}</p><p class="small muted">If this page doesn't open, please go to the registration desk.</p><p class="small mono">${url.replace(/#k=.*/, '#k=…')}</p></div>
-        <div class="ca-poster">
-          <label class="field"><span>Poster</span><select data-poster-size>${Object.entries(POSTER_SIZES).map(([k, s]) => html`<option value="${k}">${s.label}</option>`)}</select></label>
-          <div class="actions"><button type="button" class="btn" data-poster="pdf">${icon('download', 16)} Download PDF</button><button type="button" class="btn" data-poster="png">${icon('download', 16)} Download PNG</button></div>
-          <p class="small muted">The poster has the company, the event${ev.date || ev.venue ? ', its date and venue' : ''}, the QR code, how to check in (as Guest check-in is set now: download it again if you change it), and the desk line. ${fresh ? 'With the presence key in it: download it now, it cannot be made again.' : ''}</p>
-        </div>`,
+      body: markup,
       submitLabel: 'Print',
       onSubmit: () => window.print(),
     });
-    // The downloadable poster (0.75.3), drawn in this browser from the same QR code.
-    const details = [
-      ev.date ? new Date(`${ev.date}T04:00:00Z`).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + (ev.settings?.invitation?.time ? ` · ${ev.settings.invitation.time}` : '') : '',
-      ev.venue || '',
-    ];
-    document.querySelectorAll('[data-poster]').forEach((b) => b.addEventListener('click', async () => {
-      b.disabled = true;
-      try {
-        const size = document.querySelector('[data-poster-size]')?.value || 'a4';
-        const brand = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#5d0013';
-        saveBlob(await posterBlob({ qr: q, url: url.replace(/#k=.*/, ''), eventName: ev.name, details, company: ctx.settings?.companyName || '', brand, size, slug: ev.code, checkIn: mode() }, b.dataset.poster));
-      } catch (err) {
-        toast(`The poster could not be made: ${err.message}`, 'error');
-      } finally {
-        b.disabled = false;
-      }
-    }));
+    wirePosters(form || document, ev, q, url, mode);
   };
   // A new presence key and the QR sheet that carries it (shown only this once). The old key and every
   // QR printed with it stop working. Returns false when the server refused.
@@ -1534,19 +1636,7 @@ export async function eventControlView(el, params, query) {
     if (on) qrSheet(`${location.origin}${new URL(r.url, location.origin).pathname}#k=${r.key}`, true);
     return r;
   };
-  // Reception QR sheet (0.84.1): with the presence key on, a QR of the plain address cannot check
-  // anyone in (the key is shown only when it is made), so the button offers a new key and its QR.
-  el.querySelector('#ca-qr')?.addEventListener('click', async () => {
-    if (!keySwitch()?.checked) return qrSheet(`${location.origin}/event/${ev.code}`, false);
-    const ok = await confirmDialog('The presence key is on, so a QR code of the plain guest page address cannot check anyone in. The key is in the QR code and is shown only when it is made. Make a new key and its QR sheet? Every QR code and poster printed before stops working: print or download the new one now and replace them.', { confirmLabel: 'Make a new key and QR', danger: false, title: 'Reception QR sheet' });
-    if (!ok) return;
-    try {
-      await makeKey(true);
-      toast('New presence key made. Print the new QR sheet now.');
-    } catch (err) {
-      toast(err.message, 'error');
-    }
-  });
+  // The reception QR code is made on Generate QR (0.85); turning the key on here still shows the new one.
   keySwitch()?.addEventListener('change', async (e) => {
     const on = e.target.checked;
     // Pick your name (0.84) needs the key: switch Guest check-in to another way first.

@@ -52,7 +52,7 @@ import { myFilesView, folderView, sharedDocsView, recentDocsView, receivedDocsVi
 import { documentControlView } from './views/admin/documents.js';
 import { formsView, formsAdminView } from './views/forms.js';
 import { managedModules } from '/shared/forms.js';
-import { customappHomeView, myQueueView, roomPlanView, findGuestView, tablesView, eventControlView, eventSetupView } from './views/customapp.js';
+import { customappHomeView, myQueueView, roomPlanView, findGuestView, tablesView, eventControlView, eventSetupView, generateQrView } from './views/customapp.js';
 
 // [path, view, permission needed, module]
 const routes = [
@@ -147,6 +147,7 @@ const routes = [
   ['/customapp/room', roomPlanView, 'customapp.use', 'customapp'],
   ['/customapp/find', findGuestView, 'customapp.use', 'customapp'],
   ['/customapp/tables', tablesView, 'customapp.use', 'customapp'],
+  ['/customapp/qr', generateQrView, 'customapp.use', 'customapp'],
   ['/customapp/control', eventControlView, 'customapp.use', 'customapp'],
   ['/customapp/setup', eventSetupView, 'customapp.use', 'customapp'],
   // Tools (0.64)
@@ -270,6 +271,7 @@ const NAV = {
     { href: '/customapp/room', label: 'Room plan', icon: 'mapPin', permission: 'customapp.use' },
     { href: '/customapp/find', label: 'Find guest', icon: 'search', permission: 'customapp.use' },
     { href: '/customapp/tables', label: 'Tables', icon: 'grid', permission: 'customapp.use' },
+    { href: '/customapp/qr', label: 'Generate QR', icon: 'qr', permission: 'customapp.use' },
     { href: '/customapp/control', label: 'Event control', icon: 'toggles', permission: 'customapp.use' },
     { href: '/customapp/setup', label: 'Setup', icon: 'settings', permission: 'customapp.use' },
   ],

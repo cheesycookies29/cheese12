@@ -398,6 +398,19 @@ describe('US-015: Guest status page and status token', () => {
       assert.equal(r.headers.get('cache-control'), 'no-store');
       assert.equal(r.headers.get('referrer-policy'), 'no-referrer');
       assert.match(r.headers.get('content-security-policy'), /script-src 'self' [^;]*'sha256-/);
+      // A real event's page is never framed and never loads the sample script (0.85).
+      assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+      assert.equal(r.headers.get('x-frame-options'), 'DENY');
+      // The sample page (Generate QR, 0.85): the same page with event-sample.js first, framed only by CORE itself.
+      const s = await fetch(`${base}/event/sample`);
+      assert.equal(s.status, 200);
+      const sample = await s.text();
+      assert.ok(sample.indexOf('/js/event-sample.js') > 0 && sample.indexOf('/js/event-sample.js') < sample.indexOf('/js/event.js'), 'the sample script runs before the page script');
+      assert.equal(s.headers.get('x-frame-options'), 'SAMEORIGIN');
+      assert.match(s.headers.get('content-security-policy'), /frame-ancestors 'self'/);
+      assert.doesNotMatch(s.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+      assert.match(s.headers.get('x-robots-tag'), /noindex/);
+      assert.doesNotMatch(await (await fetch(`${base}/event/sample-x`)).text(), /event-sample\.js/, 'only the exact address');
       // Not JSON, or too large: the module is off here, so both are refused like any module call
       // (403), never a 415 or 413 that tells the page something different.
       const form = await fetch(`${base}/api/public/event/abc-defg/verify`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'surname=x&last4=1' });

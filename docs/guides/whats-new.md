@@ -9,6 +9,10 @@ order: 2
 
 ## December 2026
 
+### Generate QR: the reception QR and a sample guest page on their own tab (0.85.0)
+- Corp Comm YEP tool: a new **Generate QR** tab in the sidebar. It says whether the guest page is **open right now** and, if not, why guests see *Please see the registration desk.* (event not live, window not open or closed, Self check-in off, Read only on) and where to change it. The event's Super Administrator taps **Generate QR** for the reception QR code, to print or download as a poster. Beside it, a **sample guest page** in a phone frame shows exactly what guests see in each way of checking in, with made-up names and *Table 5*; nothing in it checks anyone in. On Event control, **Reception QR sheet** is now **Generate QR** and opens this tab. See [Generate QR](custom-app-events#generate-qr-the-reception-qr-and-a-sample-guest-page).
+- Event control: **Reconcile paper seating** no longer stays greyed after you enter the lines once.
+
 ### Guest page: no longer stuck on "Please see the registration desk" (0.84.9)
 - Corp Comm YEP tool: when staff undid a phone's check-in (or removed the guest), that phone kept showing *Please see the registration desk.* even after a reload. It now says so once; reloading the page or scanning the reception QR again shows check-in (the name search) again. See [A wrong name picked](custom-app-events#pick-your-name-from-the-list-venue-qr-only).
 

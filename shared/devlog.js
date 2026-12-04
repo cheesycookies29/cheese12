@@ -29,6 +29,19 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.85.0-alpha',
+    date: '2026-12-04',
+    title: 'Generate QR tab: the reception QR, whether the guest page is open, and a sample guest page',
+    modules: ['customapp'],
+    notes: 'Asked for by the client: a separate "Generate QR" tab to simplify, with the QR code guests scan and a sample of the guest check-in page.',
+    changes: [
+      ['new', 'customapp', 'Generate QR (#/customapp/qr, customapp.use): "Guest page right now" (guestPageNow, the same reasons in the same order as the server\'s closedWhy), the reception QR for the Super Administrator (a new presence key after a confirm when the key is on, else the plain address; print and posters), and a sample guest page in an iframe.'],
+      ['new', 'customapp', 'Sample guest page /event/sample: event.html with public/js/event-sample.js loaded first, which answers /api/public/event/sample* in the browser with made-up names and Table 5 (seat null). Nothing reaches the server. Served with X-Frame-Options SAMEORIGIN and frame-ancestors \'self\'; every real event page keeps DENY and \'none\'.'],
+      ['fixed', 'customapp', 'Event control, Reconcile paper seating: the click handler read e.currentTarget after an await (null by then), so it threw and the button stayed greyed after the first run. The button is now kept before the await (found while building Generate QR, which had the same mistake).'],
+      ['improved', 'customapp', 'Event control: Reception QR sheet is a link to Generate QR; turning the presence key on still opens its sheet once.'],
+    ],
+  },
+  {
     version: '0.84.9-alpha',
     date: '2026-12-04',
     title: 'Guest page: a refused status token no longer keeps the desk screen',

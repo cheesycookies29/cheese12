@@ -4610,6 +4610,24 @@ a.dm-main:hover strong { color: var(--brand-text); }
 .ca-health-row small { color: var(--muted); font-size: 12px; }
 .ca-qr { text-align: center; }
 .ca-qr svg { width: min(320px, 100%); height: auto; background: #fff; padding: 8px; border-radius: 8px; }
+.ca-qr .mono { overflow-wrap: anywhere; }
+/* Generate QR (0.85): the guest page right now, the QR code beside a sample of the guest page. */
+.ca-page-now { border-left: 4px solid var(--border-strong); }
+.ca-page-now.is-open { border-left-color: var(--success); }
+.ca-page-now.is-closed { border-left-color: var(--warn); }
+.ca-page-now h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ca-qr-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 16px; align-items: start; }
+.ca-qr-grid > .card { margin: 0; }
+@media (max-width: 900px) { .ca-qr-grid { grid-template-columns: minmax(0, 1fr); } }
+.ca-phone { width: 100%; max-width: 380px; margin: 12px auto; border: 10px solid #111827; border-radius: 32px; overflow: hidden; background: #111827; box-shadow: 0 10px 30px rgba(17, 24, 39, 0.18); }
+.ca-phone iframe { display: block; width: 100%; height: 680px; max-height: 75vh; border: 0; background: #f5f6f8; border-radius: 22px; }
+@media print {
+  body.ca-print-qr main * { visibility: hidden; }
+  body.ca-print-qr #ca-qr-print, body.ca-print-qr #ca-qr-print * { visibility: visible; }
+  body.ca-print-qr #ca-qr-print { position: absolute; inset: 0 0 auto 0; }
+  body.ca-print-qr #ca-qr-print .no-print { display: none; }
+  body.ca-print-qr .ca-qr svg { width: 12cm; }
+}
 .ca-work select { min-height: 44px; font-size: 16px; max-width: 100%; }
 .btn.ca-48 { min-height: 48px; font-size: 15px; }
 .btn.ca-sq { width: 44px; min-height: 44px; padding: 0; justify-content: center; font-size: 18px; }

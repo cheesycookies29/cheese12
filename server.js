@@ -35,6 +35,8 @@ const testAuthority = testAuthorityFrom(process.env);
 const api = createApi(db, { rateLimits: process.env.RATE_LIMITS !== 'off', ...(testAuthority ? { keycloak: { allowHttpOrigin: testAuthority } } : {}) });
 // The Content-Security-Policy for CORE's pages, with the hashes of their small inline scripts.
 const PAGE_POLICY = pagePolicy(ROOT);
+// The sample guest page alone may be framed, and only by CORE itself (Generate QR, 0.85).
+const SAMPLE_POLICY = PAGE_POLICY.replace("frame-ancestors 'none'", "frame-ancestors 'self'");
 // HTTPS directly, or through the HTTPS proxy on this computer (Caddy): then browsers are told to stay on HTTPS.
 const viaHttps = (req) => Boolean(req.socket?.encrypted) || (/^(127\.|::1$|::ffff:127\.)/.test(req.socket?.remoteAddress || '') && req.headers['x-forwarded-proto'] === 'https');
 
@@ -214,6 +216,12 @@ function serveStatic(url, res) {
     // /event/<code>: an event's guest page (CUSTOM APP, 0.72), standalone, kept out of search engines.
     const eventPage = /^\/event\/[a-z0-9-]{3,60}\/?$/.test(url.pathname);
     const page = url.pathname === '/support' || url.pathname.startsWith('/support/') ? 'support.html' : /^\/share\/[A-Za-z0-9_-]{43}\/?$/.test(url.pathname) ? 'share.html' : eventPage ? 'event.html' : 'index.html';
+    // /event/sample (0.85): the guest page with made-up answers (js/event-sample.js runs first and
+    // answers its requests in the browser), shown in a frame on Generate QR: CORE's own pages only.
+    if (prefix === '/' && /^\/event\/sample\/?$/.test(url.pathname)) {
+      const html = fs.readFileSync(path.join(dir, 'event.html'), 'utf8').replace('<script type="module" src="/js/event.js">', '<script type="module" src="/js/event-sample.js"></script>\n  <script type="module" src="/js/event.js">');
+      return send(res, 200, html, 'text/html', { ...NO_INDEX, 'X-Frame-Options': 'SAMEORIGIN', 'Content-Security-Policy': SAMPLE_POLICY });
+    }
     if (prefix === '/') return send(res, 200, fs.readFileSync(path.join(dir, page)), 'text/html', eventPage ? { ...NO_INDEX, 'Content-Security-Policy': PAGE_POLICY } : {});
     return send(res, 404, 'Not found', 'text/plain');
   }

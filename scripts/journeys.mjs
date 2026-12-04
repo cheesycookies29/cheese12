@@ -1695,20 +1695,24 @@ await journey('Event pick your name (venue QR only): the switch needs the presen
   await w.waitForSelector('#table-no', { timeout: 12000 });
   if ((await textOf(w, '#table-no')).trim() !== 'Table 13' || /seat 2/i.test(await textOf(w, '#box'))) throw new Error(`The walk-in's phone: ${await textOf(w, '#box')}`);
   for (const x of [typed, p, w]) if (GUEST_NEVER.test(await textOf(x))) throw new Error(`The guest page said: ${(await textOf(x)).match(GUEST_NEVER)[0]}`);
-  // Reception QR sheet with the key on (0.84.1): never the plain address; it offers a new key and its QR.
+  // Generate QR with the key on (0.85; Reception QR sheet before): Event control links there; never the
+  // plain address; a confirm, then a new key and its QR code, shown only now.
   await d.goto(`${BASE}/#/customapp/control?e=${P.id}`);
   await d.waitForSelector('#ca-qr');
   await d.click('#ca-qr');
+  await d.waitForSelector('[data-generate-qr]');
+  await d.click('[data-generate-qr]');
   await d.waitForSelector('.modal-backdrop:last-child .modal');
-  if (!/cannot check anyone in/.test(await textOf(d, '.modal-backdrop:last-child .modal')) || (await textOf(d, '.modal-backdrop:last-child button[type=submit]')).trim() !== 'Make a new key and QR') throw new Error(`Reception QR sheet with the key on: ${await textOf(d, '.modal-backdrop:last-child .modal')}`);
+  if (!/every QR code and poster printed before stops working/.test(await textOf(d, '.modal-backdrop:last-child .modal')) || (await textOf(d, '.modal-backdrop:last-child button[type=submit]')).trim() !== 'Generate QR') throw new Error(`Generate QR with the key on: ${await textOf(d, '.modal-backdrop:last-child .modal')}`);
   const made = d.waitForResponse((r) => r.url().endsWith('/qr-key') && r.request().method() === 'POST');
   await d.click('.modal-backdrop:last-child button[type=submit]');
   const fresh = await (await made).json();
-  await d.waitForSelector('.modal-backdrop:last-child .ca-qr svg');
-  if (!/shown only this once/.test(await textOf(d, '.modal-backdrop:last-child .modal'))) throw new Error('The new QR sheet does not say the key is shown once.');
-  await noErrorToast(d, 'A new key from Reception QR sheet');
+  await d.waitForSelector('#ca-qr-print .ca-qr svg');
+  if (!/Shown only now/.test(await textOf(d, '#ca-qr-print'))) throw new Error('The new QR code does not say it is shown only now.');
+  await noErrorToast(d, 'A new key from Generate QR');
   if (!fresh.key || fresh.key === on.key) throw new Error(`The new key: ${JSON.stringify(fresh)}`);
-  if ((await d.locator('[data-qrkey]').isChecked()) !== true || (await textOf(d, '[data-mode-state]')).trim() !== 'Pick your name from the list (venue QR only)') throw new Error('A new key changed the switches.');
+  const after = await lead('GET', P.base);
+  if (after.qrKey !== true || after.flags.guestCheckIn !== 'pick') throw new Error('A new key changed the switches.');
   const old = await guestPhone();
   pages.push(old);
   await old.goto(`${BASE}/event/${P.code}#k=${on.key}`);
@@ -1782,6 +1786,82 @@ await journey('Event guest page after a check-in staff undid: the phone says see
   await again.goto('about:blank');
   await again.goto(`${BASE}/event/${U.code}#k=${on.key}`);
   await again.waitForSelector('#pk-q:not([disabled])', { timeout: 8000 });
+});
+
+await journey('Generate QR (0.85): the guest page right now, the reception QR with the key off and on, and the sample guest page in each way, with nothing sent to CORE; staff see no Generate button', async (pages) => {
+  const Q = await journeyEvent('QR Gala', [evRow('Q1', 'Quinn', 'Code', '')]);
+  if ((await lead('GET', Q.base)).qrKey) await lead('POST', `${Q.base}/qr-key`, { on: false });
+  const p = await signIn('eventlead.demo');
+  pages.push(p);
+  const sent = [];
+  p.on('request', (r) => {
+    if (r.url().includes('/api/public/event/sample')) sent.push(r.url());
+  });
+  await p.goto(`${BASE}/#/customapp/qr?e=${Q.id}`);
+  await p.waitForSelector('#ca-page-now');
+  if (!/Guest page right now: Open/.test(await textOf(p, '#ca-page-now'))) throw new Error(`The open event is not shown as open: ${await textOf(p, '#ca-page-now')}`);
+  if (!(await p.locator('nav a[href="#/customapp/qr"]').count())) throw new Error('No Generate QR in the sidebar.');
+  // Key off: the plain address, no confirm.
+  await p.click('[data-generate-qr]');
+  await p.waitForSelector('#ca-qr-print .ca-qr svg', { timeout: 5000 });
+  if (await p.locator('.modal').count()) throw new Error('A confirm with the key off.');
+  const plain = await textOf(p, '#ca-qr-print .ca-qr .mono');
+  if (!plain.endsWith(`/event/${Q.code}`)) throw new Error(`The QR address is not the guest page: ${plain}`);
+  if (!(await p.locator('[data-print-qr]').count()) || !(await p.locator('#ca-qr-print [data-poster="pdf"]').count())) throw new Error('No Print or poster buttons.');
+  // The sample, surname and mobile digits (the way set now): made-up, Table 5, no chair.
+  const frame = p.frameLocator('[data-sample]');
+  await frame.locator('#surname').fill('Dela Cruz');
+  await frame.locator('#last4').fill('1234');
+  await frame.locator('#go').click();
+  await frame.locator('#st-tag').waitFor({ timeout: 8000 });
+  await frame.locator('#table-no').waitFor({ timeout: 12000 });
+  const seated = await frame.locator('#box').textContent();
+  if (!/Table 5/.test(seated) || /seat \d|chair/i.test(seated)) throw new Error(`The sample does not show Table 5 only: ${seated}`);
+  // Pick your name: type, tap, confirm, then Table 5.
+  await p.selectOption('[data-sample-way]', 'pick');
+  await frame.locator('#pk-q:not([disabled])').waitFor({ timeout: 8000 });
+  await frame.locator('#pk-q').fill('dela');
+  if ((await frame.locator('#pk-list li').count()) !== 2) throw new Error('The sample name search does not narrow to the two DELA CRUZ.');
+  await frame.locator('#pk-o0').click();
+  await frame.locator('#go').click();
+  await frame.locator('#table-no').waitFor({ timeout: 12000 });
+  // First and last name.
+  await p.selectOption('[data-sample-way]', 'name');
+  await frame.locator('#first').fill('Ana');
+  await frame.locator('#last').fill('Reyes');
+  await frame.locator('#go').click();
+  await frame.locator('#table-no').waitFor({ timeout: 12000 });
+  // Start over: the form again.
+  await p.click('[data-sample-reset]');
+  await frame.locator('#first').waitFor({ timeout: 8000 });
+  if (sent.length) throw new Error(`The sample reached CORE: ${sent.join(', ')}`);
+  if ((await lead('GET', `${Q.base}/guests?limit=50`)).guests.some((g) => g.checkedInAt || g.state === 'pending')) throw new Error('The sample checked someone in.');
+  // Key on: a confirm, a new key in the QR, shown only now.
+  await lead('POST', `${Q.base}/qr-key`, { on: true });
+  await p.reload();
+  await p.waitForSelector('[data-generate-qr]');
+  await p.click('[data-generate-qr]');
+  await p.waitForSelector('.modal');
+  await p.click('.modal button[type=submit]');
+  await p.waitForSelector('#ca-qr-print .ca-qr svg', { timeout: 5000 });
+  if (!/#k=…$/.test(await textOf(p, '#ca-qr-print .ca-qr .mono'))) throw new Error('The QR with the key on does not carry a key.');
+  if (!/Shown only now/.test(await textOf(p, '#ca-qr-print'))) throw new Error('No "Shown only now".');
+  // Closed: the reason and where to change it.
+  await Q.cmd(lead, { type: 'setFlag', flag: 'registrationOpen', value: false });
+  await p.reload();
+  await p.waitForSelector('#ca-page-now.is-closed');
+  if (!/Self check-in is off/.test(await textOf(p, '#ca-page-now')) || !(await p.locator(`#ca-page-now a[href="#/customapp/control?e=${Q.id}"]`).count())) throw new Error('The closed reason or its link is missing.');
+  // Event control links here.
+  await p.goto(`${BASE}/#/customapp/control?e=${Q.id}`);
+  await p.waitForSelector('#ca-qr');
+  if ((await p.getAttribute('#ca-qr', 'href')) !== `#/customapp/qr?e=${Q.id}`) throw new Error('Event control does not link to Generate QR.');
+  // Staff: the page and the sample, no Generate button.
+  const s = await signIn('event.demo');
+  pages.push(s);
+  await s.goto(`${BASE}/#/customapp/qr?e=${Q.id}`);
+  await s.waitForSelector('#ca-sample [data-sample]');
+  if (await s.locator('[data-generate-qr]').count()) throw new Error('Event staff are offered Generate QR.');
+  if (!/Only the event's Super Administrator generates/.test(await textOf(s, '#ca-qr-card'))) throw new Error('Staff are not told who generates the QR.');
 });
 
 await journey('Event invitation: invite, open the link, Yes, seated at once, emails, door check-in by the link', async (pages) => {

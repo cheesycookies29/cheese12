@@ -324,14 +324,55 @@ describe('Reception QR sheet with the presence key on (0.84.1)', () => {
     assert.equal((await status(done.body.token)).body.state, 'pending', 'a guest already checked in keeps their page');
   });
 
-  test('GIVEN the staff screen WHEN Reception QR sheet is tapped with the key on THEN it offers a new key and its QR, never a QR of the plain address', () => {
+  test('GIVEN Generate QR (0.85) WHEN the key is on THEN Generate QR makes a new key (after a confirm) and shows its QR code, never a QR of the plain address; with the key off the plain address; Event control links there', () => {
     const src = fs.readFileSync(new URL('../public/js/views/customapp.js', import.meta.url), 'utf8');
-    const btn = src.slice(src.indexOf("el.querySelector('#ca-qr')"), src.indexOf("keySwitch()?.addEventListener('change'"));
-    assert.match(btn, /if \(!keySwitch\(\)\?\.checked\) return qrSheet\(`\$\{location\.origin\}\/event\/\$\{ev\.code\}`, false\)/);
-    assert.match(btn, /confirmLabel: 'Make a new key and QR'/);
-    assert.match(btn, /await makeKey\(true\)/);
-    const make = src.slice(src.indexOf('const makeKey = async'), src.indexOf("el.querySelector('#ca-qr')"));
+    const view = src.slice(src.indexOf('export async function generateQrView('), src.indexOf('export async function eventControlView('));
+    assert.match(view, /const keyed = sa && ev\.qrKey;/);
+    assert.match(view, /let url = `\$\{location\.origin\}\/event\/\$\{ev\.code\}`;\n    if \(keyed\) \{/);
+    assert.match(view, /confirmLabel: 'Generate QR'/);
+    // The button is kept before the confirm is awaited: e.currentTarget is null by then, and Generate QR did nothing.
+    assert.match(view, /const btn = e\.currentTarget;/);
+    assert.doesNotMatch(view, /e\.currentTarget\.disabled/);
+    assert.match(view, /await api\.post\(`\$\{base\}\/qr-key`, \{ on: true, opId: opId\(\) \}\)/);
+    assert.match(view, /url = `\$\{location\.origin\}\$\{new URL\(r\.url, location\.origin\)\.pathname\}#k=\$\{r\.key\}`;/);
+    assert.match(view, /Only the event's Super Administrator generates the reception QR code\./);
+    const control = src.slice(src.indexOf('export async function eventControlView('));
+    assert.match(control, /<a class="btn" href="#\/customapp\/qr\?e=\$\{id\}" id="ca-qr">/);
+    const make = control.slice(control.indexOf('const makeKey = async'));
     assert.match(make, /qrSheet\(`\$\{location\.origin\}\$\{new URL\(r\.url, location\.origin\)\.pathname\}#k=\$\{r\.key\}`, true\)/);
+  });
+
+  test('GIVEN Generate QR (0.85) WHEN staff look at "Guest page right now" THEN it gives the same reason, in the same order, that the guest page has for showing "Please see the registration desk"', () => {
+    const src = fs.readFileSync(new URL('../public/js/views/customapp.js', import.meta.url), 'utf8');
+    const body = src.slice(src.indexOf('export function guestPageNow('), src.indexOf('const sampleUrl ='));
+    const guestPageNow = new Function('fmtManila', `${body.replace('export function', 'function')}; return guestPageNow;`)((iso) => iso);
+    const live = { status: 'live', window: { opensAt: '2026-12-09T09:00:00.000Z', closesAt: '2026-12-09T15:00:00.000Z' }, flags: { registrationOpen: true } };
+    const at = '2026-12-09T10:00:00.000Z';
+    assert.equal(guestPageNow(live, at).open, true);
+    const shut = (ev, now = at) => guestPageNow(ev, now);
+    assert.match(shut({ ...live, status: 'draft' }).why, /not live/);
+    assert.equal(shut({ ...live, status: 'draft' }).where, 'setup');
+    const early = shut(live, '2026-12-09T08:00:00.000Z');
+    assert.deepEqual([early.open, early.soon, early.where], [false, true, 'setup']);
+    assert.match(shut(live, '2026-12-09T16:00:00.000Z').why, /window closed/);
+    assert.match(shut({ ...live, flags: { registrationOpen: false } }).why, /Self check-in is off/);
+    assert.equal(shut({ ...live, flags: { registrationOpen: false } }).where, 'control');
+    assert.match(shut({ ...live, flags: { registrationOpen: true, readOnly: true } }).why, /Read only is on/);
+    // The first reason wins, as on the server (closedWhy).
+    assert.match(shut({ ...live, status: 'draft', flags: {} }).why, /not live/);
+    const server = fs.readFileSync(new URL('../server/customapp/events/public.js', import.meta.url), 'utf8');
+    const order = server.slice(server.indexOf('function closedWhy('), server.indexOf('function closedWhy(') + 500);
+    assert.ok(order.indexOf("'not_live'") < order.indexOf("'window'") && order.indexOf("'window'") < order.indexOf("'registration_closed'") && order.indexOf("'registration_closed'") < order.indexOf("'read_only'"));
+  });
+
+  test('GIVEN the sample guest page (0.85) WHEN it is opened THEN it answers the page in the browser only, with made-up names and Table 5 and no chair, and it is never added to a real event page', () => {
+    const sample = fs.readFileSync(new URL('../public/js/event-sample.js', import.meta.url), 'utf8');
+    assert.match(sample, /if \(!u\.pathname\.startsWith\('\/api\/public\/event\/sample'\)\) return real\(url, opts\);/);
+    assert.match(sample, /table: 5, seat: null/);
+    const page = fs.readFileSync(new URL('../public/event.html', import.meta.url), 'utf8');
+    assert.doesNotMatch(page, /event-sample/);
+    const server = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+    assert.match(server, /\/\^\\\/event\\\/sample\\\/\?\$\/\.test\(url\.pathname\)/);
   });
 });
 
