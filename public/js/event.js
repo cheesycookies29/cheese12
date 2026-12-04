@@ -111,8 +111,10 @@ async function poll() {
       const changed = !last || last.state !== st.state || last.table !== st.table;
       seq = st.seq;
       if (st.state === 'see_desk') {
+        // Forget the token everywhere, the address too (0.84.9): a reload then shows check-in, not the desk for good.
         store.del(STORE);
         store.del(`${STORE}:last`);
+        if (location.hash.includes('s=')) history.replaceState(null, '', location.pathname);
         token = '';
         last = null;
         desk();

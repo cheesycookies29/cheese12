@@ -1738,6 +1738,52 @@ await journey('Event pick your name (venue QR only): the switch needs the presen
   if (await staffFind.locator('[data-upload-guests]').count()) throw new Error('Staff see Upload guest list.');
 });
 
+await journey('Event guest page after a check-in staff undid: the phone says see the desk once, and a reload (its address still carrying the old #s=) shows the name search again, never the desk for good', async (pages) => {
+  const U = await journeyEvent('Undo Gala', [evRow('U1', 'Lara', 'Undo', ''), evRow('U2', 'Ben', 'Again', '')]);
+  const on = await lead('POST', `${U.base}/qr-key`, { on: true });
+  await U.cmd(lead, { type: 'setFlag', flag: 'guestCheckIn', value: 'pick' });
+  const p = await guestPhone();
+  pages.push(p);
+  await p.goto(`${BASE}/event/${U.code}#k=${on.key}`);
+  await p.waitForSelector('#pk-q:not([disabled])', { timeout: 8000 });
+  await p.fill('#pk-q', 'undo');
+  await p.click('#pk-o0');
+  await p.waitForSelector('#go');
+  await p.waitForTimeout(1600);
+  await p.click('#go');
+  await p.waitForSelector('#st-tag', { timeout: 8000 });
+  if (!/#s=/.test(p.url())) throw new Error('The status token is not in the address.');
+  // Staff undo it (a wrong name picked): the phone says to see the desk.
+  if (!(await U.cmd(lead, { type: 'undoCheckIn', guestId: U.g('U1').id, reason: 'Wrong name picked' })).ok) throw new Error('Undo failed.');
+  await p.waitForFunction(() => /Please see the registration desk\./.test(document.getElementById('box').textContent), null, { timeout: 12000 });
+  if (/#s=/.test(p.url())) throw new Error(`The old token stays in the address: ${p.url()}`);
+  // A reload: the name search again (the key is kept for this tab), not the desk for good.
+  await p.reload();
+  await p.waitForSelector('#pk-q:not([disabled])', { timeout: 8000 });
+  // A phone that kept the old address (a bookmark or the history): the token is refused once, then the form.
+  const old = await guestPhone();
+  pages.push(old);
+  await old.goto(`${BASE}/event/${U.code}#k=${on.key}`);
+  await old.waitForSelector('#pk-q:not([disabled])', { timeout: 8000 });
+  await old.fill('#pk-q', 'again');
+  await old.click('#pk-o0');
+  await old.waitForSelector('#go');
+  await old.waitForTimeout(1600);
+  await old.click('#go');
+  await old.waitForSelector('#st-tag', { timeout: 8000 });
+  const withToken = old.url();
+  await U.cmd(lead, { type: 'undoCheckIn', guestId: U.g('U2').id, reason: 'Wrong name picked' });
+  const again = await guestPhone();
+  pages.push(again);
+  await again.goto(withToken);
+  await again.waitForFunction(() => /Please see the registration desk\./.test(document.getElementById('box').textContent), null, { timeout: 12000 });
+  if (/#s=/.test(again.url())) throw new Error('The refused token stays in the address.');
+  // Scanning the reception QR again on that phone: the name search (a page load, not a hash change).
+  await again.goto('about:blank');
+  await again.goto(`${BASE}/event/${U.code}#k=${on.key}`);
+  await again.waitForSelector('#pk-q:not([disabled])', { timeout: 8000 });
+});
+
 await journey('Event invitation: invite, open the link, Yes, seated at once, emails, door check-in by the link', async (pages) => {
   const { fakeSmtp } = await import('../test/support/mail-servers.js');
   const { parseMessage } = await import('../server/mail/mime.js');

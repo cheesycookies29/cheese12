@@ -9,6 +9,9 @@ order: 2
 
 ## December 2026
 
+### Guest page: no longer stuck on "Please see the registration desk" (0.84.9)
+- Corp Comm YEP tool: when staff undid a phone's check-in (or removed the guest), that phone kept showing *Please see the registration desk.* even after a reload. It now says so once; reloading the page or scanning the reception QR again shows check-in (the name search) again. See [A wrong name picked](custom-app-events#pick-your-name-from-the-list-venue-qr-only).
+
 ### The guest page: find your name by typing; the chair number is for staff (0.84.8)
 - Corp Comm YEP tool: on the guest page (pick your name), guests now **type their name** and the list narrows as they type, from the first letter: any part of the surname or first name, with case, accents, spaces and hyphens ignored (*delacruz* finds *DELA CRUZ, Juan*). The long drop-down is gone. See [Pick your name from the list](custom-app-events#pick-your-name-from-the-list-venue-qr-only).
 - Guests no longer see their **chair number**: the guest page, the invitation page and the emails give the **table** only (*Table 5*), and the small gold line says *Your table*. Staff screens still show table and chair, and the usher seats the guest. Moving a guest to another chair at the same table no longer emails them. See [Seat emails](custom-app-events#seat-emails).

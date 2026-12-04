@@ -29,6 +29,17 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.84.9-alpha',
+    date: '2026-12-04',
+    title: 'Guest page: a refused status token no longer keeps the desk screen',
+    modules: ['customapp'],
+    notes: 'Reported by the client: the guest page kept showing "Please see the registration desk" instead of the name search.',
+    changes: [
+      ['fixed', 'customapp', 'public/js/event.js: on see_desk the page cleared the token from storage but not from the address (#s=…), which wins on load, so every reload sent the refused token again and showed the desk. It now clears #s= too.'],
+      ['fixed', 'customapp', 'scripts/journeys.mjs: a journey for it (undo a pick, reload; an old address with the token).'],
+    ],
+  },
+  {
     version: '0.84.8-alpha',
     date: '2026-12-04',
     title: 'Guest page: find your name by typing; the chair number is for staff',
