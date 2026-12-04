@@ -9,6 +9,9 @@ order: 2
 
 ## December 2026
 
+### Room plan: drag a name onto a table (0.85.1)
+- Corp Comm YEP tool: on **Room plan**, drag a guest's name from **Waiting for a seat** onto a table and they are seated at its **next open chair** (the lowest-numbered one free; reserved chairs are skipped). The message says which: *Dara Tres: table 10, chair 3.* A table that is full, not yours, or not for that kind of guest is left as it is, with the reason beside the plan. Choosing a name, then a chair, still works, and is the way on a phone. See [Use the room plan](custom-app-events#use-the-room-plan).
+
 ### Generate QR: the reception QR and a sample guest page on their own tab (0.85.0)
 - Corp Comm YEP tool: a new **Generate QR** tab in the sidebar. It says whether the guest page is **open right now** and, if not, why guests see *Please see the registration desk.* (event not live, window not open or closed, Self check-in off, Read only on) and where to change it. The event's Super Administrator taps **Generate QR** for the reception QR code, to print or download as a poster. Beside it, a **sample guest page** in a phone frame shows exactly what guests see in each way of checking in, with made-up names and *Table 5*; nothing in it checks anyone in. On Event control, **Reception QR sheet** is now **Generate QR** and opens this tab. See [Generate QR](custom-app-events#generate-qr-the-reception-qr-and-a-sample-guest-page).
 - Event control: **Reconcile paper seating** no longer stays greyed after you enter the lines once.

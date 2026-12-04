@@ -4688,6 +4688,13 @@ a.dm-main:hover strong { color: var(--brand-text); }
 .ca-room-guest:hover { border-color: var(--brand-line); }
 .ca-room-guest[aria-pressed='true'] { border-color: var(--brand-text); border-width: 2px; background: var(--brand-soft); }
 .ca-room-guest .ca-door-b { grid-column: 2; justify-self: start; }
+.ca-room-guest[draggable='true'] { cursor: grab; }
+.ca-room-guest[draggable='true']:active { cursor: grabbing; }
+.ca-drag-hint { display: flex; gap: 6px; align-items: center; margin: 0 0 8px; }
+/* Dragging a guest (0.85.1): the table under the pointer is ringed; tables they cannot sit at stay dimmed. */
+.ca-dragging .ca-plan { outline: 2px dashed var(--brand-line); outline-offset: -2px; }
+.ca-tbl.drop .ca-t-top { stroke: var(--brand-text); stroke-width: 5; fill: var(--brand-soft); }
+.ca-tbl.drop .ca-t-ring { stroke: var(--brand-text); stroke-width: 2; stroke-dasharray: 4 3; }
 .ca-av { grid-row: span 2; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--border); font-weight: 700; font-size: 12px; color: var(--text-2); }
 .ca-gn { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ca-gm { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -94,6 +94,13 @@ function seatNoFor(state, guest, table, input, taken) {
     if (seatNoRequired(ev, guest)) throw bad('Choose a seat at the table.');
     return null;
   }
+  // 'next' (0.85.1, a guest dragged onto a table on the room plan): the lowest-numbered free chair,
+  // chosen here in the same commit, so two devices dropping at once never pick the same chair.
+  if (input === 'next') {
+    if (ev.settings?.seatNumbers === 'none' && guest.classification !== 'preferred') return null;
+    for (let n = 1; n <= table.capacity; n++) if (!taken.has(n)) return n;
+    throw refuse('table_full', state, [guest.id], [table.id]);
+  }
   const n = Number(input);
   if (!Number.isInteger(n) || n < 1 || n > table.capacity) throw bad(`Seats at table ${table.number} are 1 to ${table.capacity}.`);
   if (ev.settings?.seatNumbers === 'none' && guest.classification !== 'preferred') return null;

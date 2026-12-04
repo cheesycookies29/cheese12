@@ -1086,6 +1086,62 @@ await journey('Room model: phone, keyboard, two devices and a chair taken meanwh
   if (await m.evaluate(() => document.documentElement.scrollWidth) > 391) throw new Error('The room plan is wider than the phone.');
 });
 
+await journey('Room model: drag a name onto a table, seated at its next open chair (0.85.1)', async (pages) => {
+  const D = await journeyEvent('Drop Gala', [
+    ['D1', 'Dina', 'Uno', 'Isla Savings', 'Banking', 'd1@example.com', '0917 555 0001', 'regular', 'maria.staff'],
+    ['D3', 'Dara', 'Tres', 'Harbor Life', 'Insurance', 'd3@example.com', '0917 555 0003', 'regular', ''],
+    ['D4', 'Dante', 'Cuatro', 'Harbor Life', 'Insurance', 'd4@example.com', '0917 555 0004', 'regular', ''],
+    ['D5', 'Delia', 'Cinco', 'Harbor Life', 'Insurance', 'd5@example.com', '0917 555 0005', 'regular', ''],
+    ['D6', 'Dado', 'Seis', 'Harbor Life', 'Insurance', 'd6@example.com', '0917 555 0006', 'regular', ''],
+  ]);
+  // Table 10: chair 1 reserved, chair 2 seated. Table 11 holds one chair and it is taken.
+  for (const r of ['D1', 'D3', 'D5', 'D6']) await D.cmd(lead, { type: 'checkIn', guestId: D.g(r).id });
+  await D.cmd(lead, { type: 'reserve', guestId: D.g('D4').id, tableId: D.t(10).id, seatNo: 1, reason: 'Held' });
+  await D.cmd(lead, { type: 'assign', guestId: D.g('D5').id, tableId: D.t(10).id, seatNo: 2 });
+  await D.cmd(lead, { type: 'assign', guestId: D.g('D6').id, tableId: D.t(11).id, seatNo: 1 });
+  await D.cmd(lead, { type: 'table.update', tableId: D.t(11).id, capacity: 1 });
+  const desk = await signIn('eventlead.demo');
+  pages.push(desk);
+  await desk.goto(`${BASE}/#/customapp/room?e=${D.id}`);
+  await desk.waitForSelector(`[data-guest="${D.g('D3').id}"][draggable="true"]`);
+  if (!/Drag a name onto a table/.test(await textOf(desk, '.ca-drag-hint'))) throw new Error('The waiting list does not say names can be dragged.');
+  const drag = async (p, gid, tid) => {
+    const dt = await p.evaluateHandle(() => new DataTransfer());
+    await p.dispatchEvent(`[data-guest="${gid}"]`, 'dragstart', { dataTransfer: dt });
+    await p.waitForFunction(() => document.querySelectorAll('[data-plan] .ca-tbl.rec').length > 0, null, { timeout: 5000 });
+    await p.dispatchEvent(`[data-plan] [data-table="${tid}"] .ca-t-top`, 'dragover', { dataTransfer: dt });
+    if (!(await p.locator(`[data-plan] .ca-tbl.drop[data-table="${tid}"]`).count())) throw new Error('The table under the name is not marked as the drop target.');
+    await p.dispatchEvent(`[data-plan] [data-table="${tid}"] .ca-t-top`, 'drop', { dataTransfer: dt });
+    await p.dispatchEvent(`[data-guest="${gid}"]`, 'dragend', { dataTransfer: dt }).catch(() => {});
+  };
+  // A regular guest dropped on a preferred table: said before anything is sent.
+  await drag(desk, D.g('D3').id, D.t(1).id);
+  await desk.waitForSelector('[data-detail] .ca-notice');
+  if (!/Dara Tres cannot sit at table 1: it is a preferred table/.test(await textOf(desk, '[data-detail] .ca-notice'))) throw new Error(`Ineligible drop: ${await textOf(desk, '[data-detail] .ca-notice')}`);
+  // A full table.
+  await drag(desk, D.g('D3').id, D.t(11).id);
+  await desk.waitForFunction(() => /Table 11 is full\./.test(document.querySelector('[data-detail] .ca-notice')?.textContent || ''), null, { timeout: 5000 });
+  if ((await lead('GET', `${D.base}/guests?limit=50`)).guests.find((g) => g.ref === D.g('D3').ref)?.seat) throw new Error('A refused drop seated the guest.');
+  // Table 10: chair 1 is reserved and chair 2 taken, so the drop takes chair 3 (a real mouse drag).
+  await desk.locator(`[data-guest="${D.g('D3').id}"]`).dragTo(desk.locator(`[data-plan] [data-table="${D.t(10).id}"]`));
+  await desk.waitForFunction(() => /Dara Tres: table 10, chair 3\./.test(document.querySelector('#toast')?.textContent || ''), null, { timeout: 6000 });
+  await noErrorToast(desk, 'Dropping a name on a table');
+  const seat = (await lead('GET', `${D.base}/guests?limit=50`)).guests.find((g) => g.ref === D.g('D3').ref).seat;
+  if (seat?.tableId !== D.t(10).id || seat?.seatNo !== 3) throw new Error(`Seated at ${JSON.stringify(seat)}, not table 10 chair 3.`);
+  if (await desk.locator(`[data-guest="${D.g('D3').id}"]`).count()) throw new Error('The seated guest is still waiting.');
+  // Staff: only onto their own tables. Maria's guest on table 3 (another staff member's) is refused; on table 6 (hers) it takes chair 1.
+  const m = await signIn('maria.staff', EV_PW);
+  pages.push(m);
+  await m.goto(`${BASE}/#/customapp/room?e=${D.id}`);
+  await m.waitForSelector(`[data-guest="${D.g('D1').id}"]`, { timeout: 8000 });
+  await drag(m, D.g('D1').id, D.t(3).id);
+  await m.waitForSelector('[data-detail] .ca-notice');
+  if (!/Table 3 is .+'s\. Ask them, or the Super Administrator, to seat Dina Uno\./.test(await textOf(m, '[data-detail] .ca-notice'))) throw new Error(`Not-yours drop: ${await textOf(m, '[data-detail] .ca-notice')}`);
+  await drag(m, D.g('D1').id, D.t(6).id);
+  await m.waitForFunction(() => /Dina Uno: table 6, chair 1\./.test(document.querySelector('#toast')?.textContent || ''), null, { timeout: 6000 });
+  if ((await lead('GET', `${D.base}/invariants`)).violations.length) throw new Error('Invariants broken after the drops.');
+});
+
 await journey('Import check blocks Open registration', async (pages) => {
   // Three issues: two guests the guest page cannot tell apart, one with no contact, one unknown industry.
   const C = await journeyEvent('Check Gala', [

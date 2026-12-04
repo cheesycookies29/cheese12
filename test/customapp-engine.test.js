@@ -255,6 +255,24 @@ describe('US-009: Seat commands: check-in, preferred retrieval, reservations, as
     const db2 = fixture({ settings: { seatNumbers: 'all' }, tables: [{ n: 2 }], guests: [{ ref: 'R', arrived: true }] });
     assert.equal(codeOf(() => run(db2).lead({ type: 'assign', guestId: 'g-R', tableId: 't2' })), 'http400');
   });
+  test('GIVEN a guest dragged onto a table on the room plan WHEN assign has seatNo next THEN the lowest free chair is chosen in the same commit, past reserved and taken chairs, and a full table is refused', () => {
+    const db = fixture({ tables: [{ n: 1, cap: 5 }, { n: 2, cap: 1 }], guests: [{ ref: 'X', seat: [1, 1] }, { ref: 'Y', arrived: true, seat: [1, 2] }, { ref: 'Z', arrived: true, seat: [1, 4] }, { ref: 'A', arrived: true }, { ref: 'B', arrived: true }, { ref: 'C', arrived: true }, { ref: 'D', arrived: true }, { ref: 'F', arrived: true, seat: [2, 1] }] });
+    const { lead, sam, g } = run(db);
+    const r = lead({ type: 'assign', guestId: 'g-A', tableId: 't1', seatNo: 'next' });
+    assert.equal(g('A').seat.seatNo, 3, 'chair 1 is reserved and chair 2 is taken');
+    assert.deepEqual(r.seats, [{ guestId: 'g-A', tableId: 't1', seatNo: 3 }], 'the reply names the chair');
+    lead({ type: 'assign', guestId: 'g-B', tableId: 't1', seatNo: 'next' });
+    assert.equal(g('B').seat.seatNo, 5, 'two drops in a row get different chairs');
+    assert.equal(codeOf(() => lead({ type: 'assign', guestId: 'g-C', tableId: 't1', seatNo: 'next' })), 'no_eligible_seat', 'every chair taken');
+    assert.equal(codeOf(() => lead({ type: 'assign', guestId: 'g-C', tableId: 't2', seatNo: 'next' })), 'no_eligible_seat');
+    assert.equal(codeOf(() => sam({ type: 'assign', guestId: 'g-D', tableId: 't1', seatNo: 'next' })), 'out_of_scope', 'staff drop only onto their own tables');
+    clean(db);
+    // seatNumbers none: a regular guest dropped on a table gets no chair number.
+    const db2 = fixture({ settings: { seatNumbers: 'none' }, tables: [{ n: 1 }], guests: [{ ref: 'R', arrived: true }] });
+    const r2 = run(db2);
+    r2.lead({ type: 'assign', guestId: 'g-R', tableId: 't1', seatNo: 'next' });
+    assert.deepEqual([r2.g('R').seat.tableId, r2.g('R').seat.seatNo], ['t1', null]);
+  });
   test('GIVEN a seated guest WHEN transfer targets a full table and when swap exchanges two guests THEN the failed transfer leaves the old seat in place and the swap moves both or neither, with counts correct', () => {
     const full = Array.from({ length: 2 }, (_, i) => ({ ref: `F${i}`, arrived: true, seat: [2, i + 1] }));
     const db = fixture({ tables: [{ n: 1 }, { n: 2, cap: 2 }, { n: 3, cls: 'employee' }], guests: [{ ref: 'A', arrived: true, seat: [1, 5] }, ...full, { ref: 'E', cls: 'employee', arrived: true, seat: [3, 1] }] });

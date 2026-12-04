@@ -37,7 +37,7 @@ const chairLabel = (c) => (c.taken ? `Chair ${c.seatNo}: ${c.name}${c.company ? 
 export function mountRoomPlan(el, eventId, { onChange = () => {} } = {}) {
   const base = `/api/customapp/events/${eventId}`;
   const id = ++uid;
-  const st = { data: null, guestId: null, tableId: null, chair: null, kbd: null, scale: 1, tx: 0, ty: 0, recs: null, recFor: null, notice: '', moving: null, busy: false, q: '' };
+  const st = { data: null, guestId: null, tableId: null, chair: null, kbd: null, scale: 1, tx: 0, ty: 0, recs: null, recFor: null, notice: '', moving: null, busy: false, q: '', dragging: null };
   mount(el, html`<div class="ca-room" data-room>
     <div class="ca-live-bar" data-bar role="status"><span>${icon('activity', 14)}</span> <span data-age>Loading…</span></div>
     <div class="ca-room-layout">
@@ -304,9 +304,9 @@ export function mountRoomPlan(el, eventId, { onChange = () => {} } = {}) {
     st.busy = true;
     renderDetail();
     try {
-      await api.post(`${base}/commands`, { ...cmd, opId: opId() });
+      const r = await api.post(`${base}/commands`, { ...cmd, opId: opId() });
       st.notice = '';
-      if (done) toast(done);
+      if (done) toast(typeof done === 'function' ? done(r) : done);
       if (cmd.type === 'assign' && st.guestId === cmd.guestId) {
         st.guestId = null;
         st.recs = null;
@@ -352,6 +352,85 @@ export function mountRoomPlan(el, eventId, { onChange = () => {} } = {}) {
     draw();
   }
 
+  // ----- Drag a waiting guest onto a table (0.85.1): seated at its next open chair -----
+  // The plan rings and ranks the guest's best tables while they are dragged. The server picks the
+  // chair (seatNo 'next') in the same commit as the seat, so two devices dropping on one table at
+  // once get different chairs. Choosing a name, then a chair, still works (keyboard, phones).
+  let dropOn = null;
+  const markDrop = (tid) => {
+    if (dropOn === tid) return;
+    world.querySelector('.ca-tbl.drop')?.classList.remove('drop');
+    dropOn = tid;
+    if (tid) world.querySelector(`[data-table="${tid}"]`)?.classList.add('drop');
+  };
+  function dragStart(e, b) {
+    const gid = b.dataset.guest;
+    st.dragging = gid;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('application/x-ca-guest', gid);
+    root.classList.add('ca-dragging');
+    if (st.guestId !== gid) {
+      st.guestId = gid;
+      st.chair = null;
+      st.moving = null;
+      st.notice = '';
+      qBox.querySelectorAll('[data-guest]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.guest === gid)));
+      // Only the plan is redrawn while dragging: redrawing the list would remove the dragged name.
+      loadRecs().then(() => st.dragging === gid && draw());
+    }
+  }
+  function dragEnd() {
+    st.dragging = null;
+    root.classList.remove('ca-dragging');
+    markDrop(null);
+    if (!st.busy) render();
+  }
+  const tableAt = (e) => (st.dragging ? e.target.closest?.('[data-table]')?.dataset.table || null : null);
+  plan.addEventListener('dragover', (e) => {
+    const tid = tableAt(e);
+    markDrop(tid);
+    if (!tid) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+  });
+  plan.addEventListener('dragleave', (e) => {
+    if (!plan.contains(e.relatedTarget)) markDrop(null);
+  });
+  plan.addEventListener('drop', (e) => {
+    const tid = tableAt(e);
+    const gid = st.dragging;
+    markDrop(null);
+    if (!tid || !gid) return;
+    e.preventDefault();
+    dropGuest(gid, tid);
+  });
+  // Why a table cannot take the guest, said before anything is sent; null when it can.
+  function dropRefusal(g, t) {
+    if (!t.active) return `Table ${t.number} is not in use.`;
+    if (!t.mine) return `Table ${t.number} is ${t.ownerName || 'the Super Administrator'}'s. Ask them, or the Super Administrator, to seat ${g.name}.`;
+    if (t.free < 1) return `Table ${t.number} is full.`;
+    const recs = st.recs && st.recFor === g.guestId ? st.recs : null;
+    if (recs && !(recs.mine || []).some((r) => r.tableId === t.id)) return `${g.name} cannot sit at table ${t.number}: it is a ${t.classLabel.toLowerCase()} table and ${g.name} is a ${g.classLabel.toLowerCase()} guest.`;
+    return null;
+  }
+  function dropGuest(gid, tid) {
+    const g = guestOf(gid);
+    const t = tableOf(tid);
+    if (!g || !t) return;
+    st.tableId = tid;
+    st.kbd = tid;
+    const no = dropRefusal(g, t);
+    if (no) {
+      st.notice = no;
+      return render();
+    }
+    send({ type: 'assign', guestId: gid, tableId: tid, seatNo: 'next', expect: { [gid]: g.rev, [tid]: t.rev } },
+      (r) => {
+        const n = r?.seats?.[0]?.seatNo;
+        return `${g.name}: table ${t.number}${n ? `, chair ${n}` : ''}.`;
+      }, { name: g.name });
+  }
+
   // ----- Side panels -----
   function renderQueue() {
     const list = st.data?.waiting || [];
@@ -359,12 +438,17 @@ export function mountRoomPlan(el, eventId, { onChange = () => {} } = {}) {
     const shown = list.filter((g) => !q || `${g.name} ${g.company} ${g.industry}`.toLowerCase().includes(q));
     const sa = st.data?.role === 'super';
     mount(qBox, html`<h2>Waiting for a seat <small>${plural(list.length, 'guest')} checked in</small></h2>
+      ${list.length ? html`<p class="hint ca-drag-hint">${icon('grip', 14)} Drag a name onto a table to seat them at its next open chair, or choose a name, then a chair.</p>` : ''}
       ${list.length > 6 ? html`<input type="search" class="ca-room-q" data-q placeholder="Search name, company, industry" aria-label="Search guests waiting" value="${st.q}" />` : ''}
-      ${shown.length ? html`<ul class="ca-room-guests">${shown.map((g) => html`<li><button type="button" class="ca-room-guest" data-guest="${g.guestId}" aria-pressed="${st.guestId === g.guestId}">
+      ${shown.length ? html`<ul class="ca-room-guests">${shown.map((g) => html`<li><button type="button" class="ca-room-guest" data-guest="${g.guestId}" aria-pressed="${st.guestId === g.guestId}" draggable="true" title="Drag onto a table to seat ${g.name} at its next open chair">
           <span class="ca-av" aria-hidden="true">${g.initials}</span><span class="ca-gn">${g.name}</span>
           <span class="ca-gm">${[g.company, g.industry, g.addedAtDoor ? '' : g.classLabel, sa && g.ownerName ? g.ownerName : '', g.arrivedAt ? `in ${fmtManila(g.arrivedAt, { date: false })}` : ''].filter(Boolean).join(' · ')}</span>${g.addedAtDoor ? html`<span class="badge gold ca-door-b">Added at the door</span>` : ''}</button></li>`)}</ul>`
         : html`<p class="hint">${list.length ? 'No guest matches.' : sa ? 'Nobody is waiting for a seat.' : 'Nobody is waiting for you right now.'}</p>`}`);
-    qBox.querySelectorAll('[data-guest]').forEach((b) => b.addEventListener('click', () => chooseGuest(b.dataset.guest)));
+    qBox.querySelectorAll('[data-guest]').forEach((b) => {
+      b.addEventListener('click', () => chooseGuest(b.dataset.guest));
+      b.addEventListener('dragstart', (e) => dragStart(e, b));
+      b.addEventListener('dragend', dragEnd);
+    });
     const qi = qBox.querySelector('[data-q]');
     qi?.addEventListener('input', () => {
       st.q = qi.value;

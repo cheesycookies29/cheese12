@@ -29,6 +29,17 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.85.1-alpha',
+    date: '2026-12-04',
+    title: 'Room plan: drag a waiting guest onto a table to seat them at its next open chair',
+    modules: ['customapp'],
+    notes: 'Asked for by the client: on the YEP room plan, drag and drop a name onto a table and assign the next available chair automatically.',
+    changes: [
+      ['new', 'customapp', 'Room plan: waiting guests are draggable (HTML5 drag and drop). While dragging, the guest\'s recommendations ring their best tables and the table under the pointer is outlined; a drop sends one assign with seatNo "next" and the revisions seen. Full, not-yours and ineligible tables are refused in the panel before anything is sent.'],
+      ['new', 'customapp', 'Engine: assign accepts seatNo "next", the lowest free chair (reserved and seated chairs skipped) chosen inside the same commit, so two devices dropping on one table get different chairs; null when seat numbers are off for the guest; table_full when none is free.'],
+    ],
+  },
+  {
     version: '0.85.0-alpha',
     date: '2026-12-04',
     title: 'Generate QR tab: the reception QR, whether the guest page is open, and a sample guest page',
