@@ -112,13 +112,17 @@ describe('US-023: Email outbox', () => {
     const m = w.msgs()[0];
     assert.deepEqual([m.kind, m.to, m.state, m.attempts, m.guestId], ['assignment', 'A@example.com', 'queued', 0, 'g-A']);
     assert.deepEqual(m.seat, { tableId: 't1', number: 1, seatNo: 2 });
-    assert.match(m.body, /Table 1, seat 2/);
-    assert.match(m.subject, /^Test Gala: your table \(Table 1, seat 2\)$/);
+    assert.match(m.body, /Table 1\n/);
+    assert.doesNotMatch(m.body, /seat 2/, 'the table, never the chair (0.84.8)');
+    assert.match(m.subject, /^Test Gala: your table \(Table 1\)$/);
     assert.equal(w.g('A').notify.state, 'queued');
     // A move: an update, rendered from the new seat; the first message keeps its own snapshot.
     w.sam({ type: 'transfer', guestId: 'g-A', tableId: 't2', seatNo: 5 });
     assert.deepEqual(w.msgs().map((x) => [x.kind, x.seat.number, x.seat.seatNo]), [['assignment', 1, 2], ['update', 2, 5]]);
-    assert.match(w.msgs()[0].body, /Table 1, seat 2/, 'a snapshot: never edited afterwards');
+    assert.match(w.msgs()[0].body, /Table 1\n/, 'a snapshot: never edited afterwards');
+    // Another chair at the same table: the guest is told their table only, so nothing is sent (0.84.8).
+    w.sam({ type: 'transfer', guestId: 'g-A', tableId: 't2', seatNo: 6 });
+    assert.equal(w.msgs().length, 2, 'a chair move within the table sends nothing');
     // No address: nothing queued, the notification is not applicable.
     w.sam({ type: 'assign', guestId: 'g-B', tableId: 't1', seatNo: 3 });
     assert.equal(w.msgs().length, 2);
@@ -288,7 +292,7 @@ describe('US-023: Email outbox', () => {
     assert.equal(Buffer.from(head.match(/^To: =\?UTF-8\?B\?([^?]+)\?=/m)[1], 'base64').toString(), 'José Ñúñez');
     assert.doesNotMatch(head, /helpdesk@company\.com/);
     assert.equal(w.rec.sent[0].from, 'gala@events.example', 'the envelope too');
-    assert.match(parseMessage(raw).text, /Table 1, seat 4/);
+    assert.match(parseMessage(raw).text, /Table 1\n/);
     // The helpdesk mailbox as From: refused when set, and never used if it got there.
     const h = world({ guests: [{ ref: 'A', arrived: true, owner: 'sam' }], settings: { emailFrom: 'helpdesk@company.com' } });
     h.sam({ type: 'assign', guestId: 'g-A', tableId: 't1', seatNo: 1 });

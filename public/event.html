@@ -43,18 +43,13 @@
     h1 { font-size: 24px; line-height: 1.25; margin: 0 0 10px; outline: none; overflow-wrap: anywhere; }
     p { margin: 8px 0; color: var(--text-2); }
     label { display: block; font-weight: 600; margin: 14px 0 6px; }
-    input, select { display: block; width: 100%; font: inherit; font-size: 18px; min-height: 52px; padding: 10px 14px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); }
-    select { font-weight: 700; }
-    select:disabled { color: var(--muted); }
-    input:focus-visible, select:focus-visible, button:focus-visible, .link:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    input { display: block; width: 100%; font: inherit; font-size: 18px; min-height: 52px; padding: 10px 14px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); }
+    input:focus-visible, button:focus-visible, .link:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
     button { font: inherit; font-weight: 700; min-height: 52px; width: 100%; margin-top: 18px; border-radius: 10px; border: 1px solid var(--brand); background: var(--brand); color: var(--brand-ink); cursor: pointer; font-size: 18px; }
     button[disabled] { opacity: 0.7; cursor: progress; }
-    /* Next before a name is chosen (0.84.3): plainly greyed, not a faded brand button. */
-    #pk-next:disabled { background: var(--border); border-color: var(--border); color: var(--muted); opacity: 1; cursor: not-allowed; }
     .link { background: none; border: 0; color: var(--brand-text); text-decoration: underline; font-weight: 600; width: auto; min-height: 48px; margin: 6px 0 0; padding: 0; font-size: 16px; }
     .trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
     .big { display: block; font-size: 64px; font-weight: 800; line-height: 1.05; color: var(--brand-text); margin: 6px 0; font-variant-numeric: tabular-nums; }
-    .seat { font-size: 28px; font-weight: 700; color: var(--text); margin: 0 0 8px; }
     .code { display: inline-block; font-size: 32px; font-weight: 800; letter-spacing: 0.04em; padding: 6px 14px; border-radius: 10px; background: var(--accent-soft); color: var(--text); margin: 6px 0; }
     .note { background: var(--warn-soft); color: var(--text); border-radius: 10px; padding: 10px 14px; }
     .ok { background: var(--success-soft); color: var(--text); border-radius: 10px; padding: 10px 14px; }
@@ -66,12 +61,13 @@
     .ev-title { margin-top: 14px; }
     .small-print { color: var(--muted); font-size: 15px; margin-top: 16px; }
     .ev-intro ul, .ev-intro ol { padding-left: 1.4em; } .ev-intro blockquote { margin: 0 0 12px; padding-left: 12px; border-left: 4px solid var(--accent); }
-    /* Pick your name (0.84): the name list as large buttons, the confirm, and the status tags. */
+    /* Find your name (0.84.8): the box, the names that match as large rows (typed letters bold), the confirm, the tags. */
     input[type='search'] { -webkit-appearance: none; appearance: none; }
     .hint { color: var(--muted); font-size: 15px; margin: 8px 0 4px; min-height: 1.5em; }
     .picks { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
-    .picks button.pick { margin: 0; text-align: left; padding: 10px 16px; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); font-weight: 700; letter-spacing: 0.01em; overflow-wrap: anywhere; }
-    .picks button.pick:active, .picks button.pick:hover { background: var(--brand-soft); border-color: var(--brand); }
+    .picks li { min-height: 52px; padding: 12px 16px; border: 1px solid var(--border-strong); border-radius: 10px; font-weight: 500; font-size: 18px; color: var(--text); overflow-wrap: anywhere; cursor: pointer; }
+    .picks b { font-weight: 800; color: var(--brand-text); }
+    .picks li:hover, .picks li[aria-selected='true'] { background: var(--brand-soft); border-color: var(--brand); }
     .or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; margin: 22px 0 0; }
     .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
     .chosen { font-size: 26px; font-weight: 800; color: var(--text); margin: 14px 0 4px; padding: 14px 16px; border-radius: 10px; background: var(--brand-soft); overflow-wrap: anywhere; }

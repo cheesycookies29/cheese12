@@ -86,7 +86,7 @@ describe('Check-in by name (0.76; guest list only, 0.83.1)', () => {
     assert.ok(tess.waiting.some((g) => g.id === e.guest('N2').id && !g.addedAtDoor), 'in Tess\'s queue, not marked as added');
     assert.ok((await e.cmd('tess', { type: 'assign', guestId: e.guest('N2').id, tableId: e.tables[5], seatNo: 1 })).ok);
     const st = (await status(r.body.token)).body;
-    assert.deepEqual([st.state, st.table, st.seat], ['seated', 5, 1]);
+    assert.deepEqual([st.state, st.table, st.seat], ['seated', 5, null], 'the table, never the chair (0.84.8)');
   });
 
   test('GIVEN a name not on the list WHEN the guest checks in THEN the uniform referral reply (not_on_list), counted like a wrong attempt, nothing is written, and staff read "Name not on the guest list" by the code', async () => {

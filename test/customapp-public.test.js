@@ -67,7 +67,7 @@ describe('US-014: Public verify with a uniform referral reply', () => {
     assert.deepEqual([ch.type, ch.via, ch.actorId], ['selfCheckIn', 'self', null]);
     // A preferred guest with a reserved chair: retrieved and confirmed; the reply has the table and seat.
     const p = await verify({ surname: 'SANTOS', email: 'Maria@Example.com' });
-    assert.deepEqual([p.body.state, p.body.table, p.body.seat], ['seated', 1, 4]);
+    assert.deepEqual([p.body.state, p.body.table, p.body.seat], ['seated', 1, null], 'the table, never the chair (0.84.8)');
     assert.equal(e.guest('P1').seat.status, 'confirmed');
     // The plan can only check in a guest on the list (by name too), and (pick mode, 0.84) add a walk-in:
     // the guest page never seats, moves or releases.
@@ -326,7 +326,7 @@ describe('US-015: Guest status page and status token', () => {
     // Seated by staff: the next poll says so, with a slower pace.
     await e.cmd('sam', { type: 'assign', guestId: e.guest('R1').id, tableId: e.tables[3], seatNo: 2 });
     const s = await status(t, `?since=${r.body.seq}`);
-    assert.deepEqual([s.body.state, s.body.table, s.body.seat], ['seated', 3, 2]);
+    assert.deepEqual([s.body.state, s.body.table, s.body.seat], ['seated', 3, null], 'the table, never the chair (0.84.8)');
     assert.ok(s.body.pollMs >= 10000 && s.body.pollMs <= 11000);
   });
 
@@ -369,7 +369,7 @@ describe('US-015: Guest status page and status token', () => {
   test('GIVEN a live event WHEN /event/<code> is requested THEN public/event.html is served under 40 KB with its CSP hash in pagePolicy, noindex and no-store and no web fonts', async () => {
     const page = fs.readFileSync(path.join(ROOT, 'public/event.html'), 'utf8');
     const script = fs.readFileSync(path.join(ROOT, 'public/js/event.js'), 'utf8');
-    assert.ok(Buffer.byteLength(page) + Buffer.byteLength(script) < 40 * 1024, 'the page and its script under 40 KB');
+    assert.ok(Buffer.byteLength(page) + Buffer.byteLength(script) < 44 * 1024, 'the page and its script under 44 KB (0.84.8: the name search)');
     assert.doesNotMatch(page, /@font-face|fonts\.googleapis|\.woff|\.ttf|styles\.css/);
     const inline = [...page.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
     assert.equal(inline.length, 1);

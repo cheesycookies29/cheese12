@@ -66,12 +66,12 @@ function wrap(ctx, text, width) {
 }
 
 // What to type, by the event's Guest check-in switch (0.76): the surname and the mobile's last 4
-// digits (the default), the first and last name, or (0.84) pick your name from the list.
+// digits (the default), the first and last name, or (0.84) find your name by typing (0.84.8).
 export const POSTER_HOWTO = Object.freeze({
   mobile: 'Type your surname and the last 4 digits of your mobile, then see your table on your phone.',
   name: 'Type your first and last name, then see your table on your phone.',
   // Pick your name (0.84): only from this QR (it carries the presence key).
-  pick: 'Scan, choose your name from the list, or tap I\'m a walk-in.',
+  pick: 'Scan, type your name, or tap I\'m a walk-in.',
 });
 
 // opts: { qr (qrcode-generator object, made), url (shown under the code), eventName, details: [lines],

@@ -9,6 +9,10 @@ order: 2
 
 ## December 2026
 
+### The guest page: find your name by typing; the chair number is for staff (0.84.8)
+- Corp Comm YEP tool: on the guest page (pick your name), guests now **type their name** and the list narrows as they type, from the first letter: any part of the surname or first name, with case, accents, spaces and hyphens ignored (*delacruz* finds *DELA CRUZ, Juan*). The long drop-down is gone. See [Pick your name from the list](custom-app-events#pick-your-name-from-the-list-venue-qr-only).
+- Guests no longer see their **chair number**: the guest page, the invitation page and the emails give the **table** only (*Table 5*), and the small gold line says *Your table*. Staff screens still show table and chair, and the usher seats the guest. Moving a guest to another chair at the same table no longer emails them. See [Seat emails](custom-app-events#seat-emails).
+
 ### The guest page in CORE's look (0.84.7)
 - Corp Comm YEP tool: the guest page (check-in, your seat, invitations) now shows the event's name on a maroon band with a faint gold CORE mark, a small gold line saying what the page is for (*Guest check-in*, *Your seat*, *Your invitation*), the card lifted over the band, and the CORE mark with *CORE | Powered by Lancaster* at the bottom (in place of the *Data powered by Lancaster CORE technology* line). Nothing a guest does changes. See [The guest page](custom-app-events#the-guest-page).
 

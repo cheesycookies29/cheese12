@@ -470,7 +470,8 @@ function statusOf(ev, g, tables) {
   return {
     seq: ev.seq || 0, pollMs: pollFor(ev.flags, state === 'seated' ? 'seated' : 'pending'), state,
     title: g.name?.title ? `${g.name.title} ${g.name.last}` : '', firstName: g.name?.first || '',
-    table: state === 'seated' ? t?.number ?? null : null, seat: state === 'seated' ? g.seat.seatNo ?? null : null,
+    // The chair number is for staff only (0.84.8): the guest is told their table; the usher seats them.
+    table: state === 'seated' ? t?.number ?? null : null, seat: null,
     checkedInAt: here ? g.arrival.at : null,
     // The "we have emailed this to you" line, only while email is on (if email is cut, the page says
     // "Screenshot this screen" instead, and staff screens hide their email parts).

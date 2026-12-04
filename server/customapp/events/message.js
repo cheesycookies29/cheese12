@@ -64,12 +64,13 @@ export function emailRich(md) {
 export function seatMessage(ev, g, table, kind = 'assignment') {
   const name = g.name?.title ? `${g.name.title} ${g.name.last}` : g.name?.first || g.name?.display || '';
   const seat = { tableId: g.seat?.tableId || null, number: table?.number ?? null, seatNo: g.seat?.seatNo ?? null };
-  const where = `Table ${seat.number ?? '?'}${seat.seatNo ? `, seat ${seat.seatNo}` : ''}`;
+  // The table only: the chair number is for staff, who seat the guest (0.84.8).
+  const where = `Table ${seat.number ?? '?'}`;
   const when = [ev.date ? fmtDate(ev.date) : '', ev.venue || ''].filter(Boolean).join(', ');
   const body = [
     `Dear ${name || 'guest'},`,
     '',
-    kind === 'update' ? `Your seat at ${ev.name} has changed. Your new seat is:` : `Welcome to ${ev.name}. Your seat is:`,
+    kind === 'update' ? `Your table at ${ev.name} has changed. Your new table is:` : `Welcome to ${ev.name}. Your table is:`,
     '',
     `    ${where}`,
     '',
@@ -136,7 +137,7 @@ export function invitationMessage(ev, g) {
     '',
     LINK_SLOT,
     '',
-    `This link is yours alone: please do not forward it. When you say yes, ${seatsOnYes(ev) ? 'we reserve your seat at once and email you your table and seat' : 'we email you your table and seat'}.`,
+    `This link is yours alone: please do not forward it. When you say yes, ${seatsOnYes(ev) ? 'we reserve your seat at once and email you your table' : 'we email you your table'}.`,
     'On the night, show the QR code in this email at the door (or open the link) to check in.',
     '',
     ...richBlock(inv.closing),
@@ -150,11 +151,11 @@ export function invitationMessage(ev, g) {
 // table follows by email. withLink: the personal link (and its QR) is in the email.
 export function rsvpMessage(ev, g, table, { update = false, withLink = false } = {}) {
   const seat = g.seat ? { tableId: g.seat.tableId, number: table?.number ?? null, seatNo: g.seat.seatNo ?? null } : null;
-  const where = seat ? `Table ${seat.number ?? '?'}${seat.seatNo ? `, seat ${seat.seatNo}` : ''}` : '';
+  const where = seat ? `Table ${seat.number ?? '?'}` : '';
   const body = [
     `Dear ${nameOf(g) || 'guest'},`,
     '',
-    update ? `Your seat at ${ev.name} has changed. Your seat is now:` : seat ? `Thank you for confirming that you will attend ${ev.name}. Your seat is:` : `Thank you for confirming that you will attend ${ev.name}. We will email you your table before the event.`,
+    update ? `Your table at ${ev.name} has changed. Your table is now:` : seat ? `Thank you for confirming that you will attend ${ev.name}. Your seat is reserved at:` : `Thank you for confirming that you will attend ${ev.name}. We will email you your table before the event.`,
     '',
     ...(seat ? [`    ${where}`, ''] : []),
     ...eventDetails(ev).map((l) => `    ${l}`),

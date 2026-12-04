@@ -1,12 +1,12 @@
 // An event's guest page, /event/<code> (CUSTOM APP, 0.72): a guest types their surname and the last 4
-// digits of their mobile (or their full email) and is checked in; the page then shows their table and
-// seat as soon as staff choose it, and keeps showing it after a reload. When the event's Guest check-in
+// digits of their mobile (or their full email) and is checked in; the page then shows their table (never
+// the chair number: that is for staff, 0.84.8) as soon as staff choose it, and keeps showing it after a reload. When the event's Guest check-in
 // switch is on "First and last name (guest list)" (0.76; 0.83.1), the guest types their first and
 // last name as on their invitation: a name on the uploaded guest list checks that guest in and the
 // page waits for the table as above; any other name gets the desk code like every other failure.
 // On "Pick your name from the list (venue QR only)" (0.84), only a phone that scanned the reception
-// QR (its presence key) can check in: the guest chooses "SURNAME, First name" from a drop-down of
-// every guest on the list not yet here (0.84.2; grouped by the surname's first letter), taps Next
+// QR (its presence key) can check in: the guest types any part of their name, the list of
+// guests not yet here narrows to theirs (0.84.8; "SURNAME, First name"), they tap it
 // and "Yes, this is me"; or taps "I'm a walk-in" and types their surname,
 // first name and company. Either way the page then shows PENDING SEATING, and the table once staff
 // choose it. The phone's device id (random, kept in this browser) goes with each of these requests.
@@ -79,11 +79,11 @@ function render(st, { focus = true, at = Date.now() } = {}) {
   last = { ...st, at };
   store.set(`${STORE}:last`, JSON.stringify(last));
   const name = st.title || st.firstName || '';
-  kicker(st.state === 'seated' ? 'Your seat' : 'Guest check-in');
+  kicker(st.state === 'seated' ? 'Your table' : 'Guest check-in');
   if (st.state === 'seated') {
     store.del(`${STORE}:pending`);
-    // "Your table: TABLE 5 · Seat 3" (the table in capitals by the style, 0.84).
-    show(`<p class="tag seated" id="st-tag">SEATED</p><h1 tabindex="-1">Welcome${name ? `, ${esc(name)}` : ''}.</h1><p>Your table:</p><span class="big" id="table-no">Table ${esc(st.table)}</span>${st.seat ? `<p class="seat">Seat ${esc(st.seat)}</p>` : ''}${st.emailed ? '<p class="ok" id="mail-line">We have emailed your table to you as well.</p>' : '<p class="ok" id="mail-line">Screenshot this screen to show the usher.</p>'}<p class="keep" id="keep-open">Keep this page open in your browser: if your table changes, it updates here.</p>`, { focus });
+    // "Your table: TABLE 5" (in capitals by the style, 0.84); the chair number is for staff (0.84.8).
+    show(`<p class="tag seated" id="st-tag">SEATED</p><h1 tabindex="-1">Welcome${name ? `, ${esc(name)}` : ''}.</h1><p>Your table:</p><span class="big" id="table-no">Table ${esc(st.table)}</span>${st.emailed ? '<p class="ok" id="mail-line">We have emailed your table to you as well.</p>' : '<p class="ok" id="mail-line">Screenshot this screen to show the usher.</p>'}<p class="keep" id="keep-open">Keep this page open in your browser: if your table changes, it updates here.</p>`, { focus });
   } else if (st.state === 'pending') {
     if (!pendingSince) {
       pendingSince = Date.now();
@@ -108,7 +108,7 @@ async function poll() {
     const st = await r.json();
     backoff = 0;
     if (!st.unchanged) {
-      const changed = !last || last.state !== st.state || last.table !== st.table || last.seat !== st.seat;
+      const changed = !last || last.state !== st.state || last.table !== st.table;
       seq = st.seq;
       if (st.state === 'see_desk') {
         store.del(STORE);
@@ -258,57 +258,129 @@ async function loadNames() {
 }
 // A pick value works for 15 to 30 minutes: a list older than this is asked for again before sending.
 const LIST_FRESH_MS = 10 * 60000;
-function pickForm(chosen = '') {
+// Find your name by typing (0.84.8): any part of the surname or first name, from the first letter;
+// case, accents, spaces and hyphens do not matter ("dela cruz", "delacruz"), and each word typed
+// narrows the list. The phone filters the list it already has: no request per letter.
+const fold = (t) => t.toLowerCase().normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '');
+// A name's letters as one run (K), where each came from in the label (at) and where words start.
+function keyOf(label) {
+  const chars = [...label.normalize('NFC')];
+  let K = '';
+  const at = [];
+  const starts = [];
+  let prev = false;
+  chars.forEach((ch, i) => {
+    const f = fold(ch);
+    if (f && !prev) starts.push(K.length);
+    for (const c of f) { K += c; at.push(i); }
+    prev = Boolean(f);
+  });
+  return { chars, K, at, starts };
+}
+// Every word typed must start at a word of the name; null when one does not. The letters matched are kept.
+function matchOf(k, words) {
+  const hit = new Set();
+  let first = false;
+  for (const [n, w] of words.entries()) {
+    const j = k.starts.find((x) => k.K.startsWith(w, x));
+    if (j === undefined) return null;
+    if (!n && !j) first = true;
+    for (let i = j; i < j + w.length; i++) hit.add(k.at[i]);
+  }
+  return { first, hit };
+}
+const marked = (k, hit) => k.chars.map((c, i) => (hit.has(i) ? `<b>${esc(c)}</b>` : esc(c))).join('').replace(/<\/b><b>/g, '');
+const SHOW = 8;
+// shownAt: when the form was first shown (kept on No, go back, so a quick second pick is not "too fast").
+function pickForm(typed = '', shownAt = Date.now()) {
   if (!presenceKey()) return scanFirst();
-  if (!deviceId()) return withDevice(() => pickForm(chosen));
-  const shownAt = Date.now();
-  show(`<h1 tabindex="-1">Check in</h1><p id="pk-intro">Choose your name from the list.</p>
-    <label for="pk-sel">Your name</label>
-    <select id="pk-sel" aria-describedby="pk-help" disabled><option value="">Loading the names…</option></select>
+  if (!deviceId()) return withDevice(() => pickForm(typed, shownAt));
+  show(`<h1 tabindex="-1">Check in</h1><p id="pk-intro">Type your name, then tap it in the list.</p>
+    <label for="pk-q">Your name</label>
+    <input id="pk-q" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pk-list" aria-describedby="pk-help" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" maxlength="80" placeholder="Loading the names…" disabled />
     <p class="hint" id="pk-help" role="status" aria-live="polite"></p>
-    <button type="button" id="pk-next" disabled>Next</button>
+    <ul class="picks" id="pk-list" role="listbox" aria-label="Names"></ul>
     <div class="or"><span>Not on the list?</span></div>
     <button type="button" class="secondary" id="walkin">I'm a walk-in</button>`, { focus: false });
-  const sel = document.getElementById('pk-sel');
+  const q = document.getElementById('pk-q');
   const help = document.getElementById('pk-help');
-  const next = document.getElementById('pk-next');
+  const ul = document.getElementById('pk-list');
   document.getElementById('walkin').addEventListener('click', () => walkinForm());
   let list = null;
+  let keys = [];
+  let shown = [];
+  let active = -1;
+  const mark = (i) => {
+    active = i;
+    [...ul.children].forEach((li, n) => li.setAttribute('aria-selected', String(n === i)));
+    if (i < 0) q.removeAttribute('aria-activedescendant');
+    else q.setAttribute('aria-activedescendant', `pk-o${i}`);
+    ul.children[i]?.scrollIntoView({ block: 'nearest' });
+  };
+  const choose = (i) => shown[i] && confirmPick(shown[i], shownAt, list.loadedAt, q.value);
+  function filter() {
+    const words = q.value.normalize('NFC').split(/\s+/).map(fold).filter(Boolean);
+    if (!words.length) {
+      shown = [];
+      ul.innerHTML = '';
+      help.textContent = 'Type the first letters of your surname or first name.';
+    } else {
+      const hits = [];
+      keys.forEach((k, i) => {
+        const m = matchOf(k, words);
+        if (m) hits.push({ i, k, m });
+      });
+      hits.sort((x, y) => y.m.first - x.m.first);
+      shown = hits.slice(0, SHOW).map((h) => list.names[h.i]);
+      ul.innerHTML = hits.slice(0, SHOW).map((h, n) => `<li role="option" id="pk-o${n}" aria-selected="false">${marked(h.k, h.m.hit)}</li>`).join('');
+      const more = hits.length - shown.length;
+      help.textContent = !hits.length ? 'No name matches. Check the spelling, or tap I\'m a walk-in.' : `${hits.length} name${hits.length === 1 ? '' : 's'} found.${more ? ` ${more} more: keep typing.` : ''}`;
+    }
+    q.setAttribute('aria-expanded', String(shown.length > 0));
+    mark(-1);
+  }
   (async () => {
     const out = await loadNames();
-    if (!out) return noConnection(() => pickForm(chosen));
+    if (!out) return noConnection(() => pickForm(typed, shownAt));
     if (out.state !== 'names') return checkedIn(out, () => start(), PICK_HELP);
     list = out;
     if (!out.names.length) {
-      sel.innerHTML = '<option value="">No names to choose from</option>';
+      q.placeholder = '';
       help.textContent = 'There are no names to choose from. Tap I\'m a walk-in, or go to the registration desk.';
       return;
     }
-    // Grouped by the surname's first letter, so a long list is quick to scroll.
-    const groups = new Map();
-    out.names.forEach((x, i) => {
-      const letter = x.label.charAt(0).toUpperCase();
-      if (!groups.has(letter)) groups.set(letter, []);
-      groups.get(letter).push(`<option value="${i}"${x.label === chosen ? ' selected' : ''}>${esc(x.label)}</option>`);
-    });
-    sel.innerHTML = `<option value=""${chosen ? '' : ' selected'}>Choose your name</option>${[...groups].map(([l, o]) => `<optgroup label="${esc(l)}">${o.join('')}</optgroup>`).join('')}`;
-    sel.disabled = false;
-    next.disabled = sel.value === '';
-    help.textContent = `${out.names.length} name${out.names.length === 1 ? '' : 's'}, by surname.`;
+    keys = out.names.map((x) => keyOf(x.label));
+    q.disabled = false;
+    q.placeholder = 'e.g. Dela Cruz';
+    q.value = typed;
+    q.focus();
+    filter();
   })();
-  sel.addEventListener('change', () => {
-    next.disabled = sel.value === '';
+  q.addEventListener('input', filter);
+  q.addEventListener('keydown', (e) => {
+    const n = shown.length;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (n) mark(e.key === 'ArrowDown' ? (active + 1) % n : (active - 1 + n) % n);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      choose(active >= 0 ? active : n === 1 ? 0 : -1);
+    } else if (e.key === 'Escape' && q.value) {
+      e.preventDefault();
+      q.value = '';
+      filter();
+    }
   });
-  next.addEventListener('click', () => {
-    if (!list || sel.value === '') return;
-    confirmPick(list.names[Number(sel.value)], shownAt, list.loadedAt);
+  ul.addEventListener('click', (e) => {
+    const li = e.target.closest('li');
+    if (li) choose([...ul.children].indexOf(li));
   });
 }
-function confirmPick(choice, shownAt, loadedAt) {
+function confirmPick(choice, shownAt, loadedAt, typed = '') {
   show(`<h1 tabindex="-1">Is this you?</h1><p class="chosen" id="pk-chosen">${esc(choice.label)}</p>
     <form id="pf" novalidate>${TRAP}<button type="submit" id="go">Yes, this is me</button></form>
     <button type="button" class="secondary" id="pk-back">No, go back</button>`);
-  document.getElementById('pk-back').addEventListener('click', () => pickForm(choice.label));
+  document.getElementById('pk-back').addEventListener('click', () => pickForm(typed, shownAt));
   document.getElementById('pf').addEventListener('submit', async (e) => {
     e.preventDefault();
     const website = e.target.website.value;
@@ -317,10 +389,10 @@ function confirmPick(choice, shownAt, loadedAt) {
     let pick = choice.pick;
     if (Date.now() - loadedAt > LIST_FRESH_MS) {
       const fresh = await loadNames();
-      if (!fresh) return noConnection(() => confirmPick(choice, shownAt, loadedAt));
+      if (!fresh) return noConnection(() => confirmPick(choice, shownAt, loadedAt, typed));
       if (fresh.state !== 'names') return checkedIn(fresh, () => start(), PICK_HELP);
       const same = fresh.names.find((x) => x.label === choice.label);
-      if (!same) return pickForm();
+      if (!same) return pickForm(typed, shownAt);
       pick = same.pick;
     }
     const out = await pickPost('pick', { pick, website, elapsedMs: Date.now() - shownAt }, () => start());
@@ -418,7 +490,7 @@ async function inviteCall(method, path, body) {
   if (!r.ok) throw new Error(String(r.status));
   return r.json();
 }
-const seatLine = (s) => `Table ${esc(s.table)}${s.seat ? `, seat ${esc(s.seat)}` : ''}`;
+const seatLine = (s) => `Table ${esc(s.table)}`;
 function renderInvite(v, { focus = true, changing = false } = {}) {
   clearTimeout(inviteTimer);
   if (v.state !== 'invite') {
@@ -433,7 +505,7 @@ function renderInvite(v, { focus = true, changing = false } = {}) {
   const notice = { closed: '<p class="note" id="notice">Replies have closed. Please contact the organisers.</p>', door_closed: '<p class="note" id="notice">Check-in opens at the door on the night.</p>', checked_in: '' }[v.notice] || '';
   // At the door, or already in.
   if (v.door.checkedIn) {
-    if (v.seat) show(`<h1 tabindex="-1">Welcome${name ? `, ${esc(name)}` : ''}.</h1><p>Your seat is</p><span class="big" id="table-no">Table ${esc(v.seat.table)}</span>${v.seat.seat ? `<p class="seat">Seat ${esc(v.seat.seat)}</p>` : ''}<p class="ok">You're checked in. Show this screen to the usher.</p>`, { focus });
+    if (v.seat) show(`<h1 tabindex="-1">Welcome${name ? `, ${esc(name)}` : ''}.</h1><p>Your table:</p><span class="big" id="table-no">Table ${esc(v.seat.table)}</span><p class="ok">You're checked in. Show this screen to the usher.</p>`, { focus });
     else {
       show(`<h1 tabindex="-1">You're checked in${name ? `, ${esc(name)}` : ''}.</h1><p>We're choosing your table. This page updates by itself.</p>`, { focus });
       inviteTimer = setTimeout(() => inviteCall('GET', 'invite').then((x) => renderInvite(x, { focus: Boolean(x.seat) })).catch(() => {}), v.pollMs || 4000);
@@ -442,7 +514,7 @@ function renderInvite(v, { focus = true, changing = false } = {}) {
     return;
   }
   if (v.door.open) {
-    show(`<h1 tabindex="-1">Welcome${name ? `, ${esc(name)}` : ''}.</h1>${v.seat ? `<p>Your seat: <strong id="seat-line">${seatLine(v.seat)}</strong></p>` : ''}<p>Tap Check in when you arrive at the door.</p><button type="button" id="checkin">Check in</button>${notice}`, { focus });
+    show(`<h1 tabindex="-1">Welcome${name ? `, ${esc(name)}` : ''}.</h1>${v.seat ? `<p>Your table: <strong id="seat-line">${seatLine(v.seat)}</strong></p>` : ''}<p>Tap Check in when you arrive at the door.</p><button type="button" id="checkin">Check in</button>${notice}`, { focus });
     document.getElementById('checkin').addEventListener('click', async (e) => {
       e.currentTarget.disabled = true;
       e.currentTarget.textContent = 'Checking in…';

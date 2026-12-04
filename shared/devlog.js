@@ -29,6 +29,18 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.84.8-alpha',
+    date: '2026-12-04',
+    title: 'Guest page: find your name by typing; the chair number is for staff',
+    modules: ['customapp'],
+    notes: 'Asked by the client after an analysis (Baymard: 4 to 8 suggestions on a phone; the GOV.UK and APG combobox patterns). Chair number only: guests still see their table.',
+    changes: [
+      ['improved', 'customapp', 'public/js/event.js: pick mode is a search box (role=combobox, aria-controls a listbox) filtering the whole list (?all=1) on the phone: any word of the label from its first letter, case, accents and non-letters ignored, every word typed must match, surname matches first, at most 8 shown with the count, typed letters in <b>, arrow keys and Enter, Escape clears; No, go back keeps what was typed. The <select> with letter groups and Next is gone.'],
+      ['improved', 'customapp', 'Guests see the table only: statusOf() and inviteView() send seat: null, the seat and RSVP emails say Table N (subject and body), the page and kicker say Your table; outbox sameSeat/samePlace compare the table only, so a chair move within a table queues no email. Staff screens unchanged.'],
+      ['improved', 'customapp', 'test/customapp-public.test.js: the guest page budget is 44 KB (was 40 KB) for the search.'],
+    ],
+  },
+  {
     version: '0.84.7-alpha',
     date: '2026-12-03',
     title: 'The guest page in CORE\'s look (Ink band)',

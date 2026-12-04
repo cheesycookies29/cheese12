@@ -129,8 +129,9 @@ export function createOutbox(db, { transport, send = smtpSend, now = () => Date.
     setNotify(g.id, { state: 'queued', lastAt: m.createdAt, messageId: m.id });
     return m;
   }
-  const sameSeat = (a, b) => Boolean(a && b) && a.tableId === b.tableId && (a.seatNo ?? null) === (b.seatNo ?? null) && a.status === b.status;
-  const samePlace = (a, b) => Boolean(a && b) && a.tableId === b.tableId && (a.seatNo ?? null) === (b.seatNo ?? null);
+  // Guests are told their table, not their chair (0.84.8): a move to another chair at the same table sends nothing.
+  const sameSeat = (a, b) => Boolean(a && b) && a.tableId === b.tableId && a.status === b.status;
+  const samePlace = (a, b) => Boolean(a && b) && a.tableId === b.tableId;
   // A guest who said Yes and whose reserved seat staff then gave or moved: the reply email with the
   // new table (no personal link: CORE has no copy of it; it tells them to show their invitation's
   // QR code at the door).

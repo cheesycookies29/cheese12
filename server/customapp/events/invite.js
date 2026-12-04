@@ -69,7 +69,8 @@ export function inviteView(ev, g, tables, nowIso, notice = '') {
     guest: { name: g.name?.title ? `${g.name.title} ${g.name.last}` : g.name?.display || `${g.name?.first || ''} ${g.name?.last || ''}`.trim(), firstName: g.name?.first || '' },
     rsvp: answer, rsvpAt: g.rsvpReply?.at || null,
     canAnswer: !here && !ev.flags?.readOnly && !(closes && nowIso > closes),
-    seat: showSeat ? { table: t?.number ?? null, seat: g.seat.seatNo ?? null, status: isConfirmed(g.seat) ? 'seated' : 'reserved' } : null,
+    // The table only: the chair number is for staff (0.84.8).
+    seat: showSeat ? { table: t?.number ?? null, seat: null, status: isConfirmed(g.seat) ? 'seated' : 'reserved' } : null,
     waitingTable: answer === 'yes' && !g.seat && !here,
     door: { open: doorOpen(ev, nowIso) && !here, checkedIn: here, checkedInAt: here ? g.arrival.at : null },
     emailed: answer === 'yes' && Boolean(g.email) && !ev.flags?.emailPaused,

@@ -175,7 +175,7 @@ describe('Pick your name (0.84): the switch and the presence key', () => {
   });
 });
 
-describe('Pick your name: the whole list as a drop-down (0.84.2)', () => {
+describe('Pick your name: the whole list, found by typing (0.84.2; 0.84.8)', () => {
   const all = (t, { k = t.key, device = t.DEV, remote = '10.0.0.50' } = {}) => pub(t.c, 'GET', `/api/public/event/${t.code}/names?all=1`, {}, { remote, headers: { ...(k ? { 'x-event-key': k } : {}), ...(device ? { 'x-event-device': device } : {}) } });
   test('GIVEN pick mode WHEN the phone asks for the whole list THEN every guest on the list not yet here, "SURNAME, First name" by surname, two of a name with their company, and nothing else about them', async () => {
     const t = await setup();
@@ -224,23 +224,53 @@ describe('Pick your name: the whole list as a drop-down (0.84.2)', () => {
     assert.equal((await all(t, { device: t.DEV2 })).body.state, 'names');
   });
 
-  test('GIVEN the guest page WHEN in pick mode THEN a drop-down of the names (grouped by letter), Next, then Is this you?; a list older than 10 minutes is asked for again before the pick is sent', () => {
+  test('GIVEN the guest page WHEN in pick mode THEN a search box (a combobox) narrows the names as the guest types, a tap opens Is this you?, and a list older than 10 minutes is asked for again before the pick is sent (0.84.8)', () => {
     const src = fs.readFileSync(new URL('../public/js/event.js', import.meta.url), 'utf8');
     const form = src.slice(src.indexOf('async function loadNames()'), src.indexOf('// "I\'m a walk-in"'));
     assert.match(form, /names\?all=1/);
-    assert.match(form, /<select id="pk-sel"/);
-    assert.match(form, /<optgroup label=/);
-    assert.match(form, /Choose your name from the list\./);
-    assert.match(form, /id="pk-next"/);
+    assert.match(form, /<input id="pk-q" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pk-list"/);
+    assert.match(form, /<ul class="picks" id="pk-list" role="listbox"/);
+    assert.match(form, /Type your name, then tap it in the list\./);
+    assert.doesNotMatch(form, /<select|pk-next|optgroup/, 'the old drop-down is gone');
     assert.match(form, /Is this you\?/);
     assert.match(form, /Date\.now\(\) - loadedAt > LIST_FRESH_MS/);
-    assert.doesNotMatch(form, /names\?q=/, 'no type-ahead on the guest page');
-    // 0.84.3: no names (none left, or no list uploaded) says so plainly; Next is greyed until a name is chosen.
-    assert.match(form, /'<option value="">No names to choose from<\/option>'/);
+    assert.doesNotMatch(form, /names\?q=/, 'filtered on the phone: no request per letter');
     assert.match(form, /There are no names to choose from\. Tap I\\'m a walk-in, or go to the registration desk\./);
-    assert.doesNotMatch(form, /Everyone on the list has checked in/);
-    assert.match(fs.readFileSync(new URL('../public/event.html', import.meta.url), 'utf8'), /#pk-next:disabled \{ background: var\(--border\); border-color: var\(--border\); color: var\(--muted\); opacity: 1;/);
-    assert.match(fs.readFileSync(new URL('../public/js/poster.js', import.meta.url), 'utf8'), /pick: 'Scan, choose your name from the list, or tap I\\'m a walk-in\.'/);
+    assert.match(form, /No name matches\. Check the spelling, or tap I\\'m a walk-in\./);
+    assert.match(form, /const SHOW = 8;/);
+    assert.match(form, /getElementById\('pk-back'\)\.addEventListener\('click', \(\) => pickForm\(typed, shownAt\)\)/, 'No, go back keeps when the form was first shown');
+    assert.match(fs.readFileSync(new URL('../public/js/poster.js', import.meta.url), 'utf8'), /pick: 'Scan, type your name, or tap I\\'m a walk-in\.'/);
+  });
+
+  test('GIVEN the name search WHEN a guest types THEN any word of the name matches from its first letter, case, accents, spaces and hyphens do not matter, every word typed must match, and the typed letters are marked (0.84.8)', () => {
+    const src = fs.readFileSync(new URL('../public/js/event.js', import.meta.url), 'utf8');
+    const code = src.slice(src.indexOf('const fold = '), src.indexOf('const SHOW = 8;'));
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const { fold, keyOf, matchOf, marked } = new Function('esc', `${code}; return { fold, keyOf, matchOf, marked };`)(esc);
+    const words = (q) => q.normalize('NFC').split(/\s+/).map(fold).filter(Boolean);
+    const names = ['DELA CRUZ, Juan', 'DELGADO, Ana', 'NÚÑEZ, José', 'SANTOS-REYES, María', "O'BRIEN, Liam", 'REYES, Ana (Acme)'];
+    const find = (q) => names.filter((n) => matchOf(keyOf(n), words(q)));
+    assert.deepEqual(find('d'), ['DELA CRUZ, Juan', 'DELGADO, Ana']);
+    assert.deepEqual(find('dela cruz'), ['DELA CRUZ, Juan']);
+    assert.deepEqual(find('delacruz'), ['DELA CRUZ, Juan'], 'spaces do not matter');
+    assert.deepEqual(find('Dela-Cruz'), ['DELA CRUZ, Juan'], 'hyphens do not matter');
+    assert.deepEqual(find('cruz'), ['DELA CRUZ, Juan'], 'a later word of the surname');
+    assert.deepEqual(find('juan'), ['DELA CRUZ, Juan'], 'the first name');
+    assert.deepEqual(find('nunez'), ['NÚÑEZ, José'], 'accents do not matter');
+    assert.deepEqual(find('jose nú'), ['NÚÑEZ, José'], 'words in any order, accents typed or not');
+    assert.deepEqual(find('reyes'), ['SANTOS-REYES, María', 'REYES, Ana (Acme)']);
+    assert.deepEqual(find('reyes ana'), ['REYES, Ana (Acme)'], 'every word must match');
+    assert.deepEqual(find('obrien'), ["O'BRIEN, Liam"], 'apostrophes do not matter');
+    assert.deepEqual(find('ruz'), [], 'only from the start of a word');
+    assert.deepEqual(find('zzz'), []);
+    assert.equal(matchOf(keyOf('REYES, Ana (Acme)'), words('reyes')).first, true, 'a surname match is listed first');
+    assert.equal(matchOf(keyOf('SANTOS-REYES, María'), words('reyes')).first, false);
+    const k = keyOf('NÚÑEZ, José');
+    assert.equal(marked(k, matchOf(k, words('nun jo')).hit), '<b>NÚÑ</b>EZ, <b>Jo</b>sé');
+    const k2 = keyOf('DELA CRUZ, Juan');
+    assert.equal(marked(k2, matchOf(k2, words('delac')).hit), '<b>DELA</b> <b>C</b>RUZ, Juan');
+    const k3 = keyOf('<b>X</b>, Y');
+    assert.equal(marked(k3, new Set()), '&lt;b&gt;X&lt;/b&gt;, Y', 'escaped');
   });
 });
 
@@ -260,7 +290,7 @@ describe('Guest page: seated note and footer; Find guest: Upload guest list (0.8
     assert.match(page, /<small class="kicker" id="ev-kicker">Guest check-in<\/small>/);
     assert.match(page, /main \{ flex: 1; padding: 0 16px 32px; margin-top: -34px;/);
     const src = fs.readFileSync(new URL('../public/js/event.js', import.meta.url), 'utf8');
-    assert.match(src, /kicker\(st\.state === 'seated' \? 'Your seat' : 'Guest check-in'\)/);
+    assert.match(src, /kicker\(st\.state === 'seated' \? 'Your table' : 'Guest check-in'\)/);
     assert.match(src, /kicker\('Your invitation'\)/);
   });
 
@@ -572,7 +602,7 @@ describe('Pick your name (0.84): check-in, PENDING SEATING, the table, notificat
     // Staff (his owner) seat him; the phone shows the table and seat.
     assert.ok((await e.cmd('sam', { type: 'assign', guestId: juan.id, tableId: e.tables[3], seatNo: 2 })).ok);
     const st = (await status(r.body.token)).body;
-    assert.deepEqual([st.state, st.table, st.seat], ['seated', 3, 2]);
+    assert.deepEqual([st.state, st.table, st.seat], ['seated', 3, null]);
     // One notification per guest, however often.
     c.handle.customapp.arrivals.arrival(c.db.data.caEvents[0], e.guest('P1'));
     assert.equal(bell('lead').length, 1);
@@ -582,7 +612,7 @@ describe('Pick your name (0.84): check-in, PENDING SEATING, the table, notificat
   test('GIVEN a preferred guest with a reserved chair WHEN they pick their name THEN they are seated at once and nobody is told (not waiting)', async () => {
     const { e, pick, labelOf, bell } = await setup();
     const r = await pick((await labelOf('val', 'VALDEZ, Pia')).pick);
-    assert.deepEqual([r.body.state, r.body.table, r.body.seat], ['seated', 1, 3]);
+    assert.deepEqual([r.body.state, r.body.table, r.body.seat], ['seated', 1, null]);
     assert.equal(e.guest('V1').seat.status, 'confirmed');
     assert.equal(bell('lead').length, 0);
   });
@@ -632,7 +662,7 @@ describe('Pick your name (0.84): walk-ins', () => {
     assert.equal(sheet.door.walkIn, true);
     assert.ok((await e.cmd('lead', { type: 'assign', guestId: g.id, tableId: e.tables[4], seatNo: 1 })).ok);
     const st = (await status(r.body.token)).body;
-    assert.deepEqual([st.state, st.table, st.seat], ['seated', 4, 1]);
+    assert.deepEqual([st.state, st.table, st.seat], ['seated', 4, null]);
     assert.deepEqual(checkInvariants({ event: c.db.data.caEvents[0], tables: c.db.data.caTables, guests: c.db.data.caGuests }), []);
   });
 

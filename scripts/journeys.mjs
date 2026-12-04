@@ -703,7 +703,7 @@ await journey('Event guest page: closed, verify, pending, seated, referred, offl
   // Seated by staff: the page updates by itself, announces it and moves focus to the heading.
   await J.cmd(staffA, { type: 'assign', guestId: J.g('G1').id, tableId: J.t(3).id, seatNo: 2 });
   await p.waitForSelector('#table-no', { timeout: 9000 });
-  if ((await textOf(p, '#table-no')).trim() !== 'Table 3' || !/Seat 2/.test(await textOf(p, '#box'))) throw new Error(`Seated: ${await textOf(p, '#box')}`);
+  if ((await textOf(p, '#table-no')).trim() !== 'Table 3' || /seat 2/i.test(await textOf(p, '#box'))) throw new Error(`Seated: ${await textOf(p, '#box')}`);
   if (parseFloat(await p.$eval('#table-no', (e) => getComputedStyle(e).fontSize)) < 56) throw new Error('The table number is under 56 px.');
   if (!(await p.evaluate(() => document.activeElement?.tagName === 'H1'))) throw new Error('Focus did not move to the result heading.');
   if (!/^Updated \d{1,2}:\d{2}\s?[AP]M$/.test((await textOf(p, '#updated')).trim())) throw new Error(`Status line: ${await textOf(p, '#updated')}`);
@@ -1556,7 +1556,7 @@ await journey('Event check-in by name: the switch, a listed name checks in and s
   for (const x of [p, out, two, after]) if (GUEST_NEVER.test(await textOf(x))) throw new Error(`The guest page said: ${(await textOf(x)).match(GUEST_NEVER)[0]}`);
 });
 
-await journey('Event pick your name (venue QR only): the switch needs the presence key, a phone picks its name from the drop-down, PENDING SEATING, staff get the notification and seat the guest, the phone shows the table; a walk-in fills the form and is seated', async (pages) => {
+await journey('Event pick your name (venue QR only): the switch needs the presence key, a phone finds its name by typing (0.84.8), PENDING SEATING, staff get the notification and seat the guest, the phone shows the table and never the chair; a walk-in fills the form and is seated', async (pages) => {
   const P = await journeyEvent('Pick Gala', [evRow('K1', 'Juan', 'Dela Cruz', 'event.demo', { company: 'Northbay Bank' }), evRow('K2', 'Ana', 'Delgado', ''), evRow('K3', 'Maria', 'Santos', '', { company: 'Acme Corp' }), evRow('K4', 'Maria', 'Santos', '', { company: 'Harbor Life', mobile: '0917 555 0404' })]);
   // The Super Administrator: the choice is greyed until the presence key is on.
   const d = await signIn('eventlead.demo');
@@ -1579,25 +1579,47 @@ await journey('Event pick your name (venue QR only): the switch needs the presen
   pages.push(typed);
   await typed.goto(`${BASE}/event/${P.code}`);
   await typed.waitForSelector('#box h1');
-  if (!/Scan the QR code at the reception to check in\./.test(await textOf(typed, '#box h1')) || (await typed.locator('#pk-sel').count())) throw new Error(`Without the key: ${await textOf(typed, '#box')}`);
-  // A phone that scanned it: 3 letters, the list, the keyboard, Is this you?, Yes, this is me.
+  if (!/Scan the QR code at the reception to check in\./.test(await textOf(typed, '#box h1')) || (await typed.locator('#pk-q').count())) throw new Error(`Without the key: ${await textOf(typed, '#box')}`);
+  // A phone that scanned it (0.84.8): type, the list narrows, tap the name, Is this you?, Yes, this is me.
   const p = await guestPhone();
   pages.push(p);
   await p.goto(`${BASE}/event/${P.code}#k=${on.key}`);
-  await p.waitForSelector('#pk-sel:not([disabled])', { timeout: 8000 });
+  await p.waitForSelector('#pk-q:not([disabled])', { timeout: 8000 });
   if (new URL(p.url()).hash) throw new Error('The key stays in the address bar.');
-  if (!/Choose your name from the list\./.test(await textOf(p, '#pk-intro')) || (await textOf(p, 'label[for="pk-sel"]')).trim() !== 'Your name') throw new Error('The pick form is not as designed.');
-  if ((await p.$eval('#pk-sel', (e) => e.getBoundingClientRect().height)) < 52) throw new Error('The name list is under 52 px.');
-  if (!(await p.isDisabled('#pk-next'))) throw new Error('Next works before a name is chosen.');
-  // Every guest on the list, by surname, grouped by letter; two of a name show their company.
-  const labels = await p.$$eval('#pk-sel option', (os) => os.filter((o) => o.value !== '').map((o) => o.textContent.trim()));
-  if (JSON.stringify(labels) !== JSON.stringify(['DELA CRUZ, Juan', 'DELGADO, Ana', 'SANTOS, Maria (Acme Corp)', 'SANTOS, Maria (Harbor Life)'])) throw new Error(`The name list: ${labels.join(' | ')}`);
-  const groups = await p.$$eval('#pk-sel optgroup', (gs) => gs.map((g) => g.label));
-  if (JSON.stringify(groups) !== JSON.stringify(['D', 'S'])) throw new Error(`The letter groups: ${groups.join(' ')}`);
-  if (!/4 names, by surname\./.test(await textOf(p, '#pk-help'))) throw new Error(`The list's status line: ${await textOf(p, '#pk-help')}`);
-  if (await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) throw new Error('The pick form scrolls sideways at 390 px.');
-  await p.selectOption('#pk-sel', { label: 'DELA CRUZ, Juan' });
-  await p.click('#pk-next');
+  if (!/Type your name, then tap it in the list\./.test(await textOf(p, '#pk-intro')) || (await textOf(p, 'label[for="pk-q"]')).trim() !== 'Your name') throw new Error('The name search is not as designed.');
+  if ((await p.$eval('#pk-q', (e) => e.getBoundingClientRect().height)) < 52) throw new Error('The search box is under 52 px.');
+  if (await p.locator('#pk-sel, #pk-next').count()) throw new Error('The old drop-down is still there.');
+  if (await p.evaluate(() => document.activeElement?.id) !== 'pk-q') throw new Error('The search box does not have the focus.');
+  if (!/Type the first letters of your surname or first name\./.test(await textOf(p, '#pk-help')) || (await p.locator('#pk-list li').count())) throw new Error('Names show before anything is typed.');
+  const shown = async () => p.$$eval('#pk-list li', (ls) => ls.map((l) => l.textContent.trim()));
+  // One letter narrows; two of a name show their company; accents, spaces and the first name work.
+  await p.fill('#pk-q', 's');
+  if (JSON.stringify(await shown()) !== JSON.stringify(['SANTOS, Maria (Acme Corp)', 'SANTOS, Maria (Harbor Life)'])) throw new Error(`"s": ${(await shown()).join(' | ')}`);
+  if (!/2 names found\./.test(await textOf(p, '#pk-help')) || (await p.getAttribute('#pk-q', 'aria-expanded')) !== 'true') throw new Error(`The count line: ${await textOf(p, '#pk-help')}`);
+  await p.fill('#pk-q', 'd');
+  if (JSON.stringify(await shown()) !== JSON.stringify(['DELA CRUZ, Juan', 'DELGADO, Ana'])) throw new Error(`"d": ${(await shown()).join(' | ')}`);
+  for (const q of ['delacruz', 'Dela Cruz', 'juan', 'cruz ju']) {
+    await p.fill('#pk-q', q);
+    if (JSON.stringify(await shown()) !== JSON.stringify(['DELA CRUZ, Juan'])) throw new Error(`"${q}": ${(await shown()).join(' | ')}`);
+  }
+  if ((await p.$eval('#pk-list li b', (b) => b.textContent)) !== 'CRUZ' || (await p.$eval('#pk-list li', (e) => e.getBoundingClientRect().height)) < 52) throw new Error('The typed letters are not marked, or the row is under 52 px.');
+  await p.fill('#pk-q', 'zzz');
+  if (!/No name matches\. Check the spelling, or tap I'm a walk-in\./.test(await textOf(p, '#pk-help')) || (await p.getAttribute('#pk-q', 'aria-expanded')) !== 'false') throw new Error(`No match: ${await textOf(p, '#pk-help')}`);
+  // The keyboard: arrows move through the names, Enter opens the one marked.
+  await p.fill('#pk-q', 'de');
+  await p.press('#pk-q', 'ArrowDown');
+  await p.press('#pk-q', 'ArrowDown');
+  if ((await p.getAttribute('#pk-q', 'aria-activedescendant')) !== 'pk-o1' || (await p.getAttribute('#pk-o1', 'aria-selected')) !== 'true') throw new Error('The arrow keys do not move through the names.');
+  await p.press('#pk-q', 'Enter');
+  await p.waitForSelector('#pk-chosen');
+  if ((await textOf(p, '#pk-chosen')).trim() !== 'DELGADO, Ana') throw new Error(`Enter chose: ${await textOf(p, '#pk-chosen')}`);
+  // No, go back: what was typed is still there.
+  await p.click('#pk-back');
+  await p.waitForSelector('#pk-q:not([disabled])');
+  if ((await p.inputValue('#pk-q')) !== 'de' || (await shown()).length !== 2) throw new Error('Go back lost what was typed.');
+  if (await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) throw new Error('The name search scrolls sideways at 390 px.');
+  await p.fill('#pk-q', 'dela');
+  await p.click('#pk-list li >> text=DELA CRUZ, Juan');
   await p.waitForSelector('#pk-chosen');
   if ((await textOf(p, '#pk-chosen')).trim() !== 'DELA CRUZ, Juan' || !/Is this you\?/.test(await textOf(p, '#box h1'))) throw new Error(`The confirm: ${await textOf(p, '#box')}`);
   await p.waitForTimeout(1200);
@@ -1630,11 +1652,13 @@ await journey('Event pick your name (venue QR only): the switch needs the presen
   const table = (await textOf(p, '#table-no')).trim();
   if (!seatText.includes(table) || (await p.$eval('#table-no', (e) => getComputedStyle(e).textTransform)) !== 'uppercase') throw new Error(`The phone shows ${table}; staff chose "${seatText}".`);
   if (!/Your table:/.test(await textOf(p, '#box')) || (await textOf(p, '#st-tag')).trim() !== 'SEATED') throw new Error(`Seated: ${await textOf(p, '#box')}`);
+  // 0.84.8: the chair is for staff: the guest's phone never shows it.
+  if (/\bseat \d/i.test(await textOf(p, '#box'))) throw new Error(`The phone shows the chair: ${await textOf(p, '#box')}`);
   // 0.84.2: keep the page open for changes, and the quiet line at the bottom.
   if ((await textOf(p, '#keep-open')).trim() !== 'Keep this page open in your browser: if your table changes, it updates here.') throw new Error(`The keep-open note: ${await textOf(p, '#box')}`);
-  // 0.84.7 (Ink band): the CORE lockup at the bottom, and the kicker says Your seat.
+  // 0.84.7 (Ink band): the CORE lockup at the bottom, and the kicker says Your table (0.84.8).
   if ((await textOf(p, 'footer .lock')).trim() !== 'COREPowered by Lancaster' || !(await p.locator('footer .lock svg use').count())) throw new Error(`The CORE lockup: ${await textOf(p, 'footer')}`);
-  if ((await textOf(p, '#ev-kicker')).trim() !== 'Your seat') throw new Error(`The kicker on the seated screen: ${await textOf(p, '#ev-kicker')}`);
+  if ((await textOf(p, '#ev-kicker')).trim() !== 'Your table') throw new Error(`The kicker on the seated screen: ${await textOf(p, '#ev-kicker')}`);
   // A walk-in: a name on the list is told to pick it; a new name is checked in, seated, and sees the table.
   const w = await guestPhone();
   pages.push(w);
@@ -1653,8 +1677,9 @@ await journey('Event pick your name (venue QR only): the switch needs the presen
   await w.waitForSelector('#pk-find', { timeout: 8000 });
   if (!/Your name is on the guest list\./.test(await textOf(w, '#box h1'))) throw new Error(`A listed name as a walk-in: ${await textOf(w, '#box')}`);
   await w.click('#pk-find');
-  await w.waitForSelector('#pk-sel:not([disabled])', { timeout: 6000 });
-  if (!(await w.$$eval('#pk-sel option', (os) => os.map((o) => o.textContent.trim()))).includes('DELGADO, Ana')) throw new Error('Find my name does not list her name.');
+  await w.waitForSelector('#pk-q:not([disabled])', { timeout: 6000 });
+  await w.fill('#pk-q', 'delgado');
+  if (!(await w.$$eval('#pk-list li', (ls) => ls.map((l) => l.textContent.trim()))).includes('DELGADO, Ana')) throw new Error('Find my name does not find her name.');
   await w.click('#walkin');
   await w.waitForSelector('#w-surname');
   await w.fill('#w-surname', 'Domingo');
@@ -1668,7 +1693,7 @@ await journey('Event pick your name (venue QR only): the switch needs the presen
   if (!(await staffA('GET', '/api/notifications')).items.some((x) => x.title === 'Walk-in Rafael DOMINGO (Acme Corp) is waiting for a table')) throw new Error('Staff were not told of the walk-in.');
   if (!(await P.cmd(lead, { type: 'assign', guestId: rafael.id, tableId: P.t(13).id, seatNo: 2 })).ok) throw new Error('The walk-in could not be seated.');
   await w.waitForSelector('#table-no', { timeout: 12000 });
-  if ((await textOf(w, '#table-no')).trim() !== 'Table 13' || !/Seat 2/.test(await textOf(w, '#box'))) throw new Error(`The walk-in's phone: ${await textOf(w, '#box')}`);
+  if ((await textOf(w, '#table-no')).trim() !== 'Table 13' || /seat 2/i.test(await textOf(w, '#box'))) throw new Error(`The walk-in's phone: ${await textOf(w, '#box')}`);
   for (const x of [typed, p, w]) if (GUEST_NEVER.test(await textOf(x))) throw new Error(`The guest page said: ${(await textOf(x)).match(GUEST_NEVER)[0]}`);
   // Reception QR sheet with the key on (0.84.1): never the plain address; it offers a new key and its QR.
   await d.goto(`${BASE}/#/customapp/control?e=${P.id}`);
@@ -1689,11 +1714,11 @@ await journey('Event pick your name (venue QR only): the switch needs the presen
   await old.goto(`${BASE}/event/${P.code}#k=${on.key}`);
   // The old QR: the desk code at once, no surname box.
   await old.waitForFunction(() => /Please see the registration desk and show this code/.test(document.getElementById('box').textContent), null, { timeout: 8000 });
-  if (await old.locator('#pk-sel:not([disabled])').count()) throw new Error('The old QR still shows the name list.');
+  if (await old.locator('#pk-q:not([disabled])').count()) throw new Error('The old QR still shows the name list.');
   const now = await guestPhone();
   pages.push(now);
   await now.goto(`${BASE}/event/${P.code}#k=${fresh.key}`);
-  await now.waitForSelector('#pk-sel:not([disabled])', { timeout: 6000 });
+  await now.waitForSelector('#pk-q:not([disabled])', { timeout: 6000 });
   // Find guest (0.84.2): the Super Administrator uploads guests there, as in Setup.
   await d.goto(`${BASE}/#/customapp/find?e=${P.id}`);
   await d.waitForSelector('[data-upload-guests]');
@@ -1756,14 +1781,14 @@ await journey('Event invitation: invite, open the link, Yes, seated at once, ema
     await ph.click('#rsvp-yes');
     await ph.waitForSelector('#seat-line', { timeout: 8000 });
     const seatText = (await textOf(ph, '#seat-line')).trim();
-    if (!/^Table \d+, seat \d+$/.test(seatText)) throw new Error(`Seat line: ${seatText}`);
+    if (!/^Table \d+$/.test(seatText)) throw new Error(`Seat line (the table only, 0.84.8): ${seatText}`);
     const g1 = await guestOf(I, 'I1');
     if (g1.seat?.status !== 'reserved' || g1.arrival.state !== 'expected') throw new Error(`After Yes: ${JSON.stringify(g1.seat)} ${g1.arrival.state}`);
-    if (`Table ${g1.seat.number}, seat ${g1.seat.seatNo}` !== seatText) throw new Error('The page and the seat differ.');
-    // The confirmation email: the table and seat, and the same QR code.
+    if (`Table ${g1.seat.number}` !== seatText) throw new Error('The page and the seat differ.');
+    // The confirmation email: the table (never the chair), and the same QR code.
     const reply = await mailTo('i1@example.com', 2, 'confirmation');
     const replyText = parseMessage(reply.raw).text;
-    if (!replyText.includes(seatText) || !replyText.includes(link) || !/Content-ID: <qr\./.test(reply.raw)) throw new Error(`Confirmation email: ${replyText.slice(0, 200)}`);
+    if (!new RegExp(`${seatText}\\r?\\n`).test(replyText) || /, seat \d/.test(replyText) || !replyText.includes(link) || !/Content-ID: <qr\./.test(reply.raw)) throw new Error(`Confirmation email: ${replyText.slice(0, 200)}`);
     // Staff see it: Find guest's RSVP filter and the counts.
     await d.goto(`${BASE}/#/customapp/find?e=${I.id}&rsvp=yes`);
     await d.waitForSelector('#ca-results [data-guest]', { timeout: 8000 });

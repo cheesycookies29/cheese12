@@ -131,7 +131,8 @@ describe('Seat on confirmation: the rsvp command', () => {
     const m = w.db.data.caOutbox.at(-1);
     assert.deepEqual([m.kind, m.guestId, m.state, m.tokenSealed, m.linkBase], ['rsvp', 'g-A', 'queued', 'mem:sealed', 'https://ltdc-core.com']);
     assert.deepEqual(m.seat, { tableId: 't3', number: 3, seatNo: 1 });
-    assert.match(m.body, /Table 3, seat 1/);
+    assert.match(m.body, /Table 3\n/);
+    assert.doesNotMatch(m.body + m.subject, /seat 1/, 'the table, never the chair (0.84.8)');
     assert.equal(w.g('A').notify.state, 'queued');
     w.reply('B', 'yes');
     assert.equal(w.db.data.caOutbox.length, 1, 'no address, no email');
@@ -269,7 +270,9 @@ describe('Invitations through CORE', () => {
       await t.drain();
       const reply = t.sentTo('ana@guest.example').at(-1);
       const text = parseMessage(reply.raw).text;
-      assert.match(text, new RegExp(`Table ${yes.body.seat.table}, seat ${yes.body.seat.seat}`));
+      assert.match(text, new RegExp(`Table ${yes.body.seat.table}\n`));
+      assert.equal(yes.body.seat.seat, null, 'the chair is for staff (0.84.8)');
+      assert.doesNotMatch(text, /, seat \d/);
       assert.equal(t.linkOf(reply.raw), link, 'the same personal link');
       assert.deepEqual(parseMessage(reply.raw).attachments[0].data, qrPng(link, { scale: 6 }));
       // Staff: the RSVP filter and the history's actor.
@@ -354,7 +357,7 @@ describe('Invitations through CORE', () => {
       await t.e.cmd('lead', { type: 'table.update', tableId: t.e.tables[4], capacity: 2 });
       await t.e.cmd('lead', { type: 'reserve', guestId: who.id, tableId: t.e.tables[4], seatNo: 2, reason: 'Said yes' });
       await t.drain();
-      assert.match(parseMessage(t.sentTo(who.email).at(-1).raw).text, /Table 4, seat 2/);
+      assert.match(parseMessage(t.sentTo(who.email).at(-1).raw).text, /Table 4\n(?![\s\S]*seat 2)/);
     } finally {
       t.done();
     }
@@ -367,14 +370,14 @@ describe('Invitations through CORE', () => {
       await t.drain();
       const tok = t.tokenOf(t.linkOf(t.sentTo('maria@guest.example')[0].raw));
       const yes = await t.reply(tok, 'yes');
-      assert.deepEqual([yes.body.seat.table, yes.body.seat.seat, yes.body.seat.status], [1, 4, 'reserved'], 'a preferred guest keeps their reservation');
+      assert.deepEqual([yes.body.seat.table, yes.body.seat.seat, yes.body.seat.status], [1, null, 'reserved'], 'a preferred guest keeps their reservation');
       assert.equal(yes.body.door.open, false);
       assert.equal((await t.door(tok)).body.notice, 'door_closed');
       await openForGuests(t.c, t.e);
       const v = await t.open(tok);
       assert.deepEqual([v.body.door.open, v.body.canAnswer], [true, false], 'replies close when the doors open');
       const inside = await t.door(tok);
-      assert.deepEqual([inside.body.door.checkedIn, inside.body.seat.table, inside.body.seat.seat, inside.body.seat.status], [true, 1, 4, 'seated']);
+      assert.deepEqual([inside.body.door.checkedIn, inside.body.seat.table, inside.body.seat.seat, inside.body.seat.status], [true, 1, null, 'seated']);
       const p1 = t.e.guest('P1');
       assert.deepEqual([p1.arrival.state, p1.arrival.via, p1.seat.status, (p1.statusTokens || []).length], ['checked_in', 'qr', 'confirmed', 0]);
       const ch = t.c.db.data.caChanges.at(-1);
