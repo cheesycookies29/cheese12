@@ -4736,6 +4736,11 @@ a.dm-main:hover strong { color: var(--brand-text); }
 .ca-groupbar { position: sticky; bottom: 8px; z-index: 15; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding: 10px 12px; background: var(--brand-soft); border: 1px solid var(--brand-line); border-radius: var(--radius-sm); box-shadow: var(--shadow); }
 .ca-groupbar .grow { flex: 1 1 140px; font-weight: 600; }
 .ca-groupbar .btn { min-height: 44px; }
+/* Select, then remove (0.85.6): the Select button above the list, and its bar in red. */
+.ca-seltools { display: flex; justify-content: flex-end; margin: 8px 0 6px; }
+.ca-seltools .btn.on { background: var(--brand-soft); border-color: var(--brand-line); color: var(--brand-text); }
+.ca-removebar { background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 30%, var(--surface)); }
+.ca-removebar .btn[disabled] { opacity: 0.55; cursor: not-allowed; }
 .ca-split { font-weight: 600; margin: 4px 0 10px; }
 .ca-walkin-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 0; }
 .ca-walkin-row .btn { min-height: 44px; }

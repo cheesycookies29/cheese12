@@ -9,6 +9,10 @@ order: 2
 
 ## December 2026
 
+### Find guest: select guests and remove them at once (0.85.6)
+- Corp Comm YEP tool: the Super Administrator has **Select** above the list on **Find guest**. Tick guests, or **Select all** (every guest the search and filters find), then **Remove selected** takes them all off the list in one step, freeing their seats. See [Add, edit or remove a guest](custom-app-events#add-edit-or-remove-a-guest-super-administrator).
+- A guest removed from the list is now also taken out of the staff bell (*… is waiting for a table*).
+
 ### The first name in the guest page greeting; fixes to sounds and Cancel my check-in (0.85.5)
 - Corp Comm YEP tool: the guest page and the invitation page greet a guest who has a title with their first name too: *Welcome, Ms. Ana Dela Cruz.* (it said *Ms. Dela Cruz*). Guests without a title are greeted by their first name, as before. See [The guest page](custom-app-events#the-guest-page).
 - Corp Comm YEP tool: a guest who cancels their check-in now stays on *Your check-in is cancelled.* (a status check on its way could replace it), and is taken out of the staff bell. A guest who checks in again chimes again on My queue. **Sound on** plays its test chime on the first tap. See [The guest page](custom-app-events#the-guest-page).

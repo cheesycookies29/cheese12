@@ -970,6 +970,18 @@ describe('Cancel my check-in (0.85.4)', () => {
     assert.equal(bell('sam').length, 1);
   });
 
+  test('GIVEN staff were told of arrivals WHEN the Super Administrator removes the guests (Remove selected, or one by one) THEN their notifications leave every bell (bug hunt 0.85.6)', async () => {
+    const { c, e, walkin, bell } = await setup();
+    await walkin({ surname: 'Lim', first: 'Ben', company: 'Acme' });
+    await walkin({ surname: 'Tan', first: 'Cy', company: 'Acme' }, { remote: '10.0.0.51' });
+    assert.equal(bell('sam').length, 2);
+    const idOf = (last) => c.db.data.caGuests.find((g) => g.eventId === e.id && g.name?.last === last).id;
+    assert.ok((await e.cmd('lead', { type: 'guest.removeMany', guestIds: [idOf('Lim')] })).ok);
+    assert.equal(bell('sam').length, 1, 'only the guest still on the list');
+    assert.ok((await e.cmd('lead', { type: 'guest.remove', guestId: idOf('Tan') })).ok);
+    for (const who of ['lead', 'sam', 'tess']) assert.deepEqual(bell(who), [], who);
+  });
+
   test('GIVEN the staff sound watch WHEN boards arrive THEN the first board is silent, a guest sent back to waiting is silent, the same guest checking in again chimes, and a table change chimes (bug hunt 0.85.5)', async () => {
     globalThis.document ??= { documentElement: { dataset: {} } };
     const { soundWatch } = await import('../public/js/views/customapp-live.js');

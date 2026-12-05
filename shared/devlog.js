@@ -29,6 +29,18 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.85.6-alpha',
+    date: '2026-12-05',
+    title: 'Find guest: select guests, Select all, Remove selected',
+    modules: ['customapp'],
+    notes: 'Asked for by the client: "On the Find guest list, add an option to select all then remove guests." The bug hunt (/code-review high) found four issues, all fixed before release: the bell fix below, and in the new screen a failed removal no longer clears the ticks, Select all overtaken by a search typed meanwhile ticks nobody, and the keyboard focus stays on the bar\'s button.',
+    changes: [
+      ['new', 'customapp', 'Find guest (Super Administrator): Select puts a tick box on every guest; Select all ticks every guest the search and filters find (loading the rest of a long list); Remove selected confirms the count, seats freed and guests checked in, then removes them in one change.'],
+      ['new', 'customapp', 'Command guest.removeMany (Super Administrator): as guest.remove for each guest, in one commit and one history entry; guests already off the list are skipped; in CHANGE_TYPES and the history.'],
+      ['fixed', 'customapp', 'A guest removed from the list (Remove from the list…, or Remove selected) leaves the staff bell ("… is waiting for a table") and any arrivals summary not sent yet. Found by the bug hunt.'],
+    ],
+  },
+  {
     version: '0.85.5-alpha',
     date: '2026-12-05',
     title: 'Bug hunt before every push; five fixes to 0.85.4; the first name in the guest page greeting',

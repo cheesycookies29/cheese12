@@ -84,7 +84,7 @@ export function registerCustomApp(route, db, { audit = null, requirePassword, li
   if (safetyTimers) safety.start();
   monitor?.check('customapp-events', () => safety.monitorCheck());
   route('GET', '/api/customapp/apps', 'customapp.use', () => ({ apps: APPS }));
-  registerEventRoutes(route, db, { ctx, audit, requirePassword, limits, gate, safety, clock, outbox, count429 });
+  registerEventRoutes(route, db, { ctx, audit, requirePassword, limits, gate, safety, clock, outbox, count429, arrivals });
   registerPublicRoutes(route, db, { ctx, gate, limits, clock, pickKey, arrivals });
   registerInviteRoutes(route, db, { ctx, gate, limits, clock, vault: outbox.vault, outbox, audit, ...(outboxOpts.send ? { send: outboxOpts.send } : {}) });
   registerScanRoutes(route, db, { limits });

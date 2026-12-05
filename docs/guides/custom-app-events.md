@@ -286,9 +286,13 @@ For a change to one guest, there is no need to upload a file:
 - **Edit details…** (on the guest's sheet, under **Details**): change the name, company, designation, industry, classification, email, mobile or **Desk only**. Email and mobile are shown masked: leave them blank to keep them, or type a new one. A seated guest's classification can change only to one their table takes: move them first.
 - **Remove from the list…** (on the guest's sheet): the guest leaves every list and count. If they have a seat or a reserved chair, it is freed; if they are checked in, their phone says to see the registration desk. The change is in the event's history. **Add guest** (or an upload with them in it) puts them back, as the same guest.
 
+- **Select**, then **Remove selected** (on **Find guest**, above the list): to take several guests off at once. Tap **Select**: every guest gets a tick box, and a red bar opens under the list. Tick guests (a tap on a name ticks it too), or tap **Select all** to tick every guest the search and filters find, including the ones further down a long list. **Remove selected** says how many, and how many seats are freed and guests checked in, then removes them all in one change, each as **Remove from the list…** would. A new search or filter unticks the guests it hides, so only guests you can see are removed. **Done** closes the bar.
+
 Staff see none of these: they tell the Super Administrator.
 
 ![Add guest on Find guest](custom-app-events-find-add.jpg)
+
+![Select guests on Find guest, with the Remove selected bar](custom-app-events-find-select.jpg)
 
 ### The guest page
 

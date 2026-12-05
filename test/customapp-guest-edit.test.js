@@ -103,3 +103,65 @@ describe('0.84.5: add, edit and remove a guest on Find guest', async () => {
     assert.equal((await lead('GET', `${e.base}/guests?offset=-5&limit=1`)).offset, 0);
   });
 });
+
+// 0.85.6: Find guest → Select → Select all → Remove selected, one command for all of them.
+describe('0.85.6: remove the selected guests at once', async () => {
+  const c = await company();
+  const e = await eventWith(c, {
+    rows: [
+      ['A1', 'Ben', 'Reyes', 'Acme', 'Banking', 'ben@example.com', '0917 000 0001', 'regular', 'sam', '', ''],
+      ['A2', 'Cora', 'Lim', 'Acme', 'Banking', 'cora@example.com', '0917 000 0002', 'regular', 'sam', '', ''],
+      ['A3', 'Dan', 'Tan', 'Acme', 'Banking', 'dan@example.com', '0917 000 0003', 'regular', 'sam', '', ''],
+      ['A4', 'Eva', 'Go', 'Acme', 'Banking', 'eva@example.com', '0917 000 0004', 'regular', 'sam', '', ''],
+    ],
+  });
+  const ids = (...refs) => refs.map((r) => e.guest(r).id);
+  const changes = () => c.db.data.caChanges.filter((x) => x.eventId === e.id && x.type === 'guest.removeMany');
+
+  test('GIVEN event staff WHEN they remove several guests THEN refused, nobody is removed', async () => {
+    const r = await e.cmd('sam', { type: 'guest.removeMany', guestIds: ids('A1', 'A2') });
+    assert.ok(r.status >= 400 && r.status < 500, JSON.stringify(r));
+    assert.equal(e.guest('A1').active, true);
+    assert.equal(changes().length, 0);
+  });
+  test('GIVEN a seated, checked-in guest, one not arrived and one already removed WHEN the Super Administrator removes all three THEN the two still on the list go in one change, the seat is freed', async () => {
+    assert.ok((await e.cmd('sam', { type: 'checkIn', guestId: e.guest('A1').id })).ok);
+    assert.ok((await e.cmd('sam', { type: 'assign', guestId: e.guest('A1').id, tableId: e.tables[4], seatNo: 2 })).ok);
+    assert.ok((await e.cmd('lead', { type: 'guest.remove', guestId: e.guest('A3').id })).ok);
+    const r = await e.cmd('lead', { type: 'guest.removeMany', guestIds: [...ids('A1', 'A2', 'A3'), e.guest('A1').id] });
+    assert.ok(r.ok, JSON.stringify(r));
+    assert.equal(r.removed, 2);
+    assert.equal(r.seatsFreed, 1);
+    assert.equal(r.skipped, 1, 'A3 was already off the list');
+    for (const ref of ['A1', 'A2']) {
+      const g = e.guest(ref);
+      assert.equal(g.active, false, ref);
+      assert.equal(g.seat, null, ref);
+      assert.deepEqual(g.statusTokens, [], ref);
+    }
+    assert.equal(e.guest('A4').active, true, 'a guest not selected stays');
+    const table = (await c.as.lead('GET', e.base)).tables.find((t) => t.id === e.tables[4]);
+    assert.equal(table.claims, 0, 'the chair is free again');
+    assert.equal(changes().length, 1, 'one change for all of them');
+    assert.deepEqual([...changes()[0].guestIds].sort(), ids('A1', 'A2').sort());
+    const list = (await c.as.lead('GET', `${e.base}/guests?limit=300`)).guests.map((g) => g.id);
+    assert.deepEqual(list, ids('A4'));
+  });
+  test('GIVEN guests already off the list, none chosen, or one not in this event WHEN removed THEN 400 or 404, nothing changes', async () => {
+    assert.equal((await e.cmd('lead', { type: 'guest.removeMany', guestIds: ids('A1', 'A3') })).status, 400);
+    assert.equal((await e.cmd('lead', { type: 'guest.removeMany', guestIds: [] })).status, 400);
+    assert.equal((await e.cmd('lead', { type: 'guest.removeMany' })).status, 400);
+    const r = await e.cmd('lead', { type: 'guest.removeMany', guestIds: [e.guest('A4').id, 'nope'] });
+    assert.ok(r.status >= 400 && r.status < 500, JSON.stringify(r));
+    assert.equal(e.guest('A4').active, true, 'one unknown id refuses the whole change');
+    assert.equal(changes().length, 1);
+  });
+  test('GIVEN the Find guest screen THEN the Super Administrator has Select, Select all and Remove selected, and the history names the change', async () => {
+    const fs = await import('node:fs');
+    const src = fs.readFileSync(new URL('../public/js/views/customapp.js', import.meta.url), 'utf8');
+    assert.match(src, /ev\.role === 'super' \? html`<p class="ca-seltools">/);
+    assert.match(src, /Select all \$\{loaded\.total\}/);
+    assert.match(src, /type: 'guest\.removeMany', guestIds/);
+    assert.match(src, /'guest\.removeMany': 'Removed from the list \(with others\)'/);
+  });
+});

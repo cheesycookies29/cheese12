@@ -157,6 +157,7 @@
   {"file": "custom-app-events-find.jpg", "user": "eventlead.demo", "url": "/#/customapp/find?status=waiting", "viewport": "phone", "wait": 1200},
   {"file": "custom-app-events-find-upload.jpg", "user": "eventlead.demo", "url": "/#/customapp/find", "click": ["[data-upload-guests]"], "wait": 1200},
   {"file": "custom-app-events-find-add.jpg", "user": "eventlead.demo", "url": "/#/customapp/find", "click": ["[data-add-guest]"], "fill": {".modal [name=first]": "Nico", ".modal [name=last]": "Nuevo", ".modal [name=company]": "Bitwise"}, "wait": 1200},
+  {"file": "custom-app-events-find-select.jpg", "user": "eventlead.demo", "url": "/#/customapp/find", "click": ["[data-select-mode]", "#ca-results li:nth-child(1) [data-rm]", "#ca-results li:nth-child(3) [data-rm]"], "wait": 1200},
   {"file": "custom-app-events-sheet.jpg", "user": "eventlead.demo", "url": "/#/customapp/find?status=waiting", "viewport": "phone", "click": ["[data-guest] >> nth=0", ".ca-table:not([disabled]) >> nth=0"], "wait": 1000},
   {"file": "custom-app-events-tables.jpg", "user": "event.demo", "url": "/#/customapp/tables", "wait": 1200},
   {"file": "custom-app-events-control.jpg", "user": "eventlead.demo", "url": "/#/customapp/control", "wait": 1200},

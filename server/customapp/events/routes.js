@@ -38,7 +38,7 @@ export { eventCounts } from './counts.js';
 import { eventCounts } from './counts.js';
 
 // opts: { ctx (commit context), audit, requirePassword(user, password), limits }
-export function registerEventRoutes(route, db, { ctx, audit, requirePassword = () => {}, limits = { hit() {} }, gate = null, safety = null, clock = () => Date.now(), outbox = null, count429 = () => 0 }) {
+export function registerEventRoutes(route, db, { ctx, audit, requirePassword = () => {}, limits = { hit() {} }, gate = null, safety = null, clock = () => Date.now(), outbox = null, count429 = () => 0, arrivals = null }) {
   const users = () => db.data.users || [];
   const nameOf = (id) => users().find((u) => u.id === id)?.name || '';
   const canManage = (u) => userCan(u, 'customapp.manage');
@@ -228,6 +228,9 @@ export function registerEventRoutes(route, db, { ctx, audit, requirePassword = (
     if (!roleOf(ev, user, canManage(user))) throw new HttpError(404, 'That event is not there, or you do not have access to it.');
     if (['setSuperAdmin', 'import', 'selfCheckIn', 'selfRegister', 'selfUndoCheckIn', 'setQrKey', 'invite', 'inviteOpened'].includes(body?.type)) throw bad('Use the screen made for that.');
     const r = commit(ctx, ev.id, user, body);
+    // A guest taken off the list leaves the staff bell ("… is waiting for a table") and any summary
+    // not sent yet (0.85.6), as one who cancels on their phone does.
+    if ((body.type === 'guest.remove' || body.type === 'guest.removeMany') && !r.unchanged) for (const gid of r.guestIds || []) arrivals?.withdraw?.(ev, gid);
     const now = mustEvent(db, ev.id);
     const state = stateOf(db, now);
     const role = roleOf(now, user, canManage(user));

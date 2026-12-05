@@ -94,7 +94,7 @@ export const OUTBOX_STATES = Object.freeze(['queued', 'sending', 'sent', 'failed
 // store). A closed set, so a later push transport can reuse the records as they are.
 export const CHANGE_TYPES = Object.freeze([
   'event.create', 'event.update', 'room.set', 'setSuperAdmin', 'setFlag', 'importAck', 'import',
-  'table.add', 'table.update', 'table.relocate', 'guest.update', 'guest.remove',
+  'table.add', 'table.update', 'table.relocate', 'guest.update', 'guest.remove', 'guest.removeMany',
   'checkIn', 'undoCheckIn', 'selfCheckIn', 'assign', 'transfer', 'swap', 'unseat', 'reserve', 'release',
   // Tier 1 (0.72): delegation, the guest page's status tokens and the QR presence key.
   'delegateGuests', 'delegateTables', 'revokeTokens', 'setQrKey',

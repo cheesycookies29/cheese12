@@ -1226,7 +1226,7 @@ await journey('Find guest: the Super Administrator adds a guest, edits their det
   pages.push(s);
   await s.goto(`${BASE}/#/customapp/find?e=${F.id}`);
   await s.waitForSelector('[data-walkin]');
-  if (await s.locator('[data-add-guest]').count()) throw new Error('Staff are offered Add guest.');
+  if (await s.locator('[data-add-guest], [data-select-mode]').count()) throw new Error('Staff are offered Add guest or Select.');
   await s.fill('#ca-q', 'Edits');
   await s.locator('#ca-results [data-guest]').first().click();
   await s.waitForSelector('.ca-sheet [data-checkin], .ca-sheet .ca-step');
@@ -1251,6 +1251,70 @@ await journey('Find guest: the Super Administrator adds a guest, edits their det
   await p.waitForFunction(() => !document.querySelector('.ca-sheet'), null, { timeout: 5000 });
   const left = (await lead('GET', `${F.base}/guests?q=Nuevo`)).guests;
   if (left.length) throw new Error('The removed guest is still on the list.');
+});
+
+// Select, then remove (0.85.6): tick guests, or Select all (loading the rest of a long list), then
+// Remove selected, one confirm for all of them.
+await journey('Find guest: the Super Administrator selects guests (a tap, Select all on a search, Select all of a long list) and removes them at once', async (pages) => {
+  const many = Array.from({ length: 130 }, (_, i) => [`S${i + 1}`, `Guest${i + 1}`, `Sel${String(i + 1).padStart(3, '0')}`, 'Acme', 'Banking', '', `0917 810 ${String(1000 + i)}`, 'regular', '']);
+  const S = await journeyEvent('Select Gala', many);
+  const p = await signIn('eventlead.demo');
+  pages.push(p);
+  await p.goto(`${BASE}/#/customapp/find?e=${S.id}`);
+  await p.waitForFunction(() => /Showing 100 of 130 guests/.test(document.querySelector('#ca-count')?.textContent || ''), null, { timeout: 8000 });
+  const bar = () => textOf(p, '[data-removebar]');
+  await p.click('[data-select-mode]');
+  await p.waitForFunction(() => document.querySelectorAll('#ca-results [data-rm]').length === 100, null, { timeout: 5000 });
+  if (!/Select all 130/.test(await bar())) throw new Error(`The bar does not offer Select all 130: ${await bar()}`);
+  if (!(await p.locator('[data-rm-go]').isDisabled())) throw new Error('Remove selected is offered with nobody ticked.');
+  // A tap on a guest ticks them; their sheet does not open.
+  await p.locator('#ca-results [data-guest]').first().click();
+  await p.waitForFunction(() => /1 guest selected/.test(document.querySelector('[data-removebar]')?.textContent || ''), null, { timeout: 4000 });
+  if (await p.locator('.ca-sheet').count()) throw new Error('A tap while selecting opened the guest sheet.');
+  // A search, Select all, Remove selected: only the guests found.
+  await p.fill('#ca-q', 'Sel12');
+  await p.waitForFunction(() => /All 10 guests shown/.test(document.querySelector('#ca-count')?.textContent || ''), null, { timeout: 5000 });
+  if (!/Tick the guests/.test(await bar())) throw new Error(`A guest the search hides is still ticked: ${await bar()}`);
+  await p.click('[data-rm-all]');
+  await p.waitForFunction(() => /10 guests selected/.test(document.querySelector('[data-removebar]')?.textContent || ''), null, { timeout: 4000 });
+  // A removal that fails (bug hunt 0.85.6): the error is shown and the ticks stay, to try again.
+  await p.route('**/commands', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Not saved: try again.', code: 'not_saved' }) }), { times: 1 });
+  await p.click('[data-rm-go]');
+  await p.click('.modal-backdrop:last-child button.danger');
+  await p.waitForFunction(() => /Not saved/.test(document.getElementById('toast')?.textContent || ''), null, { timeout: 4000 });
+  await p.waitForFunction(() => /10 guests selected/.test(document.querySelector('[data-removebar]')?.textContent || '') && document.querySelectorAll('#ca-results [data-rm]:checked').length === 10, null, { timeout: 4000 });
+  await p.click('[data-rm-go]');
+  const ask = await textOf(p, '.modal-backdrop:last-child');
+  if (!/Remove 10 guests from the guest list/.test(ask)) throw new Error(`The confirm does not say how many: ${ask}`);
+  await p.click('.modal-backdrop:last-child button.danger');
+  await p.waitForFunction(() => /No guest matches/.test(document.querySelector('#ca-results')?.textContent || ''), null, { timeout: 5000 });
+  const left = (await lead('GET', `${S.base}/guests?limit=300`)).guests;
+  if (left.length !== 120 || left.some((g) => /Sel12\d/.test(g.displayName || ''))) throw new Error(`Not the 10 found were removed: ${left.length} left.`);
+  // Select all on the whole list loads the guests past the first 100.
+  await p.fill('#ca-q', '');
+  await p.waitForFunction(() => /Showing 100 of 120 guests/.test(document.querySelector('#ca-count')?.textContent || ''), null, { timeout: 5000 });
+  // Select all overtaken by a search typed while the rest of the list loads: it ticks nobody.
+  await p.route((u) => u.pathname.endsWith('/guests') && u.searchParams.get('limit') === '120', async (r) => {
+    await new Promise((ok) => setTimeout(ok, 1200));
+    await r.continue().catch(() => {});
+  }, { times: 1 });
+  await p.click('[data-rm-all]');
+  await p.fill('#ca-q', 'Sel00');
+  await p.waitForFunction(() => /All 9 guests shown/.test(document.querySelector('#ca-count')?.textContent || ''), null, { timeout: 5000 });
+  await p.waitForTimeout(1500);
+  if (!/Tick the guests/.test(await bar())) throw new Error(`Select all ticked guests of a search typed meanwhile: ${await bar()}`);
+  await p.fill('#ca-q', '');
+  await p.waitForFunction(() => /Showing 100 of 120 guests/.test(document.querySelector('#ca-count')?.textContent || ''), null, { timeout: 5000 });
+  // From the keyboard: Select all, and the focus stays on its button.
+  await p.focus('[data-rm-all]');
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(() => /120 guests selected/.test(document.querySelector('[data-removebar]')?.textContent || '') && document.querySelectorAll('#ca-results [data-rm]:checked').length === 120, null, { timeout: 8000 });
+  if (!(await p.evaluate(() => document.activeElement?.hasAttribute('data-rm-all')))) throw new Error('Select all lost the keyboard focus.');
+  await p.click('[data-rm-all]');
+  await p.waitForFunction(() => /Tick the guests/.test(document.querySelector('[data-removebar]')?.textContent || ''), null, { timeout: 4000 });
+  await p.click('[data-rm-done]');
+  await p.waitForFunction(() => !document.querySelector('#ca-results [data-rm]') && document.querySelector('[data-removebar]')?.hidden, null, { timeout: 4000 });
+  if ((await lead('GET', `${S.base}/guests?limit=300`)).guests.length !== 120) throw new Error('Clear or Done removed someone.');
 });
 
 // ----- CUSTOM APP (0.73, Tier 2): groups, walk-ins and substitutes, email cut, Event control -----

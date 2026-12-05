@@ -944,6 +944,27 @@ const COMMANDS = {
       result: { guestId: g.id },
     };
   },
+  // Remove several guests at once (0.85.6, Find guest → Select → Remove selected): the Super
+  // Administrator, in one change, each as guest.remove does. Guests already off the list (removed
+  // on another screen meanwhile) are left as they are; if that is all of them, nothing changes.
+  'guest.removeMany'(state, cmd, actor) {
+    needSuper(actor, state);
+    const ids = Array.isArray(cmd.guestIds) ? [...new Set(cmd.guestIds.map(String))] : [];
+    if (!ids.length) throw bad('Choose the guests to remove.');
+    if (ids.length > 5000) throw bad('Remove at most 5000 guests at a time.');
+    const all = ids.map((id) => guestOf(state, id));
+    if (all.includes(null)) throw bad('That guest is not on this event\'s list.');
+    const list = all.filter((g) => g.active !== false);
+    if (!list.length) throw bad('These guests are already off the list.');
+    const seated = list.filter((g) => g.seat);
+    const here = list.filter((g) => g.arrival?.state === 'checked_in').length;
+    return {
+      type: 'guest.removeMany', changes: list.map((g) => setGuest(g, { active: false, seat: null, statusTokens: [] })), guestIds: list.map((g) => g.id), tableIds: [...new Set(seated.map((g) => g.seat.tableId))], reason: cleanText(cmd.reason, 200),
+      diff: list.flatMap((g) => [{ id: g.id, f: 'active', from: true, to: false }, ...(g.seat ? [{ id: g.id, f: 'seat', from: seatText(state, g.seat), to: null }] : [])]),
+      audit: { action: 'guest', entityId: list[0].id, label: list.length === 1 ? guestLabel(list[0]) : `${list.length} guests`, note: `Removed from the list${seated.length ? `; ${seated.length} seat${seated.length === 1 ? '' : 's'} freed` : ''}${here ? `; ${here} ${here === 1 ? 'was' : 'were'} checked in` : ''}: ${list.map(guestLabel).join(', ')}`.slice(0, 480) },
+      result: { removed: list.length, seatsFreed: seated.length, skipped: ids.length - list.length },
+    };
+  },
   // A guest list, read and checked by io.js (the preview), applied in one commit. New guests are
   // added; existing ones (matched by their key) get their details. Once the event is live, an
   // import never changes anyone's arrival, seat or owner.

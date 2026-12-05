@@ -352,9 +352,11 @@ export async function findGuestView(el, params, query) {
     <div class="chips ca-chips ca-rsvp-chips" role="group" aria-label="RSVP">
       ${[['', 'Any RSVP'], ['yes', 'Said Yes'], ['no', 'Said No'], ['noreply', 'No reply'], ['not_invited', 'Not invited']].map(([v, l]) => html`<button type="button" class="chip ${v === rsvp ? 'on' : ''}" data-rsvp-f="${v}" aria-pressed="${v === rsvp}">${l}</button>`)}
     </div>
+    ${ev.role === 'super' ? html`<p class="ca-seltools"><button type="button" class="btn small-btn" data-select-mode aria-pressed="false">${icon('checkSquare', 16)} Select</button></p>` : ''}
     <div id="ca-results" class="card ca-results" tabindex="0" aria-label="Guests"></div>
     <p class="muted small ca-count" id="ca-count" aria-live="polite"></p>
     <div class="ca-groupbar" data-groupbar hidden role="region" aria-label="Group"></div>
+    <div class="ca-groupbar ca-removebar" data-removebar hidden role="region" aria-label="Selected guests"></div>
     <p class="ca-walkin-row"><button type="button" class="btn" data-walkin>${icon('userPlus', 16)} Add walk-in</button> <small class="muted">Someone not on the list, or tick guests waiting for a table to seat them together.</small></p>
     ${ev.role === 'super' ? html`<p class="ca-walkin-row"><button type="button" class="btn" data-add-guest>${icon('plus', 16)} Add guest</button> <small class="muted">Put one guest on the list by hand, with their details.</small></p>` : ''}
     ${ev.role === 'super' ? html`<p class="ca-walkin-row"><button type="button" class="btn" data-upload-guests>${icon('upload', 16)} Upload guest list</button> <small class="muted">A CSV or Excel file: new guests are added, guests already on the list are updated by their Ref.</small></p>` : ''}`);
@@ -401,6 +403,9 @@ export async function findGuestView(el, params, query) {
     if (REF_RE.test(q)) {
       const found = await findOrReferral(id, q);
       if (n !== seq) return;
+      lastGuests = [];
+      loaded = { count: 0, total: 0 };
+      syncRemove();
       mount(el.querySelector('#ca-results'), found.html);
       mount(el.querySelector('#ca-count'), html``);
       return wireFound(el.querySelector('#ca-results'), id, found, async () => {
@@ -424,18 +429,108 @@ export async function findGuestView(el, params, query) {
     lastGuests = shown;
     loaded = { count: shown.length, total };
     const box = el.querySelector('#ca-results');
-    mount(box, shown.length ? html`<ul class="ca-list">${shown.map((g) => html`<li class="${g.arrival?.state === 'checked_in' && !g.seat ? 'ca-qli' : ''}">${g.arrival?.state === 'checked_in' && !g.seat ? pickBox(g) : ''}<button type="button" class="ca-guest" data-guest="${g.id}">
+    const waits = (g) => g.arrival?.state === 'checked_in' && !g.seat;
+    mount(box, shown.length ? html`<ul class="ca-list">${shown.map((g) => html`<li class="${selecting || waits(g) ? 'ca-qli' : ''}">${selecting ? removeBox(g) : waits(g) ? pickBox(g) : ''}<button type="button" class="ca-guest" data-guest="${g.id}">
         <span class="grow"><strong>${g.displayName}</strong><small>${[g.company, g.industry].filter(Boolean).join(' · ')}</small></span>
         <span class="ca-tags">${g.addedAtDoor ? doorBadge(g) : badge(g.classLabel, g.classification === 'preferred' ? 'brand' : '')}${statusBadge(g)}${rsvp || g.rsvpStatus === 'yes' || g.rsvpStatus === 'no' ? badge(`RSVP: ${g.rsvpLabel}`, RSVP_BADGE[g.rsvpStatus] || 'gray') : ''}</span>
       </button></li>`)}</ul>${total > shown.length ? html`<p class="ca-more"><button type="button" class="btn small-btn" data-more>Show more (${total - shown.length} left)</button></p>` : ''}`
       : html`<p class="muted ca-none">${q ? `No guest matches “${q}”. Check the spelling, try the company, or ask the Super Administrator about a walk-in.` : door ? 'Nobody has added themselves at the door.' : 'Nobody here.'}</p>`);
     mount(el.querySelector('#ca-count'), html`${total ? (total > shown.length ? `Showing ${shown.length} of ${plural(total, 'guest')}: scroll the list for more.` : `All ${plural(total, 'guest')} shown.`) : ''}`);
     box.querySelector('[data-more]')?.addEventListener('click', more);
-    el.querySelectorAll('[data-guest]').forEach((b) => b.addEventListener('click', () => openGuest(id, b.dataset.guest, async () => {
-      search();
-      strip((await api.get(`/api/customapp/events/${id}`)).counts);
-    })));
-    picker.wire();
+    el.querySelectorAll('[data-guest]').forEach((b) => b.addEventListener('click', () => {
+      // While selecting, a tap on the guest ticks or unticks them.
+      if (selecting) {
+        const c = b.parentElement.querySelector('[data-rm]');
+        c.checked = !c.checked;
+        c.dispatchEvent(new Event('change'));
+        return;
+      }
+      openGuest(id, b.dataset.guest, async () => {
+        search();
+        strip((await api.get(`/api/customapp/events/${id}`)).counts);
+      });
+    }));
+    el.querySelectorAll('[data-rm]').forEach((c) => c.addEventListener('change', () => {
+      if (c.checked) chosen.add(c.dataset.rm);
+      else chosen.delete(c.dataset.rm);
+      syncRemove();
+    }));
+    if (selecting) el.querySelector('[data-groupbar]').hidden = true;
+    else picker.wire();
+    syncRemove();
+  }
+  // Select, then remove (0.85.6, the Super Administrator): tick guests, or Select all (every guest
+  // the search and filters find, loading the rest of the list first), then Remove selected. Only
+  // guests on the screen stay ticked: a new search or filter drops the ones it hides.
+  let selecting = false;
+  const chosen = new Set();
+  function syncRemove() {
+    const shown = new Set(lastGuests.map((g) => g.id));
+    for (const g of [...chosen]) if (!shown.has(g)) chosen.delete(g);
+    el.querySelectorAll('[data-rm]').forEach((c) => {
+      c.checked = chosen.has(c.dataset.rm);
+    });
+    const bar = el.querySelector('[data-removebar]');
+    if (!bar) return;
+    bar.hidden = !selecting;
+    if (!selecting) return mount(bar, html``);
+    const all = loaded.total > 0 && chosen.size === loaded.total;
+    // The bar is drawn again on every tick: a keyboard user's place in it is kept.
+    const had = bar.contains(document.activeElement) ? ['data-rm-all', 'data-rm-go', 'data-rm-done'].find((a) => document.activeElement.hasAttribute(a)) : null;
+    mount(bar, html`<span class="grow">${chosen.size ? `${plural(chosen.size, 'guest')} selected` : 'Tick the guests to remove.'}</span>
+      ${loaded.total ? html`<button type="button" class="btn ghost small-btn" data-rm-all>${all ? 'Clear' : `Select all ${loaded.total}`}</button>` : ''}
+      <button type="button" class="btn danger" data-rm-go ${chosen.size ? '' : 'disabled'}>${icon('trash', 16)} Remove selected${chosen.size ? ` (${chosen.size})` : ''}</button>
+      <button type="button" class="btn ghost small-btn" data-rm-done>Done</button>`);
+    if (had) {
+      const b = bar.querySelector(`[${had}]`);
+      (b && !b.disabled ? b : bar.querySelector('[data-rm-all], [data-rm-done]'))?.focus();
+    }
+    bar.querySelector('[data-rm-all]')?.addEventListener('click', async () => {
+      if (all) {
+        chosen.clear();
+        return syncRemove();
+      }
+      if (loaded.count < loaded.total) {
+        want = loaded.total;
+        const loading = search();
+        const mine = seq;
+        await loading;
+        // A search typed meanwhile wins: Select all ticks nothing it did not name.
+        if (seq !== mine) return;
+      }
+      for (const g of lastGuests) chosen.add(g.id);
+      syncRemove();
+    });
+    bar.querySelector('[data-rm-go]').addEventListener('click', removeChosen);
+    bar.querySelector('[data-rm-done]').addEventListener('click', () => setSelecting(false));
+  }
+  function setSelecting(on) {
+    selecting = on;
+    chosen.clear();
+    const b = el.querySelector('[data-select-mode]');
+    b?.classList.toggle('on', on);
+    b?.setAttribute('aria-pressed', String(on));
+    search();
+  }
+  el.querySelector('[data-select-mode]')?.addEventListener('click', () => setSelecting(!selecting));
+  async function removeChosen() {
+    const list = lastGuests.filter((g) => chosen.has(g.id));
+    if (!list.length) return;
+    const seated = list.filter((g) => g.seat).length;
+    const here = list.filter((g) => g.arrival?.state === 'checked_in').length;
+    const who = list.length === 1 ? list[0].displayName : plural(list.length, 'guest');
+    const ok = await confirmDialog(`Remove ${who} from the guest list? They leave every list and count.${seated ? ` ${seated === 1 ? 'One seat or reservation is' : `${seated} seats or reservations are`} freed.` : ''}${here ? ` ${here === 1 ? 'One of them is' : `${here} of them are`} checked in: their phones say to see the registration desk.` : ''} Adding them again (Add guest, or the guest list upload) puts them back.`, { confirmLabel: `Remove ${plural(list.length, 'guest')}`, danger: true, title: 'Remove from the list' });
+    if (!ok) return;
+    try {
+      const r = await api.post(`/api/customapp/events/${id}/commands`, { type: 'guest.removeMany', guestIds: list.map((g) => g.id), opId: opId() });
+      toast(`${plural(r.removed ?? list.length, 'guest')} removed from the list.`);
+      chosen.clear();
+    } catch (err) {
+      // Not removed: the ticks stay, to try again.
+      toast(err.message, 'error');
+    }
+    search();
+    api.get(`/api/customapp/events/${id}`).then((r) => strip(r.counts), () => {});
   }
   function more() {
     if (loading || loaded.count >= loaded.total) return;
@@ -751,7 +846,7 @@ export function openGuest(eventId, guestId, onChange = () => {}, opts = {}) {
 const RSVP_BADGE = { yes: 'green', no: 'red', opened: 'blue', invited: 'amber', not_invited: 'gray' };
 const INVITE_TEXT = { none: 'Invitation not sent', queued: 'Invitation waiting to go', sending: 'Invitation sending', sent: 'Invitation sent', failed: 'Invitation failed', revoked: 'Invitation link revoked' };
 const EMAIL_TEXT = { none: 'No email sent yet', not_applicable: 'No email address', queued: 'Seat email waiting to go', sending: 'Seat email sending', sent: 'Seat email sent', failed: 'Seat email failed' };
-const HISTORY = { undoGuestPage: 'Guest page check-in undone (with others since a time)', selfRegister: 'Added themselves at the door (guest page)', selfUndoCheckIn: 'Cancelled their check-in on their phone', invite: 'Invitation sent', revokeInvite: 'Invitation link revoked', inviteOpened: 'Opened their invitation', rsvp: 'Answered the invitation', createUnlisted: 'Walk-in recorded', approve: 'Approved', reject: 'Not admitted', substitute: 'Substitute recorded', refer: 'Sent to the Super Administrator', notify: 'Seat email sent again', checkIn: 'Checked in', selfCheckIn: 'Checked in on their phone', undoCheckIn: 'Check-in undone', assign: 'Seated', transfer: 'Moved', swap: 'Seats swapped', unseat: 'Sent back to waiting', reserve: 'Seat reserved', release: 'Reservation released', 'guest.update': 'Details changed', 'guest.remove': 'Removed from the list', import: 'Imported', 'table.relocate': 'Moved with their table' };
+const HISTORY = { undoGuestPage: 'Guest page check-in undone (with others since a time)', selfRegister: 'Added themselves at the door (guest page)', selfUndoCheckIn: 'Cancelled their check-in on their phone', invite: 'Invitation sent', revokeInvite: 'Invitation link revoked', inviteOpened: 'Opened their invitation', rsvp: 'Answered the invitation', createUnlisted: 'Walk-in recorded', approve: 'Approved', reject: 'Not admitted', substitute: 'Substitute recorded', refer: 'Sent to the Super Administrator', notify: 'Seat email sent again', checkIn: 'Checked in', selfCheckIn: 'Checked in on their phone', undoCheckIn: 'Check-in undone', assign: 'Seated', transfer: 'Moved', swap: 'Seats swapped', unseat: 'Sent back to waiting', reserve: 'Seat reserved', release: 'Reservation released', 'guest.update': 'Details changed', 'guest.remove': 'Removed from the list', 'guest.removeMany': 'Removed from the list (with others)', import: 'Imported', 'table.relocate': 'Moved with their table' };
 
 // ----- Groups (Tier 2, US-021) -----
 // A group arriving together: only tables with room for all of them are offered ("Seat together at
@@ -876,6 +971,7 @@ function groupPicker(el, eventId, { onChange, getGuests }) {
     },
   };
 }
+const removeBox = (g) => html`<label class="ca-pick" title="Select to remove"><input type="checkbox" data-rm="${g.id}" aria-label="Select ${g.displayName}" /></label>`;
 const pickBox = (g) => html`<label class="ca-pick" title="Select for a group"><input type="checkbox" data-pick="${g.id}" aria-label="Select ${g.displayName} for a group" /></label>`;
 
 // ----- Walk-ins and substitutes (Tier 2, US-022) -----
