@@ -29,6 +29,18 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.85.2-alpha',
+    date: '2026-12-05',
+    title: 'The guest page in the Legati look; footer "Legati webapp powered by CORE"',
+    modules: ['customapp'],
+    notes: 'Asked for by the client: design the guest page in the theme of the Legati site, with the footer "Legati webapp powered by CORE".',
+    changes: [
+      ['improved', 'customapp', 'event.html (guest check-in, invitation and the sample page): the Legati site\'s tokens (Legati Green #0a2c2d, White, Gold), the Legati mark and chevron pattern on the band, a gold edge on the card, Gloock for display and Oswald for labels and buttons, light and dark; the favicon and theme colour are Legati\'s.'],
+      ['improved', 'customapp', 'Fonts served from /fonts (Gloock-Regular.woff2, Oswald-Medium.woff2, Latin subsets, OFL), so guest phones make no request outside CORE.'],
+      ['improved', 'customapp', 'Footer lockup: the Legati mark, "Legati webapp", then "powered by" with the CORE mark and CORE.'],
+    ],
+  },
+  {
     version: '0.85.1-alpha',
     date: '2026-12-04',
     title: 'Room plan: drag a waiting guest onto a table to seat them at its next open chair',

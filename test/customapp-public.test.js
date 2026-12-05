@@ -366,11 +366,17 @@ describe('US-015: Guest status page and status token', () => {
     assert.deepEqual(e.guest('R1').flags, []);
   });
 
-  test('GIVEN a live event WHEN /event/<code> is requested THEN public/event.html is served under 40 KB with its CSP hash in pagePolicy, noindex and no-store and no web fonts', async () => {
+  test('GIVEN a live event WHEN /event/<code> is requested THEN public/event.html is served small with its CSP hash in pagePolicy, noindex and no-store, and only its two Legati fonts, served by CORE and never blocking text (0.85.2)', async () => {
     const page = fs.readFileSync(path.join(ROOT, 'public/event.html'), 'utf8');
     const script = fs.readFileSync(path.join(ROOT, 'public/js/event.js'), 'utf8');
-    assert.ok(Buffer.byteLength(page) + Buffer.byteLength(script) < 44 * 1024, 'the page and its script under 44 KB (0.84.8: the name search)');
-    assert.doesNotMatch(page, /@font-face|fonts\.googleapis|\.woff|\.ttf|styles\.css/);
+    assert.ok(Buffer.byteLength(page) + Buffer.byteLength(script) < 47 * 1024, 'the page and its script under 47 KB (0.84.8: the name search; 0.85.2: the Legati look)');
+    assert.doesNotMatch(page, /fonts\.googleapis|fonts\.gstatic|\.ttf|styles\.css/, 'nothing from outside CORE, no app stylesheet');
+    // 0.85.2 (Legati look): Gloock and Oswald, Latin subsets from /fonts, shown with the system face until they arrive.
+    const faces = [...page.matchAll(/@font-face \{([^}]*)\}/g)].map((m) => m[1]);
+    assert.equal(faces.length, 2);
+    assert.ok(faces.every((f) => /font-display: swap;/.test(f) && /src: url\(\/fonts\/[A-Za-z-]+\.woff2\) format\('woff2'\)/.test(f)));
+    const fontBytes = faces.reduce((n, f) => n + fs.statSync(path.join(ROOT, 'public', f.match(/url\(([^)]+)\)/)[1])).size, 0);
+    assert.ok(fontBytes < 45 * 1024, `both fonts under 45 KB (${fontBytes})`);
     const inline = [...page.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
     assert.equal(inline.length, 1);
     assert.ok(pagePolicy(ROOT).includes(`'sha256-${createHash('sha256').update(inline[0]).digest('base64')}'`), 'its inline script is allowed by hash');

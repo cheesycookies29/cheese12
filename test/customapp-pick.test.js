@@ -280,15 +280,22 @@ describe('Guest page: seated note and footer; Find guest: Upload guest list (0.8
     const seated = src.slice(src.indexOf("if (st.state === 'seated')"), src.indexOf("} else if (st.state === 'pending')"));
     assert.match(seated, /<p class="keep" id="keep-open">Keep this page open in your browser: if your table changes, it updates here\.<\/p>/);
     const page = fs.readFileSync(new URL('../public/event.html', import.meta.url), 'utf8');
-    // 0.84.7 (Ink band): the footer line became the CORE lockup: the mark, CORE, Powered by Lancaster.
-    assert.match(page, /<footer>If this page does not work, please go to the registration desk\.<span class="lock"><svg [^>]*aria-hidden="true"[^>]*>.*<\/svg><span class="w">CORE<\/span><span class="sep" aria-hidden="true"><\/span><span class="by">Powered by Lancaster<\/span><\/span><\/footer>/);
+    // 0.85.2 (Legati look): the footer lockup is the Legati mark, Legati webapp, powered by CORE.
+    assert.match(page, /<footer>If this page does not work, please go to the registration desk\.<span class="lock"><svg class="lg" aria-hidden="true" focusable="false"><use href="#lg"\/><\/svg><span class="w">Legati webapp<\/span> <span class="by">powered by <svg aria-hidden="true" focusable="false"><use href="#m"\/><\/svg><b>CORE<\/b><\/span><\/span><\/footer>/);
   });
-  test('GIVEN the guest page WHEN it loads THEN the Ink band: the maroon header with the gold kicker and the faint CORE mark, the card lifted over it; the kicker follows the screen (0.84.7)', () => {
+  test('GIVEN the guest page WHEN it loads THEN the Legati look: the green band with the Legati mark, the gold kicker, the card lifted over it, fonts served by CORE; the kicker follows the screen (0.85.2)', () => {
     const page = fs.readFileSync(new URL('../public/event.html', import.meta.url), 'utf8');
-    assert.match(page, /header \{ background: var\(--brand\); color: #fff;/);
-    assert.match(page, /<header><svg [^>]*><symbol id="m"[^>]*>.*<\/symbol><\/svg><svg class="wm" aria-hidden="true" focusable="false"><use href="#m"\/><\/svg>/);
+    assert.match(page, /--green: #0a2c2d;/);
+    assert.match(page, /header \{ background: var\(--green\) url\("data:image\/svg\+xml,/);
+    assert.match(page, /<symbol id="lg" viewBox="0 0 1997 978">/);
+    assert.match(page, /<svg class="wm" aria-hidden="true" focusable="false"><use href="#lg"\/><\/svg>/);
     assert.match(page, /<small class="kicker" id="ev-kicker">Guest check-in<\/small>/);
-    assert.match(page, /main \{ flex: 1; padding: 0 16px 32px; margin-top: -34px;/);
+    assert.match(page, /main \{ flex: 1; padding: 0 16px 32px; margin-top: -36px;/);
+    for (const f of ['Gloock-Regular.woff2', 'Oswald-Medium.woff2']) {
+      assert.match(page, new RegExp(`src: url\\(/fonts/${f.replace('.', '\\.')}\\)`));
+      assert.ok(fs.statSync(new URL(`../public/fonts/${f}`, import.meta.url)).size > 5000, f);
+    }
+    assert.doesNotMatch(page, /fonts\.googleapis|fonts\.gstatic/, 'nothing fetched from outside CORE');
     const src = fs.readFileSync(new URL('../public/js/event.js', import.meta.url), 'utf8');
     assert.match(src, /kicker\(st\.state === 'seated' \? 'Your table' : 'Guest check-in'\)/);
     assert.match(src, /kicker\('Your invitation'\)/);

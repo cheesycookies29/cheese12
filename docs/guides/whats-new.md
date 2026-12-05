@@ -9,6 +9,9 @@ order: 2
 
 ## December 2026
 
+### The guest page in the Legati look (0.85.2)
+- Corp Comm YEP tool: the page guests check in on (and the invitation page) now looks like the Legati site: Legati Green, White and Gold, the Legati mark and its chevrons on the band, Legati's serif for the event's name, headings and the table number, and buttons in Legati's spaced capitals. The footer says *Legati webapp | powered by CORE*. Nothing a guest does changes. See [The guest page](custom-app-events#the-guest-page).
+
 ### Room plan: drag a name onto a table (0.85.1)
 - Corp Comm YEP tool: on **Room plan**, drag a guest's name from **Waiting for a seat** onto a table and they are seated at its **next open chair** (the lowest-numbered one free; reserved chairs are skipped). The message says which: *Dara Tres: table 10, chair 3.* A table that is full, not yours, or not for that kind of guest is left as it is, with the reason beside the plan. Choosing a name, then a chair, still works, and is the way on a phone. See [Use the room plan](custom-app-events#use-the-room-plan).
 
