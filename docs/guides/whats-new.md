@@ -9,6 +9,10 @@ order: 2
 
 ## December 2026
 
+### The first name in the guest page greeting; fixes to sounds and Cancel my check-in (0.85.5)
+- Corp Comm YEP tool: the guest page and the invitation page greet a guest who has a title with their first name too: *Welcome, Ms. Ana Dela Cruz.* (it said *Ms. Dela Cruz*). Guests without a title are greeted by their first name, as before. See [The guest page](custom-app-events#the-guest-page).
+- Corp Comm YEP tool: a guest who cancels their check-in now stays on *Your check-in is cancelled.* (a status check on its way could replace it), and is taken out of the staff bell. A guest who checks in again chimes again on My queue. **Sound on** plays its test chime on the first tap. See [The guest page](custom-app-events#the-guest-page).
+
 ### Sounds for arrivals and table changes; guests can cancel their check-in (0.85.4)
 - Corp Comm YEP tool: **My queue** and the **room plan** chime when a guest arrives in your waiting list, and play another chime when a seated guest moves to another table. **Sound on** in the bar turns it off on that device. Tap the page once after opening it: browsers play sound only after a tap. See [Work from My queue](custom-app-events#work-from-my-queue).
 - **The guest page** chimes, and vibrates where the phone can, when the guest checks in, when their table is ready and when staff move them (*Your table has changed.*).

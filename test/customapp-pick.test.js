@@ -960,6 +960,30 @@ describe('Cancel my check-in (0.85.4)', () => {
     assert.equal((await pub(c, 'POST', '/api/public/event/no-such/cancel', {}, { headers: { 'x-event-token': r.body.token } })).status, 404);
   });
 
+  test('GIVEN staff were told of an arrival WHEN the guest cancels THEN the notification leaves every bell, and checking in again tells them again (bug hunt 0.85.5)', async () => {
+    const { c, code, walkin, bell } = await setup();
+    const r = await walkin({ surname: 'Lim', first: 'Ben', company: 'Acme' });
+    assert.equal(bell('sam').length, 1);
+    assert.deepEqual((await cancel(c, code, r.body.token)).body, { state: 'cancelled' });
+    for (const who of ['lead', 'sam', 'tess']) assert.deepEqual(bell(who), [], who);
+    await walkin({ surname: 'Lim', first: 'Ben', company: 'Acme' });
+    assert.equal(bell('sam').length, 1);
+  });
+
+  test('GIVEN the staff sound watch WHEN boards arrive THEN the first board is silent, a guest sent back to waiting is silent, the same guest checking in again chimes, and a table change chimes (bug hunt 0.85.5)', async () => {
+    globalThis.document ??= { documentElement: { dataset: {} } };
+    const { soundWatch } = await import('../public/js/views/customapp-live.js');
+    const w = soundWatch();
+    const seated = (id, tableId) => ({ id, seat: { tableId } });
+    assert.equal(w({ waiting: [{ id: 'a', waitingSince: 't1' }], seated: [seated('b', 'T1')] }), null, 'the first board');
+    assert.equal(w({ waiting: [], seated: [seated('a', 'T2'), seated('b', 'T1')] }), null, 'seated');
+    assert.equal(w({ waiting: [{ id: 'a', waitingSince: 't1' }], seated: [seated('b', 'T1')] }), null, 'sent back to waiting');
+    assert.equal(w({ waiting: [], seated: [seated('b', 'T1')] }), null, 'cancelled');
+    assert.equal(w({ waiting: [{ id: 'a', waitingSince: 't2' }], seated: [seated('b', 'T1')] }), 'arrival', 'checked in again');
+    assert.equal(w({ waiting: [{ id: 'a', waitingSince: 't2' }], seated: [seated('b', 'T3')] }), 'moved');
+    assert.equal(w({ waiting: [], tables: [{ id: 'T4', chairs: [{ guestId: 'b' }] }] }), 'moved', 'the room board');
+  });
+
   test('GIVEN the engine WHEN staff, a manager or the system send selfUndoCheckIn THEN it is refused; only the guest page may', async () => {
     const { e, pick, labelOf } = await setup();
     await pick((await labelOf('reyes', 'REYES, Ana')).pick);

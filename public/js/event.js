@@ -41,6 +41,7 @@ import { chime, listenForUnlock } from '/js/chime.js';
 // (0.85.4); sound starts with the guest's first tap. "Cancel my check-in" while PENDING SEATING.
 listenForUnlock();
 let cancelAsk = false;
+let cancelBusy = false;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const clock = (d) => new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true }).format(d);
@@ -86,6 +87,7 @@ function render(st, { focus = true, at = Date.now(), moved = false } = {}) {
   store.set(`${STORE}:last`, JSON.stringify(last));
   const name = st.title || st.firstName || '';
   kicker(st.state === 'seated' ? 'Your table' : 'Guest check-in');
+  if (st.state !== 'pending') cancelAsk = false;
   if (st.state === 'seated') {
     store.del(`${STORE}:pending`);
     // "Your table: TABLE 5" (in capitals by the style, 0.84); the chair number is for staff (0.84.8).
@@ -116,14 +118,19 @@ function wireCancel(send, redraw, done) {
     redraw();
   });
   document.getElementById('cancel-yes')?.addEventListener('click', async (e) => {
+    if (cancelBusy) return;
+    cancelBusy = true;
     e.currentTarget.disabled = true;
     e.currentTarget.textContent = 'Cancelling…';
+    clearTimeout(timer);
+    clearTimeout(inviteTimer);
     let out = null;
     try {
       const r = await send();
       if (r.ok) out = await r.json();
     } catch {}
     cancelAsk = false;
+    cancelBusy = false;
     done(out);
   });
 }
@@ -146,11 +153,14 @@ function cancelled(out) {
   } else if (out?.state === 'seated' || out?.state === 'pending') {
     seq = out.seq;
     render(out);
+    if (out.state === 'seated') chime('seated');
+    schedule(out.pollMs || 4000);
   } else if (out?.state === 'see_desk') {
     forget();
     desk();
   } else {
     show('<h1 tabindex="-1">Your check-in was not cancelled.</h1><p>Please try again in a moment, or go to the registration desk.</p><button type="button" id="again">Back</button>');
+    schedule(4000);
     document.getElementById('again').addEventListener('click', () => (last ? render(last) : start()));
   }
 }
@@ -163,10 +173,13 @@ function schedule(ms) {
 }
 async function poll() {
   if (!token || document.hidden) return;
+  // A reply for a token the page has since dropped (the guest cancelled meanwhile) is ignored.
+  const asked = token;
   try {
     const r = await fetch(`${api}/status${seq != null ? `?since=${seq}` : ''}`, { headers: { 'X-Event-Token': token }, cache: 'no-store', referrerPolicy: 'no-referrer' });
     if (!r.ok) throw new Error(String(r.status));
     const st = await r.json();
+    if (token !== asked || cancelBusy) return;
     backoff = 0;
     if (!st.unchanged) {
       const changed = !last || last.state !== st.state || last.table !== st.table;
@@ -573,6 +586,8 @@ function renderInvite(v, { focus = true, changing = false } = {}) {
   // At the door, or already in: a chime when the table comes or changes (0.85.4).
   const was = inviteWas;
   inviteWas = v.door.checkedIn ? (v.seat ? `t${v.seat.table}` : 'pending') : '';
+  if (inviteWas !== 'pending') cancelAsk = false;
+  if (cancelBusy) return;
   if (was && inviteWas.startsWith('t') && was !== inviteWas) chime(was === 'pending' ? 'seated' : 'moved');
   if (v.door.checkedIn) {
     if (v.seat) show(`<h1 tabindex="-1">Welcome${name ? `, ${esc(name)}` : ''}.</h1><p>Your table:</p><span class="big" id="table-no">Table ${esc(v.seat.table)}</span>${was.startsWith('t') && was !== inviteWas ? '<p class="note" id="moved-line">Your table has changed.</p>' : ''}<p class="ok">You're checked in. Show this screen to the usher.</p>`, { focus });
@@ -581,6 +596,7 @@ function renderInvite(v, { focus = true, changing = false } = {}) {
       wireCancel(() => fetch(`${api}/cancel`, { method: 'POST', headers: { 'X-Event-Invite': invite, 'Content-Type': 'application/json' }, body: '{}', cache: 'no-store', referrerPolicy: 'no-referrer' }), () => renderInvite(v, { focus: false }), (out) => {
         inviteWas = '';
         clearTimeout(inviteTimer);
+        if (out?.state === 'seated') chime('seated');
         if (out?.state !== 'cancelled') return inviteStart();
         show('<h1 tabindex="-1">Your check-in is cancelled.</h1><p>You are no longer waiting for a table. Check in again when you are ready, or go to the registration desk.</p><button type="button" id="again">Back to my invitation</button>');
         document.getElementById('again').addEventListener('click', () => inviteStart());

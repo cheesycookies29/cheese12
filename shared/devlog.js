@@ -29,6 +29,21 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.85.5-alpha',
+    date: '2026-12-05',
+    title: 'Bug hunt before every push; five fixes to 0.85.4; the first name in the guest page greeting',
+    modules: ['customapp'],
+    notes: 'Asked for by the client: "Integrate Claude bughunter skill in our workflow" (chosen: the built-in /code-review). CLAUDE.md now has a bug hunt before every push, which deploys. Its first run, on 0.85.4, found the five fixed here.',
+    changes: [
+      ['fixed', 'customapp', 'Guest page: a status check already on its way when the guest cancelled could replace "Your check-in is cancelled." with the desk, or with PENDING SEATING again; replies for a dropped token are ignored, and a second tap on Yes, cancel does nothing.'],
+      ['fixed', 'customapp', 'Guest page: the "Cancel your check-in?" question no longer reopens on its own after the guest was seated and later sent back to waiting.'],
+      ['fixed', 'customapp', 'Staff sound: a guest who checks in again (after cancelling, or after an undone check-in) chimes again; a guest sent back to waiting still does not.'],
+      ['fixed', 'customapp', 'A guest who cancels their check-in is taken out of the staff bell ("… is waiting for a table") and out of a summary not yet sent.'],
+      ['fixed', 'customapp', 'Turning Sound on as the first tap on the page now plays its test chime (it waited for the browser to start the audio).'],
+      ['improved', 'customapp', 'Guest page and invitation page: a guest with a title is greeted with their first name too, "Welcome, Ms. Ana Dela Cruz." (was "Ms. Dela Cruz"). Asked for by the client.'],
+    ],
+  },
+  {
     version: '0.85.4-alpha',
     date: '2026-12-05',
     title: 'Sounds for arrivals and table changes; guests cancel their own check-in',

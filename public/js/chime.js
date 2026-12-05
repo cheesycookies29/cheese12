@@ -43,7 +43,17 @@ export function chime(kind = 'arrival', { vibrate = true } = {}) {
       navigator.vibrate(BUZZ[kind] || BUZZ.arrival);
     } catch {}
   }
-  if (!ctx || ctx.state !== 'running') return false;
+  if (!ctx || ctx.state === 'closed') return false;
+  // Just unlocked by this same tap (resume() is not done yet): play once it is.
+  if (ctx.state !== 'running') {
+    const asked = Date.now();
+    ctx.resume().then(() => Date.now() - asked < 1500 && play(kind)).catch(() => {});
+    return false;
+  }
+  play(kind);
+  return true;
+}
+function play(kind) {
   const t0 = ctx.currentTime + 0.02;
   for (const [f, at, len] of TUNES[kind] || TUNES.arrival) {
     const o = ctx.createOscillator();
@@ -57,5 +67,4 @@ export function chime(kind = 'arrival', { vibrate = true } = {}) {
     o.start(t0 + at);
     o.stop(t0 + at + len + 0.03);
   }
-  return true;
 }

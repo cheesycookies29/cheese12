@@ -107,7 +107,7 @@ export function createArrivalNotifier(db, { now = () => Date.now(), timers = tru
     // Past the minute's share: one summary when the oldest of the minute's notifications is a minute old.
     const w = queued || { ev, list: [], timer: null, due: 0 };
     w.ev = ev;
-    w.list.push({ name, walkIn });
+    w.list.push({ name, walkIn, guestId: g.id });
     if (!queued) {
       waiting.set(ev.id, w);
       const due = recent.length ? Math.max(0, recent[0] + ARRIVAL_NOTIFY.windowMs - now()) : ARRIVAL_NOTIFY.windowMs;
@@ -119,9 +119,19 @@ export function createArrivalNotifier(db, { now = () => Date.now(), timers = tru
     }
     return 'queued';
   }
+  // The guest cancelled their own check-in (0.85.4): their notification leaves every bell, and they
+  // leave a summary that has not gone yet. A new check-in is told again as a new arrival.
+  function withdraw(ev, guestId) {
+    const w = waiting.get(ev.id);
+    if (w) w.list = w.list.filter((x) => x.guestId !== guestId);
+    const link = `&guest=${guestId}`;
+    const before = (db.data.notifications || []).length;
+    db.data.notifications = (db.data.notifications || []).filter((n) => !(n.kind === ARRIVAL_KIND && String(n.link || '').endsWith(link)));
+    if (db.data.notifications.length !== before) saveSoon();
+  }
   const stop = () => {
     for (const w of waiting.values()) clearTimeout(w.timer);
     if (saveTimer) clearTimeout(saveTimer);
   };
-  return { arrival, flush, stop, stats, waiting };
+  return { arrival, withdraw, flush, stop, stats, waiting };
 }

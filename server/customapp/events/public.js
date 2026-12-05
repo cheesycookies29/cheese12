@@ -473,7 +473,8 @@ function statusOf(ev, g, tables) {
   const state = here && isConfirmed(g.seat) ? 'seated' : here && !g.seat && !(g.released && g.classification === 'preferred') ? 'pending' : 'see_desk';
   return {
     seq: ev.seq || 0, pollMs: pollFor(ev.flags, state === 'seated' ? 'seated' : 'pending'), state,
-    title: g.name?.title ? `${g.name.title} ${g.name.last}` : '', firstName: g.name?.first || '',
+    // "Ms. Ana Dela Cruz": the title with the first name too (0.85.5), not "Ms. Dela Cruz".
+    title: g.name?.title ? [g.name.title, g.name.first, g.name.last].filter(Boolean).join(' ') : '', firstName: g.name?.first || '',
     // The chair number is for staff only (0.84.8): the guest is told their table; the usher seats them.
     table: state === 'seated' ? t?.number ?? null : null, seat: null,
     checkedInAt: here ? g.arrival.at : null,
@@ -954,6 +955,9 @@ export function registerPublicRoutes(route, db, { ctx, gate, limits = { hit() {}
       }
       return { data: { state: 'not_cancelled' }, headers: NO_STORE };
     }
+    try {
+      arrivals?.withdraw?.(ev, g.id);
+    } catch {}
     return { data: { state: 'cancelled' }, headers: NO_STORE };
   });
 }

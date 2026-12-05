@@ -67,7 +67,7 @@ export function inviteView(ev, g, tables, nowIso, notice = '') {
   return {
     state: 'invite', seq: ev.seq || 0, pollMs: pollFor(ev.flags, here && !g.seat ? 'pending' : 'seated'),
     event: { name: ev.name, date: ev.date || '', details: eventDetails(ev), intro: inv.intro || '', rsvpClosesAt: closes },
-    guest: { name: g.name?.title ? `${g.name.title} ${g.name.last}` : g.name?.display || `${g.name?.first || ''} ${g.name?.last || ''}`.trim(), firstName: g.name?.first || '' },
+    guest: { name: g.name?.title ? [g.name.title, g.name.first, g.name.last].filter(Boolean).join(' ') : g.name?.display || `${g.name?.first || ''} ${g.name?.last || ''}`.trim(), firstName: g.name?.first || '' },
     rsvp: answer, rsvpAt: g.rsvpReply?.at || null,
     canAnswer: !here && !ev.flags?.readOnly && !(closes && nowIso > closes),
     // The table only: the chair number is for staff (0.84.8).

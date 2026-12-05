@@ -320,6 +320,10 @@ describe('US-015: Guest status page and status token', () => {
     assert.deepEqual(Object.keys(r.body).sort(), ['checkedInAt', 'emailed', 'firstName', 'pollMs', 'seat', 'seq', 'state', 'table', 'title']);
     assert.equal(r.body.firstName, 'Ana');
     assert.doesNotMatch(JSON.stringify(r.body), /Juan|Reyes|4417|example\.com/, 'no other guest, no contact details');
+    // A guest with a title is greeted with their first name too: "Welcome, Ms. Ana Dela Cruz." (0.85.5).
+    c.db.data.caGuests.find((g) => g.id === e.guest('R1').id).name.title = 'Ms.';
+    const titled = await status(t);
+    assert.equal(titled.body.title, 'Ms. Ana Dela Cruz');
     const q = await pub(c, 'GET', `/api/public/event/${code}/status?t=${t}&token=${t}`);
     assert.equal(q.body.state, 'see_desk', 'the query string is not read');
     assert.deepEqual(Object.keys((await status(t, `?since=${r.body.seq}`)).body).sort(), ['pollMs', 'seq', 'unchanged']);

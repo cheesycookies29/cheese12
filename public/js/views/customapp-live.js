@@ -12,7 +12,9 @@ export const STALE_MS = 15000;
 // Sound (0.85.4): a chime when a guest checks in and waits for a table, and another when a seated
 // guest moves to another table, on My queue and the room plan, whoever did it. Each browser can
 // turn it off with the bar's Sound button (kept in this browser). Nothing sounds on the first
-// board (what was already there), and a guest sent back to waiting does not count as a check-in.
+// board (what was already there), and a guest sent back to waiting does not count as a check-in;
+// a guest who checks in again (after cancelling, or an undone check-in) does: an arrival is the
+// guest and their check-in time.
 const SOUND_KEY = 'ca-sound';
 export const soundOn = () => {
   try {
@@ -27,7 +29,7 @@ export function soundWatch() {
   const everWaiting = new Set();
   return (b) => {
     if (!b) return null;
-    const waiting = (b.waiting || []).map((g) => g.id || g.guestId);
+    const waiting = (b.waiting || []).map((g) => `${g.id || g.guestId}|${g.waitingSince || g.arrivedAt || ''}`);
     const now = new Map();
     for (const g of b.seated || []) if (g.seat?.tableId) now.set(g.id, g.seat.tableId);
     for (const t of b.tables || []) for (const c of [...(t.chairs || []), ...(t.unnumbered || [])]) if (c.guestId) now.set(c.guestId, t.id);
