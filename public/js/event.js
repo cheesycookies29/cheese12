@@ -97,7 +97,7 @@ function render(st, { focus = true, at = Date.now(), moved = false } = {}) {
     }
     const still = Date.now() - pendingSince >= STILL_MS;
     show(`<p class="tag pending" id="st-tag">PENDING SEATING</p><h1 tabindex="-1">You're checked in${name ? `, ${esc(name)}` : ''}.</h1><p id="st-line">We're choosing your table. This page updates by itself and plays a sound when your table is ready.</p>${still ? '<p class="note">Still choosing. A staff member can help at the desk.</p>' : ''}${cancelBox()}`, { focus });
-    wireCancel(() => fetch(`${api}/cancel`, { method: 'POST', headers: { 'X-Event-Token': token }, cache: 'no-store', referrerPolicy: 'no-referrer' }), () => render(last, { focus: false }), cancelled);
+    wireCancel(() => fetch(`${api}/cancel`, { method: 'POST', headers: { 'X-Event-Token': token, 'Content-Type': 'application/json' }, body: '{}', cache: 'no-store', referrerPolicy: 'no-referrer' }), () => render(last, { focus: false }), cancelled);
   } else desk();
 }
 
@@ -578,13 +578,14 @@ function renderInvite(v, { focus = true, changing = false } = {}) {
     if (v.seat) show(`<h1 tabindex="-1">Welcome${name ? `, ${esc(name)}` : ''}.</h1><p>Your table:</p><span class="big" id="table-no">Table ${esc(v.seat.table)}</span>${was.startsWith('t') && was !== inviteWas ? '<p class="note" id="moved-line">Your table has changed.</p>' : ''}<p class="ok">You're checked in. Show this screen to the usher.</p>`, { focus });
     else {
       show(`<h1 tabindex="-1">You're checked in${name ? `, ${esc(name)}` : ''}.</h1><p>We're choosing your table. This page updates by itself and plays a sound when your table is ready.</p>${cancelBox()}`, { focus });
-      wireCancel(() => fetch(`${api}/cancel`, { method: 'POST', headers: { 'X-Event-Invite': invite }, cache: 'no-store', referrerPolicy: 'no-referrer' }), () => renderInvite(v, { focus: false }), (out) => {
+      wireCancel(() => fetch(`${api}/cancel`, { method: 'POST', headers: { 'X-Event-Invite': invite, 'Content-Type': 'application/json' }, body: '{}', cache: 'no-store', referrerPolicy: 'no-referrer' }), () => renderInvite(v, { focus: false }), (out) => {
         inviteWas = '';
         clearTimeout(inviteTimer);
         if (out?.state !== 'cancelled') return inviteStart();
         show('<h1 tabindex="-1">Your check-in is cancelled.</h1><p>You are no longer waiting for a table. Check in again when you are ready, or go to the registration desk.</p><button type="button" id="again">Back to my invitation</button>');
         document.getElementById('again').addEventListener('click', () => inviteStart());
       });
+      clearTimeout(inviteTimer);
       inviteTimer = setTimeout(() => inviteCall('GET', 'invite').then((x) => renderInvite(x, { focus: Boolean(x.seat) })).catch(() => {}), v.pollMs || 4000);
     }
     stamp();

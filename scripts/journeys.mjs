@@ -1723,7 +1723,7 @@ await journey('Event pick your name (venue QR only): the switch needs the presen
   if (!/^seated:/.test(await p.evaluate(() => document.documentElement.dataset.chime || ''))) throw new Error('No chime when the table came.');
   if (await p.locator('#cancel-ci').count()) throw new Error('Cancel my check-in shows after seating.');
   const juan = (await lead('GET', `${P.base}/guests?q=Dela Cruz`)).guests[0];
-  if (!(await P.cmd(lead, { type: 'transfer', guestId: juan.id, tableId: P.t(14).id })).ok) throw new Error('Juan could not be moved.');
+  if (!(await P.cmd(lead, { type: 'transfer', guestId: juan.id, tableId: P.t(14).id, seatNo: 1 })).ok) throw new Error('Juan could not be moved.');
   await p.waitForFunction(() => /^moved:/.test(document.documentElement.dataset.chime || ''), null, { timeout: 15000 });
   if ((await textOf(p, '#table-no')).trim() !== 'Table 14' || (await textOf(p, '#moved-line')).trim() !== 'Your table has changed.') throw new Error(`Moved: ${await textOf(p, '#box')}`);
   // 0.85.4: a guest cancels their own check-in while waiting, then checks in again.
@@ -1744,7 +1744,9 @@ await journey('Event pick your name (venue QR only): the switch needs the presen
   await m.waitForSelector('#cancel-ci');
   await m.click('#cancel-ci');
   await m.click('#cancel-yes');
-  await m.waitForFunction(() => /Your check-in is cancelled\./.test(document.getElementById('box').textContent), null, { timeout: 8000 });
+  await m.waitForFunction(() => /Your check-in is cancelled\./.test(document.getElementById('box').textContent), null, { timeout: 8000 }).catch(async () => {
+    throw new Error(`After Yes, cancel my check-in: ${await textOf(m, '#box')}`);
+  });
   const maria = (await lead('GET', `${P.base}/guests?q=Santos`)).guests.find((g) => g.company === 'Acme Corp');
   if (maria.arrival?.state !== 'expected') throw new Error(`Maria after cancelling: ${JSON.stringify(maria.arrival)}`);
   await m.click('#again');
@@ -2055,6 +2057,23 @@ await journey('Event invitation: invite, open the link, Yes (no seat yet), a COR
     const after = await guestOf(I, 'I1');
     if (after.arrival.state !== 'checked_in' || after.seat.status !== 'confirmed') throw new Error(`After the door: ${after.arrival.state} ${after.seat.status}`);
     if (GUEST_NEVER.test(await textOf(ph))) throw new Error(`The guest page said: ${(await textOf(ph)).match(GUEST_NEVER)[0]}`);
+    // 0.85.4: a guest with no seat checks in by their link, waits, cancels, and can check in again.
+    const link2 = parseMessage((await mailTo('i2@example.com', 1, 'invitation')).raw).text.match(/https?:\/\/\S+#i=[A-Za-z0-9_-]{43}/)?.[0];
+    const ph2 = await guestPhone();
+    pages.push(ph2);
+    await ph2.goto(link2);
+    await ph2.waitForSelector('#checkin', { timeout: 8000 });
+    await ph2.click('#checkin');
+    await ph2.waitForSelector('#cancel-ci', { timeout: 8000 });
+    if (!/^done:/.test(await ph2.evaluate(() => document.documentElement.dataset.chime || ''))) throw new Error('No chime at the door.');
+    await ph2.click('#cancel-ci');
+    await ph2.click('#cancel-yes');
+    await ph2.waitForFunction(() => /Your check-in is cancelled\./.test(document.getElementById('box').textContent), null, { timeout: 8000 }).catch(async () => {
+      throw new Error(`Invitation cancel: ${await textOf(ph2, '#box')}`);
+    });
+    if ((await guestOf(I, 'I2')).arrival.state !== 'expected') throw new Error('I2 is still checked in after cancelling.');
+    await ph2.click('#again');
+    await ph2.waitForSelector('#checkin', { timeout: 8000 });
   } finally {
     smtp.server.close();
     await admin('PUT', '/api/helpdesk/settings/outgoing', { enabled: false, host: '', port: 587, security: 'starttls', sameLogin: true }).catch(() => {});
