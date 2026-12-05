@@ -393,6 +393,32 @@ describe('Invitations through CORE', () => {
     }
   });
 
+  test('GIVEN a guest checked in with their invitation and waiting for a table WHEN they cancel their check-in THEN they are expected again and may check in again with the same link; once seated, cancel is refused and the table shows (0.85.4)', async () => {
+    const t = await setup({ paused: false });
+    try {
+      await t.lead('POST', '/invitations/send', {});
+      await t.drain();
+      const tok = t.tokenOf(t.linkOf(t.sentTo('ana@guest.example')[0].raw));
+      await t.reply(tok, 'yes');
+      await openForGuests(t.c, t.e);
+      const cancel = (token) => pub(t.c, 'POST', `/api/public/event/${t.ev.code}/cancel`, {}, { headers: { 'x-event-invite': token } });
+      assert.notEqual((await cancel(tok)).body.state, 'cancelled', 'not checked in yet: nothing to cancel');
+      assert.equal((await t.door(tok)).body.door.checkedIn, true);
+      assert.deepEqual((await cancel(tok)).body, { state: 'cancelled' });
+      const a1 = t.e.guest('A1');
+      assert.deepEqual([a1.arrival.state, a1.active], ['expected', true], 'a listed guest stays on the list');
+      assert.equal((await t.open(tok)).body.door.checkedIn, false, 'the link still works: the door is offered again');
+      assert.equal((await t.door(tok)).body.door.checkedIn, true);
+      assert.ok((await t.e.cmd('lead', { type: 'assign', guestId: a1.id, tableId: t.e.tables[4], seatNo: 1 })).ok);
+      const seated = await cancel(tok);
+      assert.equal(seated.body.state, 'seated');
+      assert.equal(t.e.guest('A1').arrival.state, 'checked_in');
+      assert.equal((await cancel('x'.repeat(43))).body.state, 'see_desk');
+    } finally {
+      t.done();
+    }
+  });
+
   test('GIVEN the event setup WHEN invitations would go from a wrong place THEN a missing From, the helpdesk mailbox and an event not live block Send, another domain and a local address warn, and the guest page routes can only reply, record an open and check in', async () => {
     const c = await company();
     const e = await eventWith(c, { rows: ROWS });

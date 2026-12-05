@@ -226,7 +226,7 @@ export function registerEventRoutes(route, db, { ctx, audit, requirePassword = (
   route('POST', `${base}/commands`, 'customapp.use', mutation(({ user, params, body }) => {
     const ev = mustEvent(db, params.id);
     if (!roleOf(ev, user, canManage(user))) throw new HttpError(404, 'That event is not there, or you do not have access to it.');
-    if (['setSuperAdmin', 'import', 'selfCheckIn', 'selfRegister', 'setQrKey', 'invite', 'inviteOpened'].includes(body?.type)) throw bad('Use the screen made for that.');
+    if (['setSuperAdmin', 'import', 'selfCheckIn', 'selfRegister', 'selfUndoCheckIn', 'setQrKey', 'invite', 'inviteOpened'].includes(body?.type)) throw bad('Use the screen made for that.');
     const r = commit(ctx, ev.id, user, body);
     const now = mustEvent(db, ev.id);
     const state = stateOf(db, now);

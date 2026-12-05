@@ -590,6 +590,7 @@ export function mountRoomPlan(el, eventId, { onChange = () => {} } = {}) {
   const bar = el.querySelector('[data-bar]');
   const poll = livePoll(`${base}/changes?tab=room`, {
     bar,
+    sound: true,
     onBoard: async (board, reply) => {
       if (!board) {
         mount(el, html`<div class="card empty">${icon('lock', 40)}<h2>${reply.error?.message || 'The room plan is not available.'}</h2></div>`);

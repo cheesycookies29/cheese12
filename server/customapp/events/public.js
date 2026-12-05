@@ -11,6 +11,10 @@
 //        commit(selfCheckIn); no guest of that name → the referral reply (not_on_list: the guest
 //        sees the registration staff, who may record them as a walk-in for approval); two or more →
 //        the referral reply. The other mode's fields get the referral reply (wrong_mode).
+//   POST /api/public/event/:code/cancel   header X-Event-Token (or X-Event-Invite: the invitation link)
+//        the guest cancels their own check-in while PENDING SEATING (0.85.4) → commit(selfUndoCheckIn)
+//        → { state: 'cancelled' }; seated meanwhile → the status reply (the table); a token that is
+//        not a guest's → { state: 'see_desk' }; not saved → { state: 'not_cancelled' }
 //   GET  /api/public/event/:code/status   header X-Event-Token, ?since=seq
 //        { seq, pollMs, state: pending | seated | see_desk, title, firstName, table, seat } or { seq, pollMs, unchanged }
 //   Pick your name (0.84, the Guest check-in switch on "Pick your name from the list (venue QR only)";
@@ -61,7 +65,7 @@ import { HttpError } from '../../util.js';
 import { pollFor } from '../../../shared/customapp/statuses.js';
 import { isConfirmed } from '../../../shared/customapp/seating.js';
 import { commit } from './commit.js';
-import { eventsOf, guestsOf, tablesOf, canonSurname, canonName, cleanText, maskEmail, nameKeysOf, sameName } from './model.js';
+import { eventsOf, guestsOf, tablesOf, canonSurname, canonName, cleanText, maskEmail, nameKeysOf, sameName, INVITE_TOKEN_RE, inviteHashOf } from './model.js';
 import { guestCheckInOf } from '../../../shared/customapp/statuses.js';
 import { moduleName } from '../../../shared/modules.js';
 // The module's name as people see it (shared/modules.js), never written into the engine.
@@ -621,7 +625,8 @@ export function registerPublicRoutes(route, db, { ctx, gate, limits = { hit() {}
     const tried = `n:${canonName(body.first)}`;
     // The soft cap for this surname (different first names that did not check in a listed guest).
     if (gate.isCapped(ev.id, surnameKey)) return gate.refer(ev, 'capped', typed, surnameKey);
-    const hits = guestsOf(db, ev.id).filter((g) => sameName(keys, g));
+    // A walk-in who cancelled their own check-in (0.85.4) may add themselves again.
+    const hits = guestsOf(db, ev.id).filter((g) => sameName(keys, g) && !(g.active === false && g.selfCancelledAt));
     if (hits.length !== 1) {
       gate.addWrong(ev.id, surnameKey, tried);
       return gate.refer(ev, hits.length > 1 ? 'ambiguous_name' : 'not_on_list', typed, surnameKey);
@@ -859,8 +864,9 @@ export function registerPublicRoutes(route, db, { ctx, gate, limits = { hit() {}
     // A name a guest already has (compared after folding look-alike letters, L4): a listed guest not
     // yet here picks their name instead (the list would show it after 3 letters anyway); anyone
     // else of that name goes to the desk.
+    // A walk-in who cancelled their own check-in (0.85.4) is off the list: they may add themselves again.
     const keys = nameKeysOf(fold(body.first), [fold(body.surname)]);
-    const hits = guestsOf(db, ev.id).filter((g) => sameName(keys, g));
+    const hits = guestsOf(db, ev.id).filter((g) => sameName(keys, g) && !(g.active === false && g.selfCancelledAt));
     if (hits.some(pickable)) return { data: { state: 'pick_instead', message: 'Your name is on the guest list. Choose it from the list.' }, headers: NO_STORE };
     if (hits.length) return gate.refer(ev, hits.some((g) => g.source === 'guest-page') ? 'walkin_again' : hits.some((g) => g.arrival?.state === 'checked_in') ? 'walkin_here' : notPickableWhy(hits[0]) || 'walkin_here', typed, surnameKey);
     // Walk-ins per phone, address and event (security review M2).
@@ -919,6 +925,36 @@ export function registerPublicRoutes(route, db, { ctx, gate, limits = { hit() {}
     const st = statusOf(ev, g, tablesOf(db, ev.id));
     if (query.since !== undefined && Number(query.since) === st.seq) return { data: { seq: st.seq, pollMs: st.pollMs, unchanged: true }, headers: NO_STORE };
     return { data: st, headers: NO_STORE };
+  });
+
+  // The guest cancels their own check-in while PENDING SEATING (0.85.4): by the phone's status token,
+  // or by their invitation link. Nothing is said about anyone else: a token that is not a guest's
+  // gets "see the desk", as the status does.
+  route('POST', '/api/public/event/:code/cancel', 'public', ({ params, headers }) => {
+    const ev = liveOr404(params.code);
+    const token = String(headers?.['x-event-token'] || '');
+    const invite = String(headers?.['x-event-invite'] || '');
+    const seeDesk = { data: { state: 'see_desk' }, headers: NO_STORE };
+    const byToken = /^[A-Za-z0-9_-]{43}$/.test(token);
+    if (!byToken && !INVITE_TOKEN_RE.test(invite)) return seeDesk;
+    const hash = byToken ? tokenHashOf(token) : inviteHashOf(invite);
+    try {
+      limits.hit('event-token', `c:${hash.slice(0, 32)}`);
+    } catch {
+      return { data: { state: 'not_cancelled' }, headers: NO_STORE };
+    }
+    const g = guestsOf(db, ev.id).find((x) => x.active !== false && (byToken ? (x.statusTokens || []).some((t) => t.hash === hash) : x.invite?.hash === hash));
+    if (!g) return seeDesk;
+    try {
+      commit(ctx, ev.id, { synthetic: 'self' }, { type: 'selfUndoCheckIn', guestId: g.id, ...(byToken ? { tokenHash: hash } : { inviteHash: hash }) });
+    } catch (err) {
+      if (err.code === 'stale') {
+        const fresh = guestsOf(db, ev.id).find((x) => x.id === g.id);
+        return { data: statusOf(eventsOf(db).find((e) => e.id === ev.id), fresh, tablesOf(db, ev.id)), headers: NO_STORE };
+      }
+      return { data: { state: 'not_cancelled' }, headers: NO_STORE };
+    }
+    return { data: { state: 'cancelled' }, headers: NO_STORE };
   });
 }
 

@@ -208,6 +208,7 @@ export async function myQueueView(el, params, query) {
   const shown = new Map();
   const poll = livePoll(`${base}/changes?tab=queue`, {
     bar: el.querySelector('[data-bar]'),
+    sound: true,
     onBoard: (b, reply) => {
       if (!b) return mount(el.querySelector('[data-waiting]'), html`<p class="ca-notice">${reply.error?.message || 'Not available.'}</p>`);
       board = b;
@@ -750,7 +751,7 @@ export function openGuest(eventId, guestId, onChange = () => {}, opts = {}) {
 const RSVP_BADGE = { yes: 'green', no: 'red', opened: 'blue', invited: 'amber', not_invited: 'gray' };
 const INVITE_TEXT = { none: 'Invitation not sent', queued: 'Invitation waiting to go', sending: 'Invitation sending', sent: 'Invitation sent', failed: 'Invitation failed', revoked: 'Invitation link revoked' };
 const EMAIL_TEXT = { none: 'No email sent yet', not_applicable: 'No email address', queued: 'Seat email waiting to go', sending: 'Seat email sending', sent: 'Seat email sent', failed: 'Seat email failed' };
-const HISTORY = { undoGuestPage: 'Guest page check-in undone (with others since a time)', selfRegister: 'Added themselves at the door (guest page)', invite: 'Invitation sent', revokeInvite: 'Invitation link revoked', inviteOpened: 'Opened their invitation', rsvp: 'Answered the invitation', createUnlisted: 'Walk-in recorded', approve: 'Approved', reject: 'Not admitted', substitute: 'Substitute recorded', refer: 'Sent to the Super Administrator', notify: 'Seat email sent again', checkIn: 'Checked in', selfCheckIn: 'Checked in on their phone', undoCheckIn: 'Check-in undone', assign: 'Seated', transfer: 'Moved', swap: 'Seats swapped', unseat: 'Sent back to waiting', reserve: 'Seat reserved', release: 'Reservation released', 'guest.update': 'Details changed', 'guest.remove': 'Removed from the list', import: 'Imported', 'table.relocate': 'Moved with their table' };
+const HISTORY = { undoGuestPage: 'Guest page check-in undone (with others since a time)', selfRegister: 'Added themselves at the door (guest page)', selfUndoCheckIn: 'Cancelled their check-in on their phone', invite: 'Invitation sent', revokeInvite: 'Invitation link revoked', inviteOpened: 'Opened their invitation', rsvp: 'Answered the invitation', createUnlisted: 'Walk-in recorded', approve: 'Approved', reject: 'Not admitted', substitute: 'Substitute recorded', refer: 'Sent to the Super Administrator', notify: 'Seat email sent again', checkIn: 'Checked in', selfCheckIn: 'Checked in on their phone', undoCheckIn: 'Check-in undone', assign: 'Seated', transfer: 'Moved', swap: 'Seats swapped', unseat: 'Sent back to waiting', reserve: 'Seat reserved', release: 'Reservation released', 'guest.update': 'Details changed', 'guest.remove': 'Removed from the list', import: 'Imported', 'table.relocate': 'Moved with their table' };
 
 // ----- Groups (Tier 2, US-021) -----
 // A group arriving together: only tables with room for all of them are offered ("Seat together at

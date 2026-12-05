@@ -211,7 +211,7 @@ const COMMANDS = {
     if (!first || !last || !company) throw bad('Write the surname, the first name and the company.');
     const keys = nameKeysOf(first, [last]);
     if (!keys.size) throw bad('Write the surname, the first name and the company.');
-    if (state.guests.some((g) => sameName(keys, g))) throw refuse('guest_moved', state, [], [], 'A guest of that name is already on the list.');
+    if (state.guests.some((g) => sameName(keys, g) && !(g.active === false && g.selfCancelledAt))) throw refuse('guest_moved', state, [], [], 'A guest of that name is already on the list.');
     const capacity = state.tables.filter((t) => t.active !== false).reduce((n, t) => n + t.capacity, 0);
     const here = state.guests.filter((g) => g.active !== false && g.arrival?.state === 'checked_in').length;
     if (here + 1 > capacity) throw refuse('no_eligible_seat', state, [], [], `The event is full: ${here} guests are here for ${capacity} chairs.`);
@@ -230,6 +230,29 @@ const COMMANDS = {
       diff: [{ id: record.id, f: 'source', from: null, to: 'guest-page' }, { id: record.id, f: 'approval', from: null, to: 'approved (automatic)' }, { id: record.id, f: 'arrival', from: null, to: 'checked_in' }],
       audit: { action: 'self-register', entityId: record.id, label: guestLabel(record), note: `Walk-in on the guest page (venue QR), ${company}: checked in, approved automatically, waiting for a table` },
       result: { guestId: record.id, ref: record.ref, route: 'super_admin', seat: null, by: null, source: 'guest-page' },
+    };
+  },
+
+  // The guest cancels their own check-in on the guest page (0.85.4), while it says PENDING SEATING:
+  // checked in on the guest page (via qr) and no seat yet. The proof is the phone's status token
+  // (its hash on the guest) or the guest's invitation link (its hash). A guest on the list is
+  // expected again and every phone's guest page ends; a walk-in who added themselves on the guest
+  // page is taken off the list (they were only there because of the check-in) and may add
+  // themselves again. Once staff have seated them it is refused (stale): the page shows the table.
+  selfUndoCheckIn(state, cmd, actor, now) {
+    if (actor.role !== 'self') throw refuse('needs_super_admin', state);
+    const g = mustGuest(state, cmd.guestId);
+    if (cmd.inviteHash !== undefined) needInvite(g, cmd.inviteHash);
+    else if (!/^[0-9a-f]{64}$/.test(String(cmd.tokenHash || '')) || !(g.statusTokens || []).some((t) => t.hash === cmd.tokenHash)) throw bad('This phone did not check this guest in.');
+    if (g.active === false || g.arrival?.state !== 'checked_in' || g.arrival.via !== 'qr' || g.seat) throw refuse('stale', state, [g.id], [], 'The guest has a table now, or was not checked in on the guest page.');
+    const walkIn = g.source === 'guest-page' && g.approval?.kind === 'self';
+    const patch = { arrival: { state: 'expected', at: null, by: null, via: null }, statusTokens: [], selfCancelledAt: now };
+    if (walkIn) patch.active = false;
+    return {
+      type: 'selfUndoCheckIn', changes: [setGuest(g, patch)], guestIds: [g.id], tableIds: [],
+      diff: [{ id: g.id, f: 'arrival', from: 'checked_in', to: 'expected' }, ...(walkIn ? [{ id: g.id, f: 'active', from: true, to: false }] : [])],
+      audit: { action: 'self-cancel', entityId: g.id, label: guestLabel(g), note: `Cancelled their own check-in on the guest page while waiting for a table${walkIn ? '; the walk-in is off the list' : ''}${cmd.inviteHash !== undefined ? ' (personal invitation link)' : ''}` },
+      result: { guestId: g.id, removed: walkIn },
     };
   },
 

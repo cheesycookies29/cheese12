@@ -104,7 +104,8 @@ const SYSTEM_COMMANDS = new Set(['rsvp', 'inviteOpened']);
 // The guest page's commands: a check-in of a guest on the list, and (pick mode, 0.84, on a phone that
 // scanned the reception QR) a walk-in adding themselves, selfRegister. Nobody else sends either. (From
 // 0.76 to 0.83.0 check-in by name could add a name not on the list; since 0.83.1 it never does.)
-const SELF_COMMANDS = new Set(['selfCheckIn', 'selfRegister']);
+// 0.85.4: and the guest cancelling their own check-in while waiting for a table, selfUndoCheckIn.
+const SELF_COMMANDS = new Set(['selfCheckIn', 'selfRegister', 'selfUndoCheckIn']);
 export function commit(ctx, eventId, user, cmd) {
   if (!cmd || typeof cmd !== 'object' || Array.isArray(cmd)) throw bad('Send a command.');
   const { db } = ctx;

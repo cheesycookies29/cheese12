@@ -5,12 +5,76 @@
 // it waits longer each time. The sticky bar says how old the screen is ("Last updated 2 s ago")
 // and, after 15 seconds without an answer, turns amber and says "Reconnecting…".
 import { api } from '../api.js';
+import { chime, listenForUnlock } from '../chime.js';
 
 export const STALE_MS = 15000;
 
+// Sound (0.85.4): a chime when a guest checks in and waits for a table, and another when a seated
+// guest moves to another table, on My queue and the room plan, whoever did it. Each browser can
+// turn it off with the bar's Sound button (kept in this browser). Nothing sounds on the first
+// board (what was already there), and a guest sent back to waiting does not count as a check-in.
+const SOUND_KEY = 'ca-sound';
+export const soundOn = () => {
+  try {
+    return localStorage.getItem(SOUND_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+};
+let unlockListening = false;
+export function soundWatch() {
+  let seats = null;
+  const everWaiting = new Set();
+  return (b) => {
+    if (!b) return null;
+    const waiting = (b.waiting || []).map((g) => g.id || g.guestId);
+    const now = new Map();
+    for (const g of b.seated || []) if (g.seat?.tableId) now.set(g.id, g.seat.tableId);
+    for (const t of b.tables || []) for (const c of [...(t.chairs || []), ...(t.unnumbered || [])]) if (c.guestId) now.set(c.guestId, t.id);
+    let kind = null;
+    if (seats) {
+      if (waiting.some((id) => !everWaiting.has(id))) kind = 'arrival';
+      else if ([...now].some(([id, t]) => seats.has(id) && seats.get(id) !== t)) kind = 'moved';
+    }
+    for (const id of waiting) everWaiting.add(id);
+    seats = now;
+    if (kind && soundOn()) chime(kind, { vibrate: false });
+    return kind;
+  };
+}
+// The bar's Sound on / off button.
+function soundButton(bar) {
+  if (!bar || bar.querySelector('[data-sound]')) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'ca-sound';
+  b.dataset.sound = '';
+  const paint = () => {
+    const on = soundOn();
+    b.textContent = on ? 'Sound on' : 'Sound off';
+    b.setAttribute('aria-pressed', String(on));
+    b.title = on ? 'A chime when a guest checks in or moves table. Tap to turn it off in this browser.' : 'Tap for a chime when a guest checks in or moves table.';
+  };
+  b.addEventListener('click', () => {
+    try {
+      localStorage.setItem(SOUND_KEY, soundOn() ? 'off' : 'on');
+    } catch {}
+    paint();
+    if (soundOn()) chime('arrival', { vibrate: false });
+  });
+  paint();
+  bar.append(b);
+}
+
 // url: the changes address without since; onBoard(board, reply): a new board; bar: the element
 // whose text and class show the age. Returns { stop, now (ask at once), seq () }.
-export function livePoll(url, { onBoard, bar = null, initialSeq = null }) {
+export function livePoll(url, { onBoard, bar = null, initialSeq = null, sound = false }) {
+  const listen = sound ? soundWatch() : null;
+  if (sound) {
+    soundButton(bar);
+    if (!unlockListening) listenForUnlock();
+    unlockListening = true;
+  }
   let seq = initialSeq;
   let timer = 0;
   let tick = 0;
@@ -43,6 +107,7 @@ export function livePoll(url, { onBoard, bar = null, initialSeq = null }) {
       wait = r.pollMs || 2000;
       if (!r.unchanged) {
         seq = r.seq;
+        listen?.(r.board);
         await onBoard(r.board, r);
       }
       showAge();

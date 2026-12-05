@@ -903,3 +903,69 @@ describe('Pick your name (0.84): staff notifications on a busy night', () => {
     assert.ok(of('u-sam').some((x) => x.id === 'x'), 'the leave request is still there');
   });
 });
+
+describe('Cancel my check-in (0.85.4)', () => {
+  const cancel = (c, code, token, headers = {}) => pub(c, 'POST', `/api/public/event/${code}/cancel`, {}, { headers: { ...(token ? { 'x-event-token': token } : {}), ...headers } });
+  const clean = (c) => assert.deepEqual(checkInvariants({ event: c.db.data.caEvents[0], tables: c.db.data.caTables, guests: c.db.data.caGuests }), []);
+
+  test('GIVEN a listed guest checked in on their phone and waiting for a table WHEN they cancel THEN they are expected again, the phone link stops working, staff history says so, and they can pick their name again', async () => {
+    const { c, e, code, pick, labelOf, status } = await setup();
+    const r = await pick((await labelOf('reyes', 'REYES, Ana')).pick);
+    assert.equal(r.body.state, 'pending');
+    const out = await cancel(c, code, r.body.token);
+    assert.deepEqual(out.body, { state: 'cancelled' });
+    assert.equal(out.headers['Cache-Control'], 'no-store');
+    const g = e.guest('P2');
+    assert.deepEqual([g.arrival.state, g.arrival.via, g.active, g.statusTokens.length], ['expected', null, true, 0]);
+    assert.ok(g.selfCancelledAt);
+    const ch = c.db.data.caChanges.at(-1);
+    assert.deepEqual([ch.type, ch.via, ch.actorId], ['selfUndoCheckIn', 'self', null]);
+    assert.equal((await status(r.body.token)).body.state, 'see_desk', 'the old link no longer shows anything');
+    assert.equal((await cancel(c, code, r.body.token)).body.state, 'see_desk', 'a second cancel finds nothing');
+    clean(c);
+    // Picked again: checked in again.
+    const again = await pick((await labelOf('reyes', 'REYES, Ana')).pick);
+    assert.equal(again.body.state, 'pending', JSON.stringify(again.body));
+    assert.equal(e.guest('P2').arrival.state, 'checked_in');
+  });
+
+  test('GIVEN a walk-in waiting for a table WHEN they cancel THEN they are taken off the list (counts drop) and may add themselves again under the same name', async () => {
+    const { c, e, code, walkin, reason } = await setup();
+    const before = (await c.as.lead('GET', e.base)).counts;
+    const r = await walkin({ surname: 'Lim', first: 'Ben', company: 'Acme' });
+    assert.equal(r.body.state, 'pending');
+    const id = c.db.data.caGuests.at(-1).id;
+    assert.deepEqual((await cancel(c, code, r.body.token)).body, { state: 'cancelled' });
+    const g = c.db.data.caGuests.find((x) => x.id === id);
+    assert.deepEqual([g.active, g.arrival.state], [false, 'expected']);
+    const after = (await c.as.lead('GET', e.base)).counts;
+    assert.deepEqual([after.checkedIn, after.waiting], [before.checkedIn, before.waiting]);
+    clean(c);
+    const again = await walkin({ surname: 'LIM', first: 'ben', company: 'Acme' });
+    assert.equal(again.body.state, 'pending', JSON.stringify(again.body) + await reason(again.body.referral));
+  });
+
+  test('GIVEN a guest staff have seated, a guest staff checked in at the desk, a wrong or missing token WHEN cancel is sent THEN nothing changes: the seated guest gets their table back, the others see the desk', async () => {
+    const { c, e, code, pick, labelOf } = await setup();
+    const r = await pick((await labelOf('reyes', 'REYES, Ana')).pick);
+    const as = await e.cmd('lead', { type: 'assign', guestId: e.guest('P2').id, tableId: e.tables[4], seatNo: 1 });
+    assert.ok(as.ok, JSON.stringify(as));
+    const seated = await cancel(c, code, r.body.token);
+    assert.deepEqual([seated.body.state, seated.body.table], ['seated', 4]);
+    assert.equal(e.guest('P2').arrival.state, 'checked_in');
+    assert.ok((await e.cmd('lead', { type: 'checkIn', guestId: e.guest('P1').id })).ok);
+    const before = stored(c);
+    for (const t of ['', 'x'.repeat(43), 'not a token']) assert.equal((await cancel(c, code, t)).body.state, 'see_desk');
+    assert.equal(stored(c), before, 'nothing written');
+    assert.equal((await pub(c, 'POST', '/api/public/event/no-such/cancel', {}, { headers: { 'x-event-token': r.body.token } })).status, 404);
+  });
+
+  test('GIVEN the engine WHEN staff, a manager or the system send selfUndoCheckIn THEN it is refused; only the guest page may', async () => {
+    const { e, pick, labelOf } = await setup();
+    await pick((await labelOf('reyes', 'REYES, Ana')).pick);
+    const id = e.guest('P2').id;
+    const r = await e.cmd('lead', { type: 'selfUndoCheckIn', guestId: id, tokenHash: e.guest('P2').statusTokens[0].hash });
+    assert.notEqual(r.ok, true);
+    assert.equal(e.guest('P2').arrival.state, 'checked_in');
+  });
+});

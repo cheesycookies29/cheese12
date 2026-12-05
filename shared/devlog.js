@@ -29,6 +29,18 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.85.4-alpha',
+    date: '2026-12-05',
+    title: 'Sounds for arrivals and table changes; guests cancel their own check-in',
+    modules: ['customapp'],
+    notes: 'Asked for by the client: "Add a sound notification for the check in and when guests have been moved a table. Guests should also be able to cancel their check in on the pending seating by admin." The chime is made in the browser (Web Audio, no sound file) and plays only after the page has been tapped once, as browsers require.',
+    changes: [
+      ['new', 'customapp', 'Staff screens (My queue, room plan): a chime when a guest first appears in the waiting list, another when a seated guest moves to another table, and a Sound on / off button in the live bar (kept per device).'],
+      ['new', 'customapp', 'Guest page and invitation page: a chime, and a vibration where the phone can, on check-in, when the table is given and when it changes (with "Your table has changed.").'],
+      ['new', 'customapp', 'Cancel my check-in on the guest page and the invitation page while PENDING SEATING: POST /api/public/event/:code/cancel → commit(selfUndoCheckIn), proved by the status token or the invitation link. A listed guest goes back to expected and their status links end; a walk-in added on the guest page is taken off the list and may add themselves again. Refused once seated (the page then shows the table).'],
+    ],
+  },
+  {
     version: '0.85.3-alpha',
     date: '2026-12-05',
     title: 'Nobody is seated automatically; CORE administrators seat guests',

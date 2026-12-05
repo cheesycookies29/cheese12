@@ -111,6 +111,8 @@ export const CHANGE_TYPES = Object.freeze([
   // Pick your name (0.84): staff undo every guest page check-in since a time (a phone checking in
   // names that were not its own).
   'undoGuestPage',
+  // The guest cancels their own check-in on the guest page while waiting for a table (0.85.4).
+  'selfUndoCheckIn',
 ]);
 
 // The hard limit per table (spec s.1): a table's capacity is 1 to this, whatever an event says.

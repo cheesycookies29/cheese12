@@ -9,6 +9,11 @@ order: 2
 
 ## December 2026
 
+### Sounds for arrivals and table changes; guests can cancel their check-in (0.85.4)
+- Corp Comm YEP tool: **My queue** and the **room plan** chime when a guest arrives in your waiting list, and play another chime when a seated guest moves to another table. **Sound on** in the bar turns it off on that device. Tap the page once after opening it: browsers play sound only after a tap. See [Work from My queue](custom-app-events#work-from-my-queue).
+- **The guest page** chimes, and vibrates where the phone can, when the guest checks in, when their table is ready and when staff move them (*Your table has changed.*).
+- **Cancel my check-in**: while a guest waits at **PENDING SEATING**, they can cancel their own check-in on their phone or invitation page. A listed guest shows as not arrived again; a walk-in is taken off the list. Once seated it cannot be cancelled. See [The guest page](custom-app-events#the-guest-page).
+
 ### Nobody is seated automatically; administrators seat guests (0.85.3)
 - Corp Comm YEP tool: **CORE never seats a guest by itself.** A guest who says **Yes** on their invitation now gets *We will email your table* and waits in **Exceptions** (*… said Yes and has no seat yet*) until the Super Administrator or an administrator taps **Reserve a seat…**; CORE then emails them their table. The **Seat on Yes** setting is gone; seats it reserved before are kept. The sample guest page on **Generate QR** now stays at *Pending seating*, as a guest's page does until staff seat them. See [The guest's answer, and reserving their seat](custom-app-events#the-guest-s-answer-and-reserving-their-seat).
 - **Administrators seat guests**: an administrator (an account that can manage Corp Comm YEP tool) can now check in, seat, move, swap and send back any guest at any table, and reserve a seat, in every event without being on its staff. My queue shows them every guest waiting, and the room plan's drag and drop works for them. Releasing reservations, the event's settings, the guest list, approvals and Event control stay with the Super Administrator. See [Before you start](custom-app-events#before-you-start).

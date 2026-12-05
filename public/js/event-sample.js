@@ -49,5 +49,6 @@ window.fetch = (url, opts = {}) => {
   if (path === '/pick') return checkedIn(firstOf(SAMPLE_NAMES[Number(String(body.pick).slice(1))] || ''));
   if (path === '/walkin' || path === '/verify') return checkedIn(String(body.first || '').trim().slice(0, 40));
   if (path === '/status') return json({ seq: 1, pollMs: 2500, unchanged: true });
+  if (path === '/cancel') return json({ state: 'cancelled' });
   return json({ state: 'referred', referral: 'R-0000' });
 };

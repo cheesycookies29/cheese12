@@ -69,10 +69,10 @@ describe('US-014: Public verify with a uniform referral reply', () => {
     const p = await verify({ surname: 'SANTOS', email: 'Maria@Example.com' });
     assert.deepEqual([p.body.state, p.body.table, p.body.seat], ['seated', 1, null], 'the table, never the chair (0.84.8)');
     assert.equal(e.guest('P1').seat.status, 'confirmed');
-    // The plan can only check in a guest on the list (by name too), and (pick mode, 0.84) add a walk-in:
-    // the guest page never seats, moves or releases.
+    // The plan can only check in a guest on the list (by name too), (pick mode, 0.84) add a walk-in,
+    // and (0.85.4) cancel the guest's own check-in: the guest page never seats, moves or releases.
     const src = fs.readFileSync(path.join(ROOT, 'server/customapp/events/public.js'), 'utf8');
-    assert.deepEqual([...new Set([...src.matchAll(/type: '([a-zA-Z.]+)'/g)].map((m) => m[1]))], ['selfCheckIn', 'selfRegister']);
+    assert.deepEqual([...new Set([...src.matchAll(/type: '([a-zA-Z.]+)'/g)].map((m) => m[1]))], ['selfCheckIn', 'selfRegister', 'selfUndoCheckIn']);
   });
 
   test('GIVEN no match, an ambiguous pair, a capped surname, a malformed body, an unlisted name, a window closed mid-request, registrationOpen false and readOnly WHEN each verifies THEN every reply has the same status and a byte-identical body apart from the R-xxx code', async () => {
@@ -368,8 +368,9 @@ describe('US-015: Guest status page and status token', () => {
 
   test('GIVEN a live event WHEN /event/<code> is requested THEN public/event.html is served small with its CSP hash in pagePolicy, noindex and no-store, and only its two Legati fonts, served by CORE and never blocking text (0.85.2)', async () => {
     const page = fs.readFileSync(path.join(ROOT, 'public/event.html'), 'utf8');
-    const script = fs.readFileSync(path.join(ROOT, 'public/js/event.js'), 'utf8');
-    assert.ok(Buffer.byteLength(page) + Buffer.byteLength(script) < 47 * 1024, 'the page and its script under 47 KB (0.84.8: the name search; 0.85.2: the Legati look)');
+    const script = fs.readFileSync(path.join(ROOT, 'public/js/event.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'public/js/chime.js'), 'utf8');
+    const size = Buffer.byteLength(page) + Buffer.byteLength(script);
+    assert.ok(size < 55 * 1024, `the page and its scripts under 55 KB (${size}; 0.84.8: the name search; 0.85.2: the Legati look; 0.85.4: the chime and Cancel my check-in)`);
     assert.doesNotMatch(page, /fonts\.googleapis|fonts\.gstatic|\.ttf|styles\.css/, 'nothing from outside CORE, no app stylesheet');
     // 0.85.2 (Legati look): Gloock and Oswald, Latin subsets from /fonts, shown with the system face until they arrive.
     const faces = [...page.matchAll(/@font-face \{([^}]*)\}/g)].map((m) => m[1]);

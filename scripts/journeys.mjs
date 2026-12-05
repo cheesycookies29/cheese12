@@ -1682,7 +1682,10 @@ await journey('Event pick your name (venue QR only): the switch needs the presen
   await p.click('#go');
   await p.waitForFunction(() => /You're checked in, Juan\./.test(document.getElementById('box').textContent), null, { timeout: 8000 });
   if ((await textOf(p, '#st-tag')).trim() !== 'PENDING SEATING') throw new Error(`The tag: ${await textOf(p, '#st-tag')}`);
-  if (!/We're choosing your table\. This page updates by itself\./.test(await textOf(p, '#st-line'))) throw new Error(`Pending: ${await textOf(p, '#box')}`);
+  if (!/We're choosing your table\. This page updates by itself and plays a sound when your table is ready\./.test(await textOf(p, '#st-line'))) throw new Error(`Pending: ${await textOf(p, '#box')}`);
+  // 0.85.4: the chime on checking in, and Cancel my check-in while waiting.
+  if (!/^done:/.test(await p.evaluate(() => document.documentElement.dataset.chime || ''))) throw new Error('No chime on checking in.');
+  if ((await textOf(p, '#cancel-ci')).trim() !== 'Cancel my check-in') throw new Error(`The cancel link: ${await textOf(p, '#box')}`);
   // Staff: every staff member is told; Juan's owner opens it from the bell and seats him.
   for (const who of [lead, staffA]) {
     const n = (await who('GET', '/api/notifications')).items.find((x) => x.title === 'Juan DELA CRUZ (Northbay Bank) checked in on the guest page and is waiting for a table');
@@ -1716,6 +1719,41 @@ await journey('Event pick your name (venue QR only): the switch needs the presen
   if ((await textOf(p, 'footer .lock')).replace(/\s+/g, ' ').trim() !== 'Legati webapp powered by CORE' || (await p.locator('footer .lock svg use').count()) !== 2) throw new Error(`The footer lockup: ${await textOf(p, 'footer')}`);
   if (!(await p.evaluate(() => document.fonts.check('27px Gloock') && document.fonts.check('500 16px Oswald')))) throw new Error('The Legati fonts did not load.');
   if ((await textOf(p, '#ev-kicker')).trim() !== 'Your table') throw new Error(`The kicker on the seated screen: ${await textOf(p, '#ev-kicker')}`);
+  // 0.85.4: the seated chime, no cancel once seated; then staff move him and the phone chimes and says so.
+  if (!/^seated:/.test(await p.evaluate(() => document.documentElement.dataset.chime || ''))) throw new Error('No chime when the table came.');
+  if (await p.locator('#cancel-ci').count()) throw new Error('Cancel my check-in shows after seating.');
+  const juan = (await lead('GET', `${P.base}/guests?q=Dela Cruz`)).guests[0];
+  if (!(await P.cmd(lead, { type: 'transfer', guestId: juan.id, tableId: P.t(14).id })).ok) throw new Error('Juan could not be moved.');
+  await p.waitForFunction(() => /^moved:/.test(document.documentElement.dataset.chime || ''), null, { timeout: 15000 });
+  if ((await textOf(p, '#table-no')).trim() !== 'Table 14' || (await textOf(p, '#moved-line')).trim() !== 'Your table has changed.') throw new Error(`Moved: ${await textOf(p, '#box')}`);
+  // 0.85.4: a guest cancels their own check-in while waiting, then checks in again.
+  const m = await guestPhone();
+  pages.push(m);
+  await m.goto(`${BASE}/event/${P.code}#k=${on.key}`);
+  await m.waitForSelector('#pk-q:not([disabled])', { timeout: 8000 });
+  await m.fill('#pk-q', 'santos');
+  await m.click('#pk-list li >> text=SANTOS, Maria (Acme Corp)');
+  await m.waitForSelector('#pk-chosen');
+  await m.waitForTimeout(1200);
+  await m.click('#go');
+  await m.waitForSelector('#cancel-ci', { timeout: 8000 });
+  await m.click('#cancel-ci');
+  await m.waitForSelector('#cancel-yes');
+  if (!/Keep me checked in/.test(await textOf(m, '#cancel-no'))) throw new Error(`The cancel confirm: ${await textOf(m, '#box')}`);
+  await m.click('#cancel-no');
+  await m.waitForSelector('#cancel-ci');
+  await m.click('#cancel-ci');
+  await m.click('#cancel-yes');
+  await m.waitForFunction(() => /Your check-in is cancelled\./.test(document.getElementById('box').textContent), null, { timeout: 8000 });
+  const maria = (await lead('GET', `${P.base}/guests?q=Santos`)).guests.find((g) => g.company === 'Acme Corp');
+  if (maria.arrival?.state !== 'expected') throw new Error(`Maria after cancelling: ${JSON.stringify(maria.arrival)}`);
+  await m.click('#again');
+  await m.waitForSelector('#pk-q:not([disabled])', { timeout: 8000 });
+  // Sound on the staff screen (0.85.4): the Super Administrator's queue chimes when the walk-in checks in.
+  await d.goto(`${BASE}/#/customapp/queue?e=${P.id}`);
+  await d.waitForSelector('[data-sound]');
+  if ((await textOf(d, '[data-sound]')).trim() !== 'Sound on' || (await d.getAttribute('[data-sound]', 'aria-pressed')) !== 'true') throw new Error(`The sound button: ${await textOf(d, '[data-sound]')}`);
+  await d.waitForTimeout(3500);
   // A walk-in: a name on the list is told to pick it; a new name is checked in, seated, and sees the table.
   const w = await guestPhone();
   pages.push(w);
@@ -1748,10 +1786,11 @@ await journey('Event pick your name (venue QR only): the switch needs the presen
   const rafael = (await lead('GET', `${P.base}/guests?q=Domingo`)).guests[0];
   if (!rafael || !rafael.addedAtDoor || rafael.company !== 'Acme Corp' || rafael.arrival?.state !== 'checked_in') throw new Error(`The walk-in: ${JSON.stringify(rafael)}`);
   if (!(await staffA('GET', '/api/notifications')).items.some((x) => x.title === 'Walk-in Rafael DOMINGO (Acme Corp) is waiting for a table')) throw new Error('Staff were not told of the walk-in.');
+  await d.waitForFunction(() => /^arrival:/.test(document.documentElement.dataset.chime || ''), null, { timeout: 15000 });
   if (!(await P.cmd(lead, { type: 'assign', guestId: rafael.id, tableId: P.t(13).id, seatNo: 2 })).ok) throw new Error('The walk-in could not be seated.');
   await w.waitForSelector('#table-no', { timeout: 12000 });
   if ((await textOf(w, '#table-no')).trim() !== 'Table 13' || /seat 2/i.test(await textOf(w, '#box'))) throw new Error(`The walk-in's phone: ${await textOf(w, '#box')}`);
-  for (const x of [typed, p, w]) if (GUEST_NEVER.test(await textOf(x))) throw new Error(`The guest page said: ${(await textOf(x)).match(GUEST_NEVER)[0]}`);
+  for (const x of [typed, p, w, m]) if (GUEST_NEVER.test(await textOf(x))) throw new Error(`The guest page said: ${(await textOf(x)).match(GUEST_NEVER)[0]}`);
   // Generate QR with the key on (0.85; Reception QR sheet before): Event control links there; never the
   // plain address; a confirm, then a new key and its QR code, shown only now.
   await d.goto(`${BASE}/#/customapp/control?e=${P.id}`);
