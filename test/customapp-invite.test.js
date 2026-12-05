@@ -1,5 +1,5 @@
-// CUSTOM APP → events: personal invitations, the guest's reply with the seat reserved at once on Yes,
-// and the door check-in by the same link (0.74). Refusal codes and states are asserted, never the
+// CUSTOM APP → events: personal invitations, the guest's reply (since 0.85.3 a Yes never seats: an
+// administrator reserves the seat), and the door check-in by the same link (0.74). Refusal codes and states are asserted, never the
 // wording (apart from what a guest must be told: the table and the seat).
 process.env.CUSTOMAPP_VERIFY_PAD_MS = '0';
 import { test, describe } from 'node:test';
@@ -25,7 +25,7 @@ const stateOfFixture = (db) => ({ event: db.data.caEvents[0], tables: db.data.ca
 
 // ----- Pure: the rsvp command through commit(), in memory -----
 function world({ tables, guests, settings = {}, flags = {} }) {
-  const db = fixture({ tables, guests, settings: { autoSeatOnConfirm: true, ...settings }, flags });
+  const db = fixture({ tables, guests, settings, flags });
   for (const [i, g] of db.data.caGuests.entries()) g.invite = { hash: inviteHashOf(tok(i)), state: 'sent', base: 'https://ltdc-core.com', messageId: null };
   let now = '2026-12-01T03:00:00.000Z';
   const ctx = newCtx(db, () => now);
@@ -39,39 +39,54 @@ function world({ tables, guests, settings = {}, flags = {} }) {
   };
 }
 
-describe('Seat on confirmation: the rsvp command', () => {
-  test('GIVEN a regular guest WHEN they say Yes THEN they get the top recommended table and its lowest open chair as a reservation, by the system actor, counted by claimsAt, owners unchanged', () => {
+describe('The rsvp command (0.85.3: a Yes never seats)', () => {
+  test('GIVEN a regular guest and open chairs WHEN they say Yes THEN no seat is taken: rsvp yes, outcome manual, the guest waits in the exceptions inbox for someone to reserve their seat, owners unchanged', () => {
     const w = world({
       tables: [{ n: 1, cls: 'preferred' }, { n: 3, owner: 'sam', cap: 4 }, { n: 4, owner: 'tess', cap: 4 }],
-      guests: [{ ref: 'A', owner: 'tess' }, { ref: 'B', owner: 'sam', seat: [3, 1, 'reserved'] }, { ref: 'C', owner: 'sam', seat: [3, 2, 'reserved'] }],
+      guests: [{ ref: 'A', owner: 'tess' }, { ref: 'B', owner: 'sam', seat: [3, 1, 'reserved'] }],
     });
-    // Same industry beats an empty table (recommend()'s tier 1).
-    w.db.data.caEvents[0].industries = [{ id: 'bank', name: 'Banking', related: [] }];
-    for (const r of ['A', 'B']) w.g(r).industryId = 'bank';
     const r = w.reply('A', 'yes');
-    assert.equal(r.outcome, 'seated');
+    assert.equal(r.outcome, 'manual');
+    assert.equal(r.seat, null);
     const a = w.g('A');
-    assert.deepEqual([a.seat.tableId, a.seat.seatNo, a.seat.status, a.seat.via, a.seat.by], ['t3', 3, 'reserved', 'rsvp', RSVP_ACTOR]);
-    assert.equal(a.arrival.state, 'expected', 'confirmed to attend, not checked in');
+    assert.equal(a.seat, null, 'CORE never seats a guest by itself');
+    assert.equal(a.arrival.state, 'expected');
     assert.deepEqual([a.rsvp, a.rsvpReply.answer, a.rsvpReply.via], ['yes', 'yes', 'link']);
-    assert.equal(a.ownerUserId, USERS.tess.id, 'the guest keeps their owner; the seat is a system action');
-    assert.equal(claimsAt('t3', w.db.data.caGuests), 3);
+    assert.equal(a.ownerUserId, USERS.tess.id);
+    assert.equal(claimsAt('t3', w.db.data.caGuests), 1, 'no chair taken');
     const ch = w.db.data.caChanges.at(-1);
     assert.deepEqual([ch.type, ch.actorId, ch.via], ['rsvp', RSVP_ACTOR, 'invite']);
+    assert.deepEqual(exceptionsOf(stateOfFixture(w.db)).filter((x) => x.kind === 'rsvp_no_seat').map((x) => x.guestIds[0]), ['g-A']);
+    // Someone reserves the seat: then the guest is out of the inbox.
+    w.as('lead', { type: 'reserve', guestId: 'g-A', tableId: 't4', seatNo: 1 });
+    assert.equal(w.g('A').seat.status, 'reserved');
+    assert.deepEqual(exceptionsOf(stateOfFixture(w.db)).filter((x) => x.kind === 'rsvp_no_seat'), []);
     assert.deepEqual(w.rules(), []);
   });
 
-  test('GIVEN a Yes WHEN Yes again, then No, then Yes THEN nothing is written twice, No releases the seat its Yes made, and Yes seats again without ever holding two chairs', () => {
-    const w = world({ tables: [{ n: 3, cap: 2 }, { n: 4, cap: 2 }], guests: [{ ref: 'A' }] });
+  test('GIVEN an event made before 0.85.3 with Seat on Yes on WHEN five guests say Yes THEN none is seated (the old setting is ignored) and all five wait in the exceptions inbox', () => {
+    const w = world({ tables: [{ n: 3, cap: 2 }, { n: 4, cap: 1 }], guests: ['A', 'B', 'C', 'D', 'E'].map((ref) => ({ ref })), settings: { autoSeatOnConfirm: true } });
+    assert.deepEqual(['A', 'B', 'C', 'D', 'E'].map((r) => w.reply(r, 'yes').outcome), ['manual', 'manual', 'manual', 'manual', 'manual']);
+    assert.equal(w.db.data.caGuests.filter((g) => g.seat).length, 0);
+    assert.equal(exceptionsOf(stateOfFixture(w.db)).filter((x) => x.kind === 'rsvp_no_seat').length, 5);
+    assert.deepEqual(w.rules(), []);
+  });
+
+  test('GIVEN a Yes WHEN Yes again, then No, then Yes THEN nothing is written twice and no seat is ever taken; a reservation an older Yes made (via rsvp, before 0.85.3) is still released by a No', () => {
+    const w = world({ tables: [{ n: 3, cap: 2 }], guests: [{ ref: 'A' }, { ref: 'B', seat: [3, 1, 'reserved'] }] });
     w.reply('A', 'yes');
     const seq = w.db.data.caEvents[0].seq;
     assert.equal(w.reply('A', 'yes').unchanged, true);
     assert.equal(w.db.data.caEvents[0].seq, seq, 'a double tap writes nothing');
-    assert.equal(w.reply('A', 'no').outcome, 'released');
-    assert.equal(w.g('A').seat, null);
+    assert.equal(w.reply('A', 'no').outcome, 'none');
     assert.equal(w.g('A').rsvp, 'no');
-    assert.equal(w.reply('A', 'yes').outcome, 'seated');
-    assert.equal(w.db.data.caGuests.filter((g) => g.seat).length, 1);
+    assert.equal(w.reply('A', 'yes').outcome, 'manual');
+    assert.equal(w.g('A').seat, null);
+    // B's chair was reserved by Seat on Yes before 0.85.3.
+    w.g('B').seat = { ...w.g('B').seat, via: 'rsvp' };
+    w.g('B').rsvp = 'yes';
+    assert.equal(w.reply('B', 'no').outcome, 'released');
+    assert.equal(w.g('B').seat, null);
     assert.deepEqual(w.rules(), []);
   });
 
@@ -82,36 +97,17 @@ describe('Seat on confirmation: the rsvp command', () => {
     assert.equal(w.reply('P', 'no').outcome, 'kept_flagged');
     assert.deepEqual([w.g('P').seat.tableId, w.g('P').seat.seatNo], ['t1', 4], 'a preferred reservation is never auto-released');
     assert.ok(w.g('P').flags.some((f) => f.kind === 'rsvp_no_with_seat'));
-    // A preferred guest without a reservation is not placed by the system: they wait for the Super Administrator.
     assert.equal(w.reply('Q', 'yes').outcome, 'preferred_waiting');
     assert.equal(w.g('Q').seat, null);
     const kinds = exceptionsOf(stateOfFixture(w.db)).map((x) => `${x.kind}:${x.guestIds[0]}`);
     assert.ok(kinds.includes('rsvp_no_reserved:g-P') && kinds.includes('rsvp_no_seat:g-Q'), kinds.join(' '));
     w.as('lead', { type: 'release', guestId: 'g-P', reason: 'Said no' });
     assert.equal(w.g('P').seat, null);
-    // Yes again clears the flag.
     w.reply('P', 'yes');
     assert.ok(!(w.g('P').flags || []).some((f) => f.kind === 'rsvp_no_with_seat'));
   });
 
-  test('GIVEN 3 chairs for regular guests WHEN 5 say Yes THEN 3 are seated, 2 are told their table follows and appear in the exceptions inbox, and no table is ever over its chairs', () => {
-    const w = world({ tables: [{ n: 1, cls: 'preferred' }, { n: 3, cap: 2 }, { n: 4, cap: 1 }, { n: 6, cls: 'employee' }], guests: ['A', 'B', 'C', 'D', 'E'].map((ref) => ({ ref })) });
-    const out = ['A', 'B', 'C', 'D', 'E'].map((r) => w.reply(r, 'yes').outcome);
-    assert.deepEqual(out, ['seated', 'seated', 'seated', 'no_seat', 'no_seat']);
-    assert.equal(claimsAt('t3', w.db.data.caGuests), 2);
-    assert.equal(claimsAt('t4', w.db.data.caGuests), 1);
-    assert.equal(w.db.data.caGuests.filter((g) => g.seat).length, 3);
-    assert.deepEqual(exceptionsOf(stateOfFixture(w.db)).filter((x) => x.kind === 'rsvp_no_seat').map((x) => x.guestIds[0]), ['g-D', 'g-E']);
-    // A No frees a chair; the next Yes (or the Super Administrator) takes it.
-    w.reply('A', 'no');
-    assert.equal(w.reply('D', 'yes').outcome, 'seated');
-    assert.deepEqual(w.rules(), []);
-  });
-
-  test('GIVEN seating on Yes off, a revoked link, the deadline passed, a checked-in guest and a staff account WHEN they reply THEN no seat, a 400, rsvp_closed, already_checked_in, and the system actor can only reply', () => {
-    const off = world({ tables: [{ n: 3 }], guests: [{ ref: 'A' }], settings: { autoSeatOnConfirm: false } });
-    assert.equal(off.reply('A', 'yes').outcome, 'manual');
-    assert.equal(off.g('A').seat, null);
+  test('GIVEN a revoked link, the deadline passed, a checked-in guest and a staff account WHEN they reply THEN a 400, rsvp_closed, already_checked_in, and the system actor can only reply', () => {
     const w = world({ tables: [{ n: 3 }], guests: [{ ref: 'A' }, { ref: 'B', arrived: true }, { ref: 'C' }], settings: { invitation: { rsvpDeadline: '2026-12-05T15:59:00.000Z' } } });
     w.g('A').invite = { ...w.g('A').invite, hash: inviteHashOf('another-link'.padEnd(43, 'y')) };
     assert.equal(codeOf(() => w.reply('A', 'yes')), 'http400', 'a link that is no longer the guest\'s');
@@ -119,20 +115,20 @@ describe('Seat on confirmation: the rsvp command', () => {
     w.setNow('2026-12-06T00:00:00.000Z');
     assert.equal(codeOf(() => w.reply('C', 'yes')), 'rsvp_closed');
     // The Super Administrator can still record an answer given another way; staff cannot.
-    assert.equal(w.as('lead', { type: 'rsvp', guestId: 'g-C', answer: 'yes' }).outcome, 'seated');
+    assert.equal(w.as('lead', { type: 'rsvp', guestId: 'g-C', answer: 'yes' }).outcome, 'manual');
+    assert.equal(w.g('C').seat, null);
     assert.equal(codeOf(() => w.as('sam', { type: 'rsvp', guestId: 'g-C', answer: 'no' })), 'needs_super_admin');
     assert.equal(codeOf(() => commitAs(w.ctx, 'ev1', { synthetic: 'rsvp' }, { type: 'assign', guestId: 'g-C', tableId: 't3', seatNo: 9 })), 'http400');
     assert.equal(codeOf(() => w.as('lead', { type: 'inviteOpened', guestId: 'g-C' })), 'http400');
   });
 
-  test('GIVEN a Yes with an email address WHEN committed THEN the reply email is queued by the command itself with the seat snapshot, and with the link sealed only when the request carried it', () => {
+  test('GIVEN a Yes with an email address WHEN committed THEN the reply email is queued by the command itself, saying the table follows (no seat yet), with the link sealed only when the request carried it', () => {
     const w = world({ tables: [{ n: 3 }], guests: [{ ref: 'A', first: 'Maria' }, { ref: 'B', email: '' }] });
     w.reply('A', 'yes', { tokenSealed: 'mem:sealed' });
     const m = w.db.data.caOutbox.at(-1);
     assert.deepEqual([m.kind, m.guestId, m.state, m.tokenSealed, m.linkBase], ['rsvp', 'g-A', 'queued', 'mem:sealed', 'https://ltdc-core.com']);
-    assert.deepEqual(m.seat, { tableId: 't3', number: 3, seatNo: 1 });
-    assert.match(m.body, /Table 3\n/);
-    assert.doesNotMatch(m.body + m.subject, /seat 1/, 'the table, never the chair (0.84.8)');
+    assert.equal(m.seat, null);
+    assert.doesNotMatch(m.body, /Table 3/);
     assert.equal(w.g('A').notify.state, 'queued');
     w.reply('B', 'yes');
     assert.equal(w.db.data.caOutbox.length, 1, 'no address, no email');
@@ -182,7 +178,7 @@ async function setup({ paused = true } = {}) {
   await c.admin('PUT', '/api/helpdesk/settings/outgoing', { enabled: true, host: '127.0.0.1', port: smtp.port, security: 'none', sameLogin: true });
   const e = await eventWith(c, { rows: ROWS });
   let ev = await c.as.lead('GET', e.base);
-  ev = await c.as.lead('PATCH', e.base, { rev: ev.rev, status: 'live', settings: { emailFrom: 'events@ltdc-core.com', replyTo: 'rsvp@ltdc-core.com', autoSeatOnConfirm: true, invitation: { subject: 'You are invited', intro: 'Join us.', dressCode: 'Cocktail', time: '6:00 PM' } } });
+  ev = await c.as.lead('PATCH', e.base, { rev: ev.rev, status: 'live', settings: { emailFrom: 'events@ltdc-core.com', replyTo: 'rsvp@ltdc-core.com', invitation: { subject: 'You are invited', intro: 'Join us.', dressCode: 'Cocktail', time: '6:00 PM' } } });
   if (!paused) await e.cmd('lead', { type: 'setFlag', flag: 'emailPaused', value: false });
   const lead = (method, path, body) => c.as.lead(method, `${e.base}${path}`, body);
   const linkOf = (raw) => parseMessage(raw).text.match(/https?:\/\/\S+#i=[A-Za-z0-9_-]{43}/)?.[0];
@@ -247,7 +243,7 @@ describe('Invitations through CORE', () => {
     }
   });
 
-  test('GIVEN a sent invitation WHEN the guest opens it and says Yes THEN Opened then Yes are recorded, the seat is reserved at once, the reply email gives the table and seat with the same QR code, and Find guest filters by RSVP', async () => {
+  test('GIVEN a sent invitation WHEN the guest opens it and says Yes THEN Opened then Yes are recorded, no seat is taken (0.85.3), the reply email says the table follows with the same QR code; a CORE administrator then reserves the seat and CORE emails the table; Find guest filters by RSVP', async () => {
     const t = await setup({ paused: false });
     try {
       await t.lead('POST', '/invitations/send', {});
@@ -263,18 +259,19 @@ describe('Invitations through CORE', () => {
       assert.equal((await t.lead('GET', '/invitations', undefined)).counts.opened, 1);
       const yes = await t.reply(token, 'yes');
       assert.equal(yes.body.rsvp, 'yes');
-      assert.equal(yes.body.seat.status, 'reserved');
+      assert.equal(yes.body.seat, null, 'CORE never seats a guest by itself');
       const a1 = t.e.guest('A1');
-      assert.deepEqual([a1.seat.status, a1.seat.via, a1.arrival.state], ['reserved', 'rsvp', 'expected']);
-      assert.equal(yes.body.seat.table, t.c.db.data.caTables.find((x) => x.id === a1.seat.tableId).number);
+      assert.deepEqual([a1.seat, a1.arrival.state], [null, 'expected']);
       await t.drain();
       const reply = t.sentTo('ana@guest.example').at(-1);
       const text = parseMessage(reply.raw).text;
-      assert.match(text, new RegExp(`Table ${yes.body.seat.table}\n`));
-      assert.equal(yes.body.seat.seat, null, 'the chair is for staff (0.84.8)');
-      assert.doesNotMatch(text, /, seat \d/);
+      assert.match(text, /We will email you your table/);
+      assert.doesNotMatch(text, /Table \d/);
       assert.equal(t.linkOf(reply.raw), link, 'the same personal link');
       assert.deepEqual(parseMessage(reply.raw).attachments[0].data, qrPng(link, { scale: 6 }));
+      // The Super Administrator's exceptions inbox lists them.
+      const inbox = await t.lead('GET', '/exceptions', undefined);
+      assert.ok(inbox.items.some((x) => x.kind === 'rsvp_no_seat' && x.guestIds[0] === a1.id));
       // Staff: the RSVP filter and the history's actor.
       const found = await t.c.as.lead('GET', `${t.e.base}/guests?rsvp=yes`);
       assert.deepEqual(found.guests.map((g) => g.ref), [a1.ref]);
@@ -283,14 +280,23 @@ describe('Invitations through CORE', () => {
       assert.equal(sheet.history[0].by, 'The guest\'s invitation link');
       const noReply = await t.c.as.lead('GET', `${t.e.base}/guests?rsvp=noreply`);
       assert.equal(noReply.total, 3);
-      // The room plan shows the chair as reserved, and as the guest's own Yes.
-      const room = await t.c.as.lead('GET', `${t.e.base}/room`);
-      const chair = room.tables.flatMap((x) => x.chairs).find((x) => x.guestId === a1.id);
-      assert.deepEqual([chair.status, chair.rsvp], ['reserved', true]);
-      // No: the seat its Yes made is released.
+      // A CORE administrator (not event staff) reserves the seat; CORE emails the table.
+      const before = t.sentTo('ana@guest.example').length;
+      const tableId = t.e.tables[3];
+      const r = await t.e.cmd('admin', { type: 'reserve', guestId: a1.id, tableId, seatNo: 1 });
+      assert.ok(!r.code, JSON.stringify(r));
+      assert.deepEqual([t.e.guest('A1').seat.status, t.e.guest('A1').seat.via || null], ['reserved', null]);
+      await t.drain();
+      const mails = t.sentTo('ana@guest.example');
+      assert.equal(mails.length, before + 1);
+      const number = t.c.db.data.caTables.find((x) => x.id === tableId).number;
+      assert.match(parseMessage(mails.at(-1).raw).text, new RegExp(`Table ${number}\n`));
+      assert.doesNotMatch(parseMessage(mails.at(-1).raw).text, /, seat \d/, 'the chair is for staff (0.84.8)');
+      assert.ok(!(await t.lead('GET', '/exceptions', undefined)).items.some((x) => x.kind === 'rsvp_no_seat' && x.guestIds[0] === a1.id));
+      // No: a reservation someone made is kept, for the Super Administrator to release by hand.
       const no = await t.reply(token, 'no');
-      assert.deepEqual([no.body.rsvp, no.body.seat], ['no', null]);
-      assert.equal(t.e.guest('A1').seat, null);
+      assert.equal(no.body.rsvp, 'no');
+      assert.equal(t.e.guest('A1').seat.tableId, tableId);
     } finally {
       t.done();
     }
@@ -331,33 +337,26 @@ describe('Invitations through CORE', () => {
     }
   });
 
-  test('GIVEN two guests and one chair left for them WHEN both say Yes at the same moment THEN exactly one gets the chair and the other is told the table follows and is in the exceptions inbox', async () => {
+  test('GIVEN two guests WHEN both say Yes at the same moment THEN neither takes a chair (0.85.3), both are told the table follows and are in the exceptions inbox, and each gets their table by email once someone reserves it', async () => {
     const t = await setup({ paused: false });
     try {
-      // The regular tables (3, 4 and 5) leave one chair for regular guests: tables 3 and 4 of one
-      // chair each, A3 holding table 4's, and table 5 out of use.
-      for (const n of [3, 4]) await t.e.cmd('lead', { type: 'table.update', tableId: t.e.tables[n], capacity: 1 });
-      await t.e.cmd('lead', { type: 'reserve', guestId: t.e.guest('A3').id, tableId: t.e.tables[4], seatNo: 1, reason: 'test' });
-      await t.e.cmd('lead', { type: 'table.update', tableId: t.e.tables[5], active: false });
       await t.lead('POST', '/invitations/send', {});
       await t.drain();
       const ta = t.tokenOf(t.linkOf(t.sentTo('ana@guest.example')[0].raw));
       const tb = t.tokenOf(t.linkOf(t.sentTo('ben@guest.example')[0].raw));
       const [ra, rb] = await Promise.all([t.reply(ta, 'yes'), t.reply(tb, 'yes')]);
-      const seated = [ra, rb].filter((r) => r.body.seat);
-      const waiting = [ra, rb].filter((r) => r.body.waitingTable);
-      assert.equal(seated.length, 1, 'exactly one gets the last chair');
-      assert.equal(waiting.length, 1);
-      assert.equal(claimsAt(t.e.tables[3], t.c.db.data.caGuests), 1);
+      assert.deepEqual([ra.body.seat, rb.body.seat], [null, null]);
+      assert.ok(ra.body.waitingTable && rb.body.waitingTable);
+      assert.deepEqual([t.e.guest('A1').seat, t.e.guest('A2').seat], [null, null]);
       const ex = await t.c.as.lead('GET', `${t.e.base}/exceptions`);
-      assert.equal(ex.items.filter((x) => x.kind === 'rsvp_no_seat').length, 1);
+      assert.equal(ex.items.filter((x) => x.kind === 'rsvp_no_seat').length, 2);
       assert.deepEqual((await t.c.as.lead('GET', `${t.e.base}/invariants`)).violations, []);
-      // The Super Administrator reserves a chair for the one waiting: their reply email goes then.
-      const who = [t.e.guest('A1'), t.e.guest('A2')].find((g) => !g.seat);
-      await t.e.cmd('lead', { type: 'table.update', tableId: t.e.tables[4], capacity: 2 });
+      // The Super Administrator reserves a chair for one: their reply email goes then.
+      const who = t.e.guest('A1');
       await t.e.cmd('lead', { type: 'reserve', guestId: who.id, tableId: t.e.tables[4], seatNo: 2, reason: 'Said yes' });
       await t.drain();
       assert.match(parseMessage(t.sentTo(who.email).at(-1).raw).text, /Table 4\n(?![\s\S]*seat 2)/);
+      assert.equal((await t.c.as.lead('GET', `${t.e.base}/exceptions`)).items.filter((x) => x.kind === 'rsvp_no_seat').length, 1);
     } finally {
       t.done();
     }
@@ -417,8 +416,8 @@ describe('Invitations through CORE', () => {
     assert.deepEqual([...new Set([...src.matchAll(/type: '([a-zA-Z.]+)'/g)].map((m) => m[1]))].sort(), ['invite', 'inviteOpened', 'rsvp', 'selfCheckIn']);
   });
 
-  test('GIVEN an invitation whose link was replaced before it went WHEN the outbox reaches the old message THEN it is not sent, and a failed send never touches the seat', async () => {
-    const db = fixture({ tables: [{ n: 3 }], guests: [{ ref: 'A' }], settings: { emailFrom: 'events@ltdc-core.com', autoSeatOnConfirm: true }, flags: { emailPaused: false } });
+  test('GIVEN an invitation whose link was replaced before it went WHEN the outbox reaches the old message THEN it is not sent, and a failed send never touches a seat staff reserved', async () => {
+    const db = fixture({ tables: [{ n: 3 }], guests: [{ ref: 'A' }], settings: { emailFrom: 'events@ltdc-core.com' }, flags: { emailPaused: false } });
     db.data.caEvents[0].status = 'live';
     const sent = [];
     const ob = createOutbox(db, { transport: { canSend: () => true, canSendEvents: () => true, options: () => ({}), mailboxAddress: () => 'helpdesk@company.com' }, send: async (o, m) => sent.push(m), saveEveryMs: 10 });
@@ -440,7 +439,8 @@ describe('Invitations through CORE', () => {
     assert.ok(!replyText.includes(tok(1)) && /QR code in your invitation email/.test(replyText) && !/\{\{/.test(replyText), replyText);
     assert.equal(parseMessage(sent[1].raw).attachments.length, 0);
     commitAs(ctx, 'ev1', { synthetic: 'rsvp' }, { type: 'rsvp', guestId: 'g-A', answer: 'no', inviteHash: inviteHashOf(tok(2)) });
-    // A Yes, then the reply email fails: the seat stays.
+    // Staff reserve a seat, the guest says Yes, then the reply email fails: the seat stays.
+    commitAs(ctx, 'ev1', USERS.lead, { type: 'reserve', guestId: 'g-A', tableId: 't3', seatNo: 1, reason: 'test' });
     const failing = createOutbox(db, { transport: { canSend: () => true, canSendEvents: () => true, options: () => ({}), mailboxAddress: () => '' }, send: async () => { throw new Error('Sending failed: 554 rejected'); }, saveEveryMs: 10 });
     const ctx2 = createCommitContext(db, { now: () => '2026-12-01T04:00:00.000Z', afterCommit: failing.afterCommit });
     commitAs(ctx2, 'ev1', { synthetic: 'rsvp' }, { type: 'rsvp', guestId: 'g-A', answer: 'yes', inviteHash: inviteHashOf(tok(2)) });
@@ -450,14 +450,6 @@ describe('Invitations through CORE', () => {
     ob.stop();
     failing.stop();
   });
-});
-
-test('seat on Yes: an event made before 0.74 (no setting) seats on Yes too; only an explicit off stops it', async () => {
-  const { seatsOnYes } = await import('../server/customapp/events/model.js');
-  assert.equal(seatsOnYes({ settings: {} }), true);
-  assert.equal(seatsOnYes({}), true);
-  assert.equal(seatsOnYes({ settings: { autoSeatOnConfirm: true } }), true);
-  assert.equal(seatsOnYes({ settings: { autoSeatOnConfirm: false } }), false);
 });
 
 test('0.74.2: the opening text and closing note are formatted text: HTML in the email and on the page, plain text in the text part', async () => {

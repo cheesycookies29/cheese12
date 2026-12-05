@@ -1,7 +1,7 @@
 ---
 id: custom-app-events
 title: Running an event in Corp Comm YEP tool
-summary: For event staff, the event's Super Administrator and administrators: personal invitations by email with a QR code, the guest's Yes or No with the seat reserved at once on Yes, check-in at the door by the same link, Scan QR (staff scan the guest's invitation QR with the camera to open their sheet), My queue, the guest page guests check in on (by surname and mobile digits, by first and last name as on the guest list, or by picking their name from the list on a phone that scanned the reception QR, with walk-ins adding themselves), the room plan, finding and checking in a guest (also by the code the guest page gives), seating at a table and chair with recommended tables, seating a group together, walk-ins and substitutes, seat emails, Event control (the exceptions inbox, health, staff and their queues, switches, Generate QR (the reception QR and a sample guest page), exports, the printed plan and the offline pack, reconciling paper seating, handing over the Super Administrator), Setup (the room, tables, staff, the guest list import and its check), and what to do on the night if something fails.
+summary: For event staff, the event's Super Administrator and administrators: personal invitations by email with a QR code, the guest's Yes or No (an administrator then reserves the seat; CORE never seats anyone by itself), check-in at the door by the same link, Scan QR (staff scan the guest's invitation QR with the camera to open their sheet), My queue, the guest page guests check in on (by surname and mobile digits, by first and last name as on the guest list, or by picking their name from the list on a phone that scanned the reception QR, with walk-ins adding themselves), the room plan, finding and checking in a guest (also by the code the guest page gives), seating at a table and chair with recommended tables, seating a group together, walk-ins and substitutes, seat emails, Event control (the exceptions inbox, health, staff and their queues, switches, Generate QR (the reception QR and a sample guest page), exports, the printed plan and the offline pack, reconciling paper seating, handing over the Super Administrator), Setup (the room, tables, staff, the guest list import and its check), and what to do on the night if something fails.
 roles: eventstaff, admin
 apps: customapp
 order: 45
@@ -12,9 +12,9 @@ order: 45
 **Corp Comm YEP tool** is CORE's module for apps made for a client. Its first app, **Events**, runs the registration desk of an event: the guest list, check-in, and seating by table and chair, within each table's limit of 10. Open it from **Tools** on the CORE home, or from the **modules** button at the top right, under **Tools**. Event staff accounts go straight to it when they sign in.
 
 - **Event staff** sign in with a CORE account of the type *Event staff*. It opens Corp Comm YEP tool and nothing else, on **My queue**. Your administrator makes the account; the event's Super Administrator puts you on the event's staff and gives you your tables and guests.
-- **Guests** get a personal **invitation** by email, with their own link and QR code. They answer **Yes** or **No** on it; on Yes their seat is reserved at once and emailed to them. On the night the same link (or its QR code) checks them in at the door. Guests can also check themselves in on their phone: they scan the reception QR code, which opens the event's **guest page** (*/event/…*), type their surname and the last 4 digits of their mobile (or their full email), and see their table as soon as it is chosen (the chair number is for staff only). If the Super Administrator switches **Guest check-in** to *First and last name (guest list)*, guests type only their first and last name as on their invitation: a name on the guest list checks in, and anyone else is sent to the registration desk with a code (see **The guest page**). With **Guest check-in** on *Pick your name from the list (venue QR only)*, a phone that scanned the reception QR types any part of the name and taps *SURNAME, First name* in the list as it narrows, or taps **I'm a walk-in**; every staff member gets a notification for each guest waiting for a table (see **Pick your name from the list**). Nobody needs an account for any of it.
-- Each event has **exactly one Super Administrator**. They can do everything in that event: seat anyone anywhere, release reservations, set up the event and change its switches. Staff check in anyone, and seat only the guests and tables given to them.
-- **Administrators** create events (Corp Comm YEP tool → **Events** → **New event**) and can hand the Super Administrator over to someone else, with their password and a reason. That is their only power inside an event: being a CORE administrator does not let you seat guests.
+- **Guests** get a personal **invitation** by email, with their own link and QR code. They answer **Yes** or **No** on it. A Yes does not seat them: the Super Administrator or an administrator reserves their seat, and CORE then emails them the table. On the night the same link (or its QR code) checks them in at the door. Guests can also check themselves in on their phone: they scan the reception QR code, which opens the event's **guest page** (*/event/…*), type their surname and the last 4 digits of their mobile (or their full email), and see their table as soon as it is chosen (the chair number is for staff only). If the Super Administrator switches **Guest check-in** to *First and last name (guest list)*, guests type only their first and last name as on their invitation: a name on the guest list checks in, and anyone else is sent to the registration desk with a code (see **The guest page**). With **Guest check-in** on *Pick your name from the list (venue QR only)*, a phone that scanned the reception QR types any part of the name and taps *SURNAME, First name* in the list as it narrows, or taps **I'm a walk-in**; every staff member gets a notification for each guest waiting for a table (see **Pick your name from the list**). Nobody needs an account for any of it.
+- Each event has **exactly one Super Administrator**. They can do everything in that event: seat anyone anywhere, release reservations, set up the event and change its switches. Staff check in anyone, and seat only the guests and tables given to them. **CORE never seats a guest by itself**: every seat is chosen by a person.
+- **Administrators** (CORE accounts that can manage Corp Comm YEP tool) create events (Corp Comm YEP tool → **Events** → **New event**), can hand the Super Administrator over to someone else, with their password and a reason, and **seat guests** in every event without being on its staff: they check guests in, seat, move, swap and send back any guest at any table, and reserve a seat for a guest who said Yes. My queue shows them every guest waiting. Releasing a reservation, the event's settings and switches, the guest list, approvals and Event control stay with the Super Administrator.
 - Corp Comm YEP tool starts **off** for the company. An administrator turns it on under **Admin panel → Modules**.
 
 The screens are made for a phone first: everything works at 390 pixels wide, buttons are large, and every count and badge says in words what its colour shows.
@@ -78,9 +78,9 @@ To try it with the demo data (**Admin panel → Demo data**), sign in as `eventl
 
    ![A guest's invitation on their phone](custom-app-events-invite.jpg)
 
-   On **Yes** their seat is reserved at once, and the page (and an email) gives their table. The chair number is for staff only: guests never see it. Until replies close they can change their answer.
+   On **Yes** the page says *We will email your table*: CORE never seats a guest by itself. The guest waits in **Exceptions** until you (or an administrator) **Reserve a seat…** on their sheet; CORE then emails them their table, and their page shows it. The chair number is for staff only: guests never see it. Until replies close they can change their answer.
 
-   ![After Yes: the seat reserved](custom-app-events-invite-yes.jpg)
+   ![After Yes: the table follows by email](custom-app-events-invite-yes.jpg)
 
 12. **Setup** is where the Super Administrator imports the guest list, clears the import check, and sets up the event, its room, tables, industries and staff.
 
@@ -131,7 +131,7 @@ Before the first invitation:
 
 1. Outgoing email is set up for CORE under **IT Service Desk → Settings → Sending email**, with **Use for Corp Comm YEP tool event emails** ticked (with Amazon SES: see [Set up email with Amazon SES](admin#set-up-email-with-amazon-ses)). It is separate from the helpdesk's **Send replies by email**.
 2. **Setup → Event**: **Email from** is the event's own address on the domain set up for email (for example *events@ltdc-core.com*), never the IT Service Desk's mailbox, and **Status** is *Live* (the links answer only while the event is live).
-3. **Event control → Invitations → Invitation settings…**: the **Subject**, the **Opening text**, the **Time**, **Venue** and **Dress code** shown with the date, **Reply by** (Manila time, before the event), the **Closing note** (optional), and **Seat on Yes** (on unless you turn it off). Leave **Public address for the links** empty to use the address you are using CORE on (*https://ltdc-core.com*); the links then point there.
+3. **Event control → Invitations → Invitation settings…**: the **Subject**, the **Opening text**, the **Time**, **Venue** and **Dress code** shown with the date, **Reply by** (Manila time, before the event), the **Closing note** (optional), Leave **Public address for the links** empty to use the address you are using CORE on (*https://ltdc-core.com*); the links then point there.
 
    The **Opening text** and the **Closing note** are written in the same editor as task descriptions: **bold**, *italics*, links, bulleted and numbered lists, headings, quotes and tables (type `/`, or use the toolbar). The email shows them formatted, its plain-text part (for email programs that show no formatting) as plain text, and the guest's page shows the opening text formatted too. The closing note ends both the invitation and the seat email, before the event's name: a good place for *This email is sent automatically. Please do not reply to it.* Pictures cannot be added.
 
@@ -146,17 +146,17 @@ Then **Send invitations (N)**: one invitation for every guest with an email addr
 - **Every guest's RSVP** lists each guest with their answer, their invitation and their seat. **Send again** (or **Send invitation again (new link)** on the guest's sheet) sends a new invitation with a **new link**: the link in the earlier email stops working, and their answer and seat stay as they are. **Revoke link** on the sheet stops a link at once (sent to a wrong address, forwarded).
 - A failed invitation shows in **Exceptions** (*Invitation to … failed*): check the address, then send it again.
 
-### The guest's answer, and seat on Yes
+### The guest's answer, and reserving their seat
 
 On their link the guest sees their name, the event (date and time, venue, dress code), the opening text and two buttons: **Yes, I will attend** and **No, I can't attend**. Until replies close (at **Reply by**, or when self check-in opens if that is earlier) they can **Change my answer** as often as they like.
 
-- **Yes**, with **Seat on Yes** on: CORE gives them a seat at once, by the same rules as the recommendations (their industry first), at the best table for them and its lowest open chair. It is a **reservation**: it holds the chair until the night, counts toward the table's 10, and shows as *Reserved* (*Reserved: said Yes* on the room plan). The page says *Your seat is reserved: Table 12*, and an email gives the table and the QR code again (the chair number is for staff only).
-- A **preferred guest** keeps the seat reserved for them; Yes only records that they are coming. A preferred guest without a reservation is not placed by CORE: they are in **Exceptions** for you.
-- **No eligible seat left** (or **Seat on Yes** off): the page says *We will email your table*, and the guest is in **Exceptions** (*… said Yes and has no seat yet*). Open them and **Reserve a seat…**: CORE emails them the table.
-- **No**: a seat their own Yes reserved is released at once. Any other reservation (a preferred guest's, or one you made) is **never released by CORE**: the guest is in **Exceptions** (*… said No and still holds …*) for you to release by hand if they are really not coming.
-- Yes, then No, then Yes again never holds two chairs, and two guests saying Yes to the last chair at the same moment never both get it: one has it, the other is told the table follows.
+- **Yes**: CORE records it and **does not seat them**: a person always chooses the seat. The page says *We will email your table*, an email thanks them and gives the QR code again, and the guest is in **Exceptions** (*… said Yes and has no seat yet*). The Super Administrator or an administrator opens them (or finds them with **Find guest → Said Yes**) and taps **Reserve a seat…**, chooses the table and chair, and **Reserve**. It is a **reservation**: it holds the chair until the night, counts toward the table's 10 and shows as *Reserved*. CORE then emails the guest their table (never the chair), and their page shows it.
+- A **preferred guest** keeps the seat reserved for them; Yes only records that they are coming. A preferred guest without a reservation is in **Exceptions** like anyone else.
+- Before version 0.85.3 an event could seat guests on Yes by itself (**Seat on Yes**). That switch is gone; seats it reserved are kept, and show as *Reserved: said Yes* on the room plan.
+- **No**: a seat reserved by the old **Seat on Yes** is released at once. Any other reservation (a preferred guest's, or one you made) is **never released by CORE**: the guest is in **Exceptions** (*… said No and still holds …*) for you to release by hand if they are really not coming.
+- Yes, then No, then Yes again never takes a chair.
 - A guest who answered by phone: open them and **Record Yes** or **Record No** (the same rules).
-- A guest's owner stays as it is; the seat is CORE's, recorded in their **History** as *Answered the invitation, by The guest's invitation link*.
+- A guest's owner stays as it is; the answer is recorded in their **History** as *Answered the invitation, by The guest's invitation link*.
 
 **Find guest** filters by the answer: **Said Yes**, **Said No**, **No reply**, **Not invited**. The counts on Event control add *RSVP: N yes* once invitations have gone.
 
@@ -370,7 +370,7 @@ A picked name works only on the phone that saw it, for 15 to 30 minutes; a phone
    - With the key off, it shows the QR code of the guest page's address; generating it again changes nothing.
    - Under the code: **Print** prints the code alone, large, for the easel at reception; the poster (**A4 poster (easel)** or **A5 card (desk)**, **Download PDF** or **Download PNG**) has the event's name, date, time and venue, the QR code and what to type.
    - Other staff see the screen but not the button: *Only the event's Super Administrator generates the reception QR code.*
-3. **Sample guest page** shows, in a phone frame, exactly what a guest sees, in the way you choose (*Pick your name from the list*, *First and last name (guest list)* or *Surname and mobile digits*; the one set now is marked *(set now)*). Try it: in pick your name, type *dela* and tap *DELA CRUZ, Juan* (or tap **I'm a walk-in**); in the other ways, type any name and digits. A few seconds later the sample shows **Table 5**, as a guest sees it when staff seat them (never the chair). The names in it are made up and **nothing is sent to CORE**: nobody is checked in and nothing is saved, whether the event is open or not. **Start over** begins again; **Open in a new tab** opens it full size (the sample's address, */event/sample*, never checks anyone in, so it is safe to show on a screen or send to a colleague).
+3. **Sample guest page** shows, in a phone frame, exactly what a guest sees, in the way you choose (*Pick your name from the list*, *First and last name (guest list)* or *Surname and mobile digits*; the one set now is marked *(set now)*). Try it: in pick your name, type *dela* and tap *DELA CRUZ, Juan* (or tap **I'm a walk-in**); in the other ways, type any name and digits. The sample then stays at **PENDING SEATING**, as a guest sees it until staff seat them: nothing seats a guest by itself. The names in it are made up and **nothing is sent to CORE**: nobody is checked in and nothing is saved, whether the event is open or not. **Start over** begins again; **Open in a new tab** opens it full size (the sample's address, */event/sample*, never checks anyone in, so it is safe to show on a screen or send to a colleague).
 
 The **Reception QR sheet** button on Event control is now **Generate QR**, which opens this tab. Turning on the presence key on Event control still shows the new key's QR sheet there, once.
 
@@ -396,7 +396,7 @@ The **counts**: *Invited* (the guest list), *Checked in*, *Not yet arrived*, *Wa
 | *Seat together (3): …* | A group sent by staff whose guests have different owners. **Seat together** |
 | *Guest page paused for the surname …* | Too many different wrong numbers (in check-in by name, first names) for one surname in 15 minutes. **Clear**, or clear it at the desk |
 | *Seat email to … failed* | The seat is safe. Tell the guest, or **Resend** |
-| *… said Yes and has no seat yet* | No eligible chair was left, a preferred guest has no reservation, or **Seat on Yes** is off. **Open**, then **Reserve a seat…**: CORE emails them the table |
+| *… said Yes and has no seat yet* | Every guest who says Yes and has no seat (CORE never seats on Yes). **Open**, then **Reserve a seat…**: CORE emails them the table. An administrator can do it too, from **Find guest** |
 | *… said No and still holds …* | A reservation CORE never releases by itself. **Open** and **Release reservation** if they are not coming |
 | *Invitation to … failed* | Check the address, then **Send again** |
 | *… failed guest page checks in 5 minutes* | Nobody is locked out; guests with a code are helped at the desk |
@@ -513,8 +513,11 @@ No. A preferred guest's reserved chair stays theirs until they arrive or the Sup
 **Two of us pressed Seat at the same time. Who got the chair?**
 Whoever's request reached CORE first; the other saw the updated options. CORE checks the table, the chair and your authority immediately before it saves, one change at a time, so a table can never go over 10.
 
-**I am a CORE administrator. Why can't I change seats?**
-An event's authority belongs to its Super Administrator, so that there is exactly one. You can hand the role over (to yourself too) under **Event control**; that is recorded in the audit log.
+**I am a CORE administrator. What can I do in an event?**
+Since version 0.85.3, seat guests in every event, without being on its staff: check them in, seat, move, swap and send back any guest at any table (the room plan's drag and drop too), and **Reserve a seat…** for a guest who said Yes. My queue shows you every guest waiting. Releasing a reservation (unless the event lets owners release), the event's settings and switches, the guest list, approvals and Event control stay with the Super Administrator, so that there is exactly one. You can hand that role over (to yourself too) under **Event control**; that is recorded in the audit log.
+
+**Why did a guest not get a seat when they said Yes?**
+CORE never seats a guest by itself (since version 0.85.3): a Yes waits in **Exceptions** until the Super Administrator or an administrator reserves the seat, and CORE then emails the guest their table.
 
 **What happens to the event if someone restores a backup?**
 Nothing: while the server holds an event, **Admin panel → Backup & restore** keeps the event's guests, check-ins and seats as they are, and the full backup download leaves a live event's guest list out unless you tick to include it. Each event's own export is its recovery copy.
@@ -556,11 +559,11 @@ No. The Super Administrator enters the paper sheets through the same rules as th
 **A guest lost their invitation email. Can I send them the same link?**
 No: CORE keeps only a fingerprint of each link, never the link itself, so nobody can read it back. **Send again** sends a new link and QR code; the old one stops working. Their answer and seat stay as they are.
 
-**Does a seat reserved by a Yes run out?**
-No. It is a reservation like any other: it holds the chair until the guest arrives, they say No (a seat their own Yes made is released then), or you release it. A preferred guest's reservation is never released by CORE, whatever they answer.
+**Does a reserved seat run out?**
+No. A reservation holds the chair until the guest arrives or you release it (a seat the old **Seat on Yes** made is released when the guest says No). A preferred guest's reservation is never released by CORE, whatever they answer.
 
-**Two guests said Yes to the last chair at once. Who got it?**
-The one whose answer reached CORE first; the other was told *We will email your table* and is in **Exceptions**. A table never goes over its chairs.
+**Two of us reserved the last chair at once. Who got it?**
+Whoever's request reached CORE first; the other sees the updated options. A table never goes over its chairs.
 
 **Why not scan the guest's QR with the phone's own camera?**
 The phone's camera app opens the guest's personal page in your browser: their link stays in your history, and there is no staff screen. **Scan QR** finds the guest inside CORE and opens their sheet; the link is never opened or kept.

@@ -189,15 +189,15 @@ describe('POST /api/customapp/events/:id/scan', () => {
     assert.equal((await scan('sam', link(tok('b')))).code, 'not_invitation');
   });
 
-  test('GIVEN accounts outside the event\'s staff WHEN they scan THEN refused: no Corp Comm access 403, a CORE administrator who is not on the staff 403, an account with no part in the event 404', async () => {
+  test('GIVEN accounts outside the event\'s staff WHEN they scan THEN refused: no Corp Comm access 403, an account with no part in the event 404; a CORE administrator (0.85.3) finds the guest', async () => {
     const { c, link, scan } = await setup();
     const text = link(tok('a'));
     assert.equal((await scan('hana', text)).status, 403, 'no customapp.use');
+    // 0.85.3: a CORE administrator seats guests, so they scan too, and see the guest's details.
     const admin = await scan('admin', text);
-    assert.equal(admin.status, 403, 'manager of events, not staff');
-    assert.equal(admin.code, 'out_of_scope');
+    assert.equal(admin.found, true, JSON.stringify(admin));
+    assert.equal(admin.guest.mine, true);
     assert.equal((await scan('olga', text)).status, 404, 'Event staff, but not on this event');
-    for (const r of [admin]) assert.ok(!JSON.stringify(r).includes('Ana'));
     // Signed out: refused before anything is looked up.
     const anon = c.client();
     assert.equal((await anon('POST', `/api/customapp/events/${c.db.data.caEvents[0].id}/scan`, { text })).status, 401);

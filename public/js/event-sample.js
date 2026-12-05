@@ -27,12 +27,11 @@ try {
 export const SAMPLE_NAMES = ['BAUTISTA, Paolo', 'DELA CRUZ, Juan', 'DELA CRUZ, Maria', 'GARCIA, Ana', 'LIM, Grace', 'NAVARRO, Carlo', 'OCAMPO, Bea', 'REYES, José', 'SANTOS, Maria (Acme Corp)', 'SANTOS, Maria (Harbor Life)', 'TAN, Kevin', 'VILLANUEVA, Liza'];
 const firstOf = (label) => (String(label).split(', ')[1] || '').replace(/ \(.*\)$/, '');
 let first = '';
-let polls = 0;
 const json = (data) => Promise.resolve(new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } }));
-// Checked in: waiting for a table, then (two polls later, about 5 seconds) Table 5.
+// Checked in: waiting for a table, and it stays so (0.85.3). CORE never seats a guest by itself:
+// on the night staff seat them, so the sample never shows a table appearing on its own.
 const checkedIn = (who) => {
   first = who;
-  polls = 0;
   return json({ token: 'sample', state: 'pending', title: '', firstName: who, table: null, seat: null, seq: 1, pollMs: 2500 });
 };
 const real = window.fetch.bind(window);
@@ -49,10 +48,6 @@ window.fetch = (url, opts = {}) => {
   if (path === '/names') return json({ state: 'names', names: SAMPLE_NAMES.map((label, i) => ({ pick: `s${i}`, label })), more: false, all: true });
   if (path === '/pick') return checkedIn(firstOf(SAMPLE_NAMES[Number(String(body.pick).slice(1))] || ''));
   if (path === '/walkin' || path === '/verify') return checkedIn(String(body.first || '').trim().slice(0, 40));
-  if (path === '/status') {
-    polls += 1;
-    if (polls < 2) return json({ seq: 1, pollMs: 2500, unchanged: true });
-    return json({ seq: 2, pollMs: 10000, state: 'seated', title: '', firstName: first, table: 5, seat: null, checkedInAt: null, emailed: false });
-  }
+  if (path === '/status') return json({ seq: 1, pollMs: 2500, unchanged: true });
   return json({ state: 'referred', referral: 'R-0000' });
 };

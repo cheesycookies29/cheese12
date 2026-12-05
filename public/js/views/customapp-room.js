@@ -436,7 +436,7 @@ export function mountRoomPlan(el, eventId, { onChange = () => {} } = {}) {
     const list = st.data?.waiting || [];
     const q = st.q.toLowerCase();
     const shown = list.filter((g) => !q || `${g.name} ${g.company} ${g.industry}`.toLowerCase().includes(q));
-    const sa = st.data?.role === 'super';
+    const sa = st.data?.role === 'super' || st.data?.role === 'manager'; // sees every guest waiting, with their owner
     mount(qBox, html`<h2>Waiting for a seat <small>${plural(list.length, 'guest')} checked in</small></h2>
       ${list.length ? html`<p class="hint ca-drag-hint">${icon('grip', 14)} Drag a name onto a table to seat them at its next open chair, or choose a name, then a chair.</p>` : ''}
       ${list.length > 6 ? html`<input type="search" class="ca-room-q" data-q placeholder="Search name, company, industry" aria-label="Search guests waiting" value="${st.q}" />` : ''}

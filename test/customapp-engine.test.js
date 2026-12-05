@@ -204,12 +204,44 @@ describe('US-009: Seat commands: check-in, preferred retrieval, reservations, as
     assert.equal(r.route, 'seated');
     assert.deepEqual(r.seat, { tableId: 't3', number: 3, seatNo: 4 });
   });
+  test('GIVEN a CORE administrator (event role manager, 0.85.3) who is not on the staff WHEN they check in, seat, move, swap, unseat and reserve guests owned by others or by nobody THEN each succeeds; settings, delegation, approvals and guest edits stay with the Super Administrator', () => {
+    const db = fixture({
+      tables: [{ n: 3, owner: 'sam' }, { n: 4, owner: 'tess' }, { n: 5 }],
+      guests: [{ ref: 'A', owner: 'sam' }, { ref: 'B', owner: 'tess' }, { ref: 'C' }, { ref: 'D', owner: 'tess' }, { ref: 'E', owner: 'sam' }],
+    });
+    const { ada, g } = run(db);
+    for (const r of ['A', 'B', 'C']) ada({ type: 'checkIn', guestId: `g-${r}` });
+    ada({ type: 'assign', guestId: 'g-A', tableId: 't4', seatNo: 1 });
+    ada({ type: 'assign', guestId: 'g-B', tableId: 't3', seatNo: 1 });
+    assert.deepEqual([g('A').seat.tableId, g('A').seat.status, g('B').seat.tableId], ['t4', 'confirmed', 't3'], 'any guest at any table');
+    ada({ type: 'transfer', guestId: 'g-A', tableId: 't5', seatNo: 2 });
+    assert.equal(g('A').seat.tableId, 't5');
+    ada({ type: 'swap', guestIds: ['g-A', 'g-B'] });
+    assert.deepEqual([g('A').seat.tableId, g('B').seat.tableId], ['t3', 't5']);
+    ada({ type: 'unseat', guestId: 'g-B' });
+    assert.equal(g('B').seat, null);
+    // A group with different owners: only the Super Administrator or a CORE administrator.
+    ada({ type: 'assign', placements: [{ guestId: 'g-B', tableId: 't4', seatNo: 1 }, { guestId: 'g-C', tableId: 't4', seatNo: 2 }] });
+    assert.deepEqual([g('B').seat.tableId, g('C').seat.tableId], ['t4', 't4']);
+    // A reservation ahead of arrival, for a guest who said Yes.
+    ada({ type: 'reserve', guestId: 'g-D', tableId: 't5', seatNo: 5 });
+    assert.equal(g('D').seat.status, 'reserved');
+    // Still the Super Administrator's.
+    assert.equal(codeOf(() => ada({ type: 'release', guestId: 'g-D', reason: 'No-show' })), 'needs_super_admin', 'release, while releaseDelegable is off');
+    assert.equal(codeOf(() => ada({ type: 'setFlag', flag: 'registrationOpen', value: true })), 'needs_super_admin');
+    assert.equal(codeOf(() => ada({ type: 'table.update', tableId: 't5', capacity: 8 })), 'needs_super_admin');
+    assert.equal(codeOf(() => ada({ type: 'delegateGuests', ids: ['g-E'], ownerUserId: USERS.tess.id })), 'needs_super_admin');
+    assert.equal(codeOf(() => ada({ type: 'guest.update', guestId: 'g-E', company: 'Other' })), 'needs_super_admin');
+    assert.equal(g('E').ownerUserId, USERS.sam.id, 'owners never change when a CORE administrator seats');
+    assert.equal(g('A').ownerUserId, USERS.sam.id);
+    clean(db);
+  });
   test('GIVEN a reserved seat WHEN release is attempted by a non-owner, by the owner without releaseDelegable, without a reason, and by the Super Administrator with a reason THEN only the authorised actor with a reason succeeds and no timer ever clears a seat', () => {
     const db = fixture({ tables: [{ n: 1, cls: 'preferred', owner: 'sam' }], guests: [{ ref: 'P', cls: 'preferred', owner: 'sam', seat: [1, 1, 'reserved'] }] });
     const { lead, sam, tess, ada, g } = run(db);
     assert.equal(codeOf(() => tess({ type: 'release', guestId: 'g-P', reason: 'No-show' })), 'needs_super_admin');
     assert.equal(codeOf(() => sam({ type: 'release', guestId: 'g-P', reason: 'No-show' })), 'needs_super_admin', 'the owner, while releaseDelegable is false');
-    assert.equal(codeOf(() => ada({ type: 'release', guestId: 'g-P', reason: 'No-show' })), 'out_of_scope', 'a CORE administrator has no seat authority');
+    assert.equal(codeOf(() => ada({ type: 'release', guestId: 'g-P', reason: 'No-show' })), 'needs_super_admin', 'a CORE administrator seats guests but, like staff, releases only when releaseDelegable is on');
     assert.equal(codeOf(() => lead({ type: 'release', guestId: 'g-P' })), 'http400', 'a reason is required');
     assert.equal(g('P').seat.status, 'reserved');
     lead({ type: 'release', guestId: 'g-P', reason: 'No-show by 8 PM' });

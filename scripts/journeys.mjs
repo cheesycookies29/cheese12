@@ -1865,29 +1865,33 @@ await journey('Generate QR (0.85): the guest page right now, the reception QR wi
   const plain = await textOf(p, '#ca-qr-print .ca-qr .mono');
   if (!plain.endsWith(`/event/${Q.code}`)) throw new Error(`The QR address is not the guest page: ${plain}`);
   if (!(await p.locator('[data-print-qr]').count()) || !(await p.locator('#ca-qr-print [data-poster="pdf"]').count())) throw new Error('No Print or poster buttons.');
-  // The sample, surname and mobile digits (the way set now): made-up, Table 5, no chair.
+  // The sample, surname and mobile digits (the way set now): made-up, and it stays at Pending
+  // seating (0.85.3: nothing seats a guest by itself; on the night staff do).
   const frame = p.frameLocator('[data-sample]');
+  const staysPending = async (what) => {
+    await frame.locator('#st-tag.pending').waitFor({ timeout: 8000 });
+    await p.waitForTimeout(3500);
+    const box = await frame.locator('#box').textContent();
+    if (!/PENDING SEATING/.test(box) || (await frame.locator('#table-no').count())) throw new Error(`The sample (${what}) did not stay at Pending seating: ${box}`);
+  };
   await frame.locator('#surname').fill('Dela Cruz');
   await frame.locator('#last4').fill('1234');
   await frame.locator('#go').click();
-  await frame.locator('#st-tag').waitFor({ timeout: 8000 });
-  await frame.locator('#table-no').waitFor({ timeout: 12000 });
-  const seated = await frame.locator('#box').textContent();
-  if (!/Table 5/.test(seated) || /seat \d|chair/i.test(seated)) throw new Error(`The sample does not show Table 5 only: ${seated}`);
-  // Pick your name: type, tap, confirm, then Table 5.
+  await staysPending('surname and mobile');
+  // Pick your name: type, tap, confirm.
   await p.selectOption('[data-sample-way]', 'pick');
   await frame.locator('#pk-q:not([disabled])').waitFor({ timeout: 8000 });
   await frame.locator('#pk-q').fill('dela');
   if ((await frame.locator('#pk-list li').count()) !== 2) throw new Error('The sample name search does not narrow to the two DELA CRUZ.');
   await frame.locator('#pk-o0').click();
   await frame.locator('#go').click();
-  await frame.locator('#table-no').waitFor({ timeout: 12000 });
+  await frame.locator('#st-tag.pending').waitFor({ timeout: 8000 });
   // First and last name.
   await p.selectOption('[data-sample-way]', 'name');
   await frame.locator('#first').fill('Ana');
   await frame.locator('#last').fill('Reyes');
   await frame.locator('#go').click();
-  await frame.locator('#table-no').waitFor({ timeout: 12000 });
+  await frame.locator('#st-tag.pending').waitFor({ timeout: 8000 });
   // Start over: the form again.
   await p.click('[data-sample-reset]');
   await frame.locator('#first').waitFor({ timeout: 8000 });
@@ -1921,7 +1925,7 @@ await journey('Generate QR (0.85): the guest page right now, the reception QR wi
   if (!/Only the event's Super Administrator generates/.test(await textOf(s, '#ca-qr-card'))) throw new Error('Staff are not told who generates the QR.');
 });
 
-await journey('Event invitation: invite, open the link, Yes, seated at once, emails, door check-in by the link', async (pages) => {
+await journey('Event invitation: invite, open the link, Yes (no seat yet), a CORE administrator reserves, emails, door check-in by the link', async (pages) => {
   const { fakeSmtp } = await import('../test/support/mail-servers.js');
   const { parseMessage } = await import('../server/mail/mime.js');
   const smtp = await fakeSmtp();
@@ -1931,7 +1935,7 @@ await journey('Event invitation: invite, open the link, Yes, seated at once, ema
     // A live event whose doors open in two hours: replies are open, the door is not yet.
     const I = await journeyEvent('Invite Gala', [evRow('I1', 'Isabel', 'Invitado', 'event.demo', { company: 'Northbay Bank' }), evRow('I2', 'Ignacio', 'Invitado', 'maria.staff'), evRow('I3', 'Iris', 'Sinemail', '', { email: '' })], { opensInMs: 2 * 3600000 });
     let ev = await lead('GET', I.base);
-    ev = await lead('PATCH', I.base, { rev: ev.rev, settings: { emailFrom: 'invite.gala@example.com', autoSeatOnConfirm: true, invitation: { subject: 'Invite Gala: you are invited', dressCode: 'Cocktail', time: '7:00 PM' } } });
+    ev = await lead('PATCH', I.base, { rev: ev.rev, settings: { emailFrom: 'invite.gala@example.com', invitation: { subject: 'Invite Gala: you are invited', dressCode: 'Cocktail', time: '7:00 PM' } } });
     await I.cmd(lead, { type: 'setFlag', flag: 'emailPaused', value: false });
     // The Super Administrator sends the invitations from Event control.
     const d = await signIn('eventlead.demo');
@@ -1954,7 +1958,8 @@ await journey('Event invitation: invite, open the link, Yes, seated at once, ema
     if (!/multipart\/related/.test(invitation.raw) || !/Content-ID: <qr\./.test(invitation.raw)) throw new Error('The invitation has no inline QR code.');
     const link = parseMessage(invitation.raw).text.match(/https?:\/\/\S+#i=[A-Za-z0-9_-]{43}/)?.[0];
     if (!link || !link.startsWith(`${BASE}/event/${I.code}#i=`)) throw new Error(`Link: ${link}`);
-    // The guest opens their link on their phone and says Yes: seated at once.
+    // The guest opens their link on their phone and says Yes: no seat yet (0.85.3: CORE never
+    // seats a guest by itself), "We will email your table".
     const ph = await guestPhone();
     pages.push(ph);
     await ph.goto(link);
@@ -1962,16 +1967,39 @@ await journey('Event invitation: invite, open the link, Yes, seated at once, ema
     if (!/You're invited, Isabel Invitado\./.test(await textOf(ph, '#box h1'))) throw new Error(`Invite page: ${await textOf(ph, '#box h1')}`);
     if (!/Dress code: Cocktail/.test(await textOf(ph, '#ev-details'))) throw new Error('No event details.');
     await ph.click('#rsvp-yes');
-    await ph.waitForSelector('#seat-line', { timeout: 8000 });
-    const seatText = (await textOf(ph, '#seat-line')).trim();
-    if (!/^Table \d+$/.test(seatText)) throw new Error(`Seat line (the table only, 0.84.8): ${seatText}`);
-    const g1 = await guestOf(I, 'I1');
-    if (g1.seat?.status !== 'reserved' || g1.arrival.state !== 'expected') throw new Error(`After Yes: ${JSON.stringify(g1.seat)} ${g1.arrival.state}`);
-    if (`Table ${g1.seat.number}` !== seatText) throw new Error('The page and the seat differ.');
-    // The confirmation email: the table (never the chair), and the same QR code.
-    const reply = await mailTo('i1@example.com', 2, 'confirmation');
+    await ph.waitForSelector('#rsvp-status', { timeout: 8000 });
+    if (!/We will email your table/.test(await textOf(ph, '#rsvp-status'))) throw new Error(`After Yes: ${await textOf(ph, '#box')}`);
+    if (await ph.locator('#seat-line').count()) throw new Error('A table appeared on its own after Yes.');
+    let g1 = await guestOf(I, 'I1');
+    if (g1.seat || g1.arrival.state !== 'expected') throw new Error(`After Yes: ${JSON.stringify(g1.seat)} ${g1.arrival.state}`);
+    const thanks = parseMessage((await mailTo('i1@example.com', 2, 'thank-you')).raw).text;
+    if (!/We will email you your table/.test(thanks) || /Table \d/.test(thanks)) throw new Error(`Thank-you email: ${thanks.slice(0, 200)}`);
+    // A CORE administrator (not on the event's staff) reserves the seat from Find guest.
+    const ad = await signIn(ADMIN.username, ADMIN.password);
+    pages.push(ad);
+    await ad.goto(`${BASE}/#/customapp/find?e=${I.id}&rsvp=yes`);
+    await ad.waitForSelector(`#ca-results [data-guest="${g1.id}"]`, { timeout: 8000 });
+    await ad.click(`#ca-results [data-guest="${g1.id}"]`);
+    await ad.waitForSelector('.ca-sheet [data-reserve]', { timeout: 8000 });
+    if (!/Said Yes and has no seat yet/.test(await textOf(ad, '.ca-sheet'))) throw new Error('The sheet does not say the guest is waiting for a seat.');
+    await ad.click('.ca-sheet [data-reserve]');
+    await ad.waitForSelector('.ca-sheet .ca-table:not([disabled])');
+    await ad.click('.ca-sheet .ca-table:not([disabled])');
+    await ad.waitForSelector('.ca-sheet [data-confirm]');
+    if (await ad.locator('.ca-sheet [data-confirm][disabled]').count()) await ad.click('.ca-sheet [data-chair]:not([disabled])');
+    await ad.click('.ca-sheet [data-confirm]');
+    await ad.waitForTimeout(700);
+    await noErrorToast(ad, 'A CORE administrator reserving a seat');
+    g1 = await guestOf(I, 'I1');
+    if (g1.seat?.status !== 'reserved') throw new Error(`After the reservation: ${JSON.stringify(g1.seat)}`);
+    const seatText = `Table ${g1.seat.number}`;
+    // CORE emails the table (never the chair); the guest's page shows it.
+    const reply = await mailTo('i1@example.com', 3, 'table');
     const replyText = parseMessage(reply.raw).text;
-    if (!new RegExp(`${seatText}\\r?\\n`).test(replyText) || /, seat \d/.test(replyText) || !replyText.includes(link) || !/Content-ID: <qr\./.test(reply.raw)) throw new Error(`Confirmation email: ${replyText.slice(0, 200)}`);
+    if (!new RegExp(`${seatText}\\r?\\n`).test(replyText) || /, seat \d/.test(replyText)) throw new Error(`Table email: ${replyText.slice(0, 200)}`);
+    await ph.reload();
+    await ph.waitForSelector('#seat-line', { timeout: 8000 });
+    if ((await textOf(ph, '#seat-line')).trim() !== seatText) throw new Error(`Seat line (the table only, 0.84.8): ${await textOf(ph, '#seat-line')}`);
     // Staff see it: Find guest's RSVP filter and the counts.
     await d.goto(`${BASE}/#/customapp/find?e=${I.id}&rsvp=yes`);
     await d.waitForSelector('#ca-results [data-guest]', { timeout: 8000 });

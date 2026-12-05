@@ -13,10 +13,10 @@
 //   own invitation link: it can only record their reply (seating them on Yes) and that they opened it.
 // Refusals come only from shared/customapp/refusals.js (model.refusal); 400s are input mistakes.
 import { randomUUID } from 'node:crypto';
-import { refusal, bad, cleanText, lookupOf, guestLabel, seatsOnYes, earlierLinks, nameKeysOf, sameName } from './model.js';
+import { refusal, bad, cleanText, lookupOf, guestLabel, earlierLinks, nameKeysOf, sameName } from './model.js';
 import { seatMessage, invitationMessage, rsvpMessage, rsvpClosesAt } from './message.js';
 import { TABLE_CLASSES, GUEST_CLASSES, SEAT_NUMBERS, FLAGS, POLL_MS, HARD_LIMIT, EVENT_STATUSES, RSVP_ANSWERS, RSVP_ACTOR, GUEST_CHECKIN, GUEST_CHECKIN_LABELS, GUEST_PAGE_ACTOR, guestCheckInOf } from '../../../shared/customapp/statuses.js';
-import { classOK, takenSeats, tableCounts, optionsFor, seatNoRequired, seatStatusFor, isReserved, isConfirmed, whyNot, recommend, firstFreeSeat } from '../../../shared/customapp/seating.js';
+import { classOK, takenSeats, tableCounts, optionsFor, seatNoRequired, seatStatusFor, isReserved, isConfirmed, whyNot } from '../../../shared/customapp/seating.js';
 import { cleanRoom, roomTables } from '../../../shared/customapp/room.js';
 import { toUtc } from '../../../shared/customapp/time.js';
 import { importIssues } from './io.js';
@@ -27,7 +27,12 @@ const APP_NAME = moduleName('customapp');
 // ----- Small helpers -----
 const guestOf = (state, id) => state.guests.find((g) => g.id === String(id || '')) || null;
 const tableOf = (state, id) => state.tables.find((t) => t.id === String(id || '')) || null;
-const isStaff = (actor) => actor.role === 'super' || actor.role === 'staff';
+// A CORE administrator (customapp.manage, role 'manager') seats guests too (0.85.3, asked for by the
+// client): in every event, any guest at any table, like staff who own everything. What stays with
+// the Super Administrator stays there (needSuper: import, switches, settings, guest edits, approvals,
+// releasing a reservation).
+const isStaff = (actor) => actor.role === 'super' || actor.role === 'staff' || actor.role === 'manager';
+const seatsAll = (actor) => actor?.role === 'super' || actor?.role === 'manager';
 
 // Event authority (design R1, US-017): what an account may do in this event comes from the event's
 // own data, its Super Administrator and its delegations, read again on every command (a change of
@@ -38,6 +43,9 @@ const isStaff = (actor) => actor.role === 'super' || actor.role === 'staff';
 //   Administrator only
 export function eventCan(actor, action, target = null) {
   if (actor?.role === 'super') return true;
+  // A CORE administrator (0.85.3) checks in, views and seats any guest at any table; anything else
+  // (delegating, settings) stays with the Super Administrator.
+  if (actor?.role === 'manager') return action === 'write' || action === 'checkIn' || action === 'view';
   if (actor?.role !== 'staff') return false;
   if (action === 'checkIn' || action === 'view') return true;
   if (action === 'write') return Boolean(target) && target.ownerUserId === actor.id;
@@ -290,7 +298,7 @@ const COMMANDS = {
     if (group) {
       const members = placements.map((p) => mustGuest(state, p.guestId));
       const owners = new Set(members.map((g) => g.ownerUserId || null));
-      if (actor.role !== 'super' && owners.size > 1) throw refuse('needs_super_admin', state, members.map((g) => g.id), [], 'These guests have different owners: the Super Administrator seats the group (Send group to Super Administrator).');
+      if (!seatsAll(actor) && owners.size > 1) throw refuse('needs_super_admin', state, members.map((g) => g.id), [], 'These guests have different owners: the Super Administrator seats the group (Send group to Super Administrator).');
       if (new Set(placements.map((p) => String(p.tableId))).size > 1 && cmd.allowSplit !== true) throw bad('The group would sit at more than one table. Confirm Split group to seat it that way.');
     }
     const groupId = group ? cleanText(cmd.groupId, 60) || randomUUID() : null;
@@ -391,7 +399,7 @@ const COMMANDS = {
   reserve(state, cmd, actor, now) {
     const g = mustGuest(state, cmd.guestId);
     const t = mustTable(state, cmd.tableId);
-    needReleaser(actor, state, g, t);
+    if (actor.role !== 'manager') needReleaser(actor, state, g, t);
     if (g.seat) throw refuse('guest_moved', state, [g.id], [t.id]);
     checkFit(state, g, t, state.guests);
     const seatNo = seatNoFor(state, g, t, cmd.seatNo, takenSeats(t.id, state.guests));
@@ -623,12 +631,10 @@ const COMMANDS = {
   // its token's hash checked again here), or recorded by the Super Administrator for a guest who
   // answered another way. Before replies close the answer can be changed, any number of times.
   //   Yes: rsvp = yes. A guest who holds a seat keeps it (a preferred guest's reservation is never
-  //        touched: they are confirmed to attend, not checked in). Anyone else, when the event seats
-  //        on confirmation, gets recommend()'s top table (shared/customapp/seating.js, the same rules
-  //        as staff) and its lowest open chair, as a reservation (reserved, via 'rsvp') that holds
-  //        the chair until the night. No eligible seat, a preferred guest without a reservation, or
-  //        seating on confirmation off: no seat, "We will email your table", and the Super
-  //        Administrator's exceptions inbox.
+  //        touched: they are confirmed to attend, not checked in). Anyone else gets no seat (0.85.3:
+  //        CORE never seats a guest by itself): "We will email your table", and the Super
+  //        Administrator's exceptions inbox, where they reserve the seat; CORE then emails the table.
+  //        (Before 0.85.3, Seat on Yes reserved a chair here, via 'rsvp'; such seats are kept.)
   //   No:  rsvp = no. A reservation made by a Yes is released; any other reservation (a preferred
   //        guest's, one staff made) is kept and flagged for the Super Administrator, who releases it
   //        by hand if right (design: reservations are never released automatically).
@@ -656,18 +662,7 @@ const COMMANDS = {
       flags = flags.filter((f) => f.kind !== 'rsvp_no_with_seat');
       if (g.seat) outcome = 'kept';
       else if (g.classification === 'preferred') outcome = 'preferred_waiting';
-      else if (!seatsOnYes(ev)) outcome = 'manual';
-      else {
-        const top = recommend([g], ev, state.tables.filter((t) => t.active !== false), state.guests)[0];
-        if (!top) outcome = 'no_seat';
-        else {
-          const t = tableOf(state, top.tableId);
-          const others = state.guests.filter((x) => x.id !== g.id);
-          const seatNo = ev.settings?.seatNumbers === 'none' ? null : firstFreeSeat(t, others);
-          patch.seat = { tableId: t.id, seatNo, status: 'reserved', at: now, by: actor.id, via: 'rsvp' };
-          outcome = 'seated';
-        }
-      }
+      else outcome = 'manual'; // 0.85.3: a Yes never seats; the Super Administrator reserves the seat (Exceptions)
     } else if (isReserved(g.seat) && g.seat.via === 'rsvp') {
       patch.seat = null;
       outcome = 'released';
@@ -691,7 +686,7 @@ const COMMANDS = {
       patch.notify = { ...(g.notify || {}), state: 'queued', lastAt: now, messageId: record.id };
     }
     changes.unshift(setGuest(g, patch));
-    const words = { seated: `reserved ${seatText(state, seat)}`, kept: `keeps ${seatText(state, g.seat)}`, preferred_waiting: 'preferred guest without a reservation: for the Super Administrator to seat', manual: 'to be seated by staff (seating on confirmation is off)', no_seat: 'no eligible seat left: for the Super Administrator', released: `${seatText(state, g.seat)} released (made by their Yes)`, kept_flagged: `${seatText(state, g.seat)} kept for the Super Administrator to release by hand`, none: 'no seat to change' }[outcome];
+    const words = { seated: `reserved ${seatText(state, seat)}`, kept: `keeps ${seatText(state, g.seat)}`, preferred_waiting: 'preferred guest without a reservation: for the Super Administrator to seat', manual: 'no seat yet: for the Super Administrator or an administrator to reserve', no_seat: 'no eligible seat left: for the Super Administrator', released: `${seatText(state, g.seat)} released (made by their Yes)`, kept_flagged: `${seatText(state, g.seat)} kept for the Super Administrator to release by hand`, none: 'no seat to change' }[outcome];
     return {
       type: 'rsvp', changes, guestIds: [g.id], tableIds: [...new Set([g.seat?.tableId, seat?.tableId].filter(Boolean))], reason: sys ? '' : cleanText(cmd.reason, 200),
       audit: { action: 'rsvp', entityId: g.id, label: guestLabel(g), note: `${answer === 'yes' ? 'Yes' : 'No'}${sys ? ' on the invitation link' : ', recorded by the Super Administrator'}${prev && prev !== answer ? ` (was ${prev})` : ''}: ${words}`, ...(sys ? { actor: { name: RSVP_ACTOR } } : {}) },
@@ -823,7 +818,7 @@ const COMMANDS = {
       const s = cmd.settings || {};
       const next = { ...ev.settings };
       if (s.seatNumbers !== undefined) next.seatNumbers = SEAT_NUMBERS.includes(s.seatNumbers) ? s.seatNumbers : (() => { throw bad('Seat numbers are for all guests, preferred guests or none.'); })();
-      for (const k of ['mixedTables', 'releaseDelegable', 'autoSeatOnConfirm']) if (s[k] !== undefined) next[k] = Boolean(s[k]);
+      for (const k of ['mixedTables', 'releaseDelegable']) if (s[k] !== undefined) next[k] = Boolean(s[k]);
       if (s.invitation !== undefined) next.invitation = cleanInvitation(s.invitation, ev.settings?.invitation || {});
       // The event's own sender and reply address (US-023): never the IT Service Desk's mailbox, or a
       // guest's reply would become a helpdesk ticket.

@@ -372,10 +372,12 @@ describe('Reception QR sheet with the presence key on (0.84.1)', () => {
     assert.ok(order.indexOf("'not_live'") < order.indexOf("'window'") && order.indexOf("'window'") < order.indexOf("'registration_closed'") && order.indexOf("'registration_closed'") < order.indexOf("'read_only'"));
   });
 
-  test('GIVEN the sample guest page (0.85) WHEN it is opened THEN it answers the page in the browser only, with made-up names and Table 5 and no chair, and it is never added to a real event page', () => {
+  test('GIVEN the sample guest page (0.85) WHEN it is opened THEN it answers the page in the browser only, with made-up names, and stays at Pending seating (0.85.3: nothing seats a guest by itself), and it is never added to a real event page', () => {
     const sample = fs.readFileSync(new URL('../public/js/event-sample.js', import.meta.url), 'utf8');
     assert.match(sample, /if \(!u\.pathname\.startsWith\('\/api\/public\/event\/sample'\)\) return real\(url, opts\);/);
-    assert.match(sample, /table: 5, seat: null/);
+    assert.match(sample, /state: 'pending', title: '', firstName: who, table: null, seat: null/);
+    assert.doesNotMatch(sample, /state: 'seated'|table: \d/, 'the sample never shows a table appearing on its own');
+    assert.match(sample, /if \(path === '\/status'\) return json\(\{ seq: 1, pollMs: 2500, unchanged: true \}\);/);
     const page = fs.readFileSync(new URL('../public/event.html', import.meta.url), 'utf8');
     assert.doesNotMatch(page, /event-sample/);
     const server = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');

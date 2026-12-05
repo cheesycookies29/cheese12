@@ -12,7 +12,8 @@
 //   I7  a guest is checked in only once (a known arrival state; one record per invitee)
 //   I8  a table with claims is never inactive, nor smaller than its claims
 //   I9  a reserved seat never expires (only known statuses, no hold or expiry fields)
-//   I10 the actor wrote only guests and tables they own (the Super Administrator writes any)
+//   I10 the actor wrote only guests and tables they own (the Super Administrator, and since 0.85.3 a
+//       CORE administrator (event role manager), write any)
 //   I11 an unlisted guest (a walk-in, a substitute, a guest added at the door) is checked in only once
 //       approved; an automatic approval (approval.auto) stands only for a guest who added themselves on
 //       the guest page (source 'guest-page', by GUEST_PAGE_ACTOR): everyone else is approved by the
@@ -89,7 +90,7 @@ export function checkInvariants(state, { write = null } = {}) {
   }
 
   // I10: what this change wrote was the actor's own (re-read from the state before it).
-  if (write && write.actor?.role !== 'super') {
+  if (write && write.actor?.role !== 'super' && write.actor?.role !== 'manager') {
     for (const r of [...(write.guests || []), ...(write.tables || [])]) if (r.ownerUserId !== write.actor?.id) bad('I10', [r.id], 'The change touches a guest or table that is not the actor\'s.');
   }
   return out;

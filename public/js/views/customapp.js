@@ -43,7 +43,7 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const option = (v, l, sel) => html`<option value="${v}" ${sel ? 'selected' : ''}>${l}</option>`;
 const clock = (iso) => (iso ? fmtManila(iso, { date: false }) : '');
 const arrivalText = (g) => (g.arrival?.state === 'checked_in' ? `Checked in ${clock(g.arrival.at)}` : g.arrival?.state === 'cancelled' ? 'Cancelled' : 'Not arrived');
-const ROLE_TEXT = { super: 'Super Administrator', staff: 'Staff', manager: 'Administrator (no seating)' };
+const ROLE_TEXT = { super: 'Super Administrator', staff: 'Staff', manager: 'Administrator (seats guests)' };
 
 // The event the pages are about: ?e=…, else the last one chosen on this device, else the first.
 async function pickEvent(query) {
@@ -156,11 +156,10 @@ export async function myQueueView(el, params, query) {
   const { events, canCreate, id } = await pickEvent(query);
   if (!id) return mount(el, noEvent(canCreate));
   const ev = await api.get(`/api/customapp/events/${id}`);
-  if (ev.role === 'manager') return mount(el, html`${head(html`${icon('inbox', 22)} My queue`, ev, events)}<div class="card empty">${icon('lock', 40)}<h2>Not on this event's staff</h2><p>My queue is for the event's staff and its Super Administrator.</p></div>`);
   const base = `/api/customapp/events/${id}`;
   const sa = ev.role === 'super';
   mount(el, html`<div class="ca-sticky" data-bar role="status"><span class="grow"><strong>${ev.name}</strong> · ${ctx.user?.name || ''}</span><span data-age>Loading…</span></div>
-    ${head(html`${icon('inbox', 22)} My queue`, ev, events, sa ? 'every guest with no owner' : 'the guests and tables given to you')}
+    ${head(html`${icon('inbox', 22)} My queue`, ev, events, sa ? 'every guest with no owner' : ev.role === 'manager' ? 'every guest waiting: you seat any guest at any table' : 'the guests and tables given to you')}
     <section class="card ca-q-sec" data-attn hidden></section>
     <section class="card ca-q-sec" aria-labelledby="ca-q-w"><h2 id="ca-q-w">Waiting for table <span class="ca-n" data-nw></span></h2><p class="muted small ca-q-tip">A group arriving together: tick them, then <strong>Seat together</strong>.</p><div data-waiting><p class="muted">Loading…</p></div><div class="ca-groupbar" data-groupbar hidden role="region" aria-label="Group"></div></section>
     <section class="card ca-q-sec" aria-labelledby="ca-q-s"><h2 id="ca-q-s">Checked in and seated <span class="ca-n" data-ns></span></h2><div data-seated></div></section>
@@ -238,7 +237,6 @@ export async function roomPlanView(el, params, query) {
   const { events, canCreate, id } = await pickEvent(query);
   if (!id) return mount(el, noEvent(canCreate));
   const ev = await api.get(`/api/customapp/events/${id}`);
-  if (ev.role === 'manager') return mount(el, html`${head(html`${icon('mapPin', 22)} Room plan`, ev, events)}<div class="card empty">${icon('lock', 40)}<h2>Not on this event's staff</h2><p>The room plan is for the event's staff and its Super Administrator.</p></div>`);
   mount(el, html`${head(html`${icon('mapPin', 22)} Room plan`, ev, events, ev.room ? `${ev.room.rows} × ${ev.room.cols} tables, stage on the ${ev.room.stageSide}` : '')}<div data-plan-host></div>`);
   wireSwitcher(el, '/customapp/room');
   return mountRoomPlan(el.querySelector('[data-plan-host]'), id);
@@ -338,7 +336,6 @@ export async function findGuestView(el, params, query) {
   const { events, canCreate, id } = await pickEvent(query);
   if (!id) return mount(el, noEvent(canCreate));
   const ev = await api.get(`/api/customapp/events/${id}`);
-  if (ev.role === 'manager') return mount(el, html`${head(html`${icon('search', 22)} Find guest`, ev, events)}<div class="card empty">${icon('lock', 40)}<h2>Not on this event's staff</h2><p>As an administrator you can hand over the Super Administrator under Event control; guests and tables are the event staff's.</p></div>`);
   let status = query.status || '';
   let rsvp = query.rsvp || '';
   let mine = false;
@@ -594,7 +591,7 @@ export function openGuest(eventId, guestId, onChange = () => {}, opts = {}) {
               ${g.seat.status === 'confirmed' ? html`<button type="button" class="btn" data-unseat>Send back to waiting</button>` : ''}
               ${g.seat.status === 'reserved' && d.canRelease ? html`<button type="button" class="btn danger ghost" data-release>Release reservation</button>` : ''}</div>` : ''}`
         : d.releasedNeedsSuper ? html`<p class="ca-notice">${icon('flag', 16)} This guest's reservation was released. Refer them to the Super Administrator to be seated.</p>`
-        : !here && mode !== 'reserve' ? html`<p class="muted">Check the guest in first, then choose their table.</p>${d.role === 'super' && d.canSeat && g.classification !== 'unlisted' ? html`<button type="button" class="btn small-btn" data-reserve>${icon('mapPin', 14)} Reserve a seat…</button> <small class="muted">${g.rsvpWaiting ? 'They said Yes: CORE emails them the table.' : 'Ahead of arrival; kept until they come or you release it.'}</small>` : ''}`
+        : !here && mode !== 'reserve' ? html`<p class="muted">Check the guest in first, then choose their table.</p>${(d.role === 'super' || d.role === 'manager') && d.canSeat && g.classification !== 'unlisted' ? html`<button type="button" class="btn small-btn" data-reserve>${icon('mapPin', 14)} Reserve a seat…</button> <small class="muted">${g.rsvpWaiting ? 'They said Yes: CORE emails them the table.' : 'Ahead of arrival; kept until they come or you release it.'}</small>` : ''}`
         : !d.canSeat ? html`<p class="muted">Waiting for a table. Their owner or the Super Administrator seats them.</p>` : ''}
         ${choosing ? html`<p class="small">${mode === 'transfer' ? 'Choose the new table, then the chair.' : 'Choose a table, then confirm the chair.'}</p>
           ${recT.length ? html`<h4 class="ca-sub">Recommended</h4><ul class="ca-tables" data-recs>${recT.map(tableBtn)}</ul>` : html`<p class="muted">None of your tables can take this guest. Refer them to the Super Administrator.</p>`}
@@ -725,7 +722,7 @@ export function openGuest(eventId, guestId, onChange = () => {}, opts = {}) {
     });
     on('[data-rsvp]', async (e) => {
       const answer = e.currentTarget.dataset.rsvp;
-      if (await confirmDialog(answer === 'yes' ? `Record that ${g.displayName} will attend? With seat on Yes on, CORE reserves their seat now and emails them the table.` : `Record that ${g.displayName} cannot attend? A seat their own Yes reserved is released; any other reservation is kept for you to release.`, { confirmLabel: answer === 'yes' ? 'Record Yes' : 'Record No', danger: false })) send({ type: 'rsvp', guestId, answer, reason: 'Answer given to staff' }, `Answer recorded: ${answer === 'yes' ? 'Yes' : 'No'}.`);
+      if (await confirmDialog(answer === 'yes' ? `Record that ${g.displayName} will attend? They get no seat yet: reserve one on this sheet and CORE emails them the table.` : `Record that ${g.displayName} cannot attend? A seat their own Yes reserved is released; any other reservation is kept for you to release.`, { confirmLabel: answer === 'yes' ? 'Record Yes' : 'Record No', danger: false })) send({ type: 'rsvp', guestId, answer, reason: 'Answer given to staff' }, `Answer recorded: ${answer === 'yes' ? 'Yes' : 'No'}.`);
     });
     on('[data-cancel-move]', () => {
       mode = null;
@@ -1138,7 +1135,7 @@ export async function generateQrView(el, params, query) {
         : html`<p class="muted">Only the event's Super Administrator generates the reception QR code.</p>`}
       </section>
       <section class="card ca-sample" id="ca-sample" aria-labelledby="ca-sample-h"><h2 id="ca-sample-h">${icon('eye')} Sample guest page</h2>
-        <p class="muted small">What guests see when they scan, with made-up names and Table 5: try it. Nothing here checks anyone in or is saved.</p>
+        <p class="muted small">What guests see when they scan, with made-up names: try it. After a name is chosen it stays at Pending seating, as on the night until staff seat the guest. Nothing here checks anyone in or is saved.</p>
         <label class="field"><span>Show the way guests check in</span><select data-sample-way>${GUEST_CHECKIN.map((k) => option(k, `${GUEST_CHECKIN_LABELS[k]}${k === way ? ' (set now)' : ''}`, k === way))}</select></label>
         <div class="ca-phone"><iframe title="Sample guest page" data-sample src="${sampleUrl(ev, way)}" loading="lazy"></iframe></div>
         <div class="actions"><button type="button" class="btn" data-sample-reset>${icon('rotateCcw', 16)} Start over</button><a class="btn" data-sample-tab href="${sampleUrl(ev, way)}" target="_blank" rel="noopener">${icon('external', 16)} Open in a new tab</a></div>
@@ -1202,7 +1199,7 @@ export async function eventControlView(el, params, query) {
     ${sa ? html`<section class="card ca-health" aria-label="Health" data-health></section>
       <section class="card ca-inbox" aria-labelledby="ca-inbox-h"><h2 id="ca-inbox-h">${icon('inbox')} Exceptions <span class="ca-n" data-ninbox></span></h2><div data-inbox><p class="muted">Loading…</p></div></section>
       <section class="card ca-invites" id="ca-invites" aria-labelledby="ca-inv-h"><h2 id="ca-inv-h">${icon('mail')} Invitations</h2>
-        <p class="muted small">Each guest gets their own link by email (a button, the address, and a QR code). They answer Yes or No on it; on Yes their seat is reserved at once and emailed to them. On the night the same link, or its QR code, checks them in at the door.</p>
+        <p class="muted small">Each guest gets their own link by email (a button, the address, and a QR code). They answer Yes or No on it. A Yes waits in Exceptions until you or an administrator reserve their seat; CORE then emails them the table. On the night the same link, or its QR code, checks them in at the door.</p>
         <div data-invites><p class="muted">Loading…</p></div></section>` : ''}
     <section class="card ca-room-card"><h2>${icon('mapPin')} Room plan</h2><p class="muted small">${sa ? 'Choose a seated chair to move a guest (choose an open chair for a transfer, or a taken one to swap), send them back to waiting, or release a reservation.' : 'Your tables, and everyone else\'s to look at.'}</p><div data-plan-host></div></section>
     ${sa ? html`<section class="card"><h2>${icon('users')} Staff and their queues</h2>
@@ -1420,7 +1417,7 @@ export async function eventControlView(el, params, query) {
       ${blocks.length ? html`<div class="ca-notice ca-inv-warn" role="alert">${icon('alert', 16)} <div><strong>Before sending:</strong><ul>${blocks.map((w) => html`<li data-warn="${w.code}">${w.text}</li>`)}</ul></div></div>` : ''}
       ${warns.length ? html`<div class="ca-notice ca-inv-warn">${icon('alert', 16)} <ul>${warns.map((w) => html`<li data-warn="${w.code}">${w.text}</li>`)}</ul></div>` : ''}
       ${infos.map((w) => html`<p class="small muted ca-inv-info" data-warn="${w.code}">${icon('flag', 14)} ${w.text}</p>`)}
-      <p class="small">From <strong>${d.from || 'no address yet'}</strong>${d.replyTo ? ` · replies to ${d.replyTo}` : ''} · links on <strong>${d.linkBase}</strong> · ${closes} · seat on Yes <strong>${d.settings.autoSeatOnConfirm ? 'on' : 'off'}</strong></p>
+      <p class="small">From <strong>${d.from || 'no address yet'}</strong>${d.replyTo ? ` · replies to ${d.replyTo}` : ''} · links on <strong>${d.linkBase}</strong> · ${closes}</p>
       <div class="actions ca-actions">
         <button type="button" class="btn primary" data-inv-send ${blocks.length || !c.notInvited ? 'disabled' : ''}>${icon('mail', 16)} Send invitations (${c.notInvited})</button>
         <button type="button" class="btn" data-inv-preview>${icon('eye', 16)} Preview</button>
@@ -1506,18 +1503,17 @@ export async function eventControlView(el, params, query) {
       const eds = {};
       const { form } = modal({
         title: 'Invitation settings',
-        subtitle: 'What the invitation says, when replies close, and whether a Yes reserves a seat at once.',
+        subtitle: 'What the invitation says and when replies close.',
         body: html`<label class="field"><span>Subject</span><input name="subject" value="${st.subject || ''}" maxlength="160" placeholder="Invitation: ${ev.name}" /></label>
           <div data-ed="intro">${richEditor({ name: 'intro', value: st.intro || '', label: 'Opening text', pictures: false, compact: true, max: 4000, placeholder: `You are invited to ${ev.name}.`, hint: html`Bold, italics, links, lists and headings show in the email and on the guest's page. Type <kbd>/</kbd> for more.` })}</div>
           <div class="ca-pair"><label class="field"><span>Time</span><input name="time" value="${st.time || ''}" maxlength="60" placeholder="6:00 PM" /></label><label class="field"><span>Dress code</span><input name="dressCode" value="${st.dressCode || ''}" maxlength="80" placeholder="Cocktail" /></label></div>
           <label class="field"><span>Venue</span><input name="venue" value="${d.venue || ''}" maxlength="160" /></label>
           <label class="field"><span>Reply by (Manila time)</span><input type="datetime-local" name="rsvpDeadline" value="${toManilaInput(st.rsvpDeadline)}" /><small class="muted">Replies also close when self check-in opens. Until then a guest can change their answer.</small></label>
           <label class="field"><span>Public address for the links</span><input name="publicUrl" value="${st.publicUrl || ''}" maxlength="120" placeholder="${d.origin || 'https://ltdc-core.com'}" /><small class="muted">Empty: the address you are using CORE on now (${d.origin}).</small></label>
-          <div data-ed="closing">${richEditor({ name: 'closing', value: st.closing || '', label: 'Closing note (optional)', pictures: false, compact: true, max: 2000, placeholder: 'For example: This email is sent automatically. Please do not reply to it.', hint: 'At the end of the invitation and of the seat email, before the event\'s name.' })}</div>
-          <label class="field check"><input type="checkbox" name="autoSeat" ${st.autoSeatOnConfirm ? 'checked' : ''} /><span>Seat on Yes: a guest who says Yes gets the best table for them and its lowest open chair at once, held until the night (preferred guests keep their reserved seats)</span></label>`,
+          <div data-ed="closing">${richEditor({ name: 'closing', value: st.closing || '', label: 'Closing note (optional)', pictures: false, compact: true, max: 2000, placeholder: 'For example: This email is sent automatically. Please do not reply to it.', hint: 'At the end of the invitation and of the seat email, before the event\'s name.' })}</div>`,
         submitLabel: 'Save',
         onSubmit: async (f) => {
-          await api.patch(base, { rev: d.rev, venue: f.venue.value, settings: { autoSeatOnConfirm: f.autoSeat.checked, invitation: { subject: f.subject.value, intro: eds.intro ? eds.intro.value() : f.intro.value, closing: eds.closing ? eds.closing.value() : f.closing.value, time: f.time.value, dressCode: f.dressCode.value, rsvpDeadline: f.rsvpDeadline.value, publicUrl: f.publicUrl.value } } });
+          await api.patch(base, { rev: d.rev, venue: f.venue.value, settings: { invitation: { subject: f.subject.value, intro: eds.intro ? eds.intro.value() : f.intro.value, closing: eds.closing ? eds.closing.value() : f.closing.value, time: f.time.value, dressCode: f.dressCode.value, rsvpDeadline: f.rsvpDeadline.value, publicUrl: f.publicUrl.value } } });
           toast('Invitation settings saved.');
           loadInvites();
         },

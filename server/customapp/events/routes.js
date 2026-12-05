@@ -48,14 +48,14 @@ export function registerEventRoutes(route, db, { ctx, audit, requirePassword = (
     const ev = mustEvent(db, id);
     const role = roleOf(ev, user, canManage(user));
     if (!role) throw new HttpError(404, 'That event is not there, or you do not have access to it.');
-    if (need === 'staff' && role !== 'staff' && role !== 'super') throw refusal('out_of_scope', undefined, 'You are not on this event\'s staff.');
+    if (need === 'staff' && role !== 'staff' && role !== 'super' && role !== 'manager') throw refusal('out_of_scope', undefined, 'You are not on this event\'s staff.');
     if (need === 'super' && role !== 'super') throw refusal('needs_super_admin');
     return { ev, role };
   };
   const tableOut = (t, guests, role, userId) => ({
     id: t.id, number: t.number, classification: t.classification, capacity: t.capacity, ownerUserId: t.ownerUserId || null, ownerName: nameOf(t.ownerUserId),
     active: t.active !== false, row: t.row ?? null, col: t.col ?? null, rev: t.rev || 0, ...tableCounts(t, guests),
-    taken: [...takenSeats(t.id, guests)].sort((a, b) => a - b), mine: role === 'super' || (role === 'staff' && t.ownerUserId === userId),
+    taken: [...takenSeats(t.id, guests)].sort((a, b) => a - b), mine: role === 'super' || role === 'manager' || (role === 'staff' && t.ownerUserId === userId),
   });
   const view = (g, ev, state, role, user, full = false) => guestView(g, { role, userId: user.id, tables: state.tables, industries: ev.industries, full });
 
@@ -74,7 +74,6 @@ export function registerEventRoutes(route, db, { ctx, audit, requirePassword = (
       superAdmin: { id: ev.superAdminUserId, name: nameOf(ev.superAdminUserId) }, window: ev.window, flags: ev.flags, room: ev.room || null,
       counts: eventCounts(state), demo: Boolean(ev.demo),
     };
-    if (role === 'manager') return out;
     return {
       ...out, settings: ev.settings, industries: ev.industries || [], refPrefix: ev.refPrefix,
       staff: (ev.staff || []).map((s) => ({ userId: s.userId, name: nameOf(s.userId), active: s.active !== false })),
@@ -201,7 +200,7 @@ export function registerEventRoutes(route, db, { ctx, audit, requirePassword = (
       canSeat: Boolean(v.mine) && !(g.classification === 'unlisted' && g.approval?.state !== 'approved'),
       // Undo check-in: the guest's owner or the Super Administrator; and (0.84) anyone on the staff for a
       // check-in made on the guest page while the guest has no seat (a wrong name picked on a phone).
-      canUndo: g.arrival?.state === 'checked_in' && (Boolean(v.mine) || (g.arrival?.via === 'qr' && !g.seat && (role === 'staff' || role === 'super'))),
+      canUndo: g.arrival?.state === 'checked_in' && (Boolean(v.mine) || (g.arrival?.via === 'qr' && !g.seat && (role === 'staff' || role === 'super' || role === 'manager'))),
       canRelease: role === 'super' || (Boolean(ev.settings?.releaseDelegable) && Boolean(v.mine)),
       // Added at the door (check-in by name, 0.76): when, and what staff may do with a wrong entry:
       // correct the name (the Super Administrator or the guest's owner), or take it off the list (the
@@ -486,7 +485,7 @@ export function registerEventRoutes(route, db, { ctx, audit, requirePassword = (
     // that fit (a split needs the explicit "Split group" confirm: assign with allowSplit).
     const group2 = group.length > 1;
     const mixedOwners = group2 && new Set(group.map((g) => g.ownerUserId || null)).size > 1;
-    const canSeatGroup = role === 'super' || (!mixedOwners && group.every((g) => eventCan(actor, 'write', g)));
+    const canSeatGroup = role === 'super' || role === 'manager' || (!mixedOwners && group.every((g) => eventCan(actor, 'write', g)));
     const usable = state.tables.filter((t) => eventCan(actor, 'write', t));
     const split = group2 && !mine.length && canSeatGroup ? (splitSuggestions(group, ev, usable, state.guests) || []).map((p) => ({ ...p, taken: [...takenSeats(p.tableId, state.guests)].sort((a, b) => a - b) })) : [];
     const extra = group2 ? { group: { size: group.length, mixedOwners, canSeat: canSeatGroup, split } } : {};

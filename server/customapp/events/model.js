@@ -148,7 +148,7 @@ export const classLabel = (c) => CLASS_LABELS[c] || c;
 export const seatLabel = (s) => (s ? SEAT_LABELS[s.status] || s.status : 'Not seated');
 
 // The event's role for an account: 'super' (the Super Administrator), 'staff', 'manager' (CORE's
-// customapp.manage: sees the event and can only hand over the Super Administrator) or null.
+// customapp.manage: hands over the Super Administrator and, since 0.85.3, seats any guest) or null.
 export function roleOf(ev, user, canManage = false) {
   if (!user) return null;
   if (ev.superAdminUserId === user.id) return 'super';
@@ -173,7 +173,7 @@ export function guestView(g, { role, userId, tables, industries, full = false })
     released: g.released ? { at: g.released.at } : null,
     rsvpStatus: rsvpStatusOf(g), rsvpLabel: RSVP_LABELS[rsvpStatusOf(g)],
   };
-  const mine = role === 'super' || (role === 'staff' && g.ownerUserId === userId);
+  const mine = role === 'super' || role === 'manager' || (role === 'staff' && g.ownerUserId === userId);
   if (!mine) return { ...base, limited: true };
   return {
     ...base, mine: true, designation: g.designation || '', rsvp: g.rsvp || '', deskOnly: Boolean(g.deskOnly),
@@ -186,6 +186,6 @@ export function guestView(g, { role, userId, tables, industries, full = false })
   };
 }
 
-// Seat on Yes (0.74): on unless the event's Super Administrator turned it off. An event made before
-// 0.74 has no such setting and seats on Yes too: that is what was decided for every event.
-export const seatsOnYes = (ev) => ev?.settings?.autoSeatOnConfirm !== false;
+// Seat on Yes (0.74) was removed in 0.85.3 (asked for by the client): CORE never seats a guest by
+// itself; staff or the Super Administrator seat every guest. An older event's autoSeatOnConfirm
+// setting is ignored (engine.js rsvp).

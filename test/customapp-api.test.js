@@ -235,7 +235,10 @@ describe('US-010: Staff Find guest and seating screens', async () => {
     assert.equal((await c.as.tess('GET', `${e.base}/guests?class=preferred`)).total, 2);
     assert.equal((await c.as.tess('GET', `${e.base}/guests?table=1`)).total, 2);
     assert.equal((await c.as.tess('GET', `${e.base}/guests?status=reserved`)).total, 2);
-    assert.equal((await c.admin('GET', `${e.base}/guests?q=a`)).code, 'out_of_scope', 'a CORE administrator is not event staff');
+    // 0.85.3: a CORE administrator seats guests, so they find every guest (and see their details).
+    const adminList = await c.admin('GET', `${e.base}/guests?q=northbay`);
+    assert.equal(adminList.total, 2, JSON.stringify(adminList));
+    assert.ok(adminList.guests.every((g) => g.mine), 'a CORE administrator sees each guest as one they may seat');
   });
   test('GIVEN a staffer who does not own the guest WHEN they check the guest in and then try to seat them THEN check-in succeeds and seating is refused with out_of_scope', async () => {
     const r1 = e.guest('R1'); // sam's guest
@@ -273,8 +276,9 @@ describe('US-011: Event Super Administrator and runtime flags', async () => {
     const audit = fs.readFileSync(path.join(c.dir, 'audit-log.jsonl'), 'utf8').split('\n').slice(lines - 1).filter(Boolean).map((l) => JSON.parse(l));
     assert.equal(audit.filter((a) => a.action === 'customapp.super-admin').length, 1);
     assert.deepEqual((await c.as.sam('GET', `${e.base}/invariants`)).violations, []);
-    // A CORE administrator's '*' still gives no seat authority.
-    assert.equal((await e.cmd('admin', { type: 'checkIn', guestId: e.guest('R3').id })).code, 'out_of_scope');
+    // 0.85.3: a CORE administrator checks guests in and seats them, without being event staff.
+    const adminIn = await e.cmd('admin', { type: 'checkIn', guestId: e.guest('R3').id });
+    assert.ok(!adminIn.code, JSON.stringify(adminIn));
   });
 });
 

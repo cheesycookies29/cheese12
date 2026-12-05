@@ -112,7 +112,7 @@ export const PERMISSION_LABELS = [
   ['forms.crm', 'Document circulation: the forms of Sales & CRM'],
   ['forms.projects', 'Document circulation: the forms of Project Management'],
   ['customapp.use', 'Corp Comm YEP tool: open the events they are staff of (what they may do in each is set by its Super Administrator)'],
-  ['customapp.manage', 'Corp Comm YEP tool: create events and hand over an event\'s Super Administrator (password asked again; no guest or table changes)'],
+  ['customapp.manage', 'Corp Comm YEP tool: create events, hand over an event\'s Super Administrator (password asked again), and seat guests in every event'],
   ['feedback.view', 'Read feedback sent by users'],
   ['feedback.manage', 'Reply to feedback, change its status or delete it'],
   ['self', 'Own attendance, payslips, profile, requests and assigned equipment; report equipment problems'],

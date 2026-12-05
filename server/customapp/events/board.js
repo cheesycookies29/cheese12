@@ -10,7 +10,7 @@
 // guest's record (contact details masked); other staff see name, company, industry and table only.
 import { isConfirmed, isReserved, tableCounts, whyNot, seatClassOf } from '../../../shared/customapp/seating.js';
 import { pollFor, CLASS_LABELS, guestCheckInOf } from '../../../shared/customapp/statuses.js';
-import { guestView, changesOf, seatsOnYes } from './model.js';
+import { guestView, changesOf } from './model.js';
 import { eventCounts, pendingApproval } from './counts.js';
 
 const here = (g) => g.active !== false && g.arrival?.state === 'checked_in';
@@ -77,7 +77,7 @@ export function roomOf(state, { role, userId, users = [] }) {
     rsvp: g.seat?.via === 'rsvp',
     // Added at the door on the guest page (check-in by name, 0.76).
     addedAtDoor: g.source === 'guest-page',
-    mine: role === 'super' || g.ownerUserId === userId,
+    mine: role === 'super' || role === 'manager' || g.ownerUserId === userId,
   });
   const tables = [...state.tables].sort((a, b) => a.number - b.number).map((t) => {
     const at = seatedAt.get(t.id) || [];
@@ -88,13 +88,13 @@ export function roomOf(state, { role, userId, users = [] }) {
     return {
       id: t.id, number: t.number, row: t.row ?? null, col: t.col ?? null, classification: t.classification, classLabel: CLASS_LABELS[t.classification] || t.classification,
       capacity: t.capacity, active: t.active !== false, rev: t.rev || 0, ownerUserId: t.ownerUserId || null, ownerName: nameOf(t.ownerUserId),
-      mine: role === 'super' || (role === 'staff' && t.ownerUserId === userId), ...tableCounts(t, state.guests), chairs,
+      mine: role === 'super' || role === 'manager' || (role === 'staff' && t.ownerUserId === userId), ...tableCounts(t, state.guests), chairs,
       // A claim without a chair number (an event that numbers preferred guests only) takes a place too.
       unnumbered: at.filter((g) => !g.seat.seatNo).map(person),
       industries: [...new Set(at.map((g) => ind.get(g.industryId)).filter(Boolean))],
     };
   });
-  const waitingList = (role === 'super' ? state.guests.filter(isWaiting).sort(byArrival) : queueOf(state, userId))
+  const waitingList = (role === 'super' || role === 'manager' ? state.guests.filter(isWaiting).sort(byArrival) : queueOf(state, userId))
     .map((g) => ({ ...person(g), ref: g.ref, classLabel: CLASS_LABELS[g.classification] || g.classification, arrivedAt: g.arrival?.at || null, ownerName: nameOf(g.ownerUserId), releasedNeedsSuper: releasedPreferred(g) }));
   return { eventId: ev.id, seq: ev.seq || 0, room: ev.room || null, role, settings: { seatNumbers: ev.settings?.seatNumbers || 'all', releaseDelegable: Boolean(ev.settings?.releaseDelegable) }, tables, waiting: waitingList };
 }
@@ -103,21 +103,26 @@ export function roomOf(state, { role, userId, users = [] }) {
 export function queueBoard(db, state, { role, user, users = [], now = Date.now(), extra = {} }) {
   const ev = state.event;
   const view = (g) => guestView(g, { role, userId: user.id, tables: state.tables, industries: ev.industries });
-  const mineIds = role === 'super' ? null : user.id;
-  const waiting = role === 'super'
+  // A CORE administrator (0.85.3) sees every guest waiting and every seat, and seats any of them;
+  // the Super Administrator's own queue (no owner, approvals, flags) stays theirs.
+  const all = role === 'super' || role === 'manager';
+  const mineIds = all ? null : user.id;
+  const waiting = role === 'manager'
+    ? state.guests.filter(isWaiting).sort(byArrival).map((g) => ({ ...view(g), waitingSince: g.arrival?.at || null }))
+    : role === 'super'
     ? superQueue(state).filter((x) => isWaiting(x.guest)).map((x) => ({ ...view(x.guest), why: x.why, waitingSince: x.guest.arrival?.at || null }))
     : queueOf(state, user.id).map((g) => ({ ...view(g), waitingSince: g.arrival?.at || null }));
   const attention = role === 'super' ? superQueue(state).filter((x) => !isWaiting(x.guest)).map((x) => ({ ...view(x.guest), why: x.why, flags: x.guest.flags || [] })) : [];
   const seated = state.guests.filter((g) => here(g) && g.seat && (mineIds === null || g.ownerUserId === mineIds))
     .sort((a, b) => String(b.seat.at || '').localeCompare(String(a.seat.at || ''))).slice(0, 60).map(view);
-  const myTables = state.tables.filter((t) => t.active !== false && (role === 'super' ? true : t.ownerUserId === user.id)).sort((a, b) => a.number - b.number)
+  const myTables = state.tables.filter((t) => t.active !== false && (all ? true : t.ownerUserId === user.id)).sort((a, b) => a.number - b.number)
     .map((t) => ({ id: t.id, number: t.number, ...tableCounts(t, state.guests) }));
   return {
     event: { id: ev.id, name: ev.name, code: ev.code, status: ev.status },
     me: { id: user.id, name: user.name, role },
-    counts: eventCounts(state), waiting, attention, seated, tables: role === 'super' ? [] : myTables,
+    counts: eventCounts(state), waiting, attention, seated, tables: all ? [] : myTables,
     freeSeats: myTables.reduce((n, t) => n + t.free, 0), confirmedToday: state.guests.filter((g) => isConfirmed(g.seat)).length,
-    movedAway: role === 'super' ? [] : movedAway(db, ev, user.id, { users, now }),
+    movedAway: all ? [] : movedAway(db, ev, user.id, { users, now }),
     ...extra,
   };
 }
@@ -144,8 +149,8 @@ export function pollReply(ev, since, build, kind = 'staff') {
 //   group             guests sent to seat together (their owners differ)
 //   capped            a surname whose guest page is paused (too many different wrong numbers)
 //   email_failed      a seat email that could not be sent (Resend is on the guest's sheet)
-//   rsvp_no_seat      a guest who said Yes on their invitation and has no seat: no eligible chair was
-//                     left, a preferred guest without a reservation, or seating on Yes is off (0.74)
+//   rsvp_no_seat      a guest who said Yes on their invitation and has no seat yet (since 0.85.3 every
+//                     such guest: CORE never seats on Yes; someone reserves their seat here)
 //   rsvp_no_reserved  a guest who said No and holds a reservation nobody releases automatically
 //   invite_failed     an invitation that could not be sent
 //   alarm             many failed guest page checks in 5 minutes
@@ -199,8 +204,7 @@ export function exceptionsOf(state, { gate = null, users = [], outbox = [], now 
     if (answer === 'yes' && !g.seat) {
       const others = state.guests.filter((x) => x.id !== g.id);
       const why = g.classification === 'preferred' ? 'A preferred guest with no reservation: reserve their table and chair.'
-        : !seatsOnYes(ev) ? 'Seat on Yes is off: reserve their seat.'
-          : state.tables.some((t) => !whyNot(t, [g], ev, others)) ? 'A seat is free again: reserve one for them.' : `Every ${CLASS_LABELS[seatClassOf(g)]?.toLowerCase() || ''} table is full. Open or change a table, then reserve their seat.`.replace('  ', ' ');
+        : state.tables.some((t) => !whyNot(t, [g], ev, others)) ? 'Reserve their table and chair.' : `Every ${CLASS_LABELS[seatClassOf(g)]?.toLowerCase() || ''} table is full. Open or change a table, then reserve their seat.`.replace('  ', ' ');
       items.push({ kind: 'rsvp_no_seat', at: g.rsvpReply.at, guestIds: [g.id], guest: brief(g), title: `${nameOfG(g)} said Yes and has no seat yet`, detail: `${why} They were told "We will email your table"; CORE emails it when you reserve their seat.` });
     } else if (answer === 'no' && g.seat) {
       items.push({ kind: 'rsvp_no_reserved', at: g.rsvpReply.at, guestIds: [g.id], guest: brief(g), title: `${nameOfG(g)} said No and still holds ${seatWords(state, g.seat).toLowerCase()}`, detail: 'Reservations are never released automatically. Release it on their sheet if they are really not coming.' });

@@ -1,8 +1,9 @@
 // CUSTOM APP → events: personal invitations, the guest's reply, and the door check-in by the same
 // link (0.74). Each guest gets an email with their own link (https://<host>/event/<code>#i=<token>)
 // as a button, as plain text and as a QR code. On their link they answer Yes or No (and may change
-// it until replies close); a Yes reserves a seat at once (engine.js rsvp, through commit(), as the
-// system actor 'system:rsvp') and the reply email gives the table and chair. On the night the same
+// it until replies close); the answer is recorded (engine.js rsvp, through commit(), as the system
+// actor 'system:rsvp'). Since 0.85.3 a Yes never seats: the guest waits in Exceptions until the
+// Super Administrator or an administrator reserves the seat, and that reservation emails the table. On the night the same
 // link (or its QR code, scanned at the door) offers Check in: the token proves who it is.
 //
 // The token: 32 random bytes, made here, kept on the guest only as its SHA-256 (model.js
@@ -29,7 +30,7 @@ import { pollFor, RSVP_LABELS } from '../../../shared/customapp/statuses.js';
 import { isConfirmed } from '../../../shared/customapp/seating.js';
 import { userCan } from '../../../shared/roles.js';
 import { commit } from './commit.js';
-import { eventsOf, guestsOf, tablesOf, stateOf, mustEvent, roleOf, refusal, bad, INVITE_TOKEN_RE, inviteHashOf, newInviteToken, inviteLink, rsvpStatusOf, maskEmail, seatsOnYes } from './model.js';
+import { eventsOf, guestsOf, tablesOf, stateOf, mustEvent, roleOf, refusal, bad, INVITE_TOKEN_RE, inviteHashOf, newInviteToken, inviteLink, rsvpStatusOf, maskEmail } from './model.js';
 import { invitationMessage, eventDetails, rsvpClosesAt, textWithLink, messageHtml } from './message.js';
 import { invitationCounts } from './counts.js';
 import { mutation } from './routes.js';
@@ -202,7 +203,7 @@ export function registerInviteRoutes(route, db, { ctx, gate, limits = { hit() {}
     if (!host || /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)/.test(host) || /^http:/.test(linkBase)) add('local_link', 'warn', `The links would point to ${linkBase || 'nowhere'}, which guests cannot open. Open CORE at its public address (https://…) to send, or set the public address below.`);
     if (!outbox?.transport?.canSendEvents()) add('no_transport', ev.flags?.emailPaused ? 'warn' : 'block', `Outgoing email is not set up for events (IT Service Desk → Settings → Sending email → Use for ${APP_NAME} event emails). Invitations can be queued while email is paused, and go when it is set up and turned on.`);
     if (ev.flags?.emailPaused) add('paused', 'info', 'Email is paused (Event control → Switches): invitations wait in the outbox until you turn it on.');
-    if (!seatsOnYes(ev)) add('no_auto_seat', 'info', 'Seat on Yes is off: guests who say Yes wait in the exceptions inbox for you to reserve their seat.');
+    add('no_auto_seat', 'info', 'Guests who say Yes wait in Exceptions for you to reserve their seat; CORE then emails them their table.');
     return out;
   }
   const invitable = (g) => g.active !== false && g.classification !== 'unlisted' && !g.substitutedBy;
@@ -214,7 +215,7 @@ export function registerInviteRoutes(route, db, { ctx, gate, limits = { hit() {}
     const linkBase = linkBaseOf(ev, origin);
     const list = state.guests.filter(invitable).sort((a, b) => (a.name?.last || '').localeCompare(b.name?.last || '') || (a.name?.first || '').localeCompare(b.name?.first || ''));
     return {
-      settings: { ...(ev.settings?.invitation || {}), autoSeatOnConfirm: seatsOnYes(ev) }, venue: ev.venue || '', date: ev.date || '',
+      settings: { ...(ev.settings?.invitation || {}) }, venue: ev.venue || '', date: ev.date || '',
       from: ev.settings?.emailFrom || '', replyTo: ev.settings?.replyTo || '', linkBase, origin: origin || '', rsvpClosesAt: rsvpClosesAt(ev),
       warnings: warningsOf(ev, linkBase), counts: invitationCounts(state), outbox: outbox ? outbox.depth(ev.id, 'invitation') : null,
       emailPaused: Boolean(ev.flags?.emailPaused), canEmail: Boolean(outbox?.transport?.canSendEvents()), rev: ev.rev || 0,

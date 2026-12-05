@@ -10,7 +10,7 @@
 // decide, the email outbox (outbox.js), the Event control dashboard with the exceptions inbox, and
 // the printed offline pack with paper reconciliation through commit() (the council design, A11, U4,
 // U7). 0.74: personal invitations by email (a link, a button and a QR code), the guest's Yes or No on
-// that link with the seat reserved at once on Yes, and the door check-in by the same link (invite.js).
+// that link (0.85.3: a Yes never seats; an administrator reserves the seat), and the door check-in by the same link (invite.js).
 // 0.75: Scan QR, staff scanning a guest's invitation QR inside CORE to open their sheet (scan.js).
 // 0.84: pick your name on the guest page (venue QR only), walk-ins on the guest page, and a bell
 // notification to the event's staff for each arrival waiting for a table (arrivals.js).

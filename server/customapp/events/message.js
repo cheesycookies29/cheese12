@@ -6,7 +6,6 @@
 // from the IT Service Desk's mailbox: a guest's reply must not become a helpdesk ticket.
 import { fmtManila } from '../../../shared/customapp/time.js';
 import { renderRich, richToText } from '../../../shared/richtext.js';
-import { seatsOnYes } from './model.js';
 
 const KIND_SUBJECT = { assignment: 'your table', update: 'your table has changed', resend: 'your table' };
 // Where the personal link goes in an invitation's text (filled in when it is sent: CORE keeps no
@@ -137,7 +136,7 @@ export function invitationMessage(ev, g) {
     '',
     LINK_SLOT,
     '',
-    `This link is yours alone: please do not forward it. When you say yes, ${seatsOnYes(ev) ? 'we reserve your seat at once and email you your table' : 'we email you your table'}.`,
+    `This link is yours alone: please do not forward it. When you say yes, we email you your table.`,
     'On the night, show the QR code in this email at the door (or open the link) to check in.',
     '',
     ...richBlock(inv.closing),

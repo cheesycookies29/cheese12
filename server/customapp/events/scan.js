@@ -78,7 +78,7 @@ export function registerScanRoutes(route, db, { limits = { hit() {} } } = {}) {
     const ev = mustEvent(db, params.id);
     const role = roleOf(ev, user, userCan(user, 'customapp.manage'));
     if (!role) throw new HttpError(404, 'That event is not there, or you do not have access to it.');
-    if (role !== 'staff' && role !== 'super') throw refusal('out_of_scope', undefined, 'Scan QR is for the event\'s staff.');
+    if (role !== 'staff' && role !== 'super' && role !== 'manager') throw refusal('out_of_scope', undefined, 'Scan QR is for the event\'s staff.');
     limits.hit('event-scan', user.id, 'Too many scans in a minute. Wait a moment, or use Find guest.');
     const no = (code) => ({ found: false, code, message: SCAN_MESSAGES[code] });
     const p = parseScan(body?.text);

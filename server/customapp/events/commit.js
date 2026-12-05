@@ -258,9 +258,7 @@ export function createEvent(ctx, user, input = {}) {
   const ev = {
     id: randomUUID(), app: 'events', code: newEventCode(name), name, venue: cleanText(input.venue, 160), date: input.date ? String(input.date) : '', status: 'draft',
     superAdminUserId, staff: [], industries: cleanIndustries(Array.isArray(input.industries) ? input.industries : []),
-    // autoSeatOnConfirm (0.74): a guest who says Yes on their invitation is seated at once; on unless the
-    // event's Super Administrator turns it off (model.js seatsOnYes; an event made before 0.74 seats on Yes too).
-    settings: { hardLimit: HARD_LIMIT, seatNumbers, mixedTables: Boolean(input.settings?.mixedTables), releaseDelegable: Boolean(input.settings?.releaseDelegable), emailFrom: '', replyTo: '', autoSeatOnConfirm: input.settings?.autoSeatOnConfirm !== false, invitation: {} },
+    settings: { hardLimit: HARD_LIMIT, seatNumbers, mixedTables: Boolean(input.settings?.mixedTables), releaseDelegable: Boolean(input.settings?.releaseDelegable), emailFrom: '', replyTo: '', invitation: {} },
     // guestCheckIn (0.76): guests check in by surname and mobile digits until the Super Administrator
     // switches it to 'name' (Event control → Switches); an event made before 0.76 has no value: mobile.
     window, flags: { registrationOpen: false, emailPaused: true, readOnly: false, pollMs: 2000, guestCheckIn: 'mobile' }, room, refPrefix, importAck: null,

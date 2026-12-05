@@ -29,6 +29,18 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.85.3-alpha',
+    date: '2026-12-05',
+    title: 'Nobody is seated automatically; CORE administrators seat guests',
+    modules: ['customapp'],
+    notes: 'Asked for by the client: "Do not auto seat guests, always have an admin to seat them", and "Admins should be able to seat guests too, not just super admins" (CORE administrators: customapp.manage, event role manager). The guest the client saw seated by itself (Kevin Tan) was on the sample guest page, which faked staff seating after a few seconds.',
+    changes: [
+      ['improved', 'customapp', 'rsvp: a Yes never seats (outcome manual); the guest waits in Exceptions until the Super Administrator or an administrator reserves the seat, and the reservation emails them their table. Seat on Yes (autoSeatOnConfirm, seatsOnYes) removed from the engine, invitation settings and checks; seats it reserved before (via rsvp) are kept and still released by a No.'],
+      ['new', 'customapp', 'CORE administrators (event role manager) check in, assign, transfer, swap, unseat and reserve any guest at any table in every event without being on its staff; My queue lists every waiting guest, the room plan and Find guest let them seat, and Scan QR works for them. eventCan, invariant I10 and the staff routes allow it; release (unless releaseDelegable), settings, flags, delegation, approvals, guest edits, import and Event control stay Super Administrator only.'],
+      ['fixed', 'customapp', 'The sample guest page (Generate QR) no longer shows a table appearing on its own: it stays at Pending seating.'],
+    ],
+  },
+  {
     version: '0.85.2-alpha',
     date: '2026-12-05',
     title: 'The guest page in the Legati look; footer "Legati webapp powered by CORE"',

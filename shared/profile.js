@@ -54,7 +54,7 @@ export function moduleAccess(user, { modules = {}, inProjects = false, isApprove
       // CUSTOM APP (0.71): event staff and those who manage events.
       // Event staff land on My queue (0.72); those who manage events on the list of events.
       home = can('customapp.use') ? (can('customapp.manage') ? '/customapp' : '/customapp/queue') : null;
-      parts = [can('customapp.manage') ? 'creates events and hands over their Super Administrator' : 'the events they are staff of'];
+      parts = [can('customapp.manage') ? 'creates events, hands over their Super Administrator and seats guests' : 'the events they are staff of'];
     } else if (m.id === 'documents') {
       // Everyone signed in keeps their own files and opens what is shared with them (0.67).
       home = '/documents';

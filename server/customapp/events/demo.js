@@ -124,7 +124,8 @@ export function addDemoEvent(db, { lead, staff, now = new Date() }) {
   const absent = pref[20];
   guests.push(extra(1, 'Rafael', absent.name.last, absent.company, { state: 'pending', kind: 'substitute', requestedBy: staff?.id || lead.id, requestedAt: at(4), note: `Here instead of ${absent.name.first}, who is unwell` }, { substituteFor: absent.id, ownerUserId: absent.ownerUserId || null, industryId: absent.industryId }));
   // Invitations (0.74): the regular guests who have not arrived were invited three days ago. 15
-  // said Yes and hold the chair their Yes reserved (tables 10 and 11), 4 said No, 11 opened their
+  // said Yes and hold a chair the Super Administrator reserved for them after it (tables 10 and 11;
+  // since 0.85.3 a Yes never seats anyone by itself), 4 said No, 11 opened their
   // link without answering yet, the rest have not answered; those with no address were not invited.
   const notHere = regular.slice(30).filter((g) => g.email);
   notHere.forEach((g, k) => {
@@ -132,7 +133,7 @@ export function addDemoEvent(db, { lead, staff, now = new Date() }) {
     if (k < 15) {
       g.rsvp = 'yes';
       g.rsvpReply = { answer: 'yes', at: at(2 * 1440 - k * 7 + 1), via: 'link', by: RSVP_ACTOR };
-      g.seat = { tableId: tables[9 + Math.floor(k / 10)].id, seatNo: (k % 10) + 1, status: 'reserved', at: g.rsvpReply.at, by: RSVP_ACTOR, via: 'rsvp' };
+      g.seat = { tableId: tables[9 + Math.floor(k / 10)].id, seatNo: (k % 10) + 1, status: 'reserved', at: at(2 * 1440 - k * 7 - 30), by: lead.id };
     } else if (k >= 16 && k < 20) {
       g.rsvp = 'no';
       g.rsvpReply = { answer: 'no', at: at(2 * 1440 - k * 7 + 1), via: 'link', by: RSVP_ACTOR };
@@ -141,7 +142,7 @@ export function addDemoEvent(db, { lead, staff, now = new Date() }) {
   db.data.caGuests = [...(db.data.caGuests || []), ...guests];
   // Email stays paused in the demo; the event's own sender is set, as it would be for a real one.
   ev.settings = {
-    ...ev.settings, emailFrom: 'gala.events@example.com', replyTo: 'gala.events@example.com', autoSeatOnConfirm: true,
+    ...ev.settings, emailFrom: 'gala.events@example.com', replyTo: 'gala.events@example.com',
     invitation: { subject: 'Invitation: Demo Gala', intro: 'You are invited to Demo Gala, our year-end evening with clients and friends.', time: '6:00 PM', dressCode: 'Smart casual', rsvpDeadline: new Date(Date.parse(`${day}T18:00:00+08:00`) - 3 * 86400000).toISOString() },
   };
   ev.seq = 1;

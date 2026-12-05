@@ -39,17 +39,19 @@ describe('US-005: CUSTOM APP module shell and the Event staff account type', () 
 });
 
 describe('US-011: Event Super Administrator and runtime flags', () => {
-  test('GIVEN a CORE admin with * who is not the event\'s superAdminUserId WHEN they post a seat command THEN it is refused with 403', async () => {
+  test('GIVEN a CORE admin with * who is not the event\'s superAdminUserId WHEN they post commands THEN (0.85.3) check-in and seating succeed, while table and event settings stay with the Super Administrator (403 needs_super_admin)', async () => {
     const c = await company();
     const e = await eventWith(c, { rows: [['A1', 'Ana', 'Cruz', 'Acme', '', 'ana@example.com', '0917 000 1111', 'regular', '', '', '']] });
-    const g = e.guest('A1');
-    for (const cmd of [{ type: 'checkIn', guestId: g.id }, { type: 'reserve', guestId: g.id, tableId: e.tables[3], seatNo: 1 }, { type: 'table.update', tableId: e.tables[3], capacity: 8 }]) {
+    const id = e.guest('A1').id;
+    for (const cmd of [{ type: 'checkIn', guestId: id }, { type: 'reserve', guestId: id, tableId: e.tables[3], seatNo: 1 }]) {
       const r = await e.cmd('admin', cmd);
-      assert.equal(r.status, 403, cmd.type);
-      assert.ok(['out_of_scope', 'needs_super_admin'].includes(r.code), cmd.type);
+      assert.ok(!r.code, `${cmd.type}: ${JSON.stringify(r)}`);
     }
+    const r = await e.cmd('admin', { type: 'table.update', tableId: e.tables[3], capacity: 8 });
+    assert.equal(r.status, 403);
+    assert.equal(r.code, 'needs_super_admin');
     assert.equal(c.db.data.caEvents[0].superAdminUserId, c.ids.lead, 'exactly one Super Administrator, and it is not the CORE administrator');
-    assert.equal(g.seat, null);
+    assert.equal(e.guest('A1').seat?.tableId, e.tables[3], 'seated by the CORE administrator');
   });
 });
 
@@ -102,7 +104,8 @@ describe('US-017: Delegation, scope enforcement and My queue', () => {
     assert.equal(eventCan(sam, 'write', { ownerUserId: 'u-tess' }), false);
     assert.equal(eventCan(sam, 'checkIn', { ownerUserId: 'u-tess' }), true, 'any staffer checks anyone in');
     assert.equal(eventCan(sam, 'delegate'), false);
-    assert.equal(eventCan({ id: 'u-ada', role: 'manager' }, 'write', { ownerUserId: null }), false, 'a CORE administrator is not the Super Administrator');
+    assert.equal(eventCan({ id: 'u-ada', role: 'manager' }, 'write', { ownerUserId: 'u-tess' }), true, '0.85.3: a CORE administrator seats any guest at any table');
+    assert.equal(eventCan({ id: 'u-ada', role: 'manager' }, 'delegate'), false, 'but hands nothing over');
     assert.equal(eventCan({ id: 'x', role: 'super' }, 'delegate'), true);
     const c = await company();
     const e = await eventWith(c, { rows: ROWS });
@@ -157,6 +160,26 @@ describe('US-017: Delegation, scope enforcement and My queue', () => {
     };
     assert.deepEqual(queueOf(state, 'sam').map((x) => x.id), ['s1', 's2'], 'oldest first; the released preferred guest is not theirs to seat');
     assert.deepEqual(superQueue(state).map((x) => [x.guest.id, x.why.join()]), [['unl', 'unlisted'], ['none', 'no_owner'], ['orphan', 'no_owner'], ['flag', 'flagged'], ['rel', 'released']]);
+  });
+});
+
+describe('0.85.3: a CORE administrator seats guests', () => {
+  test('GIVEN guests checked in for sam, for tess and for nobody WHEN a CORE administrator who is not on the staff opens My queue and the room plan THEN every waiting guest is theirs to seat, oldest first, and the room plan lets them seat at every table', async () => {
+    const c = await company();
+    const e = await eventWith(c, { rows: [
+      ['A1', 'Ana', 'Cruz', 'Acme', '', 'a1@example.com', '0917 000 0001', 'regular', 'sam', '', ''],
+      ['B1', 'Cora', 'Tan', 'Acme', '', 'b1@example.com', '0917 000 0003', 'regular', 'tess', '', ''],
+      ['C1', 'Dan', 'Lim', 'Acme', '', 'c1@example.com', '0917 000 0005', 'regular', '', '', ''],
+    ] });
+    for (const g of c.db.data.caGuests.filter((x) => !x.seat).slice(0, 3)) await e.cmd('lead', { type: 'checkIn', guestId: g.id });
+    const waiting = c.db.data.caGuests.filter((x) => x.arrival?.state === 'checked_in' && !x.seat);
+    assert.ok(waiting.length >= 2);
+    const q = await c.admin('GET', `${e.base}/changes`);
+    assert.equal(q.board.me.role, 'manager');
+    assert.deepEqual(q.board.waiting.map((x) => x.id).sort(), waiting.map((x) => x.id).sort(), 'every waiting guest, whoever owns them');
+    assert.ok(q.board.waiting.every((x) => x.mine));
+    const room = await c.admin('GET', `${e.base}/changes?tab=room`);
+    assert.ok(room.board.tables.length && room.board.tables.every((t) => t.mine), 'any table');
   });
 });
 
