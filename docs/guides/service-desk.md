@@ -23,8 +23,9 @@ A first tour with the demo data. It takes about ten minutes.
 
 ### The overview
 
-1. Sign in as `it.demo` and open **IT Service Desk**. The tiles count tickets **Awaiting reply**, **Unassigned**, **Assigned to me**, **Overdue** and **Open**. Click a tile to open that list.
-2. **Needs attention** lists tickets that are overdue or waiting on the desk. **Assigned to me** lists your own open tickets.
+1. Sign in as `it.demo` and open **IT Service Desk**. The bar across the top counts **Open**, **Overdue**, **Awaiting reply**, **Unassigned** and **Assigned to me**. The line under each number says what it means now: how many open tickets are urgent or high, how late the oldest overdue ticket is, how long a requester has waited longest for a reply, how long the oldest ticket has had no agent, and whether any of yours are overdue. An overdue count shows in red. Click a count to open that list.
+2. **Needs attention** (on the left) lists tickets that are overdue or waiting on the desk: each row shows the priority, the ticket, who asked (and whether they replied, and who has it), and what the desk owes next, such as *Reply 7 days late* in red or *Reply in 2 h*. **Assigned to me** (on the right) lists your own open tickets. Each shows its first 8, and the number beside its heading counts them all; **Open list** (where tickets waiting on the desk are in bold) and **My list** open the full lists.
+3. Service desk managers also see a line under the title about email: *Email intake is off…* with **Set up email**, or the address the desk receives at and when it was last checked (in red if the last check failed).
 
 ![The IT Service Desk overview](desk-overview.jpg)
 

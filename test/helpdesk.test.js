@@ -204,3 +204,24 @@ test('mail setup survives demo data and erase; tickets do not', async () => {
   assert.equal(s.mailbox.hasPassword, true);
   assert.equal(db.data.tickets.length, 0);
 });
+
+// 0.85.7: the overview redesigned ("not look like AI generated"): one strip of counts, the email
+// notice as a line, plain ticket rows. None of the Taste Engine rubric's tells comes back: no card
+// with a coloured stripe on one side, no uppercase letter-spaced labels, no pills in the rows.
+test('GIVEN the IT Service Desk overview THEN it is one strip of counts and plain rows, with no striped cards or uppercase tile labels', async () => {
+  const fs = await import('node:fs');
+  const js = fs.readFileSync(new URL('../public/js/views/helpdesk.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../public/css/styles.css', import.meta.url), 'utf8');
+  const home = js.slice(js.indexOf('export async function helpdeskHomeView'), js.indexOf('// ---------- Agents: queue'));
+  for (const label of ['Open', 'Overdue', 'Awaiting reply', 'Unassigned', 'Assigned to me']) assert.ok(home.includes(`metric('${label}'`), label);
+  assert.match(home, /class="hd-strip"/);
+  assert.match(home, /Email intake is off/);
+  assert.doesNotMatch(home, /hd-tile|hd-mailbar|priorityBadge|slaCell/, 'no tiles, banner card or pills on the overview');
+  const rules = css.split('\n').filter((l) => /^\s*\.hd-(strip|metric|mailline|dash|panel|side|rows|row|pri|due)\b/.test(l));
+  assert.ok(rules.length > 10);
+  for (const r of rules) {
+    assert.doesNotMatch(r, /border-(left|top):\s*[2-9]px/, r);
+    assert.doesNotMatch(r, /text-transform:\s*uppercase/, r);
+    assert.doesNotMatch(r, /border-radius:\s*999px/, r);
+  }
+});

@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { ctx, can, mayUseModule } from '../state.js';
 import { TICKET_STATUS, TICKET_PRIORITY, TICKET_CHANNEL, UNRESOLVED_TICKET } from '/shared/helpdesk.js';
 import { html, mount, formErrors, badge, toast, modal, confirmDialog } from '../ui.js';
+import { icon } from '../icons.js';
 import { ACCEPT, prepareUpload, viewAttachment } from '../attachments.js';
 import { ticketToLead } from './crm.js';
 import { addTicketToProject } from './projects.js';
@@ -66,35 +67,67 @@ export async function helpdeskHomeView(el) {
     api.get('/api/helpdesk/tickets?view=open'),
     can('helpdesk.manage') ? api.get('/api/helpdesk/settings') : null,
   ]);
-  const attention = open.filter((t) => t.sla === 'breached' || t.awaitingAgent).slice(0, 8);
-  const mine = open.filter((t) => t.assignee?.id === ctx.user.id).slice(0, 8);
-  const tile = (label, n, view, kind = '') => html`<a class="hd-tile ${kind}" href="#/helpdesk/tickets?view=${view}"><small>${label}</small><strong>${n}</strong></a>`;
-  const list = (rows, empty) => (rows.length
-    ? html`<ul class="hd-mini">${rows.map((t) => html`<li><a href="#/helpdesk/tickets/${t.id}"><span class="mono">${t.ref}</span> ${t.subject}</a>
-        <small>${t.requester.name} · ${priorityBadge(t.priority)} ${slaCell(t)}</small></li>`)}</ul>`
-    : html`<p class="muted">${empty}</p>`);
+  // The whole lists for the counts; the first 8 of each as rows.
+  const attention = open.filter((t) => t.sla === 'breached' || t.awaitingAgent);
+  const mine = open.filter((t) => t.assignee?.id === ctx.user.id);
+  // How long, for the line under a count: "3 days", "5 h", "20 min".
+  const age = (iso) => relative(iso).replace(/^in | ago$/g, '');
+  const oldest = (rows, at) => rows.map(at).filter(Boolean).sort()[0];
+  const waiting = open.filter((t) => t.awaitingAgent);
+  const late = open.filter((t) => t.sla === 'breached');
+  const urgent = open.filter((t) => t.priority === 'urgent').length;
+  const high = open.filter((t) => t.priority === 'high').length;
+  const lateMine = mine.filter((t) => t.sla === 'breached').length;
+  const firstLate = oldest(late, (t) => (t.firstResponseAt ? t.resolutionDue : t.firstResponseDue));
+  const firstWaiting = oldest(waiting, (t) => t.lastActivity?.at);
+  const firstFree = oldest(open.filter((t) => !t.assignee), (t) => t.createdAt);
+  // The counts, as one strip (after n8n's insights bar): one frame, hairlines between, words in
+  // sentence case. Colour only where it asks for action: an overdue count in red.
+  const metric = (label, n, view, note, kind = '') => html`<li><a class="hd-metric ${n && kind ? kind : ''}" href="#/helpdesk/tickets?view=${view}">
+      <span class="hd-metric-label">${label}</span><strong>${n}</strong><small>${note}</small></a></li>`;
+  // A ticket row: priority, ref and subject, who asked, and what the desk owes them next.
+  const owe = (t) => {
+    if (t.status === 'pending') return html`<span class="hd-due">Waiting on requester</span>`;
+    const due = t.firstResponseAt ? t.resolutionDue : t.firstResponseDue;
+    if (!due) return html`<span class="hd-due">No target</span>`;
+    const what = t.firstResponseAt ? 'Resolve' : 'Reply';
+    const late = new Date(due) < Date.now();
+    return html`<span class="hd-due ${late ? 'late' : t.sla === 'due_soon' ? 'soon' : ''}" title="${what} by ${when(due)}">${late ? `${what} ${age(due)} late` : `${what} ${relative(due)}`}</span>`;
+  };
+  const row = (t, { why = false } = {}) => html`<li><a class="hd-row" href="#/helpdesk/tickets/${t.id}">
+      <span class="hd-pri p-${t.priority}">${TICKET_PRIORITY[t.priority] || t.priority}</span>
+      <span class="hd-row-main"><span class="hd-row-title"><span class="mono">${t.ref}</span> ${t.subject}</span>
+        <small>${t.requester.name}${why && t.awaitingAgent ? ' · replied, waiting on the desk' : ''}${t.assignee && why ? ` · ${t.assignee.name}` : why ? ' · unassigned' : ''}</small></span>
+      ${owe(t)}</a></li>`;
   const box = settings?.mailbox;
   const state = settings?.mailState;
+  const sentence = (txt) => String(txt).replace(/[.\s]+$/, '');
+  const mail = settings
+    ? (box.enabled
+      ? html`<p class="hd-mailline ${state.lastError ? 'err' : ''}">${icon('mail', 15)} <span>${state.lastError ? `Email check failed: ${sentence(state.lastError)}` : `Receiving email at ${box.address}${state.lastOkAt ? `, last checked ${when(state.lastOkAt)}, ${plural(state.totalImported || 0, 'email')} imported so far` : ', not checked yet'}`}. <a href="#/helpdesk/settings">Mail settings</a></span></p>`
+      : html`<p class="hd-mailline off">${icon('mail', 15)} <span>Email intake is off, so users can reach the desk only through the portal. <a href="#/helpdesk/settings">Set up email</a></span></p>`)
+    : '';
   mount(el, html`
     <header class="page-head">
-      <div><h1>IT Service Desk</h1><p class="muted">Tickets from the portal${box?.enabled ? ` and from ${box.address}` : ''}. Overdue first, then by priority.</p></div>
+      <div><h1>IT Service Desk</h1><p class="muted">Tickets from the portal${box?.enabled ? ` and from ${box.address}` : ''}. Overdue first, then by priority.</p>${mail}</div>
       <div class="actions"><a class="btn" href="#/helpdesk/tickets">All open tickets</a><a class="btn primary" href="#/helpdesk/new">+ Log a ticket</a></div>
     </header>
-    ${settings ? html`<section class="card hd-mailbar ${box.enabled ? (state.lastError ? 'err' : 'ok') : 'off'}">
-        <div><strong>${box.enabled ? `Receiving email at ${box.address}` : 'Email is not set up'}</strong>
-          <span class="muted small">${box.enabled ? (state.lastError ? `Last check failed: ${state.lastError}` : state.lastOkAt ? `Last checked ${when(state.lastOkAt)} · ${plural(state.totalImported, 'email')} imported so far` : 'Not checked yet') : 'Set the address the helpdesk receives at, so users can email their problems.'}</span></div>
-        <a class="btn small-btn" href="#/helpdesk/settings">${box.enabled ? 'Mail settings' : 'Set up email'}</a>
-      </section>` : ''}
-    <div class="hd-tiles">
-      ${tile('Awaiting reply', sum.awaiting, 'open', sum.awaiting ? 'warn' : '')}
-      ${tile('Unassigned', sum.unassigned, 'unassigned')}
-      ${tile('Assigned to me', sum.mine, 'mine')}
-      ${tile('Overdue', sum.overdue, 'overdue', sum.overdue ? 'bad' : '')}
-      ${tile('Open', sum.open, 'open')}
-    </div>
-    <div class="cols">
-      <section class="card"><h2>Needs attention</h2>${list(attention, 'Nothing overdue or waiting on the desk.')}</section>
-      <section class="card"><h2>Assigned to me</h2>${list(mine, 'No open tickets assigned to you.')}</section>
+    <ul class="hd-strip" aria-label="Ticket counts">
+      ${metric('Open', sum.open, 'open', urgent || high ? [urgent && `${urgent} urgent`, high && `${high} high`].filter(Boolean).join(', ') : 'None urgent')}
+      ${metric('Overdue', sum.overdue, 'overdue', firstLate ? `Oldest ${age(firstLate)} late` : 'All on time', 'bad')}
+      ${metric('Awaiting reply', sum.awaiting, 'open', firstWaiting ? `Longest ${age(firstWaiting)}` : 'Nobody waiting')}
+      ${metric('Unassigned', sum.unassigned, 'unassigned', firstFree ? `Oldest ${age(firstFree)}` : 'All have an agent')}
+      ${metric('Assigned to me', sum.mine, 'mine', sum.mine ? (lateMine ? `${lateMine} overdue` : 'None overdue') : 'Nothing yours')}
+    </ul>
+    <div class="hd-dash">
+      <section class="hd-panel" aria-labelledby="hd-att">
+        <header><h2 id="hd-att">Needs attention <span>${attention.length}</span></h2><a href="#/helpdesk/tickets?view=open">Open list</a></header>
+        ${attention.length ? html`<ul class="hd-rows">${attention.slice(0, 8).map((t) => row(t, { why: true }))}</ul>` : html`<p class="muted hd-empty">Nothing overdue or waiting on the desk.</p>`}
+      </section>
+      <section class="hd-side" aria-labelledby="hd-mine">
+        <header><h2 id="hd-mine">Assigned to me <span>${mine.length}</span></h2><a href="#/helpdesk/tickets?view=mine">My list</a></header>
+        ${mine.length ? html`<ul class="hd-rows">${mine.slice(0, 8).map((t) => row(t))}</ul>` : html`<p class="muted hd-empty">No open tickets assigned to you.</p>`}
+      </section>
     </div>`);
 }
 

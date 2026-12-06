@@ -29,6 +29,18 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.85.7-alpha',
+    date: '2026-12-06',
+    title: 'IT Service Desk overview redesigned',
+    modules: ['system'],
+    notes: 'Asked for by the client: "For the IT service desk, redesign the dashboard to not look like AI generated, you can use n8n and taste skill." Checked against the Taste Engine design rubric (its strongest tell: a coloured stripe on one side of a card, here on the five tiles and the email notice), and modelled on n8n\'s insights bar (packages/modules/insights/frontend: one bordered strip, hairline dividers, sentence-case labels, 24px numbers, each a link).',
+    changes: [
+      ['improved', 'system', 'IT Service Desk overview: the five tiles (coloured top stripes, uppercase labels) are one strip of counts with a line under each number saying what it means now (oldest overdue, longest wait, oldest unassigned, urgent and high); only an overdue count is red.'],
+      ['improved', 'system', 'IT Service Desk overview: the email notice (a card with a coloured left stripe) is one line under the title; Needs attention is the wider column, in plain rows (priority, ticket, requester, what the desk owes next: "Reply 7 days late") instead of pills; Assigned to me sits beside it.'],
+      ['fixed', 'system', 'IT Service Desk overview: the counts beside Needs attention and Assigned to me, and "N overdue" under Assigned to me, count every ticket, not only the 8 shown; a ticket without an SLA target says "No target" (not thousands of days late); the email line says "not checked yet" and how many emails were imported, and no longer doubles a full stop; the link beside Needs attention opens the open list. Found by the bug hunt.'],
+    ],
+  },
+  {
     version: '0.85.6-alpha',
     date: '2026-12-05',
     title: 'Find guest: select guests, Select all, Remove selected',

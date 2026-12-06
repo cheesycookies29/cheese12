@@ -9,6 +9,9 @@ order: 2
 
 ## December 2026
 
+### A cleaner IT Service Desk overview (0.85.7)
+- **IT Service Desk → Overview** is redesigned. The five coloured tiles are one bar of counts, each with a line saying what it means now (*Oldest 7 days late*, *Longest 5 h*); only an overdue count is red. The email notice is a single line under the title. **Needs attention** is the wider column on the left, with plain rows: priority, ticket, who asked, and what the desk owes next (*Reply 7 days late*). See [The overview](service-desk#the-overview).
+
 ### Find guest: select guests and remove them at once (0.85.6)
 - Corp Comm YEP tool: the Super Administrator has **Select** above the list on **Find guest**. Tick guests, or **Select all** (every guest the search and filters find), then **Remove selected** takes them all off the list in one step, freeing their seats. See [Add, edit or remove a guest](custom-app-events#add-edit-or-remove-a-guest-super-administrator).
 - A guest removed from the list is now also taken out of the staff bell (*… is waiting for a table*).

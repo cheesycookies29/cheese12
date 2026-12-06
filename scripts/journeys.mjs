@@ -425,6 +425,37 @@ await journey('Service desk ticket and public form', async (pages) => {
   for (const s of ['Journeys check: printer offline', 'Journeys check: billing question']) if (!text.includes(s)) throw new Error(`"${s}" is not in the agent's queue.`);
 });
 
+// The IT Service Desk overview (0.85.7), from made-up answers: counts beyond the 8 rows shown,
+// overdue tickets past the 8th, a ticket with no due time, a mail error ending in a full stop.
+await journey('Service desk overview: the strip and headings count every ticket, not the 8 shown', async (pages) => {
+  const p = await signIn(ADMIN.username, ADMIN.password);
+  pages.push(p);
+  const me = await p.evaluate(async () => (await (await fetch('/api/auth/status')).json()).user?.id);
+  const ago = (h) => new Date(Date.now() - h * 3600000).toISOString();
+  const soon = (h) => new Date(Date.now() + h * 3600000).toISOString();
+  const ticket = (i, extra = {}) => ({ id: `t${i}`, ref: `HD-${String(900 + i).padStart(6, '0')}`, subject: `Made-up ticket ${i}`, status: 'open', priority: 'normal', requester: { name: `Requester ${i}` }, assignee: { id: me, name: 'Ada' }, createdAt: ago(30), updatedAt: ago(1), firstResponseAt: null, firstResponseDue: soon(5), resolutionDue: soon(40), sla: 'ok', awaitingAgent: false, lastActivity: null, ...extra });
+  // 12 mine, the last three overdue; one with no due time.
+  const open = Array.from({ length: 12 }, (_, i) => ticket(i + 1, i >= 9 ? { firstResponseDue: ago(50), sla: 'breached' } : {}));
+  open[0] = ticket(1, { firstResponseDue: null, resolutionDue: null, sla: null, awaitingAgent: true });
+  await p.route((u) => u.pathname === '/api/helpdesk/summary', (r) => r.fulfill({ json: { new: 0, unassigned: 0, mine: 12, overdue: 3, awaiting: 1, open: 12 } }));
+  await p.route((u) => u.pathname === '/api/helpdesk/tickets' && u.searchParams.get('view') === 'open', (r) => r.fulfill({ json: open }));
+  await p.route((u) => u.pathname === '/api/helpdesk/settings', (r) => r.fulfill({ json: { mailbox: { enabled: true, address: 'help@example.com' }, mailState: { lastError: 'Authentication failed.' } } }));
+  const textOf = (page, sel) => page.locator(sel).first().textContent();
+  await go(p, '/helpdesk');
+  await p.waitForSelector('.hd-strip');
+  const mineNote = await textOf(p, '.hd-strip li:last-child small');
+  if (!/3 overdue/.test(mineNote)) throw new Error(`Assigned to me misses overdue tickets past the 8th: "${mineNote}"`);
+  const heads = await p.$$eval('.hd-dash h2 span', (s) => s.map((x) => x.textContent.trim()));
+  if (heads.join(',') !== '4,12') throw new Error(`The headings count only the rows shown: ${heads}`);
+  if ((await p.locator('.hd-side .hd-row').count()) !== 8) throw new Error('Assigned to me does not stop at 8 rows.');
+  const first = await textOf(p, '.hd-panel .hd-row');
+  if (/late/.test(first) || !/No target/.test(first)) throw new Error(`A ticket with no due time reads: "${first}"`);
+  const link = await p.getAttribute('.hd-panel header a', 'href');
+  if (!/view=open$/.test(link)) throw new Error(`Needs attention links to a narrower list: ${link}`);
+  const mail = await textOf(p, '.hd-mailline');
+  if (/\.\./.test(mail) || !/Authentication failed\. Mail settings/.test(mail.replace(/\s+/g, ' '))) throw new Error(`The mail line reads: "${mail}"`);
+});
+
 // 4. Feedback in the visual editor, answered
 await journey('Feedback written and answered', async (pages) => {
   const emp = await signIn('employee.demo');
