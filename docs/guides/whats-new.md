@@ -9,6 +9,9 @@ order: 2
 
 ## December 2026
 
+### Top bar menus open when you point at them (0.85.9)
+- With a mouse, **Modules**, **Chat**, **Notifications** and the menu under your name open when you rest the pointer on them and close a moment after you move away. Clicking still works, and a menu you click or use stays open. Tapping on a phone or tablet, and the keyboard, work as before. Drop-down menus now fade in and out. See [Getting started](getting-started).
+
 ### The ticket queue and ticket page match the new overview (0.85.8)
 - **IT Service Desk → Tickets**: status, priority and what is due are plain words instead of coloured pills: priority has a small square (red for urgent, amber for high), and **Due** says *Reply 2 days late* in red or *Reply in 1 h*. A ticket waiting on the desk has a dot and a bold subject. See [The queue](service-desk#the-queue).
 - **A ticket**: the line under the title says the status, priority, what is due and who asked. The conversation reads like an email thread, with each person's picture or initials; an internal note sits on a warm tint and says *Internal note, agents only*. See [A ticket with a reply and an internal note](service-desk#a-ticket-with-a-reply-and-an-internal-note).

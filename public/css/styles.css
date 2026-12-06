@@ -3232,6 +3232,14 @@ body.pm-compact .pm-named > .pm-picon-md { width: 22px; height: 22px; font-size:
 .notif-btn .notif-count[hidden] { display: none; }
 .notif-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; width: 400px; max-width: calc(100vw - 20px); display: flex; flex-direction: column; max-height: min(640px, calc(100vh - var(--topbar) - 16px)); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg); overflow: hidden; }
 .notif-pop[hidden] { display: none; }
+/* Drop-down lists fade (0.85.9): in over 140 ms with a 4 px drop, out over 100 ms (the hidden menu
+   stays drawn while it fades, and takes no clicks). Without motion, they appear and go at once. */
+@keyframes pop-fade-in { from { opacity: 0; translate: 0 -4px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .menu-pop, .notif-pop { transition: opacity 0.1s ease, translate 0.1s ease, display 0.1s allow-discrete; }
+  .menu-pop:not([hidden]), .notif-pop:not([hidden]) { animation: pop-fade-in 0.14s ease-out; }
+  .menu-pop[hidden], .notif-pop[hidden] { opacity: 0; translate: 0 -2px; pointer-events: none; }
+}
 .notif-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px 2px; }
 .notif-head h2 { margin: 0; font-size: 16px; }
 .notif-close { display: none; }

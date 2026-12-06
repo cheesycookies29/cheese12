@@ -176,3 +176,25 @@ test('the Ink top bar: readable words on it in light and dark, a brand-tinted ho
   assert.doesNotMatch(css, /\.topbar \{ background: var\(--hd-bg\);[^}]*[;{] *color:/);
   assert.match(css, /\.topbar \.brand img\.core-mark\.on-light \{ display: none; \}/);
 });
+
+// 0.85.9: with a mouse the four drop-downs open on hover (hover-menu.js), never on touch, and never
+// move the focus when they do; the drop-down lists fade, only when motion is welcome.
+test('the drop-downs open on hover with a mouse only, without taking the focus, and fade unless motion is reduced', () => {
+  const hover = read('public/js/hover-menu.js');
+  assert.match(hover, /matchMedia\('\(hover: hover\) and \(pointer: fine\)'\)/, 'only a pointer that hovers');
+  assert.match(hover, /e\.pointerType === 'mouse'/, 'not touch or pen');
+  assert.match(hover, /live\.get\(wrap\)\?\.abort\(\)/, 'a menu drawn anew replaces its listeners');
+  assert.match(hover, /HOVER_OPEN_MS = \d{3}/, 'a pause before opening');
+  assert.match(hover, /HOVER_CLOSE_MS = \d{3}/, 'a moment before closing');
+  assert.match(app, /hoverMenu\(root, \{/, 'Modules and the menu under your name');
+  for (const [src, wrap] of [[notif, 'box'], [chat, 'wrap']]) {
+    assert.ok(src.includes(`hoverMenu(${wrap}, { btn, pop, isOpen, open: () => show({ focus: false })`), 'opened by hover without the focus');
+    assert.match(src, /render\(\{ focusFirst: focus \}\)/);
+  }
+  const motion = blocks.filter((b) => /prefers-reduced-motion:\s*no-preference/.test(b.query)).map((b) => b.body).join('\n');
+  assert.match(motion, /\.menu-pop:not\(\[hidden\]\), \.notif-pop:not\(\[hidden\]\) \{ animation: pop-fade-in 0\.1\d+s ease-out; \}/, 'fades in');
+  assert.match(motion, /display 0\.1s allow-discrete/, 'fades out');
+  assert.match(motion, /\.menu-pop\[hidden\], \.notif-pop\[hidden\] \{ opacity: 0;[^}]*pointer-events: none; \}/, 'a menu fading out takes no clicks');
+  assert.match(css, /@keyframes pop-fade-in \{ from \{ opacity: 0; translate: 0 -4px; \} \}/);
+  assert.doesNotMatch(topLevel, /\.(menu|notif)-pop[^{]*\{[^}]*animation:/, 'no animation outside the motion query');
+});

@@ -500,6 +500,88 @@ await journey('Service desk queue and ticket page: words, not pills', async (pag
   if (pad.some((x) => parseFloat(x) < 12)) throw new Error(`The last note's padding is squeezed: ${pad}`);
 });
 
+// The top bar's drop-downs (0.85.9): with a mouse they open on hover and close a moment after the
+// pointer leaves; crossing the gap into the menu keeps it open; a click while hovered keeps it open;
+// hovering never moves the focus; they fade in and out. On a phone a tap opens them, as before.
+await journey('Top bar menus open on hover with a mouse, fade, and still open by tap and keyboard', async (pages) => {
+  const p = await signIn('employee.demo');
+  pages.push(p);
+  const shown = (sel) => p.$eval(sel, (e) => !e.hidden);
+  const box = async (sel) => p.locator(sel).first().boundingBox();
+  const away = () => p.mouse.move(400, 820); // clear of every menu (the notifications panel is 400 px wide)
+  const m = (r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+  await go(p, '/me');
+  // Something typed on the page keeps its focus while a menu opens under the pointer.
+  await p.evaluate(() => {
+    const i = Object.assign(document.createElement('input'), { id: 'jr-focus' });
+    document.querySelector('main').prepend(i);
+    i.focus();
+  });
+  const b = await box('#mod-btn');
+  await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await p.waitForTimeout(60);
+  if (await shown('#mod-pop')) throw new Error('Modules opened the moment the pointer passed over it (no pause).');
+  await p.waitForTimeout(250);
+  if (!(await shown('#mod-pop'))) throw new Error('Resting on Modules did not open it.');
+  if ((await p.getAttribute('#mod-btn', 'aria-expanded')) !== 'true') throw new Error('aria-expanded is not true on hover.');
+  if ((await p.evaluate(() => document.activeElement?.id)) !== 'jr-focus') throw new Error('Opening on hover moved the focus.');
+  // Down across the gap to the first tile: it stays open.
+  const tile = await box('#mod-pop .mod-tile');
+  await p.mouse.move(b.x + b.width / 2, b.y + b.height + 3, { steps: 2 });
+  await p.mouse.move(tile.x + 10, tile.y + 10, { steps: 4 });
+  await p.waitForTimeout(450);
+  if (!(await shown('#mod-pop'))) throw new Error('Moving from Modules into its menu closed it.');
+  await away();
+  await p.waitForTimeout(150);
+  if (!(await shown('#mod-pop'))) throw new Error('Modules closed the instant the pointer left (no grace).');
+  // Fading out: hidden, still drawn for a moment, takes no clicks, then gone.
+  await p.waitForSelector('#mod-pop[hidden]', { timeout: 1000 });
+  const mid = await p.$eval('#mod-pop', (e) => [getComputedStyle(e).display, getComputedStyle(e).pointerEvents]);
+  await p.waitForTimeout(250);
+  const end = await p.$eval('#mod-pop', (e) => getComputedStyle(e).display);
+  if (mid[0] === 'none' || mid[1] !== 'none' || end !== 'none') throw new Error(`The menu does not fade out: right after closing ${mid}, then ${end}.`);
+  // Hover your name: its menu opens; a click on the button keeps it open after the pointer leaves.
+  const u = await box('#user-btn');
+  await p.mouse.move(u.x + u.width / 2, u.y + u.height / 2);
+  await p.waitForTimeout(300);
+  if (!(await shown('#user-pop'))) throw new Error('Resting on your name did not open its menu.');
+  const op = await p.$eval('#user-pop', (e) => Number(getComputedStyle(e).opacity));
+  await p.mouse.down();
+  await p.mouse.up();
+  await p.waitForTimeout(100);
+  await away();
+  await p.waitForTimeout(600);
+  if (!(await shown('#user-pop'))) throw new Error('A click on your name (opened by hover) closed it, or leaving closed it after the click.');
+  if (!(op >= 0 && op <= 1)) throw new Error(`Opacity reads ${op}`);
+  await p.mouse.click(640, 600);
+  await p.waitForTimeout(250);
+  if (await shown('#user-pop')) throw new Error('A click outside did not close the pinned menu.');
+  // Notifications on hover: open without the focus jumping into the panel; one menu at a time.
+  await p.focus('#jr-focus');
+  const n = await box('#notif-btn');
+  await p.mouse.move(m(n).x, m(n).y);
+  await p.waitForTimeout(300);
+  if (!(await shown('#notif-pop'))) throw new Error('Resting on Notifications did not open the panel.');
+  if (await shown('#user-pop') || await shown('#mod-pop')) throw new Error('Two menus are open at once.');
+  if ((await p.evaluate(() => document.activeElement?.id)) !== 'jr-focus') throw new Error('The notifications panel took the focus on hover.');
+  await away();
+  await p.waitForSelector('#notif-pop[hidden]', { timeout: 1500 });
+  // The keyboard: Enter on Modules opens it and moves into the menu, as before.
+  await p.focus('#mod-btn');
+  await p.keyboard.press('Enter');
+  await p.waitForTimeout(150);
+  if (!(await p.evaluate(() => document.activeElement?.closest('#mod-pop') !== null))) throw new Error('Enter on Modules did not go into the menu.');
+  await p.keyboard.press('Escape');
+  // A phone: no hover; a tap opens the menu under your name.
+  const ph = await signIn('employee.demo', undefined, PHONE);
+  pages.push(ph);
+  await ph.tap('#user-btn');
+  await ph.waitForTimeout(250);
+  if (!(await ph.$eval('#user-pop', (e) => !e.hidden))) throw new Error('A tap no longer opens the menu on a phone.');
+  await ph.tap('#user-btn');
+  await ph.waitForTimeout(250);
+  if (await ph.$eval('#user-pop', (e) => !e.hidden)) throw new Error('A second tap does not close it on a phone.');
+});
 // 4. Feedback in the visual editor, answered
 await journey('Feedback written and answered', async (pages) => {
   const emp = await signIn('employee.demo');

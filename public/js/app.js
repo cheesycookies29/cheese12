@@ -12,6 +12,7 @@ import { confinedTo } from '/shared/roles.js';
 import { myProfileView, personView } from './views/profile.js';
 import { mountBell, startBell, stopBell, refreshCount, notificationsView } from './notifications.js';
 import { mountChat, startChat, stopChat } from './chat.js';
+import { hoverMenu } from './hover-menu.js';
 import { chatAdminView } from './views/admin/chat.js';
 import { dashboardView } from './views/dashboard.js';
 import { employeeListView, employeeFormView, employeeProfileView } from './views/employees.js';
@@ -424,12 +425,25 @@ closeChat = mountChat(document.getElementById('chat-box'), {
   },
 });
 
-// A drop-down opened from a top-bar button; closes on outside click or Escape.
+// A drop-down opened from a top-bar button; closes on outside click or Escape. With a mouse it
+// also opens on hover (0.85.9, hover-menu.js).
 function popover(root, btn, pop) {
   const close = () => {
     pop.hidden = true;
     btn.setAttribute('aria-expanded', 'false');
   };
+  hoverMenu(root, {
+    btn,
+    pop,
+    isOpen: () => !pop.hidden,
+    open: () => {
+      closePops();
+      setMenu(false);
+      pop.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+    },
+    close,
+  });
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     const open = pop.hidden;

@@ -29,6 +29,17 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.85.9-alpha',
+    date: '2026-12-06',
+    title: 'Top bar menus open on hover with a mouse; drop-downs fade',
+    modules: ['system'],
+    notes: 'Asked for by the client: "Update the header to be a hover drop down instead of click drop down for desktop devices. create a subtle fade animation for the drop down lists." Hover only for a mouse or trackpad that hovers ((hover: hover) and (pointer: fine), pointerType mouse); touch, pen and the keyboard keep click, tap, Enter and Space.',
+    changes: [
+      ['improved', 'system', 'Top bar: Modules, Chat, Notifications and the menu under your name open when the mouse rests on them (after 140 ms, so passing over does not) and close 280 ms after it leaves both the button and the menu; one menu at a time; opening on hover never moves the keyboard focus. A click while hovered, or a click or key inside, keeps the menu open until an outside click, Escape or a choice.'],
+      ['improved', 'system', 'Drop-down lists (the top bar menus and panels, and the menus in pages) fade in over 140 ms with a 4 px drop and fade out over 100 ms, taking no clicks while they fade; none of it with reduced motion.'],
+    ],
+  },
+  {
     version: '0.85.8-alpha',
     date: '2026-12-06',
     title: 'IT Service Desk ticket queue and ticket page in the overview\'s style',

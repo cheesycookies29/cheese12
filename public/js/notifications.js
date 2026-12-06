@@ -9,6 +9,7 @@ import { icon, iconSvg } from './icons.js';
 import { avatar } from './avatars.js';
 import { SWITCHABLE } from './modules.js';
 import { badgeText, bellLabel, safeLink, relTime, groupByDay } from './notify-format.js';
+import { hoverMenu } from './hover-menu.js';
 
 export const NOTIFY_MODULES = { hr: 'Human Resource Management', assets: 'IT Assets', helpdesk: 'Service Desk', crm: 'Sales & CRM', projects: 'Projects', system: 'System', customapp: 'YEP tool' };
 const MODULE_ICON = { hr: 'users', assets: 'laptop', helpdesk: 'headset', crm: 'chart', projects: 'layers', system: 'settings', customapp: 'party' };
@@ -153,16 +154,21 @@ export function mountBell(box, { onOpen = () => {} } = {}) {
       : html`<div class="notif-empty">${icon('bell', 32)}<p><strong>${unreadOnly ? 'Nothing unread' : 'No notifications yet'}</strong></p><p class="muted small">${unreadOnly ? 'You are up to date.' : 'When someone asks for your approval, decides on your request, assigns you a ticket or a task, or replies to you, it shows here.'}</p></div>`);
     if (focusFirst) (pop.querySelector('.notif-open') || pop.querySelector('#notif-unread')).focus();
   }
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (isOpen()) return close();
+  // Opened by a click (or Enter): into the panel. Opened by hover (0.85.9): the focus stays put.
+  function show({ focus = true } = {}) {
     onOpen();
     pop.hidden = false;
     btn.setAttribute('aria-expanded', 'true');
     document.body.classList.add('notif-shown');
-    pop.querySelector('.notif-close')?.focus();
-    render({ focusFirst: true });
+    if (focus) pop.querySelector('.notif-close')?.focus();
+    render({ focusFirst: focus });
+  }
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (isOpen()) return close();
+    show();
   });
+  hoverMenu(box, { btn, pop, isOpen, open: () => show({ focus: false }), close: () => close() });
   pop.addEventListener('click', (e) => {
     e.stopPropagation();
     if (e.target.closest('.notif-close')) return close({ focus: true });

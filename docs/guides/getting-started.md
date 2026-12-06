@@ -59,6 +59,8 @@ Below them, **Tools** holds what anyone can use, whatever their module. **PDF St
 ![A module: the side menu on the left, and the top bar](getting-started-module.jpg)
 
 5. Look at the top bar. On the right are, in order: **Modules** (a grid of squares), **Chat** (a speech bubble), **Notifications** (a bell) and **Help** (a question mark), each an icon and its word, then, after a thin line, your picture and name. Pointing at one underlines it in your company's colour. On a narrower screen, such as a tablet or a small laptop, only the icons show (point at one for its name), and on a phone **Help** moves into the menu under your name. **Dark mode** is in that menu too.
+
+   With a mouse, rest the pointer on **Modules**, **Chat**, **Notifications** or your name and its menu opens; move away and it closes a moment later (you can cross from the button into the menu). Clicking works too: a clicked menu stays open until you choose something, click elsewhere or press Escape, and so does one you click or type in. On a touch screen, tap them. Menus fade in and out; with *Reduce motion* turned on in your device's settings they simply appear.
 6. Choose **Modules**. The menu shows every CORE module as a small tile, three across: the ones you can open first (your pinned ones leading, with a star), then the ones you have no access to and the ones coming soon, greyed out. **C-suite**, the executive dashboard, has a gold picture and name. Choose a tile to switch to that module, or **CORE home** at the bottom.
 
 ![The modules menu](getting-started-modules.jpg)

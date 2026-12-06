@@ -14,6 +14,7 @@ import { icon, iconSvg } from './icons.js';
 import { ctx } from './state.js';
 import { avatar, loadAvatars } from './avatars.js';
 import { badgeText, relTime, dayGroup } from './notify-format.js';
+import { hoverMenu } from './hover-menu.js';
 import { CHAT_TEXT_MAX, GROUP_TITLE_MAX, REPORT_REASON_MAX, LINK_RE, REACTIONS, REACTION_NAMES, FILES_PER_MESSAGE, chatRole } from '/shared/chat.js';
 
 const PANEL_SIZE = 8;
@@ -197,15 +198,20 @@ export function mountChat(wrap, { onOpen = () => {} } = {}) {
       : html`<div class="notif-empty">${icon('comment', 32)}<p><strong>No conversations yet</strong></p><p class="muted small">Write to a colleague, your project team or an office. Choose New.</p></div>`);
     if (focusFirst) (pop.querySelector('.chat-rows a') || pop.querySelector('#chat-pop-new'))?.focus();
   }
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (isOpen()) return close();
+  // Opened by a click (or Enter): into the panel. Opened by hover (0.85.9): the focus stays put.
+  function show({ focus = true } = {}) {
     onOpen();
     pop.hidden = false;
     btn.setAttribute('aria-expanded', 'true');
     document.body.classList.add('notif-shown');
-    render({ focusFirst: true });
+    render({ focusFirst: focus });
+  }
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (isOpen()) return close();
+    show();
   });
+  hoverMenu(wrap, { btn, pop, isOpen, open: () => show({ focus: false }), close: () => close() });
   pop.addEventListener('click', (e) => {
     e.stopPropagation();
     if (e.target.closest('.notif-close')) return close({ focus: true });
