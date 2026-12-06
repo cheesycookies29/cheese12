@@ -7,6 +7,11 @@ apps: home
 order: 2
 ---
 
+## December 2026
+
+### The menu under your name opens on hover
+- On a computer with a mouse, the menu under your name (on the ATLAS home page and in every system) now opens when you rest the pointer on your name and closes when you move away. Click your name to keep it open; **Esc** closes it. On phones and tablets, tap as before. Drop-down menus now fade in and out gently. See [Getting started](getting-started).
+
 ## November 2026
 
 ### ATLAS Documents: files and sharing for everyone

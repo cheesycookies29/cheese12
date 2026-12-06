@@ -34,7 +34,7 @@ This tour uses the demo school. Sign in as `teacher.demo` with the password `dem
 
 5. Look at the top bar. On the left is the **menu** button (three lines), which folds the side menu. On the right are, in order: **All systems** (the grid of squares), **Help & guides** (the question mark), the **dark mode** button (the moon) and your name.
 6. Choose **All systems**. You are back on the ATLAS home page.
-7. Choose your name at the top right. The menu shows your username, account type, **Change password** and **Sign out**. An account that works at more than one campus also sees **Switch campus** here.
+7. Choose your name at the top right. The menu shows your username, account type, **Change password** and **Sign out**. An account that works at more than one campus also sees **Switch campus** here. On a computer with a mouse, the menu also opens when you rest the pointer on your name, and closes when you move away; click your name to keep it open. Press **Esc** to close it.
 
 ![The menu under your name, with Switch campus for an account at two campuses](getting-started-user-menu.jpg)
 

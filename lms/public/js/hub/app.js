@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { html, mount, option, initials, timeAgo, fmtDate } from '../ui.js';
 import { ctx, applyBranding, failureNotice, authPlate, atlasWord, markSrc, BYLINE, ssoBlock, passwordFields, showSsoError, passwordField, onFormSubmit, forcePasswordView, openChangePassword, setTheme, isDark, renderThemeButton, campusMenu, wireCampusMenu } from '../shell.js';
 import { icon, iconSvg } from '../icons.js';
+import { hoverMenu } from '../hover-menu.js';
 import { roleLabel } from '/shared/roles.js';
 
 const authEl = document.getElementById('auth');
@@ -102,13 +103,28 @@ function userMenu(status) {
     </div>`);
   wireCampusMenu(box, status.authBase);
   const pop = box.querySelector('#user-pop');
-  box.querySelector('#user-btn').addEventListener('click', (e) => {
+  const btn = box.querySelector('#user-btn');
+  const show = (open) => {
+    pop.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+  };
+  btn.addEventListener('click', (e) => {
     e.stopPropagation();
-    pop.hidden = !pop.hidden;
+    show(pop.hidden);
   });
-  document.addEventListener('click', (e) => !box.contains(e.target) && (pop.hidden = true));
+  // With a mouse it also opens on hover, without moving the focus (hover-menu.js).
+  hoverMenu(box, { btn, pop, isOpen: () => !pop.hidden, open: () => show(true), close: () => show(false) });
+  // Escape closes it wherever the focus is (opened by hover, the focus stays on the page); from
+  // inside the menu, the focus goes back to the button.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || pop.hidden) return;
+    const inside = box.contains(document.activeElement);
+    show(false);
+    if (inside) btn.focus();
+  });
+  document.addEventListener('click', (e) => !box.contains(e.target) && show(false));
   box.querySelector('#change-pw').addEventListener('click', () => {
-    pop.hidden = true;
+    show(false);
     openChangePassword(status.authBase);
   });
   box.querySelector('#sign-out').addEventListener('click', signOut);
@@ -219,6 +235,7 @@ async function homeView(status) {
   appEl.querySelector('#hub-switch')?.addEventListener('click', (e) => {
     e.stopPropagation();
     document.getElementById('user-pop').hidden = false;
+    document.getElementById('user-btn').setAttribute('aria-expanded', 'true');
   });
   const feed = await api.get('/api/hub/feed').catch(() => ({ news: [], events: [] }));
   if (!feed.news.length && !feed.events.length) return appEl.querySelector('#feed').remove();

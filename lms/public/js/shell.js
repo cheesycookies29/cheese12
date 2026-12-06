@@ -3,6 +3,7 @@
 import { api } from './api.js';
 import { html, mount, modal, toast, initials, formData, raw } from './ui.js';
 import { icon, iconSvg } from './icons.js';
+import { hoverMenu } from './hover-menu.js';
 import { roleLabel, setRoleOverrides } from '/shared/roles.js';
 
 // App-wide state for the current page set (one per app, since each is its own page).
@@ -334,6 +335,26 @@ export function startApp(config) {
       setDrawer(false); // on phones the menu drawer would cover it
       pop.hidden = !pop.hidden;
       btn.setAttribute('aria-expanded', String(!pop.hidden));
+    });
+    // With a mouse it also opens on hover, without moving the focus (hover-menu.js).
+    hoverMenu(box, {
+      btn,
+      pop,
+      isOpen: () => !pop.hidden,
+      open: () => {
+        setDrawer(false);
+        pop.hidden = false;
+        btn.setAttribute('aria-expanded', 'true');
+      },
+      close,
+    });
+    // Escape closes it wherever the focus is (opened by hover, the focus stays on the page); from
+    // inside the menu, the focus goes back to the button.
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || pop.hidden) return;
+      const inside = box.contains(document.activeElement);
+      close();
+      if (inside) btn.focus();
     });
     document.addEventListener('click', (e) => !box.contains(e.target) && close());
     box.querySelector('#change-pw').addEventListener('click', () => {
