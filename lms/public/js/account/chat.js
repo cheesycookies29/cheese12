@@ -213,8 +213,10 @@ export function mountChat(beforeEl, opts) {
       : html`<div class="notif-empty">${icon('comment', 32)}<p><strong>No conversations yet</strong></p><p class="small">Write to your teachers, students, colleagues or an office. Choose New.</p></div>`);
   }
   const close = popover(btn, pop, {
-    onOpen() {
-      render().then(() => !pop.hidden && (pop.querySelector('.chat-rows a') || pop.querySelector('#chat-pop-new'))?.focus());
+    hover: true,
+    onOpen({ byHover } = {}) {
+      // Into the list once it shows; not when the mouse opened it by resting on the button.
+      render().then(() => !byHover && !pop.hidden && (pop.querySelector('.chat-rows a') || pop.querySelector('#chat-pop-new'))?.focus());
     },
   });
   pop.addEventListener('click', (e) => {

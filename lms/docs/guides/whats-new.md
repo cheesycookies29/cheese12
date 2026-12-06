@@ -9,6 +9,11 @@ order: 2
 
 ## December 2026
 
+### The top bar's menus open on hover (6 December)
+- With a mouse, the top bar's **Systems**, **Quick access**, **Chat**, **Notifications** and the menu under your name now open when you rest the pointer on them, and close when you move away. Opening this way leaves the keyboard where it was. Click the button to keep a menu open; **Esc** closes it, wherever you are on the page. On phones and tablets, tap as before. See [Getting started](getting-started).
+- Menus and the Chat and Notifications panels now fade in and out gently (not when your device is set to reduce motion).
+- **Fixed:** opening **Notifications** again from the keyboard no longer loses your place when the list reloads.
+
 ### A dark top bar; no system codes on the home page (3 December)
 - **The top bar is dark** (as in Lancaster CORE): a warm near-black in light mode, a slate lighter than the page in dark mode, so it stands apart from the page and its white cards. The school's colour stays in the line under a button you point at or reach with the Tab key; the menus that open from the bar look as before. The Help and Chat pages share it.
 - **The codes UIS, LMS, HRIS, FMIS and TOOL-01 are off the system and tool cards** on the home page. They were for the project, not for the people using ATLAS.

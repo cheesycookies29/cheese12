@@ -149,16 +149,21 @@ export function mountBell(beforeEl, { user, here = null }) {
     if (mine !== seq) return;
     showCount(data.unread);
     pop.querySelector('#notif-readall').disabled = !data.unread;
+    // A notification shown before this reload may have the focus (opened again from the keyboard):
+    // it goes to the new list's first one, not to the page.
+    const hadFocus = pop.querySelector('.notif-list').contains(document.activeElement);
     mount(pop.querySelector('.notif-list'), data.items.length
       ? html`<ul class="notif-days">${listOf(data.items)}</ul>${data.more ? html`<p class="notif-more"><a href="${allHref}${unreadOnly ? (allHref.includes('?') ? '&' : '?') + 'unread=1' : ''}">Show all${unreadOnly ? ' unread' : ''}</a></p>` : ''}`
       : html`<div class="notif-empty">${icon('bell', 32)}<p><strong>${unreadOnly ? 'Nothing unread' : 'No notifications yet'}</strong></p><p class="small">${unreadOnly ? 'You are up to date.' : EMPTY_TEXT}</p></div>`);
-    if (focusFirst) (pop.querySelector('.notif-open') || pop.querySelector('#notif-unread'))?.focus();
+    if (focusFirst || (hadFocus && !pop.contains(document.activeElement))) (pop.querySelector('.notif-open') || pop.querySelector('#notif-unread'))?.focus();
   }
   const close = popover(btn, pop, {
-    onOpen() {
+    hover: true,
+    onOpen({ byHover } = {}) {
       render();
-      // Focus the first item once the panel shows (the popover shows it after this returns).
-      requestAnimationFrame(() => !pop.hidden && (pop.querySelector('.notif-open') || pop.querySelector('.notif-close'))?.focus());
+      // Focus the first item once the panel shows (the popover shows it after this returns); not
+      // when the mouse opened it by resting on the bell.
+      if (!byHover) requestAnimationFrame(() => !pop.hidden && (pop.querySelector('.notif-open') || pop.querySelector('.notif-close'))?.focus());
     },
   });
   pop.addEventListener('click', (e) => {

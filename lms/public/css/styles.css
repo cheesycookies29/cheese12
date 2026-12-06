@@ -177,6 +177,15 @@ body:not(.auth-mode) #auth { display: none; }
 .menu-pop button .grow { flex: 1; }
 .menu-pop button.on { background: var(--brand-soft); color: var(--brand-text); font-weight: 600; }
 .menu-pop { max-height: calc(100vh - var(--topbar) - 16px); overflow-y: auto; }
+/* Drop-down lists fade (as in CORE 0.85.9): in over 140 ms with a 4 px drop, out over 100 ms (the
+   hidden list stays drawn while it fades, and takes no clicks). Without motion, it appears and goes
+   at once. The bell's and Chat's panels (.notif-pop) too. */
+@keyframes pop-fade-in { from { opacity: 0; translate: 0 -4px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .menu-pop, .notif-pop { transition: opacity 0.1s ease, translate 0.1s ease, display 0.1s allow-discrete; }
+  .menu-pop:not([hidden]), .notif-pop:not([hidden]) { animation: pop-fade-in 0.14s ease-out; }
+  .menu-pop[hidden], .notif-pop[hidden] { opacity: 0; translate: 0 -2px; pointer-events: none; }
+}
 .topbar .brand small .campus-name, .campus-name { display: inline; font-size: inherit; font-weight: 600; color: var(--text-2); }
 
 .layout { display: flex; min-height: calc(100vh - var(--topbar)); }

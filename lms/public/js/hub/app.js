@@ -735,7 +735,8 @@ async function homeView(status) {
   function wireSwitch() {
     band.querySelector('#hub-switch')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      document.getElementById('user-pop').hidden = false;
+      // Opened as its own button opens it, so Escape, a click outside and the other menus close it.
+      if (document.getElementById('user-pop').hidden) document.getElementById('user-btn').click();
     });
   }
   wireSwitch();
