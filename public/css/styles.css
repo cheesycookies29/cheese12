@@ -1169,29 +1169,48 @@ a.fb-row { color: var(--text); }
   .hd-side .hd-row .hd-due { grid-column: auto; }
   .hd-row-title { white-space: normal; }
 }
-.sla { display: inline-block; font-size: 12px; white-space: nowrap; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
-.sla-due_soon { background: var(--gold-soft); color: var(--warn); }
-.sla-breached { background: var(--danger-soft); color: var(--danger); font-weight: 600; }
-.hd-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; }
+/* Queue and ticket page (0.85.8): status and priority in words, not pills. */
+.hd-status { font-size: 13px; color: var(--text-2); white-space: nowrap; }
+.hd-status.s-new { color: var(--brand-text); font-weight: 600; }
+.hd-status:is(.s-pending, .s-on_hold, .s-closed) { color: var(--muted); }
+.hd-status.s-resolved { color: var(--success); }
+.hd-table .hd-pri, .hd-sub .hd-pri { font-size: 13px; }
+.hd-subj { font-weight: 500; }
+.hd-table tr.waiting .hd-subj { font-weight: 700; }
+.hd-dot { display: inline-block; width: 8px; height: 8px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--brand); vertical-align: middle; }
+.hd-met { margin-left: 6px; font-size: 13px; font-weight: 600; color: var(--success); }
+.hd-met.late { color: var(--danger); }
+/* Under the title: status · priority · what is due · who asked, one line of words. */
+.hd-sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 0; margin-top: 6px; font-size: 13px; }
+.hd-sep { margin: 0 8px; color: var(--muted); }
 .hd-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
 .hd-main > .card + .card { margin-top: 16px; }
 .hd-side { display: grid; gap: 16px; }
 .hd-side .card + .card { margin-top: 0; }
-.hd-thread { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.hd-msg { border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; background: var(--surface); }
-.hd-msg.agent { border-left: 4px solid var(--maroon); background: var(--surface-2); }
-.hd-msg.requester { border-left: 4px solid var(--info); }
-.hd-msg.note { border-left: 4px solid var(--gold-bright); background: var(--gold-soft); }
-.hd-msg header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }
-.hd-msg header span { font-size: 12px; color: var(--muted); }
-.hd-msg header time { margin-left: auto; font-size: 12px; color: var(--muted); }
+/* The conversation reads like an email thread: a picture or initials, then the message; hairlines
+   between; an internal note on a warm tint that says so (0.85.8). */
+.hd-thread { list-style: none; margin: 0; padding: 0; display: grid; }
+.hd-thread > li + li { border-top: 1px solid var(--border); }
+.hd-msg { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; padding: 16px 0; }
+/* The first and last message sit close to the card's edge; a note keeps the padding inside its tint. */
+.hd-thread > .hd-msg:not(.note):first-child { padding-top: 4px; }
+.hd-thread > li:not(.note):last-child { padding-bottom: 4px; }
+.hd-msg .hd-av { width: 32px; height: 32px; font-size: 12px; }
+.hd-msg.requester .hd-av:not(.pic) { background: var(--surface-2); color: var(--text-2); }
+.hd-msg.note { margin: 6px 0; padding: 12px; border: 1px solid color-mix(in srgb, var(--gold-bright) 40%, var(--border)); border-radius: var(--radius-sm); background: var(--gold-soft); }
+.hd-thread > .hd-msg.note + li, .hd-thread > li + .hd-msg.note { border-top: 0; }
+.hd-msg.note header span { color: var(--warn); font-weight: 600; }
+.hd-msg-main { min-width: 0; }
+.hd-msg header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-bottom: 4px; }
+.hd-msg header span { font-size: 13px; color: var(--muted); }
+.hd-msg header time { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .hd-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
 .hd-files { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 13px; }
 .hd-files .link { padding: 0; }
 .hd-delivery { margin: 8px 0 0; font-size: 12px; color: var(--success); }
 .hd-delivery.failed { color: var(--danger); }
 .hd-delivery.not_sent { color: var(--muted); }
-.hd-event { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--muted); }
+.hd-event { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 10px; padding: 10px 0; font-size: 12px; color: var(--muted); }
 .hd-event time { color: var(--muted); }
 .hd-compose textarea { width: 100%; }
 .hd-mode { margin-bottom: 10px; }
@@ -1201,7 +1220,7 @@ a.fb-row { color: var(--text); }
 .hd-attach { cursor: pointer; }
 .hd-props { display: grid; gap: 10px; }
 .hd-dl { display: grid; gap: 10px; margin: 0; }
-.hd-dl dt { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.hd-dl dt { font-size: 13px; font-weight: 500; color: var(--text-2); }
 .hd-dl dd { margin: 2px 0 0; overflow-wrap: anywhere; }
 .hd-dl dd small { display: block; color: var(--muted); font-size: 12px; }
 .hd-error { color: var(--danger); }
@@ -2627,7 +2646,7 @@ select { max-width: 100%; }
 @media (pointer: coarse), (max-width: 760px) {
   small { font-size: max(12px, 0.83em); }
   .mono { font-size: max(12px, 0.92em); }
-  .nav-heading, .nav-module small, .side-foot, .menu-label, .sys-code, .admin-tile .count, .tabs .count, .nav-badge, .holder-count span, .hd-dl dt, .fb-meta dt,
+  .nav-heading, .nav-module small, .side-foot, .menu-label, .sys-code, .admin-tile .count, .tabs .count, .nav-badge, .holder-count span, .fb-meta dt,
   .balance-chips span, .cell-btn small, .swatch small, .flag, .rel-scopes code, .cscope, .rel-tally, .rel-meta, .ctype, .perm-default, .flex-tag, .date-box b,
   .pm-card-top .mono, .pm-card-top .badge, .pm-size, .pm-blocked, .pm-size-cell small, .pm-list td.num small, .pm-ts tbody th small, .pm-ts-dtr th small,
   .pm-tl-label small, .pm-tl-track.weeks span, .pm-bu-y, .pm-bu-x, .pm-bu-unit, .pm-bu-mark, .roles-matrix th[scope='row'] code, .pm-steps li::before { font-size: 12px; }

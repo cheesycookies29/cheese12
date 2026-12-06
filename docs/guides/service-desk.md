@@ -24,7 +24,7 @@ A first tour with the demo data. It takes about ten minutes.
 ### The overview
 
 1. Sign in as `it.demo` and open **IT Service Desk**. The bar across the top counts **Open**, **Overdue**, **Awaiting reply**, **Unassigned** and **Assigned to me**. The line under each number says what it means now: how many open tickets are urgent or high, how late the oldest overdue ticket is, how long a requester has waited longest for a reply, how long the oldest ticket has had no agent, and whether any of yours are overdue. An overdue count shows in red. Click a count to open that list.
-2. **Needs attention** (on the left) lists tickets that are overdue or waiting on the desk: each row shows the priority, the ticket, who asked (and whether they replied, and who has it), and what the desk owes next, such as *Reply 7 days late* in red or *Reply in 2 h*. **Assigned to me** (on the right) lists your own open tickets. Each shows its first 8, and the number beside its heading counts them all; **Open list** (where tickets waiting on the desk are in bold) and **My list** open the full lists.
+2. **Needs attention** (on the left) lists tickets that are overdue or waiting on the desk: each row shows the priority, the ticket, who asked (and whether they replied, and who has it), and what the desk owes next, such as *Reply 7 days late* in red or *Reply in 2 h*. **Assigned to me** (on the right) lists your own open tickets. Each shows its first 8, and the number beside its heading counts them all; **Open list** (where tickets waiting on the desk have a dot and a bold subject) and **My list** open the full lists.
 3. Service desk managers also see a line under the title about email: *Email intake is off…* with **Set up email**, or the address the desk receives at and when it was last checked (in red if the last check failed).
 
 ![The IT Service Desk overview](desk-overview.jpg)
@@ -32,7 +32,7 @@ A first tour with the demo data. It takes about ten minutes.
 ### The queue
 
 1. Open **Tickets**. It shows open tickets: overdue first, then by priority, then the most recently updated.
-2. Bold rows are waiting on the desk: the requester wrote last. The **Due** column says when the next reply or the fix is due, for example *Respond in 2 h*.
+2. A dot and a bold subject mark a ticket waiting on the desk: the requester wrote last. **Status** and **Priority** are words; priority has a small square, red for *Urgent* and amber for *High*. The **Due** column says what the desk owes next and when: *Reply in 2 h*, in amber when it is close, or *Reply 2 days late* in red. Once the first reply is sent it counts down to the fix (*Resolve in 3 days*). A ticket waiting on the requester, resolved or closed shows a dash.
 3. Use the tabs **Open**, **Mine**, **Unassigned**, **Overdue**, **Resolved & closed** and **All**, and the filters for priority, category and assignee. The search box looks in the number, subject, requester and message text.
 
 ![The ticket queue](desk-queue.jpg)
@@ -40,8 +40,9 @@ A first tour with the demo data. It takes about ten minutes.
 ### A ticket with a reply and an internal note
 
 1. Click the row *HD-000002 Request: second monitor for sales desk*.
-2. The conversation reads from the top. Mark's request has a blue edge, the desk's reply a maroon edge, and the **Internal note** an amber background. Mark never sees internal notes.
-3. On the right, **Ticket** holds the status, priority, category, assignee and related asset. **Service level** shows when the first response was made (*Met* or *Late*) and when the ticket is due to be resolved.
+2. The line under the title says the ticket's status, priority, what is due next (if anything), and who asked and when.
+3. The conversation reads from the top, like an email thread: each message shows the writer's picture or initials, their name, *Requester* or *IT Service Desk*, and the time. The **Internal note** sits on a warm tint and says *Internal note, agents only*. Mark never sees internal notes.
+4. On the right, **Ticket** holds the status, priority, category, assignee and related asset. **Service level** shows when the first response was made (*Met* in green or *Late* in red) and when the ticket is due to be resolved.
 
 ![A ticket: the conversation, the reply box and the ticket details](desk-ticket.jpg)
 
@@ -91,7 +92,7 @@ Each priority has a target for the first response and for the resolution, in hou
 | Normal | 8 | 72 |
 | Low | 24 | 120 |
 
-1. The **Due** column in **Tickets** shows *Respond in …* until the first reply, then *Resolve in …*. It turns amber when the time is nearly up and red when it is overdue.
+1. The **Due** column in **Tickets** (and the line under a ticket's title) shows *Reply in …* until the first reply, then *Resolve in …*. It turns amber when the time is nearly up, and red when it is overdue, saying how late: *Reply 2 days late*.
 2. Open **Tickets → Overdue** to see every ticket past its target.
 
 While a ticket is *Waiting on requester*, *Resolved* or *Closed*, it shows no due time and does not count as overdue.

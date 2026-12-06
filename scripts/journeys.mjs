@@ -456,6 +456,50 @@ await journey('Service desk overview: the strip and headings count every ticket,
   if (/\.\./.test(mail) || !/Authentication failed\. Mail settings/.test(mail.replace(/\s+/g, ' '))) throw new Error(`The mail line reads: "${mail}"`);
 });
 
+// The ticket queue and ticket page (0.85.8), from made-up answers: status, priority and what is
+// due in words (no pills), a dot on a ticket waiting on the desk, the thread with initials and the
+// internal note marked.
+await journey('Service desk queue and ticket page: words, not pills', async (pages) => {
+  const p = await signIn(ADMIN.username, ADMIN.password);
+  pages.push(p);
+  const ago = (h) => new Date(Date.now() - h * 3600000).toISOString();
+  const soon = (h) => new Date(Date.now() + h * 3600000).toISOString();
+  const base = { channel: 'portal', category: 'Hardware', requester: { name: 'Mark Bautista', email: 'mark@example.com' }, assignee: null, createdAt: ago(30), updatedAt: ago(1), firstResponseAt: null, resolutionDue: soon(40), sla: 'ok', awaitingAgent: false, lastActivity: null };
+  const list = [
+    { ...base, id: 't1', ref: 'HD-000901', subject: 'Late and waiting', status: 'open', priority: 'urgent', firstResponseDue: ago(50), sla: 'breached', awaitingAgent: true },
+    { ...base, id: 't2', ref: 'HD-000902', subject: 'Due soon', status: 'new', priority: 'high', firstResponseDue: soon(1), sla: 'due_soon' },
+    { ...base, id: 't3', ref: 'HD-000903', subject: 'Done already', status: 'resolved', priority: 'low', firstResponseDue: ago(60), firstResponseAt: ago(59), resolvedAt: ago(10), awaitingAgent: true },
+  ];
+  const one = { ...list[0], ccs: [], viewers: [], projectTasks: [], publicUrl: null, messages: [
+    { id: 'm1', kind: 'message', author: { name: 'Mark Bautista', role: 'requester' }, body: 'The monitor flickers.', at: ago(52), attachments: [] },
+    { id: 'm2', kind: 'note', author: { name: 'Ada Admin', role: 'agent' }, body: 'Spare in the store room.', at: ago(51), attachments: [] },
+  ] };
+  await p.route((u) => u.pathname === '/api/helpdesk/tickets', (r) => r.fulfill({ json: list }));
+  await p.route((u) => u.pathname === '/api/helpdesk/tickets/t1', (r) => r.fulfill({ json: one }));
+  const textOf = async (sel) => ((await p.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
+  await go(p, '/helpdesk/tickets');
+  await p.waitForSelector('.hd-table');
+  if (await p.locator('.hd-table .badge, .hd-table .sla').count()) throw new Error('The queue still shows pills.');
+  const rows = await p.$$eval('.hd-table tbody tr', (trs) => trs.map((tr) => ({ cls: tr.className, dot: Boolean(tr.querySelector('.hd-dot')), text: tr.textContent.replace(/\s+/g, ' ') })));
+  if (!/waiting/.test(rows[0].cls) || !rows[0].dot || /unread/.test(rows[0].cls)) throw new Error(`A ticket waiting on the desk is not marked with the dot: ${JSON.stringify(rows[0])}`);
+  if (!/Reply 2 days late/.test(rows[0].text) || !/Urgent/.test(rows[0].text)) throw new Error(`Late row reads: ${rows[0].text}`);
+  if (!/Reply in 1 h/.test(rows[1].text) || !(await p.locator('.hd-table tbody tr:nth-child(2) .hd-due.soon').count())) throw new Error(`Due-soon row reads: ${rows[1].text}`);
+  if (rows[2].dot || /waiting/.test(rows[2].cls) || !/Resolved/.test(rows[2].text) || !/—/.test(rows[2].text)) throw new Error(`A resolved ticket reads as waiting or due: ${rows[2].text}`);
+  await go(p, '/helpdesk/tickets/t1');
+  await p.waitForSelector('.hd-thread');
+  if (await p.locator('.hd-page .badge').count()) throw new Error('The ticket page still shows pills.');
+  const sub = await textOf('.hd-sub');
+  if (!/^Open ?· ?Urgent ?· ?Reply 2 days late ?· ?Mark Bautista/.test(sub)) throw new Error(`The line under the title reads: "${sub}"`);
+  if ((await p.locator('.hd-msg .hd-av').count()) !== 2) throw new Error('Messages have no picture or initials.');
+  const note = await textOf('.hd-msg.note header');
+  if (!/Internal note, agents only/.test(note)) throw new Error(`The note is not marked: "${note}"`);
+  const stripe = await p.$eval('.hd-msg.note', (e) => getComputedStyle(e).borderLeftWidth);
+  if (parseFloat(stripe) > 1) throw new Error(`The note has a side stripe: ${stripe}`);
+  // The note is the last message: its tint keeps its inner padding (the thread's first/last rule must not squeeze it).
+  const pad = await p.$eval('.hd-msg.note', (e) => [getComputedStyle(e).paddingTop, getComputedStyle(e).paddingBottom]);
+  if (pad.some((x) => parseFloat(x) < 12)) throw new Error(`The last note's padding is squeezed: ${pad}`);
+});
+
 // 4. Feedback in the visual editor, answered
 await journey('Feedback written and answered', async (pages) => {
   const emp = await signIn('employee.demo');

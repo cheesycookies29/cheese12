@@ -29,6 +29,18 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.85.8-alpha',
+    date: '2026-12-06',
+    title: 'IT Service Desk ticket queue and ticket page in the overview\'s style',
+    modules: ['system'],
+    notes: 'Asked for by the client after 0.85.7: "yes, do the ticket queue and ticket page too". The same Taste Engine rubric: no pills, no coloured stripe on one side of a card or row, no uppercase letter-spaced labels.',
+    changes: [
+      ['improved', 'system', 'Ticket queue: status, priority and what is due are words, not pills (priority with a small square, red for urgent; "Reply 2 days late" in red, "Reply in 1 h" in amber); a ticket waiting on the desk has a dot and a bold subject instead of a gold stripe down the row.'],
+      ['improved', 'system', 'Ticket page: the line under the title says status, priority, what is due and who asked, in words; the conversation reads like an email thread (picture or initials, hairlines between messages) instead of boxes with blue, maroon and gold side stripes; an internal note sits on a warm tint and says "Internal note, agents only"; the Service level labels are in sentence case and Met or Late is coloured text. The requester\'s own ticket page (My tickets) shares the thread and the line under the title.'],
+      ['fixed', 'system', 'Ticket page: an internal note that opens or ends the conversation keeps the padding inside its tint (the thread\'s first and last message rules squeezed it). Found by the bug hunt.'],
+    ],
+  },
+  {
     version: '0.85.7-alpha',
     date: '2026-12-06',
     title: 'IT Service Desk overview redesigned',

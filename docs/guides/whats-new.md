@@ -9,6 +9,10 @@ order: 2
 
 ## December 2026
 
+### The ticket queue and ticket page match the new overview (0.85.8)
+- **IT Service Desk → Tickets**: status, priority and what is due are plain words instead of coloured pills: priority has a small square (red for urgent, amber for high), and **Due** says *Reply 2 days late* in red or *Reply in 1 h*. A ticket waiting on the desk has a dot and a bold subject. See [The queue](service-desk#the-queue).
+- **A ticket**: the line under the title says the status, priority, what is due and who asked. The conversation reads like an email thread, with each person's picture or initials; an internal note sits on a warm tint and says *Internal note, agents only*. See [A ticket with a reply and an internal note](service-desk#a-ticket-with-a-reply-and-an-internal-note).
+
 ### A cleaner IT Service Desk overview (0.85.7)
 - **IT Service Desk → Overview** is redesigned. The five coloured tiles are one bar of counts, each with a line saying what it means now (*Oldest 7 days late*, *Longest 5 h*); only an overdue count is red. The email notice is a single line under the title. **Needs attention** is the wider column on the left, with plain rows: priority, ticket, who asked, and what the desk owes next (*Reply 7 days late*). See [The overview](service-desk#the-overview).
 

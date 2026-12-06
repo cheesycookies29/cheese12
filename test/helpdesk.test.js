@@ -225,3 +225,36 @@ test('GIVEN the IT Service Desk overview THEN it is one strip of counts and plai
     assert.doesNotMatch(r, /border-radius:\s*999px/, r);
   }
 });
+
+// 0.85.8: the queue and the ticket page in the overview's style: status and priority in words, what
+// is due as words ("Reply 7 days late"), a dot for a ticket waiting on the desk, the conversation as
+// a thread with pictures or initials, an internal note on a tint. No pills, no coloured side stripes,
+// no uppercase labels.
+test('GIVEN the ticket queue and the ticket page THEN status, priority and due are words, with no pills, side stripes or uppercase labels', async () => {
+  const fs = await import('node:fs');
+  const js = fs.readFileSync(new URL('../public/js/views/helpdesk.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../public/css/styles.css', import.meta.url), 'utf8');
+  const part = (from, to) => { const i = js.indexOf(from); return js.slice(i, js.indexOf(to, i + from.length)); };
+  const queue = part('export async function ticketQueueView', '// ---------- Agents: one ticket');
+  const page = part('export async function ticketView', 'export async function');
+  const threadFn = part('function thread(', 'function onFileClick');
+  for (const [name, src] of [['queue', queue], ['ticket page', page], ['thread', threadFn]]) {
+    assert.ok(src.length > 200, name);
+    assert.doesNotMatch(src, /statusBadge|priorityBadge|slaCell|badge\(/, `no pills on the ${name}`);
+  }
+  assert.match(queue, /statusText\(t\.status\)/);
+  assert.match(queue, /priorityText\(t\.priority\)/);
+  assert.match(queue, /dueText\(t\)/);
+  assert.match(queue, /class="\$\{waiting \? 'waiting' : ''\}"/, 'a waiting row is not .unread (the gold stripe)');
+  assert.match(queue, /class="hd-dot"/);
+  assert.match(threadFn, /avatar\(m\.author\.userId, m\.author\.name/);
+  assert.match(page, /facts\(statusText\(t\.status\), priorityText\(t\.priority\), dueText\(t\)/);
+  assert.doesNotMatch(css, /^\s*\.sla(-\w+)?\s*\{/m, 'the old SLA pill is gone');
+  const rules = css.split('\n').filter((l) => /^\s*\.hd-(msg|thread|event|status|subj|dot|met|sub|sep|fact|dl|table)\b/.test(l));
+  assert.ok(rules.length > 15, String(rules.length));
+  for (const r of rules) {
+    assert.doesNotMatch(r, /border-(left|top):\s*[2-9]px/, r);
+    assert.doesNotMatch(r, /text-transform:\s*uppercase|letter-spacing/, r);
+    assert.doesNotMatch(r, /border-radius:\s*999px/, r);
+  }
+});

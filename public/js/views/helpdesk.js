@@ -6,14 +6,22 @@ import { ctx, can, mayUseModule } from '../state.js';
 import { TICKET_STATUS, TICKET_PRIORITY, TICKET_CHANNEL, UNRESOLVED_TICKET } from '/shared/helpdesk.js';
 import { html, mount, formErrors, badge, toast, modal, confirmDialog } from '../ui.js';
 import { icon } from '../icons.js';
+import { avatar } from '../avatars.js';
 import { ACCEPT, prepareUpload, viewAttachment } from '../attachments.js';
 import { ticketToLead } from './crm.js';
 import { addTicketToProject } from './projects.js';
 
 const STATUS_KIND = { new: 'amber', open: 'blue', pending: 'gray', on_hold: 'gray', resolved: 'green', closed: 'gray' };
-const PRIORITY_KIND = { low: 'gray', normal: 'blue', high: 'amber', urgent: 'maroon-soft' };
 export const statusBadge = (s) => badge(TICKET_STATUS[s] || s, STATUS_KIND[s]);
-const priorityBadge = (p) => badge(TICKET_PRIORITY[p] || p, PRIORITY_KIND[p]);
+// The agents' screens say status and priority in words, not pills (0.85.8): priority with a small
+// square (red for urgent, amber for high), status in plain text (new stands out, done ones fade).
+const statusText = (s) => html`<span class="hd-status s-${s}">${TICKET_STATUS[s] || s}</span>`;
+const priorityText = (p) => html`<span class="hd-pri p-${p}">${TICKET_PRIORITY[p] || p}</span>`;
+// One line of facts under a ticket's title, with a middle dot between those present.
+const facts = (...parts) => {
+  const shown = parts.filter(Boolean);
+  return html`<p class="hd-sub">${shown.map((x, i) => (i ? html`<span class="hd-fact"><span class="hd-sep" aria-hidden="true">·</span>${x}</span>` : x))}</p>`;
+};
 const changed = () => window.dispatchEvent(new Event('helpdesk:changed'));
 const when = (iso) => new Date(iso).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -25,12 +33,19 @@ function relative(iso) {
   const txt = abs < 60 ? `${abs} min` : abs < 2880 ? `${Math.round(abs / 60)} h` : `${Math.round(abs / 1440)} days`;
   return mins >= 0 ? `in ${txt}` : `${txt} ago`;
 }
-const slaCell = (t) => {
-  if (!UNRESOLVED_TICKET.includes(t.status) || t.status === 'pending') return html`<span class="muted small">—</span>`;
+// How long, without "in" or "ago": "3 days", "5 h", "20 min".
+const age = (iso) => relative(iso).replace(/^in | ago$/g, '');
+// What the desk owes next, in words: "Reply in 2 h", "Resolve 3 days late" (red), amber when the
+// target is close. Null when nothing is due: a ticket resolved, closed, waiting on the requester,
+// or with no target.
+function dueText(t) {
+  if (!UNRESOLVED_TICKET.includes(t.status) || t.status === 'pending') return null;
   const due = t.firstResponseAt ? t.resolutionDue : t.firstResponseDue;
-  const what = t.firstResponseAt ? 'Resolve' : 'Respond';
-  return html`<span class="sla sla-${t.sla || 'ok'}" title="${what} by ${when(due)}">${what} ${relative(due)}</span>`;
-};
+  if (!due) return null;
+  const what = t.firstResponseAt ? 'Resolve' : 'Reply';
+  const late = new Date(due) < Date.now();
+  return html`<span class="hd-due ${late ? 'late' : t.sla === 'due_soon' ? 'soon' : ''}" title="${what} by ${when(due)}">${late ? `${what} ${age(due)} late` : `${what} ${relative(due)}`}</span>`;
+}
 
 async function filesFrom(input) {
   return Promise.all([...(input?.files || [])].slice(0, 5).map(prepareUpload));
@@ -39,17 +54,22 @@ const fileList = (t, m) => (m.attachments?.length
   ? html`<div class="hd-files">${m.attachments.map((a) => html`<button type="button" class="link" data-file="/api/helpdesk/files/${t.id}/${a.id}">📎 ${a.name}</button>`)}</div>`
   : '');
 
-// The conversation, oldest first. Notes are amber; history lines are small.
+// The conversation, oldest first, read like an email thread: who wrote (their picture or
+// initials), as whom, and when, with hairlines between messages. An internal note sits on a warm
+// tint and says so; history lines are small. No coloured side stripes (0.85.8).
 function thread(t, { agentView }) {
   return html`<ol class="hd-thread">${t.messages.map((m) => m.kind === 'event'
     ? html`<li class="hd-event"><span>${m.body}</span><time>${when(m.at)}${agentView && m.author.role === 'agent' ? ` · ${m.author.name}` : ''}</time></li>`
     : html`<li class="hd-msg ${m.kind === 'note' ? 'note' : m.author.role === 'agent' ? 'agent' : 'requester'}">
-        <header><strong>${m.author.name}</strong>
-          <span>${m.kind === 'note' ? 'Internal note' : m.author.role === 'agent' ? 'IT Service Desk' : 'Requester'}${m.via === 'email' ? ' · by email' : ''}</span>
-          <time>${when(m.at)}</time></header>
-        <div class="hd-body">${m.body}</div>
-        ${fileList(t, m)}
-        ${agentView && m.email ? html`<p class="hd-delivery ${m.email.status}">${m.email.status === 'sent' ? `Emailed to ${t.requester.email}` : m.email.status === 'failed' ? `Email not sent: ${m.email.reason}` : `Not emailed: ${m.email.reason}`}</p>` : ''}
+        ${avatar(m.author.userId, m.author.name, { cls: 'hd-av' })}
+        <div class="hd-msg-main">
+          <header><strong>${m.author.name}</strong>
+            <span>${m.kind === 'note' ? 'Internal note, agents only' : m.author.role === 'agent' ? 'IT Service Desk' : 'Requester'}${m.via === 'email' ? ' · by email' : ''}</span>
+            <time>${when(m.at)}</time></header>
+          <div class="hd-body">${m.body}</div>
+          ${fileList(t, m)}
+          ${agentView && m.email ? html`<p class="hd-delivery ${m.email.status}">${m.email.status === 'sent' ? `Emailed to ${t.requester.email}` : m.email.status === 'failed' ? `Email not sent: ${m.email.reason}` : `Not emailed: ${m.email.reason}`}</p>` : ''}
+        </div>
       </li>`)}</ol>`;
 }
 function onFileClick(root) {
@@ -70,8 +90,6 @@ export async function helpdeskHomeView(el) {
   // The whole lists for the counts; the first 8 of each as rows.
   const attention = open.filter((t) => t.sla === 'breached' || t.awaitingAgent);
   const mine = open.filter((t) => t.assignee?.id === ctx.user.id);
-  // How long, for the line under a count: "3 days", "5 h", "20 min".
-  const age = (iso) => relative(iso).replace(/^in | ago$/g, '');
   const oldest = (rows, at) => rows.map(at).filter(Boolean).sort()[0];
   const waiting = open.filter((t) => t.awaitingAgent);
   const late = open.filter((t) => t.sla === 'breached');
@@ -86,16 +104,9 @@ export async function helpdeskHomeView(el) {
   const metric = (label, n, view, note, kind = '') => html`<li><a class="hd-metric ${n && kind ? kind : ''}" href="#/helpdesk/tickets?view=${view}">
       <span class="hd-metric-label">${label}</span><strong>${n}</strong><small>${note}</small></a></li>`;
   // A ticket row: priority, ref and subject, who asked, and what the desk owes them next.
-  const owe = (t) => {
-    if (t.status === 'pending') return html`<span class="hd-due">Waiting on requester</span>`;
-    const due = t.firstResponseAt ? t.resolutionDue : t.firstResponseDue;
-    if (!due) return html`<span class="hd-due">No target</span>`;
-    const what = t.firstResponseAt ? 'Resolve' : 'Reply';
-    const late = new Date(due) < Date.now();
-    return html`<span class="hd-due ${late ? 'late' : t.sla === 'due_soon' ? 'soon' : ''}" title="${what} by ${when(due)}">${late ? `${what} ${age(due)} late` : `${what} ${relative(due)}`}</span>`;
-  };
+  const owe = (t) => (t.status === 'pending' ? html`<span class="hd-due">Waiting on requester</span>` : dueText(t) || html`<span class="hd-due">No target</span>`);
   const row = (t, { why = false } = {}) => html`<li><a class="hd-row" href="#/helpdesk/tickets/${t.id}">
-      <span class="hd-pri p-${t.priority}">${TICKET_PRIORITY[t.priority] || t.priority}</span>
+      ${priorityText(t.priority)}
       <span class="hd-row-main"><span class="hd-row-title"><span class="mono">${t.ref}</span> ${t.subject}</span>
         <small>${t.requester.name}${why && t.awaitingAgent ? ' · replied, waiting on the desk' : ''}${t.assignee && why ? ` · ${t.assignee.name}` : why ? ' · unassigned' : ''}</small></span>
       ${owe(t)}</a></li>`;
@@ -149,16 +160,20 @@ export async function ticketQueueView(el, _params, query) {
     mount(el.querySelector('#list'), list.length
       ? html`<table class="table clickable hd-table">
           <thead><tr><th>Ticket</th><th>Subject</th><th>Requester</th><th>Status</th><th>Priority</th><th>Assignee</th><th>Due</th><th>Updated</th></tr></thead>
-          <tbody>${list.map((t) => html`<tr data-id="${t.id}" class="${t.awaitingAgent && UNRESOLVED_TICKET.includes(t.status) ? 'unread' : ''}">
+          <tbody>${list.map((t) => {
+            // The requester wrote last: a dot and a bold subject (not a coloured stripe).
+            const waiting = t.awaitingAgent && UNRESOLVED_TICKET.includes(t.status);
+            return html`<tr data-id="${t.id}" class="${waiting ? 'waiting' : ''}">
             <td><a class="mono" href="#/helpdesk/tickets/${t.id}">${t.ref}</a><small>${TICKET_CHANNEL[t.channel]}</small></td>
-            <td><strong>${t.subject}</strong><small>${t.category}${t.asset ? ` · ${t.asset.tag}` : ''}</small></td>
+            <td><span class="hd-subj">${waiting ? html`<span class="hd-dot" title="Waiting on the desk"><span class="sr-only">Waiting on the desk: </span></span>` : ''}${t.subject}</span><small>${t.category}${t.asset ? ` · ${t.asset.tag}` : ''}</small></td>
             <td>${t.requester.name}<small>${t.requester.email || ''}</small></td>
-            <td>${statusBadge(t.status)}</td>
-            <td>${priorityBadge(t.priority)}</td>
+            <td>${statusText(t.status)}</td>
+            <td>${priorityText(t.priority)}</td>
             <td>${t.assignee ? t.assignee.name : html`<span class="muted">Unassigned</span>`}</td>
-            <td>${slaCell(t)}</td>
+            <td>${dueText(t) || html`<span class="muted">—</span>`}</td>
             <td>${when(t.updatedAt)}${t.lastActivity ? html`<small>${t.lastActivity.role === 'requester' ? 'by requester' : t.lastActivity.by}</small>` : ''}</td>
-          </tr>`)}</tbody></table>`
+          </tr>`;
+          })}</tbody></table>`
       : html`<div class="empty"><p>No tickets here.</p></div>`);
     el.querySelectorAll('#list tbody tr').forEach((tr) => tr.addEventListener('click', (e) => {
       if (!e.target.closest('a')) location.hash = `#/helpdesk/tickets/${tr.dataset.id}`;
@@ -167,7 +182,7 @@ export async function ticketQueueView(el, _params, query) {
 
   mount(el, html`
     <header class="page-head">
-      <div><h1>Tickets</h1><p class="muted"><span id="count"></span>. Bold rows are waiting on the desk.</p></div>
+      <div><h1>Tickets</h1><p class="muted"><span id="count"></span>. A dot and a bold subject mark tickets waiting on the desk.</p></div>
       <div class="actions"><a class="btn primary" href="#/helpdesk/new">+ Log a ticket</a></div>
     </header>
     <nav class="tabs">${Object.entries(VIEWS).map(([k, v]) => html`<a href="#/helpdesk/tickets?view=${k}" data-view="${k}">${v}</a>`)}</nav>
@@ -209,7 +224,7 @@ export async function ticketView(el, { id }) {
         <div><a class="back" href="#/helpdesk/tickets">← Tickets</a>
           <p class="tag-line mono">${t.ref} · ${TICKET_CHANNEL[t.channel]}</p>
           <h1>${t.subject}</h1>
-          <p class="muted hd-sub">${statusBadge(t.status)} ${priorityBadge(t.priority)} <span>${t.requester.name}${t.requester.email ? ` <${t.requester.email}>` : ''} · opened ${when(t.createdAt)}</span></p></div>
+          ${facts(statusText(t.status), priorityText(t.priority), dueText(t), html`<span class="muted">${t.requester.name}${t.requester.email ? ` <${t.requester.email}>` : ''}, opened ${when(t.createdAt)}</span>`)}</div>
         <div class="actions">${mayUseModule('projects') ? html`<button class="btn" id="to-project" title="This is project work: make it a task in a project">Add to a project</button>` : ''}${can('crm.edit') && mayUseModule('crm') ? html`<button class="btn" id="to-lead" title="This is a sales enquiry: make it a lead in Sales & CRM">Send to Sales & CRM</button>` : ''}${can('helpdesk.manage') ? html`<button class="btn danger ghost" id="delete">Delete</button>` : ''}</div>
       </header>
       ${t.viewers.length ? html`<div class="notice"><p>${t.viewers.join(', ')} ${t.viewers.length === 1 ? 'is' : 'are'} also viewing this ticket.</p></div>` : ''}
@@ -253,9 +268,9 @@ export async function ticketView(el, { id }) {
           <section class="card">
             <h2>Service level</h2>
             <dl class="hd-dl">
-              <div><dt>First response</dt><dd>${t.firstResponseAt ? html`${when(t.firstResponseAt)} ${new Date(t.firstResponseAt) <= new Date(t.firstResponseDue) ? badge('Met', 'green') : badge('Late', 'amber')}` : html`due ${when(t.firstResponseDue)} ${slaCell(t)}`}</dd></div>
+              <div><dt>First response</dt><dd>${t.firstResponseAt ? html`${when(t.firstResponseAt)} ${new Date(t.firstResponseAt) <= new Date(t.firstResponseDue) ? html`<span class="hd-met">Met</span>` : html`<span class="hd-met late">Late</span>`}` : html`due ${when(t.firstResponseDue)}<small>${dueText(t) || ''}</small>`}</dd></div>
               <div><dt>Resolution</dt><dd>${t.resolvedAt ? when(t.resolvedAt) : `due ${when(t.resolutionDue)}`}</dd></div>
-              <div><dt>Requester</dt><dd>${t.requester.name}${t.requester.external ? html` ${badge('Outside the company', 'gray')}` : ''}<small>${t.requester.email || 'No email on file'}</small>${t.requester.phone ? html`<small>${t.requester.phone}</small>` : ''}${t.requester.organization ? html`<small>${t.requester.organization}</small>` : ''}</dd></div>
+              <div><dt>Requester</dt><dd>${t.requester.name}${t.requester.external ? html`<small>Outside the company</small>` : ''}<small>${t.requester.email || 'No email on file'}</small>${t.requester.phone ? html`<small>${t.requester.phone}</small>` : ''}${t.requester.organization ? html`<small>${t.requester.organization}</small>` : ''}</dd></div>
               ${t.publicUrl ? html`<div><dt>Requester's tracking link</dt><dd><button type="button" class="link" id="copy-track">Copy link</button><small>Opens this ticket for the requester without signing in. Share only with them.</small></dd></div>` : ''}
               ${t.ccs.length ? html`<div><dt>Copied</dt><dd>${t.ccs.join(', ')}</dd></div>` : ''}
             </dl>
@@ -442,7 +457,7 @@ export async function myTicketView(el, { id }) {
     mount(el, html`<div class="hd-page">
       <header class="page-head">
         <div><a class="back" href="#/helpdesk/mine">← My tickets</a><p class="tag-line mono">${t.ref}</p><h1>${t.subject}</h1>
-          <p class="muted hd-sub">${statusBadge(t.status)} <span>${t.category} · opened ${when(t.createdAt)}${t.assignee ? ` · handled by ${t.assignee.name}` : ''}</span></p></div>
+          ${facts(statusText(t.status), html`<span class="muted">${t.category}, opened ${when(t.createdAt)}${t.assignee ? `, handled by ${t.assignee.name}` : ''}</span>`)}</div>
         ${active ? html`<div class="actions"><button class="btn" id="solved">My problem is solved</button></div>` : ''}
       </header>
       <section class="card">${thread(t, { agentView: false })}</section>
