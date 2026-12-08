@@ -332,6 +332,30 @@ function wireScan(el, eventId, onChange, searchBox) {
   el.querySelectorAll('[data-scan]').forEach((b) => b.addEventListener('click', scan));
 }
 
+// The Excel and CSV downloads (0.86): fetched first, so a refusal (signed out, or no longer the Super
+// Administrator) shows its reason instead of being saved as a broken file.
+function wireDownloads(root) {
+  root.querySelectorAll('a[download][href^="/api/customapp/"]').forEach((a) => a.addEventListener('click', async (e) => {
+    e.preventDefault();
+    try {
+      const res = await fetch(a.getAttribute('href'), { credentials: 'same-origin' });
+      if (!res.ok) {
+        if (res.status === 401) window.dispatchEvent(new Event('auth:expired'));
+        throw new Error((await res.json().catch(() => ({}))).error || `The download failed (${res.status}).`);
+      }
+      const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || 'export';
+      const url = URL.createObjectURL(await res.blob());
+      const link = Object.assign(document.createElement('a'), { href: url, download: name });
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  }));
+}
+
 // ----- Find guest, and the guest sheet -----
 export async function findGuestView(el, params, query) {
   const { events, canCreate, id } = await pickEvent(query);
@@ -359,8 +383,10 @@ export async function findGuestView(el, params, query) {
     <div class="ca-groupbar ca-removebar" data-removebar hidden role="region" aria-label="Selected guests"></div>
     <p class="ca-walkin-row"><button type="button" class="btn" data-walkin>${icon('userPlus', 16)} Add walk-in</button> <small class="muted">Someone not on the list, or tick guests waiting for a table to seat them together.</small></p>
     ${ev.role === 'super' ? html`<p class="ca-walkin-row"><button type="button" class="btn" data-add-guest>${icon('plus', 16)} Add guest</button> <small class="muted">Put one guest on the list by hand, with their details.</small></p>` : ''}
-    ${ev.role === 'super' ? html`<p class="ca-walkin-row"><button type="button" class="btn" data-upload-guests>${icon('upload', 16)} Upload guest list</button> <small class="muted">A CSV or Excel file: new guests are added, guests already on the list are updated by their Ref.</small></p>` : ''}`);
+    ${ev.role === 'super' ? html`<p class="ca-walkin-row"><button type="button" class="btn" data-upload-guests>${icon('upload', 16)} Upload guest list</button> <small class="muted">A CSV or Excel file: new guests are added, guests already on the list are updated by their Ref.</small></p>` : ''}
+    ${ev.role === 'super' ? html`<p class="ca-walkin-row ca-export-row"><span class="ca-export-btns"><a class="btn" href="/api/customapp/events/${id}/export.xlsx?kind=guests" download data-export="xlsx">${icon('download', 16)} Export to Excel</a> <a class="btn" href="/api/customapp/events/${id}/export.csv?kind=guests" download data-export="csv">${icon('download', 16)} Export to CSV</a></span> <small class="muted">The whole guest list, every guest with their details, arrival and seat, whatever the search above shows. The download is in the audit log.</small></p>` : ''}`);
   wireSwitcher(el, '/customapp/find');
+  wireDownloads(el);
   let lastGuests = [];
   const picker = groupPicker(el, id, { onChange: () => search(), getGuests: () => lastGuests.filter((g) => g.arrival?.state === 'checked_in' && !g.seat) });
   el.querySelector('[data-walkin]').addEventListener('click', () => addWalkIn(id, ev, () => search()));
@@ -1331,9 +1357,11 @@ export async function eventControlView(el, params, query) {
       ${ev.window?.opensAt ? html`<p class="small">Window: ${fmtManila(ev.window.opensAt)} to ${ev.window.closesAt ? fmtManila(ev.window.closesAt) : 'the end of the day'} (Manila time) · status ${ev.status}</p>` : html`<p class="small muted">No window set yet (Setup).</p>`}
     </section>
     ${sa ? html`<section class="card"><h2>${icon('download')} Exports, the printed plan and the offline pack</h2>
-      <p class="muted small">The JSON export (format customapp.event/1) is the event's recovery copy: every guest, every seat claim, the change log, with a fingerprint (sha256). The CSV files, the seating plan and the offline pack are made from it. Each download is in the audit log.</p>
+      <p class="muted small">The JSON export (format customapp.event/1) is the event's recovery copy: every guest, every seat claim, the change log, with a fingerprint (sha256). The Excel and CSV files, the seating plan and the offline pack are made from it. Each download is in the audit log.</p>
       <div class="actions ca-actions"><button type="button" class="btn" data-dl="json">${icon('download', 16)} Event export (JSON)</button>
+        <a class="btn" href="${base}/export.xlsx?kind=guests" download>${icon('table', 16)} Guests (Excel)</a>
         <a class="btn" href="${base}/export.csv?kind=guests" download>${icon('table', 16)} Guests (CSV)</a>
+        <a class="btn" href="${base}/export.xlsx?kind=seating" download>${icon('table', 16)} Seating (Excel)</a>
         <a class="btn" href="${base}/export.csv?kind=seating" download>${icon('table', 16)} Seating (CSV)</a>
         <a class="btn" href="${base}/plan.html" target="_blank" rel="noopener">${icon('file', 16)} Printable seating plan</a>
         <a class="btn" href="${base}/pack.html" target="_blank" rel="noopener" data-pack>${icon('file', 16)} Offline pack (print)</a></div>
@@ -1798,6 +1826,7 @@ export async function eventControlView(el, params, query) {
       toast(err.message, 'error');
     }
   });
+  wireDownloads(el);
   el.querySelector('[data-dl="json"]')?.addEventListener('click', async () => {
     const exp = await api.get(`${base}/export.json`);
     const url = URL.createObjectURL(new Blob([JSON.stringify(exp, null, 2)], { type: 'application/json' }));

@@ -4528,8 +4528,11 @@ a.dm-main:hover strong { color: var(--brand-text); }
   .ca-scan-fab:focus-visible { outline: 3px solid var(--brand-text); outline-offset: 3px; }
   /* Find guest (0.84.6): the end of the scrolling list clears the floating Scan QR button. */
   #ca-results { padding-bottom: 76px; }
-  /* Room under the last card for the round button. */
-  .ca-walkin-row { margin-bottom: 72px; }
+  /* Room under the last row on Find guest for the round button, so it no longer covers that row
+     scrolled to the end (0.86: until then this rule lost to the base .ca-walkin-row margin below, which comes later
+     with the same weight; the :not()s make this one weigh more).
+     Not in a card (My queue's Find guest), which the button does not reach. */
+  .ca-walkin-row:not(.card *):not(:has(~ .ca-walkin-row)) { margin-bottom: 72px; }
 }
 .ca-scan.modal { max-width: 460px; }
 .ca-scan-view { position: relative; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; border-radius: var(--radius-sm); background: #111; }
@@ -4810,6 +4813,7 @@ a.dm-main:hover strong { color: var(--brand-text); }
 .ca-split { font-weight: 600; margin: 4px 0 10px; }
 .ca-walkin-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 0; }
 .ca-walkin-row .btn { min-height: 44px; }
+.ca-export-btns { display: inline-flex; gap: 8px; flex-wrap: wrap; }
 .ca-approval { border-left: 3px solid var(--warn); padding-left: 10px; }
 .ca-inbox-list { list-style: none; margin: 0; padding: 0; }
 .ca-inbox-item { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 2px; }

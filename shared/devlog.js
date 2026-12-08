@@ -29,6 +29,19 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.86.0-alpha',
+    date: '2026-12-08',
+    title: 'Events: export the guest list to Excel or CSV',
+    modules: ['customapp'],
+    notes: 'Asked for by the client: "The Yep tool guestlist should also have an export to csv or excel feature as well." The Excel workbook is written with Node alone (server/xlsx.js, on server/zip.js); the CSV and the workbook are made from the same rows of the export v1 (exportRows), so they carry the same columns. The Super Administrator only, as every export: the list holds guests\' emails and mobiles.',
+    changes: [
+      ['new', 'customapp', 'Find guest: Export to Excel and Export to CSV (the Super Administrator): the whole guest list, every guest with their details, arrival, table and seat, source and whether still on the list, whatever the search shows. In the audit log.'],
+      ['new', 'customapp', 'Event control → Exports: Guests (Excel) and Seating (Excel) beside the CSV files (GET …/export.xlsx?kind=guests|seating). The workbook has a bold, frozen header row with filter buttons, columns sized to their text, table and seat numbers as numbers; text that looks like a formula stays text.'],
+      ['fixed', 'customapp', 'Find guest on a phone: scrolled to the end, the round Scan QR button no longer covers the last button under the list (Add walk-in for staff; for the Super Administrator now Export). The room left under it was never applied: the rule lost to a later one of the same weight. Found by the bug hunt.'],
+      ['improved', 'customapp', 'The Excel and CSV downloads (Find guest and Event control) are fetched first, so one that is refused (signed out, or no longer the Super Administrator) shows its reason on screen instead of saving a broken file. Found by the bug hunt.'],
+    ],
+  },
+  {
     version: '0.85.9-alpha',
     date: '2026-12-06',
     title: 'Top bar menus open on hover with a mouse; drop-downs fade',

@@ -22,7 +22,8 @@ import { roomOf, queueBoard, pollReply, exceptionsOf, workloadOf, substituteLine
 import { referralFor, qrKeyHashOf } from './public.js';
 import { eventCan } from './engine.js';
 import { historyOf } from './changes.js';
-import { rowsOfUpload, previewImport, importIssues, eventExport, exportCsv, planHtml, packHtml, IMPORT_LIMITS } from './io.js';
+import { rowsOfUpload, previewImport, importIssues, eventExport, exportCsv, exportXlsx, planHtml, packHtml, IMPORT_LIMITS } from './io.js';
+import { XLSX_TYPE } from '../../xlsx.js';
 
 export function mutation(handler) {
   if (typeof handler !== 'function' || handler.constructor?.name === 'AsyncFunction') throw new Error('An event write must be a synchronous function (see mutation() in server/customapp/events/routes.js).');
@@ -328,6 +329,14 @@ export function registerEventRoutes(route, db, { ctx, audit, requirePassword = (
     const exp = theExport(ev);
     audit?.record('customapp.export', { entity: 'caEvent', entityId: ev.id, label: ev.name, note: `CSV (${kind}), seq ${exp.seq}` });
     return download(`﻿${exportCsv(exp, kind, { names: names() })}`, 'text/csv; charset=utf-8', fileName(ev, `${kind}.csv`));
+  });
+  // The same list as an Excel workbook (0.86): the columns of the CSV, a frozen header with filters.
+  route('GET', `${base}/export.xlsx`, 'customapp.use', ({ user, params, query }) => {
+    const { ev } = access(user, params.id, 'super');
+    const kind = query.kind === 'seating' ? 'seating' : 'guests';
+    const exp = theExport(ev);
+    audit?.record('customapp.export', { entity: 'caEvent', entityId: ev.id, label: ev.name, note: `Excel (${kind}), seq ${exp.seq}` });
+    return download(exportXlsx(exp, kind, { names: names() }), XLSX_TYPE, fileName(ev, `${kind}.xlsx`));
   });
   route('GET', `${base}/plan.html`, 'customapp.use', ({ user, params }) => {
     const { ev } = access(user, params.id, 'super');

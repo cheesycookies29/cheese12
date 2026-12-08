@@ -5,7 +5,9 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fixture, company, eventWith } from './support/customapp-kit.js';
-import { exportEvent, exportHash, exportCsv, planHtml, packHtml, roomSvg, EXPORT_FORMAT } from '../server/customapp/events/io.js';
+import { exportEvent, exportHash, exportCsv, exportRows, exportXlsx, readXlsxRows, planHtml, packHtml, roomSvg, EXPORT_FORMAT } from '../server/customapp/events/io.js';
+import { xlsxBook, colName, XLSX_TYPE } from '../server/xlsx.js';
+import { readZip } from '../server/pdf/office-core.js';
 
 const GOLDEN = new URL('./support/customapp-export-golden.json', import.meta.url);
 const NOW = '2026-12-09T12:34:00.000Z';
@@ -84,13 +86,65 @@ describe('US-012: Export JSON v1, CSV and printable plan', () => {
   test('GIVEN a staffer and the Super Administrator WHEN each requests the exports THEN only the Super Administrator gets them', async () => {
     const c = await company();
     const e = await eventWith(c);
-    for (const url of ['export.json', 'export.csv?kind=guests', 'export.csv?kind=seating', 'plan.html', 'invariants']) {
+    for (const url of ['export.json', 'export.csv?kind=guests', 'export.csv?kind=seating', 'export.xlsx?kind=guests', 'export.xlsx?kind=seating', 'plan.html', 'invariants']) {
       assert.equal((await c.as.sam('GET', `${e.base}/${url}`)).code, 'needs_super_admin', url);
       assert.equal((await c.admin('GET', `${e.base}/${url}`)).code, 'needs_super_admin', `${url}: a CORE administrator neither`);
     }
     assert.equal((await c.as.lead('GET', `${e.base}/export.json`)).format, 'customapp.event/1');
     const audit = fs.readFileSync(`${c.dir}/audit-log.jsonl`, 'utf8');
     assert.match(audit, /"action":"customapp.export"/, 'every export is in the audit log');
+  });
+});
+
+describe('0.86: the guest list and seating as an Excel workbook', () => {
+  test('GIVEN an export WHEN made into .xlsx THEN it holds the same rows as the CSV, read back by the importer\'s own reader', () => {
+    const exp = exportEvent(sample(), { now: NOW });
+    const names = { 'u-sam': 'Sam Staff' };
+    for (const kind of ['guests', 'seating']) {
+      const rows = exportRows(exp, kind, { names });
+      const book = exportXlsx(exp, kind, { names });
+      // The reader stops a row at its last filled cell (empty cells are not written).
+      const asRead = (r) => { const out = r.map((v) => (v == null ? '' : String(v))); while (out.length && out.at(-1) === '') out.pop(); return out; };
+      assert.deepEqual(readXlsxRows(book), rows.map(asRead), kind);
+    }
+    assert.equal(exportCsv(exp, 'guests', { names }).split('\r\n')[0], exportRows(exp, 'guests')[0].join(','), 'the CSV and the workbook share the header');
+  });
+  test('GIVEN text that looks like a formula, numbers and characters XML cannot hold WHEN written THEN formulas stay text, numbers are numbers, nothing breaks the file', () => {
+    const book = xlsxBook([['Ref', 'Name', 'Table'], ['=HYPERLINK("x")', 'A & B <C> "D"\u0001\u0007 \ud800', 5], ['+63 917', '', 12]], { sheet: 'Guests: [all]' });
+    const zip = readZip(book);
+    const sheet = zip.read('xl/worksheets/sheet1.xml').toString('utf8');
+    assert.doesNotMatch(sheet, /<f>/, 'no formula cell');
+    assert.match(sheet, /<c r="A2" t="inlineStr"><is><t xml:space="preserve">=HYPERLINK\(&quot;x&quot;\)<\/t>/);
+    assert.match(sheet, /<c r="C2"><v>5<\/v><\/c>/, 'a number cell');
+    assert.match(sheet, /A &amp; B &lt;C&gt; &quot;D&quot; <\/t>/, 'escaped; control characters and the lone surrogate dropped');
+    assert.match(sheet, /<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"\/>/);
+    assert.match(sheet, /<autoFilter ref="A1:C3"\/>/);
+    assert.match(sheet, /<c r="A1" s="1" t="inlineStr">/, 'the header is bold');
+    assert.match(zip.read('xl/workbook.xml').toString('utf8'), /<sheet name="Guests all" sheetId="1"/, 'a sheet name Excel takes');
+    for (const part of ['[Content_Types].xml', '_rels/.rels', 'xl/_rels/workbook.xml.rels', 'xl/styles.xml']) assert.ok(zip.has(part), part);
+    assert.deepEqual(readXlsxRows(book)[2], ['+63 917', '', '12']);
+    assert.deepEqual([0, 25, 26, 27, 51, 52, 701, 702].map(colName), ['A', 'Z', 'AA', 'AB', 'AZ', 'BA', 'ZZ', 'AAA']);
+    const nameOf = (sheet) => readZip(xlsxBook([['a']], { sheet })).read('xl/workbook.xml').toString('utf8').match(/<sheet name="([^"]*)"/)[1];
+    assert.equal(nameOf(`${'A'.repeat(30)}'x`), 'A'.repeat(30), 'no apostrophe left at the end after the cut');
+    assert.equal(nameOf('history'), 'History 1', 'History is Excel\'s own');
+    assert.equal(nameOf("'''"), 'Sheet1');
+  });
+  test('GIVEN the Super Administrator WHEN .../export.xlsx?kind=guests is requested THEN an Excel file with every guest downloads, and it is in the audit log', async () => {
+    const c = await company();
+    const e = await eventWith(c, { rows: [['A1', 'Ana', 'Cruz', 'Acme', '', 'ana@example.com', '0917 000 1111', 'regular', '', '', ''], ['A2', 'Ben', 'Lim', '=1+1', '', '', '', 'regular', '', '', '']] });
+    const res = await c.as.lead('GET', `${e.base}/export.xlsx?kind=guests`);
+    assert.equal(res.headers['Content-Type'], XLSX_TYPE);
+    assert.match(res.headers['Content-Disposition'], /attachment; filename="test-gala-.*guests\.xlsx"/);
+    assert.equal(res.headers['Cache-Control'], 'no-store');
+    const rows = readXlsxRows(res);
+    assert.equal(rows[0][0], 'Ref');
+    assert.deepEqual(rows.slice(1).map((r) => [r[1], r[2], r[4]]).sort(), [['Ana', 'Cruz', 'Acme'], ['Ben', 'Lim', '=1+1']]);
+    assert.ok(rows.slice(1).every((r) => /^TG-\d{4}$/.test(r[0])), 'each guest with their ref');
+    const seating = await c.as.lead('GET', `${e.base}/export.xlsx?kind=seating`);
+    assert.match(seating.headers['Content-Disposition'], /seating\.xlsx"/);
+    assert.deepEqual(readXlsxRows(seating)[0], ['Table', 'Seat', 'Ref', 'Name', 'Company', 'Class', 'Status', 'Arrived']);
+    const audit = fs.readFileSync(`${c.dir}/audit-log.jsonl`, 'utf8');
+    assert.match(audit, /Excel \(guests\)/);
   });
 });
 

@@ -9,6 +9,9 @@ order: 2
 
 ## December 2026
 
+### Export the guest list to Excel or CSV (0.86.0)
+- **Events → Find guest** has **Export to Excel** and **Export to CSV** for the Super Administrator: the whole guest list with each guest's details, arrival and seat. The Excel file has a frozen header row with filters. **Event control → Exports** adds **Guests (Excel)** and **Seating (Excel)** beside the CSV files. See [Events](custom-app-events).
+
 ### Top bar menus open when you point at them (0.85.9)
 - With a mouse, **Modules**, **Chat**, **Notifications** and the menu under your name open when you rest the pointer on them and close a moment after you move away. Clicking still works, and a menu you click or use stays open. Tapping on a phone or tablet, and the keyboard, work as before. Drop-down menus now fade in and out. See [Getting started](getting-started).
 

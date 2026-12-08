@@ -1410,6 +1410,49 @@ await journey('Find guest: the Super Administrator adds a guest, edits their det
   if (left.length) throw new Error('The removed guest is still on the list.');
 });
 
+// Export the guest list (0.86): Excel and CSV at the foot of Find guest, the whole list whatever the
+// search shows; the Super Administrator only.
+await journey('Find guest: the Super Administrator exports the whole guest list to Excel and CSV; staff see neither', async (pages) => {
+  const X = await journeyEvent('Export Gala', [['X1', 'Xena', 'Export', 'Acme', 'Banking', 'x1@example.com', '0917 777 2001', 'regular', ''], ['X2', 'Yuri', 'Sheet', '=1+1', 'Banking', '', '', 'preferred', '']]);
+  const s = await signIn('event.demo');
+  pages.push(s);
+  await s.goto(`${BASE}/#/customapp/find?e=${X.id}`);
+  await s.waitForSelector('[data-walkin]');
+  if (await s.locator('[data-export]').count()) throw new Error('Staff are offered the export.');
+  // On a phone, scrolled to the end, the round Scan QR button leaves the last row under the list clear.
+  await s.setViewportSize({ width: 390, height: 844 });
+  await s.waitForSelector('.ca-scan-fab');
+  await s.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await s.waitForTimeout(300);
+  const covered = await s.evaluate(() => {
+    const f = document.querySelector('.ca-scan-fab').getBoundingClientRect();
+    return [...[...document.querySelectorAll('.ca-walkin-row')].at(-1).querySelectorAll('.btn, small')].some((b) => { const r = b.getBoundingClientRect(); return r.right > f.left && r.left < f.right && r.bottom > f.top && r.top < f.bottom; });
+  });
+  if (covered) throw new Error('On a phone the Scan QR button covers the last row under the list.');
+  const p = await signIn('eventlead.demo');
+  pages.push(p);
+  await p.goto(`${BASE}/#/customapp/find?e=${X.id}`);
+  await p.waitForSelector('[data-export=xlsx]');
+  await p.fill('#ca-q', 'Xena');
+  const [xl] = await Promise.all([p.waitForEvent('download'), p.click('[data-export=xlsx]')]);
+  if (!/\.guests\.xlsx$/.test(xl.suggestedFilename())) throw new Error(`Excel file named ${xl.suggestedFilename()}`);
+  const { readXlsxRows } = await import('../server/customapp/events/io.js');
+  const rows = readXlsxRows(fs.readFileSync(await xl.path()));
+  const names = rows.slice(1).map((r) => `${r[1]} ${r[2]} · ${r[4]}`).sort().join('; ');
+  if (rows[0][0] !== 'Ref' || names !== 'Xena Export · Acme; Yuri Sheet · =1+1') throw new Error(`The Excel file holds: ${rows[0].slice(0, 3)} / ${names}`);
+  const [cv] = await Promise.all([p.waitForEvent('download'), p.click('[data-export=csv]')]);
+  const csv = fs.readFileSync(await cv.path(), 'utf8');
+  if (!csv.startsWith('\ufeffRef,First name,Surname') || csv.trim().split('\r\n').length !== 3 || !csv.includes(`"'=1+1"`)) throw new Error(`The CSV file: ${csv.slice(0, 200)}`);
+  // A refused download says why on screen; nothing is saved.
+  await p.$eval('[data-export=xlsx]', (a) => a.setAttribute('href', '/api/customapp/events/no-such-event/export.xlsx?kind=guests'));
+  let saved = false;
+  p.once('download', () => (saved = true));
+  await p.click('[data-export=xlsx]');
+  await p.waitForSelector('#toast.show.error', { timeout: 5000 });
+  await p.waitForTimeout(500);
+  if (saved) throw new Error('A refused export was saved as a file.');
+});
+
 // Select, then remove (0.85.6): tick guests, or Select all (loading the rest of a long list), then
 // Remove selected, one confirm for all of them.
 await journey('Find guest: the Super Administrator selects guests (a tap, Select all on a search, Select all of a long list) and removes them at once', async (pages) => {

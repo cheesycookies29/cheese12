@@ -9,6 +9,7 @@
 //    and the printable seating plan made from it.
 import { createHash, randomUUID } from 'node:crypto';
 import { parseCsv } from '../../../shared/csv.js';
+import { xlsxBook } from '../../xlsx.js';
 import { readZip, parseXml, kid, kids, textOf, dropPrefixes } from '../../pdf/office-core.js';
 import { tableCounts, seatClassOf } from '../../../shared/customapp/seating.js';
 import { roomGeometry, chairPoint, ROOM_DRAW } from '../../../shared/customapp/room.js';
@@ -290,7 +291,9 @@ const csv = (rows) => `${rows.map((r) => r.map(csvCell).join(',')).join('\r\n')}
 // Where a guest came from, in words: the imported list, a walk-in or substitute staff recorded, or
 // added at the door on the guest page (check-in by name, 0.76).
 const sourceText = (g) => (g.source === 'guest-page' ? 'Added at the door (guest page)' : g.classification !== 'unlisted' ? 'Guest list' : g.substituteFor || g.approval?.kind === 'substitute' ? 'Substitute' : 'Walk-in');
-export function exportCsv(exp, kind = 'guests', { names = {} } = {}) {
+// The rows of the guest list or seating export, the header first: the CSV and the Excel workbook
+// (0.86) are made from the same rows, so they always carry the same columns.
+export function exportRows(exp, kind = 'guests', { names = {} } = {}) {
   const tables = new Map(exp.tables.map((t) => [t.id, t]));
   const industries = new Map((exp.event.industries || []).map((i) => [i.id, i.name]));
   const arrival = (g) => ({ expected: 'Expected', checked_in: 'Checked in', cancelled: 'Cancelled' })[g.arrival?.state] || '';
@@ -298,14 +301,17 @@ export function exportCsv(exp, kind = 'guests', { names = {} } = {}) {
     const rows = [['Table', 'Seat', 'Ref', 'Name', 'Company', 'Class', 'Status', 'Arrived']];
     const seated = exp.guests.filter((g) => g.seat).sort((a, b) => (tables.get(a.seat.tableId)?.number ?? 0) - (tables.get(b.seat.tableId)?.number ?? 0) || (a.seat.seatNo ?? 99) - (b.seat.seatNo ?? 99));
     for (const g of seated) rows.push([tables.get(g.seat.tableId)?.number ?? '', g.seat.seatNo ?? '', g.ref, g.name?.display, g.company, CLASS_LABELS[g.classification], SEAT_LABELS[g.seat.status] || g.seat.status, arrival(g)]);
-    return csv(rows);
+    return rows;
   }
   const rows = [['Ref', 'First name', 'Surname', 'Designation', 'Company', 'Industry', 'Class', 'RSVP', 'Email', 'Mobile', 'Owner', 'Arrival', 'Checked in at', 'Table', 'Seat', 'Seat status', 'Desk only', 'Source', 'Active']];
   for (const g of exp.guests) {
     rows.push([g.ref, g.name?.first, g.name?.last, g.designation, g.company, industries.get(g.industryId) || g.industryText || '', CLASS_LABELS[g.classification], g.rsvp, g.email, g.mobile, names[g.ownerUserId] || '', arrival(g), g.arrival?.at ? fmtManila(g.arrival.at) : '', g.seat ? tables.get(g.seat.tableId)?.number ?? '' : '', g.seat?.seatNo ?? '', g.seat ? SEAT_LABELS[g.seat.status] || g.seat.status : '', g.deskOnly ? 'Yes' : '', sourceText(g), g.active === false ? 'No (removed)' : 'Yes']);
   }
-  return csv(rows);
+  return rows;
 }
+export const exportCsv = (exp, kind = 'guests', opts = {}) => csv(exportRows(exp, kind, opts));
+// The same rows as an Excel workbook: table and seat numbers are numbers, every other cell text.
+export const exportXlsx = (exp, kind = 'guests', opts = {}) => xlsxBook(exportRows(exp, kind, opts), { sheet: kind === 'seating' ? 'Seating' : 'Guests', at: exp.exportedAt });
 
 // ----- The printable seating plan, from the export -----
 // One page of HTML that prints cleanly (black on white, a table per block, never split across
