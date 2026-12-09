@@ -293,6 +293,23 @@ export function registerCashRoutes(route, fx) {
     save();
     return dvView(d);
   });
+  // Unreleased checks (PL-52, PL-53): checks issued (the voucher paid by check) that the payee has not
+  // received yet (no Box E), as of a date, for one year's checks or all. Checks are stale after six months.
+  route('GET', '/api/finance/unreleased-checks', 'finance:finance.view', ({ query }) => {
+    const asOf = /^\d{4}-\d{2}-\d{2}$/.test(query.asOf || '') ? query.asOf : fx.today();
+    const year = /^\d{4}$/.test(query.year || '') ? query.year : '';
+    const fund = query.fund ? String(query.fund) : '';
+    const days = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+    const rows = D().finDvs
+      .filter((d) => d.status === 'paid' && d.checkNo && !d.lddapId && d.paidDate <= asOf && (!year || d.paidDate.startsWith(year)) && (!fund || d.fund === fund) && !(d.receipt && d.receipt.date <= asOf))
+      .map((d) => {
+        const age = days(d.paidDate, asOf);
+        return { id: d.id, dvNo: d.no, checkNo: d.checkNo, date: d.paidDate, fund: d.fund, payee: fx.cardName(d.payeeId), particulars: d.particulars, amount: d.net, account: fx.accountTitle(fx.cashAccount(d.fund, d.mode, d.bankId)), age, stale: age > 180 };
+      })
+      .sort((a, b) => a.date.localeCompare(b.date) || a.checkNo.localeCompare(b.checkNo));
+    const funds = [...new Set(rows.map((r) => r.fund))].sort().map((f) => ({ fund: f, count: rows.filter((r) => r.fund === f).length, total: round2(sum(rows.filter((r) => r.fund === f), (r) => r.amount)) }));
+    return { asOf, year, fund, rows, funds, total: round2(sum(rows, (r) => r.amount)), stale: rows.filter((r) => r.stale).length };
+  });
   route('POST', '/api/finance/dvs/:id/cancel', 'finance', ({ user, params, body }) => {
     const d = fx.byId(D().finDvs, params.id) || fail('Voucher not found.', 404);
     if (!userCan(user, 'finance.disburse') && !userCan(user, 'finance.accounts')) fail('Your account cannot cancel vouchers.', 403);

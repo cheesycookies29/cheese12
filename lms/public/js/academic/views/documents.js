@@ -195,6 +195,7 @@ function docBody(p, doc) {
       ${!p.terms.length ? html`<tr><td colspan="5">No grades on record.</td></tr>` : ''}</tbody>
       <tfoot><tr><td colspan="3">General weighted average: <strong>${gwaText(p.gwa)}</strong></td><td colspan="2" class="num">Units earned: <strong>${p.earned}</strong></td></tr></tfoot></table>
       <p class="doc-note">*** Nothing follows ***</p>
+      ${p.remarks?.length ? html`<p class="doc-remarks"><strong>Remarks:</strong> ${p.remarks.join('; ')}</p>` : ''}
       <p class="doc-note small">Grading: 1.00 (highest) to ${fmtGrade(ac.settings?.passingGrade ?? 3)} (lowest passing); 5.00 failed; INC incomplete; DRP dropped. Valid only with the registrar's signature and the school's dry seal, or when checked online with the code below.</p>`;
   }
   if (p.type === 'cog') {

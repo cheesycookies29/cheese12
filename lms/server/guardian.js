@@ -61,6 +61,7 @@ export function registerGuardianRoutes(route, ctx, { standing, resultFor, isOpen
   function activityState(x, r, studentId) {
     if (r.score != null) return 'scored';
     if (r.submitted) return r.toGrade ? 'to-grade' : 'handed-in';
+    if (x.inClass) return 'in-class'; // done in class: the teacher enters the score
     if (dueBeforeEnrolled?.(x, studentId)) return 'before-enrolled'; // due before the student joined the class: not counted as behind
     const now = nowLocal();
     if (x.opensAt && now < x.opensAt) return 'not-open';
@@ -73,7 +74,7 @@ export function registerGuardianRoutes(route, ctx, { standing, resultFor, isOpen
       const r = resultFor(x, studentId);
       const type = data().activityTypes.find((t) => t.id === x.typeId);
       return {
-        id: x.id, title: x.title, kind: x.kind || 'task', type: type?.name || '', opensAt: x.opensAt || '', dueAt: x.dueAt || '', points: x.points,
+        id: x.id, title: x.title, kind: x.kind || 'task', type: type?.name || '', opensAt: x.opensAt || '', dueAt: x.dueAt || '', points: x.points, inClass: Boolean(x.inClass),
         state: activityState(x, r, studentId), score: r.score, late: Boolean(r.late), submittedAt: r.submittedAt || null, attempts: r.attempts ?? null,
       };
     })

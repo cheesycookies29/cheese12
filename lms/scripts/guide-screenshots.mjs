@@ -101,7 +101,7 @@ try {
       // "click": selectors to click in order; "fill:<selector>|<text>" types into a field instead
       // (e.g. a password before Continue), and "select:<selector>|<value>" chooses in a list.
       for (const sel of s.click || []) {
-        const fill = /^fill:(.+)\|(.*)$/.exec(sel);
+        const fill = /^fill:([^|]+)\|([\s\S]*)$/.exec(sel);
         const choose = /^select:(.+)\|(.*)$/.exec(sel);
         if (fill) await page.fill(fill[1], fill[2], { timeout: 8000 });
         else if (choose) await page.selectOption(choose[1], choose[2], { timeout: 8000 });

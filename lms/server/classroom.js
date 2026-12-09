@@ -101,7 +101,7 @@ export function registerClassroomRoutes(route, ctx) {
       if (user.role === 'student') {
         // To do: open work not handed in yet, soonest first, and anything overdue that still accepts work.
         out.due = live
-          .filter((a) => isOpen(a) && !resultFor(a, user.id).submitted && !dueBeforeEnrolled(a, user.id))
+          .filter((a) => !a.inClass && isOpen(a) && !resultFor(a, user.id).submitted && !dueBeforeEnrolled(a, user.id))
           .sort((a, b) => (a.dueAt || '9').localeCompare(b.dueAt || '9'))
           .slice(0, 8)
           .map((a) => ({ ...listView(a), overdue: Boolean(a.dueAt && nowLocal() > a.dueAt), class: classes.find((c) => c.id === a.sectionId) }));
@@ -236,7 +236,10 @@ export function registerClassroomRoutes(route, ctx) {
       opensAt: b.opensAt ? String(b.opensAt).slice(0, 16) : '',
       dueAt: b.dueAt ? String(b.dueAt).slice(0, 16) : '',
       points: Number(b.points),
-      allowLate: kind === 'task' && Boolean(b.allowLate),
+      allowLate: kind === 'task' && !b.inClass && Boolean(b.allowLate),
+      // Done in class (a recitation, a seatwork, a laboratory output): nothing is handed in, the teacher
+      // enters the scores (LMS-PL-20).
+      inClass: kind === 'task' && Boolean(b.inClass),
       published: Boolean(b.published),
     };
     if (!x.title) fail('Title is required.');
@@ -312,9 +315,13 @@ export function registerClassroomRoutes(route, ctx) {
     if (!a.teacher && !x.published) fail('Assignment not found.', 404);
     const subs = data().submissions.filter((s) => s.assignmentId === x.id);
     if (a.teacher) {
-      const submitted = new Set(subs.map((s) => s.studentId));
+      const submitted = new Set(subs.filter((s) => s.submittedAt).map((s) => s.studentId));
       const missing = studentsOf(x.sectionId).filter((e) => !submitted.has(e.studentId)).map((e) => findById(data().users, e.studentId)).filter(Boolean).map((u) => ({ id: u.id, name: u.name, studentNo: u.studentNo || '' }));
-      return { ...x, class: sectionView(data(), a.section), submissions: subs.map(submissionView).sort((p, q) => p.student.name.localeCompare(q.student.name)), missing };
+      const roster = studentsOf(x.sectionId).map((e) => findById(data().users, e.studentId)).filter(Boolean).map((u) => {
+        const sub = subs.find((s) => s.studentId === u.id);
+        return { id: u.id, name: u.name, studentNo: u.studentNo || '', score: sub?.score ?? null, handedIn: Boolean(sub?.submittedAt) };
+      }).sort((p, q) => p.name.localeCompare(q.name));
+      return { ...x, class: sectionView(data(), a.section), submissions: subs.filter((s) => s.submittedAt).map(submissionView).sort((p, q) => p.student.name.localeCompare(q.student.name)), missing, roster };
     }
     const mine = subs.find((s) => s.studentId === user.id);
     return { ...listView(x), class: sectionView(data(), a.section), mine: mine ? submissionView(mine) : null, closed: !isOpen(x), notOpenYet: Boolean(x.opensAt && nowLocal() < x.opensAt) };
@@ -347,6 +354,7 @@ export function registerClassroomRoutes(route, ctx) {
     const a = access(user, x.sectionId);
     if (!x.published) fail('Assignment not found.', 404);
     if (x.kind === 'quiz') fail('Quizzes are answered from the quiz page.');
+    if (x.inClass) fail('This activity is done in class: your teacher records your score.');
     if (a.enrollment.status !== 'enrolled') fail('This class has ended; submissions are closed.');
     if (x.opensAt && nowLocal() < x.opensAt) fail('This activity has not opened yet.');
     const late = Boolean(x.dueAt && nowLocal() > x.dueAt);
@@ -398,6 +406,46 @@ export function registerClassroomRoutes(route, ctx) {
     }
     save();
     return submissionView(s);
+  }, { module: 'assignments' });
+
+  // Enter scores for the whole class at once (LMS-PL-20): work done in class, or on paper, is scored
+  // without a hand-in. A blank leaves a student unscored (handed-in work goes back to "to grade").
+  route('PUT', '/api/assignments/:id/scores', 'teacher', ({ user, params, body }) => {
+    const x = findAssignment(params.id);
+    const a = teacherOnly(access(user, x.sectionId));
+    if (x.kind === 'quiz') fail('Quiz scores come from the attempts.');
+    const scores = body.scores && typeof body.scores === 'object' ? body.scores : {};
+    const inClass = new Set(studentsOf(x.sectionId).map((e) => e.studentId));
+    const changed = [];
+    for (const [studentId, raw] of Object.entries(scores)) {
+      if (!inClass.has(studentId)) fail('A student in the list is not in this class.');
+      let sub = data().submissions.find((s) => s.assignmentId === x.id && s.studentId === studentId);
+      if (raw === '' || raw == null) {
+        if (!sub || sub.score == null) continue;
+        if (!sub.submittedAt) data().submissions.splice(data().submissions.indexOf(sub), 1); // nothing handed in: no record left
+        else Object.assign(sub, { score: null, gradedAt: null });
+        continue;
+      }
+      const score = Number(raw);
+      if (!(score >= 0 && score <= x.points)) fail(`Scores must be between 0 and ${x.points}.`);
+      if (sub?.score === score) continue;
+      if (!sub) {
+        sub = { id: randomUUID(), assignmentId: x.id, studentId, score: null, feedback: '', gradedAt: null, attempts: 0, text: '', link: '', fileId: null, submittedAt: null, late: false, inClass: true };
+        data().submissions.push(sub);
+      }
+      const was = sub.score;
+      Object.assign(sub, { score, gradedAt: iso(), gradedBy: user.name });
+      changed.push({ studentId, first: was == null });
+    }
+    for (const first of [true, false]) {
+      const to = changed.filter((c) => c.first === first).map((c) => c.studentId);
+      if (to.length) ctx.notify?.(to, {
+        system: 'lms', kind: 'submission.scored', title: `${user.name} ${first ? 'scored' : 'changed the score of'} your work on ${x.title}`,
+        body: `${classLabel(a.section)} · See your score`, link: `/lms/#/assignments/${x.id}`,
+      }, { actorId: user.id });
+    }
+    save();
+    return { ok: true, changed: changed.length };
   }, { module: 'assignments' });
 
   // ----- Grades -----

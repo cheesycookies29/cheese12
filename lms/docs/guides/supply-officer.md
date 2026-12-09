@@ -54,13 +54,15 @@ Try this with the demo school: sign in as `supply.demo` (password `demo1234`).
 ### Turn a purchase request into a purchase order
 
 1. Open **Purchase requests → Approved** and open the PR.
-2. Choose **Prepare PO**. The items come over from the PR.
+2. Choose **Prepare PO**. The items and the PR's **APP reference** come over from the PR.
 3. Pick the supplier, the mode of procurement, the delivery date (**Deliver by**), fund, office, place of delivery and payment term.
 4. For each item, check the **Kind** (*Supply*, *Semi-expendable*, *PPE* or *Service*) and the **Account**. Supplies come from the stock list. A unit cost of ₱50,000 or more is PPE; below that, semi-expendable.
 5. Optionally, enter the quotations under **Abstract of quotations (optional)**.
 6. Choose **Save PO**.
 
-ATLAS refuses a mode whose ceiling the order exceeds (Small Value Procurement and Direct Acquisition), and a blacklisted supplier. You can also choose **New PO** on **Purchase orders** to order without a PR.
+ATLAS refuses a mode whose ceiling the order exceeds (Small Value Procurement and Direct Acquisition), and a blacklisted supplier. You can also choose **New PO** on **Purchase orders** to order without a PR; then type the **APP reference** yourself.
+
+> **Note:** Nothing is bought outside the approved Annual Procurement Plan (RA 12009). Every submitted PR, and every PO made without one, cites its APP line in **APP reference** (for example *APP 2027, item 14*). It prints on the PR and the PO. There is no switch to turn this off; an urgent purchase outside the APP needs an approved APP amendment first.
 
 ### Request the PO's obligation
 
@@ -168,6 +170,7 @@ One entry is posted per fund, with lines for each PPE class (Dr depreciation exp
 | Property reports | RPCPPE and the count of semi-expendable property |
 | Disbursement vouchers | Payments to suppliers (view) |
 | LDDAP-ADA | ADA payments (view) |
+| Unreleased checks | Checks not yet received by the payee (view) |
 | Cash advances | Outstanding advances (view) |
 | Taxes withheld | Taxes withheld from suppliers (view) |
 | Official receipts | Collections (view) |

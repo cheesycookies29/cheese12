@@ -79,7 +79,9 @@ test('procure to pay: PR → PO with its ORS → IAR (stock, property, payable) 
   const b = await funds(f);
   const item = await f.supply.post('/api/finance/items', { stockNo: 'OS-001', description: 'Bond paper, A4, 80gsm', unit: 'ream', code: '10404010', reorderPoint: 10 });
   // An office files a purchase request; only the approving officer approves it.
-  const pr = await f.teach.post('/api/finance/prs', { office: 'CCS', fund: '01', purpose: 'Supplies and a laptop for the computing laboratory', submit: true,
+  // Every submitted PR cites its line in the approved APP (RA 12009); a draft may wait.
+  await assert.rejects(f.teach.post('/api/finance/prs', { office: 'CCS', fund: '01', purpose: 'Chairs', submit: true, items: [{ description: 'Chair', unit: 'pc', qty: 2, unitCost: 900 }] }), /Annual Procurement Plan/);
+  const pr = await f.teach.post('/api/finance/prs', { office: 'CCS', fund: '01', purpose: 'Supplies and a laptop for the computing laboratory', appRef: 'APP 2026, item 7', submit: true,
     items: [{ itemId: item.id, qty: 100, unitCost: 250 }, { description: 'Laptop, Core i5, 16GB', unit: 'unit', qty: 1, unitCost: 65000 }] });
   assert.equal(pr.status, 'submitted');
   await assert.rejects(f.supply.post(`/api/finance/prs/${pr.id}/approve`), status(403));
@@ -90,8 +92,11 @@ test('procure to pay: PR → PO with its ORS → IAR (stock, property, payable) 
   await assert.rejects(f.supply.post('/api/finance/pos', { prId: pr.id, supplierId: f.supplier.id, mode: 'Direct Acquisition', deliveryDate: '2026-08-20', items: [items[0], { ...items[1], qty: 3 }] }), /Direct Acquisition is for contracts up to ₱200,000/);
   // Not for more than the approved request (₱90,000).
   await assert.rejects(f.supply.post('/api/finance/pos', { prId: pr.id, supplierId: f.supplier.id, mode: 'Small Value Procurement', deliveryDate: '2026-08-20', items: [items[0], { ...items[1], unitCost: 66000 }] }), /more than the approved purchase request/);
+  // A PO made without a PR cites the APP itself.
+  await assert.rejects(f.supply.post('/api/finance/pos', { supplierId: f.supplier.id, deliveryDate: '2026-08-20', items: [items[0]] }), /Annual Procurement Plan/);
   let po = await f.supply.post('/api/finance/pos', { prId: pr.id, supplierId: f.supplier.id, mode: 'Small Value Procurement', date: '2026-08-01', deliveryDate: '2026-08-08', items });
   assert.equal(po.total, 89500);
+  assert.equal(po.appRef, 'APP 2026, item 7');
   await assert.rejects(f.head.post(`/api/finance/pos/${po.id}/approve`), /obligated by the budget office first/);
   po = await f.supply.post(`/api/finance/pos/${po.id}/ors`, { allotments: { MOOE: b.al.id, CO: b.alCo.id } });
   const ors = await f.budget.get(`/api/finance/obligations/${po.ors.id}`);
@@ -410,7 +415,7 @@ test('review fixes: no double payment, obligations follow deliveries, all-or-not
   await assert.rejects(f.cash.post('/api/finance/lddaps', { dvIds: [dv.id] }), /not an approved ADA voucher/);
   // A PO's obligation cannot be edited down, and its voucher pays an accepted delivery only, up to its value.
   const item = await f.supply.post('/api/finance/items', { stockNo: 'P-1', description: 'Paper', unit: 'ream', code: '10404010' });
-  const pr = await f.teach.post('/api/finance/prs', { office: 'CCS', fund: '01', purpose: 'Paper', submit: true, items: [{ itemId: item.id, qty: 10, unitCost: 250 }] });
+  const pr = await f.teach.post('/api/finance/prs', { office: 'CCS', fund: '01', purpose: 'Paper', appRef: 'APP 2026, item 2', submit: true, items: [{ itemId: item.id, qty: 10, unitCost: 250 }] });
   await f.head.post(`/api/finance/prs/${pr.id}/approve`);
   let po = await f.supply.post('/api/finance/pos', { prId: pr.id, supplierId: f.supplier.id, deliveryDate: '2026-08-20', items: [{ itemId: item.id, category: 'supply', qty: 10, unitCost: 250, description: 'Paper', unit: 'ream', code: '10404060' }] });
   assert.equal(po.items[0].code, '10404010', 'a stock item keeps its own inventory account');
@@ -547,4 +552,35 @@ test('controls (council 2026-12-09): a voided check number is never issued again
   p = await f.head.post(`/api/finance/property/${chair.id}/disposal/reject`, { reason: 'Use it in the faculty room' });
   assert.equal(p.status, 'in-stock');
   assert.deepEqual(p.history.slice(-4).map((h) => h.action), ['Reported for disposal: Destruction (beyond repair) (waiting for approval)', 'Disposal withdrawn', 'Reported for disposal: Donation (waiting for approval)', 'Disposal not approved']);
+});
+
+test('unreleased checks (PL-52, PL-53): paid by check, not yet received, as of a date and by year; stale after six months', async () => {
+  const env = setup({ today: '2027-03-10' });
+  const f = await office(env);
+  const b = await funds(f);
+  const pay = async (amount, date, checkNo) => {
+    const ors = await f.budget.post('/api/finance/obligations', { fund: '01', payeeId: f.janitor.id, particulars: `Services ${checkNo}`, lines: [{ allotmentId: b.al.id, code: '50212020', amount }] });
+    await f.budget.post(`/api/finance/obligations/${ors.id}/obligate`, { date: date < '2027' ? date : '2026-12-15' }); // 2026 allotments
+    const dv = await f.cash.post('/api/finance/dvs', { fund: '01', payeeId: f.janitor.id, orsId: ors.id, gross: amount, nature: 'services', mode: 'check', particulars: `Services ${checkNo}`, date, submit: true });
+    await f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, date });
+    await f.head.post(`/api/finance/dvs/${dv.id}/approve`);
+    return f.cash.post(`/api/finance/dvs/${dv.id}/pay`, { checkNo, date });
+  };
+  const old = await pay(1000, '2026-08-03', '9001');
+  const late26 = await pay(2000, '2026-12-01', '9002');
+  await pay(3000, '2027-01-05', '9003');
+  // 9002 is released (Box E) in December.
+  await f.cash.post(`/api/finance/dvs/${late26.id}/receipt`, { receivedBy: 'CleanPro rep', date: '2026-12-20' });
+  let r = await f.cash.get('/api/finance/unreleased-checks?year=2026&asOf=2027-03-10');
+  assert.deepEqual(r.rows.map((x) => [x.checkNo, x.age, x.stale]), [['9001', 219, true]]);
+  assert.equal(r.total, old.net);
+  assert.equal(r.stale, 1);
+  // As of mid-December, 9002 was still out.
+  r = await f.cash.get('/api/finance/unreleased-checks?year=2026&asOf=2026-12-15');
+  assert.deepEqual(r.rows.map((x) => x.checkNo), ['9001', '9002']);
+  // All years, today.
+  r = await f.cash.get('/api/finance/unreleased-checks?year=&asOf=2027-03-10');
+  assert.deepEqual(r.rows.map((x) => x.checkNo), ['9001', '9003']);
+  assert.deepEqual(r.funds.map((x) => [x.fund, x.count]), [['01', 2]]);
+  await assert.rejects(f.stud.get('/api/finance/unreleased-checks'), status(403));
 });

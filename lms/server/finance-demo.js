@@ -247,9 +247,10 @@ export function addFinanceDemo(data, ctx) {
     H.post(`/api/finance/dvs/${dv.id}/approve`);
     return C.post(`/api/finance/dvs/${dv.id}/pay`, { checkNo: String(check++), date });
   };
+  let appItem = 3;
   const procure = ({ office, fund = '01', purpose, prItems, poItems, supplier, mode = 'Small Value Procurement', allotments, d0, deliverIn, deliveredAfter, payDays, pay = 'check' }) => {
     const requester = (people[{ CCS: 'maria', CA: 'ramon', ADM: 'nestor', REG: 'rosa' }[office]] && data.users.find((u) => u.id === people[{ CCS: 'maria', CA: 'ramon', ADM: 'nestor', REG: 'rosa' }[office]].userId)) || sup;
-    const pr = as(requester).post('/api/finance/prs', { office, fund, date: d0, purpose, submit: true, items: prItems, requesterTitle: 'Head of office' });
+    const pr = as(requester).post('/api/finance/prs', { office, fund, date: d0, purpose, appRef: `APP ${d0.slice(0, 4)}, item ${appItem++}`, submit: true, items: prItems, requesterTitle: 'Head of office' });
     H.post(`/api/finance/prs/${pr.id}/approve`);
     const date = addDays(d0, 3);
     let po = S.post('/api/finance/pos', { prId: pr.id, supplierId: supplier.id, mode, date, deliveryDate: addDays(date, deliverIn), place: 'Supply Office, Administration Building', paymentTerm: 'Upon complete delivery and acceptance', items: poItems, office });
@@ -297,7 +298,7 @@ export function addFinanceDemo(data, ctx) {
   A.post(`/api/finance/dvs/${dv3.id}/certify`, { docsComplete: true, date: at(0.84) });
 
   // A purchase request waiting for the head's approval, and one for the procurement unit.
-  as(custodian('rosa').userId ? data.users.find((u) => u.id === custodian('rosa').userId) : sup).post('/api/finance/prs', { office: 'REG', fund: '05', date: at(0.9), purpose: 'Security paper and toner for transcripts and certifications', submit: true, items: [{ description: 'Security paper, A4, with dry seal watermark', unit: 'ream', qty: 20, unitCost: 1450 }, { description: 'Toner cartridge, laser printer', unit: 'piece', qty: 6, unitCost: 3900 }] });
+  as(custodian('rosa').userId ? data.users.find((u) => u.id === custodian('rosa').userId) : sup).post('/api/finance/prs', { office: 'REG', fund: '05', date: at(0.9), purpose: 'Security paper and toner for transcripts and certifications', appRef: `APP ${at(0.9).slice(0, 4)}, item 21`, submit: true, items: [{ description: 'Security paper, A4, with dry seal watermark', unit: 'ream', qty: 20, unitCost: 1450 }, { description: 'Toner cartridge, laser printer', unit: 'piece', qty: 6, unitCost: 3900 }] });
 
   // ----- Requisitions and issues; RSMI for each month before this one -----
   const ris = (who, office, purpose, lines, d, issue = true) => {

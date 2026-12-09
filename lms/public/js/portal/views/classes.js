@@ -273,12 +273,13 @@ export function taskDialog(c, a, onDone, types) {
       <label class="field"><span>Opens (optional)</span><input type="datetime-local" name="opensAt" value="${a?.opensAt || ''}" /></label>
       <label class="field"><span>Due</span><input type="datetime-local" name="dueAt" value="${a?.dueAt || ''}" /></label>
       <label class="field"><span>Points<em>*</em></span><input type="number" name="points" min="1" max="1000" value="${a?.points ?? 100}" required /></label>
+      <label class="field check span-3"><input type="checkbox" name="inClass" ${a?.inClass ? 'checked' : ''} /> <span>Done in class (recitation, seatwork, laboratory): nothing is handed in; you enter the scores</span></label>
       <label class="field check span-3"><input type="checkbox" name="allowLate" ${a?.allowLate ? 'checked' : ''} /> <span>Accept late work (marked late)</span></label>
       <label class="field check span-3"><input type="checkbox" name="published" ${!a || a.published ? 'checked' : ''} /> <span>Students can see it</span></label>
     </div>`,
     async onSubmit(form) {
       const v = formData(form);
-      const body = { ...v, kind: 'task', allowLate: Boolean(v.allowLate), published: Boolean(v.published) };
+      const body = { ...v, kind: 'task', inClass: Boolean(v.inClass), allowLate: !v.inClass && Boolean(v.allowLate), published: Boolean(v.published) };
       const saved = await (a ? api.put(`/api/assignments/${a.id}`, body) : api.post(`/api/classes/${c.id}/assignments`, body));
       toast('Saved.');
       onDone(saved);
@@ -291,8 +292,10 @@ async function activities(el, c) {
   const teacher = c.role === 'teacher';
   const typeName = (id) => types.find((t) => t.id === id)?.name || 'Activity';
   const status = (a) => {
+    if (teacher && a.inClass) return html`<strong>${a.graded}/${a.students}</strong> scored`;
     if (teacher) return html`<strong>${a.submitted}/${a.students}</strong> done${a.toGrade ? html` · <span class="badge amber">${a.toGrade} to grade</span>` : ''}`;
     const m = a.mine;
+    if (a.inClass && m?.score == null) return html`<span class="badge gray">Done in class</span>`;
     if (m?.inProgress && !m.submitted) return html`<span class="badge blue">In progress</span>`;
     if (!m && a.beforeEnrolled) return html`<span class="badge gray" title="It was due before you enrolled in this class: not counted as missed. Ask the teacher if you should still do it.">Due before you enrolled</span>`;
     if (!m) return a.open ? html`<span class="badge brand">To do</span>` : a.dueAt && a.dueAt < nowLocal() ? html`<span class="badge red">Missed</span>` : html`<span class="badge gray">Not open yet</span>`;
@@ -305,9 +308,9 @@ async function activities(el, c) {
     ${list.length ? html`<div class="card scroll-x"><table class="table clickable">
       <thead><tr><th>Activity</th><th>Type</th><th>Window</th><th>Points</th><th>${teacher ? 'Progress' : 'Status'}</th></tr></thead>
       <tbody>${list.map((a) => html`<tr data-href="${activityHref(a)}">
-        <td><span style="display:flex;gap:10px;align-items:center"><span class="item-ic ${a.kind === 'quiz' ? 'info' : ''}">${icon(a.kind === 'quiz' ? 'quiz' : 'task')}</span><span><strong>${a.title}</strong><small>${a.kind === 'quiz' ? `${a.questionCount} question${a.questionCount === 1 ? '' : 's'}${a.quiz?.timeLimit ? ` · ${a.quiz.timeLimit} min` : ' · no time limit'}${a.quiz?.attempts ? ` · ${a.quiz.attempts} attempt${a.quiz.attempts === 1 ? '' : 's'}` : ' · unlimited attempts'}` : a.allowLate ? 'Late work accepted' : 'Assignment'}${a.published ? '' : ' · draft'}</small></span></span></td>
+        <td><span style="display:flex;gap:10px;align-items:center"><span class="item-ic ${a.kind === 'quiz' ? 'info' : ''}">${icon(a.kind === 'quiz' ? 'quiz' : 'task')}</span><span><strong>${a.title}</strong><small>${a.kind === 'quiz' ? `${a.questionCount} question${a.questionCount === 1 ? '' : 's'}${a.quiz?.timeLimit ? ` · ${a.quiz.timeLimit} min` : ' · no time limit'}${a.quiz?.attempts ? ` · ${a.quiz.attempts} attempt${a.quiz.attempts === 1 ? '' : 's'}` : ' · unlimited attempts'}` : a.inClass ? 'Done in class' : a.allowLate ? 'Late work accepted' : 'Assignment'}${a.published ? '' : ' · draft'}</small></span></span></td>
         <td><span class="badge brand">${typeName(a.typeId)}</span></td>
-        <td>${a.opensAt ? html`<small>Opens ${fmtDateTime(a.opensAt)}</small>` : ''}${a.dueAt ? dueText(a.dueAt, a.kind === 'quiz' ? 'Closes' : 'Due') : 'No due date'}</td>
+        <td>${a.opensAt ? html`<small>Opens ${fmtDateTime(a.opensAt)}</small>` : ''}${a.inClass ? (a.dueAt ? html`In class · ${fmtDateTime(a.dueAt)}` : 'In class') : a.dueAt ? dueText(a.dueAt, a.kind === 'quiz' ? 'Closes' : 'Due') : 'No due date'}</td>
         <td>${a.points}</td><td>${status(a)}</td></tr>`)}</tbody>
     </table></div>` : empty('No activities yet', teacher ? 'Create an assignment, or a quiz or exam with automatic grading.' : '')}`);
   el.querySelectorAll('tr[data-href]').forEach((tr) => tr.addEventListener('click', () => (location.hash = tr.dataset.href)));

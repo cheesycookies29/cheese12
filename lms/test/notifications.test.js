@@ -237,7 +237,7 @@ test('Finance: purchase requests, requisitions and vouchers wait for the right o
   const accountant = await as('accountant.demo');
   const cashier = await as('cashier.demo');
   // A purchase request: the approving officer; approved: back to the requester.
-  const pr = await teacher.post('/api/finance/prs', { purpose: 'Projector for room 204', items: [{ description: 'Projector', unit: 'unit', qty: 1, unitCost: 25000 }], submit: true });
+  const pr = await teacher.post('/api/finance/prs', { purpose: 'Projector for room 204', appRef: 'APP 2026, item 9', items: [{ description: 'Projector', unit: 'unit', qty: 1, unitCost: 25000 }], submit: true });
   const n = await newest(head);
   assert.equal(n.title, `Maria Santos submitted purchase request ${pr.no}`);
   assert.equal(n.body, 'Projector for room 204 · Waiting for your approval');
@@ -251,7 +251,8 @@ test('Finance: purchase requests, requisitions and vouchers wait for the right o
   const draft = await teacher.post('/api/finance/prs', { purpose: 'Chairs', items: [{ description: 'Chair', unit: 'pc', qty: 4, unitCost: 900 }] });
   await readAll(head);
   assert.equal(await count(head), 0);
-  await teacher.post(`/api/finance/prs/${draft.id}/submit`);
+  await assert.rejects(teacher.post(`/api/finance/prs/${draft.id}/submit`), /Annual Procurement Plan/);
+  await teacher.post(`/api/finance/prs/${draft.id}/submit`, { appRef: 'APP 2026, item 11' });
   assert.equal((await newest(head)).title, `Maria Santos submitted purchase request ${draft.no}`);
   await head.post(`/api/finance/prs/${draft.id}/cancel`, { reason: 'Use the old chairs' });
   assert.equal((await newest(teacher)).title, `Alicia Bautista cancelled your purchase request ${draft.no}`);

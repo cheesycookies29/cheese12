@@ -2,7 +2,8 @@
 // (answers save as they go; it submits itself when time runs out), results with
 // per-question analysis, and scoring essays.
 import { api } from '../../api.js';
-import { html, mount, toast, fmtDateTime, confirmDialog, empty, raw, escape, dueText, downloadFile, toCsv, initials } from '../../ui.js';
+import { html, mount, modal, toast, fmtDateTime, confirmDialog, empty, raw, escape, dueText, downloadFile, toCsv, initials } from '../../ui.js';
+import { parseQuestions, formatQuestions } from '/shared/quiz-text.js';
 import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { classLabel } from '../common.js';
@@ -47,7 +48,8 @@ export async function quizEditView(el, { id, classId }) {
       </div></section>
       <div class="card-head"><h2>Questions <span class="badge brand" id="count"></span></h2><span class="muted" id="total"></span></div>
       <div id="questions"></div>
-      <section class="card"><div class="actions"><strong>Add a question:</strong>${Object.entries(TYPE_LABELS).map(([t, l]) => html`<button type="button" class="btn sm" data-add="${t}">${icon('plus', 14)} ${l.replace(' (you score it)', '')}</button>`)}</div></section>
+      <section class="card"><div class="actions"><strong>Add a question:</strong>${Object.entries(TYPE_LABELS).map(([t, l]) => html`<button type="button" class="btn sm" data-add="${t}">${icon('plus', 14)} ${l.replace(' (you score it)', '')}</button>`)}</div>
+        <div class="actions" style="margin-top:10px"><strong>Many at once:</strong><button type="button" class="btn sm" id="paste-q">${icon('clipboard', 14)} Paste questions</button><button type="button" class="btn sm" id="copy-q">${icon('layers', 14)} Copy from another quiz</button><button type="button" class="btn sm ghost" id="export-q">${icon('download', 14)} Save questions as text</button></div></section>
       <div class="actions end"><a class="btn" href="#/classes/${cls.id}/activities">Cancel</a><button class="btn primary" type="submit">${existing ? 'Save changes' : 'Create quiz'}</button></div>
     </form>`);
 
@@ -134,6 +136,82 @@ export async function quizEditView(el, { id, classId }) {
     render();
     box.lastElementChild?.querySelector('textarea')?.focus();
   }));
+
+  // Many questions at once (LMS-PL-18). A new quiz's untouched first question is replaced.
+  const addMany = (list) => {
+    if (state.length === 1 && !state[0].prompt.trim()) state.splice(0, 1);
+    state.push(...list);
+    render();
+    toast(`${list.length} question${list.length === 1 ? '' : 's'} added. Check them, then save the quiz.`);
+  };
+  el.querySelector('#paste-q').addEventListener('click', () => modal({
+    title: 'Paste questions',
+    subtitle: 'From a document or another system, in this format. Leave a blank line between questions.',
+    wide: true,
+    body: html`<div class="grid two">
+      <label class="field"><span>Questions</span><textarea name="text" style="min-height:320px;font-family:var(--mono, monospace)" placeholder="What does CPU stand for?
+A. Central Processing Unit
+B. Computer Personal Unit
+ANSWER: A"></textarea></label>
+      <div class="stack tight"><strong>The format</strong><pre class="pre small" style="white-space:pre-wrap;margin:0">What does CPU stand for?
+A. Central Processing Unit
+B. Computer Personal Unit
+ANSWER: A
+
+Which are prime numbers?
+A. 2
+B. 4
+C. 7
+ANSWER: A, C
+
+The sun rises in the east.
+ANSWER: TRUE
+
+Capital of the Philippines?
+ANSWER: Manila | City of Manila
+
+Explain recursion.
+ANSWER: ESSAY
+POINTS: 10</pre><p class="hint">One letter: one answer. Several letters: several answers. TRUE or FALSE, accepted answers separated by |, or ESSAY. POINTS is optional (1, essays 5).</p></div></div>`,
+    submitLabel: 'Add questions',
+    async onSubmit(form) {
+      const { questions, errors } = parseQuestions(form.querySelector('[name=text]').value);
+      if (errors.length) throw new Error(`${errors.slice(0, 3).join(' ')}${errors.length > 3 ? ` (and ${errors.length - 3} more)` : ''} Nothing was added.`);
+      if (!questions.length) throw new Error('Paste at least one question.');
+      addMany(questions);
+    },
+  }));
+  el.querySelector('#copy-q').addEventListener('click', async () => {
+    const quizzes = (await api.get('/api/teacher/quizzes')).filter((x) => x.id !== existing?.id && x.questionCount);
+    if (!quizzes.length) return toast('None of your other quizzes has questions yet.', 'error');
+    let picked = null;
+    const { form: dlg } = modal({
+      title: 'Copy questions from another quiz',
+      subtitle: 'Any quiz in a class you teach, this term or before. The copies are new questions: changing them does not change the other quiz.',
+      wide: true,
+      body: html`<label class="field"><span>Quiz</span><select name="quiz"><option value="">Choose a quiz…</option>${quizzes.map((x) => html`<option value="${x.id}">${x.title} · ${x.class}${x.term ? ` · ${x.term}` : ''} (${x.questionCount})</option>`)}</select></label><div id="pick-list" class="stack tight"></div>`,
+      submitLabel: 'Copy selected',
+      async onSubmit(form) {
+        if (!picked) throw new Error('Choose a quiz.');
+        const chosen = [...form.querySelectorAll('[name=q]:checked')].map((b) => picked.questions[Number(b.value)]);
+        if (!chosen.length) throw new Error('Tick the questions to copy.');
+        addMany(chosen.map(({ id, ...q }) => ({ ...structuredClone(q), options: q.options?.map((o) => ({ text: o.text, correct: o.correct })) })));
+      },
+    });
+    dlg.querySelector('[name=quiz]').addEventListener('change', async (e) => {
+      const list = dlg.querySelector('#pick-list');
+      picked = e.target.value ? await api.get(`/api/quizzes/${e.target.value}`) : null;
+      mount(list, picked ? html`<label class="field check"><input type="checkbox" id="pick-all" checked /> <span><strong>All ${picked.questions.length} questions</strong></span></label>
+        ${picked.questions.map((q, i) => html`<label class="field check"><input type="checkbox" name="q" value="${i}" checked /> <span>Q${i + 1}. ${q.prompt.length > 110 ? `${q.prompt.slice(0, 109)}…` : q.prompt} <small class="muted">${TYPE_LABELS[q.type]} · ${q.points} pt${q.points === 1 ? '' : 's'}</small></span></label>`)}` : '');
+      list.querySelector('#pick-all')?.addEventListener('change', (ev) => list.querySelectorAll('[name=q]').forEach((b) => (b.checked = ev.target.checked)));
+    });
+  });
+  el.querySelector('#export-q').addEventListener('click', () => {
+    const usable = state.filter((x) => x.prompt.trim());
+    if (!usable.length) return toast('There are no questions to save yet.', 'error');
+    const name = (el.querySelector('[name=title]').value || 'quiz').replace(/[^\w-]+/g, '-').toLowerCase();
+    downloadFile(`${name}-questions.txt`, formatQuestions(usable.map((x) => ({ ...x, options: x.options?.filter((o) => o.text.trim()) }))), 'text/plain');
+  });
 
   el.querySelector('#quiz').addEventListener('submit', async (e) => {
     e.preventDefault();

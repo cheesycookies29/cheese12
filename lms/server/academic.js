@@ -970,13 +970,16 @@ export function registerAcademicRoutes(route, ctx) {
     return requestView(r);
   });
 
+  // The TOR's remarks (UIS-PL-53): only the admission requirements not yet submitted, in fixed wording.
+  // There is no free text: the TOR prints from the record, and a remark goes away once the requirement is in.
+  const torRemarks = (st) => requirementsFor(profileOf(st.id)).filter((r) => !r.submitted).map((r) => `Lacking: ${r.name}`);
   // The content of a document, from the record as it is now. Saved with its code when issued.
   function documentPayload(type, st, termId) {
     const d = data();
     const rec = fullRecord(st, { role: 'registrar' });
     const school = { name: d.settings.schoolName, campus: rec.student.campus, logo: d.settings.branding.logo || '' };
     const base = { type, title: docType(type)?.label, school, student: rec.student, names: rec.names, profile: { sex: rec.profile.sex || '', birthDate: rec.profile.birthDate || '', address: rec.profile.address || '', citizenship: rec.profile.citizenship || '', previousSchool: rec.profile.previousSchool || '' }, registrar: S().registrar };
-    if (type === 'tor') return { ...base, terms: rec.terms.map((t) => ({ termName: t.termName, records: t.records.map(({ courseCode, courseTitle, units, grade, remark, school: from, percent }) => ({ courseCode, courseTitle, units, grade, remark, percent, from: from || '' })), gwa: t.gwa })), gwa: rec.evaluation.gwa, earned: rec.terms.reduce((a, t) => a + t.units, 0), curriculum: rec.evaluation.curriculum };
+    if (type === 'tor') return { ...base, terms: rec.terms.map((t) => ({ termName: t.termName, records: t.records.map(({ courseCode, courseTitle, units, grade, remark, school: from, percent }) => ({ courseCode, courseTitle, units, grade, remark, percent, from: from || '' })), gwa: t.gwa })), gwa: rec.evaluation.gwa, earned: rec.terms.reduce((a, t) => a + t.units, 0), curriculum: rec.evaluation.curriculum , remarks: torRemarks(st) };
     const tid = termId || d.settings.currentTermId;
     const tname = termName(tid);
     if (type === 'cog') {

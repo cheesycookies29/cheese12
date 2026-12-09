@@ -15,14 +15,15 @@ export async function assignmentView(el, { id }) {
   const teacher = 'submissions' in a;
   const back = [['/classes', ctx.user?.role === 'student' ? 'My classes' : 'My sections'], [`/classes/${a.class.id}/activities`, classLabel(a.class)]];
   mount(el, html`
-    ${pageHead(html`${a.title} ${a.published ? '' : statusBadge('pending', 'Draft')}`, html`${a.class.course.title} · ${dueText(a.dueAt)}${a.allowLate ? ' · late work accepted' : ''} · ${a.points} points`,
-      teacher ? html`<button class="btn" id="edit">${icon('edit', 16)} Edit</button><button class="btn danger ghost" id="delete">${icon('trash', 16)} Delete</button>` : '', back)}
+    ${pageHead(html`${a.title} ${a.published ? '' : statusBadge('pending', 'Draft')}`, html`${a.class.course.title} · ${a.inClass ? `Done in class${a.dueAt ? `, ${fmtDateTime(a.dueAt)}` : ''}` : dueText(a.dueAt)}${a.allowLate ? ' · late work accepted' : ''} · ${a.points} points`,
+      teacher ? html`<button class="btn primary" id="scores">${icon('edit', 16)} Enter scores</button><button class="btn" id="edit">${icon('edit', 16)} Edit</button><button class="btn danger ghost" id="delete">${icon('trash', 16)} Delete</button>` : '', back)}
     ${a.instructions ? html`<section class="card"><h2>Instructions</h2><p class="pre">${richText(a.instructions)}</p></section>` : ''}
     <div id="work" style="margin-top:16px"></div>`);
   const work = el.querySelector('#work');
   const redraw = () => assignmentView(el, { id });
   if (teacher) {
     teacherPart(work, a, redraw);
+    el.querySelector('#scores').addEventListener('click', () => scoresDialog(a, redraw));
     el.querySelector('#edit').addEventListener('click', async () => taskDialog(a.class, a, redraw, await api.get('/api/activity-types')));
     el.querySelector('#delete').addEventListener('click', async () => {
       if (!(await confirmDialog(`Delete “${a.title}” and all ${a.submissions.length} submission(s)?`))) return;
@@ -34,6 +35,12 @@ export async function assignmentView(el, { id }) {
 
 function studentPart(el, a, redraw) {
   const s = a.mine;
+  if (a.inClass) {
+    mount(el, html`<section class="card"><div class="card-head"><h2>Done in class</h2>${s?.score != null ? html`<span class="badge green">Scored ${s.score}/${a.points}</span>` : html`<span class="badge gray">Not scored yet</span>`}</div>
+      <p class="muted">Nothing is handed in here: this activity is done in class, and your teacher records your score.</p>
+      ${s?.feedback ? html`<div class="notice info" style="margin-top:12px">${icon('comment')}<p><strong>Feedback${s.gradedBy ? ` from ${s.gradedBy}` : ''}:</strong> ${s.feedback}</p></div>` : ''}</section>`);
+    return;
+  }
   const scored = s?.score != null;
   const canSubmit = !scored && !a.closed;
   let picked = null;
@@ -92,6 +99,16 @@ function studentPart(el, a, redraw) {
 
 function teacherPart(el, a, redraw) {
   const subs = a.submissions;
+  if (a.inClass) {
+    const scored = a.roster.filter((r) => r.score != null);
+    mount(el, html`
+      <div class="stats small"><div><small>Scored</small><strong>${scored.length}/${a.roster.length}</strong></div></div>
+      ${a.roster.length ? html`<div class="card scroll-x"><table class="table"><thead><tr><th>Student</th><th>Score</th></tr></thead>
+        <tbody>${a.roster.map((r) => html`<tr><td><span class="author"><span class="avatar">${initials(r.name)}</span><span><strong>${r.name}</strong><small>${r.studentNo}</small></span></span></td>
+          <td>${r.score != null ? html`<strong>${r.score}/${a.points}</strong>` : html`<span class="muted">—</span>`}</td></tr>`)}</tbody></table></div>
+        <p class="hint">Done in class: choose <strong>Enter scores</strong> to type everyone's score at once.</p>` : empty('No students yet')}`);
+    return;
+  }
   mount(el, html`
     <div class="stats small">
       <div><small>Handed in</small><strong>${subs.length}/${subs.length + a.missing.length}</strong></div>
@@ -143,4 +160,24 @@ function teacherPart(el, a, redraw) {
     });
   };
   el.querySelectorAll('[data-grade]').forEach((b) => b.addEventListener('click', () => grade(subs.find((x) => x.id === b.dataset.grade))));
+}
+
+// Every student's score on one screen (LMS-PL-20): work done in class or on paper, or a quicker way to
+// score many hand-ins. A blank leaves the student unscored.
+function scoresDialog(a, redraw) {
+  modal({
+    title: `Enter scores: ${a.title}`,
+    subtitle: `Out of ${a.points}. Leave a box blank for a student with no score.${a.inClass ? '' : ' Handed-in work you clear goes back to "to grade".'}`,
+    wide: true,
+    body: html`${a.roster.length ? html`<div class="scroll-x"><table class="table compact" id="score-grid"><thead><tr><th>Student</th><th>${a.inClass ? '' : 'Handed in'}</th><th class="score-cell">Score</th></tr></thead>
+      <tbody>${a.roster.map((r) => html`<tr><td><strong>${r.name}</strong><small>${r.studentNo}</small></td><td>${a.inClass ? '' : r.handedIn ? html`<span class="badge blue">Handed in</span>` : html`<span class="muted small">—</span>`}</td>
+        <td class="score-cell"><input class="grade-input" type="number" min="0" max="${a.points}" step="0.5" name="${r.id}" value="${r.score ?? ''}" aria-label="Score for ${r.name}" /></td></tr>`)}</tbody></table></div>` : empty('No students yet')}`,
+    submitLabel: 'Save scores',
+    async onSubmit(form) {
+      const scores = Object.fromEntries([...form.querySelectorAll('.grade-input')].map((i) => [i.name, i.value]));
+      const r = await api.put(`/api/assignments/${a.id}/scores`, { scores });
+      toast(r.changed ? `${r.changed} score${r.changed === 1 ? '' : 's'} saved.` : 'Saved.');
+      redraw();
+    },
+  });
 }

@@ -57,7 +57,7 @@ The voucher is ready for the cashier to pay by check or on an LDDAP-ADA. If some
 ### Approve a purchase request
 
 1. Open **Purchase requests**, then the **For approval** tab.
-2. Open the request and check the office, purpose, items and estimate.
+2. Open the request and check the office, purpose, **APP reference** (its line in the approved Annual Procurement Plan), items and estimate.
 3. Choose **Approve**.
 
 To turn a request down, choose **Cancel**, give the reason and choose **Cancel request**. The requester sees it as cancelled.
@@ -123,6 +123,7 @@ To refuse, choose **Do not approve** and give the reason; the item stays on the 
 | Property reports | Physical count reports of property |
 | Disbursement vouchers | Approve vouchers (Box D) |
 | LDDAP-ADA | ADA lists sent to the bank (view) |
+| Unreleased checks | Checks not yet received by the payee (view) |
 | Cash advances | Outstanding advances, with the overdue ones marked (view) |
 | Taxes withheld | Taxes withheld and remitted (view) |
 | Official receipts | Collections (view) |

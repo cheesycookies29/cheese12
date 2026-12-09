@@ -128,6 +128,8 @@ The payment entry is reversed and the voucher goes back to *to pay*. The voided 
 3. To correct something, choose **Reopen all**, fix it, and close again.
 4. After December, under **Year-end closing**, pick the year and the fund cluster and choose **Post closing entry**. It closes revenue and expenses to Accumulated Surplus/(Deficit), dated December 31. Do it once for each fund.
 
+At year end, **Unreleased checks** lists the checks written but not yet received by the payee as of 31 December, by fund, with the ones older than six months marked **Stale**; print it or download the CSV for the report of unreleased checks. See [Cashier](cashier#list-the-checks-not-yet-released).
+
 ### Keep the chart of accounts and the settings
 
 1. **Chart of accounts**: **Add account** adds an 8-digit code under an existing major group (only accounts COA has authorized). **Switch off** hides an account from new entries; accounts the modules post to stay on. A school's own account keeps its title once it is used in an entry (past reports show it); to rename it, switch it off and add a new one.
@@ -232,6 +234,7 @@ To write first to an employee at your campus, choose **New**, type part of their
 | Property reports | RPCPPE and the count of semi-expendable property |
 | Disbursement vouchers | Vouchers through Boxes A to E; certify here |
 | LDDAP-ADA | Lists of approved ADA payments |
+| Unreleased checks | Checks written but not yet received by the payee, with their age; the yearly report |
 | Cash advances | Outstanding advances; liquidate here |
 | Taxes withheld | Monthly summary and remittances, quarterly alphalist and BIR 2307 |
 | Orders of payment | Students' orders of payment from their assessments, by campus, and what was paid on each (the cashier receives the payments) |

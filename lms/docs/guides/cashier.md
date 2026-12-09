@@ -77,6 +77,19 @@ The voucher goes to the Chief Accountant's **For certification (Box C)** list. A
 
 Each voucher is paid to the bank account it was certified with (Box C): the payee's card must have one before the accountant certifies an LDDAP-ADA voucher. If the card is changed afterwards, the voucher says so and still pays the certified account; to pay another account, cancel the voucher and prepare it again. Each voucher's entry is posted to the Cash Disbursements Journal.
 
+### List the checks not yet released
+
+A check is *released* once the payee signs for it in Box E. Checks written but still in the cash office are listed in **Unreleased checks** (the yearly report of unreleased checks).
+
+1. Open **Unreleased checks**.
+2. Pick the year under **Checks issued in** (or *All years*), the **As of** date and the fund (or all funds), and choose **Show**.
+3. Each check shows its voucher, payee, net amount and the days it has been out; checks over six months old are marked **Stale**. The totals per fund are at the foot.
+4. Choose **CSV** or **Print** for the year-end report.
+
+![Unreleased checks](cashier-unreleased-checks.jpg)
+
+To release a check, open its voucher and fill in **Box E: receipt**; it then leaves the list. If the payee of a stale check still claims payment, the Chief Accountant voids it and the voucher is paid with a new check.
+
 ### Pay a payroll from ATLAS People
 
 Payroll vouchers come from the payroll office, already submitted, with mode LDDAP-ADA. Once certified and approved, they appear in **To pay** and in **LDDAP-ADA**; issue the list as above. After the payroll voucher is paid, the remittance vouchers to GSIS, PhilHealth, Pag-IBIG and BIR follow the same path.
@@ -188,6 +201,7 @@ To write first to a student, parent or employee at your campus, choose **New**, 
 | Property reports | Physical count reports of property |
 | Disbursement vouchers | Prepare, submit, pay, Box E, cancel |
 | LDDAP-ADA | Lists of approved ADA vouchers for the bank |
+| Unreleased checks | Checks written but not yet received by the payee, with their age; the yearly report |
 | Cash advances | Outstanding and settled advances; new advance |
 | Taxes withheld | Monthly summary, remittances, quarterly alphalist, BIR 2307 |
 | Orders of payment | Students' orders of payment at your campus, from assessments and document requests: receive the payment and issue the O.R.; paid, cancelled and all |

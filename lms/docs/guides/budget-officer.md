@@ -152,6 +152,7 @@ The page then compares each month's collections with the targets (the basis of F
 | Property reports | Physical count reports of property |
 | Disbursement vouchers | Payments charged to your obligations |
 | LDDAP-ADA | Lists of ADA payments |
+| Unreleased checks | Checks not yet received by the payee (view) |
 | Cash advances | Outstanding advances |
 | Taxes withheld | Taxes withheld and remitted |
 | Official receipts | Collections on official receipts |

@@ -80,6 +80,13 @@ test('student record: profile, curriculum, requirements and an evaluation agains
   assert.ok(rec.requirements.length >= 4, 'new students have the admission requirements');
   const reqs = await f.reg.put(`/api/academic/students/${sid}/requirements`, { requirements: { psa: true, f138: true } });
   assert.equal(reqs.filter((r) => r.submitted).length, 2);
+  // The TOR's remarks come only from the requirements still lacking, in fixed wording (UIS-PL-53).
+  const lacking = reqs.filter((r) => !r.submitted).map((r) => `Lacking: ${r.name}`);
+  let tor = await f.reg.post('/api/academic/documents', { type: 'tor', studentId: sid, reason: 'Registrar\'s file copy' });
+  assert.deepEqual(tor.payload.remarks, lacking);
+  await f.reg.put(`/api/academic/students/${sid}/requirements`, { requirements: Object.fromEntries(reqs.map((r) => [r.id, true])) });
+  tor = await f.reg.post('/api/academic/documents', { type: 'tor', studentId: sid, reason: 'Registrar\'s file copy', remarks: ['Free text'] });
+  assert.deepEqual(tor.payload.remarks, [], 'no remarks once everything is in; free text is not taken');
 
   // Enrolled in PROG1 and MATH this term; PROG2 waits for PROG1.
   await f.admin.post('/api/admin/enrollments', { studentId: sid, sectionId: f.sections.prog1.id });

@@ -90,7 +90,8 @@ export async function prForm() {
   const m = modal({
     title: 'New purchase request', wide: true, submitLabel: 'Submit',
     body: html`<div class="grid"><label class="field"><span>Office</span><select name="office">${officeOptions('', { blank: '' })}</select></label><label class="field"><span>Fund cluster</span><select name="fund">${fundOptions(fin.settings.funds[0])}</select></label><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label>
-      <label class="field span-3"><span>Purpose</span><input name="purpose" required /></label><label class="field"><span>Your position</span><input name="requesterTitle" /></label></div>
+      <label class="field span-3"><span>Purpose</span><input name="purpose" required /></label><label class="field"><span>Your position</span><input name="requesterTitle" /></label>
+      <label class="field span-2"><span>APP reference</span><input name="appRef" id="pr-app" required maxlength="120" placeholder="e.g. APP 2027, item 14" /><span class="hint">The line of the approved Annual Procurement Plan this purchase is under. Nothing is bought outside the APP (RA 12009); ask the supply office if you do not know it.</span></label></div>
       <h3 class="sub-h">Items</h3>${linesTable('pr-lines', cols, [], { total: true })}
       ${formLink('T-32', { lead: 'The procurement forms (PPMP, PR, RFQ…):', block: true })}`,
     async onSubmit(form) {
@@ -124,12 +125,13 @@ export async function prView(el, params) {
       ${p.status === 'submitted' && can('finance.approve') && !mine ? html`<button class="btn primary" data-a="approve">Approve</button>` : ''}
       ${p.status === 'approved' && can('finance.procure') ? html`<a class="btn primary" href="#/pos/new?prId=${p.id}">${icon('truck', 16)} Prepare PO</a>` : ''}
       ${['draft', 'submitted', 'approved'].includes(p.status) && (mine || can('finance.procure') || can('finance.approve')) ? html`<button class="btn danger ghost" data-a="cancel">Cancel</button>` : ''}`, can('finance.view') ? ['/prs', 'Purchase requests'] : ['/me/requests', 'Supply & purchase requests'])}
-    <section class="card">${infoGrid([['Purpose', p.purpose], ['Requested by', `${p.requestedBy.name}${p.requestedBy.title ? `, ${p.requestedBy.title}` : ''}`], ['Approved by', p.approvedBy ? `${p.approvedBy.name}, ${p.approvedBy.title}` : '—'], p.poNos.length && ['Purchase orders', html`${p.poNos.map((o) => html`<a href="#/pos/${o.id}">PO ${o.no}</a> `)}`], p.cancelReason && ['Cancelled', p.cancelReason]])}</section>
+    <section class="card">${infoGrid([['Purpose', p.purpose], ['APP reference', p.appRef || html`<span class="muted">Not given yet (needed to submit)</span>`], ['Requested by', `${p.requestedBy.name}${p.requestedBy.title ? `, ${p.requestedBy.title}` : ''}`], ['Approved by', p.approvedBy ? `${p.approvedBy.name}, ${p.approvedBy.title}` : '—'], p.poNos.length && ['Purchase orders', html`${p.poNos.map((o) => html`<a href="#/pos/${o.id}">PO ${o.no}</a> `)}`], p.cancelReason && ['Cancelled', p.cancelReason]])}</section>
     <section class="card"><table class="table compact"><thead><tr><th>Unit</th><th>Description</th><th class="num">Qty</th><th class="num">Est. unit cost</th><th class="num">Est. cost</th></tr></thead>
       <tbody>${p.items.map((i) => html`<tr><td>${i.unit}</td><td>${i.description}</td><td class="num">${i.qty}</td>${amt(i.unitCost)}${amt(i.amount)}</tr>`)}</tbody><tfoot><tr><td colspan="4">Total</td>${amt(p.total, { strong: true })}</tr></tfoot></table></section>`);
   el.onclick = (e) => {
     const b = e.target.closest('[data-a]');
     if (!b) return;
+    if (b.dataset.a === 'submit' && !p.appRef) return modal({ title: `Submit PR ${p.no}`, submitLabel: 'Submit', body: html`<label class="field"><span>APP reference</span><input name="appRef" required maxlength="120" placeholder="e.g. APP 2027, item 14" /><span class="hint">The line of the approved Annual Procurement Plan this purchase is under (RA 12009).</span></label>`, onSubmit: (f) => act('submit', formData(f)) });
     if (b.dataset.a === 'cancel') return modal({ title: `Cancel PR ${p.no}`, submitLabel: 'Cancel request', cancelLabel: 'Keep it', body: html`<label class="field"><span>Reason</span><input name="reason" /></label>`, onSubmit: (f) => act('cancel', formData(f)) });
     act(b.dataset.a);
   };
@@ -175,6 +177,7 @@ export async function poFormView(el, _p, query) {
         <label class="field"><span>Office</span><select name="office">${officeOptions(pr?.office)}</select></label>
         <label class="field"><span>Place of delivery</span><input name="place" value="Supply Office" /></label>
         <label class="field"><span>Payment term</span><input name="paymentTerm" value="Upon complete delivery and acceptance" /></label>
+        ${pr?.appRef ? html`<div class="field span-2"><span>APP reference</span><p class="muted">${pr.appRef} (from the PR)</p></div>` : html`<label class="field span-2"><span>APP reference</span><input name="appRef" id="po-app" required maxlength="120" placeholder="e.g. APP 2027, item 14" /><span class="hint">The line of the approved Annual Procurement Plan this order is under (RA 12009).</span></label>`}
       </div>
       <h3 class="sub-h">Items</h3>
       ${linesTable('po-lines', cols, rows, { total: true })}
@@ -223,7 +226,7 @@ export async function poView(el, params) {
       ${['approved', 'partial'].includes(o.status) && can('finance.inventory') ? html`<button class="btn primary" id="iar">${icon('check', 16)} Inspect and accept delivery</button>` : ''}
       ${['draft', 'approved'].includes(o.status) && !o.iars.length && can('finance.procure') ? html`<button class="btn danger ghost" id="cancel">Cancel</button>` : ''}`, ['/pos', 'Purchase orders'])}
     <section class="card">${infoGrid([
-      ['Supplier', html`<a href="#/cards/${o.supplierId}">${o.supplierName}</a>`], ['Purchase request', o.prNo ? html`<a href="#/prs/${o.prId}">PR ${o.prNo}</a>` : '—'], ['Fund', o.fund],
+      ['Supplier', html`<a href="#/cards/${o.supplierId}">${o.supplierName}</a>`], ['Purchase request', o.prNo ? html`<a href="#/prs/${o.prId}">PR ${o.prNo}</a>` : '—'], ['APP reference', o.appRef || '—'], ['Fund', o.fund],
       ['Obligation', o.ors ? html`<a href="#/obligations/${o.ors.id}">${o.ors.form} ${o.ors.no || '(waiting for Box B)'}</a> · ${o.ors.status}` : 'Not yet requested'],
       ['Place of delivery', o.place], ['Payment term', o.paymentTerm], o.approvedBy && ['Approved by', `${o.approvedBy.name}, ${o.approvedBy.title}`],
     ])}</section>

@@ -88,6 +88,8 @@ Your work then shows under **Your work** as *Handed in*. Until your teacher scor
 
 > **Note:** After the due date you can hand in only if the assignment says *Late work accepted*; that work is marked *Late*.
 
+An activity marked **Done in class** (a recitation, seatwork or laboratory) has nothing to hand in: your teacher enters your score, and it shows on the activity and in your grades. It never shows as missing.
+
 ### Take a quiz or exam
 
 1. Open the quiz from **Home → To do** or the class's **Activities** tab.

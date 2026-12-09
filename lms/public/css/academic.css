@@ -72,6 +72,7 @@ a.list-item:hover { text-decoration: none; background: var(--surface-2); }
 .doc-table em { color: #555; font-size: 11px; }
 .doc-note { text-align: center; color: #555; margin: 10px 0; }
 .doc-note.small { font-size: 11px; text-align: left; }
+.doc-remarks { font-size: 12px; margin: 8px 0; }
 .doc-letter { font-size: 14px; line-height: 1.8; text-align: justify; margin: 12px 0; }
 .doc-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-top: 36px; }
 .doc-verify { display: flex; gap: 10px; align-items: center; font-size: 11px; color: #555; }

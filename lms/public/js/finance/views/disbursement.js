@@ -313,3 +313,30 @@ export async function taxesView(el, _p, query) {
   }));
   void cards;
 }
+
+// Unreleased checks (PL-52, PL-53): checks issued but not yet received by the payee (no Box E), as of
+// a date, for one year's checks or every year. Over six months, a check is stale.
+export async function unreleasedChecksView(el, _p, query) {
+  const year = query.year ?? String(new Date().getFullYear());
+  const asOf = query.asOf || today();
+  const d = await api.get(`/api/finance/unreleased-checks?${new URLSearchParams({ year, asOf, fund: query.fund || '' })}`);
+  mount(el, html`
+    ${pageHead('Unreleased checks', 'Checks issued (vouchers paid by check) that the payee has not received yet: no receipt of payment (Box E) on the voucher. Record the receipt on the voucher when the check is released.', html`<button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" onclick="print()">${icon('file', 16)} Print</button>`)}
+    <form class="toolbar" id="f"><label>Checks issued in <select name="year"><option value="">All years</option>${[0, 1, 2, 3, 4].map((k) => String(new Date().getFullYear() - k)).map((y) => option(y, y, y === year))}</select></label>
+      <label>As of <input type="date" name="asOf" value="${asOf}" /></label><select name="fund" aria-label="Fund">${fundOptions(query.fund || '', { all: true })}</select><button class="btn">Show</button></form>
+    <div class="card"><div class="print-head"><strong>${fin.settings.entity.name}</strong><span>Unreleased checks${year ? ` issued in ${year}` : ''} · as of ${fmtDate(d.asOf)}</span></div>
+      ${d.rows.length ? html`<div class="table-scroll"><table class="table compact" id="unreleased"><thead><tr><th>Check no.</th><th>Date issued</th><th>DV no.</th><th>Payee</th><th>Fund</th><th>Account</th><th class="num">Days out</th><th class="num">Amount</th></tr></thead>
+        <tbody>${d.rows.map((r) => html`<tr data-href="/dvs/${r.id}"><td><strong>${r.checkNo}</strong></td><td class="nowrap">${fmtDate(r.date)}</td><td class="nowrap"><a href="#/dvs/${r.id}">${r.dvNo}</a></td><td>${r.payee}<small>${r.particulars}</small></td><td>${r.fund}</td><td><small>${r.account}</small></td><td class="num">${r.age}${r.stale ? html` ${badge('Stale', 'red')}` : ''}</td>${amt(r.amount)}</tr>`)}</tbody>
+        <tfoot>${d.funds.length > 1 ? d.funds.map((f) => html`<tr><td colspan="7">Fund ${f.fund} · ${f.count} check${f.count === 1 ? '' : 's'}</td>${amt(f.total)}</tr>`) : ''}<tr><td colspan="7">${d.rows.length} check${d.rows.length === 1 ? '' : 's'}</td>${amt(d.total, { strong: true })}</tr></tfoot></table></div>
+        ${d.stale ? html`<div class="notice">${icon('clock')}<p>${d.stale} check${d.stale === 1 ? ' is' : 's are'} over six months old (stale). Ask the Chief Accountant to void ${d.stale === 1 ? 'it' : 'them'} and reissue if the payee still claims payment.</p></div>` : ''}`
+      : html`<div class="notice ok">${icon('checkCircle')}<p>Every check${year ? ` issued in ${year}` : ''} had been released as of ${fmtDate(d.asOf)}.</p></div>`}</div>`);
+  clickableRows(el);
+  el.querySelector('#f').onsubmit = (e) => {
+    e.preventDefault();
+    location.hash = `#/unreleased-checks?${new URLSearchParams(formData(e.target))}`;
+  };
+  el.querySelector('#csv').addEventListener('click', () => downloadFile(`unreleased-checks-${year || 'all'}-as-of-${d.asOf}.csv`, toCsv([
+    ['Check no.', 'Date issued', 'DV no.', 'Payee', 'Particulars', 'Fund', 'Account', 'Days outstanding', 'Stale', 'Amount'],
+    ...d.rows.map((r) => [r.checkNo, r.date, r.dvNo, r.payee, r.particulars, r.fund, r.account, r.age, r.stale ? 'yes' : '', r.amount]),
+  ])));
+}

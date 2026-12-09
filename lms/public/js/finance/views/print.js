@@ -70,6 +70,7 @@ const FORMS = {
       <tbody>${p.items.map((i) => html`<tr><td>${i.stockNo || ''}</td><td>${i.unit}</td><td>${i.description}</td><td class="num">${i.qty}</td><td class="num">${num(i.unitCost)}</td><td class="num">${num(i.amount)}</td></tr>`)}</tbody>
       <tfoot><tr><td colspan="5">Total</td><td class="num">${num(p.total)}</td></tr></tfoot></table>
       <p><strong>Purpose:</strong> ${p.purpose}</p>
+      ${p.appRef ? html`<p><strong>APP reference:</strong> ${p.appRef}</p>` : ''}
       <div class="f-signs">${signBox('Requested by:', { name: p.requestedBy.name, title: p.requestedBy.title || 'Requesting officer' })}${signBox('Approved by:', p.approvedBy || sig('head'))}</div>`;
   },
   async po(id) {
@@ -77,7 +78,7 @@ const FORMS = {
     const card = await api.get(`/api/finance/cards/${o.supplierId}`).then((c) => c.card).catch(() => ({}));
     return html`${head('Purchase Order', APPENDIX.po, { fund: o.fund, no: o.no, date: o.date, extra: html`<span>Mode of procurement: <strong>${o.mode}</strong></span>` })}
       <table class="f-table f-kv"><tbody><tr><th>Supplier</th><td>${o.supplierName}</td><th>TIN</th><td>${card.tin || ''}</td></tr><tr><th>Address</th><td colspan="3">${card.address || ''}</td></tr>
-        <tr><th>Place of delivery</th><td>${o.place}</td><th>Delivery term</th><td>On or before ${long(o.deliveryDate)}</td></tr><tr><th>Payment term</th><td colspan="3">${o.paymentTerm}</td></tr></tbody></table>
+        <tr><th>Place of delivery</th><td>${o.place}</td><th>Delivery term</th><td>On or before ${long(o.deliveryDate)}</td></tr><tr><th>Payment term</th><td colspan="3">${o.paymentTerm}</td></tr>${o.appRef ? html`<tr><th>APP reference</th><td colspan="3">${o.appRef}</td></tr>` : ''}</tbody></table>
       <p class="f-small">Gentlemen: Please furnish this office the following articles subject to the terms and conditions contained herein:</p>
       <table class="f-table"><thead><tr><th>Stock/property no.</th><th>Unit</th><th>Description</th><th class="num">Quantity</th><th class="num">Unit cost</th><th class="num">Amount</th></tr></thead>
       <tbody>${o.items.map((i) => html`<tr><td>${i.stockNo || ''}</td><td>${i.unit}</td><td>${i.description}</td><td class="num">${i.qty}</td><td class="num">${num(i.unitCost)}</td><td class="num">${num(i.amount)}</td></tr>`)}</tbody>

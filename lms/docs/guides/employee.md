@@ -309,7 +309,7 @@ If an application of yours ends *Not selected* or *Not qualified*, you enter the
 
 1. In Finance, open **Supply & purchase requests**.
 2. For supplies in stock, choose **Request supplies**. Choose your **Office**, write the **Purpose**, pick each item and quantity, and choose **Request**. The requisition (RIS) goes to the supply office.
-3. For something to be bought, choose **Purchase request**. Fill in the office, fund cluster, purpose, your position and the items with their estimated cost, and choose **Submit**. The purchase request (PR) goes to the approving officer.
+3. For something to be bought, choose **Purchase request**. Fill in the office, fund cluster, purpose, your position, the **APP reference** and the items with their estimated cost, and choose **Submit**. The purchase request (PR) goes to the approving officer. The APP reference is the line of the approved Annual Procurement Plan the purchase is under (for example *APP 2027, item 14*): nothing is bought outside the APP, so ask the supply office if you do not know it.
 4. Your requisitions and purchase requests are listed with their status. Choose one to open it, print it, or **Cancel** it while it is still open.
 
 In the **Purchase request** form, **Get the form** downloads the procurement forms the supply office uses.

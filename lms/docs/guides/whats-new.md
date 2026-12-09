@@ -9,6 +9,13 @@ order: 2
 
 ## December 2026
 
+### Work done in class, quiz questions as text, unreleased checks (9 December)
+- **Learn: activities done in class.** Tick **Done in class** on an assignment for a recitation, seatwork or laboratory: students hand in nothing, nobody shows as missing, and you type everyone's score on one screen with **Enter scores** (also handy for scoring many hand-ins at once). See [Teacher](teacher#score-work-done-in-class), [Student](student#hand-in-an-assignment) and [Parent](parent#see-what-is-due-and-what-is-missing).
+- **Learn: many quiz questions at once.** In the quiz builder, **Paste questions** adds questions written as text (from a document or another system), **Copy from another quiz** brings questions from any of your quizzes, and **Save questions as text** downloads them. See [Teacher](teacher#build-a-quiz-or-exam).
+- **Finance: Unreleased checks.** A new screen lists the checks written but not yet received by the payee, by year and fund, with the days each has been out and the stale ones marked; print it or download the CSV at year end. See [Cashier](cashier#list-the-checks-not-yet-released).
+- **Finance: every purchase cites the APP.** A purchase request is submitted with its **APP reference**, its line in the approved Annual Procurement Plan (RA 12009); a purchase order made without a PR cites it too. It prints on the PR and the PO. See [Supply Officer](supply-officer#turn-a-purchase-request-into-a-purchase-order) and [Employee](employee#request-supplies-or-a-purchase).
+- **Academic: transcript remarks from the requirements.** A transcript's **Remarks** list the admission requirements the student has not submitted (*Lacking: …*), and nothing else. See [Registrar](registrar#issue-a-document-and-handle-requests).
+
 ### Safer Finance and grade controls (9 December)
 - **Disposal of property takes two people.** The supply office now **reports** property for disposal on the IIRUP, saying who inspected it; the approving officer **approves** it (or not, with a reason), and only then does it come off the books. Waiting disposals show under **Waiting for you**. See [Supply Officer](supply-officer#dispose-of-property-iirup) and [Approving Officer](approver#approve-a-disposal-of-property-iirup).
 - **A voided check's number is never issued again**, on the same voucher or another: the voucher is paid with the next check. See [Chief Accountant](accountant#void-a-check-payment).

@@ -87,7 +87,7 @@ Choose the tick next to a resource to hide it from students (choose it again to 
 1. Open the class, choose **Activities** and choose **New assignment**.
 2. Fill in the **Title**, choose the **Type**, and write the **Instructions**.
 3. Set **Opens (optional)**, **Due** and **Points**.
-4. Tick **Accept late work (marked late)** if students may hand in after the due date.
+4. Tick **Accept late work (marked late)** if students may hand in after the due date. For a recitation, seatwork or laboratory done in class, tick **Done in class** instead: students hand in nothing and you enter the scores (see [Score work done in class](#score-work-done-in-class)).
 5. Untick **Students can see it** to keep it as a draft.
 6. Choose **Save**. The assignment's page opens.
 
@@ -103,6 +103,19 @@ Students hand in text, a file or a link. Use **Edit** or **Delete** at the top o
 
 The student sees the score and your feedback. To send work back so the student can hand it in again, leave the score blank and save.
 
+### Score work done in class
+
+For an activity marked **Done in class**, nobody hands anything in, so nobody shows as *Missing*.
+
+1. Open the activity from the class's **Activities** (it shows *x/y scored*).
+2. Choose **Enter scores**. Every student in the class is listed.
+3. Type each student's score (out of the activity's points). Leave a box blank for a student with no score; clearing a box removes that score.
+4. Choose **Save scores**. Each student is told their score.
+
+![Enter scores for work done in class](teacher-enter-scores.jpg)
+
+**Enter scores** is also on an ordinary assignment, to score many hand-ins at once; there, a hand-in you clear goes back to *to grade*.
+
 ### Build a quiz or exam
 
 1. Open the class, choose **Activities** and choose **New quiz or exam**.
@@ -113,6 +126,16 @@ The student sees the score and your feedback. To send work back so the student c
 6. Tick **Published (students can see it)** when it is ready, and choose **Create quiz**.
 
 ![The quiz builder](teacher-quiz-builder.jpg)
+
+**Many at once**, under the questions, saves typing:
+
+- **Paste questions** adds questions written as text, from a document or another system. Leave a blank line between questions; under each, put the choices (*A.*, *B.*…) and an *ANSWER:* line: one letter for one answer, several letters for several, *TRUE* or *FALSE*, accepted answers separated by *|*, or *ESSAY*. An optional *POINTS:* line sets the points (1, essays 5). The window shows the format; choose **Add questions**. Any question it cannot read is named so you can fix it.
+- **Copy from another quiz** adds questions from any of your quizzes, this term or an earlier one: pick the quiz, untick the questions you don't want, and choose **Copy selected**.
+- **Save questions as text** downloads the questions in the same format, to keep or to paste into another quiz.
+
+![Paste questions](teacher-paste-questions.jpg)
+
+Check the added questions, then save the quiz as usual.
 
 Everything but essays is scored automatically. On the quiz's page, **Edit** changes it, **Delete** removes it with every attempt, and **Results** shows how it went.
 

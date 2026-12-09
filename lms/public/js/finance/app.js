@@ -13,7 +13,7 @@ import { journalListView, journalFormView, journalView, ledgerView, trialBalance
 import { budgetView, obligationListView, obligationFormView, obligationView, budgetReportsView } from './views/budget.js';
 import { itemListView, stockCardView, prListView, prView, poListView, poFormView, poView, risListView, risView, inventoryReportsView } from './views/inventory.js';
 import { propertyListView, propertyView, depreciationView, propertyReportsView } from './views/property.js';
-import { dvListView, dvFormView, dvView, lddapView, advancesView, taxesView } from './views/disbursement.js';
+import { dvListView, dvFormView, dvView, lddapView, advancesView, taxesView, unreleasedChecksView } from './views/disbursement.js';
 import { receiptListView, rcdListView, rcdView, bookletsView, revenueView } from './views/revenue.js';
 import { ordersView, orderView } from './views/orders.js';
 import { holdsView } from './views/holds.js';
@@ -66,6 +66,7 @@ const routes = [
   ['/dvs/new', dvFormView, perm('finance.disburse')],
   ['/dvs/:id', dvView, staff],
   ['/lddap', lddapView, staff],
+  ['/unreleased-checks', unreleasedChecksView, staff],
   ['/advances', advancesView, staff],
   ['/taxes', taxesView, staff],
   ['/receipts', receiptListView, staff],
@@ -129,6 +130,7 @@ function nav() {
     { heading: 'Disbursement' },
     { href: '/dvs', label: 'Disbursement vouchers', icon: 'file', badge: 'dvs' },
     { href: '/lddap', label: 'LDDAP-ADA', icon: 'bank' },
+    { href: '/unreleased-checks', label: 'Unreleased checks', icon: 'clock' },
     { href: '/advances', label: 'Cash advances', icon: 'coins', badge: 'advances' },
     { href: '/taxes', label: 'Taxes withheld', icon: 'percent' },
     { heading: 'Revenue' },

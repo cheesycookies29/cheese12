@@ -80,6 +80,7 @@ Late counts as attended; excused days are left out of the rate.
 | *Scored 18/20* | The teacher's score |
 | *Past due · late work accepted* | The due date has passed, but your student can still hand it in |
 | *Missing* | The due date has passed and nothing was handed in |
+| *Done in class · not scored yet* | Work done in class (recitation, seatwork, laboratory): nothing is handed in, and the teacher has not entered the score yet |
 | *Opens …* | Not open yet |
 
 You see the titles, dates and scores, never the questions or answers.

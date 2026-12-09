@@ -61,6 +61,7 @@ const ACT_STATE = {
   missing: () => badge('Missing', 'red'),
   'not-open': (a) => badge(a.opensAt ? `Opens ${fmtDateTime(a.opensAt)}` : 'Not open yet', 'gray'),
   'before-enrolled': () => badge('Due before enrolling in the class', 'gray'),
+  'in-class': () => badge('Done in class · not scored yet', 'gray'),
 };
 
 const TABS = {
@@ -115,7 +116,7 @@ const TABS = {
     return html`${d.activities.filter((c) => c.items.length).map((c) => html`<section class="card">
       <h2>${classLabel(c.class)} <span class="muted small">${c.class.course.title}</span></h2>
       <div class="list">${c.items.map((a) => html`<div class="list-item"><span class="item-ic ${a.state === 'missing' || a.state === 'overdue' ? 'danger' : a.state === 'scored' ? 'ok' : ''}">${icon(a.kind === 'quiz' ? 'quiz' : 'task', 16)}</span>
-        <span class="grow"><strong>${a.title}</strong><small>${[a.type, `${a.points} pts`, a.dueAt ? `due ${fmtDateTime(a.dueAt)}` : '', a.submittedAt ? `handed in ${timeAgo(a.submittedAt)}` : ''].filter(Boolean).join(' · ')}</small></span>
+        <span class="grow"><strong>${a.title}</strong><small>${[a.type, `${a.points} pts`, a.dueAt ? `${a.inClass ? 'done in class' : 'due'} ${fmtDateTime(a.dueAt)}` : '', a.submittedAt ? `handed in ${timeAgo(a.submittedAt)}` : ''].filter(Boolean).join(' · ')}</small></span>
         ${ACT_STATE[a.state](a)}</div>`)}</div>
     </section>`)}`;
   },

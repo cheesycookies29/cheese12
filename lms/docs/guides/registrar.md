@@ -235,6 +235,8 @@ Every change is listed on the **History** tab with who made it and when.
 3. Open **Academic → Document requests** and move each paid one along: **Start processing**, **Ready for release**, **Release** (type who received it). **Print** is there once a request is paid (or has no fee). **Cancel** asks for a reason, and cancels its unpaid order of payment.
 4. To print a transcript or a certification without a request (your file copy, an official request from another school), open the student's **Documents** tab, choose the document, pick or type the **Reason for printing**, and choose **Print**.
 
+A transcript's **Remarks** list the admission requirements the student has not submitted, as *Lacking: …* (for example *Lacking: PSA birth certificate*). They come only from the student's **Requirements**: there is no free-text remark, and once the requirement is ticked as submitted the next printout has no remark for it.
+
 The result: every printout carries a code and a QR code. Anyone can check that it is genuine at `/verify/` followed by the code. A printout's footer names its request and O.R., or the reason it was printed without one; the reason is in the audit too.
 
 > **Note:** A request made before its document's fee had a revenue item says *No order of payment yet*: pick the item under **Settings → Document fees**, then choose **Order of payment** on the request. **Paid outside ATLAS…** (typing an O.R. issued elsewhere, with the reason) shows only when **Record payments made outside ATLAS** is on in **Settings → Enrollment workflow** (off by default).

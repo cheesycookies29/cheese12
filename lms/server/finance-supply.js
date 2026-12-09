@@ -120,6 +120,10 @@ export function registerSupplyRoutes(route, fx) {
     return items;
   }
   const mayRequest = (u) => u.role !== 'student' && u.role !== 'guardian';
+  // RA 12009: nothing is procured outside the approved Annual Procurement Plan (owner decision 3). Until
+  // procurement planning is in ATLAS, every submitted PR, and every PO made without one, cites its APP line.
+  // There is no switch to turn this off.
+  const needAppRef = (ref) => ref || fail('Cite the line of the approved Annual Procurement Plan (APP) this purchase is under, e.g. "APP 2027, item 14". Nothing is bought outside the APP (RA 12009).');
   route('GET', '/api/finance/prs', 'finance', ({ user, query }) => {
     const mine = !userCan(user, 'finance.view');
     return D().finPrs.filter((p) => (!mine || p.requestedBy?.userId === user.id) && (!query.status || p.status === query.status)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(prView);
@@ -134,9 +138,10 @@ export function registerSupplyRoutes(route, fx) {
     const items = lineItems(body.items);
     const p = {
       id: randomUUID(), no: '', date: fx.date(body.date || fx.today()), fund: fx.fund(String(body.fund || S().funds[0])), office: String(body.office || ''),
-      purpose: text(body.purpose, 500) || fail('Purpose is required.'), items, total: sum(items, (i) => i.amount),
+      purpose: text(body.purpose, 500) || fail('Purpose is required.'), appRef: text(body.appRef, 120), items, total: sum(items, (i) => i.amount),
       status: body.submit ? 'submitted' : 'draft', requestedBy: { userId: user.id, name: user.name, title: text(body.requesterTitle, 120) }, createdAt: iso(),
     };
+    if (p.status === 'submitted') needAppRef(p.appRef);
     p.no = fx.nextNo('pr', { date: p.date });
     D().finPrs.push(p);
     fx.audit(user, `Prepared PR ${p.no}: ${p.purpose}`, { kind: 'pr', ref: p.id });
@@ -150,6 +155,8 @@ export function registerSupplyRoutes(route, fx) {
     if (params.action === 'submit') {
       if (!own && !userCan(user, 'finance.procure')) fail('Not your request.', 403);
       if (p.status !== 'draft') fail('Already submitted.');
+      if (body.appRef !== undefined && text(body.appRef, 120)) p.appRef = text(body.appRef, 120);
+      needAppRef(p.appRef);
       p.status = 'submitted';
     } else if (params.action === 'approve') {
       if (!userCan(user, 'finance.approve')) fail('Only the approving officer approves purchase requests.', 403);
@@ -198,12 +205,13 @@ export function registerSupplyRoutes(route, fx) {
   route('POST', '/api/finance/pos', 'finance:finance.procure', ({ user, body }) => {
     const pr = body.prId ? fx.byId(D().finPrs, body.prId) || fail('Purchase request not found.') : null;
     if (pr && pr.status !== 'approved') fail('The purchase request must be approved first.');
+    const appRef = needAppRef(pr?.appRef || text(body.appRef, 120));
     const supplier = fx.card(body.supplierId);
     if (supplier.status === 'blacklisted') fail(`${supplier.name} is blacklisted.`);
     const items = poItems(body.items);
     const date = fx.date(body.date || fx.today());
     const o = {
-      id: randomUUID(), no: fx.nextNo('po', { date }), date, prId: pr?.id || null, supplierId: supplier.id, fund: fx.fund(String(body.fund || pr?.fund || S().funds[0])),
+      id: randomUUID(), no: fx.nextNo('po', { date }), date, prId: pr?.id || null, appRef, supplierId: supplier.id, fund: fx.fund(String(body.fund || pr?.fund || S().funds[0])),
       mode: PROCUREMENT_MODES.includes(body.mode) ? body.mode : PROCUREMENT_MODES[0], office: String(body.office || pr?.office || ''),
       place: text(body.place, 200), deliveryDate: fx.date(body.deliveryDate, 'Delivery date'), deliveryTerm: text(body.deliveryTerm, 120), paymentTerm: text(body.paymentTerm, 120),
       quotes: (Array.isArray(body.quotes) ? body.quotes : []).filter((q) => q.supplierId && Number(q.amount) > 0).map((q) => ({ supplierId: fx.card(q.supplierId).id, amount: round2(q.amount) })),

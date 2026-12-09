@@ -457,6 +457,31 @@
   "wait": 900
  },
  {
+  "file": "teacher-enter-scores.jpg",
+  "user": "teacher.demo",
+  "url": "/lms/#/classes",
+  "click": [
+   "text=IT201 A",
+   ".tabs >> text=Activities",
+   "text=Lab 1: Debugging in the laboratory",
+   "#scores"
+  ],
+  "wait": 900
+ },
+ {
+  "file": "teacher-paste-questions.jpg",
+  "user": "teacher.demo",
+  "url": "/lms/#/classes",
+  "click": [
+   "text=IT201 A",
+   ".tabs >> text=Activities",
+   "text=New quiz or exam",
+   "#paste-q",
+   "fill:.modal textarea[name=text]|What does CPU stand for?\nA. Central Processing Unit\nB. Computer Personal Unit\nANSWER: A\n\nA class can have more than one constructor.\nANSWER: TRUE\n\nWhich are access modifiers in Java?\nA. public\nB. static\nC. private\nANSWER: A, C"
+  ],
+  "wait": 900
+ },
+ {
   "file": "teacher-quiz-results.jpg",
   "user": "teacher.demo",
   "url": "/lms/#/classes",
@@ -904,6 +929,12 @@
   "file": "cashier-dv-list.jpg",
   "user": "cashier.demo",
   "url": "/finance/#/dvs?status=",
+  "wait": 1000
+ },
+ {
+  "file": "cashier-unreleased-checks.jpg",
+  "user": "cashier.demo",
+  "url": "/finance/#/unreleased-checks?year=",
   "wait": 1000
  },
  {
