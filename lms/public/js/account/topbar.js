@@ -12,6 +12,7 @@ import { roleLabel, ROLES } from '/shared/roles.js';
 import { orderSystems, canOpen } from '/shared/systems.js';
 import { avatar, avatarAt, editMyAvatar, loadAvatars } from './avatars.js';
 import { brand, brandHome } from '../brand.js';
+import { hoverMenu } from '../hover-menu.js';
 
 const QUICK_MAX = 12;
 const RECENT_KEEP = 12;
@@ -25,26 +26,46 @@ export const accountHref = (user, page, here = null) => {
 
 // ----- Popovers: one open at a time; Escape, a click outside or another page closes -----
 // (The notification bell, public/js/account/notifications.js, is one of them.)
+// hover: the top bar's own (Systems, Quick access, Chat, Notifications, your name) also open on
+// hover with a mouse, without moving the focus (hover-menu.js); onOpen({ byHover }) is told so.
 const open = new Set();
 window.addEventListener('hashchange', () => [...open].forEach((close) => close()));
-export function popover(btn, pop, { onOpen } = {}) {
+// Escape closes them wherever the focus is (opened by hover, the focus stays on the page).
+document.addEventListener('keydown', (e) => e.key === 'Escape' && [...open].forEach((close) => close()));
+export function popover(btn, pop, { onOpen, hover = false } = {}) {
+  let opening = false; // onOpen is still loading what it shows
+  const isOpen = () => opening || !pop.hidden;
   const close = (focus = false) => {
+    opening = false;
     pop.hidden = true;
     btn.setAttribute('aria-expanded', 'false');
     open.delete(close);
     if (focus) btn.focus();
   };
-  btn.addEventListener('click', async (e) => {
-    e.stopPropagation();
-    if (!pop.hidden) return close();
+  // The others close, onOpen fills it (it may load), then it shows, unless it was closed meanwhile.
+  const show = async (byHover = false) => {
     for (const other of [...open]) other();
     document.body.classList.remove('nav-open'); // the phone drawer would cover it
-    await onOpen?.();
+    opening = true;
+    open.add(close);
+    try {
+      await onOpen?.({ byHover });
+    } catch (err) {
+      close();
+      throw err;
+    }
+    if (!opening) return;
+    opening = false;
     pop.hidden = false;
     btn.setAttribute('aria-expanded', 'true');
-    open.add(close);
+  };
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (isOpen()) return close();
+    show();
   });
-  document.addEventListener('click', (e) => !pop.hidden && !pop.contains(e.target) && !btn.contains(e.target) && close());
+  if (hover) hoverMenu(btn.parentElement, { btn, pop, isOpen, open: () => show(true), close: () => close() });
+  document.addEventListener('click', (e) => isOpen() && !pop.contains(e.target) && !btn.contains(e.target) && close());
   pop.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -79,6 +100,7 @@ export function mountSystems(beforeEl) {
   let status = null;
   window.addEventListener('systems:changed', () => (status = null));
   popover(wrap.querySelector('#sys-btn'), pop, {
+    hover: true,
     async onOpen() {
       if (!status) status = await api.get('/api/hub/status').catch(() => ({ systems: [] }));
       const pins = status.user?.favoriteSystems || [];
@@ -168,6 +190,7 @@ export function mountQuick(beforeEl, { user, current = () => null, suggestions =
     }));
   }
   const close = popover(wrap.querySelector('#quick-btn'), pop, {
+    hover: true,
     async onOpen() {
       if (!pins) pins = (await api.get('/api/me/quick-links').catch(() => ({ links: [] }))).links;
       draw();
@@ -201,7 +224,7 @@ export async function mountUserMenu(box, user, opts) {
         ${opts.campusMenu || ''}
       </div>`);
     opts.wireCampus?.(box);
-    const close = popover(box.querySelector('#user-btn'), box.querySelector('#user-pop'));
+    const close = popover(box.querySelector('#user-btn'), box.querySelector('#user-pop'), { hover: true });
     box.querySelector('#my-picture').addEventListener('click', () => {
       close();
       editMyAvatar(user);
