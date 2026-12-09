@@ -446,11 +446,19 @@ export function registerClassroomRoutes(route, ctx) {
       const st = findById(data().users, e.studentId);
       return { enrollmentId: e.id, status: e.status, finalGrade: e.finalGrade, passed: e.passed, student: { id: st?.id, name: st?.name || '?', studentNo: st?.studentNo || '' }, registration: registrationOf(e.studentId, a.section.termId), ...standing(a.section.id, e.studentId) };
     }).sort((x, y) => x.student.name.localeCompare(y.student.name));
-    return { class: sectionView(data(), a.section), assignments, rows, passingGrade: data().settings.passingGrade, types: data().activityTypes };
+    return { class: sectionView(data(), a.section), assignments, rows, passingGrade: data().settings.passingGrade, types: data().activityTypes, sheetStatus: (data().gradeSheets || []).find((g) => g.sectionId === a.section.id)?.status || 'none' };
   }, { module: 'grades' });
 
   route('PUT', '/api/classes/:id/final-grades', 'teacher', ({ user, params, body }) => {
     const a = access(user, params.id);
+    // Once the grade sheet is submitted, Learn's final grades are what the dean approves and the registrar
+    // posts: they change only if the sheet is returned, or through a grade change in Academic once posted.
+    const sheet = (data().gradeSheets || []).find((g) => g.sectionId === a.section.id);
+    if (sheet && ['submitted', 'approved', 'posted'].includes(sheet.status)) {
+      fail(sheet.status === 'posted'
+        ? 'The grade sheet for this class is posted. A final grade is now changed by a grade change request in Academic (Records).'
+        : `The grade sheet for this class is ${sheet.status}. Final grades can change only if the sheet is returned to you.`);
+    }
     const pass = data().settings.passingGrade;
     for (const g of Array.isArray(body.grades) ? body.grades : []) {
       const e = data().enrollments.find((x) => x.id === g.enrollmentId && x.sectionId === a.section.id && IN_CLASS.includes(x.status));

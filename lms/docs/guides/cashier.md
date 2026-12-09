@@ -206,7 +206,7 @@ To write first to a student, parent or employee at your campus, choose **New**, 
 
 **ATLAS says the payee has an unsettled cash advance.** No new advance until the earlier one is liquidated (COA Circular 97-002).
 
-**A check was spoiled or went stale.** Ask the Chief Accountant to void the payment; the voucher goes back to **To pay** and you can pay it with a new check.
+**A check was spoiled or went stale.** Ask the Chief Accountant to void the payment; the voucher goes back to **To pay** and you pay it with a new check. A voided check's number is never used again.
 
 **Why can't I cancel an O.R.?** Only the collector who issued it can, and only before it is on an RCD.
 

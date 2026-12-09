@@ -367,7 +367,12 @@ export function addFinanceDemo(data, ctx) {
   const desk = registered.find((r) => r.description?.startsWith('Desktop computer') && r.description.includes('unit 6'));
   if (desk && people.maria) S.post(`/api/finance/property/${desk.rec.id}/transfer`, { custodianId: people.maria.id, reason: 'Reassigned to the faculty room', date: at(0.75) });
   const copier = registered.find((r) => r.description?.includes('(old)'));
-  if (copier) S.post(`/api/finance/property/${copier.rec.id}/dispose`, { mode: 'Destruction (beyond repair)', appraised: 0, reason: 'Unserviceable; parts no longer available', date: [`${month(today)}-01`, start].sort().at(-1) > end ? end : [`${month(today)}-01`, start].sort().at(-1) });
+  if (copier) {
+    // Reported by the supply office with the inspection, then approved by the head (two people).
+    const when = [`${month(today)}-01`, start].sort().at(-1) > end ? end : [`${month(today)}-01`, start].sort().at(-1);
+    S.post(`/api/finance/property/${copier.rec.id}/dispose`, { mode: 'Destruction (beyond repair)', appraised: 0, inspectedBy: 'Inspection and Acceptance Committee', reason: 'Unserviceable; parts no longer available', date: when });
+    H.post(`/api/finance/property/${copier.rec.id}/disposal/approve`, { date: when });
+  }
 
   // ----- Taxes withheld: remitted for every month before last -----
   const taxMonths = [...new Set(data.finDvs.filter((d) => d.status === 'paid' && d.taxTotal).map((d) => `${d.fund}|${month(d.paidDate)}`))];

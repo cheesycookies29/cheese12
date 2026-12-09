@@ -212,6 +212,8 @@ export function registerSupplyRoutes(route, fx) {
     if (o.deliveryDate < date) fail('Delivery date is before the order date.');
     if (o.mode === 'Small Value Procurement' && o.total > S().svpLimit) fail(`Small Value Procurement is for contracts up to ₱${S().svpLimit.toLocaleString()} (RA 12009 IRR); this order is ₱${o.total.toLocaleString()}.`);
     if (o.mode === 'Direct Acquisition' && o.total > S().directAcquisitionLimit) fail(`Direct Acquisition is for contracts up to ₱${S().directAcquisitionLimit.toLocaleString()}; this order is ₱${o.total.toLocaleString()}.`);
+    // The approved PR is the approved budget for the purchase: the order cannot be for more (RA 12009).
+    if (pr && o.total > pr.total + 0.001) fail(`The order (₱${o.total.toLocaleString()}) is more than the approved purchase request ${pr.no} (₱${pr.total.toLocaleString()}). Amend the request first.`);
     D().finPos.push(o);
     if (pr) pr.status = 'ordered';
     fx.audit(user, `Prepared PO ${o.no} to ${supplier.name}: ₱${o.total.toLocaleString()}`, { kind: 'po', ref: o.id });
@@ -530,7 +532,7 @@ export function registerSupplyRoutes(route, fx) {
   };
   route('GET', '/api/finance/property', 'finance:finance.view', ({ query }) => {
     const q = String(query.q || '').toLowerCase();
-    return D().finProperty.filter((p) => (!query.type || p.type === query.type) && (!query.status || p.status === query.status || (query.status === 'active' && p.status !== 'disposed'))
+    return D().finProperty.filter((p) => (!query.type || p.type === query.type) && (!query.status || p.status === query.status || (query.status === 'active' && p.status !== 'disposed') || (query.status === 'for-disposal' && p.disposalProposal))
       && (!query.custodianId || p.custodianId === query.custodianId) && (!q || `${p.propertyNo} ${p.description} ${p.serialNo} ${fx.cardName(p.custodianId)}`.toLowerCase().includes(q)))
       .sort((a, b) => b.acquired.localeCompare(a.acquired) || a.propertyNo.localeCompare(b.propertyNo)).map((p) => propertyView(p));
   });
@@ -563,6 +565,7 @@ export function registerSupplyRoutes(route, fx) {
     const date = fx.date(body.date || fx.today());
     if (p.status === 'disposed') fail('This property was disposed of.');
     const doc = p.type === 'ppe' ? 'par' : 'ics';
+    if (p.disposalProposal && ['issue', 'transfer', 'return'].includes(params.action)) fail(`This property is reported for disposal (IIRUP ${p.disposalProposal.docNo}); withdraw that first.`);
     if (params.action === 'issue' || params.action === 'transfer') {
       const to = fx.card(body.custodianId);
       if (!['employee', 'officer'].includes(to.kind)) fail('Property is issued to an employee or accountable officer.');
@@ -584,14 +587,50 @@ export function registerSupplyRoutes(route, fx) {
       p.history.push({ date, action: 'Returned to the supply office', docNo: '', to: '', by: user.name, note: text(body.reason, 300) || `From ${fx.cardName(p.custodianId)}`, condition: text(body.condition, 60) });
       Object.assign(p, { status: 'returned', custodianId: null, docNo: '' });
     } else if (params.action === 'dispose') {
+      // Step 1 of 2 (COA Circular 2022-004): the property officer reports the property as unserviceable on an
+      // IIRUP, with the inspection. It comes off the books only when someone else approves it (step 2).
+      if (p.disposalProposal) fail(`A disposal is already waiting for approval (IIRUP ${p.disposalProposal.docNo}).`);
+      if (p.status === 'issued') fail('Return the property to the supply office before reporting it for disposal.');
       fx.assertOpen(date);
-      const mode = text(body.mode, 60) || fail('How was it disposed of (destruction, sale, transfer…)?');
+      const mode = text(body.mode, 60) || fail('How is it to be disposed of (destruction, sale, transfer…)?');
+      const inspectedBy = text(body.inspectedBy, 120) || fail('Who inspected it (the inspection officer or committee)?');
+      if (p.type === 'ppe') checkDepreciationBooked(p, date);
       const docNo = fx.nextNo('iirup', { date });
+      p.disposalProposal = { date, mode, docNo, inspectedBy, appraised: round2(body.appraised || 0), reason: text(body.reason, 300), by: user.name, byId: user.id, at: iso() };
+      p.history.push({ date, action: `Reported for disposal: ${mode} (waiting for approval)`, docNo, to: '', by: user.name, note: [text(body.reason, 300), `Inspected by ${inspectedBy}`].filter(Boolean).join(' · ') });
+      tell(officers('finance.approve', [user.id]), user, { kind: 'property.disposal', title: `${user.name} reported ${p.propertyNo} for disposal`, body: `${p.description} · ${mode} · IIRUP ${docNo} · Waiting for your approval`, link: `/finance/#/property/${p.id}` });
+    } else if (params.action === 'cancel-disposal') {
+      const d = p.disposalProposal || fail('No disposal is waiting for approval.');
+      p.history.push({ date, action: 'Disposal withdrawn', docNo: d.docNo, to: '', by: user.name, note: text(body.reason, 300) });
+      delete p.disposalProposal;
+    } else fail('Unknown action.', 404);
+    fx.audit(user, `${p.history.at(-1).action}: ${p.propertyNo} ${p.description}`, { kind: 'property', ref: p.id });
+    save();
+    return propertyView(p, true);
+  });
+
+  // Step 2 of 2: the disposal is approved by someone other than the one who reported it (the head of the
+  // agency or the approving officer), and only then is the property taken off the books.
+  function checkDepreciationBooked(p, date) {
+    // Depreciation through the month before disposal must be booked first.
+    const before = prevMonthOf(date.slice(0, 7));
+    const due = depreciation({ cost: p.cost, residual: p.residual, lifeYears: p.life, acquired: p.acquired }, before).accumulated;
+    if (due > p.depBooked + 0.01) fail(`Book depreciation through ${fx.monthLabel(before)} first (₱${round2(due - p.depBooked).toLocaleString()} not yet booked).`);
+  }
+  route('POST', '/api/finance/property/:id/disposal/:decision', 'finance:finance.approve', ({ user, params, body }) => {
+    const p = fx.byId(D().finProperty, params.id) || fail('Property not found.', 404);
+    const d = p.disposalProposal || fail('No disposal is waiting for approval.');
+    if (d.byId === user.id) fail('The disposal is approved by someone other than the one who reported it.', 403);
+    const date = fx.date(body.date || fx.today());
+    if (params.decision === 'reject') {
+      p.history.push({ date, action: 'Disposal not approved', docNo: d.docNo, to: '', by: user.name, note: text(body.reason, 300) || fail('Give the reason.') });
+      delete p.disposalProposal;
+    } else if (params.decision === 'approve') {
+      if (date < d.date) fail('The approval is dated before the report.');
+      fx.assertOpen(date);
+      const { mode, docNo } = d;
       if (p.type === 'ppe') {
-        // Depreciation through the month before disposal must be booked first.
-        const before = prevMonthOf(date.slice(0, 7));
-        const due = depreciation({ cost: p.cost, residual: p.residual, lifeYears: p.life, acquired: p.acquired }, before).accumulated;
-        if (due > p.depBooked + 0.01) fail(`Book depreciation through ${fx.monthLabel(before)} first (₱${round2(due - p.depBooked).toLocaleString()} not yet booked).`);
+        checkDepreciationBooked(p, date);
         const pc = ppeClass(p.code);
         const book = round2(p.cost - p.depBooked);
         fx.postJournal({
@@ -605,9 +644,10 @@ export function registerSupplyRoutes(route, fx) {
         fx.postJournal({ date, fund: p.fund, journal: 'GJ', user, particulars: `Derecognition of ${p.propertyNo} ${p.description} (${mode}), IIRUP ${docNo}`, lines: [{ code: ACCT.lossOfAssets, debit: p.cost }, { code: p.code, credit: p.cost }], source: { kind: 'iirup', id: p.id } });
         p.expensed = true;
       }
-      p.history.push({ date, action: `Disposed of: ${mode}`, docNo, to: '', by: user.name, note: text(body.reason, 300) });
-      Object.assign(p, { status: 'disposed', custodianId: null, disposal: { date, mode, docNo, appraised: round2(body.appraised || 0) } });
-    } else fail('Unknown action.', 404);
+      p.history.push({ date, action: `Disposed of: ${mode}`, docNo, to: '', by: user.name, note: [d.reason, `Reported by ${d.by}, approved by ${user.name}`].filter(Boolean).join(' · ') });
+      Object.assign(p, { status: 'disposed', custodianId: null, disposal: { date, mode, docNo, appraised: d.appraised, inspectedBy: d.inspectedBy, reportedBy: d.by, reportedOn: d.date, approvedBy: user.name } });
+      delete p.disposalProposal;
+    } else fail('Unknown decision.', 404);
     fx.audit(user, `${p.history.at(-1).action}: ${p.propertyNo} ${p.description}`, { kind: 'property', ref: p.id });
     save();
     return propertyView(p, true);

@@ -411,9 +411,15 @@ async function grades(el, c) {
   }
   const book = await api.get(`/api/classes/${c.id}/gradebook`);
   const weights = book.types.filter((t) => t.weight > 0);
+  // Once the grade sheet is submitted, the final grades are locked (returned: open again).
+  const locked = ['submitted', 'approved', 'posted'].includes(book.sheetStatus);
+  const lockNote = book.sheetStatus === 'posted'
+    ? 'The grade sheet is posted: final grades are on the students\' records. A change is now a grade change request in Academic.'
+    : `The grade sheet is ${book.sheetStatus}: final grades are locked unless it is returned to you.`;
   mount(el, html`
     <p class="muted">${weights.length ? html`Weighted: ${weights.map((t, i) => html`${i ? ', ' : ''}${t.name} ${t.weight}%`)}. ` : ''}Running % counts scored work only. Final grades are percentages; ${book.passingGrade} or higher passes and completes the class for prerequisites. When every student has one, <a href="/academic/#/grade-sheets/${c.id}">submit the grade sheet in Academic</a> for the dean's approval and the registrar's posting.</p>
     ${regNote(book.rows)}
+    ${locked ? html`<p class="notice" id="finals-locked">${icon('lock', 15)} ${lockNote}</p>` : ''}
     ${book.rows.length ? html`<form id="finals"><div class="card scroll-x"><table class="table gradebook">
       <thead><tr><th>Student</th>${book.assignments.map((a) => html`<th class="score-cell" title="${a.title}">${a.title.length > 18 ? `${a.title.slice(0, 17)}…` : a.title}<br /><small>/${a.points}</small></th>`)}<th class="score-cell">Running %</th><th class="score-cell">Final grade</th></tr></thead>
       <tbody>${book.rows.map((r) => html`<tr>
@@ -423,10 +429,10 @@ async function grades(el, c) {
           return html`<td class="score-cell">${s.score != null ? s.score : s.toGrade ? html`<span class="badge amber">to grade</span>` : s.submitted ? html`<span class="badge gray">handed in</span>` : html`<span class="muted">—</span>`}</td>`;
         })}
         <td class="score-cell"><strong>${r.percent != null ? `${r.percent}%` : '—'}</strong></td>
-        <td class="score-cell"><input class="grade-input" type="number" min="0" max="100" step="0.1" name="${r.enrollmentId}" value="${r.finalGrade ?? ''}" data-running="${r.percent ?? ''}" /></td>
+        <td class="score-cell"><input class="grade-input" type="number" min="0" max="100" step="0.1" name="${r.enrollmentId}" value="${r.finalGrade ?? ''}" data-running="${r.percent ?? ''}" ${locked ? 'disabled' : ''} /></td>
       </tr>`)}</tbody>
     </table></div>
-    <div class="actions end" style="margin-top:12px"><button type="button" class="btn" id="csv">${icon('download', 15)} Export CSV</button><button type="button" class="btn" id="fill">Fill empty finals from running %</button><button type="submit" class="btn primary">Save final grades</button></div></form>`
+    <div class="actions end" style="margin-top:12px"><button type="button" class="btn" id="csv">${icon('download', 15)} Export CSV</button>${locked ? '' : html`<button type="button" class="btn" id="fill">Fill empty finals from running %</button><button type="submit" class="btn primary">Save final grades</button>`}</div></form>`
       : empty('No students yet')}`);
   el.querySelector('#fill')?.addEventListener('click', () => el.querySelectorAll('.grade-input').forEach((i) => {
     if (i.value === '' && i.dataset.running !== '') i.value = i.dataset.running;

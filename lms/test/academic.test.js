@@ -130,18 +130,23 @@ test('grade sheets: teacher submits, dean approves, registrar posts to the perma
   assert.equal(sheet.status, 'submitted');
   assert.deepEqual(sheet.rows.map((r) => [r.remark, r.grade]), [['passed', 1.5], ['inc', null]]);
   await assert.rejects(t1.post(`/api/academic/grade-sheets/${f.sections.prog1.id}/submit`, { inc: [b] }), /already submitted/);
+  // Learn's final grades are locked while the sheet is with the dean or the registrar.
+  await assert.rejects(finalGrades(t1, f.sections.prog1.id, { [a]: 70 }), /grade sheet for this class is submitted/);
+  assert.equal((await t1.get(`/api/classes/${f.sections.prog1.id}/gradebook`)).sheetStatus, 'submitted');
 
   // Registrars do not approve; deans do. Returning needs a reason.
   await assert.rejects(f.reg.post(`/api/academic/grade-sheets/${sheet.sheetId}/approve`), status(403));
   await assert.rejects(f.dean.post(`/api/academic/grade-sheets/${sheet.sheetId}/return`, {}), /Say why/);
   sheet = await f.dean.post(`/api/academic/grade-sheets/${sheet.sheetId}/return`, { note: 'Check the INC.' });
   assert.equal(sheet.status, 'returned');
+  await finalGrades(t1, f.sections.prog1.id, { [a]: 95 }); // open again once returned
   sheet = await t1.post(`/api/academic/grade-sheets/${f.sections.prog1.id}/submit`, { inc: [b] });
   await assert.rejects(f.reg.post(`/api/academic/grade-sheets/${sheet.sheetId}/post`), /Only an approved/);
   sheet = await f.dean.post(`/api/academic/grade-sheets/${sheet.sheetId}/approve`);
   sheet = await f.reg.post(`/api/academic/grade-sheets/${sheet.sheetId}/post`);
   assert.equal(sheet.status, 'posted');
   assert.deepEqual(sheet.trail.map((x) => x.action), ['Submitted', 'Returned', 'Submitted', 'Approved', 'Posted']);
+  await assert.rejects(finalGrades(t1, f.sections.prog1.id, { [a]: 70 }), /posted\. A final grade is now changed by a grade change request/);
 
   const recA = await f.reg.get(`/api/academic/students/${a}`);
   assert.equal(recA.terms[0].records[0].grade, 1.5);

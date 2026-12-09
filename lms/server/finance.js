@@ -603,7 +603,12 @@ export function registerFinanceRoutes(route, ctx) {
   });
   route('PUT', '/api/finance/accounts/:code', 'finance:finance.settings', ({ user, params, body }) => {
     const a = fx.account(params.code, { postable: false });
-    if (body.title !== undefined && a.custom) a.title = text(body.title, 160) || a.title;
+    if (body.title !== undefined && a.custom) {
+      const title = text(body.title, 160) || a.title;
+      // Past journals and reports show the account's title: once it is used, the title stays.
+      if (title !== a.title && data().finJournals.some((j) => j.lines.some((l) => l.code === a.code))) fail(`${a.code} ${a.title} is used in journal entries, so its title cannot change (it would change the titles on past reports). Switch it off and add a new account instead.`);
+      a.title = title;
+    }
     if (body.active !== undefined) {
       if (!body.active && Object.values(ACCT).includes(a.code)) fail(`${a.title} is used by the modules and stays on.`);
       a.active = Boolean(body.active);
@@ -841,6 +846,7 @@ export function registerFinanceRoutes(route, ctx) {
       dvToApprove: d.finDvs.filter((x) => x.status === 'certified').length,
       dvToPay: d.finDvs.filter((x) => x.status === 'approved').length,
       prToApprove: d.finPrs.filter((x) => x.status === 'submitted').length,
+      disposalsToApprove: d.finProperty.filter((p) => p.disposalProposal && p.disposalProposal.byId !== user.id).length,
       poToApprove: d.finPos.filter((x) => x.status === 'draft' && x.orsId && byId(d.finObligations, x.orsId)?.status === 'obligated').length,
       risToIssue: d.finRis.filter((x) => ['requested', 'approved'].includes(x.status)).length,
       draftJournals: d.finJournals.filter((j) => j.status === 'draft').length,

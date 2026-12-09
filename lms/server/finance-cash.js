@@ -258,7 +258,13 @@ export function registerCashRoutes(route, fx) {
     if (d.status !== 'approved') fail('Only an approved voucher can be paid.');
     if (d.mode === 'ada') fail('ADA payments go on a List of Due and Demandable Accounts Payable (Disbursement → LDDAP-ADA).');
     const checkNo = ['check', 'bank'].includes(d.mode) ? text(body.checkNo, 20) || fail('Check number is required.') : '';
-    if (checkNo && D().finDvs.some((x) => x.checkNo === checkNo && x.id !== d.id && x.status === 'paid' && fx.cashAccount(x.fund, x.mode, x.bankId) === fx.cashAccount(d.fund, d.mode, d.bankId))) fail(`Check ${checkNo} was already issued.`);
+    // A check number is used once per bank account: a spoiled, stale or cancelled (voided) check is never issued again.
+    if (checkNo) {
+      const acct = fx.cashAccount(d.fund, d.mode, d.bankId);
+      const same = D().finDvs.filter((x) => fx.cashAccount(x.fund, x.mode, x.bankId) === acct);
+      if (same.some((x) => x.id !== d.id && x.status === 'paid' && x.checkNo === checkNo)) fail(`Check ${checkNo} was already issued.`);
+      if (same.some((x) => (x.voided || []).some((v) => v.checkNo === checkNo))) fail(`Check ${checkNo} was voided; a voided check number is not issued again. Use the next check.`);
+    }
     payDv(d, user, { date: fx.date(body.date || fx.today()), checkNo });
     fx.audit(user, `Paid DV ${d.no}${checkNo ? ` by check ${checkNo}` : ''}`, { kind: 'dv', ref: d.id });
     save();

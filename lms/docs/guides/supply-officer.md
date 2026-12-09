@@ -121,11 +121,14 @@ Issuing semi-expendable property charges it to expense (COA Circular 2022-004). 
 
 ### Dispose of property (IIRUP)
 
-1. Book depreciation through the previous month first.
-2. Open the item and choose **Dispose (IIRUP)**.
-3. Pick the mode of disposal, the appraised value, remarks and date, and choose **Dispose**.
+Disposal takes two people (COA Circular 2022-004): you report the property as unserviceable, and the approving officer approves the disposal.
 
-The asset and its accumulated depreciation come off the books; the book value is a loss.
+1. Book depreciation through the previous month first. Issued property is returned to the supply office first (**Return**).
+2. Open the item and choose **Report for disposal (IIRUP)**.
+3. Pick the mode of disposal, say who inspected it (the inspection officer or committee), add the appraised value, remarks and date, and choose **Report for disposal**. The IIRUP gets its number now.
+4. The item shows *Reported for disposal, waiting for approval*, and the approving officer is told. **Withdraw** takes the report back.
+
+Nothing comes off the books until the disposal is approved. Then the asset and its accumulated depreciation come off the books, and the book value is a loss. If the approver does not approve it, the reason shows on the property card.
 
 ### Book depreciation
 
@@ -182,7 +185,9 @@ One entry is posted per fund, with lines for each PPE class (Dr depreciation exp
 
 **PPE or semi-expendable?** It depends on the unit cost: ₱50,000 or more is PPE (COA Circular 2022-004); below that is semi-expendable, classed high- or low-value at ₱5,000. The thresholds are in the Control panel.
 
-**Why can't I dispose of this item?** Depreciation must be booked through the month before the disposal.
+**Why can't I dispose of this item?** Depreciation must be booked through the month before the disposal, and issued property is returned first. You report the disposal; someone else approves it.
+
+**Why can't I make the PO for more than the PR?** The approved purchase request is the approved budget for the purchase. Have the office amend the request first.
 
 **Stock is one pool for all funds.** The RSMI and the count post to the fund you pick. A school that buys supplies from more than one fund should keep separate stock items per fund.
 

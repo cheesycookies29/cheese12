@@ -89,6 +89,14 @@ From a voucher you can open its payee's card (**Card file**) to see everything p
 - **Revenue monitoring**: the school's own collections by month against the targets.
 - **Audit trail**: who did what in Finance, newest first.
 
+### Approve a disposal of property (IIRUP)
+
+1. On the **Dashboard**, **Waiting for you** lists the disposals to approve; or open **Property** and pick *Reported for disposal*.
+2. Open the item and check the IIRUP: the mode of disposal, who inspected it, and who reported it.
+3. Choose **Approve disposal** and the date. The item comes off the books.
+
+To refuse, choose **Do not approve** and give the reason; the item stays on the books. You cannot approve a disposal you reported yourself.
+
 ## Screens at a glance
 
 | Screen | What it is for |

@@ -88,6 +88,8 @@ test('procure to pay: PR → PO with its ORS → IAR (stock, property, payable) 
   const items = [{ itemId: item.id, category: 'supply', qty: 100, unitCost: 245, description: 'Bond paper, A4, 80gsm', unit: 'ream' }, { description: 'Laptop, Core i5, 16GB', unit: 'unit', qty: 1, unitCost: 65000, category: 'ppe', code: '10605030' }];
   await assert.rejects(f.supply.post('/api/finance/pos', { prId: pr.id, supplierId: f.supplier.id, deliveryDate: '2026-08-20', items: [{ ...items[1], unitCost: 40000 }] }), /below the ₱50,000 capitalization threshold/);
   await assert.rejects(f.supply.post('/api/finance/pos', { prId: pr.id, supplierId: f.supplier.id, mode: 'Direct Acquisition', deliveryDate: '2026-08-20', items: [items[0], { ...items[1], qty: 3 }] }), /Direct Acquisition is for contracts up to ₱200,000/);
+  // Not for more than the approved request (₱90,000).
+  await assert.rejects(f.supply.post('/api/finance/pos', { prId: pr.id, supplierId: f.supplier.id, mode: 'Small Value Procurement', deliveryDate: '2026-08-20', items: [items[0], { ...items[1], unitCost: 66000 }] }), /more than the approved purchase request/);
   let po = await f.supply.post('/api/finance/pos', { prId: pr.id, supplierId: f.supplier.id, mode: 'Small Value Procurement', date: '2026-08-01', deliveryDate: '2026-08-08', items });
   assert.equal(po.total, 89500);
   await assert.rejects(f.head.post(`/api/finance/pos/${po.id}/approve`), /obligated by the budget office first/);
@@ -274,11 +276,23 @@ test('the books: manual entries, reversal, period lock, depreciation, disposal, 
   assert.equal(truck.life, 7);
   const plan = await f.supply.get('/api/finance/depreciation?month=2026-07');
   assert.equal(plan.total, 411666.58, 'June 2024 (acquired on the 15th) to July 2026: 26 months of (1,400,000 − 5%) ÷ 84');
-  await assert.rejects(f.supply.post(`/api/finance/property/${truck.id}/dispose`, { mode: 'Sale at public auction', date: '2026-08-10' }), /Book depreciation through July 2026 first/);
+  await assert.rejects(f.supply.post(`/api/finance/property/${truck.id}/dispose`, { mode: 'Sale at public auction', inspectedBy: 'Inspection Committee', date: '2026-08-10' }), /Book depreciation through July 2026 first/);
   await f.supply.post('/api/finance/depreciation', { month: '2026-07' });
   await assert.rejects(f.supply.post('/api/finance/depreciation', { month: '2026-07' }), /already booked/);
-  const gone = await f.supply.post(`/api/finance/property/${truck.id}/dispose`, { mode: 'Destruction (beyond repair)', date: '2026-08-10' });
+  // Two steps (COA Circular 2022-004): reported with its inspection, then approved by someone else.
+  await assert.rejects(f.supply.post(`/api/finance/property/${truck.id}/dispose`, { mode: 'Destruction (beyond repair)', date: '2026-08-10' }), /Who inspected it/);
+  const reported = await f.supply.post(`/api/finance/property/${truck.id}/dispose`, { mode: 'Destruction (beyond repair)', inspectedBy: 'Inspection Committee', reason: 'Engine beyond repair', date: '2026-08-10' });
+  assert.equal(reported.status, 'in-stock', 'still on the books until approved');
+  assert.match(reported.disposalProposal.docNo, /^2026-08-/);
+  assert.ok((await f.acct.get('/api/finance/trial-balance?fund=01')).rows.find((r) => r.code === '10606011'), 'nothing posted yet');
+  await assert.rejects(f.supply.post(`/api/finance/property/${truck.id}/dispose`, { mode: 'Donation', inspectedBy: 'x', date: '2026-08-10' }), /already waiting for approval/);
+  await assert.rejects(f.supply.post(`/api/finance/property/${truck.id}/issue`, { custodianId: f.employee.id }), /reported for disposal/);
+  await assert.rejects(f.supply.post(`/api/finance/property/${truck.id}/disposal/approve`, {}), status(403));
+  await assert.rejects(f.head.post(`/api/finance/property/${truck.id}/disposal/approve`, { date: '2026-08-09' }), /dated before the report/);
+  const gone = await f.head.post(`/api/finance/property/${truck.id}/disposal/approve`, { date: '2026-08-10' });
   assert.equal(gone.status, 'disposed');
+  assert.deepEqual([gone.disposal.reportedBy, gone.disposal.approvedBy, gone.disposal.inspectedBy], ['Sam Supply', 'Hector Head', 'Inspection Committee']);
+  assert.equal(gone.disposalProposal, undefined);
   const tb = await f.acct.get('/api/finance/trial-balance?fund=01');
   assert.equal(tb.rows.find((r) => r.code === '10606011'), undefined, 'accumulated depreciation derecognized');
   assert.equal(tb.debit, tb.credit);
@@ -492,4 +506,45 @@ test('QA pass 3: reports by the year things happened, aging as of a date, own-so
   const gsis = await f.cash.post('/api/finance/dvs', { fund: '01', payeeId: f.janitor.id, gross: 900, particulars: 'Remit', debits: [{ code: '20201020', amount: 900 }], mode: 'check' });
   assert.equal(gsis.status, 'draft');
   assert.equal((await f.acct.get('/api/finance/cards?kind=supplier')).find((c) => c.id === f.janitor.id).payable, 0);
+});
+
+test('controls (council 2026-12-09): a voided check number is never issued again; a used account keeps its title; a disposal can be withdrawn or refused', async () => {
+  const env = setup({ today: '2026-09-15' });
+  const f = await office(env);
+  const b = await funds(f);
+  const pay = async (amount, particulars) => {
+    const ors = await f.budget.post('/api/finance/obligations', { fund: '01', payeeId: f.janitor.id, particulars, lines: [{ allotmentId: b.al.id, code: '50212020', amount }] });
+    await f.budget.post(`/api/finance/obligations/${ors.id}/obligate`, { date: '2026-09-01' });
+    const dv = await f.cash.post('/api/finance/dvs', { fund: '01', payeeId: f.janitor.id, orsId: ors.id, gross: amount, nature: 'services', mode: 'check', particulars, date: '2026-09-02', submit: true });
+    await f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, date: '2026-09-03' });
+    await f.head.post(`/api/finance/dvs/${dv.id}/approve`);
+    return dv;
+  };
+  const dv1 = await pay(5000, 'Janitorial, August');
+  const dv2 = await pay(3000, 'Janitorial, extra');
+  await f.cash.post(`/api/finance/dvs/${dv1.id}/pay`, { checkNo: '7001', date: '2026-09-05' });
+  await assert.rejects(f.cash.post(`/api/finance/dvs/${dv2.id}/pay`, { checkNo: '7001' }), /already issued/);
+  await f.acct.post(`/api/finance/dvs/${dv1.id}/void-payment`, { reason: 'spoiled', date: '2026-09-06' });
+  // The spoiled check's number is used up: not on the same voucher, not on another.
+  await assert.rejects(f.cash.post(`/api/finance/dvs/${dv1.id}/pay`, { checkNo: '7001' }), /was voided/);
+  await assert.rejects(f.cash.post(`/api/finance/dvs/${dv2.id}/pay`, { checkNo: '7001' }), /was voided/);
+  assert.equal((await f.cash.post(`/api/finance/dvs/${dv1.id}/pay`, { checkNo: '7002' })).status, 'paid');
+
+  // A school's own account: its title can be corrected until it is used, then it stays.
+  await f.acct.post('/api/finance/accounts', { code: '50299991', title: 'Other MOOE – campus fair' });
+  assert.equal((await f.acct.put('/api/finance/accounts/50299991', { title: 'Other MOOE – campus fairs' })).title, 'Other MOOE – campus fairs');
+  await f.acct.post('/api/finance/journals', { date: '2026-09-10', fund: '01', particulars: 'Fair supplies', post: true, lines: [{ code: '50299991', debit: 100 }, { code: '20101010', credit: 100 }] });
+  await assert.rejects(f.acct.put('/api/finance/accounts/50299991', { title: 'Something else' }), /title cannot change/);
+  assert.equal((await f.acct.put('/api/finance/accounts/50299991', { active: false })).active, false, 'it can still be switched off');
+
+  // A disposal reported, then withdrawn; reported again, then refused by the approver.
+  const chair = await f.supply.post('/api/finance/property', { type: 'semi', code: '10405020', description: 'Office chair', cost: 4500, acquired: '2026-01-10', fund: '01' });
+  await f.supply.post(`/api/finance/property/${chair.id}/dispose`, { mode: 'Destruction (beyond repair)', inspectedBy: 'Inspection Committee', date: '2026-09-12' });
+  let p = await f.supply.post(`/api/finance/property/${chair.id}/cancel-disposal`, { reason: 'Can be repaired' });
+  assert.equal(p.disposalProposal, undefined);
+  await f.supply.post(`/api/finance/property/${chair.id}/dispose`, { mode: 'Donation', inspectedBy: 'Inspection Committee', date: '2026-09-12' });
+  await assert.rejects(f.head.post(`/api/finance/property/${chair.id}/disposal/reject`, {}), /Give the reason/);
+  p = await f.head.post(`/api/finance/property/${chair.id}/disposal/reject`, { reason: 'Use it in the faculty room' });
+  assert.equal(p.status, 'in-stock');
+  assert.deepEqual(p.history.slice(-4).map((h) => h.action), ['Reported for disposal: Destruction (beyond repair) (waiting for approval)', 'Disposal withdrawn', 'Reported for disposal: Donation (waiting for approval)', 'Disposal not approved']);
 });

@@ -7,6 +7,7 @@ import { icon } from '../../icons.js';
 import { html, mount, modal, toast, formData, option, fmtDate, badge, downloadFile, toCsv } from '../../ui.js';
 import { today as localDate } from '../../ui.js';
 import { formLink } from '../../forms.js';
+import { ctx } from '../../shell.js';
 import { fin, can, money, num, monthName, fundOptions, officeOptions, accountOptions, cardOptions, clickableRows, amt, infoGrid, printLink } from '../state.js';
 
 const today = () => localDate(); // the browser's own date, not UTC
@@ -18,19 +19,19 @@ const lastMonth = () => {
 const statusBadge = (s) => badge({ 'in-stock': 'In stock', issued: 'Issued', returned: 'Returned', disposed: 'Disposed' }[s] || s, { 'in-stock': 'blue', issued: 'green', returned: 'amber', disposed: 'gray' }[s]);
 
 export async function propertyListView(el, _p, query) {
-  const type = query.type || 'ppe';
   const status = query.status ?? 'active';
+  const type = query.type || (status === 'for-disposal' ? '' : 'ppe'); // waiting disposals: both kinds
   const list = await api.get(`/api/finance/property?${new URLSearchParams({ type, status, q: query.q || '' })}`);
   const chart = await fin.chart();
   const edit = can('finance.property');
   mount(el, html`
     ${pageHead('Property', `PPE (unit cost of ${money(fin.settings.capitalization)} or more) is depreciated; semi-expendable property is expensed when issued and tracked on an ICS.`, html`<a class="btn" href="#/property-reports?type=${type}">${icon('clipboard', 16)} Physical count report</a>${edit ? html`<button class="btn primary" id="add">${icon('plus', 16)} Register existing property</button>` : ''}`)}
     <nav class="tabs">${[['ppe', 'Property, plant and equipment'], ['semi', 'Semi-expendable']].map(([k, l]) => html`<a href="#/property?type=${k}" class="${k === type ? 'active' : ''}">${l}</a>`)}</nav>
-    <form class="toolbar" id="f"><input type="hidden" name="type" value="${type}" /><select name="status">${[['active', 'Not disposed'], ['in-stock', 'In stock'], ['issued', 'Issued'], ['returned', 'Returned'], ['disposed', 'Disposed'], ['', 'All']].map(([v, l]) => option(v, l, v === status))}</select>
+    <form class="toolbar" id="f"><input type="hidden" name="type" value="${type}" /><select name="status">${[['active', 'Not disposed'], ['for-disposal', 'Reported for disposal'], ['in-stock', 'In stock'], ['issued', 'Issued'], ['returned', 'Returned'], ['disposed', 'Disposed'], ['', 'All']].map(([v, l]) => option(v, l, v === status))}</select>
       <input type="search" name="q" value="${query.q || ''}" placeholder="Property no., description, serial, custodian" /><button class="btn">${icon('search', 16)} Find</button></form>
     ${list.length ? html`<div class="card"><div class="table-scroll"><table class="table"><thead><tr><th>Property no.</th><th>Description</th><th>Account</th><th>Acquired</th><th class="num">Cost</th>${type === 'ppe' ? html`<th class="num">Book value</th>` : html`<th>Value class</th>`}<th>Custodian</th><th>Status</th></tr></thead>
       <tbody>${list.map((p) => html`<tr data-href="/property/${p.id}"><td><a href="#/property/${p.id}"><strong>${p.propertyNo}</strong></a>${p.serialNo ? html`<small>S/N ${p.serialNo}</small>` : ''}</td><td>${p.description}</td><td><small>${p.accountTitle}</small></td><td class="nowrap">${fmtDate(p.acquired)}</td>${amt(p.cost)}
-        ${type === 'ppe' ? amt(p.bookValue) : html`<td><small>${p.valueClass}</small></td>`}<td>${p.custodianName || '—'}${p.docNo ? html`<small>${type === 'ppe' ? 'PAR' : 'ICS'} ${p.docNo}</small>` : ''}</td><td>${statusBadge(p.status)}</td></tr>`)}</tbody>
+        ${type === 'ppe' ? amt(p.bookValue) : html`<td><small>${p.valueClass}</small></td>`}<td>${p.custodianName || '—'}${p.docNo ? html`<small>${type === 'ppe' ? 'PAR' : 'ICS'} ${p.docNo}</small>` : ''}</td><td>${statusBadge(p.status)}${p.disposalProposal ? html` ${badge('For disposal', 'amber')}` : ''}</td></tr>`)}</tbody>
       <tfoot><tr><td colspan="4">${list.length} item${list.length === 1 ? '' : 's'}</td>${amt(list.reduce((s, p) => s + p.cost, 0), { strong: true })}${type === 'ppe' ? amt(list.reduce((s, p) => s + p.bookValue, 0), { strong: true }) : html`<td></td>`}<td colspan="2"></td></tr></tfoot></table></div></div>`
       : html`<div class="card empty">${icon('building', 40)}<h2>No property</h2><p>Property comes in through deliveries (IAR); register what the school already has.</p></div>`}`);
   clickableRows(el);
@@ -69,6 +70,8 @@ export async function propertyView(el, params) {
   const reload = () => propertyView(el, params);
   const edit = can('finance.property') && p.status !== 'disposed';
   const doc = p.type === 'ppe' ? 'PAR' : 'ICS';
+  const pending = p.disposalProposal || null;
+  const decide = pending && can('finance.approve') && pending.byId !== ctx.user?.id;
   const act = (action, title, body, submitLabel) => modal({
     title, submitLabel, body,
     async onSubmit(form) {
@@ -83,7 +86,10 @@ export async function propertyView(el, params) {
       ${p.status === 'issued' ? printLink(p.type === 'ppe' ? 'par' : 'ics', p.id, `Print ${doc}`) : ''}
       ${edit && ['in-stock', 'returned'].includes(p.status) ? html`<button class="btn primary" id="issue">Issue (${doc})</button>` : ''}
       ${edit && p.status === 'issued' ? html`<button class="btn" id="transfer">Transfer</button><button class="btn" id="return">Return</button>` : ''}
-      ${edit ? html`<button class="btn danger ghost" id="dispose">Dispose (IIRUP)</button>` : ''}`, [`/property?type=${p.type}`, 'Property'])}
+      ${edit && !pending && p.status !== 'issued' ? html`<button class="btn danger ghost" id="dispose">Report for disposal (IIRUP)</button>` : ''}`, [`/property?type=${p.type}`, 'Property'])}
+    ${pending ? html`<div class="notice" id="disposal-pending">${icon('clock')}<div><p><strong>Reported for disposal, waiting for approval.</strong> IIRUP ${pending.docNo} · ${pending.mode} · ${fmtDate(pending.date)} · inspected by ${pending.inspectedBy} · reported by ${pending.by}${pending.reason ? ` · ${pending.reason}` : ''}</p>
+      <p class="muted small">It comes off the books only when someone other than the one who reported it approves the disposal.</p>
+      <div class="actions">${decide ? html`<button class="btn primary sm" id="disposal-approve">Approve disposal</button><button class="btn sm" id="disposal-reject">Do not approve</button>` : ''}${edit ? html`<button class="btn ghost sm" id="disposal-withdraw">Withdraw</button>` : ''}</div></div></div>` : ''}
     <section class="card">${infoGrid([
       ['Acquisition cost', money(p.cost)], ['Date acquired', fmtDate(p.acquired)], ['Fund', p.fund], ['Source', p.source?.no ? `IAR ${p.source.no}` : 'Registered'],
       p.type === 'ppe' && ['Useful life', `${p.life} years`], p.type === 'ppe' && ['Residual value', money(p.residual)], p.type === 'ppe' && ['Monthly depreciation', money(p.monthly)],
@@ -92,15 +98,19 @@ export async function propertyView(el, params) {
       ['Custodian', p.custodianName ? html`<a href="#/cards/${p.custodianId}">${p.custodianName}</a> · ${doc} ${p.docNo}` : '—'], ['Office / location', [p.officeName, p.location].filter(Boolean).join(' · ') || '—'], p.serialNo && ['Serial no.', p.serialNo],
     ])}</section>
     <section class="card"><h2>Property card</h2><div class="table-scroll"><table class="table compact"><thead><tr><th>Date</th><th>Action</th><th>Reference</th><th>To</th><th>By</th><th>Remarks</th></tr></thead>
-      <tbody>${p.history.map((h) => html`<tr><td class="nowrap">${fmtDate(h.date)}</td><td>${h.action}</td><td class="nowrap">${h.docNo ? `${h.action === 'Received' ? 'IAR' : h.action.startsWith('Disposed') ? 'IIRUP' : p.type === 'ppe' ? 'PAR' : 'ICS'} ${h.docNo}` : ''}</td><td>${h.to || ''}</td><td>${h.by}</td><td>${h.note || ''}${h.condition ? ` (${h.condition})` : ''}</td></tr>`)}</tbody></table></div></section>
+      <tbody>${p.history.map((h) => html`<tr><td class="nowrap">${fmtDate(h.date)}</td><td>${h.action}</td><td class="nowrap">${h.docNo ? `${h.action === 'Received' ? 'IAR' : /dispos/i.test(h.action) ? 'IIRUP' : p.type === 'ppe' ? 'PAR' : 'ICS'} ${h.docNo}` : ''}</td><td>${h.to || ''}</td><td>${h.by}</td><td>${h.note || ''}${h.condition ? ` (${h.condition})` : ''}</td></tr>`)}</tbody></table></div></section>
     ${p.schedule ? html`<section class="card"><h2>Depreciation schedule</h2><p class="muted small">Straight line: (cost − ${fin.settings.residualRate}% residual) ÷ ${p.life * 12} months, from the month it is available for use (on or before the 15th) or the next month.</p>
       <table class="table compact"><thead><tr><th>End of</th><th class="num">Accumulated</th><th class="num">Book value</th></tr></thead><tbody>${p.schedule.map((s) => html`<tr><td>${s.year}</td>${amt(s.accumulated)}${amt(s.bookValue)}</tr>`)}</tbody></table></section>` : ''}`);
   el.querySelector('#issue')?.addEventListener('click', () => act('issue', `Issue ${p.propertyNo} (${doc})`, html`<label class="field"><span>Custodian (accountable employee)</span><select name="custodianId" required>${custodians}</select></label><label class="field"><span>Office</span><select name="office">${officeOptions(p.office)}</select></label><label class="field"><span>Location</span><input name="location" value="${p.location || ''}" /></label><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label>${p.type === 'semi' && !p.expensed ? html`<p class="notice info">Issuing semi-expendable property charges it to expense (Dr ${p.code.startsWith('10406') ? '50203220' : '50203210'} / Cr ${p.code}).</p>` : ''}`, 'Issue'));
   el.querySelector('#transfer')?.addEventListener('click', () => act('transfer', `Transfer ${p.propertyNo}`, html`<label class="field"><span>New custodian</span><select name="custodianId" required>${custodians}</select></label><label class="field"><span>Office</span><select name="office">${officeOptions(p.office)}</select></label><label class="field"><span>Reason (reassignment, relocation…)</span><input name="reason" required /></label><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label>`, 'Transfer'));
   el.querySelector('#return')?.addEventListener('click', () => act('return', `Return ${p.propertyNo}`, html`<label class="field"><span>Condition</span><select name="condition">${['Serviceable', 'Unserviceable', 'For repair'].map((c) => option(c, c))}</select></label><label class="field"><span>Remarks</span><input name="reason" /></label><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label>${formLink('T-33', { lead: 'Property Return Slip:', block: true })}`, 'Return'));
-  el.querySelector('#dispose')?.addEventListener('click', () => act('dispose', `Dispose of ${p.propertyNo}`, html`<p class="muted small">Inventory and Inspection Report of Unserviceable Property. ${p.type === 'ppe' ? 'The asset and its accumulated depreciation are taken off the books; the book value is a loss.' : ''}</p>
+  el.querySelector('#dispose')?.addEventListener('click', () => act('dispose', `Report ${p.propertyNo} for disposal`, html`<p class="muted small">Inventory and Inspection Report of Unserviceable Property. The disposal is then approved by someone else (the approving officer); only then ${p.type === 'ppe' ? 'are the asset and its accumulated depreciation taken off the books, and the book value is a loss' : 'is it taken off the books'}.</p>
     <label class="field"><span>Mode of disposal</span><select name="mode">${['Destruction (beyond repair)', 'Sale at public auction', 'Sale through negotiation', 'Transfer to another agency', 'Donation', 'Loss (RLSDDP)'].map((m) => option(m, m))}</select></label>
-    <label class="field"><span>Appraised value</span><input type="number" step="0.01" name="appraised" /></label><label class="field"><span>Remarks</span><input name="reason" /></label><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label>`, 'Dispose'));
+    <label class="field"><span>Inspected by</span><input name="inspectedBy" required placeholder="Inspection officer or committee" /></label>
+    <label class="field"><span>Appraised value</span><input type="number" step="0.01" name="appraised" /></label><label class="field"><span>Remarks</span><input name="reason" /></label><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label>`, 'Report for disposal'));
+  el.querySelector('#disposal-withdraw')?.addEventListener('click', () => act('cancel-disposal', `Withdraw the disposal of ${p.propertyNo}`, html`<label class="field"><span>Reason</span><input name="reason" required /></label>`, 'Withdraw'));
+  el.querySelector('#disposal-approve')?.addEventListener('click', () => act('disposal/approve', `Approve the disposal of ${p.propertyNo}`, html`<p class="muted small">IIRUP ${pending.docNo}: ${pending.mode}. ${p.type === 'ppe' ? `The asset (${money(p.cost)}) and its accumulated depreciation come off the books; the book value (${money(p.bookValue)}) is a loss.` : 'It comes off the books.'}</p><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label>`, 'Approve disposal'));
+  el.querySelector('#disposal-reject')?.addEventListener('click', () => act('disposal/reject', `Do not approve the disposal of ${p.propertyNo}`, html`<label class="field"><span>Reason</span><input name="reason" required /></label>`, 'Do not approve'));
 }
 
 export async function depreciationView(el, _p, query) {

@@ -141,7 +141,7 @@ For an **Excused** day, **Get the form** under the list downloads the excuse let
 3. Type each student's **Final grade** as a percentage (0–100), or choose **Fill empty finals from running %** to copy the running percentage into every empty box, then adjust.
 4. Choose **Save final grades**.
 
-A final grade at or above the passing grade (75 by default) completes the class as passed and counts for prerequisites; below it, as failed. Clear a box and save to take a final grade back. **Export CSV** downloads the gradebook.
+A final grade at or above the passing grade (75 by default) completes the class as passed and counts for prerequisites; below it, as failed. Clear a box and save to take a final grade back. Once you submit the class's grade sheet, the final grades are locked: they open again only if the dean or the registrar returns the sheet to you, and once it is posted a grade is changed by a grade change request in Academic. **Export CSV** downloads the gradebook.
 
 Grade every student the same, whatever their registration badge says. Students who are not officially enrolled yet (still paying, for example) attend and are graded as usual; the registrar posts their grades to the record once they are officially enrolled.
 

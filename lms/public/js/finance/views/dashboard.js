@@ -20,6 +20,7 @@ export async function dashboardView(el) {
     can('finance.disburse') && q.dvToPay && ['bank', `${plural(q.dvToPay, 'voucher')} to pay`, 'Approved: issue the check or put them on an LDDAP-ADA.', '#/dvs?status=approved'],
     can('finance.approve') && q.prToApprove && ['cart', `${plural(q.prToApprove, 'purchase request')} to approve`, 'From the school\'s offices.', '#/prs?status=submitted'],
     can('finance.approve') && q.poToApprove && ['truck', `${plural(q.poToApprove, 'purchase order')} to approve`, 'Funds are obligated.', '#/pos?status=draft'],
+    can('finance.approve') && q.disposalsToApprove && ['trash', `${plural(q.disposalsToApprove, 'disposal')} to approve (IIRUP)`, 'Property reported as unserviceable by the supply office.', '#/property?status=for-disposal'],
     can('finance.inventory') && q.risToIssue && ['inbox', `${plural(q.risToIssue, 'requisition')} to issue`, 'Supplies requested by offices.', '#/ris?status=open'],
     can('finance.accounts') && q.draftJournals && ['book', `${plural(q.draftJournals, 'draft journal entry', 'draft journal entries')}`, 'Post or delete them.', '#/journals?status=draft'],
     can('finance.collect') && q.unreported && ['receipt', `${plural(q.unreported, 'official receipt')} not yet reported`, 'Prepare the Report of Collections and Deposits.', '#/rcds'],

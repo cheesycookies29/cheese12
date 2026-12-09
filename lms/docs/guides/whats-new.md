@@ -9,6 +9,13 @@ order: 2
 
 ## December 2026
 
+### Safer Finance and grade controls (9 December)
+- **Disposal of property takes two people.** The supply office now **reports** property for disposal on the IIRUP, saying who inspected it; the approving officer **approves** it (or not, with a reason), and only then does it come off the books. Waiting disposals show under **Waiting for you**. See [Supply Officer](supply-officer#dispose-of-property-iirup) and [Approving Officer](approver#approve-a-disposal-of-property-iirup).
+- **A voided check's number is never issued again**, on the same voucher or another: the voucher is paid with the next check. See [Chief Accountant](accountant#void-a-check-payment).
+- **A purchase order cannot be for more than its approved purchase request.** See [Supply Officer](supply-officer#questions).
+- **A school's own account keeps its title once it is used** in an entry, so past reports do not change. See [Chief Accountant](accountant).
+- **Learn: final grades are locked once the grade sheet is submitted**; they open again if the sheet is returned, and once it is posted a grade changes by a grade change request in Academic. So Learn and the student's record always agree. See [Teacher](teacher#give-final-grades).
+
 ### The top bar's menus open on hover (6 December)
 - With a mouse, the top bar's **Systems**, **Quick access**, **Chat**, **Notifications** and the menu under your name now open when you rest the pointer on them, and close when you move away. Opening this way leaves the keyboard where it was. Click the button to keep a menu open; **Esc** closes it, wherever you are on the page. On phones and tablets, tap as before. See [Getting started](getting-started).
 - Menus and the Chat and Notifications panels now fade in and out gently (not when your device is set to reduce motion).

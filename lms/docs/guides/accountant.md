@@ -119,7 +119,7 @@ Once nothing is outstanding, the advance leaves the **Outstanding** tab and show
 1. Open the paid voucher and choose **Void payment**.
 2. Pick the reason (spoiled, stale, cancelled or lost) and the date, and choose **Void payment**.
 
-The payment entry is reversed and the voucher goes back to *to pay*. Payments on an LDDAP-ADA are corrected with the bank, not here.
+The payment entry is reversed and the voucher goes back to *to pay*. The voided check's number is used up: it is never issued again, on this voucher or another, so the cashier pays with the next check. Payments on an LDDAP-ADA are corrected with the bank, not here.
 
 ### Close a month and the year
 
@@ -130,7 +130,7 @@ The payment entry is reversed and the voucher goes back to *to pay*. Payments on
 
 ### Keep the chart of accounts and the settings
 
-1. **Chart of accounts**: **Add account** adds an 8-digit code under an existing major group (only accounts COA has authorized). **Switch off** hides an account from new entries; accounts the modules post to stay on.
+1. **Chart of accounts**: **Add account** adds an 8-digit code under an existing major group (only accounts COA has authorized). **Switch off** hides an account from new entries; accounts the modules post to stay on. A school's own account keeps its title once it is used in an entry (past reports show it); to rename it, switch it off and add a new one.
 2. **Control panel**: the settings of Finance, one tab each.
 
 | Tab | What you set there |
