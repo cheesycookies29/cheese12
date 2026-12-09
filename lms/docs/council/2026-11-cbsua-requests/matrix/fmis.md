@@ -79,7 +79,7 @@ is still open.
 | PL-24 | APP | APP in Indicative, Amended and Supplemental versions | Missing | None | The same versioning as the PPMP | M |
 | PL-25 | APP | Simpler APP updating | Missing | None | APP consolidated from the approved PPMPs and changed by amendment, not retyped | M |
 | PL-26 | APP | CSE prices updated every year | Missing | Stock items have no price list (`itemFields`) | Yearly price list for common-use supplies and equipment, imported by CSV, used as the default unit cost in the PPMP and PR | M |
-| PL-27 | PR | A PR can be created without an APP | Missing (owner decision 3, 2026-11-30) | A PR needs no APP or PPMP today (`POST /api/finance/prs`). RA 12009 allows no procurement outside the approved APP; read with PL-28 and PL-119, the office is pointing at a missing control | **Owner decision 3 (2026-11-30):** a PR must cite an APP line (RA 12009). Until procurement planning exists, a typed APP reference is required on every PR; once the rule is on, it cannot be switched off. Planned, not built now; then PR lines come from the PPMP/APP (PL-28, PL-119) | S, then in the PPMP wave |
+| PL-27 | PR | A PR can be created without an APP | Has (owner decision 3) | Since 2026-12-09 a PR cannot be submitted without its **APP reference** (its line in the approved APP, e.g. "APP 2027, item 14"), and a PO made without a PR, or from a PR without one, must cite it too (`finance-supply.js` `needAppRef`). There is no switch to turn it off. It prints on the PR and the PO. Guides `supply-officer.md`, `approver.md`, `employee.md` | The typed reference stays until procurement planning is built; then PR lines are picked from the PPMP/APP (PL-28, PL-119) | — (then in the PPMP wave) |
 | PL-28 | PR | A PR can be created once a PPMP exists | Missing | No PPMP | PR lines picked from the office's PPMP (PL-119) | M |
 | PL-29 | RFQ | Supplier name not required on the RFQ | Missing | No RFQ | RFQ document sent to many suppliers, with no supplier required; quotes recorded against it (PL-05) | S |
 | PL-30 | PO | Supplier name should be blank | Partly | The PO form starts with no supplier, but saving needs one (`fx.card(body.supplierId)`) | Ask what is meant: blank on the printed form, or a draft PO before the award? A draft can be allowed without a supplier, but an approved PO must name one | S |
@@ -104,8 +104,8 @@ is still open.
 | PL-49 | ACIC | Remove "Received by", "Verified by" and "Posted by" | Missing | No ACIC | A configurable signature block on the template, only with the COA auditor's and the bank's written agreement (as PL-47) | S |
 | PL-50 | ACIC | Remove the object code column | Missing | No ACIC | A column switch in the template, only with the COA auditor's and the bank's written agreement (as PL-47) | S |
 | PL-51 | ACIC | Applies only to DBP bank accounts | Missing | Bank accounts have no type (`bankAccounts`: name, number, fund, ledger account) | A flag on each bank account (government servicing bank / MDS, or commercial) that decides which reports include it | S |
-| PL-52 | Disbursed checks | Rename as "Unreleased Checks" | Missing | Paid vouchers with no Box E receipt are the unreleased checks, but there is no report | An "Unreleased checks" report (paid, not received), with age | S |
-| PL-53 | Unreleased checks | Generate it yearly | Missing | No report | Period picker (theme 3) | S |
+| PL-52 | Disbursed checks | Rename as "Unreleased Checks" | Has | **Unreleased checks** (2026-12-09): the checks paid but not yet received by the payee (no Box E receipt) as of a date, with the days out and the ones over six months marked stale; per-fund totals, CSV and print (`GET /api/finance/unreleased-checks`). Guide `cashier.md` → List the checks not yet released | Nothing | — |
+| PL-53 | Unreleased checks | Generate it yearly | Has | The same screen picks the year the checks were issued (or all years) and the as-of date, e.g. 31 December, for the yearly report (2026-12-09) | Nothing | — |
 | PL-54 | Report of Disbursement | Monthly Report of Disbursement for Fund 101/GAA | Missing | Only the CKDJ/CDJ journal lists | Monthly Report of Disbursements (FAR No. 4, App. 23) per fund | M |
 | PL-55 | Cashier receiving | Record the date and time the Cashier's Office receives documents | Missing | Timestamps only for preparing, certifying, approving and paying (`certifiedBy.at`, `approvedBy.at`) | Routing log: "received by" an office, with date and time, at each step; shown on the DV and in a tracking report (theme 7) | M |
 | PL-56 | ADA preparation | ADA for Fund 101 | Has | Fund 01 ADA through the MDS and the LDDAP-ADA | Nothing to build | — |
@@ -178,7 +178,10 @@ is still open.
 
 | Tab | Has | Configurable | Partly | Missing | Not ATLAS | Total |
 |---|---|---|---|---|---|---|
-| Finance (FMIS) | 22 | 5 | 52 | 30 | 11 | 120 |
+| Finance (FMIS) | 25 | 5 | 52 | 27 | 11 | 120 |
+
+Updated 2026-12-09 (Batch 1 built, `../../2026-12-missing/README.md`): PL-27 (every submitted PR, and a PO made without
+one, cites its APP line; owner decision 3), PL-52 and PL-53 (Unreleased checks, by year) moved from Missing to Has.
 
 Updated 2026-12-09 (council on the Missing rows, `../../2026-12-missing/README.md`): PL-65 moved from Missing to Partly
 (accounts can be switched off), PL-17 from Missing to Not ATLAS (a habit of the other vendor's entry screen).
