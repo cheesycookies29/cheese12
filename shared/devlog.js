@@ -29,6 +29,20 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.86.2-alpha',
+    date: '2026-12-09',
+    title: 'Events: the reception QR poster in the Legati look',
+    modules: ['customapp'],
+    notes: 'Asked for by the client: "The generated QR pages should also be legati designed." The poster is still drawn in the browser (public/js/poster.js), because with the presence key on only this browser sees the key; it now uses the guest page\'s Legati colours, mark, chevrons and fonts (Gloock and Oswald, served by CORE, loaded before drawing).',
+    changes: [
+      ['improved', 'customapp', 'Generate QR: the A4 poster and A5 card (PDF and PNG) in the Legati look: Legati Green band with the Legati mark and gold chevron rows, the event\'s name in Gloock, an Oswald kicker in gold, the QR code on a card with a gold edge, the desk line, the address, and "Legati webapp | powered by CORE" at the foot. The company name band is gone, as on the guest page.'],
+      ['improved', 'customapp', 'Print (Generate QR, and the Reception QR sheet in Event control) prints the poster itself at the size chosen, and nothing else from the screen, whatever the browser\'s background graphics setting. The on-screen preview wears the same look.'],
+      ['fixed', 'customapp', 'A long event name on the poster is set smaller until it fits (three lines and an ellipsis at the smallest), instead of losing everything after the second line.'],
+      ['fixed', 'customapp', 'An event name with no spaces, wider than the poster, is broken across lines instead of running off the edge.'],
+      ['fixed', 'customapp', 'Reception QR sheet: if printing fails, the sheet stays open (closing it would lose the presence key, shown only once). Print waits while the poster is drawn, prints on A4 or A5 paper as chosen with no margins, and the poster is cleared after printing even where the browser never says printing ended, so a later print (a payslip) prints its own page.'],
+    ],
+  },
+  {
     version: '0.86.1-alpha',
     date: '2026-12-09',
     title: 'Events: tables of up to 12 chairs',

@@ -9,6 +9,10 @@ order: 2
 
 ## December 2026
 
+### The reception QR poster in the Legati look (0.86.2)
+
+In the **Corp Comm YEP tool**, the reception QR code on **Generate QR** now looks like the guest page it opens: a Legati Green band with the Legati mark and gold chevrons, the event's name in Legati's serif, the QR code on a gold-edged card, and *Legati webapp | powered by CORE* at the foot. The A4 poster and A5 card (PDF or PNG) are drawn that way, **Print** now prints that same poster instead of the plain code, and a long event name is made smaller rather than cut. See [Corp Comm YEP tool: Events](custom-app-events.md).
+
 ### Tables of up to 12 chairs (0.86.1)
 
 In the **Corp Comm YEP tool**, a table now seats up to 12 (it was 10), in new events and in events already made. The Super Administrator sets it on **Setup**: **Edit** a table and set **Chairs (1 to 12)**, or, while nobody has a seat, **Lay out the room again** with up to 12 **Chairs per table**. A table's chairs are spaced evenly around it on the room plan, on the chair dial and on the printed seating plan, so a table of 12 in a room of 10 never draws one chair on top of another. See [Corp Comm YEP tool: Events](custom-app-events.md).

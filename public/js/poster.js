@@ -1,4 +1,4 @@
-// The reception QR poster (Corp Comm YEP tool, 0.75.3): the guest page's QR code on a printable
+// The reception QR poster (Corp Comm YEP tool, 0.75.3; the Legati look since 0.86.2): the guest page's QR code on a printable
 // A4 poster (for the easel) or A5 card (for desks), drawn in the browser and downloaded as a PDF or
 // a PNG. Drawn here, not on the server, because with the presence key on, the key is in the QR code
 // and only this browser ever sees it (the server keeps its fingerprint).
@@ -74,92 +74,307 @@ export const POSTER_HOWTO = Object.freeze({
   pick: 'Scan, type your name, or tap I\'m a walk-in.',
 });
 
+// The Legati look (0.86.2), as on the guest page (public/event.html): Legati Green, White and Gold,
+// the Legati mark and rows of its chevrons on the band, a gold edge on the card, Gloock for display and
+// Oswald for labels (served by CORE), and "Legati webapp | powered by CORE" at the foot.
+export const LEGATI = Object.freeze({
+  green: '#0a2c2d', goldA: '#f6e574', goldB: '#fffda5', goldLine: '#e3cf4f', onGreen: '#eef3f1', onGreenMuted: '#b4c6c4',
+  surface: '#fcfbfc', border: '#d7dddb', text: '#0a2c2d', text2: '#22393a', muted: '#566b6b',
+  display: "Gloock, Georgia, 'Times New Roman', serif", head: "Oswald, 'Arial Narrow', 'Roboto Condensed', sans-serif",
+});
+// The Legati mark (viewBox 0 0 1997 978): the gold chevron and four strokes in the ink.
+const MARK = { w: 1997, h: 978, stroke: 120.2, gold: 'M722.5 510.5L1105 892.5L1486.5 510.5', ink: ['M42.5 255.5L467 680L891.5 255.5', 'M934.5 638L1528.5 44', 'M1330 269L1728 667', 'M1529.5 892.5L1953.5 468.5'] };
+// CORE's mark (viewBox -266 -266 532 532): two polygons.
+const CORE_MARK = [
+  [-154, -262, 156, -262, 228, -190, -6, -190, -112, -84, -84, -56, 16, -156, 262, -156, 262, 156, 190, 228, 190, -6, 84, -112, -84, 56, -154, -14],
+  [154, 262, -156, 262, -228, 190, 6, 190, 112, 84, 84, 56, -16, 156, -262, 156, -262, -156, -190, -228, -190, 6, -84, 112, 84, -56, 154, 14],
+];
+function drawMark(c, x, y, width, ink, alpha = 1) {
+  const s = width / MARK.w;
+  c.save();
+  c.globalAlpha = alpha;
+  c.translate(x, y);
+  c.scale(s, s);
+  c.lineWidth = MARK.stroke;
+  const gold = c.createLinearGradient(680, 0, 1529, 0);
+  gold.addColorStop(0, '#F7CB48');
+  gold.addColorStop(0.5, '#F3E976');
+  gold.addColorStop(1, '#F7CB48');
+  c.strokeStyle = gold;
+  c.stroke(new Path2D(MARK.gold));
+  c.strokeStyle = ink;
+  for (const d of MARK.ink) c.stroke(new Path2D(d));
+  c.restore();
+}
+function drawCoreMark(c, x, y, size, fill) {
+  const s = size / 532;
+  c.save();
+  c.translate(x + size / 2, y + size / 2);
+  c.scale(s, s);
+  c.fillStyle = fill;
+  for (const pts of CORE_MARK) {
+    c.beginPath();
+    for (let i = 0; i < pts.length; i += 2) c[i ? 'lineTo' : 'moveTo'](pts[i], pts[i + 1]);
+    c.closePath();
+    c.fill();
+  }
+  c.restore();
+}
+// The event's name at the largest size that fits in two lines; at the smallest, three lines and an
+// ellipsis on the last if it is longer still (a poster never silently loses part of the name). A word
+// wider than the band (a name with no spaces) is broken across lines at the smallest size, never left
+// to run off the edge.
+const fitsWidth = (c, lines, width) => lines.every((l) => c.measureText(l).width <= width);
+function breakLong(c, text, width) {
+  return String(text).split(/\s+/).filter(Boolean).flatMap((word) => {
+    if (c.measureText(word).width <= width) return [word];
+    const parts = [];
+    let part = '';
+    for (const ch of word) {
+      if (part && c.measureText(part + ch).width > width) {
+        parts.push(part);
+        part = ch;
+      } else part += ch;
+    }
+    if (part) parts.push(part);
+    return parts;
+  }).join(' ');
+}
+export function fitName(c, text, width, sizes, font) {
+  for (const size of sizes) {
+    c.font = font(size);
+    const lines = wrap(c, text, width);
+    if (lines.length <= 2 && fitsWidth(c, lines, width)) return { size, lines };
+  }
+  const size = sizes[sizes.length - 1];
+  c.font = font(size);
+  const lines = wrap(c, breakLong(c, text, width), width);
+  if (lines.length <= 3) return { size, lines };
+  let last = lines.slice(2).join(' ');
+  while (last.length > 1 && c.measureText(`${last}…`).width > width) last = last.slice(0, -1).trimEnd();
+  return { size, lines: [lines[0], lines[1], `${last}…`] };
+}
+// Text with letter spacing where the browser draws it (canvas letterSpacing), plain elsewhere.
+function spaced(c, px) {
+  if ('letterSpacing' in c) c.letterSpacing = `${px}px`;
+}
+
 // opts: { qr (qrcode-generator object, made), url (shown under the code), eventName, details: [lines],
-//   company, brand (colour), size: 'a4' | 'a5', font, checkIn: 'mobile' | 'name' | 'pick' }
-export function drawPoster(canvas, { qr, url, eventName, details = [], company = '', brand = '#5d0013', size = 'a4', font = 'DM Sans, Arial, sans-serif', checkIn = 'mobile' }) {
+//   size: 'a4' | 'a5', font (the reading face), checkIn: 'mobile' | 'name' | 'pick' }
+export function drawPoster(canvas, { qr, url, eventName, details = [], size = 'a4', font = "'Segoe UI', 'DM Sans', Arial, sans-serif", checkIn = 'mobile' }) {
+  const L = LEGATI;
   const [W, H] = POSTER_SIZES[size].px;
   canvas.width = W;
   canvas.height = H;
   const c = canvas.getContext('2d');
   const u = W / 100; // 1% of the width
-  const f = (weight, px) => `${weight} ${Math.round(px)}px ${font}`;
-  c.fillStyle = '#ffffff';
+  const f = (weight, px, face = font) => `${weight} ${Math.round(px)}px ${face}`;
+  const left = 9 * u;
+  c.fillStyle = L.surface;
   c.fillRect(0, 0, W, H);
-  c.textAlign = 'center';
   c.textBaseline = 'alphabetic';
 
-  // Top band: the company.
-  const band = 9 * u;
-  c.fillStyle = brand;
+  // What the band holds, measured first: the kicker, the event's name, its details. The name is
+  // never cut: it gets smaller until it fits in two lines (three at the smallest, then an ellipsis).
+  const { size: nameSize, lines: nameLines } = fitName(c, eventName, 82 * u, [7, 6, 5.2, 4.6].map((x) => x * u), (px) => f(400, px, L.display));
+  const nameLead = nameSize * 1.17;
+  const detailLines = details.filter(Boolean).slice(0, 3);
+  const nameTop = 14 * u + nameSize;
+  const detailsTop = nameTop + (nameLines.length - 1) * nameLead + 6 * u;
+  const band = Math.round(detailsTop + Math.max(0, detailLines.length - 1) * 4.2 * u + 16 * u);
+
+  // The green band, its chevron rows faint in gold, the large mark at the right, the gold edge.
+  c.fillStyle = L.green;
   c.fillRect(0, 0, W, band);
-  c.fillStyle = '#ffffff';
-  c.font = f(700, 3.4 * u);
-  c.fillText(wrap(c, company, 90 * u)[0] || '', W / 2, band * 0.62);
-
-  let y = band + 9 * u;
-  c.fillStyle = brand;
-  c.font = f(700, 3.2 * u);
-  c.fillText('CHECK IN HERE', W / 2, y);
-  y += 8 * u;
-  c.fillStyle = '#111827';
-  c.font = f(800, 6.4 * u);
-  for (const line of wrap(c, eventName, 88 * u).slice(0, 2)) {
-    c.fillText(line, W / 2, y);
-    y += 7.4 * u;
+  c.save();
+  c.beginPath();
+  c.rect(0, 0, W, band);
+  c.clip();
+  const t = u * 1.5; // one chevron tile is 8t wide and 4t high
+  c.strokeStyle = 'rgba(246, 229, 116, 0.07)';
+  c.lineWidth = 0.6 * t;
+  for (let row = 0; row * 4 * t < band + 4 * t; row++) {
+    const y0 = row * 4 * t;
+    c.beginPath();
+    for (let x = -2 * t, i = 0; x < W + 8 * t; x += 2 * t, i++) c[i ? 'lineTo' : 'moveTo'](x, y0 + (i % 2 ? t : 3 * t));
+    c.stroke();
   }
-  c.fillStyle = '#374151';
+  drawMark(c, W - 24 * u, 3 * u, 36 * u, L.goldA, 0.14);
+  c.restore();
+  const edge = c.createLinearGradient(0, 0, W, 0);
+  edge.addColorStop(0, L.goldA);
+  edge.addColorStop(0.5, L.goldB);
+  edge.addColorStop(1, L.goldA);
+  c.fillStyle = edge;
+  c.fillRect(0, band - 0.5 * u, W, 0.5 * u);
+
+  // The mark and the kicker, the event's name in Gloock, its date and venue.
+  c.textAlign = 'left';
+  drawMark(c, left, 6.4 * u, 8 * u, L.onGreen);
+  c.fillStyle = L.goldA;
+  c.font = f(500, 2.5 * u, L.head);
+  spaced(c, 0.5 * u);
+  c.fillText('GUEST CHECK-IN', left + 10.5 * u, 9.6 * u);
+  spaced(c, 0);
+  c.fillStyle = '#fcfbfc';
+  c.font = f(400, nameSize, L.display);
+  nameLines.forEach((line, i) => c.fillText(line, left, nameTop + i * nameLead));
+  c.fillStyle = L.onGreenMuted;
+  c.font = f(500, 2.9 * u);
+  detailLines.forEach((line, i) => c.fillText(line, left, detailsTop + i * 4.2 * u, 82 * u));
+
+  // The card lifted over the band: the QR code (a 4-module quiet zone), how to check in.
+  c.textAlign = 'center';
   c.font = f(500, 3 * u);
-  for (const line of details.filter(Boolean).slice(0, 3)) {
-    c.fillText(line, W / 2, y);
-    y += 4.4 * u;
-  }
-
-  // The QR code on a card, with a 4-module quiet zone.
+  const howto = wrap(c, POSTER_HOWTO[checkIn] || POSTER_HOWTO.mobile, 66 * u).slice(0, 3);
+  const cardX = 9 * u;
+  const cardW = 82 * u;
+  const cardY = band - 8 * u;
+  const below = 31 * u; // the desk line, the address and the lockup under the card
+  const textH = 5.5 * u + 3 * u + howto.length * 4.2 * u;
   const n = qr.getModuleCount();
-  const box = Math.min(60 * u, H - y - 38 * u);
+  const box = Math.max(20 * u, Math.min(56 * u, H - cardY - below - textH - 12 * u));
   const cell = Math.floor(box / (n + 8));
   const side = cell * (n + 8);
+  const cardH = Math.round(6 * u + side + 5 * u + textH + 4 * u);
+  c.save();
+  c.shadowColor = 'rgba(10, 44, 45, 0.16)';
+  c.shadowBlur = 3.2 * u;
+  c.shadowOffsetY = 1.2 * u;
+  c.fillStyle = L.surface;
+  c.fillRect(cardX, cardY, cardW, cardH);
+  c.restore();
+  c.strokeStyle = L.border;
+  c.lineWidth = Math.max(2, 0.15 * u);
+  c.strokeRect(cardX, cardY, cardW, cardH);
+  c.fillStyle = L.goldLine;
+  c.fillRect(cardX, cardY, cardW, 0.6 * u);
   const x0 = Math.round((W - side) / 2);
-  const y0 = Math.round(y + 2 * u);
-  c.strokeStyle = '#e5e7eb';
-  c.lineWidth = Math.max(2, 0.3 * u);
-  c.strokeRect(x0 - 1.5 * u, y0 - 1.5 * u, side + 3 * u, side + 3 * u);
-  c.fillStyle = '#111111';
+  const y0 = Math.round(cardY + 6 * u);
+  c.fillStyle = '#ffffff';
+  c.fillRect(x0, y0, side, side);
+  c.fillStyle = '#0a1a1b';
   for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) if (qr.isDark(r, col)) c.fillRect(x0 + (col + 4) * cell, y0 + (r + 4) * cell, cell, cell);
-  y = y0 + side + 9 * u;
-
-  c.fillStyle = '#111827';
-  c.font = f(700, 4.6 * u);
-  c.fillText('Scan with your phone camera', W / 2, y);
-  y += 6.4 * u;
-  c.fillStyle = '#374151';
+  let y = y0 + side + 5 * u + 4 * u;
+  c.fillStyle = L.text;
+  c.font = f(400, 4.8 * u, L.display);
+  c.fillText('Scan with your phone camera', W / 2, y, cardW - 8 * u);
+  y += 3 * u + 4 * u;
+  c.fillStyle = L.text2;
   c.font = f(500, 3 * u);
-  for (const line of wrap(c, POSTER_HOWTO[checkIn] || POSTER_HOWTO.mobile, 80 * u).slice(0, 3)) {
+  for (const line of howto) {
     c.fillText(line, W / 2, y);
     y += 4.2 * u;
   }
 
-  // Bottom: the desk, and the address for those who type it.
+  // Under the card: the desk, the address for those who type it, then Legati webapp | powered by CORE.
   const foot = H - 6 * u;
-  c.fillStyle = brand;
-  c.fillRect(0, H - 1.6 * u, W, 1.6 * u);
-  c.fillStyle = '#111827';
-  c.font = f(700, 2.9 * u);
-  c.fillText('If this page doesn\'t open, please go to the registration desk.', W / 2, foot - 5 * u, 94 * u);
-  c.fillStyle = '#6b7280';
-  c.font = f(500, 2.4 * u);
-  c.fillText(url, W / 2, foot, 94 * u);
+  c.fillStyle = L.text2;
+  c.font = f(600, 2.8 * u);
+  c.fillText('If this page doesn\'t open, please go to the registration desk.', W / 2, foot - 15 * u, 90 * u);
+  c.fillStyle = L.muted;
+  c.font = f(500, 2.3 * u);
+  c.fillText(url, W / 2, foot - 10.5 * u, 90 * u);
+  // The lockup, measured then drawn centred.
+  const markW = 6.4 * u;
+  c.font = f(400, 3.4 * u, L.display);
+  const wW = c.measureText('Legati webapp').width;
+  c.font = f(500, 2 * u, L.head);
+  spaced(c, 0.32 * u);
+  const byW = c.measureText('POWERED BY').width;
+  c.font = f(500, 2.2 * u, L.head);
+  spaced(c, 0.45 * u);
+  const coreW = c.measureText('CORE').width;
+  const total = markW + 2 * u + wW + 2.4 * u + 2.4 * u + byW + 1.4 * u + 2.6 * u + 1 * u + coreW;
+  let x = (W - total) / 2;
+  const base = foot;
+  c.textAlign = 'left';
+  drawMark(c, x, base - 3 * u, markW, L.green);
+  x += markW + 2 * u;
+  spaced(c, 0);
+  c.fillStyle = L.text;
+  c.font = f(400, 3.4 * u, L.display);
+  c.fillText('Legati webapp', x, base);
+  x += wW + 2.4 * u;
+  c.fillStyle = '#aebbb9';
+  c.fillRect(x, base - 3 * u, Math.max(2, 0.15 * u), 3.6 * u);
+  x += 2.4 * u;
+  c.fillStyle = L.muted;
+  c.font = f(500, 2 * u, L.head);
+  spaced(c, 0.32 * u);
+  c.fillText('POWERED BY', x, base - 0.3 * u);
+  x += byW + 1.4 * u;
+  drawCoreMark(c, x, base - 2.5 * u, 2.6 * u, L.muted);
+  x += 2.6 * u + 1 * u;
+  c.fillStyle = L.text2;
+  c.font = f(500, 2.2 * u, L.head);
+  spaced(c, 0.45 * u);
+  c.fillText('CORE', x, base - 0.3 * u);
+  spaced(c, 0);
   return canvas;
+}
+
+// The poster's faces, served by CORE and declared in styles.css: Gloock and Oswald (Legati), and DM
+// Sans for the reading face where Segoe UI is not installed. A canvas draws with what is loaded, so
+// they are loaded first.
+const POSTER_FONTS = ['400 40px Gloock', '500 40px Oswald', '500 40px "DM Sans"', '600 40px "DM Sans"'];
+const fontsReady = () => !document.fonts?.check || POSTER_FONTS.every((f) => document.fonts.check(f));
+export async function preparePosterFonts() {
+  if (!document.fonts?.load || fontsReady()) return;
+  await Promise.all(POSTER_FONTS.map((f) => document.fonts.load(f).catch(() => {})));
+}
+
+// The poster drawn and ready: a canvas, fonts loaded first.
+export async function posterCanvas(opts) {
+  await preparePosterFonts();
+  return drawPoster(document.createElement('canvas'), opts);
+}
+
+// Print (0.86.2): the poster itself, so the paper copy is the one downloaded, whatever the browser's
+// "background graphics" setting, on paper of the size chosen (@page, no margins). The page prints only
+// #ca-poster-print while body has ca-print-poster. With the fonts loaded (Generate QR loads them when it
+// shows the code), it draws and prints at once, inside the tap: browsers that ask before printing
+// without one (Safari) print straight away. Cleared after printing (afterprint, or a second after the
+// dialog closes where afterprint never comes), so a later print elsewhere prints its own page.
+let clearPrint = null;
+export async function printPoster(opts) {
+  if (!fontsReady()) await preparePosterFonts();
+  clearPrint?.();
+  const canvas = drawPoster(document.createElement('canvas'), opts);
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', `Reception QR poster for ${opts.eventName || 'the event'}`);
+  let box = document.getElementById('ca-poster-print');
+  if (!box) {
+    box = Object.assign(document.createElement('div'), { id: 'ca-poster-print' });
+    document.body.prepend(box); // first, so a dialog stays the page's last element
+  }
+  box.replaceChildren(canvas);
+  const page = Object.assign(document.createElement('style'), { id: 'ca-poster-page', textContent: `@page { size: ${opts.size === 'a5' ? 'A5' : 'A4'} portrait; margin: 0; }` });
+  document.head.append(page);
+  document.body.classList.add('ca-print-poster');
+  let timer = 0;
+  const done = () => {
+    window.removeEventListener('afterprint', done);
+    clearTimeout(timer);
+    document.body.classList.remove('ca-print-poster');
+    box.replaceChildren();
+    page.remove();
+    if (clearPrint === done) clearPrint = null;
+  };
+  clearPrint = done;
+  window.addEventListener('afterprint', done);
+  try {
+    window.print();
+  } catch (err) {
+    done();
+    throw err;
+  }
+  timer = setTimeout(done, 1000);
 }
 
 // The poster as a file: { blob, name }.
 export async function posterBlob(opts, format = 'pdf') {
-  if (document.fonts?.load) {
-    try {
-      await Promise.all([document.fonts.load('800 40px "DM Sans"'), document.fonts.load('500 40px "DM Sans"')]);
-    } catch {}
-  }
-  const canvas = drawPoster(document.createElement('canvas'), opts);
+  const canvas = await posterCanvas(opts);
   const base = `reception-qr-${String(opts.slug || 'event').replace(/[^a-z0-9-]+/gi, '-').toLowerCase()}-${opts.size || 'a4'}`;
   if (format === 'png') return { blob: await new Promise((res) => canvas.toBlob(res, 'image/png')), name: `${base}.png` };
   const jpg = new Uint8Array(await (await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.95))).arrayBuffer());

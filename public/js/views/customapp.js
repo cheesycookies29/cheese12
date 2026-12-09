@@ -34,7 +34,7 @@ import { livePoll } from './customapp-live.js';
 import { mountRoomPlan } from './customapp-room.js';
 import qrcode from '../vendor/qrcode.js';
 import { richEditor, wireRichEditor } from '../richeditor.js';
-import { POSTER_SIZES, POSTER_HOWTO, posterBlob, saveBlob } from '../poster.js';
+import { POSTER_SIZES, POSTER_HOWTO, posterBlob, printPoster, preparePosterFonts, saveBlob } from '../poster.js';
 import { openScanner, scanButton } from './customapp-scan.js';
 
 const STORE = 'core-ca-event';
@@ -1192,25 +1192,43 @@ const posterDetails = (ev) => [
   ev.venue || '',
 ];
 // The QR code of a guest page address, what a guest reads beside it, and the poster downloads.
+// The Legati mark (as on the guest page), white strokes and its gold chevron, for the green band.
+const LEGATI_MARK = '<svg viewBox="0 0 1997 978" aria-hidden="true" focusable="false"><g fill="none" stroke-width="120.2"><path d="M722.5 510.5L1105 892.5L1486.5 510.5" stroke="#F4D45A"/><g stroke="#eef3f1"><path d="M42.5 255.5L467 680L891.5 255.5"/><path d="M934.5 638L1528.5 44"/><path d="M1330 269L1728 667"/><path d="M1529.5 892.5L1953.5 468.5"/></g></g></svg>';
 function qrMarkup(ev, url, checkIn, fresh) {
   const q = qrcode(0, 'M');
   q.addData(url);
   q.make();
-  return { q, markup: html`<div class="ca-qr">${raw(q.createSvgTag({ cellSize: 6, margin: 2, scalable: true, alt: 'QR code for the guest page' }))}<p><strong>${ev.name}</strong>: scan to check in.</p><p data-howto>${POSTER_HOWTO[checkIn]}</p><p class="small muted">If this page doesn't open, please go to the registration desk.</p><p class="small mono">${url.replace(/#k=.*/, '#k=…')}</p></div>
+  // The preview in the Legati look (0.86.2), as on the poster and the guest page.
+  return { q, markup: html`<div class="ca-qr ca-qr-legati"><div class="ca-qr-band"><span class="ca-qr-brand">${raw(LEGATI_MARK)}<span class="ca-qr-kicker">Guest check-in</span></span><strong class="ca-qr-name">${ev.name}</strong></div><div class="ca-qr-card">${raw(q.createSvgTag({ cellSize: 6, margin: 2, scalable: true, alt: 'QR code for the guest page' }))}<p class="ca-qr-scan">Scan with your phone camera</p><p data-howto>${POSTER_HOWTO[checkIn]}</p></div><p class="small">If this page doesn't open, please go to the registration desk.</p><p class="small mono">${url.replace(/#k=.*/, '#k=…')}</p></div>
     <div class="ca-poster no-print">
       <label class="field"><span>Poster</span><select data-poster-size>${Object.entries(POSTER_SIZES).map(([k, x]) => html`<option value="${k}">${x.label}</option>`)}</select></label>
       <div class="actions"><button type="button" class="btn" data-poster="pdf">${icon('download', 16)} Download PDF</button><button type="button" class="btn" data-poster="png">${icon('download', 16)} Download PNG</button></div>
-      <p class="small muted">The poster has the company, the event${ev.date || ev.venue ? ', its date and venue' : ''}, the QR code, how to check in (as Guest check-in is set now: download it again if you change it), and the desk line. ${fresh ? 'With the presence key in it: download it now, it cannot be made again.' : ''}</p>
+      <p class="small muted">The poster, in the Legati look, has the event${ev.date || ev.venue ? ', its date and venue' : ''}, the QR code, how to check in (as Guest check-in is set now: download it again if you change it), the desk line and the address. ${fresh ? 'With the presence key in it: download it now, it cannot be made again.' : ''}</p>
     </div>` };
 }
-// The poster (0.75.3), drawn in this browser from the same QR code.
+// The poster (0.75.3; the Legati look since 0.86.2), drawn in this browser from the same QR code.
+const posterOpts = (root, ev, q, url, checkIn) => ({ qr: q, url: url.replace(/#k=.*/, ''), eventName: ev.name, details: posterDetails(ev), size: root.querySelector('[data-poster-size]')?.value || 'a4', slug: ev.code, checkIn: checkIn() });
+// Print: the poster at the size chosen, nothing else on the page.
+// Print the poster; false (and a toast) when it could not be. The button waits while it is drawn.
+async function printQr(root, ev, q, url, checkIn, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    await printPoster(posterOpts(root, ev, q, url, checkIn));
+    return true;
+  } catch (err) {
+    toast(`The poster could not be printed: ${err.message}`, 'error');
+    return false;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
 function wirePosters(root, ev, q, url, checkIn) {
+  // The poster's fonts, loaded now so Print draws and prints at once (inside the tap).
+  preparePosterFonts();
   root.querySelectorAll('[data-poster]').forEach((b) => b.addEventListener('click', async () => {
     b.disabled = true;
     try {
-      const size = root.querySelector('[data-poster-size]')?.value || 'a4';
-      const brand = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#5d0013';
-      saveBlob(await posterBlob({ qr: q, url: url.replace(/#k=.*/, ''), eventName: ev.name, details: posterDetails(ev), company: ctx.settings?.companyName || '', brand, size, slug: ev.code, checkIn: checkIn() }, b.dataset.poster));
+      saveBlob(await posterBlob(posterOpts(root, ev, q, url, checkIn), b.dataset.poster));
     } catch (err) {
       toast(`The poster could not be made: ${err.message}`, 'error');
     } finally {
@@ -1300,11 +1318,7 @@ export async function generateQrView(el, params, query) {
     mount(out, html`${keyed ? html`<p class="ca-notice no-print" role="status">${icon('key', 16)} Shown only now: print or download it before you leave this page.</p>` : ''}${markup}
       <div class="actions no-print"><button type="button" class="btn primary" data-print-qr>${icon('file', 16)} Print</button></div>`);
     wirePosters(out, ev, q, url, () => way);
-    out.querySelector('[data-print-qr]').addEventListener('click', () => {
-      document.body.classList.add('ca-print-qr');
-      window.print();
-      setTimeout(() => document.body.classList.remove('ca-print-qr'), 500);
-    });
+    out.querySelector('[data-print-qr]').addEventListener('click', (e) => printQr(out, ev, q, url, () => way, e.currentTarget));
   });
 }
 
@@ -1736,7 +1750,10 @@ export async function eventControlView(el, params, query) {
       subtitle: fresh ? 'Print it now: the presence key is shown only this once (only its fingerprint is kept). Turning the key off and on again makes a new one.' : 'The guest page address, for when the presence key is off.',
       body: markup,
       submitLabel: 'Print',
-      onSubmit: () => window.print(),
+      // A print that failed keeps the sheet open: with a fresh key it cannot be shown again.
+      onSubmit: async () => {
+        if (!(await printQr(form || document, ev, q, url, mode))) throw Object.assign(new Error(''), { keepOpen: true });
+      },
     });
     wirePosters(form || document, ev, q, url, mode);
   };

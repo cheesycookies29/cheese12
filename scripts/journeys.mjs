@@ -2210,6 +2210,41 @@ await journey('Generate QR (0.85): the guest page right now, the reception QR wi
   const plain = await textOf(p, '#ca-qr-print .ca-qr .mono');
   if (!plain.endsWith(`/event/${Q.code}`)) throw new Error(`The QR address is not the guest page: ${plain}`);
   if (!(await p.locator('[data-print-qr]').count()) || !(await p.locator('#ca-qr-print [data-poster="pdf"]').count())) throw new Error('No Print or poster buttons.');
+  // 0.86.2: the preview, the print and the poster in the Legati look.
+  const look = await p.evaluate(async () => {
+    await document.fonts.ready;
+    const band = document.querySelector('#ca-qr-print .ca-qr-band');
+    return { band: band && getComputedStyle(band).backgroundColor, name: getComputedStyle(document.querySelector('#ca-qr-print .ca-qr-name')).fontFamily, gloock: document.fonts.check('400 24px Gloock') };
+  });
+  if (look.band !== 'rgb(10, 44, 45)' || !/Gloock/.test(look.name) || !look.gloock) throw new Error(`The QR preview is not in the Legati look: ${JSON.stringify(look)}`);
+  // Print prints the poster itself (A4, Legati Green at its top) on A4 paper with no margins, and nothing else.
+  await p.evaluate(() => { window.print = () => { window.__printed = true; }; });
+  await p.click('[data-print-qr]');
+  await p.waitForFunction(() => window.__printed, null, { timeout: 10000 });
+  const printed = await p.evaluate(() => {
+    const cv = document.querySelector('#ca-poster-print canvas');
+    const c = cv.getContext('2d');
+    return { cls: document.body.classList.contains('ca-print-poster'), page: document.getElementById('ca-poster-page')?.textContent, w: cv.width, h: cv.height, corner: [...c.getImageData(4, 4, 1, 1).data].slice(0, 3), foot: [...c.getImageData(4, cv.height - 4, 1, 1).data].slice(0, 3) };
+  });
+  if (!printed.cls || printed.w !== 1654 || printed.h !== 2339 || !/size: A4 portrait; margin: 0/.test(printed.page || '')) throw new Error(`Print did not prepare the A4 poster: ${JSON.stringify(printed)}`);
+  if (printed.corner.some((v, i) => Math.abs(v - [10, 44, 45][i]) > 6) || printed.foot.some((v) => v < 240)) throw new Error(`The printed poster is not Legati Green over white: ${JSON.stringify(printed)}`);
+  await p.emulateMedia({ media: 'print' });
+  const onPaper = await p.evaluate(() => ({ app: getComputedStyle(document.querySelector('#ca-qr-print').closest('body > *')).display, poster: getComputedStyle(document.querySelector('#ca-poster-print canvas')).display }));
+  await p.emulateMedia({ media: 'screen' });
+  if (onPaper.app !== 'none' || onPaper.poster !== 'block') throw new Error(`On paper, the page shows more than the poster: ${JSON.stringify(onPaper)}`);
+  await p.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  const left = () => p.evaluate(() => document.body.classList.contains('ca-print-poster') || !!document.querySelector('#ca-poster-print canvas, #ca-poster-page'));
+  if (await left()) throw new Error('The print poster stays after printing.');
+  // A5 prints on A5 paper; and where afterprint never comes, the poster still goes (a later print
+  // elsewhere, a payslip, must not print the poster).
+  await p.selectOption('#ca-qr-print [data-poster-size]', 'a5');
+  await p.click('[data-print-qr]');
+  if (!/size: A5 portrait/.test(await p.evaluate(() => document.getElementById('ca-poster-page')?.textContent || ''))) throw new Error('A5 does not print on A5 paper.');
+  await p.waitForTimeout(1500);
+  if (await left()) throw new Error('Without afterprint, the print poster stays.');
+  await p.selectOption('#ca-qr-print [data-poster-size]', 'a4');
+  const [pdf] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.click('#ca-qr-print [data-poster="pdf"]')]);
+  if (!/^reception-qr-.*-a4\.pdf$/.test(pdf.suggestedFilename())) throw new Error(`The poster PDF is named ${pdf.suggestedFilename()}.`);
   // The sample, surname and mobile digits (the way set now): made-up, and it stays at Pending
   // seating (0.85.3: nothing seats a guest by itself; on the night staff do).
   const frame = p.frameLocator('[data-sample]');
@@ -2261,6 +2296,24 @@ await journey('Generate QR (0.85): the guest page right now, the reception QR wi
   await p.goto(`${BASE}/#/customapp/control?e=${Q.id}`);
   await p.waitForSelector('#ca-qr');
   if ((await p.getAttribute('#ca-qr', 'href')) !== `#/customapp/qr?e=${Q.id}`) throw new Error('Event control does not link to Generate QR.');
+  // 0.86.2: turning the key on here shows the Reception QR sheet, the key shown only now. If printing
+  // fails, the sheet stays open (closing it would lose the key); a print that works closes it.
+  await lead('POST', `${Q.base}/qr-key`, { on: false });
+  await p.reload();
+  await p.waitForSelector('[data-qrkey]');
+  await p.click('label:has([data-qrkey])');
+  await p.waitForSelector('.modal-backdrop:last-child .modal');
+  await p.click('.modal-backdrop:last-child button[type=submit]');
+  await p.waitForFunction(() => /Reception QR sheet/.test(document.querySelector('.modal-backdrop:last-child .modal')?.textContent || ''), null, { timeout: 8000 });
+  await p.evaluate(() => { window.print = () => { throw new Error('No printer'); }; });
+  await p.click('.modal-backdrop:last-child button[type=submit]');
+  await p.waitForSelector('#toast.show.error', { timeout: 5000 });
+  await p.waitForTimeout(300);
+  if (!/Reception QR sheet/.test(await textOf(p, '.modal-backdrop:last-child .modal'))) throw new Error('A failed print closed the Reception QR sheet (its key is lost).');
+  if (await p.evaluate(() => document.body.classList.contains('ca-print-poster'))) throw new Error('A failed print left the print poster on.');
+  await p.evaluate(() => { window.print = () => { window.__sheetPrinted = true; }; });
+  await p.click('.modal-backdrop:last-child button[type=submit]');
+  await p.waitForFunction(() => window.__sheetPrinted && !/Reception QR sheet/.test(document.querySelector('.modal-backdrop:last-child .modal')?.textContent || ''), null, { timeout: 8000 });
   // Staff: the page and the sample, no Generate button.
   const s = await signIn('event.demo');
   pages.push(s);

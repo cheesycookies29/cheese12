@@ -4677,9 +4677,25 @@ a.dm-main:hover strong { color: var(--brand-text); }
 .ca-health-row { display: flex; flex-wrap: wrap; gap: 10px 22px; }
 .ca-health-row span { display: flex; flex-direction: column; gap: 2px; min-width: 130px; }
 .ca-health-row small { color: var(--muted); font-size: 12px; }
+/* The reception QR in the Legati look (0.86.2), as on the poster and the guest page: Legati Green
+   band with its chevron rows, the event's name in Gloock, an Oswald kicker in gold, the QR code on a
+   card with a gold edge. The fonts are CORE's own and load only when this preview is shown. */
+@font-face { font-family: 'Gloock'; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/Gloock-Regular.woff2) format('woff2'); }
+@font-face { font-family: 'Oswald'; font-style: normal; font-weight: 500; font-display: swap; src: url(/fonts/Oswald-Medium.woff2) format('woff2'); }
 .ca-qr { text-align: center; }
 .ca-qr svg { width: min(320px, 100%); height: auto; background: #fff; padding: 8px; border-radius: 8px; }
 .ca-qr .mono { overflow-wrap: anywhere; }
+.ca-qr-legati { margin: 12px 0; border: 1px solid #d7dddb; border-radius: 3px; overflow: hidden; background: #fcfbfc; color: #22393a; padding-bottom: 12px; }
+.ca-qr-band { background: #0a2c2d url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='48'%3E%3Cpath d='M-24 36L0 12L24 36L48 12L72 36L96 12L120 36' fill='none' stroke='%23F6E574' stroke-opacity='0.07' stroke-width='7'/%3E%3C/svg%3E"); color: #fcfbfc; text-align: left; padding: 16px 18px 52px; border-bottom: 3px solid #f6e574; }
+.ca-qr-brand { display: flex; align-items: center; gap: 10px; }
+.ca-qr-legati .ca-qr-brand svg { width: 34px; height: 17px; flex: none; background: none; padding: 0; border-radius: 0; }
+.ca-qr-kicker { display: block; color: #f6e574; font: 500 12px/1 'Oswald', 'Arial Narrow', sans-serif; letter-spacing: 0.2em; text-transform: uppercase; }
+.ca-qr-name { display: block; margin-top: 8px; font: 400 24px/1.15 'Gloock', Georgia, serif; overflow-wrap: anywhere; }
+.ca-qr-card { margin: -40px 16px 10px; background: #fcfbfc; border: 1px solid #d7dddb; border-top: 3px solid #e3cf4f; border-radius: 3px; padding: 14px 12px 10px; box-shadow: 0 10px 26px rgba(10, 44, 45, 0.14); }
+.ca-qr-legati .ca-qr-card svg { width: min(260px, 100%); padding: 0; border-radius: 0; }
+.ca-qr-scan { font: 400 20px/1.2 'Gloock', Georgia, serif; color: #0a2c2d; margin: 8px 0 4px; }
+.ca-qr-legati p { margin: 4px 12px; }
+.ca-qr-legati .ca-qr-card p { margin: 4px 0; }
 /* Generate QR (0.85): the guest page right now, the QR code beside a sample of the guest page. */
 .ca-page-now { border-left: 4px solid var(--border-strong); }
 .ca-page-now.is-open { border-left-color: var(--success); }
@@ -4690,12 +4706,14 @@ a.dm-main:hover strong { color: var(--brand-text); }
 @media (max-width: 900px) { .ca-qr-grid { grid-template-columns: minmax(0, 1fr); } }
 .ca-phone { width: 100%; max-width: 380px; margin: 12px auto; border: 10px solid #111827; border-radius: 32px; overflow: hidden; background: #111827; box-shadow: 0 10px 30px rgba(17, 24, 39, 0.18); }
 .ca-phone iframe { display: block; width: 100%; height: 680px; max-height: 75vh; border: 0; background: #f5f6f8; border-radius: 22px; }
+/* Print (0.86.2): the poster itself, nothing else (public/js/poster.js printPoster). */
+#ca-poster-print { display: none; }
 @media print {
-  body.ca-print-qr main * { visibility: hidden; }
-  body.ca-print-qr #ca-qr-print, body.ca-print-qr #ca-qr-print * { visibility: visible; }
-  body.ca-print-qr #ca-qr-print { position: absolute; inset: 0 0 auto 0; }
-  body.ca-print-qr #ca-qr-print .no-print { display: none; }
-  body.ca-print-qr .ca-qr svg { width: 12cm; }
+  body.ca-print-poster > :not(#ca-poster-print) { display: none !important; }
+  body.ca-print-poster #ca-poster-print { display: block; }
+  body.ca-print-poster { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+  body.ca-print-poster #ca-poster-print { height: 100vh; overflow: hidden; break-inside: avoid; }
+  body.ca-print-poster #ca-poster-print canvas { display: block; width: 100%; height: 100%; object-fit: contain; margin: 0 auto; }
 }
 .ca-work select { min-height: 44px; font-size: 16px; max-width: 100%; }
 .btn.ca-48 { min-height: 48px; font-size: 15px; }
