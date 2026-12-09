@@ -26,7 +26,8 @@ export async function assignmentView(el, { id }) {
     el.querySelector('#scores').addEventListener('click', () => scoresDialog(a, redraw));
     el.querySelector('#edit').addEventListener('click', async () => taskDialog(a.class, a, redraw, await api.get('/api/activity-types')));
     el.querySelector('#delete').addEventListener('click', async () => {
-      if (!(await confirmDialog(`Delete “${a.title}” and all ${a.submissions.length} submission(s)?`))) return;
+      const n = a.inClass ? a.roster.filter((r) => r.score != null).length : a.submissions.length;
+      if (!(await confirmDialog(`Delete “${a.title}”${n ? ` and its ${n} ${a.inClass ? `score${n === 1 ? '' : 's'}` : `submission${n === 1 ? '' : 's'}`}` : ''}?`))) return;
       await api.del(`/api/assignments/${a.id}`);
       location.hash = `#${back[1][0]}`;
     });
@@ -46,7 +47,7 @@ function studentPart(el, a, redraw) {
   let picked = null;
   mount(el, html`
     ${s ? html`<section class="card"><div class="card-head"><h2>Your work</h2><span>${scored ? html`<span class="badge green">Scored ${s.score}/${a.points}</span>` : html`<span class="badge green">Handed in</span>`} ${s.late ? html`<span class="badge amber">Late</span>` : ''}</span></div>
-      <p class="muted small">Handed in ${fmtDateTime(s.submittedAt)}${s.attempts > 1 ? ` · attempt ${s.attempts}` : ''}</p>
+      <p class="muted small">${s.submittedAt ? `Handed in ${fmtDateTime(s.submittedAt)}${s.attempts > 1 ? ` · attempt ${s.attempts}` : ''}` : 'Scored by your teacher: nothing was handed in'}</p>
       ${s.text ? html`<p class="pre">${s.text}</p>` : ''}
       ${s.file ? fileLink(s.file) : ''}
       ${s.link ? html`<p><a href="${s.link}" target="_blank" rel="noopener">${icon('link', 15)} ${s.link}</a></p>` : ''}
@@ -111,7 +112,7 @@ function teacherPart(el, a, redraw) {
   }
   mount(el, html`
     <div class="stats small">
-      <div><small>Handed in</small><strong>${subs.length}/${subs.length + a.missing.length}</strong></div>
+      <div><small>Handed in</small><strong>${subs.filter((s) => s.submittedAt).length}/${subs.length + a.missing.length}</strong></div>
       <div><small>Scored</small><strong>${subs.filter((s) => s.score != null).length}</strong></div>
       <div><small>Late</small><strong>${subs.filter((s) => s.late).length}</strong></div>
     </div>
@@ -119,7 +120,7 @@ function teacherPart(el, a, redraw) {
       <thead><tr><th>Student</th><th>Handed in</th><th>Work</th><th>Score</th><th></th></tr></thead>
       <tbody>${subs.map((s) => html`<tr>
         <td><span class="author"><span class="avatar">${initials(s.student.name)}</span><span><strong>${s.student.name}</strong><small>${s.student.studentNo}</small></span></span></td>
-        <td>${timeAgo(s.submittedAt)}${s.late ? html` <span class="badge amber">Late</span>` : ''}${s.attempts > 1 ? html`<small>Attempt ${s.attempts}</small>` : ''}</td>
+        <td>${s.submittedAt ? timeAgo(s.submittedAt) : html`<span class="muted">Scored without a hand-in</span>`}${s.late ? html` <span class="badge amber">Late</span>` : ''}${s.attempts > 1 ? html`<small>Attempt ${s.attempts}</small>` : ''}</td>
         <td class="notes">${(s.text || '').slice(0, 70)}${(s.text || '').length > 70 ? '…' : ''}${s.file ? html`<small>${icon('file', 13)} ${s.file.name}</small>` : ''}${s.link ? html`<small>${icon('link', 13)} link</small>` : ''}</td>
         <td>${s.score != null ? html`<strong>${s.score}/${a.points}</strong>` : html`<span class="badge amber">To grade</span>`}</td>
         <td class="row-actions"><button class="btn sm ${s.score == null ? 'primary' : ''}" data-grade="${s.id}">${s.score == null ? 'Grade' : 'Change'}</button></td>
@@ -132,7 +133,7 @@ function teacherPart(el, a, redraw) {
     const next = () => subs.find((x) => x.id !== s.id && x.score == null);
     modal({
       title: `${s.student.name}: ${a.title}`,
-      subtitle: `Handed in ${fmtDateTime(s.submittedAt)}${s.late ? ' (late)' : ''}`,
+      subtitle: s.submittedAt ? `Handed in ${fmtDateTime(s.submittedAt)}${s.late ? ' (late)' : ''}` : 'Scored without a hand-in',
       wide: true,
       body: html`<div class="stack tight">
         ${s.text ? html`<div class="card" style="background:var(--surface-2)"><p class="pre">${s.text}</p></div>` : ''}

@@ -146,7 +146,7 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
   // A teacher's own quizzes in every section they teach (any term), to copy questions from (LMS-PL-18).
   route('GET', '/api/teacher/quizzes', 'teacher', ({ user }) => {
     const d = data();
-    const mine = new Map(d.sections.filter((s) => s.teacherId === user.id).map((s) => [s.id, s]));
+    const mine = new Map(d.sections.filter((s) => s.teacherId === user.id && s.status !== 'cancelled').map((s) => [s.id, s]));
     return d.assignments.filter((x) => x.kind === 'quiz' && mine.has(x.sectionId)).map((x) => {
       const s = mine.get(x.sectionId);
       const course = d.courses.find((c) => c.id === s.courseId);

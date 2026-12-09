@@ -2,7 +2,7 @@
 // answer and essay), saving them back as text, and copying from another of the teacher's quizzes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseQuestions, formatQuestions } from '../shared/quiz-text.js';
+import { parseQuestions, formatQuestions, textProblem } from '../shared/quiz-text.js';
 import { validateQuestions } from '../server/quiz.js';
 import { setup, seed } from './support.js';
 
@@ -92,4 +92,25 @@ test('copy from another quiz: a teacher lists their own quizzes in every term, w
   assert.equal((await t1.get(`/api/quizzes/${q.id}`)).questions.length, 5, 'the teacher gets the questions with the key');
   await assert.rejects(t1.get(`/api/quizzes/${theirs.id}`), (e) => e.status === 403 || e.status === 404);
   await assert.rejects((await s.login('stud1')).get('/api/teacher/quizzes'), (e) => e.status === 403);
+});
+
+test('quiz text: lines after ANSWER, letters with no choices and empty answers are reported, not guessed', () => {
+  const errs = (t) => parseQuestions(t).errors;
+  assert.match(errs('Q?\nA. x\nB. y\nANSWER: A\nSee page 4')[0], /comes after the ANSWER line/);
+  assert.match(errs('Q?\nANSWER: A\nA. x\nB. y')[0], /comes after the ANSWER line/);
+  assert.match(errs('Q?\nx or y\nANSWER: A, B')[0], /no choices were found/);
+  assert.match(errs('Q?\nANSWER: |')[0], /at least one accepted answer/);
+  // "A.text" with no space is a choice when it is the next letter.
+  const { questions } = parseQuestions('Q?\nA.first\nB.second\nANSWER: B');
+  assert.deepEqual(questions[0].options.map((o) => [o.text, o.correct]), [['first', false], ['second', true]]);
+});
+
+test('quiz text: a prompt with a blank line saves as one question; odd ones are flagged', () => {
+  const q = { type: 'essay', prompt: 'Read this code:\n\nint x = 1;\n\nWhat does it do?', points: 5 };
+  const back = parseQuestions(formatQuestions([q]));
+  assert.deepEqual(back.errors, []);
+  assert.equal(back.questions.length, 1);
+  assert.equal(textProblem(q), false);
+  assert.equal(textProblem({ type: 'essay', prompt: 'Compare:\nA. the first\nB. the second', points: 5 }), true);
+  assert.equal(textProblem({ type: 'short', prompt: 'Pipe?', answers: ['a|b'], points: 1 }), true);
 });

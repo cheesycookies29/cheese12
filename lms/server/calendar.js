@@ -107,7 +107,7 @@ export function registerCalendarRoutes(route, ctx, { resultFor, isOpen }) {
         let state = null;
         if (studentId) {
           const r = resultFor(a, studentId);
-          state = r.score != null || r.submitted ? 'done' : a.inClass ? 'due' : now > a.dueAt ? (isOpen(a) ? 'overdue' : 'missing') : 'due';
+          state = r.score != null || r.submitted ? 'done' : a.inClass ? (now > a.dueAt ? 'done' : 'due') : now > a.dueAt ? (isOpen(a) ? 'overdue' : 'missing') : 'due';
         }
         return {
           id: `due-${a.id}${studentId ? `-${studentId}` : ''}`, kind: 'due', assignmentId: a.id, activityKind: a.kind || 'task',

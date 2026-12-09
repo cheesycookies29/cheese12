@@ -110,11 +110,11 @@ For an activity marked **Done in class**, nobody hands anything in, so nobody sh
 1. Open the activity from the class's **Activities** (it shows *x/y scored*).
 2. Choose **Enter scores**. Every student in the class is listed.
 3. Type each student's score (out of the activity's points). Leave a box blank for a student with no score; clearing a box removes that score.
-4. Choose **Save scores**. Each student is told their score.
+4. Choose **Save scores**. Each student is told their score. If a score is out of range, nothing is saved: correct it and save again.
 
 ![Enter scores for work done in class](teacher-enter-scores.jpg)
 
-**Enter scores** is also on an ordinary assignment, to score many hand-ins at once; there, a hand-in you clear goes back to *to grade*.
+**Enter scores** is also on an ordinary assignment, to score many hand-ins at once, or work handed in on paper (it shows as *Scored without a hand-in*); a hand-in you clear goes back to *to grade*, and the student is told they can hand it in again. Scores are entered once the activity is published.
 
 ### Build a quiz or exam
 
@@ -129,7 +129,7 @@ For an activity marked **Done in class**, nobody hands anything in, so nobody sh
 
 **Many at once**, under the questions, saves typing:
 
-- **Paste questions** adds questions written as text, from a document or another system. Leave a blank line between questions; under each, put the choices (*A.*, *B.*…) and an *ANSWER:* line: one letter for one answer, several letters for several, *TRUE* or *FALSE*, accepted answers separated by *|*, or *ESSAY*. An optional *POINTS:* line sets the points (1, essays 5). The window shows the format; choose **Add questions**. Any question it cannot read is named so you can fix it.
+- **Paste questions** adds questions written as text, from a document or another system. Leave a blank line between questions; under each, put the choices (*A.*, *B.*…) and an *ANSWER:* line: one letter for one answer, several letters for several, *TRUE* or *FALSE*, accepted answers separated by *|*, or *ESSAY*. An optional *POINTS:* line sets the points (1, essays 5). The window shows the format; choose **Add questions**. Any question it cannot read is named so you can fix it, for example a line after *ANSWER:* or an answer letter with no choices.
 - **Copy from another quiz** adds questions from any of your quizzes, this term or an earlier one: pick the quiz, untick the questions you don't want, and choose **Copy selected**.
 - **Save questions as text** downloads the questions in the same format, to keep or to paste into another quiz.
 

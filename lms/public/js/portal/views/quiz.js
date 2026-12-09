@@ -3,7 +3,7 @@
 // per-question analysis, and scoring essays.
 import { api } from '../../api.js';
 import { html, mount, modal, toast, fmtDateTime, confirmDialog, empty, raw, escape, dueText, downloadFile, toCsv, initials } from '../../ui.js';
-import { parseQuestions, formatQuestions } from '/shared/quiz-text.js';
+import { parseQuestions, formatQuestions, textProblem } from '/shared/quiz-text.js';
 import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { classLabel } from '../common.js';
@@ -200,7 +200,12 @@ POINTS: 10</pre><p class="hint">One letter: one answer. Several letters: several
     });
     dlg.querySelector('[name=quiz]').addEventListener('change', async (e) => {
       const list = dlg.querySelector('#pick-list');
-      picked = e.target.value ? await api.get(`/api/quizzes/${e.target.value}`) : null;
+      try {
+        picked = e.target.value ? await api.get(`/api/quizzes/${e.target.value}`) : null;
+      } catch (err) {
+        picked = null;
+        toast(err.message, 'error');
+      }
       mount(list, picked ? html`<label class="field check"><input type="checkbox" id="pick-all" checked /> <span><strong>All ${picked.questions.length} questions</strong></span></label>
         ${picked.questions.map((q, i) => html`<label class="field check"><input type="checkbox" name="q" value="${i}" checked /> <span>Q${i + 1}. ${q.prompt.length > 110 ? `${q.prompt.slice(0, 109)}…` : q.prompt} <small class="muted">${TYPE_LABELS[q.type]} · ${q.points} pt${q.points === 1 ? '' : 's'}</small></span></label>`)}` : '');
       list.querySelector('#pick-all')?.addEventListener('change', (ev) => list.querySelectorAll('[name=q]').forEach((b) => (b.checked = ev.target.checked)));
@@ -211,6 +216,8 @@ POINTS: 10</pre><p class="hint">One letter: one answer. Several letters: several
     if (!usable.length) return toast('There are no questions to save yet.', 'error');
     const name = (el.querySelector('[name=title]').value || 'quiz').replace(/[^\w-]+/g, '-').toLowerCase();
     downloadFile(`${name}-questions.txt`, formatQuestions(usable.map((x) => ({ ...x, options: x.options?.filter((o) => o.text.trim()) }))), 'text/plain');
+    const odd = usable.map((q, i) => (textProblem(q) ? i + 1 : 0)).filter(Boolean);
+    if (odd.length) toast(`Saved. Check question${odd.length === 1 ? '' : 's'} ${odd.join(', ')} before pasting the text back: a line reads like a choice or an ANSWER line, or a short answer contains "|".`, 'error');
   });
 
   el.querySelector('#quiz').addEventListener('submit', async (e) => {

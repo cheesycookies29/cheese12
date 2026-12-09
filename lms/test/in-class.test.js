@@ -22,12 +22,17 @@ test('in-class activities: no hand-in, scores entered on one screen, counted in 
   let view = await t1.get(`/api/assignments/${rec.id}`);
   assert.deepEqual(view.roster.map((r) => r.score), [null, null]);
   await assert.rejects(t1.put(`/api/assignments/${rec.id}/scores`, { scores: { [s.students.s1.id]: 25 } }), /between 0 and 20/);
+  // A refused batch saves nothing, not even the good scores before the bad one.
+  await assert.rejects(t1.put(`/api/assignments/${rec.id}/scores`, { scores: { [s.students.s1.id]: 10, [s.students.s2.id]: 99 } }), /between 0 and 20/);
+  assert.deepEqual((await t1.get(`/api/assignments/${rec.id}`)).roster.map((x) => x.score), [null, null]);
+  for (const bad of [' x', true, [5], '0x10', '-1']) await assert.rejects(t1.put(`/api/assignments/${rec.id}/scores`, { scores: { [s.students.s1.id]: bad } }), /numbers|between/);
   await assert.rejects(t1.put(`/api/assignments/${rec.id}/scores`, { scores: { [s.students.s3.id]: 10 } }), /not in this class/);
   await assert.rejects((await s.login('teach2')).put(`/api/assignments/${rec.id}/scores`, { scores: {} }), (e) => e.status === 403 || e.status === 404);
   const r = await t1.put(`/api/assignments/${rec.id}/scores`, { scores: { [s.students.s1.id]: 18, [s.students.s2.id]: '' } });
   assert.equal(r.changed, 1);
   view = await t1.get(`/api/assignments/${rec.id}`);
-  assert.equal(view.submissions.length, 0, 'scores are not hand-ins');
+  assert.ok(view.submissions.every((x) => !x.submittedAt), 'scores are not hand-ins');
+  assert.equal(view.missing.length, 1, 'only the student with no score is missing');
   assert.equal(view.roster.find((x) => x.id === s.students.s1.id).score, 18);
   // It counts in the running grade.
   const book = await t1.get(`/api/classes/${sec}/gradebook`);
@@ -45,7 +50,13 @@ test('in-class activities: no hand-in, scores entered on one screen, counted in 
   await t1.put(`/api/assignments/${essay.id}/scores`, { scores: { [s.students.s1.id]: 9, [s.students.s2.id]: 4 } });
   view = await t1.get(`/api/assignments/${essay.id}`);
   assert.deepEqual(view.roster.map((x) => [x.score, x.handedIn]).sort(), [[4, false], [9, true]]);
+  assert.equal(view.missing.length, 0, 'scored on paper is not missing');
+  assert.equal(view.submissions.length, 2, 'the paper score is listed with the hand-ins');
   await t1.put(`/api/assignments/${essay.id}/scores`, { scores: { [s.students.s1.id]: '' } });
   const mine = (await stud.get(`/api/assignments/${essay.id}`)).mine;
   assert.deepEqual([mine.score, Boolean(mine.submittedAt)], [null, true], 'the hand-in stays, waiting for a score');
+
+  // A draft cannot be scored: students would be told about an activity they cannot see.
+  const draft = await t1.post(`/api/classes/${sec}/assignments`, { kind: 'task', title: 'Draft lab', points: 10, inClass: true, published: false });
+  await assert.rejects(t1.put(`/api/assignments/${draft.id}/scores`, { scores: { [s.students.s1.id]: 5 } }), /Publish the activity first/);
 });

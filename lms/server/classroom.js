@@ -315,13 +315,14 @@ export function registerClassroomRoutes(route, ctx) {
     if (!a.teacher && !x.published) fail('Assignment not found.', 404);
     const subs = data().submissions.filter((s) => s.assignmentId === x.id);
     if (a.teacher) {
-      const submitted = new Set(subs.filter((s) => s.submittedAt).map((s) => s.studentId));
+      // Handed in, or scored without a hand-in (in class, or on paper): either way not missing.
+      const submitted = new Set(subs.filter((s) => s.submittedAt || s.score != null).map((s) => s.studentId));
       const missing = studentsOf(x.sectionId).filter((e) => !submitted.has(e.studentId)).map((e) => findById(data().users, e.studentId)).filter(Boolean).map((u) => ({ id: u.id, name: u.name, studentNo: u.studentNo || '' }));
       const roster = studentsOf(x.sectionId).map((e) => findById(data().users, e.studentId)).filter(Boolean).map((u) => {
         const sub = subs.find((s) => s.studentId === u.id);
         return { id: u.id, name: u.name, studentNo: u.studentNo || '', score: sub?.score ?? null, handedIn: Boolean(sub?.submittedAt) };
       }).sort((p, q) => p.name.localeCompare(q.name));
-      return { ...x, class: sectionView(data(), a.section), submissions: subs.filter((s) => s.submittedAt).map(submissionView).sort((p, q) => p.student.name.localeCompare(q.student.name)), missing, roster };
+      return { ...x, class: sectionView(data(), a.section), submissions: subs.filter((s) => s.submittedAt || s.score != null).map(submissionView).sort((p, q) => p.student.name.localeCompare(q.student.name)), missing, roster };
     }
     const mine = subs.find((s) => s.studentId === user.id);
     return { ...listView(x), class: sectionView(data(), a.section), mine: mine ? submissionView(mine) : null, closed: !isOpen(x), notOpenYet: Boolean(x.opensAt && nowLocal() < x.opensAt) };
@@ -414,20 +415,31 @@ export function registerClassroomRoutes(route, ctx) {
     const x = findAssignment(params.id);
     const a = teacherOnly(access(user, x.sectionId));
     if (x.kind === 'quiz') fail('Quiz scores come from the attempts.');
-    const scores = body.scores && typeof body.scores === 'object' ? body.scores : {};
+    if (!x.published) fail('Publish the activity first: students cannot see a draft, or its scores.');
+    const scores = body.scores && typeof body.scores === 'object' && !Array.isArray(body.scores) ? body.scores : {};
     const inClass = new Set(studentsOf(x.sectionId).map((e) => e.studentId));
+    // Every entry is checked before anything changes, so a refused batch leaves nothing half-saved.
+    const plan = Object.entries(scores).map(([studentId, raw]) => {
+      if (!inClass.has(studentId)) fail('A student in the list is not in this class. Reload the page and try again.');
+      const v = typeof raw === 'number' ? String(raw) : typeof raw === 'string' ? raw.trim() : raw == null ? '' : null;
+      if (v === '') return { studentId, score: null };
+      if (v == null || !/^\d+(\.\d+)?$/.test(v)) fail('Scores are numbers, or blank for no score.');
+      const score = Number(v);
+      if (score > x.points) fail(`Scores must be between 0 and ${x.points}.`);
+      return { studentId, score };
+    });
     const changed = [];
-    for (const [studentId, raw] of Object.entries(scores)) {
-      if (!inClass.has(studentId)) fail('A student in the list is not in this class.');
+    for (const { studentId, score } of plan) {
       let sub = data().submissions.find((s) => s.assignmentId === x.id && s.studentId === studentId);
-      if (raw === '' || raw == null) {
+      if (score == null) {
         if (!sub || sub.score == null) continue;
         if (!sub.submittedAt) data().submissions.splice(data().submissions.indexOf(sub), 1); // nothing handed in: no record left
-        else Object.assign(sub, { score: null, gradedAt: null });
+        else {
+          Object.assign(sub, { score: null, gradedAt: null, gradedBy: '' }); // handed-in work goes back to "to grade"
+          changed.push({ studentId, kind: 'returned' });
+        }
         continue;
       }
-      const score = Number(raw);
-      if (!(score >= 0 && score <= x.points)) fail(`Scores must be between 0 and ${x.points}.`);
       if (sub?.score === score) continue;
       if (!sub) {
         sub = { id: randomUUID(), assignmentId: x.id, studentId, score: null, feedback: '', gradedAt: null, attempts: 0, text: '', link: '', fileId: null, submittedAt: null, late: false, inClass: true };
@@ -435,13 +447,14 @@ export function registerClassroomRoutes(route, ctx) {
       }
       const was = sub.score;
       Object.assign(sub, { score, gradedAt: iso(), gradedBy: user.name });
-      changed.push({ studentId, first: was == null });
+      changed.push({ studentId, kind: was == null ? 'scored' : 'changed' });
     }
-    for (const first of [true, false]) {
-      const to = changed.filter((c) => c.first === first).map((c) => c.studentId);
+    const say = { scored: 'scored your work on', changed: 'changed the score of your work on', returned: 'returned your work on' };
+    for (const kind of Object.keys(say)) {
+      const to = changed.filter((c) => c.kind === kind).map((c) => c.studentId);
       if (to.length) ctx.notify?.(to, {
-        system: 'lms', kind: 'submission.scored', title: `${user.name} ${first ? 'scored' : 'changed the score of'} your work on ${x.title}`,
-        body: `${classLabel(a.section)} · See your score`, link: `/lms/#/assignments/${x.id}`,
+        system: 'lms', kind: kind === 'returned' ? 'submission.returned' : 'submission.scored', title: `${user.name} ${say[kind]} ${x.title}`,
+        body: kind === 'returned' ? 'You can hand it in again' : `${classLabel(a.section)} · See your score`, link: `/lms/#/assignments/${x.id}`,
       }, { actorId: user.id });
     }
     save();

@@ -131,7 +131,7 @@ export async function prView(el, params) {
   el.onclick = (e) => {
     const b = e.target.closest('[data-a]');
     if (!b) return;
-    if (b.dataset.a === 'submit' && !p.appRef) return modal({ title: `Submit PR ${p.no}`, submitLabel: 'Submit', body: html`<label class="field"><span>APP reference</span><input name="appRef" required maxlength="120" placeholder="e.g. APP 2027, item 14" /><span class="hint">The line of the approved Annual Procurement Plan this purchase is under (RA 12009).</span></label>`, onSubmit: (f) => act('submit', formData(f)) });
+    if (b.dataset.a === 'submit' && !p.appRef) return modal({ title: `Submit PR ${p.no}`, submitLabel: 'Submit', body: html`<label class="field"><span>APP reference</span><input name="appRef" required maxlength="120" placeholder="e.g. APP 2027, item 14" /><span class="hint">The line of the approved Annual Procurement Plan this purchase is under (RA 12009).</span></label>`, async onSubmit(f) { await api.post(`/api/finance/prs/${p.id}/submit`, formData(f)); toast('Submitted.'); ctx.refreshBadges?.(); reload(); } });
     if (b.dataset.a === 'cancel') return modal({ title: `Cancel PR ${p.no}`, submitLabel: 'Cancel request', cancelLabel: 'Keep it', body: html`<label class="field"><span>Reason</span><input name="reason" /></label>`, onSubmit: (f) => act('cancel', formData(f)) });
     act(b.dataset.a);
   };
