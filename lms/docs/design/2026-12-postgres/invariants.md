@@ -1,5 +1,7 @@
 # The register of invariants (started; completed in Phase 1)
 
+**Parked with the design on 2026-12-09.**
+
 Every rule ATLAS keeps about uniqueness or limits, how it is enforced today, and how it will be enforced in PostgreSQL.
 Phase 1 completes this list from every `fail(...)` that guards a duplicate or a limit. **Every row must have a test**
 (the invariant suite, DESIGN.md §8.1).

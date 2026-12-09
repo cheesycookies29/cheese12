@@ -2,6 +2,9 @@
 
 **Date:** 2026-12-03. **Mode:** meeting (assessment and recommendation). **Nothing is built until the owner approves.**
 
+**Outcome:** the owner chose PostgreSQL over the council's `node:sqlite` first and had a design written
+([../../design/2026-12-postgres/DESIGN.md](../../design/2026-12-postgres/DESIGN.md)); on 2026-12-09 the owner **parked** it.
+
 **Asked by the owner:** "Ask the council to check the current app build we have and if it is feasible to integrate all
 the data into PostgreSQL."
 

@@ -1,6 +1,8 @@
 # ATLAS on PostgreSQL: design
 
-**Status:** draft for the owner's approval. **Date:** 2026-12-05. **Nothing is built until it is approved.**
+**Status:** **parked by the owner on 2026-12-09.** Not approved and not rejected; nothing is built. ATLAS stays on
+`db.json` and the no-dependency rule in `CLAUDE.md` is unchanged. To resume, re-check section 2 (the inventory) against
+the code of the day, then re-date the phases in section 11. **Date of the draft:** 2026-12-05.
 
 **Owner's decisions (2026-12-05):**
 - PostgreSQL is the database (the council's alternative, `node:sqlite` first, is not taken);
