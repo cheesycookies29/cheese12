@@ -35,16 +35,22 @@ describe('US-006: Event, table and industry setup', () => {
     const after = cleanIndustries([{ ...bank, related: [] }, { ...ins }, retail], list);
     assert.deepEqual(after[1].related, [], 'removing from one side removes it from both');
   });
-  test('GIVEN an event with hardLimit 10 WHEN table.add or table.update sets capacity 0 or 11 THEN the command is refused and capacity 1..10 is accepted', () => {
+  test('GIVEN an event made under the old limit (settings.hardLimit 10) WHEN table.add or table.update sets capacity 0 or 13 THEN the command is refused and capacity 1..12 is accepted (0.86.1)', async () => {
+    const { checkInvariants } = await import('../shared/customapp/invariants.js');
     const db = fixture({ tables: [{ n: 1 }] });
+    assert.equal(db.data.caEvents[0].settings.hardLimit, 10, 'the fixture is an event made under the old limit');
     const { lead, t } = run(db);
-    for (const cap of [0, 11, 2.5]) {
+    for (const cap of [0, 13, 2.5]) {
       assert.equal(codeOf(() => lead({ type: 'table.add', number: 9, capacity: cap })), 'http400');
       assert.equal(codeOf(() => lead({ type: 'table.update', tableId: 't1', capacity: cap })), 'http400');
     }
     lead({ type: 'table.add', number: 9, capacity: 1 });
-    lead({ type: 'table.update', tableId: 't1', capacity: 10, classification: 'mixed' });
+    lead({ type: 'table.update', tableId: 't1', capacity: 12, classification: 'mixed' });
     assert.equal(t(9).capacity, 1);
+    assert.equal(t(1).capacity, 12, 'an old event seats 12 like a new one');
+    const state = { event: db.data.caEvents[0], tables: db.data.caTables, guests: db.data.caGuests || [] };
+    assert.deepEqual(checkInvariants(state).filter((v) => v.rule === 'I1'), [], 'a table of 12 keeps the seating rules (I1)');
+    assert.equal(checkInvariants({ ...state, tables: [{ ...t(1), capacity: 13 }] }).filter((v) => v.rule === 'I1').length, 1, 'a table of 13 breaks I1');
     assert.equal(codeOf(() => lead({ type: 'table.update', tableId: 't1', classification: 'vip' })), 'http400', 'preferred, regular, employee or mixed');
     assert.equal(codeOf(() => lead({ type: 'table.update', tableId: 't1', ownerUserId: 'nobody' })), 'http400', 'one owner, who is event staff');
     clean(db);
@@ -104,6 +110,11 @@ describe('US-031 (room data): the room is event data and the tables come from it
     assert.equal(chairAngle(room, 2), 36);
     assert.equal(chairAngle(room, 4), 108, 'below-right of the table: clockwise with y pointing down');
     assert.equal(chairAngle({ ...room, stageSide: 'left' }, 1), 180);
+    // 0.86.1: a table of 12 in a room of 10 spaces its own 12 chairs 30° apart, chair 11 never on chair 1.
+    assert.equal(chairAngle(room, 2, 12), 30);
+    assert.equal(chairAngle(room, 11, 12), 300);
+    assert.equal(chairAngle(room, 12, 12), 330);
+    assert.equal(chairAngle(room, 4, 8), 135, 'a smaller table spreads its chairs too');
     const top = roomTables({ rows: 2, cols: 3, chairsPerTable: 10, stageSide: 'top' });
     assert.deepEqual(top.slice(0, 3).map((t) => [t.row, t.col]), [[0, 0], [0, 1], [0, 2]], 'stage at the top: the first row, left to right');
   });
@@ -116,7 +127,7 @@ describe('US-031 (room data): the room is event data and the tables come from it
     assert.equal(t(1).capacity, 8);
     lead({ type: 'reserve', guestId: 'g-A', tableId: t(2).id, seatNo: 1 });
     assert.equal(codeOf(() => lead({ type: 'room.set', room: { rows: 1, cols: 1, chairsPerTable: 10, stageSide: 'left' } })), 'table_has_claims');
-    assert.equal(codeOf(() => lead({ type: 'room.set', room: { rows: 1, cols: 1, chairsPerTable: 11, stageSide: 'left' } })), 'http400');
+    assert.equal(codeOf(() => lead({ type: 'room.set', room: { rows: 1, cols: 1, chairsPerTable: 13, stageSide: 'left' } })), 'http400', 'more than 12 chairs a table');
   });
 });
 

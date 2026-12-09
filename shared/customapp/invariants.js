@@ -31,7 +31,7 @@ export function checkInvariants(state, { write = null } = {}) {
   const ev = state.event || {};
   const tables = state.tables || [];
   const guests = state.guests || [];
-  const hardLimit = Math.min(Number(ev.settings?.hardLimit) || HARD_LIMIT, HARD_LIMIT);
+  const hardLimit = HARD_LIMIT;
   const tableById = new Map(tables.map((t) => [t.id, t]));
   const counts = claimsByTable(guests.filter((g) => plainObject(g.seat)));
   const staff = new Set((ev.staff || []).filter((s) => s.active !== false).map((s) => s.userId));

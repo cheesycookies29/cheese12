@@ -1166,7 +1166,7 @@ const activeStaffIds = (ev) => new Set([ev.superAdminUserId, ...(ev.staff || [])
 
 function tableFields(state, cmd, t) {
   const out = {};
-  const hard = Math.min(Number(state.event.settings?.hardLimit) || HARD_LIMIT, HARD_LIMIT);
+  const hard = HARD_LIMIT;
   if (cmd.number !== undefined || !t) {
     const n = Number(cmd.number);
     if (!Number.isInteger(n) || n < 1 || n > 999) throw bad('A table number is a whole number from 1 to 999.');

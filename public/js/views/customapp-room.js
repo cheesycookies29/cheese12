@@ -115,7 +115,7 @@ export function mountRoomPlan(el, eventId, { onChange = () => {} } = {}) {
       s += `<g class="${cls}" data-table="${t.id}">`;
       s += `<circle class="ca-t-ring" cx="${x}" cy="${y}" r="${G.chairD + G.chairR + 5}"/>`;
       for (const c of t.chairs) {
-        const a = (chairAngle(data.room || { stageSide: 'right', chairsPerTable: t.capacity }, c.seatNo) * Math.PI) / 180;
+        const a = (chairAngle(data.room || { stageSide: 'right' }, c.seatNo, t.capacity) * Math.PI) / 180;
         const cx = (x + G.chairD * Math.cos(a)).toFixed(1);
         const cy = (y + G.chairD * Math.sin(a)).toFixed(1);
         const pick = st.tableId === t.id && st.chair === c.seatNo;
@@ -481,7 +481,7 @@ export function mountRoomPlan(el, eventId, { onChange = () => {} } = {}) {
       const open = t.capacity - t.claims;
       const R = 41;
       const dial = t.chairs.map((c) => {
-        const a = (chairAngle(st.data.room || { stageSide: 'right', chairsPerTable: t.capacity }, c.seatNo) * Math.PI) / 180;
+        const a = (chairAngle(st.data.room || { stageSide: 'right' }, c.seatNo, t.capacity) * Math.PI) / 180;
         const x = 50 + R * Math.cos(a);
         const y = 50 + R * Math.sin(a);
         const state = c.taken ? (c.status === 'reserved' ? 'reserved' : 'seated') : 'open';
@@ -495,7 +495,7 @@ export function mountRoomPlan(el, eventId, { onChange = () => {} } = {}) {
           ${t.unnumbered.map((c) => html`<li><span class="ca-cn">–</span><span><strong>${c.name}</strong></span><span class="ca-pill">No chair number</span></li>`)}</ul>` : ''}
         ${confirmBox(g, t)}</div>`);
     }
-    if (!g && !t) parts.push(html`<h2>How to seat a guest</h2><p class="hint">1. Choose a guest under <strong>Waiting for a seat</strong>. Their best tables get a gold ring and a number on the plan: same industry first, then related industries, then any table with room.</p><p class="hint">2. Choose a table, then an open chair, and <strong>Seat here</strong>. Each table holds ${tables()[0]?.capacity || 10}; a full table shows FULL.</p><p class="hint">3. Choose a taken chair to see who sits there, and to move them.</p>`);
+    if (!g && !t) parts.push(html`<h2>How to seat a guest</h2><p class="hint">1. Choose a guest under <strong>Waiting for a seat</strong>. Their best tables get a gold ring and a number on the plan: same industry first, then related industries, then any table with room.</p><p class="hint">2. Choose a table, then an open chair, and <strong>Seat here</strong>. Each table shows how many of its chairs are taken (tables can have up to 12); a full table shows FULL.</p><p class="hint">3. Choose a taken chair to see who sits there, and to move them.</p>`);
     parts.push(html`<p class="sr-only" data-announce aria-live="polite"></p>`);
     mount(dBox, parts);
     wireDetail(g, t);

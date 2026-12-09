@@ -1193,6 +1193,46 @@ await journey('Room model: states, legend, recommendations, keyboard and zoom, t
   if ((await desk.locator('.ca-dial .ca-dchair').count()) !== 10) throw new Error('The table does not show its ten chairs.');
 });
 
+// 0.86.1: a table seats up to 12 (10 before), even in an event made under the old limit with a room
+// of 10 chairs a table: its 12 chairs are spaced around it on the room plan and on the phone's dial,
+// none on top of another (chair 11 used to be drawn on chair 1).
+await journey('Room model: a table of 12 in a room of 10, on the plan and on the phone dial', async (pages) => {
+  const room = await lead('GET', `${J.base}/room`);
+  const t = room.tables.find((x) => x.active !== false && x.capacity === 10 && !x.chairs.some((c) => c.taken) && x.number > 20);
+  if (!t) throw new Error('No empty table of 10 to make 12.');
+  await J.cmd(lead, { type: 'table.update', tableId: t.id, capacity: 12 });
+  try {
+    const desk = await signIn('eventlead.demo', DEMO_PW, PHONE);
+    pages.push(desk);
+    await desk.goto(`${BASE}/#/customapp/room?e=${J.id}`);
+    const g = desk.locator(`[data-plan] [data-table="${t.id}"]`);
+    await g.waitFor({ state: 'attached' });
+    // The how-to never gives one size for every table (bug hunt: it said the first table's, 10).
+    if (/Each table holds \d/.test(await textOf(desk))) throw new Error('The room plan says every table holds one number of chairs.');
+    const pts = await g.locator('.ca-chair').evaluateAll((cs) => cs.map((c) => [Number(c.getAttribute('cx')), Number(c.getAttribute('cy')), Number(c.getAttribute('r'))]));
+    if (pts.length !== 12) throw new Error(`The plan draws ${pts.length} chairs for a table of 12.`);
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+      const d = Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]);
+      if (d < pts[i][2] * 2) throw new Error(`On the plan, chairs ${i + 1} and ${j + 1} overlap (${d.toFixed(1)} apart).`);
+    }
+    // A tap on the table (the plan opens a table on pointer up, wherever the table is panned to).
+    const top = g.locator('.ca-t-top');
+    for (const type of ['pointerdown', 'pointerup']) await top.dispatchEvent(type, { bubbles: true, clientX: 10, clientY: 10, pointerId: 1, isPrimary: true });
+    await desk.waitForSelector('.ca-dial');
+    const boxes = await desk.locator('.ca-dial .ca-dchair').evaluateAll((bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return [r.x, r.y, r.width, r.height, b.textContent.trim()]; }));
+    if (boxes.length !== 12) throw new Error(`The dial shows ${boxes.length} chairs for a table of 12.`);
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const [a, b] = [boxes[i], boxes[j]];
+      // Round buttons: apart when their centres are at least a diameter apart (boxes meet on diagonals).
+      const d = Math.hypot(a[0] + a[2] / 2 - (b[0] + b[2] / 2), a[1] + a[3] / 2 - (b[1] + b[3] / 2));
+      if (d < a[2] + 4) throw new Error(`On the phone dial, chairs ${a[4]} and ${b[4]} touch (${d.toFixed(1)} px between centres).`);
+    }
+    if (!(await textOf(desk, '.ca-dial-top')).includes('/12')) throw new Error('The dial does not count 12 chairs.');
+  } finally {
+    await J.cmd(lead, { type: 'table.update', tableId: t.id, capacity: 10 });
+  }
+});
+
 await journey('Room model: phone, keyboard, two devices and a chair taken meanwhile', async (pages) => {
   for (const w of ['W4', 'W5']) await J.cmd(lead, { type: 'checkIn', guestId: J.g(w).id });
   const desk = await signIn('eventlead.demo');

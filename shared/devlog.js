@@ -29,6 +29,18 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.86.1-alpha',
+    date: '2026-12-09',
+    title: 'Events: tables of up to 12 chairs',
+    modules: ['customapp'],
+    notes: 'Asked for by the client: "Update our tables to have a maximum configuration of 12 seats instead of 10 seats." HARD_LIMIT (shared/customapp/statuses.js) is 12. An event\'s settings.hardLimit records the limit when it was made and is no longer read as a cap (nothing ever set it), so events made under 10 seat 12 too. New rooms still start at 10 chairs a table.',
+    changes: [
+      ['improved', 'customapp', 'A table seats 1 to 12 (was 1 to 10), in new events and in events already made: Setup → Edit a table → Chairs (1 to 12); New event and Lay out the room again → Chairs per table (at most 12). The seating rules check (I1) and every seat command use the same limit.'],
+      ['fixed', 'customapp', 'A table with more or fewer chairs than the room\'s chairs per table spaces its own chairs evenly on the room plan, the chair dial and the printed seating plan. Before, they were spaced for the room, so a table of 12 in a room of 10 drew chairs 11 and 12 on top of chairs 1 and 2.'],
+      ['fixed', 'customapp', 'Room plan: the how-to no longer says every table holds the first table\'s number of chairs; each table shows its own taken and total, and FULL. Found by the bug hunt.'],
+    ],
+  },
+  {
     version: '0.86.0-alpha',
     date: '2026-12-08',
     title: 'Events: export the guest list to Excel or CSV',

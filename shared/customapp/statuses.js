@@ -116,4 +116,6 @@ export const CHANGE_TYPES = Object.freeze([
 ]);
 
 // The hard limit per table (spec s.1): a table's capacity is 1 to this, whatever an event says.
-export const HARD_LIMIT = 10;
+// 12 since 0.86.1 (10 before). An event's settings.hardLimit records the limit when it was made and
+// is not a cap of its own: nothing sets it, so an event made under 10 may seat 12 like a new one.
+export const HARD_LIMIT = 12;

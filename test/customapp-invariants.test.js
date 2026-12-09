@@ -57,7 +57,7 @@ describe('US-007: commit() unit of work, claimsAt(), invariants and typed refusa
       g(d, 'C').seat = { tableId: 't3', seatNo: 1, status: 'confirmed' };
       g(d, 'D').seat = { tableId: 't3', seatNo: null, status: 'reserved' };
     }).ids, ['t3']);
-    broken('I1', (d) => (d.caTables[1].capacity = 11));
+    broken('I1', (d) => (d.caTables[1].capacity = 13)); // over the hard limit of 12
     // I2: two seats for one guest.
     assert.deepEqual(broken('I2', (d) => (g(d, 'C').seat = [{ tableId: 't2', seatNo: 1 }, { tableId: 't3', seatNo: 1 }])).ids, ['g-C']);
     // I3: one chair held twice.

@@ -9,6 +9,10 @@ order: 2
 
 ## December 2026
 
+### Tables of up to 12 chairs (0.86.1)
+
+In the **Corp Comm YEP tool**, a table now seats up to 12 (it was 10), in new events and in events already made. The Super Administrator sets it on **Setup**: **Edit** a table and set **Chairs (1 to 12)**, or, while nobody has a seat, **Lay out the room again** with up to 12 **Chairs per table**. A table's chairs are spaced evenly around it on the room plan, on the chair dial and on the printed seating plan, so a table of 12 in a room of 10 never draws one chair on top of another. See [Corp Comm YEP tool: Events](custom-app-events.md).
+
 ### Export the guest list to Excel or CSV (0.86.0)
 - **Events → Find guest** has **Export to Excel** and **Export to CSV** for the Super Administrator: the whole guest list with each guest's details, arrival and seat. The Excel file has a frozen header row with filters. **Event control → Exports** adds **Guests (Excel)** and **Seating (Excel)** beside the CSV files. See [Events](custom-app-events).
 

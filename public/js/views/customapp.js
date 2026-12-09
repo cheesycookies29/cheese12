@@ -28,7 +28,7 @@ import { api } from '../api.js';
 import { ctx, can } from '../state.js';
 import { html, raw, mount, modal, toast, confirmDialog, badge } from '../ui.js';
 import { icon } from '../icons.js';
-import { CLASS_LABELS, FLAG_LABELS, STAGE_SIDES, GUEST_FLAGS, RSVP_LABELS, GUEST_CHECKIN, GUEST_CHECKIN_LABELS, guestCheckInOf } from '/shared/customapp/statuses.js';
+import { CLASS_LABELS, FLAG_LABELS, STAGE_SIDES, HARD_LIMIT, GUEST_FLAGS, RSVP_LABELS, GUEST_CHECKIN, GUEST_CHECKIN_LABELS, guestCheckInOf } from '/shared/customapp/statuses.js';
 import { fmtManila, toManilaInput } from '/shared/customapp/time.js';
 import { livePoll } from './customapp-live.js';
 import { mountRoomPlan } from './customapp-room.js';
@@ -133,7 +133,7 @@ export async function customappHomeView(el) {
     body: html`<label class="field"><span>Name <em>*</em></span><input name="name" required maxlength="120" /></label>
       <div class="ca-pair"><label class="field"><span>Date</span><input type="date" name="date" /></label><label class="field"><span>Venue</span><input name="venue" maxlength="160" /></label></div>
       <div class="ca-pair"><label class="field"><span>Rows of tables</span><input type="number" name="rows" min="1" max="20" value="5" /></label><label class="field"><span>Columns of tables</span><input type="number" name="cols" min="1" max="20" value="5" /></label></div>
-      <div class="ca-pair"><label class="field"><span>Chairs per table (at most 10)</span><input type="number" name="chairs" min="1" max="10" value="10" /></label><label class="field"><span>Stage on the</span><select name="stage">${STAGE_SIDES.map((s) => option(s, s, s === 'right'))}</select></label></div>
+      <div class="ca-pair"><label class="field"><span>Chairs per table (at most ${HARD_LIMIT})</span><input type="number" name="chairs" min="1" max="${HARD_LIMIT}" value="10" /></label><label class="field"><span>Stage on the</span><select name="stage">${STAGE_SIDES.map((s) => option(s, s, s === 'right'))}</select></label></div>
       <p class="muted small">You become its Super Administrator; an administrator can hand that over later.</p>`,
     submitLabel: 'Create event',
     onSubmit: async (f) => {
@@ -2014,7 +2014,7 @@ export async function eventSetupView(el, params, query) {
     modal({
       title: `Table ${t.number}`,
       body: html`<label class="field"><span>Type</span><select name="classification">${['preferred', 'regular', 'employee', 'mixed'].map((c) => option(c, CLASS_LABELS[c], c === t.classification))}</select></label>
-        <label class="field"><span>Chairs (1 to 10)</span><input type="number" name="capacity" min="1" max="10" value="${t.capacity}" /></label>
+        <label class="field"><span>Chairs (1 to ${HARD_LIMIT})</span><input type="number" name="capacity" min="1" max="${HARD_LIMIT}" value="${t.capacity}" /></label>
         <label class="field"><span>Owner</span><select name="owner"><option value="">No owner (the Super Administrator's)</option>${ev.staff.filter((x) => x.active).map((x) => option(x.userId, x.name, x.userId === t.ownerUserId))}</select></label>
         <label class="field check"><input type="checkbox" name="active" ${t.active ? 'checked' : ''} /><span>In use</span></label>`,
       onSubmit: async (f) => {
@@ -2028,7 +2028,7 @@ export async function eventSetupView(el, params, query) {
     title: 'Lay out the room',
     subtitle: 'Makes the tables from the room: numbered from the stage. Only while nobody has a seat.',
     body: html`<div class="ca-pair"><label class="field"><span>Rows</span><input type="number" name="rows" min="1" max="20" value="${ev.room?.rows || 5}" /></label><label class="field"><span>Columns</span><input type="number" name="cols" min="1" max="20" value="${ev.room?.cols || 5}" /></label></div>
-      <div class="ca-pair"><label class="field"><span>Chairs per table</span><input type="number" name="chairs" min="1" max="10" value="${ev.room?.chairsPerTable || 10}" /></label><label class="field"><span>Stage on the</span><select name="stage">${STAGE_SIDES.map((x) => option(x, x, x === (ev.room?.stageSide || 'right')))}</select></label></div>`,
+      <div class="ca-pair"><label class="field"><span>Chairs per table (at most ${HARD_LIMIT})</span><input type="number" name="chairs" min="1" max="${HARD_LIMIT}" value="${ev.room?.chairsPerTable || 10}" /></label><label class="field"><span>Stage on the</span><select name="stage">${STAGE_SIDES.map((x) => option(x, x, x === (ev.room?.stageSide || 'right')))}</select></label></div>`,
     submitLabel: 'Lay out',
     onSubmit: async (f) => {
       await cmd({ type: 'room.set', room: { rows: Number(f.rows.value), cols: Number(f.cols.value), chairsPerTable: Number(f.chairs.value), stageSide: f.stage.value } });

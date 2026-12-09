@@ -52,9 +52,11 @@ export function roomTables(room) {
 
 // The angle of chair `n` (1 = facing the stage) around a table, in degrees on the screen: 0 points
 // right, 90 down (screen coordinates), so increasing angles run clockwise as seen on the plan.
+// `count` is the table's own number of chairs (0.86.1): a table made larger or smaller than the room's
+// chairs per table spaces its chairs evenly, never drawing chair 11 on top of chair 1.
 const FACING = { right: 0, bottom: 90, left: 180, top: 270 };
-export function chairAngle(room, n) {
-  return (FACING[room.stageSide] + ((n - 1) * 360) / room.chairsPerTable) % 360;
+export function chairAngle(room, n, count = room?.chairsPerTable) {
+  return ((FACING[room?.stageSide] ?? 0) + ((n - 1) * 360) / (count || 1)) % 360;
 }
 
 // Where the room is drawn (the room plan on screen and the printed plan use the same drawing, so a
@@ -90,6 +92,6 @@ export function roomGeometry(room, tables) {
 }
 // Where chair n of a table drawn at (x, y) is.
 export function chairPoint(room, capacity, n, x, y) {
-  const a = (chairAngle(room || { stageSide: 'right', chairsPerTable: capacity }, n) * Math.PI) / 180;
+  const a = (chairAngle(room || { stageSide: 'right' }, n, capacity) * Math.PI) / 180;
   return [x + ROOM_DRAW.chairD * Math.cos(a), y + ROOM_DRAW.chairD * Math.sin(a)];
 }
