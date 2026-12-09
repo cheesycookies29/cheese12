@@ -69,7 +69,7 @@ is still open.
 | PL-14 | Budget reports | BFARs: FAR No. 1, 1-A, 2 and 2-A | Partly | Budget reports: SAAODB (FAR No. 1), RAOD, FAR No. 3, SCBAA (`finance-budget.js`) | FAR 1-A (by object of expenditure), FAR 2 and 2-A (off-budget funds: IGF, BRF), from the same data, with Excel export in DBM's layout | M |
 | PL-15 | Obligation | One ORS/BURS covering payroll, several PAPs and several UACS codes | Partly (2026-11-30) | Each ORS line has its own allotment (so its own PAP) and object code. The payroll ORS from `hris-finance.js` uses one fund per run (`:172`) and one allotment per expense class (`:174`), so a payroll across several PAPs or plantilla funds is not split | Split the payroll ORS by the plantilla item's fund and PAP: the build is HRIS PL-045 | (in HRIS PL-045) |
 | PL-16 | Budget setup | Remove the Tier and Quantity fields | Has | The appropriation and allotment forms (`views/budget.js`) have no tier or quantity fields | Nothing to build | — |
-| PL-17 | Budget setup | Monthly fields default to zero | Missing | No monthly breakdown (no monthly disbursement or cash program) | If a monthly program is added, blanks count as 0 and the months must add up to the allotment | S after a monthly disbursement program (BED 3, M) |
+| PL-17 | Budget setup | Monthly fields default to zero | Not ATLAS | A habit of the other vendor's entry screen. ATLAS has no monthly breakdown (no monthly disbursement or cash program); the real need is that program (PL-12, PL-13) (council 2026-12-09: Missing → Not ATLAS) | If a monthly program is added, blanks count as 0 and the months must add up to the allotment | S after a monthly disbursement program (BED 3, M) |
 | PL-18 | Numbering | Separate transaction numbers per fund | Partly | {F} runs a separate serial per fund for JEV, ORS/BURS, DV, RCD and LDDAP (`fx.nextNo`). PR, PO, IAR, RIS and property numbers are not given the fund, so {F} prints blank in them | Pass the fund to every `nextNo` call, so the admin can put {F} in any series | S |
 | PL-19 | BUS | The BUS should use the Division, not default to the Unit/Office | Partly | Offices are one flat list (`settings.offices`); the ORS office is optional and not defaulted | Office hierarchy (division → unit) and a setting for which level each document asks for and prints | S |
 | PL-20 | Obligation | Separate serial numbers for BURS and ORS | Partly | One `ors` format for both. With {F}, ORS (fund 01) and BURS (the other funds) never share a serial; without {F} they do | Add a separate `burs` numbering key, defaulting to the same format | S |
@@ -117,7 +117,7 @@ is still open.
 | PL-62 | Accounts > Setup | Purpose of the setup screen unclear; cannot add or delete | Not ATLAS | Each Control panel tab is explained in `docs/guides/accountant.md` | Nothing to build | — |
 | PL-63 | Accounts > Transaction No. | JEV series per journal type within each fund | Partly | The JEV format has {F} but no journal token | A {J} token (GJ, CRJ, CDJ, CKDJ, ADA), so the series runs per fund and journal (theme 1) | S |
 | PL-64 | Accounts > Transaction No. | Journal summaries also numbered per fund | Partly | Journals are listed and filtered per fund and journal, but not numbered as summaries | The same {J} token for numbered journal summaries (PL-120) | S |
-| PL-65 | Chart of accounts | Delete accounts that are unused and have no balance | Missing | Accounts can be switched off but not deleted; default accounts are added back on update (`mergeChart`) | Partly declined (as the council's decline note): accounts with balances or use are deactivated, never deleted; added accounts never posted to can be hidden from the lists; default accounts are hidden, not removed | S |
+| PL-65 | Chart of accounts | Delete accounts that are unused and have no balance | Partly | Accounts can be switched off: a switched-off account leaves the pick lists and refuses postings. They cannot be deleted; default accounts are added back on update (`mergeChart`) (council 2026-12-09: Missing → Partly) | Partly declined (as the council's decline note): accounts with balances or use are deactivated, never deleted; added accounts never posted to can be hidden from the lists; default accounts are hidden, not removed | S |
 | PL-66 | Chart of accounts | Inactivate an account only when it has no balance | Partly | Switching off is refused only for the accounts the modules post to (`PUT /api/finance/accounts/:code`) | Also refuse it while the account has a balance in any fund | S |
 | PL-67 | Chart of accounts | Show header and sub-header accounts in another colour | Partly | A flat list of 8-digit accounts; the groups come from the code (`GROUPS`, `MAJOR`) | Shaded heading rows for group, major group and sub-major group | S |
 | PL-68 | Chart of accounts | Account types: Class, Header, Sub-Header, Detail; drop "Detail Cash" | Has | No account-type dropdown: the level comes from the code, and only detail accounts take entries | Nothing to build (heading rows: PL-67) | — |
@@ -178,7 +178,10 @@ is still open.
 
 | Tab | Has | Configurable | Partly | Missing | Not ATLAS | Total |
 |---|---|---|---|---|---|---|
-| Finance (FMIS) | 22 | 5 | 51 | 32 | 10 | 120 |
+| Finance (FMIS) | 22 | 5 | 52 | 30 | 11 | 120 |
+
+Updated 2026-12-09 (council on the Missing rows, `../../2026-12-missing/README.md`): PL-65 moved from Missing to Partly
+(accounts can be switched off), PL-17 from Missing to Not ATLAS (a habit of the other vendor's entry screen).
 
 Updated 2026-11-30 (council review applied): PL-15 moved from Has to Partly (the payroll ORS is not split by PAP),
 PL-34 from Configurable to Partly (a report was asked for; no tag), and PL-27 from Has to Missing (owner decision 3).

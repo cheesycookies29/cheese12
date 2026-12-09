@@ -1,6 +1,7 @@
 # Council: the 47 Missing rows of the CBSUA compliance matrix
 
-**Date:** 2026-12-09. **Mode:** review and recommendation. **Nothing is built until the owner approves.**
+**Date:** 2026-12-09. **Mode:** review and recommendation. **Owner's decisions (2026-12-09):** see
+[the end of this page](#owners-decisions-2026-12-09).
 
 **Asked by the owner:** "Have council take a look at the missing updates for now." (The PostgreSQL work was parked the
 same day; ATLAS stays on `db.json`.)
@@ -128,6 +129,8 @@ it; otherwise it waits a year. The Strategist's alternative puts it third, if th
 
 ## Questions for CBSUA (from all rounds)
 
+**Held by the owner (2026-12-09): saved for later, not sent yet.**
+
 1. ACIC: will COA and DBP agree in writing to any field being hidden? Does DBP take the ACIC electronically?
 2. Does the BAC prepare the FY 2028 indicative PPMP in ATLAS? How are emergency purchases handled against the APP rule?
 3. Who approves budget realignments, and on what document?
@@ -144,3 +147,11 @@ it; otherwise it waits a year. The Strategist's alternative puts it third, if th
 1. Apply the four agreed status changes to the matrix (Missing 47 → 43)?
 2. Approve **Batch 0** (the defects), then **Batch 1**?
 3. Send the ten questions to CBSUA now, so Batches 3, 4, 6 and 7 are not held up?
+
+## Owner's decisions (2026-12-09)
+
+1. **The four agreed status changes are applied** to the matrix: UIS-PL-42, UIS-PL-50 and FMIS PL-65 to Partly, FMIS
+   PL-17 to Not ATLAS. Counts now: Has 66, Configurable 15, Partly 123, **Missing 43**, Not ATLAS 22. The disputed
+   proposals (LMS-PL-20, UIS-PL-53, PL-29, PL-92) are left as they were.
+2. **Batch 0, then Batch 1, are approved.**
+3. **The ten questions for CBSUA are saved for later**, not sent.
