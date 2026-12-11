@@ -3,10 +3,11 @@
 // each turned as asked; blank pages can go in between. Then, on every page, what was asked for:
 // page numbers, a header and a footer line, and a see-through watermark, upright however the page
 // is turned. The result is one PDF, or (split) several: one per source document or one per page.
-import { PdfWriter, Content, Ref, FONTS, ref, textWidth, PAGE_SIZES } from './writer.js';
+import { PdfWriter, Content, Ref, ref, PAGE_SIZES } from './writer.js';
 import { importPages } from './reader.js';
 import { renderPage, removeTextOps, encodeIn } from './render.js';
-import { drawEdits, drawReplacements } from './edits.js';
+import { drawEdits, drawReplacements, typed } from './edits.js';
+import { drawSegs } from './shape.js';
 import { embedImage } from './images.js';
 
 export const NUMBER_FORMATS = { n: '1', of: 'Page 1 of 9', slash: '1 / 9' };
@@ -30,18 +31,19 @@ function stamps(c, w, h, s, v) {
   const size = 9;
   const put = (text, where, y) => {
     if (!text) return;
-    const tw = textWidth(text, FONTS.regular, size);
-    const x = where === 'right' ? w - EDGE - tw : where === 'left' ? EDGE : (w - tw) / 2;
+    // In the standard font, and a bundled one for what it lacks (0.89: not "?").
+    const t = typed(text, {}, size);
+    const x = where === 'right' ? w - EDGE - t.w : where === 'left' ? EDGE : (w - t.w) / 2;
     c.save();
     gray();
-    c.text(Math.max(4, x), y, text, FONTS.regular, size);
+    drawSegs(c, t.segs, Math.max(4, x), y, size);
     c.restore();
   };
   if (s.watermark?.text) {
     const text = String(s.watermark.text).slice(0, 60);
     const angle = Math.atan2(h, w);
     const diag = Math.hypot(w, h);
-    const one = textWidth(text, FONTS.bold, 1) || 1;
+    const one = typed(text, { bold: true }, 1).w || 1;
     const fs = Math.max(12, Math.min(140, (diag * 0.7) / one));
     const tw = one * fs;
     const cx = w / 2;
@@ -53,7 +55,9 @@ function stamps(c, w, h, s, v) {
     c.save().opacity(Math.max(0.05, Math.min(0.6, Number(s.watermark.opacity) || 0.15)));
     const col = s.watermark.color === 'red' ? [0.75, 0.1, 0.1] : s.watermark.color === 'blue' ? [0.1, 0.3, 0.7] : [0.45, 0.45, 0.48];
     c.color(...col);
-    c.textRotated(x, y, text, FONTS.bold, fs, (angle * 180) / Math.PI);
+    c.save().transform(cos, sin, -sin, cos, x, y);
+    drawSegs(c, typed(text, { bold: true }, fs).segs, 0, 0, fs);
+    c.restore();
     c.restore();
   }
   if (s.header) put(fillIn(s.header, v), s.headerAlign || 'center', h - EDGE - size * 0.4);

@@ -14,16 +14,18 @@ import { writeCfb } from './support/cfb-writer.js';
 const fixture = (name) => readFileSync(new URL(`../scripts/fixtures/${name}`, import.meta.url));
 
 // The shapes the layout engine expects (as in pdf-office.test.js).
+const LOOK = ['own', 'left', 'right', 'first', 'before', 'after', 'line', 'bg', 'size'];
 const KEYS = {
-  heading: ['type', 'level', 'runs'], paragraph: ['type', 'runs', 'align', 'indent'], list: ['type', 'ordered', 'start', 'items'],
-  table: ['type', 'rows', 'widths'], image: ['type', 'data', 'mime', 'width', 'height', 'alt'], code: ['type', 'text'], rule: ['type'], pagebreak: ['type'],
+  heading: ['type', 'level', 'runs', 'align', ...LOOK], paragraph: ['type', 'runs', 'align', 'indent', ...LOOK], list: ['type', 'ordered', 'start', 'items'],
+  table: ['type', 'rows', 'widths', 'own', 'borders', 'widthsPt', 'align'], image: ['type', 'data', 'mime', 'width', 'height', 'alt', 'align'], code: ['type', 'text'], rule: ['type'], pagebreak: ['type'],
 };
 function checkRuns(runs, where) {
   assert.ok(Array.isArray(runs), where);
   for (const run of runs) {
     for (const [k, v] of Object.entries(run)) {
-      assert.ok(['text', 'bold', 'italic', 'underline', 'mono', 'size', 'link', 'color'].includes(k), `${where}: run key ${k}`);
-      if (['bold', 'italic', 'underline', 'mono'].includes(k)) assert.equal(v, true, `${where}: ${k}`);
+      assert.ok(['text', 'bold', 'italic', 'underline', 'mono', 'size', 'link', 'color', 'font', 'strike', 'bg', 'script', 'caps', 'field', 'image'].includes(k), `${where}: run key ${k}`);
+      if (k === 'image') assert.ok(run.text === '\ufffc' && Buffer.isBuffer(v.data), `${where}: a picture in a line`);
+      if (['bold', 'italic', 'underline', 'mono', 'strike', 'caps'].includes(k)) assert.equal(v, true, `${where}: ${k}`);
     }
     assert.equal(typeof run.text, 'string');
     assert.ok(run.text.length > 0, `${where}: empty run`);
@@ -32,7 +34,7 @@ function checkRuns(runs, where) {
   }
 }
 function validate(res) {
-  assert.deepEqual(Object.keys(res).sort(), ['blocks', 'landscape', 'title', 'warnings']);
+  assert.deepEqual(Object.keys(res).filter((k) => !['page', 'header', 'footer', 'fonts'].includes(k)).sort(), ['blocks', 'landscape', 'title', 'warnings']);
   res.blocks.forEach((b, i) => {
     const where = `block ${i} (${b.type})`;
     assert.ok(KEYS[b.type], where);
@@ -44,7 +46,7 @@ function validate(res) {
     if (b.runs) checkRuns(b.runs, where);
     if (b.type === 'list') b.items.forEach((it) => checkRuns(it.runs, where));
     if (b.type === 'table') b.rows.forEach((row) => row.cells.forEach((c) => {
-      for (const k of Object.keys(c)) assert.ok(['runs', 'colspan', 'align'].includes(k), `${where}: cell key ${k}`);
+      for (const k of Object.keys(c)) assert.ok(['runs', 'colspan', 'align', 'bg', 'border'].includes(k), `${where}: cell key ${k}`);
       checkRuns(c.runs, where);
     }));
     if (b.type === 'image') assert.ok(Buffer.isBuffer(b.data) && ['image/jpeg', 'image/png'].includes(b.mime));
@@ -205,7 +207,8 @@ test('doc: pieces of 8-bit and 16-bit text, fields, cell marks, page breaks', ()
   assert.equal(res.title, null);
   assert.equal(text(res.blocks[0]), 'Leave policy');
   const link = res.blocks[1].runs.find((r) => r.link);
-  assert.deepEqual(link, { text: 'the leave page', link: 'https://example.org/leave' });
+  // A file without styles has Word's default 10 pt text.
+  assert.deepEqual(link, { text: 'the leave page', link: 'https://example.org/leave', size: 10 });
   assert.equal(text(res.blocks[1]), 'Apply in CORE: the leave page and café hours.');
   assert.deepEqual(cells(find(res, 'table')), [['Name', 'Days'], ['Ana Cruz', ' 5']]);
   const i = res.blocks.findIndex((b) => b.type === 'pagebreak');
@@ -221,8 +224,11 @@ test('doc: a real file — title, headings, formatting, links, lists, table, pic
   const res = toBlocks(fixture('Project proposal KMC.doc'), 'doc', { fileName: 'Project proposal KMC.doc' });
   assert.equal(res.title, 'Project proposal: Hospital HRIS');
   assert.deepEqual(res.warnings, []);
-  assert.deepEqual(res.blocks[0], { type: 'heading', level: 1, runs: [{ text: 'Project proposal: Hospital HRIS' }] });
+  // 0.89: the heading keeps its style's font and size; the text its own font; the page is A4.
+  assert.deepEqual(res.blocks[0], { type: 'heading', level: 1, runs: [{ text: 'Project proposal: Hospital HRIS', bold: true, size: 16, font: 'Arial' }], own: true, size: 16 });
+  assert.deepEqual([res.page.width, res.page.height], [595.3, 841.9]);
   const intro = res.blocks[1];
+  assert.ok(intro.own && intro.runs.every((r) => r.font === 'Times New Roman' && r.size === 12));
   assert.equal(text(intro), 'Prepared for Kalayaan Medical Center by Lancaster Systems and its partners. Café budget: ₱1,200 — see our site.');
   assert.ok(intro.runs.some((r) => r.text === 'Lancaster Systems' && r.bold));
   assert.ok(intro.runs.some((r) => r.text === 'its partners' && r.italic));
@@ -463,7 +469,10 @@ test('rtf: paragraphs, formatting, Unicode, code pages, links, headings, lists, 
   const res = toBlocks(buf, 'rtf', { fileName: 'policy.rtf' });
   assert.equal(res.title, 'Leave policy');
   assert.ok(!all(res).includes('header') && !all(res).includes('Footer') && !all(res).includes('skipped') && !all(res).includes('hidden'));
-  assert.deepEqual(res.blocks[0], { type: 'heading', level: 1, runs: [{ text: 'Leave policy' }] });
+  // 0.89: the header and footer are kept for every page; the heading keeps its style (bold, 16 pt)
+  // in the document's default font.
+  assert.deepEqual([res.header.map(text), res.footer.map(text)], [['Page header text'], ['Footer text']]);
+  assert.deepEqual(res.blocks[0], { type: 'heading', level: 1, runs: [{ text: 'Leave policy', bold: true, size: 16, font: 'Times New Roman' }], own: true, size: 16 });
   const p = res.blocks[1];
   assert.equal(p.align, 'center');
   assert.equal(text(p), 'Café bold both under, ₱1,200  Привет\nnext line    tabbed'.replace('', String.fromCharCode(65536 - 3913)));
@@ -505,7 +514,9 @@ test('rtf: WordPad and macOS TextEdit files', () => {
   ].join('\r\n');
   const w = toBlocks(Buffer.from(wordpad, 'latin1'), 'rtf');
   assert.deepEqual(w.blocks.map((b) => b.type), ['paragraph', 'paragraph', 'list', 'paragraph']);
-  assert.deepEqual(w.blocks[1].runs, [{ text: 'Decisions', bold: true, size: 11 }]);
+  assert.deepEqual(w.blocks[1].runs, [{ text: 'Decisions', bold: true, size: 11, font: 'Calibri' }]);
+  // WordPad's spacing: 10 pt after, 1.15 lines.
+  assert.deepEqual([w.blocks[0].after, w.blocks[0].line], [10, { mult: 1.15 }]);
   assert.deepEqual(w.blocks[2].items.map(text), ['Approve budget', 'Hire two nurses']);
   assert.equal(w.blocks[2].ordered, false);
   assert.equal(text(w.blocks[3]), 'Naïve café');

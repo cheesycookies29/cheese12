@@ -99,6 +99,20 @@ test('export with edits: drawn on top, upright on a turned page; a line of text 
   assert.ok(Math.abs(after.x - target.x) < 0.6 && Math.abs(after.y - target.y) < 0.6, `${after.x},${after.y} vs ${target.x},${target.y}`);
 });
 
+test('typed text the standard fonts lack (Cyrillic, Greek, Polish) is written in a bundled font, not as "?" (0.89)', () => {
+  const src = readPdf(docToPdf({ blocks: [{ type: 'paragraph', runs: [{ text: 'Keep this line' }] }] }).pdf);
+  const edits = cleanEdits([
+    { type: 'text', x: 72, y: 300, w: 120, text: 'Привет, мир — Ζωή łódź', size: 14, bold: true },
+    { type: 'text', x: 72, y: 400, text: 'Plain words', size: 12, family: 'serif' },
+  ]);
+  const pdf = buildPdf([{ doc: src, index: 0, rotate: 0, edits }], { header: 'Отчёт {page}', watermark: { text: 'Черновик' } }, {});
+  const out = readPdf(pdf);
+  const text = renderPage(out, 0).runs.map((r) => r.text).join(' ');
+  for (const words of ['Привет', 'мир', 'Ζωή', 'łódź', 'Отчёт 1', 'Черновик', 'Plain words']) assert.ok(text.includes(words), `${words} in: ${text}`);
+  assert.doesNotMatch(text, /\?/);
+  assert.match(drawn(pdf), /\(Plain words\) Tj/, 'words the standard font has stay in it');
+});
+
 test('signing codes are unambiguous', () => {
   for (let i = 0; i < 50; i++) assert.match(signingCode(), /^CORE-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
 });

@@ -29,7 +29,7 @@ const formatOptions = (cur) => {
 const downloadLabel = (x) => (isPictures(x.as) ? 'Download pictures' : x.split === 'none' ? `Download ${FORMAT(x.as).label}` : 'Download ZIP');
 // The arrangement is kept for this browser tab (a reload keeps it while the files are there).
 const STORE = () => `core.pdf.${ctx.user?.id || ''}`;
-const DEFAULT_LAYOUT = { size: 'a4', orientation: 'auto', margin: 15, fontSize: 11, fit: 'fit' };
+const DEFAULT_LAYOUT = { size: 'a4', orientation: 'auto', margin: 15, fontSize: 11, fit: 'fit', own: true };
 const DEFAULT_EXPORT = { as: 'pdf', dpi: 150, fileName: '', split: 'none', numbers: false, format: 'of', position: 'bottom-center', start: 1, skipFirst: false, header: '', footer: '', watermark: '', opacity: 0.15, color: 'gray', title: '', author: '' };
 
 function load() {
@@ -489,11 +489,12 @@ export async function pdfStudioView(el) {
         <label class="field"><span>Orientation</span><select name="orientation">${option('auto', 'As the file suits', l.orientation)}${option('portrait', 'Portrait', l.orientation)}${option('landscape', 'Landscape', l.orientation)}</select></label>
         <label class="field"><span>Margins (mm)</span><input type="number" name="margin" min="0" max="40" value="${l.margin}" inputmode="numeric" /></label>
         ${hasDocs ? html`<label class="field"><span>Text size (documents)</span><select name="fontSize">${[9, 10, 11, 12, 14].map((n) => option(n, `${n} pt${n === 11 ? ' (usual)' : ''}`, l.fontSize))}</select></label>` : ''}
+        ${hasDocs ? html`<label class="check span-2"><input type="checkbox" name="own" ${l.own !== false ? 'checked' : ''} /><span>Keep each document's own page size and margins (when the file has them); the size and margins above are for the rest</span></label>` : ''}
         ${hasImages ? html`<label class="field span-2"><span>Pictures</span><select name="fit">${option('fit', 'Whole picture, within the margins', l.fit)}${option('fill', 'Fill the page (edges may be cut)', l.fit)}${option('actual', 'Its own size (smaller if needed)', l.fit)}</select></label>` : ''}
         ${only ? '' : html`<label class="check span-2"><input type="checkbox" name="apply" ${targets.length ? 'checked' : ''} ${targets.length ? '' : 'disabled'} /><span>Also lay out again the ${plural(targets.length, 'document or picture', 'documents and pictures')} already here</span></label>`}
       </div>`,
       onSubmit: async (f) => {
-        const layout = { size: f.size.value, orientation: f.orientation.value, margin: Number(f.margin.value), fontSize: Number(f.fontSize?.value || l.fontSize), fit: f.fit?.value || l.fit };
+        const layout = { size: f.size.value, orientation: f.orientation.value, margin: Number(f.margin.value), fontSize: Number(f.fontSize?.value || l.fontSize), fit: f.fit?.value || l.fit, own: f.own ? f.own.checked : l.own !== false };
         if (!only) state.layout = layout;
         const redo = only ? targets : f.apply?.checked ? targets : [];
         let lost = 0;

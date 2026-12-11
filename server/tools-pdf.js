@@ -29,14 +29,14 @@ import { readPdf, pageJpeg, pageText } from './pdf/reader.js';
 import { buildPdf, NUMBER_FORMATS, NUMBER_POSITIONS } from './pdf/build.js';
 import { renderPage, webFontOf } from './pdf/render.js';
 import { pageStyles, pageColors } from '../shared/pdf-design.js';
-import { cleanEdits, hasSignature, runScale } from './pdf/edits.js';
+import { cleanEdits, hasSignature, runScale, typedMissing } from './pdf/edits.js';
 import { isJpeg, isPng } from './pdf/images.js';
-import { PAGE_SIZES, missingChars, MISSING_NOTE } from './pdf/writer.js';
+import { PAGE_SIZES, MISSING_NOTE } from './pdf/writer.js';
 import { convertPdf, pageSvgs, MIME } from './pdf/convert.js';
 import { PDF_LIMITS, PDF_DOC_EXTS, PDF_EXPORT_FORMATS } from '../shared/pdf-studio.js';
 
 const MB = 1024 * 1024;
-const { docToPdf, imageToPdf } = layoutModule;
+const { docToPdf, imageToPdf, layoutNotes } = layoutModule;
 const { toBlocks } = office;
 const { maxConvertPages: MAX_CONVERT_PAGES, maxPicturePages: MAX_PICTURE_PAGES } = PDF_LIMITS;
 // Another kind of file (0.68) is made in memory from pages of files of up to this size together,
@@ -115,7 +115,8 @@ function zipKind(buf) {
   return 'zip';
 }
 
-// Layout options as sent by the page: page size, orientation, margin (mm), font size, picture fit.
+// Layout options as sent by the page: page size, orientation, margin (mm), font size, picture fit,
+// and whether a document keeps its own pages.
 export function cleanLayout(o = {}) {
   const v = o && typeof o === 'object' ? o : {};
   return {
@@ -124,6 +125,8 @@ export function cleanLayout(o = {}) {
     margin: Number.isFinite(Number(v.margin)) ? Math.max(0, Math.min(40, Math.round(Number(v.margin)))) : 15,
     fontSize: Number.isFinite(Number(v.fontSize)) ? Math.max(8, Math.min(16, Number(v.fontSize))) : 11,
     fit: ['fit', 'fill', 'actual'].includes(v.fit) ? v.fit : 'fit',
+    // A document's own page size and margins, when the file gives them (0.89); off: the ones above.
+    own: v.own !== false,
   };
 }
 const text = (v, max) => (v == null || typeof v === 'object' ? '' : String(v)).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
@@ -194,17 +197,8 @@ export function registerPdfStudio(route, db, { audit, clock = () => new Date() }
     }
     const out = docToPdf(doc, layout, { title: doc.title || s.title });
     if (doc.title && !s.title && !GENERIC_TITLE.test(doc.title.trim())) s.title = doc.title;
-    // Letters the standard fonts lack (Greek, Chinese, emoji…) are said, not silently replaced.
-    const all = [];
-    const walk = (runs) => (runs || []).forEach((r) => all.push(r.text || ''));
-    for (const b of doc.blocks || []) {
-      walk(b.runs);
-      if (b.type === 'code') all.push(b.text || '');
-      (b.items || []).forEach((it) => walk(it.runs));
-      (b.rows || []).forEach((row) => row.cells.forEach((c) => walk(c.runs)));
-    }
-    const missing = missingChars(all.join(' '));
-    if (missing.length) (doc.warnings ||= []).push(MISSING_NOTE(missing));
+    // Fonts replaced and letters no font could show (Chinese, emoji…) are said, not silently changed.
+    for (const n of layoutNotes(out)) (doc.warnings ||= []).push(n);
     return { pdf: out.pdf, captions: out.captions, warnings: doc.warnings || [] };
   }
   // Reads the source's PDF and notes its pages: size, turn, a caption, and whether it has a picture
@@ -699,13 +693,14 @@ export function registerPdfStudio(route, db, { audit, clock = () => new Date() }
       result = { data: zip, size: zip.length, name: `${base}.zip`, type: 'application/zip' };
     }
     for (const s of used.values()) s.usedAt = Date.now();
-    // Text typed for this export that the standard fonts cannot show: said in a header the page reads.
+    // Text typed for this export that no font CORE has can show (0.89: the bundled fonts write what
+    // the standard ones lack): said in a header the page reads.
     // (Words written in the document's own font are not: build.js marks them ownFont.)
     const typedText = [stamp.header, stamp.footer, stamp.watermark?.text, ...pages.flatMap((p) => (p.edits || []).map((e) => (e.ownFont ? '' : e.text || '')))].join(' ');
-    const missing = missingChars(typedText);
+    const missing = typedMissing(typedText);
     if (!preview) audit?.record('tools.pdf-export', { label: 'PDF Studio', note: `${list.length} page${list.length === 1 ? '' : 's'} from ${used.size} file${used.size === 1 ? '' : 's'} → ${result.name} (${Math.round(result.size / 1024)} KB)` });
     // What the reading back could not keep (0.68): said in a header the page shows with the download.
-    return { data: result.data, headers: { 'Content-Type': result.type, 'Content-Disposition': disposition(result.name), 'Content-Security-Policy': "default-src 'none'; sandbox", 'X-Content-Type-Options': 'nosniff', 'X-Download-Options': 'noopen', 'Cache-Control': 'no-store', ...(missing.length && as === 'pdf' ? { 'X-Core-Warning': encodeURIComponent(MISSING_NOTE(missing)) } : {}), ...(notes.size ? { 'X-Core-Note': encodeURIComponent([...notes].join(' ')) } : {}) } };
+    return { data: result.data, headers: { 'Content-Type': result.type, 'Content-Disposition': disposition(result.name), 'Content-Security-Policy': "default-src 'none'; sandbox", 'X-Content-Type-Options': 'nosniff', 'X-Download-Options': 'noopen', 'Cache-Control': 'no-store', ...(missing.length && as === 'pdf' ? { 'X-Core-Warning': encodeURIComponent(MISSING_NOTE(missing).replace("the PDF's standard fonts", 'any font CORE has')) } : {}), ...(notes.size ? { 'X-Core-Note': encodeURIComponent([...notes].join(' ')) } : {}) } };
   });
 
   // ----- Is this the PDF that was signed? (0.65) -----

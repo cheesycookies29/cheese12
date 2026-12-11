@@ -15,7 +15,7 @@ It takes:
 
 - **PDFs**: their pages as they are, with what was filled in or stamped on them (form answers, stamps, comments shown on the page) drawn into the page. A PDF protected with a password asks for it (see [Add a protected PDF](#add-a-protected-pdf)); one that only stops printing or copying is added without asking.
 - **Pictures**: JPEG, PNG and TIFF (scans of several pages too, each page a page). WebP, GIF, BMP, HEIC and other pictures your browser can show are converted in your browser first. Each picture becomes a page.
-- **Documents**: Word (.docx, .doc, .rtf, templates and files with macros; the macros are never run), Excel (.xlsx, .xls), PowerPoint (.pptx, .ppt), OpenDocument (.odt, .ods, .odp), text (.txt), Markdown (.md), CSV and TSV, and HTML files. CORE lays their text, headings, lists, tables and pictures out on pages, in its own plain style: they will not look exactly as in Word or Excel, but nothing is left out except what a PDF page cannot hold (fonts, colours of cells, charts, drawings, animations).
+- **Documents**: Word (.docx, .doc, .rtf, templates and files with macros; the macros are never run), Excel (.xlsx, .xls), PowerPoint (.pptx, .ppt), OpenDocument (.odt, .ods, .odp), text (.txt), Markdown (.md), CSV and TSV, and HTML files. Each keeps its text and its design: its fonts, sizes and colours, highlights, spacing and indents, tables with their borders and shading, its page size, margins, headers and footers, and its pictures. Slides are drawn as they look. See [Turn a Word, Excel or PowerPoint file into a PDF](#turn-a-word-excel-or-powerpoint-file-into-a-pdf) for what is kept and what is not.
 - **Code, data and logs**: .json, .xml, .sql, .log, .yaml, .py, .js and other text files, in a fixed-width font (JSON saved on one line is laid out to be read).
 - **E-books and e-mails**: EPUB e-books without DRM (each chapter on a new page), and e-mails saved from your mail program (.eml, or .msg from Outlook): the subject, who sent it to whom and when, the message and its pictures; other attachments are named.
 - **ZIPs**: every file inside that PDF Studio takes is added, in name order; the note under the upload names the ones that were not.
@@ -45,11 +45,20 @@ Add them all, put the pages in the order you want (drag a whole group: tick its 
 
 ### Turn a Word, Excel or PowerPoint file into a PDF
 
-Add the file. A Word document keeps its headings, paragraphs, bold and italic, lists, tables, links and pictures; an Excel workbook becomes one table per sheet (hidden sheets are left out; a sheet of more than 2,000 rows keeps the first 2,000), with numbers, amounts, dates, times and percentages as Excel shows them (*₱1,234.50*, *15/03/2026*, *12%*); a PowerPoint presentation becomes one landscape page per slide, with its title, text, tables and pictures. A note under the file says what could not go in (for example *2 pictures in a format a PDF cannot hold were left out*).
+Add the file. The PDF keeps every character of its text and its design:
+
+- **Word, OpenDocument text, Rich Text and .doc**: the page size and margins, headers and footers with page numbers, the fonts, sizes, colours and highlights, bold, italic, underline and strike-through, spacing between lines and paragraphs, indents, lists, tables with their column widths, borders and cell shading, links and pictures.
+- **Excel and OpenDocument sheets (.xlsx, .xls, .ods)**: one table per sheet (hidden sheets are left out; a sheet of more than 2,000 rows keeps the first 2,000), with the column widths, cell colours, borders and fonts, and numbers, amounts, dates, times and percentages as Excel shows them (*₱1,234.50*, *15/03/2026*, *12%*).
+- **PowerPoint and OpenDocument presentations (.pptx, .odp)**: one page per slide, the slide's own size, drawn as it looks: its background (colour, gradient or picture), the master's and layout's design, shapes, text boxes where they are, bullets, pictures (cropped as on the slide) and tables in the theme's colours and fonts.
+- **Web pages, e-mails and Markdown**: colours, sizes and fonts from the page's styles.
+
+**Fonts.** A font saved in the file (Word and PowerPoint: *Options › Save › Embed fonts in the file*) is written into the PDF. A font that is not in the file is replaced by a similar one CORE has (Calibri by Carlito, Arial by Arimo, Times New Roman by Tinos, Courier New by Cousine, Cambria by Caladea), with the same letter widths, so lines break in the same places; a note under the file names the fonts replaced. Letters in Greek, Cyrillic and other European scripts are kept.
+
+**Not kept**: charts (a note says how many were left out), shadows, 3D and glow effects, text wrapped around pictures, Chinese, Japanese, Korean, Arabic and Indian scripts (shown as **?**, and CORE says so), and older PowerPoint files (.ppt), which still give their text only. A damaged picture is left out and the note says so. For an exact copy of such a file, use **Save as PDF** in the program that made it and add that PDF here.
 
 ### Change the page size, margins or text size
 
-Click **Page setup** above the files. Choose the **Page size** (A4, Letter, Legal (long) or A5; for pictures also **Picture size**), the **Orientation** (*As the file suits* turns wide sheets, slides and pictures to landscape), the **Margins** in millimetres, the **Text size** of documents, and how **Pictures** fill their page. Tick **Also lay out again…** to apply it to the files already added, or apply it to one file with the gear on its row. PDFs keep their own pages. Pages laid out again keep their place in **Pages** and their turn; what you added in the page editor stays, but changes to the text of a page laid out again are dropped (its lines are new), and CORE says so.
+Click **Page setup** above the files. Choose the **Page size** (A4, Letter, Legal (long) or A5; for pictures also **Picture size**), the **Orientation** (*As the file suits* turns wide sheets, slides and pictures to landscape), the **Margins** in millimetres, the **Text size** of documents, and how **Pictures** fill their page. **Keep each document's own page size and margins** (ticked at first) lays a document out on the pages it sets; the size and margins you choose are then for files that set none (text, CSV, Markdown) and for pictures. Untick it to put every document on the page size and margins you choose. Tick **Also lay out again…** to apply it to the files already added, or apply it to one file with the gear on its row. PDFs keep their own pages. Pages laid out again keep their place in **Pages** and their turn; what you added in the page editor stays, but changes to the text of a page laid out again are dropped (its lines are new), and CORE says so.
 
 ### Remove, turn or reorder pages
 
@@ -162,14 +171,14 @@ Click **Start over** at the top: every file and page goes from PDF Studio (downl
 
 ## Questions
 
-**Why does my Word document look different in the PDF?**
-CORE lays the text out itself, in a standard font, with the document's headings, lists, tables and pictures, but not its fonts, colours of cells, text boxes, shapes or charts. For an exact copy, use **Save as PDF** in Word and add that PDF here.
+**Why does my Word document look a little different in the PDF?**
+CORE lays the document out itself, with its fonts, colours, spacing, tables and pictures. A font that is not saved in the file is replaced by a similar one (the note under the file names it), so letters can look slightly different, and charts, shadows and text wrapped around pictures are not kept. To keep the fonts exactly, save the file with its fonts embedded (Word: *File › Options › Save › Embed fonts in the file*) and add it again; for an exact copy, use **Save as PDF** in Word and add that PDF here.
 
 **Why was a picture in my document left out?**
-Only JPEG and PNG pictures can go into the PDF here. Pictures saved as EMF or WMF (common for charts and logos in Office) are left out, and the file's note says how many.
+Only JPEG and PNG pictures can go into the PDF here. Pictures saved as EMF or WMF (common for charts and logos in Office), and pictures that are damaged in the file, are left out, and the file's note says how many.
 
 **Why is a character shown as "?" in my PDF?**
-The text CORE writes (page numbers, header, footer, watermark, the text you add or change) uses the standard PDF fonts, which have the letters of Western European languages only. Characters they do not have become **?**, and CORE tells you which. Documents you add keep theirs only as far as these fonts go too: for other scripts, make the PDF in the program that made the document and add that PDF here.
+No font CORE has can write it. CORE's fonts cover the Latin, Greek and Cyrillic alphabets and common symbols, in documents you add and in the text you add or change (page numbers, header, footer, watermark, text in the page editor). Chinese, Japanese, Korean, Arabic, Hebrew and Indian scripts are not covered: such characters become **?**, and CORE tells you which. Embed the document's fonts in the file, or make the PDF in the program that made the document and add that PDF here.
 
 **Why is part of a page a grey box?**
 That part is a picture in a format browsers cannot show (JPEG 2000 or JBIG2, used by some scanners); the page editor says so. It is only how PDF Studio shows it: the picture stays as it is in the PDF you download (use **Preview** to see it).
@@ -178,7 +187,7 @@ That part is a picture in a format browsers cannot show (JPEG 2000 or JBIG2, use
 CORE draws each page itself. It shows the PDF's own fonts when they are TrueType fonts (the most common kind, made by Word, Google Docs, browsers and most design tools). Other fonts show in your browser's closest font, so their letters can differ a little (the words and their places are the same). Use **Preview** to see the PDF exactly as it will be.
 
 **Why are my changed words in Helvetica and not in the document's font?**
-The file's copy of the font does not have one of the characters you typed (the panel lists them). PDFs usually keep only the letters they use, so a digit or a capital that appears nowhere else in the document is often missing. Change those characters, or use a style or font from the document that has them.
+The file's copy of the font does not have one of the characters you typed (the panel lists them); the line is then written in the standard font, and a letter that font lacks (Greek or Cyrillic, for example) in a similar font CORE has. PDFs usually keep only the letters they use, so a digit or a capital that appears nowhere else in the document is often missing. Change those characters, or use a style or font from the document that has them.
 
 **Is a signature made here legally binding?**
 It is a signature you place on the document, with CORE's record of who signed, when, and of the file as it was signed. Whether that is enough for a given document is for your company and its lawyers to say; documents that need a digital certificate signature need one from a certificate provider.

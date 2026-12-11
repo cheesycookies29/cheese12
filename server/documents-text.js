@@ -15,10 +15,16 @@ function blocksText(blocks, out = []) {
     if (b.text) out.push(b.text);
     for (const it of b.items || []) for (const r of it.runs || []) out.push(r.text || '');
     for (const row of b.rows || []) for (const c of row.cells || []) for (const r of c.runs || []) out.push(r.text || '');
+    // 0.89: a slide's text boxes and tables.
+    for (const s of b.shapes || []) {
+      for (const p of s.text?.paras || []) for (const r of p.runs || []) if (!r.field) out.push(r.text || '');
+      if (s.table) blocksText([s.table], out);
+    }
     out.push(' ');
     if (out.length > 20000) break;
   }
-  return out.join(' ');
+  // A picture in a line of text (0.89) is a placeholder character, not a word.
+  return out.join(' ').replace(/\ufffc/g, '');
 }
 
 export function documentText(buf, ext) {

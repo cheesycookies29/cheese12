@@ -12,10 +12,12 @@
 //   new Stream(dict, Buffer)    a stream (its /Length is set when written)
 // Content (page drawing) is built with Content; text uses the standard 14 fonts (Helvetica,
 // Courier…) with WinAnsiEncoding, so nothing has to be embedded: encodeWinAnsi() maps what it can
-// and replaces the rest.
+// and replaces the rest. Since 0.89 text can also be drawn in an embedded font (a fonts.js Face):
+// the writer adds each one used, cut down to its glyphs, when the file is written.
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
+import { subsetFont, subsetTag, toUnicodeCMap, widthsArray } from './fonts.js';
 
 export class Name { constructor(v) { this.v = String(v); } }
 export class Ref { constructor(n) { this.n = n; } }
@@ -74,6 +76,9 @@ export function serialize(v) {
 // Windows-1252 for 0x80–0x9F; Latin-1 above. ₱ (not in the encoding) becomes "PHP ".
 const CP1252 = { 0x20ac: 0x80, 0x201a: 0x82, 0x0192: 0x83, 0x201e: 0x84, 0x2026: 0x85, 0x2020: 0x86, 0x2021: 0x87, 0x02c6: 0x88, 0x2030: 0x89, 0x0160: 0x8a, 0x2039: 0x8b, 0x0152: 0x8c, 0x017d: 0x8e, 0x2018: 0x91, 0x2019: 0x92, 0x201c: 0x93, 0x201d: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97, 0x02dc: 0x98, 0x2122: 0x99, 0x0161: 0x9a, 0x203a: 0x9b, 0x0153: 0x9c, 0x017e: 0x9e, 0x0178: 0x9f };
 const REPLACE = { '₱': 'PHP ', '−': '-', '‐': '-', '‑': '-', '­': '', '​': '', '﻿': '', '→': '->', '←': '<-', '≤': '<=', '≥': '>=', '≠': '!=', '✓': 'v', '✔': 'v', '✕': 'x', '☐': '[ ]', '☑': '[x]', '●': '•', '▪': '•', '‣': '•', '⁃': '-', ' ': ' ', ' ': ' ', ' ': ' ', '\t': '    ' };
+// Whether a character is in WinAnsiEncoding as it is (0.89: others are drawn in an embedded font).
+export const winAnsiHas = (cp) => (cp >= 0x20 && cp <= 0x7e) || (cp >= 0xa0 && cp <= 0xff) || CP1252[cp] !== undefined;
+export { REPLACE as WIN_REPLACE };
 export function encodeWinAnsi(s) {
   const out = [];
   for (const ch of String(s ?? '').normalize('NFC')) {
@@ -161,11 +166,12 @@ export const textWidth = (s, font, size) => widthOf(encodeWinAnsi(s), font, size
 // prefix: put before every resource name it uses (an overlay on a page read from another PDF uses
 // 'Core', so its fonts never clash with the page's own /F1).
 export class Content {
-  constructor({ prefix = '' } = {}) { this.ops = []; this.fonts = new Set(); this.images = new Set(); this.states = new Set(); this.prefix = prefix; }
+  constructor({ prefix = '' } = {}) { this.ops = []; this.fonts = new Set(); this.faces = new Map(); this.images = new Set(); this.states = new Set(); this.shadings = new Map(); this.prefix = prefix; this.fill = '0 0 0'; this.fills = []; }
   raw(s) { this.ops.push(s); return this; }
-  save() { return this.raw('q'); }
-  restore() { return this.raw('Q'); }
-  color(r, g, b) { return this.raw(`${fmt(r)} ${fmt(g)} ${fmt(b)} rg`); }
+  // The fill colour is followed through save and restore (fake bold outlines text in it).
+  save() { this.fills.push(this.fill); return this.raw('q'); }
+  restore() { if (this.fills.length) this.fill = this.fills.pop(); return this.raw('Q'); }
+  color(r, g, b) { this.fill = `${fmt(r)} ${fmt(g)} ${fmt(b)}`; return this.raw(`${this.fill} rg`); }
   stroke(r, g, b) { return this.raw(`${fmt(r)} ${fmt(g)} ${fmt(b)} RG`); }
   lineWidth(w) { return this.raw(`${fmt(w)} w`); }
   // Fill and/or outline a rectangle (x, y from the bottom left).
@@ -188,6 +194,23 @@ export class Content {
     if (!items) return this;
     return this.raw(`BT ${nameOut(res)} ${fmt(size)} Tf ${fmt(x)} ${fmt(y)} Td [${items}] TJ ET`);
   }
+  // Text in an embedded font (0.89): `gids` are the face's glyphs and `texts` the characters each
+  // stands for (for copying and searching). fakeBold / fakeItalic draw a face that lacks the style
+  // thicker or slanted.
+  glyphs(x, y, face, size, gids, texts, { fakeBold = false, fakeItalic = false } = {}) {
+    if (!gids.length) return this;
+    let used = this.faces.get(face);
+    if (!used) this.faces.set(face, (used = new Map()));
+    gids.forEach((g, i) => {
+      if (g && (!used.has(g) || (!used.get(g) && texts[i]))) used.set(g, texts[i] || '');
+    });
+    const hex = gids.map((g) => g.toString(16).padStart(4, '0')).join('');
+    const pos = fakeItalic ? `1 0 0.2 1 ${fmt(x)} ${fmt(y)} Tm` : `${fmt(x)} ${fmt(y)} Td`;
+    const text = `BT /${this.prefix}${face.id} ${fmt(size)} Tf ${pos} <${hex}> Tj ET`;
+    // Filled and outlined in the text's colour, inside q … Q so the mode and width end with it.
+    if (fakeBold) return this.raw(`q ${this.fill} RG 2 Tr ${fmt(size / 32)} w ${text} Q`);
+    return this.raw(text);
+  }
   // Text turned by `angle` degrees about (x, y) (a watermark).
   textRotated(x, y, s, font, size, angle) {
     const buf = encodeWinAnsi(s);
@@ -206,7 +229,31 @@ export class Content {
     this.states.add(key);
     return this.raw(`/${this.prefix}${key} gs`);
   }
+  // A colour gradient over the current clip (0.89): from (x0, y0) to (x1, y1), stops [{ pos (0–1), rgb }].
+  gradient(x0, y0, x1, y1, stops) {
+    const key = `Sh${this.shadings.size + 1}`;
+    this.shadings.set(key, { coords: [x0, y0, x1, y1], stops });
+    return this.raw(`/${this.prefix}${key} sh`);
+  }
   toBuffer() { return Buffer.from(this.ops.join('\n'), 'latin1'); }
+}
+
+// An axial shading for Content.gradient: colours between the stops, the end colours beyond them.
+const MAX_STOPS = 16;
+function shadingDict({ coords, stops }) {
+  const ok = (c) => Array.isArray(c) && c.length === 3 && c.every((v) => Number.isFinite(v));
+  let s = (stops || []).filter((x) => ok(x.rgb) && Number.isFinite(x.pos)).map((x) => ({ pos: Math.max(0, Math.min(1, x.pos)), rgb: x.rgb.map((v) => Math.max(0, Math.min(1, v))) })).sort((a, b) => a.pos - b.pos);
+  // Stops at the same place: the last one counts; many stops: some of them.
+  s = s.filter((x, i) => i === s.length - 1 || s[i + 1].pos > x.pos);
+  if (s.length > MAX_STOPS) s = Array.from({ length: MAX_STOPS }, (_, i) => s[Math.round((i * (s.length - 1)) / (MAX_STOPS - 1))]);
+  if (!s.length) s = [{ pos: 0, rgb: [1, 1, 1] }];
+  if (s[0].pos > 0) s.unshift({ pos: 0, rgb: s[0].rgb });
+  if (s[s.length - 1].pos < 1) s.push({ pos: 1, rgb: s[s.length - 1].rgb });
+  const fn = (a, b) => ({ FunctionType: 2, Domain: [0, 1], C0: a.rgb, C1: b.rgb, N: 1 });
+  const fns = [];
+  for (let i = 0; i < s.length - 1; i++) fns.push(fn(s[i], s[i + 1]));
+  const Function = fns.length === 1 ? fns[0] : { FunctionType: 3, Domain: [0, 1], Functions: fns, Bounds: s.slice(1, -1).map((x) => x.pos), Encode: fns.flatMap(() => [0, 1]) };
+  return { ShadingType: 2, ColorSpace: name('DeviceRGB'), Coords: coords.map((v) => (Number.isFinite(v) ? v : 0)), Function, Extend: [true, true] };
 }
 const fontKey = (font) => `F${Object.values(FONTS).indexOf(font) + 1 || 1}`;
 
@@ -220,6 +267,7 @@ export class PdfWriter {
     this.pageTree = this.alloc();
     this.fontRefs = {};
     this.stateRefs = {};
+    this.faceRefs = new Map(); // embedded fonts: Face → { id, used: Map(glyph → text) }
   }
   alloc() { this.objects.push(null); return this.objects.length - 1; }
   set(id, value) { this.objects[id] = value; return id; }
@@ -249,9 +297,22 @@ export class PdfWriter {
       res.Font = { ...(res.Font || {}) };
       for (const f of content.fonts) res.Font[`${p}${fontKey(f)}`] = this.font(f);
     }
+    if (content.faces.size) {
+      res.Font = { ...(res.Font || {}) };
+      for (const [face, used] of content.faces) {
+        let entry = this.faceRefs.get(face);
+        if (!entry) this.faceRefs.set(face, (entry = { id: this.alloc(), used: new Map() }));
+        for (const [g, t] of used) if (!entry.used.get(g)) entry.used.set(g, t);
+        res.Font[`${p}${face.id}`] = ref(entry.id);
+      }
+    }
     if (content.states.size) {
       res.ExtGState = { ...(res.ExtGState || {}) };
       for (const s of content.states) res.ExtGState[`${p}${s}`] = this.extGState(s);
+    }
+    if (content.shadings?.size) {
+      res.Shading = { ...(res.Shading || {}) };
+      for (const [k, d] of content.shadings) res.Shading[`${p}${k}`] = ref(this.add(shadingDict(d)));
     }
     if (content.images.size) {
       res.XObject = { ...(res.XObject || {}) };
@@ -289,7 +350,32 @@ export class PdfWriter {
     }
     return { size, sha256: hash.digest('hex') };
   }
+  // The embedded fonts, each cut down to the glyphs its pages use (a Type 0 font: CIDFontType2 with
+  // glyph numbers as codes, and a ToUnicode map).
+  writeFaces() {
+    for (const [face, entry] of this.faceRefs) {
+      if (entry.written) continue;
+      entry.written = true;
+      const used = new Set(entry.used.keys());
+      const base = `${subsetTag(face, used)}+${face.psName}`;
+      const data = subsetFont(face, used);
+      const file = this.stream({ Length1: data.length }, data);
+      const flags = (face.fixed ? 1 : 0) | (face.serif ? 2 : 0) | 32 | (face.italic ? 64 : 0) | (face.bold ? 0x40000 : 0);
+      const desc = this.add({
+        Type: name('FontDescriptor'), FontName: name(base), Flags: flags, FontBBox: face.bbox, ItalicAngle: face.italicAngle,
+        Ascent: face.ascent, Descent: face.descent, CapHeight: face.capHeight, StemV: face.bold ? 140 : 80, FontFile2: ref(file),
+      });
+      const cid = this.add({
+        Type: name('Font'), Subtype: name('CIDFontType2'), BaseFont: name(base),
+        CIDSystemInfo: { Registry: str('Adobe'), Ordering: str('Identity'), Supplement: 0 },
+        FontDescriptor: ref(desc), DW: 1000, W: widthsArray(face, used), CIDToGIDMap: name('Identity'),
+      });
+      const cmap = this.stream({}, Buffer.from(toUnicodeCMap(entry.used), 'latin1'));
+      this.set(entry.id, { Type: name('Font'), Subtype: name('Type0'), BaseFont: name(base), Encoding: name('Identity-H'), DescendantFonts: [ref(cid)], ToUnicode: ref(cmap) });
+    }
+  }
   *chunks() {
+    this.writeFaces();
     this.set(this.pageTree, { Type: name('Pages'), Kids: this.pages.map(ref), Count: this.pages.length });
     this.set(this.catalog, { Type: name('Catalog'), Pages: ref(this.pageTree) });
     const now = new Date();

@@ -9,6 +9,14 @@ order: 2
 
 ## December 2026
 
+### Every file you add to PDF Studio keeps its text and design (0.89.0)
+
+- **Documents look as they do in Word.** Word, OpenDocument, Rich Text and .doc files keep their page size and margins, headers and footers, fonts, sizes, colours, highlights, spacing, indents, and tables with their widths, borders and shading. Excel and OpenDocument sheets keep their column widths, cell colours, borders and fonts; web pages and e-mails their colours and sizes. See [Turn a Word, Excel or PowerPoint file into a PDF](pdf-studio#turn-a-word-excel-or-powerpoint-file-into-a-pdf).
+- **Slides are drawn as they look.** PowerPoint (.pptx) and OpenDocument (.odp) presentations become one page per slide at the slide's own size, with the background, the master's design, shapes, text boxes, bullets, pictures and tables where the slide has them.
+- **Fonts and every character kept.** A font saved in the file is written into the PDF; one that is not is replaced by a similar font with the same letter widths, and the note under the file names it. Greek, Cyrillic and other European letters no longer become **?**, in documents and in the text you add or change in the page editor, the header, footer and watermark.
+- **Page setup**: **Keep each document's own page size and margins** (ticked at first); untick it to put every document on the size you choose. See [Change the page size, margins or text size](pdf-studio#change-the-page-size-margins-or-text-size).
+- A damaged picture in a file is left out with a note, instead of stopping the conversion.
+
 ### PDF Studio keeps a document's own fonts and design (0.88.0)
 
 - **Changed text keeps the document's font.** In the page editor, **Change text on the page** names the line's font (for example *DM Sans Bold*) and writes the new words in it, using the font the PDF carries, so they match the rest of the page. When the file's copy of the font lacks a character you type, the panel lists it and that line uses the closest standard font. See [Change the text on a page](pdf-studio#change-the-text-on-a-page).

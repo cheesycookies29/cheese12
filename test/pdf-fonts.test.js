@@ -279,15 +279,21 @@ test('API: the page\'s fonts, styles and colours; its fonts for the browser; the
   assert.equal(renderPage(readPdf(pdf), 0).runs.find((r) => r.text === 'Hello Docs Docs').font, 'F1');
 });
 
-test('API: no "?" warning for characters the document\'s own font wrote; still one for those it did not', async () => {
+test('API: no "?" warning for characters the document\'s own font or a bundled one wrote; still one for those no font has', async () => {
   const up = (await call('POST', '/api/tools/pdf/sources', { file: { name: 'arrows.pdf', data: fontPdf({ type0: true, extra: 'ő→ł' }).toString('base64') } })).data;
   const t = (await call('GET', `/api/tools/pdf/sources/${up.id}/pages/0/text`)).data;
   const line = t.runs.find((r) => r.text === USED);
   const own = await call('POST', '/api/tools/pdf/export', { pages: [{ source: up.id, page: 0, edits: [{ type: 'replace', run: line.id, text: 'Hello → Docs ł', size: 24, family: 'sans', font: 'F1' }] }], fileName: 'Arrows' });
   assert.equal(own.headers['X-Core-Warning'], undefined, 'written in DM Sans, which has → and ł');
   assert.equal(renderPage(readPdf(own.data), 0).runs.find((r) => r.text.includes('Docs')).font, 'F1');
-  const std = await call('POST', '/api/tools/pdf/export', { pages: [{ source: up.id, page: 0, edits: [{ type: 'replace', run: line.id, text: 'Zoë ł', size: 24, family: 'sans', font: 'F1' }] }], fileName: 'Arrows' });
-  assert.match(decodeURIComponent(std.headers['X-Core-Warning']), /ł/, 'Z is not in the font: the standard face, which has no ł');
+  // Z is not in the font: the standard face, and a bundled font for the ł it lacks (0.89; it was "?").
+  const std = await call('POST', '/api/tools/pdf/export', { pages: [{ source: up.id, page: 0, edits: [{ type: 'replace', run: line.id, text: 'Zoë ł Привет 中', size: 24, family: 'sans', font: 'F1' }] }], fileName: 'Arrows' });
+  const warning = decodeURIComponent(std.headers['X-Core-Warning']);
+  assert.match(warning, /中/, 'no font CORE has writes Chinese');
+  assert.doesNotMatch(warning, /ł|П/);
+  const text = renderPage(readPdf(std.data), 0).runs.map((r) => r.text).join('');
+  assert.match(text, /ł/);
+  assert.match(text, /Привет/);
 });
 
 test('done', () => {

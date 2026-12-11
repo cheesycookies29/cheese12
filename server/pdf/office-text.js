@@ -2,7 +2,7 @@
 // server/pdf/layout.js. Nothing in a file is ever run or fetched: links stay links, pictures that live
 // on the web are shown by their description, and an HTML page's scripts and styles are dropped unread.
 import { parseCsv, csvSeparator } from '../../shared/csv.js';
-import { MAX_COLS, MAX_ROWS, decodeText, makeRun, safeLink, sheetTable } from './office-core.js';
+import { MAX_COLS, MAX_ROWS, cleanFontName, decodeText, isMonoFont, makeRun, safeLink, sheetTable } from './office-core.js';
 
 const lines = (buf) => decodeText(buf).replace(/\r\n?/g, '\n');
 
@@ -426,10 +426,99 @@ const trimRuns = (runs) => {
   return runs;
 };
 
+// 0.89: the look a page gives its text, from style attributes, <style> rules (by tag and class),
+// <font> and the presentational tags.
+const NAMED_COLORS = {
+  black: '000000', white: 'ffffff', red: 'ff0000', green: '008000', blue: '0000ff', yellow: 'ffff00', gray: '808080', grey: '808080',
+  silver: 'c0c0c0', maroon: '800000', navy: '000080', purple: '800080', teal: '008080', olive: '808000', orange: 'ffa500', lime: '00ff00',
+  aqua: '00ffff', cyan: '00ffff', fuchsia: 'ff00ff', magenta: 'ff00ff', darkred: '8b0000', darkblue: '00008b', darkgreen: '006400',
+  darkgray: 'a9a9a9', darkgrey: 'a9a9a9', lightgray: 'd3d3d3', lightgrey: 'd3d3d3', brown: 'a52a2a', pink: 'ffc0cb', gold: 'ffd700',
+  crimson: 'dc143c', indigo: '4b0082', coral: 'ff7f50', tomato: 'ff6347', steelblue: '4682b4', royalblue: '4169e1', dimgray: '696969',
+  whitesmoke: 'f5f5f5', lightyellow: 'ffffe0', lightblue: 'add8e6', lightgreen: '90ee90', darkorange: 'ff8c00', slategray: '708090',
+};
+function cssColor(v) {
+  const s = String(v || '').trim().toLowerCase();
+  let hex = NAMED_COLORS[s];
+  let m;
+  if (!hex && (m = /^#([0-9a-f]{3})$/.exec(s))) hex = m[1].split('').map((c) => c + c).join('');
+  else if (!hex && (m = /^#([0-9a-f]{6})$/.exec(s))) hex = m[1];
+  else if (!hex && (m = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(s))) {
+    if (m[4] !== undefined && Number(m[4]) === 0) return null;
+    return [m[1], m[2], m[3]].map((x) => Math.round((Math.min(255, Number(x)) / 255) * 1000) / 1000);
+  }
+  return hex ? [0, 2, 4].map((i) => Math.round((parseInt(hex.slice(i, i + 2), 16) / 255) * 1000) / 1000) : null;
+}
+const KEYWORD_SIZES = { 'xx-small': 7, 'x-small': 7.5, small: 10, medium: 12, large: 13.5, 'x-large': 18, 'xx-large': 24 };
+const FONT_SIZES = [7.5, 10, 12, 13.5, 18, 24, 36];
+function cssSize(v, parent) {
+  const s = String(v || '').trim().toLowerCase();
+  if (KEYWORD_SIZES[s]) return KEYWORD_SIZES[s];
+  const m = /^([\d.]+)(pt|px|em|rem|%)$/.exec(s);
+  if (!m) return undefined;
+  const n = Number(m[1]);
+  const size = m[2] === 'pt' ? n : m[2] === 'px' ? n * 0.75 : m[2] === '%' ? (parent || 12) * (n / 100) : (m[2] === 'rem' ? 12 : parent || 12) * n;
+  return size > 0 && size < 400 ? Math.round(size * 100) / 100 : undefined;
+}
+// Declarations ("color: red; font-size: 12pt") as run formatting.
+function cssLook(decls, parentSize) {
+  const f = {};
+  for (const d of String(decls || '').split(';')) {
+    const i = d.indexOf(':');
+    if (i < 0) continue;
+    const k = d.slice(0, i).trim().toLowerCase();
+    const v = d.slice(i + 1).replace(/!important/i, '').trim();
+    switch (k) {
+      case 'color': { const c = cssColor(v); if (c) f.color = c; break; }
+      case 'background-color': case 'background': case 'mso-highlight': { const c = cssColor(v.split(/\s+/)[0]); if (c) f.bg = c; break; }
+      case 'font-weight': f.bold = v === 'bold' || v === 'bolder' || Number(v) >= 600; break;
+      case 'font-style': f.italic = v === 'italic' || v === 'oblique'; break;
+      case 'font-family': { const name = cleanFontName(v); if (name) { f.font = name; f.mono = isMonoFont(v); } break; }
+      case 'font-size': { const n = cssSize(v, parentSize); if (n) f.size = n; break; }
+      case 'text-decoration': case 'text-decoration-line':
+        if (/underline/.test(v)) f.underline = true;
+        if (/line-through/.test(v)) f.strike = true;
+        if (v === 'none') { f.underline = false; f.strike = false; }
+        break;
+      case 'vertical-align': f.script = v === 'super' ? 'sup' : v === 'sub' ? 'sub' : null; break;
+      case 'text-transform': f.caps = v === 'uppercase'; break;
+      case 'font-variant': f.caps = v === 'small-caps'; break;
+      case 'border': case 'border-top': case 'border-bottom': case 'border-left': case 'border-right': case 'border-style':
+        f.border = !/^(none|0|0px|hidden)\b/i.test(v) ? cssColor((/#[0-9a-f]{3,6}\b|rgba?\([^)]*\)|\b[a-z]+$/i.exec(v) || [])[0]) || [0.5, 0.5, 0.5] : false;
+        break;
+      default:
+    }
+  }
+  return f;
+}
+// Rules of <style> elements: [{ tag, cls, decls }] for simple selectors (p, .note, td.total).
+function cssRules(src) {
+  const rules = [];
+  const re = /<style[^>]*>([\s\S]*?)<\/style\s*>/gi;
+  let m;
+  while ((m = re.exec(src)) && rules.length < 2000) {
+    const css = m[1].replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--|-->/g, '').replace(/@media[^{]*\{(?:[^{}]*\{[^}]*\})*[^}]*\}/g, '');
+    for (const rule of css.matchAll(/([^{}@]+)\{([^}]*)\}/g)) {
+      for (const sel of rule[1].split(',')) {
+        const t = /^\s*([a-z][a-z0-9]*)?(?:\.([\w-]+))?\s*$/i.exec(sel);
+        if (t && (t[1] || t[2])) rules.push({ tag: t[1]?.toLowerCase(), cls: t[2], decls: rule[2] });
+      }
+    }
+  }
+  return rules;
+}
+// Tags that never hold text, so they open no style.
+const VOID = new Set(['br', 'img', 'hr', 'meta', 'link', 'input', 'col', 'area', 'base', 'wbr', 'source', 'track', 'embed', 'param']);
+const TAG_LOOK = { s: { strike: true }, strike: { strike: true }, del: { strike: true }, sup: { script: 'sup' }, sub: { script: 'sub' }, mark: { bg: [1, 1, 0] }, small: {}, big: {} };
+
 // Elements whose contents are never shown (and never run): skipped to their end tag.
 const SKIP = new Set(['script', 'style', 'title', 'head', 'noscript', 'template', 'svg', 'math', 'iframe', 'object', 'select', 'textarea', 'canvas', 'video', 'audio', 'map']);
 const BLOCKS = new Set(['p', 'div', 'section', 'article', 'header', 'footer', 'main', 'nav', 'aside', 'address', 'figure', 'figcaption', 'dl', 'dt', 'dd', 'center', 'form', 'fieldset', 'details', 'summary', 'caption', 'body', 'html', 'legend']);
 const INLINE = { b: 'bold', strong: 'bold', i: 'italic', em: 'italic', cite: 'italic', var: 'italic', dfn: 'italic', u: 'underline', ins: 'underline', code: 'mono', kbd: 'mono', samp: 'mono', tt: 'mono' };
+
+const P_ONLY = new Set(['p']);
+const IMPLICIT = { p: P_ONLY, li: new Set(['li', 'p']), td: new Set(['td', 'th', 'p']), th: new Set(['td', 'th', 'p']), tr: new Set(['tr', 'td', 'th', 'p']), dt: new Set(['dt', 'dd', 'p']), dd: new Set(['dt', 'dd', 'p']) };
+// Elements inside a paragraph: an unclosed one ends with the paragraph it is in.
+const PHRASING = new Set([...Object.keys(INLINE), ...Object.keys(TAG_LOOK), 'a', 'span', 'font', 'abbr', 'q', 'label', 'bdi', 'bdo', 'time', 'data', 'nobr']);
 
 // The page as it is read, tag by tag: where text goes (a paragraph, a list item or a table cell)
 // and the formatting in force.
@@ -447,10 +536,87 @@ class HtmlReader {
     this.table = null; // the outermost table; tables inside it become lines of its cells
     this.nested = 0;
     this.cellLists = 0;
+    this.css = [];
+    this.stack = []; // { name, f }: the look each open element gives
   }
   format() {
     const c = this.count;
-    return { bold: c.bold > 0 || this.table?.cell?.th, italic: c.italic > 0, underline: c.underline > 0, mono: c.mono > 0, link: this.links[this.links.length - 1] };
+    const f = { bold: c.bold > 0 || this.table?.cell?.th, italic: c.italic > 0, underline: c.underline > 0, mono: c.mono > 0, link: this.links[this.links.length - 1] };
+    for (const s of this.stack) Object.assign(f, s.f);
+    delete f.border;
+    delete f.blockBg;
+    return f;
+  }
+  size() {
+    for (let i = this.stack.length - 1; i >= 0; i--) if (this.stack[i].f.size) return this.stack[i].f.size;
+    return 12;
+  }
+  // The look an element gives: its tag, its <style> rules, its own style attribute.
+  look(name, a) {
+    const parent = this.size();
+    const f = { ...(TAG_LOOK[name] || {}) };
+    if (name === 'small') f.size = Math.round(parent * 0.83 * 100) / 100;
+    if (name === 'big') f.size = Math.round(parent * 1.2 * 100) / 100;
+    if (name === 'font') {
+      const c = cssColor(a.color);
+      if (c) f.color = c;
+      if (a.face) {
+        f.font = cleanFontName(a.face) || undefined;
+        f.mono = isMonoFont(a.face);
+      }
+      const n = Number(a.size);
+      if (n >= 1 && n <= 7) f.size = FONT_SIZES[/^[+-]/.test(a.size) ? Math.max(0, Math.min(6, 2 + n)) : n - 1];
+    }
+    if (this.css.length) {
+      const classes = String(a.class || '').split(/\s+/).filter(Boolean);
+      for (const r of this.css) {
+        if ((r.tag && r.tag !== name) || (r.cls && !classes.includes(r.cls))) continue;
+        Object.assign(f, cssLook(r.decls, parent));
+      }
+    }
+    if (a.style) Object.assign(f, cssLook(a.style, parent));
+    if (a.bgcolor && (name === 'td' || name === 'th' || name === 'tr' || name === 'table')) {
+      const c = cssColor(a.bgcolor);
+      if (c) f.bg = c;
+    }
+    // A block's background is behind the block (a cell's colour), not a highlight of its text.
+    if (f.bg && (BLOCKS.has(name) || /^(table|tr|td|th|thead|tbody|tfoot|ul|ol|li|h[1-6]|blockquote|pre)$/.test(name))) {
+      f.blockBg = f.bg;
+      delete f.bg;
+    }
+    return f;
+  }
+  push(name, a) {
+    if (VOID.has(name)) return null;
+    this.implicitClose(name);
+    if (this.stack.length > 500) return null;
+    const f = this.look(name, a);
+    // <b>, <em>, <u>, <code>… give their look as inner elements do, over an outer element's CSS
+    // (font-weight: normal on a cell does not undo a <strong> inside it).
+    if (INLINE[name]) f[INLINE[name]] = true;
+    this.stack.push({ name, f });
+    return f;
+  }
+  // Elements a browser ends without their end tag: a new <p>, <li>, cell or row (and any block for
+  // a <p>) ends the open one, and the look it gave (it went on to the next paragraph or cell).
+  implicitClose(name) {
+    const set = IMPLICIT[name] || (BLOCKS.has(name) || /^(h[1-6]|ul|ol|dl|table|pre|blockquote|hr)$/.test(name) ? P_ONLY : null);
+    if (!set) return;
+    let cut = -1;
+    for (let i = this.stack.length - 1; i >= 0; i--) {
+      const n = this.stack[i].name;
+      if (set.has(n)) cut = i;
+      else if (!PHRASING.has(n)) break;
+    }
+    if (cut >= 0) this.stack.length = cut;
+  }
+  pop(name) {
+    for (let i = this.stack.length - 1; i >= 0; i--) {
+      if (this.stack[i].name === name) {
+        this.stack.length = i;
+        return;
+      }
+    }
   }
   target() {
     if (this.table) return this.table.cell ? this.table.cell.runs : null;
@@ -529,6 +695,7 @@ class HtmlReader {
     if (!t.row) t.row = { cells: [], header: t.head };
     trimRuns(t.cell.runs);
     const cell = { runs: t.cell.runs };
+    if (t.cell.bg) cell.bg = t.cell.bg;
     if (t.cell.colspan > 1) cell.colspan = Math.min(MAX_COLS, t.cell.colspan);
     if (t.cell.align && t.cell.align !== 'justify') cell.align = t.cell.align;
     t.row.cells.push(cell);
@@ -551,10 +718,12 @@ class HtmlReader {
     this.closeRow();
     this.table = null;
     if (t.cut) this.out.warn(`A table had more than ${MAX_ROWS.toLocaleString('en-US')} rows: only the first ${MAX_ROWS.toLocaleString('en-US')} were kept.`);
-    if (t.rows.length) this.out.add({ type: 'table', rows: t.rows });
+    // As a browser draws it: borders only when the page asks for them.
+    if (t.rows.length) this.out.add({ type: 'table', rows: t.rows, borders: t.border || false });
     for (const b of t.after) this.out.add(b);
   }
   open(name, a) {
+    const f = this.push(name, a);
     if (INLINE[name]) {
       this.count[INLINE[name]]++;
       return;
@@ -619,6 +788,9 @@ class HtmlReader {
       this.flushParagraph();
       this.flushItem();
       this.table = { rows: [], row: null, cell: null, head: false, after: [] };
+      const b = Number(a.border);
+      if (b > 0) this.table.border = cssColor(a.bordercolor) || [0.5, 0.5, 0.5];
+      if (f?.border) this.table.border = f.border;
       return;
     }
     if (!this.table) return;
@@ -639,9 +811,15 @@ class HtmlReader {
       this.closeCell();
       if (!this.table.row) this.table.row = { cells: [], header: this.table.head };
       this.table.cell = { runs: [], colspan: Number(a.colspan) || 1, align: alignOf(a), th: name === 'th' };
+      // A cell's colour, from itself or its row.
+      const row = this.stack.findLast((x) => x.name === 'tr');
+      const bg = f?.blockBg || row?.f.blockBg;
+      if (bg) this.table.cell.bg = bg;
+      if (f?.border && !this.table.border) this.table.border = f.border;
     }
   }
   close(name) {
+    this.pop(name);
     if (INLINE[name]) {
       this.count[INLINE[name]] = Math.max(0, this.count[INLINE[name]] - 1);
       return;
@@ -710,6 +888,7 @@ export function htmlToBlocks(buf, out) {
   const title = /<title[^>]*>([\s\S]*?)<\/title\s*>/i.exec(src);
   if (title) out.title = decodeHtml(title[1]).replace(/\s+/g, ' ').trim() || null;
   const h = new HtmlReader(out);
+  h.css = cssRules(src);
   const len = src.length;
   let i = 0;
   while (i < len) {

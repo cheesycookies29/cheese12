@@ -13,8 +13,11 @@
 //              new words are drawn where it started, in the page's own space.
 // text and replace may also name `font`: one of the page's own fonts, by its name in the page's
 // resources (0.88). The words are then written in the document's font itself, when it has every
-// character they need; otherwise in the standard face (family, bold, italic), as before.
-import { faceOf, encodeWinAnsi, widthOf } from './writer.js';
+// character they need; otherwise in the standard face (family, bold, italic), as before. A character
+// the standard face lacks (Cyrillic, Greek, …) is written in a bundled font that has it (0.89); only
+// one no font has becomes "?".
+import { FontBook } from './fonts.js';
+import { shape, drawSegs } from './shape.js';
 import { decodePng, jpegInfo } from './images.js';
 
 export const MAX_EDITS = 300; // per page
@@ -30,6 +33,20 @@ const num = (v, lo, hi, label) => {
 };
 const color = (v, fallback = '#111111') => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : fallback);
 export const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+// Typed words in the standard face of a family ('sans' | 'serif' | 'mono'), and the bundled fonts for
+// what it lacks: { segs, w (points), missing }. Draw them with drawSegs.
+const FALLBACKS = new FontBook();
+const books = new Map();
+function bookFor(family) {
+  const std = FAMILIES.includes(family) ? family : 'sans';
+  if (!books.has(std)) books.set(std, { pick: () => ({ face: null, std }), fallbacks: (k, b, i) => FALLBACKS.fallbacks(k, b, i) });
+  return books.get(std);
+}
+export const typed = (words, { family = 'sans', bold = false, italic = false } = {}, size = 12) => shape(words, { bold, italic }, bookFor(family), size);
+// The characters of typed words that no font CORE has (they come out as "?"), at most `max`, each once.
+export function typedMissing(words, max = 8) {
+  return [...new Set(typed(String(words ?? ''), {}, 10).missing)].slice(0, max);
+}
 const text = (v, max) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').slice(0, max) : '');
 
 // The edits of one page as sent by the editor, checked. Unknown kinds are refused.
@@ -74,11 +91,14 @@ export function cleanEdits(list) {
   });
 }
 
-// Lines of a text box: its own line breaks, then wrapped to `width` (when set). `face` is a
-// standard face, or a function giving a line's width in points (a document's font).
+// Lines of a text box: its own line breaks, then wrapped to `width` (when set). `measure` gives a
+// line's width in points; `style` ({ family, bold, italic }, or a standard font's name such as
+// "Helvetica-Bold") measures it as typed() draws it.
 export const MAX_BOX_LINES = 400;
-export function boxLines(words, face, size, width) {
-  const measure = typeof face === 'function' ? face : (s) => widthOf(encodeWinAnsi(s), face, size);
+const styleOfFont = (name) => ({ family: /^Times/.test(name) ? 'serif' : /^Courier/.test(name) ? 'mono' : 'sans', bold: /Bold/.test(name), italic: /Italic|Oblique/.test(name) });
+export function boxLines(words, style, size, width) {
+  const look = typeof style === 'string' ? styleOfFont(style) : { family: style?.family, bold: style?.bold === true, italic: style?.italic === true };
+  const measure = typeof style === 'function' ? style : (s) => typed(s, look, size).w;
   const out = [];
   for (const para of String(words).split('\n')) {
     if (out.length >= MAX_BOX_LINES) break;
@@ -116,12 +136,11 @@ export function drawEdits(c, edits, h, image, W = 10000, docFonts = null) {
       c.image(image(e.data), e.x, h - e.y - e.h, e.w, e.h);
     } else if (e.type === 'text') {
       const width = e.w || Math.max(20, W - e.x - 8);
-      const face = faceOf(e.family, e.bold, e.italic);
       // The document's font when it has every character of the box (then wrapped with its own
       // widths); otherwise the standard face for the whole box.
       let enc = writerFor(e, docFonts);
       if (enc && enc(e.text.replace(/\n/g, ' ')).missing.length) enc = null;
-      const lines = boxLines(e.text, enc ? (s) => (enc(s).width * e.size) / 1000 : face, e.size, width);
+      const lines = boxLines(e.text, enc ? (s) => (enc(s).width * e.size) / 1000 : e, e.size, width);
       const encoded = enc && lines.map(enc);
       const own = Boolean(encoded);
       if (own) e.ownFont = true; // written in the document's font (no "?" warning for it)
@@ -129,7 +148,7 @@ export function drawEdits(c, edits, h, image, W = 10000, docFonts = null) {
       lines.forEach((line, i) => {
         const y = h - e.y - e.size * 0.85 - i * e.size * 1.2;
         if (own) c.docText(e.x, y, e.font, e.size, encoded[i].parts);
-        else c.text(e.x, y, line, face, e.size);
+        else drawSegs(c, typed(line, e, e.size).segs, e.x, y, e.size);
       });
       c.restore();
     } else if (e.type === 'mark') {
@@ -167,7 +186,6 @@ export function drawReplacements(c, edits, runs, bx, by, docFonts = null) {
     if (e.type !== 'replace' || !e.text) continue;
     const run = runs.get(e.run);
     if (!run) continue;
-    const face = faceOf(e.family, e.bold, e.italic);
     const lines = String(e.text).split('\n');
     const enc = writerFor(e, docFonts);
     const encoded = enc && lines.map(enc);
@@ -176,7 +194,7 @@ export function drawReplacements(c, edits, runs, bx, by, docFonts = null) {
     c.save().transform(1, 0, 0, 1, bx, by).transform(...runScale(run).matrix).color(...rgb(e.color));
     lines.forEach((line, i) => {
       if (own) c.docText(0, -i * e.size * 1.2, e.font, e.size, encoded[i].parts);
-      else c.text(0, -i * e.size * 1.2, line, face, e.size);
+      else drawSegs(c, typed(line, e, e.size).segs, 0, -i * e.size * 1.2, e.size);
     });
     c.restore();
   }

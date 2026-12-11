@@ -4,9 +4,9 @@
 // checked against the stream it points into. What a PDF cannot show plainly (headers and footers,
 // footnotes, comments, charts, speaker notes, shapes that float over the text) is left out with a
 // warning; text that was deleted with "track changes" on stays deleted.
-import { MAX_ROWS, fail, makeRun, sheetTable, blockHasContent, sniffImage } from './office-core.js';
+import { MAX_ROWS, Out, fail, finish, makeRun, sheetTable, spillText, styleSheetTable, blockHasContent, sniffImage } from './office-core.js';
 import { formatExcel, BUILTIN_CODES } from './xlsx-format.js';
-import { plainNumber } from './office-ooxml.js';
+import { plainNumber, INDEXED, rgbOf } from './office-ooxml.js';
 
 const PASSWORD = (label, app, ext) => `${label} is protected with a password: open it in ${app}, remove the password, save it (as ${ext} if you can) and upload it again.`;
 
@@ -198,11 +198,19 @@ function findRun(runs, fc) {
 // Character formatting of a CHPX run (cached on the run).
 const ICO = [null, null, [0, 0, 1], [0, 1, 1], [0, 1, 0], [1, 0, 1], [1, 0, 0], [1, 1, 0], null, [0, 0, 0.5], [0, 0.5, 0.5], [0, 0.5, 0], [0.5, 0, 0.5], [0.5, 0, 0], [0.5, 0.5, 0], [0.5, 0.5, 0.5], [0.75, 0.75, 0.75]];
 const NO_PROPS = Object.freeze({});
+// A colour reference (COLORREF): [r, g, b], or null for "auto".
+const colorRef = (g, at) => (at + 4 <= g.length && g[at + 3] !== 0xff ? [g[at], g[at + 1], g[at + 2]].map((c) => Math.round((c / 255) * 1000) / 1000) : null);
+// Shading: its background colour (SHD, 10 bytes, or the older SHD80 of 2 bytes with colour indexes).
+const shd = (g, at, len) => (len >= 10 ? colorRef(g, at + 4) : len >= 2 ? ICO[(g.readUInt16LE(at) >> 5) & 0x1f] || null : null);
 function charProps(run, fonts) {
   if (!run) return NO_PROPS;
   if (run.props) return run.props;
+  run.props = charSprms(run.grpprl, fonts);
+  return run.props;
+}
+// 0.89: fonts, strike-through, superscript and subscript, highlight and capitals too.
+function charSprms(g, fonts) {
   const f = {};
-  const g = run.grpprl;
   for (const [op, at, len] of sprms(g)) {
     const v = operand(g, at, len);
     switch (op) {
@@ -216,11 +224,15 @@ function charProps(run, fonts) {
       case 0x4a43: if (v > 0) f.size = v / 2; break;
       case 0x2a42: f.color = ICO[v] || null; break;
       case 0x6870: if (!(g[at + 3] & 0xff)) f.color = [g[at], g[at + 1], g[at + 2]].map((c) => Math.round((c / 255) * 1000) / 1000); break;
-      case 0x4a4f: f.mono = !!fonts[v]?.mono; break;
+      case 0x4a4f: f.mono = !!fonts[v]?.mono; f.font = fonts[v]?.name || undefined; break;
+      case 0x0837: case 0x2a53: f.strike = v === 1 || v === 0x81; break;
+      case 0x2a48: f.script = v === 1 ? 'sup' : v === 2 ? 'sub' : null; break;
+      case 0x2a0c: f.bg = ICO[v] || null; break;
+      case 0xca71: case 0x4866: f.shade = shd(g, op === 0xca71 ? at + 1 : at, op === 0xca71 ? len - 1 : len); break;
+      case 0x083b: case 0x083a: f.caps = v === 1 || v === 0x81; break;
       default:
     }
   }
-  run.props = f;
   return f;
 }
 // Paragraph properties of a PAPX run.
@@ -243,11 +255,50 @@ function paraProps(run) {
       case 0x260a: p.ilvl = v; break;
       case 0x3404: p.header = v !== 0; break;
       case 0x2407: p.breakBefore = v !== 0; break;
+      // 0.89: spacing, indents, line height and shading (twips; signed where they may be negative).
+      case 0xa413: p.before = v / 20; break;
+      case 0xa414: p.after = v / 20; break;
+      case 0x840f: case 0x845e: p.left = g.readInt16LE(at) / 20; break;
+      case 0x840e: case 0x845d: p.right = g.readInt16LE(at) / 20; break;
+      case 0x8411: case 0x8460: p.first = g.readInt16LE(at) / 20; break;
+      case 0x6412: {
+        const dya = g.readInt16LE(at);
+        const mult = g.readInt16LE(at + 2);
+        p.line = mult ? { mult: Math.abs(dya) / 240 } : dya < 0 ? { exact: -dya / 20 } : dya > 0 ? { atLeast: dya / 20 } : undefined;
+        break;
+      }
+      case 0x442d: p.bg = shd(g, at, 2); break;
+      case 0xc64d: p.bg = shd(g, at + 1, len - 1); break;
+      // Table rows (on the row's end mark): cell edges, cell shading, borders.
+      case 0xd608: if (len >= 4) {
+        const n = g[at + 2];
+        const edges = [];
+        for (let k = 0; k <= n && at + 3 + k * 2 + 2 <= at + len; k++) edges.push(g.readInt16LE(at + 3 + k * 2));
+        p.edges = edges;
+        // Each cell's TC80 (20 bytes) holds its four borders (BRC80).
+        const tc = at + 3 + (n + 1) * 2;
+        if (p.cellBorders === undefined && tc + 20 <= at + len) p.cellBorders = brcColor(g, tc + 4, 16, 4);
+      } break;
+      case 0xd620: if (p.cellBorders === undefined && len >= 8) p.cellBorders = brcColor(g, at + 4, 4, 4); break;
+      case 0xd62f: if (p.cellBorders === undefined && len >= 12) p.cellBorders = brcColor(g, at + 4, 8, 8); break;
+      case 0xd609: p.cellShd = []; for (let k = at + 1; k + 2 <= at + len; k += 2) p.cellShd.push(shd(g, k, 2)); break;
+      case 0xd612: p.cellShd = []; for (let k = at + 1; k + 10 <= at + len; k += 10) p.cellShd.push(shd(g, k, 10)); break;
+      case 0xd605: p.borders = brcColor(g, at + 1, len - 1, 4); break;
+      case 0xd613: p.borders = brcColor(g, at + 1, len - 1, 8); break;
       default:
     }
   }
   run.props = p;
   return p;
+}
+// Table borders (six BRC80 of 4 bytes or BRC of 8): false when none are drawn, else the first colour.
+function brcColor(g, at, len, size) {
+  for (let k = 0; k + size <= len && k < 6 * size; k += size) {
+    const type = size === 4 ? g[at + k + 1] : g[at + k + 5];
+    if (!type || type === 0xff) continue;
+    return (size === 4 ? ICO[g[at + k + 2]] : colorRef(g, at + k)) || [0, 0, 0];
+  }
+  return false;
 }
 
 // The styles (STSH): for each style index, its heading level and list, from its built-in id or
@@ -267,6 +318,7 @@ function wordStyles(table, fc, lcb) {
     if (cbStd < 10 || std.length < cbStd) continue;
     const sti = std.readUInt16LE(0) & 0xfff;
     const stk = std.readUInt16LE(2) & 0xf;
+    const base = std.readUInt16LE(2) >> 4;
     let p = cbBase;
     let name = '';
     if (p + 2 <= std.length) {
@@ -274,7 +326,7 @@ function wordStyles(table, fc, lcb) {
       name = std.toString('utf16le', p + 2, Math.min(std.length, p + 2 + cch * 2));
       p += 2 + cch * 2 + 2;
     }
-    const s = { name };
+    const s = { name, base: base === 0xfff ? null : base };
     const m = /^heading\s*([1-9])$/i.exec(name.trim());
     if (sti >= 1 && sti <= 9) s.level = sti;
     else if (m) s.level = Number(m[1]);
@@ -288,10 +340,32 @@ function wordStyles(table, fc, lcb) {
       if (!s.level && props.outline !== undefined && props.outline < 9) s.level = props.outline + 1;
       if (props.ilfo) s.ilfo = props.ilfo;
       if (props.ilvl !== undefined) s.ilvl = props.ilvl;
+      s.para = props;
+      p += 2 + cb;
+    }
+    // Then its character formatting (a character style has only that).
+    if ((stk === 1 || stk === 2) && p + 2 <= std.length) {
+      if (p % 2) p++;
+      const cb = p + 2 <= std.length ? std.readUInt16LE(p) : 0;
+      s.chpx = std.subarray(p + 2, Math.min(std.length, p + 2 + cb));
     }
     styles[istd] = s;
   }
+  // The font of text that names none (the first of rgftcStandardChpStsh).
+  styles.defaultFont = cbStshi >= 18 && fc + 16 <= end ? table.readUInt16LE(fc + 14) : 0;
   return styles;
+}
+// A paragraph style's formatting with what it is based on: { char, para }.
+function styleLook(styles, istd, fonts, depth = 0) {
+  const s = styles[istd];
+  if (!s || depth > 20) return { char: {}, para: {} };
+  if (s.look) return s.look;
+  const base = s.base !== null && s.base !== istd ? styleLook(styles, s.base, fonts, depth + 1) : { char: {}, para: {} };
+  const own = s.chpx ? charSprms(s.chpx, fonts) : {};
+  const para = {};
+  for (const k of ['jc', 'before', 'after', 'left', 'right', 'first', 'line', 'bg']) if (s.para?.[k] !== undefined) para[k] = s.para[k];
+  s.look = { char: { ...base.char, ...own }, para: { ...base.para, ...para } };
+  return s.look;
 }
 
 // Font names (SttbfFfn): which fonts are fixed-width.
@@ -310,7 +384,7 @@ function wordFonts(table, fc, lcb) {
       continue;
     }
     const name = ffn.toString('utf16le', 39, ffn.length - ((ffn.length - 39) % 2)).split('\0')[0];
-    fonts.push({ mono: /courier|consolas|mono|lucida console|andale/i.test(name) || ((ffn[0] & 3) === 1 && /^(Fixedsys|Terminal)$/i.test(name)) });
+    fonts.push({ name, mono: /courier|consolas|mono|lucida console|andale/i.test(name) || ((ffn[0] & 3) === 1 && /^(Fixedsys|Terminal)$/i.test(name)) });
   }
   return fonts;
 }
@@ -404,7 +478,12 @@ export function docToBlocks(cfb, out, label) {
   }
   if (!plc) fail(NOT_WORD);
   // Every character takes at least one byte of the stream, so the stream's size bounds the text.
-  const limit = Math.min(ccpText, 8 * 1024 * 1024, wd.length);
+  // 0.89: the header and footer stories come after the text and the footnotes.
+  const ccpFtn = Math.max(0, lw(4));
+  const ccpHdd = Math.max(0, lw(5));
+  const hddStart = ccpText + ccpFtn;
+  const withHdd = ccpHdd > 0 && hddStart + ccpHdd <= 8 * 1024 * 1024;
+  const limit = Math.min(withHdd ? hddStart + ccpHdd : ccpText, 8 * 1024 * 1024, wd.length);
   if (ccpText > 8 * 1024 * 1024) out.warn('This document is very long: only its first part was kept.');
   const codes = new Uint16Array(limit);
   const fcs = new Uint32Array(limit);
@@ -424,7 +503,8 @@ export function docToBlocks(cfb, out, label) {
       cp++;
     }
   }
-  const textLength = cp;
+  const textLength = Math.min(cp, ccpText);
+  const storyEnd = cp;
 
   const [fcStshf, lcbStshf] = fcLcb(1);
   const [fcChpx, lcbChpx] = fcLcb(12);
@@ -439,7 +519,64 @@ export function docToBlocks(cfb, out, label) {
   const papx = fkpRuns(wd, table, fcPapx, lcbPapx, true);
   const data = cfb.has('Data') ? stream(cfb, 'Data', out) : null;
   out.title = propertyTitle(cfb);
+  const defaultFont = fonts[styles.defaultFont]?.name;
+  const target = out;
+  readStory(0, textLength, out);
 
+  // The page (the first section's SEPX) and the header and footer of the first section.
+  const sed = (() => {
+    const [fcSed, lcbSed] = fcLcb(6);
+    if (lcbSed < 16 || fcSed + lcbSed > table.length) return {};
+    const fcSepx = table.readUInt32LE(fcSed + 8 + 2);
+    if (fcSepx === 0xffffffff || fcSepx + 2 > wd.length) return {};
+    const cb = wd.readUInt16LE(fcSepx);
+    const g = wd.subarray(fcSepx + 2, Math.min(wd.length, fcSepx + 2 + cb));
+    const sep = {};
+    for (const [op, at, len] of sprms(g)) {
+      const v = len === 2 ? g.readUInt16LE(at) : g[at];
+      switch (op) {
+        case 0xb01f: sep.width = v / 20; break;
+        case 0xb020: sep.height = v / 20; break;
+        case 0xb021: sep.left = v / 20; break;
+        case 0xb022: sep.right = v / 20; break;
+        case 0x9023: sep.top = Math.abs(g.readInt16LE(at)) / 20; break;
+        case 0x9024: sep.bottom = Math.abs(g.readInt16LE(at)) / 20; break;
+        case 0xb017: sep.header = v / 20; break;
+        case 0xb018: sep.footer = v / 20; break;
+        default:
+      }
+    }
+    return sep;
+  })();
+  const pageW = sed.width || 612;
+  const pageH = sed.height || 792;
+  out.page = {
+    width: pageW, height: pageH,
+    margins: { top: sed.top ?? 72, right: sed.right ?? 90, bottom: sed.bottom ?? 72, left: sed.left ?? 90 },
+    header: sed.header ?? 36, footer: sed.footer ?? 36,
+  };
+  out.landscape = pageW > pageH;
+  const [fcHdd, lcbHdd] = fcLcb(11);
+  if (withHdd && lcbHdd >= 8 && fcHdd + lcbHdd <= table.length) {
+    const n = Math.floor(lcbHdd / 4);
+    const cpAt = (k) => (k < n ? hddStart + table.readUInt32LE(fcHdd + k * 4) : Infinity);
+    // Stories 6 onwards, six per section: even header, odd header, even footer, odd footer, first
+    // header, first footer. The odd (or only) ones of the first section are used.
+    for (const [kind, k] of [['header', 7], ['footer', 9]]) {
+      const from = cpAt(k);
+      const to = Math.min(cpAt(k + 1), storyEnd);
+      if (!(to > from + 1)) continue;
+      const sub = new Out();
+      readStory(from, to, sub);
+      out.absorb(sub);
+      const blocks = finish(sub.blocks).filter((b) => b.type !== 'pagebreak').slice(0, 60);
+      if (blocks.length) out[kind] = blocks;
+    }
+  }
+  if (!out.blocks.some(blockHasContent)) out.warn('The document has no text.');
+
+  // The text from one character position to another (the body, a header or a footer), as blocks.
+  function readStory(from, to, out) {
   let runs = [];
   let text = '';
   let fmt = {};
@@ -456,11 +593,17 @@ export function docToBlocks(cfb, out, label) {
   const flushTable = () => {
     if (!table_) return;
     const { rows, images } = table_;
+    const done = table_;
     table_ = null;
     if (rows.length) {
       const width = Math.max(...rows.map((r) => r.cells.length));
       for (const r of rows) while (r.cells.length < width) r.cells.push({ runs: [] });
-      out.add({ type: 'table', rows: rows.slice(0, MAX_ROWS) });
+      const block = { type: 'table', rows: rows.slice(0, MAX_ROWS), own: true, borders: done.borders ?? false };
+      if (done.widths && done.widths.length === width) {
+        block.widths = done.widths;
+        block.widthsPt = done.widths;
+      }
+      out.add(block);
       if (rows.length > MAX_ROWS) out.warn(`A table had more than ${MAX_ROWS.toLocaleString('en-US')} rows: only the first ${MAX_ROWS.toLocaleString('en-US')} were kept.`);
     }
     for (const img of images) out.add(img);
@@ -493,13 +636,15 @@ export function docToBlocks(cfb, out, label) {
   // A finished paragraph: in a table cell, or a heading, list item or paragraph of its own.
   const endParagraph = (fcMark, cellMark) => {
     flushText();
-    const para = runs;
+    let para = runs;
     runs = [];
     const p = paraProps(findRun(papx, fcMark));
     const style = styles[p.istd] || {};
     const inTable = p.inTable || p.itap > 0 || cellMark;
     if (inTable) {
       if (!table_) table_ = { rows: [], cells: [], cell: [], images: [] };
+      for (const r of para) if (r.image) table_.images.push(r.image);
+      para = para.filter((r) => !r.image);
       const add = (more, sep) => {
         if (!more.some((r) => r.text.trim())) return;
         if (table_.cell.length) table_.cell.push({ text: table_.sep || sep });
@@ -510,17 +655,30 @@ export function docToBlocks(cfb, out, label) {
       const rowEnd = p.ttp || (!papx.length && !para.length && table_.lastWasCell);
       table_.lastWasCell = cellMark && !rowEnd;
       if (cellMark && rowEnd) {
-        // The end of a row: its cells are complete.
+        // The end of a row: its cells are complete, with their widths, colours and borders.
+        if (p.cellShd) table_.cells.forEach((c, k) => { if (p.cellShd[k]) c.bg = p.cellShd[k]; });
+        if (!table_.widths && p.edges?.length === table_.cells.length + 1) {
+          const w = p.edges.slice(1).map((e, k) => (e - p.edges[k]) / 20);
+          if (w.every((x) => x > 0)) table_.widths = w;
+        }
+        if (!table_.borders && (p.borders || p.cellBorders)) table_.borders = p.borders || p.cellBorders;
         if (table_.cells.length) table_.rows.push(p.header && !table_.rows.some((r) => !r.header) ? { header: true, cells: table_.cells } : { cells: table_.cells });
         table_.cells = [];
         table_.cell = [];
       } else if (cellMark) {
         add(para, '\n');
-        table_.cells.push({ runs: table_.cell });
+        const jc = table_.align ?? p.jc ?? styleLook(styles, p.istd, fonts).para.jc;
+        const cell = { runs: table_.cell };
+        if (jc === 1 || jc === 2) cell.align = jc === 1 ? 'center' : 'right';
+        table_.cells.push(cell);
         table_.cell = [];
+        table_.align = undefined;
       } else if (p.itap > 1 && p.innerTtp) table_.sep = '\n'; // a table inside a cell: its rows on lines
       else if (p.itap > 1 && p.innerCell) add(para, ' | ');
-      else add(para, '\n');
+      else {
+        if (table_.align === undefined) table_.align = p.jc ?? styleLook(styles, p.istd, fonts).para.jc;
+        add(para, '\n');
+      }
       return;
     }
     flushTable();
@@ -528,14 +686,24 @@ export function docToBlocks(cfb, out, label) {
     const level = style.level;
     const ilfo = p.ilfo ?? style.ilfo;
     const ilvl = p.ilvl ?? style.ilvl ?? 0;
-    if (level && para.some((r) => r.text.trim())) out.heading(Math.min(4, level), para.map((r) => ({ ...r, bold: undefined, size: undefined })).map((r) => makeRun(r.text, r)));
-    else if (ilfo > 0 && ilfo !== 2047 && para.some((r) => r.text.trim())) {
+    // 0.89: the paragraph's own look, from its style and itself.
+    const sl = { ...styleLook(styles, p.istd, fonts).para };
+    for (const k of ['jc', 'before', 'after', 'left', 'right', 'first', 'line', 'bg']) if (p[k] !== undefined) sl[k] = p[k];
+    const align = { 1: 'center', 2: 'right', 3: 'justify', 4: 'justify' }[sl.jc];
+    const look = { own: true, before: sl.before, after: sl.after, left: sl.left, right: sl.right, first: sl.first, line: sl.line, bg: sl.bg || undefined, size: para[para.length - 1]?.size || 10, align };
+    const hasText = para.some((r) => (r.text.trim() && !r.image) || r.field);
+    if (!hasText && para.some((r) => r.image)) {
+      for (const r of para) if (r.image) out.add(Object.assign(r.image, { align: align === 'center' || align === 'right' ? align : 'left' }));
+    } else if (level && hasText) out.heading(Math.min(4, level), para, look);
+    else if (ilfo > 0 && ilfo !== 2047 && hasText) {
       const lvl = lists[ilfo - 1]?.[ilvl] || lists[ilfo - 1]?.[0];
       out.listItem(!!lvl?.ordered, para, Math.min(4, ilvl), lvl?.start ?? 1);
-    } else out.paragraph(para, { align: { 1: 'center', 2: 'right', 3: 'justify', 4: 'justify' }[p.jc] });
+    } else out.paragraph(hasText ? para : [], look);
   };
 
-  for (let i = 0; i < textLength; i++) {
+  let papRun = null;
+  let styleChar = {};
+  for (let i = from; i < to; i++) {
     const ch = codes[i];
     // Fields: { code \x14 result \x15 }: the result is kept, a HYPERLINK makes it a link.
     if (ch === 0x13) {
@@ -558,6 +726,15 @@ export function docToBlocks(cfb, out, label) {
       continue;
     }
     const props = charProps(findRun(chpx, fcs[i]), fonts);
+    // The paragraph's style gives the formatting its text starts from.
+    if (!papRun || fcs[i] < papRun.start || fcs[i] >= papRun.end) {
+      papRun = findRun(papx, fcs[i]) || { start: fcs[i], end: fcs[i] + 1, grpprl: Buffer.alloc(0), istd: 0 };
+      const nextStyle = styleLook(styles, paraProps(papRun).istd, fonts).char;
+      if (nextStyle !== styleChar) {
+        styleChar = nextStyle;
+        fmtProps = null;
+      }
+    }
     if (ch === 0x0d || ch === 0x07) {
       endParagraph(fcs[i], ch === 0x07);
       continue;
@@ -577,10 +754,9 @@ export function docToBlocks(cfb, out, label) {
           if (table_ && !inTable) flushTable();
           if (table_) table_.images.push(img);
           else {
+            // In the line of text it stands in (a block of its own when the line has no text).
             flushText();
-            if (runs.some((r) => r.text.trim())) out.paragraph(runs);
-            runs = [];
-            out.add(img);
+            runs.push({ text: '\ufffc', image: img });
           }
         }
       } else if (ch === 0x08) floating++;
@@ -592,8 +768,13 @@ export function docToBlocks(cfb, out, label) {
     else if (ch === 0x1f || ch === 0x01 || ch === 0x08) c = '';
     if (!c) continue;
     const link = fields.length ? fields.findLast((f) => f.link)?.link : undefined;
-    if (props !== fmtProps || link !== fmt.link) {
-      const next = { bold: props.bold, italic: props.italic, underline: props.underline, mono: props.mono, size: props.size, color: props.color, link };
+    const field = fields.length ? pageField(fields.findLast((f) => f.result)?.code || '') : null;
+    if (props !== fmtProps || link !== fmt.link || field !== (fmt.field || null)) {
+      const f = { ...styleChar, ...props };
+      const next = {
+        bold: f.bold, italic: f.italic, underline: f.underline, mono: f.mono, size: f.size || 10, color: f.color, link,
+        font: f.font || defaultFont, strike: f.strike, script: f.script, caps: f.caps, bg: f.bg || f.shade || undefined, field: field || undefined,
+      };
       if (!sameFmt(fmt, next)) {
         flushText();
         fmt = next;
@@ -605,11 +786,12 @@ export function docToBlocks(cfb, out, label) {
   flushText();
   if (runs.length) endParagraph(-1, false);
   flushTable();
-  if (floating) out.warn('Pictures and shapes that float over the text in older Word files are left out.');
-  if (dropped) out.warn(dropped === 1 ? '1 picture could not be read and was left out.' : `${dropped} pictures could not be read and were left out.`);
-  if (!out.blocks.some(blockHasContent)) out.warn('The document has no text.');
+  if (floating) target.warn('Pictures and shapes that float over the text in older Word files are left out.');
+  if (dropped) target.warn(dropped === 1 ? '1 picture could not be read and was left out.' : `${dropped} pictures could not be read and were left out.`);
+  }
 }
-const sameFmt = (a, b) => a.bold === b.bold && a.italic === b.italic && a.underline === b.underline && a.mono === b.mono && a.size === b.size && String(a.color) === String(b.color) && a.link === b.link;
+const pageField = (code) => (/^\s*PAGE\b/i.test(code) ? 'page' : /^\s*(NUMPAGES|SECTIONPAGES)\b/i.test(code) ? 'pages' : null);
+const sameFmt = (a, b) => JSON.stringify({ ...a, text: undefined }) === JSON.stringify({ ...b, text: undefined }) && !a.field && !b.field;
 
 // =============================================================================================
 // Excel 97–2003 (.xls): the BIFF8 records of the Workbook stream.
@@ -731,6 +913,7 @@ export function xlsToBlocks(cfb, out, label) {
   const fonts = [];
   const formats = new Map();
   const xfs = [];
+  const palette = INDEXED.slice();
   const sheets = [];
   const shared = [];
   let date1904 = false;
@@ -740,9 +923,39 @@ export function xlsToBlocks(cfb, out, label) {
       switch (type) {
         case 0x002f: fail(PASSWORD(label, 'Excel', '.xlsx')); break;
         case 0x0022: date1904 = data.length >= 2 && data.readUInt16LE(0) === 1; break;
-        case 0x0031: if (data.length >= 8) fonts.push({ italic: !!(data.readUInt16LE(2) & 2), bold: data.readUInt16LE(6) >= 700 }); break;
+        case 0x0031: if (data.length >= 8) {
+          // 0.89: the font's name, size, colour, strike-through, superscript, underline.
+          const f = { italic: !!(data.readUInt16LE(2) & 2), bold: data.readUInt16LE(6) >= 700, size: data.readUInt16LE(0) / 20 || undefined, strike: !!(data.readUInt16LE(2) & 8), icv: data.readUInt16LE(4) };
+          if (data.length >= 11) {
+            f.script = { 1: 'sup', 2: 'sub' }[data.readUInt16LE(8)];
+            f.underline = data[10] > 0;
+          }
+          if (data.length >= 16) {
+            const p = new Parts([data.subarray(14)]);
+            try {
+              f.font = p.string(true);
+            } catch (err) {
+              if (err !== END) throw err;
+            }
+          }
+          fonts.push(f);
+        } break;
+        case 0x0092: if (data.length >= 2) {
+          const n = data.readUInt16LE(0);
+          for (let k = 0; k < n && 2 + k * 4 + 3 <= data.length; k++) palette[8 + k] = data.subarray(2 + k * 4, 2 + k * 4 + 3).toString('hex');
+        } break;
         case 0x041e: if (data.length >= 5) formats.set(data.readUInt16LE(0), withContinues(globals, i, 2).string()); break;
-        case 0x00e0: if (data.length >= 6) xfs.push({ font: data.readUInt16LE(0), fmt: data.readUInt16LE(2) }); break;
+        case 0x00e0: if (data.length >= 6) {
+          const x = { font: data.readUInt16LE(0), fmt: data.readUInt16LE(2) };
+          if (data.length >= 20) {
+            x.alc = data[6] & 7;
+            const lines = data.readUInt16LE(10);
+            x.border = (lines & 0xffff) !== 0 ? (data.readUInt16LE(12) & 0x7f) : null;
+            x.fls = data.readUInt32LE(14) >>> 26;
+            x.fore = data.readUInt16LE(18) & 0x7f;
+          }
+          xfs.push(x);
+        } break;
         case 0x0085: if (data.length >= 8) {
           const p = new Parts([data.subarray(6)]);
           sheets.push({ pos: data.readUInt32LE(0), state: data[4] & 3, kind: data[5], name: p.string(true) });
@@ -765,7 +978,16 @@ export function xlsToBlocks(cfb, out, label) {
     }
   }
   const fontOf = (i) => fonts[i < 4 ? i : i - 1] || {};
-  const styles = xfs.map((x) => ({ ...fontOf(x.font), code: formats.get(x.fmt) ?? BUILTIN_CODES[x.fmt] }));
+  const color = (i) => (i >= 8 && i < 64 && palette[i] ? rgbOf(palette[i]) : null);
+  const styles = xfs.map((x) => {
+    const { icv, ...f } = fontOf(x.font);
+    return {
+      ...f, color: color(icv), code: formats.get(x.fmt) ?? BUILTIN_CODES[x.fmt],
+      fill: x.fls ? color(x.fore) : null,
+      border: x.border === null || x.border === undefined ? null : color(x.border) || [0, 0, 0],
+      align: { 1: 'left', 2: 'center', 3: 'right', 6: 'center' }[x.alc] || null,
+    };
+  });
   out.title = propertyTitle(cfb);
 
   const number = (n, xf) => {
@@ -819,8 +1041,15 @@ export function xlsToBlocks(cfb, out, label) {
       }
       if (first < 0 || r < first) first = r;
       const st = styles[xf] || {};
-      (grid[r] ||= [])[c] = { runs: [makeRun(text, { bold: st.bold, italic: st.italic })], align: numeric ? 'right' : undefined };
+      const cell = { runs: [makeRun(text, st)], align: st.align || (numeric ? 'right' : undefined), border: !!st.border };
+      if (st.fill) cell.bg = st.fill;
+      if (st.border && !border) border = st.border;
+      if (!numeric && !st.align) cell.spill = text.length * ((st.size || 10) / 10);
+      (grid[r] ||= [])[c] = cell;
     };
+    let border = null;
+    let defWidth = 8.43;
+    const colW = [];
     const merges = [];
     for (let i = 0; i < recs.length; i++) {
       const { type, data } = recs[i];
@@ -857,6 +1086,14 @@ export function xlsToBlocks(cfb, out, label) {
             put(pending.r, pending.c, withContinues(recs, i).string(), pending.xf);
             pending = null;
           } break;
+          case 0x0055: if (data.length >= 2) defWidth = data.readUInt16LE(0) + 0.43; break;
+          case 0x007d: if (data.length >= 10) {
+            for (let k = data.readUInt16LE(0); k <= Math.min(255, data.readUInt16LE(2)); k++) colW[k] = data.readUInt16LE(8) & 1 ? 0.5 : data.readUInt16LE(4) / 256;
+          } break;
+          case 0x0201: if (data.length >= 6) {
+            const st = styles[xf] || {};
+            if ((st.fill || st.border) && c <= 255 && first >= 0 && !(grid[r] ||= [])[c]) grid[r][c] = { runs: [], bg: st.fill || undefined, border: !!st.border };
+          } break;
           case 0x00e5: {
             const n = data.length >= 2 ? data.readUInt16LE(0) : 0;
             for (let k = 0; k < n && 2 + k * 8 + 8 <= data.length; k++) {
@@ -887,11 +1124,14 @@ export function xlsToBlocks(cfb, out, label) {
     }
     if (shown++) out.pageBreak();
     out.heading(2, [{ text: name }]);
+    const chars = (k) => colW[k] ?? defWidth;
+    spillText(grid, chars);
     const t = sheetTable(grid, out, name);
     if (cut) out.warn(`Sheet ${name}: only the first ${MAX_ROWS.toLocaleString('en-US')} rows were kept.`);
     if (t) {
+      styleSheetTable(t, Array.from({ length: t.columns }, (_, i) => Math.round((chars(t.first + i) * 7 + 5) * 75) / 100), border);
       out.add(t.block);
-      if (t.columns > 6) out.landscape = true;
+      if (t.wide ?? t.columns > 6) out.landscape = true;
     } else out.paragraph([{ text: '(This sheet is empty.)', italic: true }]);
   }
   if (hidden) out.warn(hidden === 1 ? '1 hidden sheet was left out.' : `${hidden} hidden sheets were left out.`);

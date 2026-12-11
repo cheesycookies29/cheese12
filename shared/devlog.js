@@ -29,6 +29,22 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.89.0-alpha',
+    date: '2026-12-11',
+    title: 'PDF Studio: every file keeps its text and design',
+    modules: ['system'],
+    notes: 'Asked for: "Not just for PDF. All Files need to retain their original texts and designs once uploaded." Documents are now read with their look (fonts, sizes, colours, spacing, tables, pages, headers and footers), slides as drawings, and laid out with embedded TrueType fonts: the file\'s own (Word odttf, PowerPoint fntdata, ODF) or a metric-compatible bundled one (Carlito, Arimo, Tinos, Cousine, Caladea; DejaVu Sans for other symbols), cut down to the glyphs used, with a ToUnicode map. Node\'s standard library only.',
+    changes: [
+      ['improved', 'system', 'Word (.docx, .doc), OpenDocument text and Rich Text to PDF: the page size and margins, headers and footers with page numbers, fonts, sizes, colours, highlights, strike-through, superscript, small capitals, spacing, indents, paragraph shading, and tables with column widths, borders and cell shading are kept.'],
+      ['improved', 'system', 'Excel (.xlsx, .xls) and OpenDocument sheets to PDF: column widths, cell fills, borders, fonts and colours; long text spills into empty cells as in Excel. HTML, e-mails and EPUB: colours, sizes and fonts from their CSS.'],
+      ['new', 'system', 'PowerPoint (.pptx) and OpenDocument (.odp) to PDF: each slide drawn as it looks, at its own size: backgrounds (colour, gradient, picture), master and layout designs, theme colours and fonts, shapes (preset and custom), rotated and flipped, text boxes with their insets, anchoring and autofit, bullets and numbering, cropped pictures, SmartArt drawings, and tables in their table style. Charts are left out with a note.'],
+      ['new', 'system', 'Fonts: fonts embedded in a file are written into the PDF (cut down to the letters used, searchable); others are replaced by a font with the same widths, and the note under the file names them. Greek, Cyrillic, Latin Extended and common symbols are kept instead of becoming "?".'],
+      ['fixed', 'system', 'Page editor, header, footer and watermark: Greek, Cyrillic and Polish letters typed into a PDF are written in a bundled font instead of "?"; the warning names only characters no font CORE has can write.'],
+      ['new', 'system', 'Page setup: "Keep each document\'s own page size and margins" (on by default); off lays every document on the chosen page size and margins.'],
+      ['fixed', 'system', 'A damaged picture in a document is left out with a note ("A picture in this file is damaged and was left out.") instead of failing the conversion.'],
+    ],
+  },
+  {
     version: '0.88.0-alpha',
     date: '2026-12-11',
     title: 'PDF Studio: a document\'s own fonts and design, identified and kept',
