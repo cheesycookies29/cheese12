@@ -563,7 +563,7 @@ function clock(db, emp, action, body = {}, source = 'self') {
   const opens = db.data.timeEntries.filter((e) => e.employeeId === emp.id && e.type === 'work' && e.timeIn && !e.timeOut);
   const open = opens.find((e) => !stale(e));
   const missed = opens.filter(stale).sort((x, y) => y.date.localeCompare(x.date))[0];
-  const since = (e) => `${e.date === date ? '' : `${shortDate(e.date)} `}${timeLabel(e.timeIn)}`;
+  const since = (e) => `${e.date === date ? '' : `${shortDate(e.date)}, `}${timeLabel(e.timeIn)}`;
   if (action === 'in') {
     if (open) throw new HttpError(400, you ? `You are already clocked in, since ${since(open)}.` : `${emp.firstName} is already clocked in, since ${since(open)}.`);
     // An approved remote or official-business day, or a half-day leave, is clocked on its own entry.

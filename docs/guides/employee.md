@@ -78,7 +78,7 @@ Times are the server's, not your device's. Your location is recorded when you cl
 
 You clock in once a day. After you clock out, **Clock in** stays off until tomorrow, and the CORE home says *Clocked out at* and the time. On a day of approved leave you cannot clock in. On an approved work-from-home or official-business day, My Home says *Remote work today*: clock in to record your hours, or leave it as a full day.
 
-> **Tip:** Forgot to clock out? The next day, My Home and the CORE home say *You didn't clock out on Thu 10 Dec. Ask HR to correct that day's record.* That day keeps no hours worked until HR fixes it: tell HR the time you left. Clock in for today as usual; **Clock out** never writes today's time onto the forgotten day. A night shift that goes past midnight is not affected: you stay clocked in until you clock out, up to 16 hours.
+> **Tip:** Forgot to clock out? The next day, My Home and the CORE home say *You didn't clock out on Thu, Dec 10. Ask HR to correct that day's record.* That day keeps no hours worked until HR fixes it: tell HR the time you left. Clock in for today as usual; **Clock out** never writes today's time onto the forgotten day. A night shift that goes past midnight is not affected: you stay clocked in until you clock out, up to 16 hours.
 
 Some offices have a shared **Time Clock** computer instead. HR sets it up.
 

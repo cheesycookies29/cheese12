@@ -68,8 +68,13 @@ function wireSearch(root) {
 }
 
 export async function formsView(el, params) {
-  const moduleId = params.module;
+  // /forms/home has no :module (a page of the CORE home, with no module menu: QA HU-7).
+  const moduleId = params.module || 'home';
   const d = await api.get(`/api/forms?module=${encodeURIComponent(moduleId)}`);
+  if (moduleId === 'home') {
+    el.innerHTML = '<div class="hub-wrap plain-page"><nav class="crumbs" aria-label="Breadcrumb"><a href="#/launcher">CORE home</a> <span aria-hidden="true">›</span> <span class="cur" aria-current="page">Forms &amp; downloads</span></nav><div class="plain-body"></div></div>';
+    el = el.querySelector('.plain-body');
+  }
   mount(el, html`<header class="page-head">
       <div><h1>${icon('download', 22)} Forms &amp; downloads</h1><p class="muted">${moduleId === 'home' ? 'The company-wide forms and files, for everyone' : `The forms and files ${d.moduleName} gives you`}, always the latest version. Download one, fill it in, and hand it in where it says.</p></div>
       ${d.manages ? html`<div class="actions"><a class="btn" href="#/circulation/${moduleId}">${icon('settings', 16)} Document circulation</a></div>` : ''}
@@ -99,7 +104,7 @@ export async function homeForms(section) {
       <div class="sys-nav"><span class="muted small fm-links">Always the latest version${d.total > HOME_FORMS_COMPACT_MAX || slide ? html` · <a href="#/forms/home">All ${d.total}</a>` : ''}${d.manages ? html` · <a href="#/circulation/home">Document circulation</a>` : ''}</span>
         ${slide ? html`<span class="sys-arrows fm-arrows" hidden><button type="button" class="icon-btn" data-fm-prev aria-label="Previous forms" aria-controls="fm-track">${icon('chevronLeft', 18)}</button><button type="button" class="icon-btn" data-fm-next aria-label="More forms" aria-controls="fm-track">${icon('chevronRight', 18)}</button></span>` : ''}</div></div>
     ${!d.total ? html`<p class="muted">No company-wide forms yet. Upload one in <a href="#/circulation/home">Document circulation</a>.</p>`
-      : slide ? html`<div class="sys-carousel fm-carousel"><ul class="sys-track fm-track" id="fm-track" role="region" aria-labelledby="forms-heading" tabindex="0">${d.categories.flatMap((c) => c.forms.map((f) => formCard(f, c.name)))}</ul></div>
+      : slide ? html`<div class="sys-carousel fm-carousel"><ul class="sys-track fm-track" id="fm-track" aria-label="Forms, in a sliding row" tabindex="0">${d.categories.flatMap((c) => c.forms.map((f) => formCard(f, c.name)))}</ul></div>
         <div class="sys-dots fm-dots" hidden></div>`
       : html`<div class="form-groups home-forms">${formGroups(d.categories)}</div>`}
     ${d.total ? html`<ul class="sys-compact fm-compact" aria-labelledby="forms-heading">${d.categories.flatMap((c) => c.forms.map((f) => ({ f, c }))).slice(0, HOME_FORMS_COMPACT_MAX).map(({ f }) => formMini(f))}</ul>` : ''}`);

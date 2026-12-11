@@ -21,9 +21,12 @@ import { carousel } from '../carousel.js';
 
 // A module this account opens as self-service, not to run it: HR as My Home, the Service Desk as
 // My tickets. Its tile says what it does for them (QA HL-07, HU-09).
-const selfView = (id) => (id === 'hr' ? !can('employees.view') && !can('dashboard') : id === 'helpdesk' ? !can('helpdesk.agent') : false);
-const taglineOf = (m) => (selfView(m.id) && m.selfTagline) || m.tagline;
-const descriptionOf = (m) => (selfView(m.id) && m.selfDescription) || m.description;
+// IT Assets as My Assets (0.90, QA HU-6); HR for someone who only reads the employee records
+// (a Project Manager), whose card promised approvals and payroll.
+const selfView = (id) => (id === 'hr' ? !can('employees.view') && !can('dashboard') : id === 'helpdesk' ? !can('helpdesk.agent') : id === 'assets' ? !can('assets.view') : false);
+const viewOnly = (id) => id === 'hr' && can('employees.view') && !can('dashboard') && !can('leave.manage') && !can('payroll.view') && !can('attendance.view');
+const taglineOf = (m) => (selfView(m.id) && m.selfTagline) || (viewOnly(m.id) && m.viewTagline) || m.tagline;
+const descriptionOf = (m) => (selfView(m.id) && m.selfDescription) || (viewOnly(m.id) && m.viewDescription) || m.description;
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 // A few live figures per module, only from data this user may see (none from a module turned off).
@@ -92,13 +95,36 @@ async function moduleStats() {
   return { stats: { hr, assets: assetsOut, helpdesk, crm: sales, projects, documents, customapp }, due };
 }
 
+// How the page looked last time for this account (how many links in the Today line, figures on each
+// card, the forms' height), so it is drawn that size while its data loads and nothing jumps (0.90,
+// QA HL-1, HL-19). Only counts and a height are kept, never a figure or a name.
+const SHAPE_KEY = 'core-home-shape';
+function lastShape() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SHAPE_KEY) || 'null');
+    return s && s.user === ctx.user.id ? s : null;
+  } catch {
+    return null;
+  }
+}
+function keepShape(part) {
+  try {
+    localStorage.setItem(SHAPE_KEY, JSON.stringify({ ...lastShape(), ...part, user: ctx.user.id }));
+  } catch {}
+}
+// Grey lines in place of what is loading (hidden from screen readers: the page says it is loading).
+const skelLines = (n) => html`<ul class="sys-figs skel" aria-hidden="true">${Array.from({ length: n }, () => html`<li></li>`)}</ul>`;
+
 // The Today line keeps attendance for accounts linked to an employee (My Home's clock: self-service
 // is HR's, so it follows that module).
 const keepsAttendance = () => can('self') && Boolean(ctx.user.employeeId) && mayUseModule('hr');
 // The employee's own records of the last few weeks: today's, and one left open (not clocked out).
+// LOAD_FAILED when they could not be read: the band says so, with Try again (QA HU-1: the line
+// vanished and so did the Clock in button, without a word).
+const LOAD_FAILED = 'failed';
 const recentEntries = () => {
   const from = new Date(Date.now() - 35 * 86400000).toISOString().slice(0, 10);
-  return api.get(`/api/me/time-entries?from=${from}`).catch(() => null);
+  return api.get(`/api/me/time-entries?from=${from}`).catch(() => LOAD_FAILED);
 };
 
 // The attendance in words, with its time in bold ("In since **8:42 AM** · 3 h 10 min").
@@ -111,23 +137,27 @@ const attWords = (att) => {
 // time), the attendance with its Clock in or Clock out button, and up to three links to what is due.
 // entries: undefined while they load (a line of the same height, so nothing jumps), null when this
 // account keeps no attendance. A day never clocked out is said under it (0.87, QA HU-01).
-function todayLine(u, entries, due) {
+function todayLine(u, entries, due, pending = null) {
   const now = new Date();
-  const att = entries ? attendanceToday(entries, now) : null;
+  const failed = entries === LOAD_FAILED;
+  const att = entries && !failed ? attendanceToday(entries, now) : null;
   const links = dueLinks(due);
   const LINK_ICON = { approvals: 'checkCircle', tasks: 'task', tickets: 'ticket' };
   const clockBtn = att?.canOut
     ? html`<button type="button" class="btn today-btn" id="today-clock-btn" data-action="out">${icon('clock', 16)} Clock out</button>`
     : att?.canIn ? html`<button type="button" class="btn primary today-btn" id="today-clock-btn" data-action="in">${icon('clock', 16)} Clock in</button>` : '';
-  const clock = att
+  const clock = failed
+    ? html`<div class="today-clock" id="today-clock" data-state="error" tabindex="-1" role="alert"><span class="today-dot" aria-hidden="true"></span><span class="today-att" id="today-att">Couldn't load your attendance.</span><button type="button" class="btn today-btn" id="today-clock-btn" data-action="retry">${icon('rotateCw', 16)} Try again</button>${mayUseModule('hr') && can('self') ? html`<a class="today-alt" href="#/me">Open My Home</a>` : ''}</div>`
+    : att
     ? html`<div class="today-clock" id="today-clock" data-state="${att.state}" tabindex="-1"><span class="today-dot" aria-hidden="true"></span><span class="today-att" id="today-att">${attWords(att)}</span>${clockBtn}</div>`
     : entries === undefined && keepsAttendance() ? html`<div class="today-clock" id="today-clock" data-state="loading" aria-busy="true"><span class="today-dot" aria-hidden="true"></span><span class="today-att" id="today-att">Checking your attendance…</span></div>` : '';
   return html`<div class="hub-wrap today-row">
       ${ctx.brand?.logo ? html`<img class="today-logo" src="${ctx.brand.logo}" alt="${ctx.settings.companyName}" />` : ''}
       <div class="today-hello"><h1 id="today-greeting">${greetingAt(now)}, ${greetName(u.name)}</h1><p id="today-date">${dateLabel(now)}</p></div>
       ${clock}
-      ${links.length ? html`<nav class="today-due" id="today-due" aria-label="Due for you">${links.map((l) => html`<a class="today-link${l.late ? ' late' : ''}" href="${l.href}" data-due="${l.id}" title="${l.title}" aria-label="${l.label}: ${l.title}">${icon(LINK_ICON[l.id], 16)}<span>${l.label}</span> <b>${l.count}</b></a>`)}</nav>` : ''}
-      ${att?.missed ? html`<p class="today-missed" id="today-missed" role="note">${icon('alert', 16)} ${missedText(att)}</p>` : ''}
+      ${links.length ? html`<nav class="today-due" id="today-due" aria-label="Due for you">${links.map((l) => html`<a class="today-link${l.late ? ' late' : ''}" href="${l.href}" data-due="${l.id}" title="${l.title}" aria-label="${l.label}: ${l.title}">${icon(LINK_ICON[l.id], 16)}<span>${l.label}</span> <b>${l.count}</b></a>`)}</nav>`
+        : pending?.links ? html`<div class="today-due skel" aria-hidden="true">${Array.from({ length: pending.links }, () => html`<span class="today-link"></span>`)}</div>` : ''}
+      ${att?.missed ? html`<p class="today-missed" id="today-missed" role="note">${icon('alert', 16)} ${missedText(att)}</p>` : pending?.missed && entries === undefined ? html`<p class="today-missed skel" aria-hidden="true"></p>` : ''}
     </div>`;
 }
 
@@ -147,10 +177,76 @@ function pageLists() {
   return { live, soon, integrations, tools, open };
 }
 
+// Coming back to the home (QA HU-3, HU-16): where the page was scrolled, the page of the modules'
+// and forms' rows, and the link you left from (focused again, so the keyboard carries on from it).
+// Kept for this tab when a link on the home is followed; used when the page before is that link's.
+const RETURN_KEY = 'core-home-return';
+function rememberReturn(el, link) {
+  const href = link.getAttribute('href') || '';
+  if (!href.startsWith('#/')) return;
+  const state = {
+    user: ctx.user?.id,
+    to: href.slice(1).split('?')[0],
+    y: Math.round(window.scrollY),
+    track: el.querySelector('#sys-track')?.scrollLeft || 0,
+    forms: el.querySelector('#fm-track')?.scrollLeft || 0,
+    module: link.closest('[data-module]')?.dataset.module || null,
+    tool: link.closest('[data-tool]')?.dataset.tool || null,
+    href,
+    at: Date.now(),
+  };
+  try {
+    sessionStorage.setItem(RETURN_KEY, JSON.stringify(state));
+  } catch {}
+}
+function returning() {
+  let s = null;
+  try {
+    s = JSON.parse(sessionStorage.getItem(RETURN_KEY) || 'null');
+    sessionStorage.removeItem(RETURN_KEY);
+  } catch {}
+  const ok = s && s.user === ctx.user?.id && ctx.prevPath && s.to === ctx.prevPath && Date.now() - s.at < 2 * 3600000;
+  // Anything the person does meanwhile (scroll, a key, a tap) is left alone. Not the scroll
+  // position: the browser moves it itself when the content above grows (scroll anchoring).
+  let used = false;
+  if (ok) {
+    const stop = () => {
+      used = true;
+      for (const t of ['wheel', 'touchstart', 'keydown', 'pointerdown']) window.removeEventListener(t, stop, true);
+    };
+    for (const t of ['wheel', 'touchstart', 'keydown', 'pointerdown']) window.addEventListener(t, stop, { capture: true, passive: true });
+    setTimeout(stop, 15000);
+  }
+  return {
+    // Once when the page is drawn, again when its figures are in (the page may have been too short
+    // for the scroll before), and when the forms are: only if the person did nothing in between.
+    restore(again = false) {
+      if (!ok || used) return;
+      const track = document.getElementById('sys-track');
+      if (track && s.track) track.scrollLeft = s.track;
+      const forms = document.getElementById('fm-track');
+      if (forms && s.forms) forms.scrollLeft = s.forms;
+      window.scrollTo(0, s.y);
+      const scope = document.getElementById('app');
+      const key = s.module ? `[data-module="${s.module}"]` : s.tool ? `[data-tool="${s.tool}"]` : null;
+      const sel = `a[href="${CSS.escape(s.href)}"]`;
+      const candidates = [...scope.querySelectorAll(key ? `${key} a[href], a${key}` : sel)].filter((a) => a.offsetParent !== null);
+      const link = candidates.find((a) => a.matches(sel)) || candidates[0];
+      // Later calls: the link may have loaded since (the forms' "All N"); the greeting held the place.
+      if (link && (!again || document.activeElement === document.body || document.activeElement?.id === 'today-greeting')) link.focus({ preventScroll: true });
+      else if (!again && !link) {
+        const h1 = document.getElementById('today-greeting');
+        h1?.setAttribute('tabindex', '-1');
+        h1?.focus({ preventScroll: true });
+      }
+    },
+  };
+}
+
 export async function launcherView(el) {
   const u = ctx.user;
   // What the figures, the attendance and the counts are, once they arrive (until then: none).
-  const data = { stats: {}, due: {}, approvals: 0, entries: undefined, devlogNew: 0, feedbackNew: 0 };
+  const data = { stats: {}, due: {}, approvals: 0, entries: undefined, devlogNew: 0, feedbackNew: 0, loaded: false, shape: lastShape() };
   let L = pageLists();
 
   const card = (m) => {
@@ -158,13 +254,16 @@ export async function launcherView(el) {
     const figures = data.stats[m.id] || [];
     const off = !moduleOn(m.id);
     const top = html`<span class="sys-top"><span class="sys-ic">${glyph(m.glyph, 26)}</span>${off ? html`<span class="badge gray" title="Turned off for the company: only administrators see it">${icon('lock', 12)} Off</span>` : ''}</span>`;
+    // Named after the module, its description and figures read after it (QA HU-15: the whole card,
+    // about 30 words, was the link's name); "Open", not a second name for it (QA HL-8).
+    const wait = !data.loaded && !off ? data.shape?.figs?.[m.id] ?? 2 : 0;
     return home
-      ? html`<a class="sys-card" href="#${home}" data-module="${m.id}">
+      ? html`<a class="sys-card" href="#${home}" data-module="${m.id}" aria-labelledby="card-name-${m.id}" aria-describedby="card-desc-${m.id} card-figs-${m.id}">
           ${top}
-          <strong class="sys-name">${m.name}</strong>
-          <p>${descriptionOf(m)}</p>
-          ${off ? html`<ul class="sys-figs"><li>Off for the company. Only administrators see it; turn it on under Admin panel → Modules.</li></ul>` : figures.length ? html`<ul class="sys-figs">${figures.map((f) => html`<li>${f}</li>`)}</ul>` : ''}
-          <span class="sys-open">Open ${m.short || m.name} ${icon('chevronRight', 16)}</span>
+          <strong class="sys-name" id="card-name-${m.id}">${m.name}</strong>
+          <p id="card-desc-${m.id}">${descriptionOf(m)}</p>
+          ${off ? html`<ul class="sys-figs" id="card-figs-${m.id}"><li>Off for the company. Only administrators see it; turn it on under Admin panel → Modules.</li></ul>` : figures.length ? html`<ul class="sys-figs" id="card-figs-${m.id}">${figures.map((f) => html`<li>${f}</li>`)}</ul>` : wait ? skelLines(wait) : ''}
+          <span class="sys-open" aria-hidden="true">Open ${icon('chevronRight', 16)}</span>
         </a>`
       : html`<div class="sys-card locked" data-module="${m.id}" aria-disabled="true">
           ${top}
@@ -190,42 +289,51 @@ export async function launcherView(el) {
   const trackItems = () => html`${ordered().map((m) => (ctx.moduleHome(m.id) ? slot(m) : card(m)))}`;
 
   // The compact view (0.46): every module at once as a small tile in a grid, in the same order,
-  // with the same star; the first live figure (or what the module does) under its short name, on
-  // one line, so every tile is the same height (QA 0.68.1); the full name is in its title.
+  // with the same star; the first live figure (or what the module does) under its short name, in
+  // two lines on every tile, used or not, so every tile is the same height (QA 0.68.1, 0.90 HU-9).
   const mini = (m) => {
     const home = ctx.moduleHome(m.id);
     const off = !moduleOn(m.id);
     const sub = !home ? 'No access' : off ? 'Off for the company' : (data.stats[m.id] || [])[0] || taglineOf(m);
     const cls = `sys-mini${!home ? ' locked' : ''}${m.accent ? ` accent-${m.accent}` : ''}`;
     const inner = html`<span class="sys-ic">${glyph(m.glyph, 20)}</span><span class="grow"><strong>${m.short || m.name}</strong><small>${!home ? html`${icon('lock', 11)} ` : ''}${sub}</small></span>`;
-    if (!home) return html`<div class="${cls}" data-module="${m.id}" aria-disabled="true" title="${m.name}: no access, ask your administrator">${inner}</div>`;
-    return html`<div class="sys-mini-slot${pinned().includes(m.id) ? ' pinned' : ''}" data-module="${m.id}"><a class="${cls}" href="#${home}" title="Open ${m.name}">${inner}</a>${star(m, 16)}</div>`;
+    if (!home) return html`<div class="${cls}" data-module="${m.id}" aria-disabled="true" title="${m.short || m.name}: no access, ask your administrator">${inner}</div>`;
+    // The line under the name may be cut on a narrow tile: the tooltip has all of it (QA HU-9).
+    return html`<div class="sys-mini-slot${pinned().includes(m.id) ? ' pinned' : ''}" data-module="${m.id}"><a class="${cls}" href="#${home}" title="${m.short || m.name}: ${sub}">${inner}</a>${star(m, 16)}</div>`;
   };
   const compactItems = () => html`${ordered().map(mini)}`;
   // Tools (0.64): work anyone can do, whatever their module (PDF Studio), and the modules shown as
   // tools (the YEP tool, with its live events' check-ins: QA HU-06, fetched and never shown before).
   const toolFigs = (t) => (moduleOn(t.id) ? data.stats[t.id] || [] : []);
-  const toolCard = (t) => html`<a class="sys-card int-card tool-card" href="#${t.home}" data-tool="${t.id}">
-      <span class="sys-top"><span class="sys-ic">${glyph(t.glyph, 24)}</span>${moduleOn(t.id) ? '' : html`<span class="badge gray" title="Turned off for the company: only administrators see it">${icon('lock', 12)} Off</span>`}</span>
-      <strong class="sys-name">${t.name}</strong>
-      <p>${t.description}</p>
-      ${toolFigs(t).length ? html`<ul class="sys-figs">${toolFigs(t).map((f) => html`<li>${f}</li>`)}</ul>` : html`<ul class="int-feats" aria-label="What it does">${t.features.map((f) => html`<li>${f}</li>`)}</ul>`}
-      <span class="sys-open">Open ${t.short || t.name} ${icon('chevronRight', 16)}</span>
+  // The modules' card (QA HL-7: they wore the integrations' look), named like them (QA HU-15, HL-8).
+  const toolCard = (t) => html`<a class="sys-card tool-card" href="#${t.home}" data-tool="${t.id}" aria-labelledby="tool-name-${t.id}" aria-describedby="tool-desc-${t.id} tool-figs-${t.id}">
+      <span class="sys-top"><span class="sys-ic">${glyph(t.glyph, 26)}</span>${moduleOn(t.id) ? '' : html`<span class="badge gray" title="Turned off for the company: only administrators see it">${icon('lock', 12)} Off</span>`}</span>
+      <strong class="sys-name" id="tool-name-${t.id}">${t.name}</strong>
+      <p id="tool-desc-${t.id}">${t.description}</p>
+      ${toolFigs(t).length ? html`<ul class="sys-figs" id="tool-figs-${t.id}">${toolFigs(t).map((f) => html`<li>${f}</li>`)}</ul>` : html`<ul class="int-feats" id="tool-figs-${t.id}" aria-label="What it does">${t.features.map((f) => html`<li>${f}</li>`)}</ul>`}
+      <span class="sys-open" aria-hidden="true">Open ${icon('chevronRight', 16)}</span>
     </a>`;
-  const toolMini = (t) => html`<a class="sys-mini int-mini tool-mini" href="#${t.home}" data-tool="${t.id}" title="Open ${t.name}"><span class="sys-ic">${glyph(t.glyph, 20)}</span><span class="grow"><strong>${t.short || t.name}</strong><small>${moduleOn(t.id) ? toolFigs(t)[0] || t.tagline : 'Off for the company'}</small></span></a>`;
+  const toolSub = (t) => (moduleOn(t.id) ? toolFigs(t)[0] || t.tagline : 'Off for the company');
+  const toolMini = (t) => html`<a class="sys-mini tool-mini" href="#${t.home}" data-tool="${t.id}" title="${t.short || t.name}: ${toolSub(t)}"><span class="sys-ic">${glyph(t.glyph, 20)}</span><span class="grow"><strong>${t.short || t.name}</strong><small>${toolSub(t)}</small></span></a>`;
   // The roadmap (0.87, QA HL-01): what is coming, in one quiet row at the end, open the first time
-  // and folded after that (it was cards taller than the modules people can open).
+  // and folded after that (it was cards taller than the modules people can open); once someone opens
+  // or folds it, it stays that way in this browser (0.90, QA HU-11).
   const ROADMAP_SEEN = 'core-home-roadmap-seen';
-  let roadmapSeen = false;
+  const ROADMAP_KEY = 'core-home-roadmap';
+  let roadmapOpen = true;
   try {
-    roadmapSeen = localStorage.getItem(ROADMAP_SEEN) === '1';
+    const kept = localStorage.getItem(ROADMAP_KEY);
+    if (kept === 'open' || kept === 'closed') roadmapOpen = kept === 'open';
+    else roadmapOpen = localStorage.getItem(ROADMAP_SEEN) !== '1';
     // Seen only once there was something in it (an administrator may have hidden it all for now).
     if (L.soon.length || L.integrations.length) localStorage.setItem(ROADMAP_SEEN, '1');
   } catch {}
-  const roadItem = (x, kind) => html`<li class="road-item${x.accent ? ` accent-${x.accent}` : ''}" data-${kind}="${x.id}" title="${x.name}: ${x.description}"><span class="road-ic" aria-hidden="true">${glyph(x.glyph, 18)}</span><span><strong>${x.short || x.name}</strong><small>${kind === 'integration' ? 'Integration' : 'Module'}</small></span></li>`;
+  // What each one is, written out (QA HU-12: only in a tooltip, which keyboard and touch never see);
+  // all grey, C-suite too (QA HL-18: its gold chip looked available).
+  const roadItem = (x, kind) => html`<li class="road-item" data-${kind}="${x.id}"><span class="road-ic" aria-hidden="true">${glyph(x.glyph, 18)}</span><span><strong>${x.short || x.name}</strong> <small>${kind === 'integration' ? 'Integration' : 'Module'}</small><span class="road-desc">${x.description}</span></span></li>`;
   const roadmap = () => (L.soon.length || L.integrations.length ? html`<section class="hub-wrap roadmap-section" id="roadmap-section" aria-labelledby="roadmap-heading">
-      <details class="roadmap" id="roadmap" ${roadmapSeen ? '' : 'open'}>
-        <summary><h2 id="roadmap-heading">${icon('clock')} Coming to CORE</h2><span class="muted small">${[L.soon.length && plural(L.soon.length, 'module'), L.integrations.length && plural(L.integrations.length, 'integration')].filter(Boolean).join(' and ')} · not available yet</span></summary>
+      <details class="roadmap" id="roadmap" ${roadmapOpen ? 'open' : ''}>
+        <summary><h2 id="roadmap-heading">${icon('clock')} Coming to CORE</h2><span class="muted small">${[L.soon.length && plural(L.soon.length, 'module'), L.integrations.length && plural(L.integrations.length, 'integration')].filter(Boolean).join(' and ')} · not available yet</span><span class="road-chev" aria-hidden="true">${icon('chevronDown', 18)}</span></summary>
         <ul class="road-row">${L.soon.map((m) => roadItem(m, 'module'))}${L.integrations.map((i) => roadItem(i, 'integration'))}</ul>
       </details>
     </section>` : '');
@@ -245,9 +353,10 @@ export async function launcherView(el) {
   // Administration: the Admin panel first, then shortcuts to the pages used most. Right after the
   // modules and tools for an administrator (QA HL-08: it was the last thing on the page).
   const adminTiles = () => [
+    // Lines short enough for one line (QA HL-6). "Users & Access" is that page's name everywhere.
     can('users.manage') && ['/admin/users', 'user-gear', 'Users & Access', 'Accounts and sign-in'],
-    can('settings.center') && ['/admin/config', 'magnifying-glass', 'Settings center', 'Every setting, its history and undo'],
-    can('devlog.view') && ['/admin/devlog', 'code', 'Dev log', 'What changed in each release', data.devlogNew],
+    can('settings.center') && ['/admin/config', 'magnifying-glass', 'Settings center', 'Every setting, with undo'],
+    can('devlog.view') && ['/admin/devlog', 'code', 'Dev log', 'Changes by release', data.devlogNew],
     can('feedback.view') && ['/admin/feedback', 'chat-circle-text', 'Feedback inbox', 'What users are telling you', data.feedbackNew],
   ].filter(Boolean).map(([href, ic, title, sub, count]) => html`<a class="admin-tile" href="#${href}"><span class="ic-box">${glyph(ic, 20)}</span><span class="grow"><strong>${title}</strong><small>${sub}</small></span>${count ? html`<span class="count">${count} new</span>` : icon('chevronRight', 16)}</a>`);
 
@@ -275,10 +384,16 @@ export async function launcherView(el) {
       <div class="sys-compact" id="sys-compact" role="region" aria-labelledby="sys-heading">${compactItems()}</div>
     </section>
     ${L.tools.length ? html`<section class="hub-wrap sys-section int-section tool-section${compactCls()}" id="tool-section" aria-labelledby="tool-heading">
-      <div class="card-head"><h2 id="tool-heading">${icon('toggles')} Tools</h2><span class="muted small">PDF Studio and other tools, whatever your module</span></div>
+      <div class="card-head"><h2 id="tool-heading">${icon('toggles')} Tools</h2><span class="muted small">${toolsLine()}</span></div>
       <div class="int-grid" id="tool-grid">${L.tools.map(toolCard)}</div>
       <div class="sys-compact" id="tool-compact">${L.tools.map(toolMini)}</div>
     </section>` : ''}`;
+  };
+  // What the Tools row holds, in words (QA HL-20: "PDF Studio and other tools" with PDF Studio alone).
+  const toolsLine = () => {
+    const names = L.tools.map((t) => t.short || t.name);
+    const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+    return L.tools.every((t) => TOOLS.some((x) => x.id === t.id)) ? `${list}, whatever your module` : list;
   };
   // An account kept to some modules (Event staff) whose modules are all off: name them (QA HU-06).
   const offForYou = () => (confinedTo(u) || []).filter((id) => !moduleOn(id)).map((id) => MODULES.find((m) => m.id === id)?.name).filter(Boolean);
@@ -286,9 +401,10 @@ export async function launcherView(el) {
 
   // The page: drawn at once (QA HL-03), and drawn again only if the modules or access changed.
   let refresh = () => {};
+  let formsReady = Promise.resolve();
   const paint = () => {
     mount(el, html`
-    <section class="today-line" id="today-line" aria-label="Today">${todayLine(u, data.entries, dueNow())}</section>
+    <section class="today-line" id="today-line" aria-label="Today">${todayLine(u, data.entries, dueNow(), pendingBand())}</section>
     ${modulesSection()}
     ${panelAccess()
       ? html`<section class="hub-wrap admin-section" id="admin-section" aria-labelledby="admin-heading">
@@ -296,7 +412,7 @@ export async function launcherView(el) {
           <a class="admin-panel-card" href="#/admin/dashboard" data-module="admin">
             <span class="ic-box">${glyph('shield-check', 26)}</span>
             <span class="grow"><strong>Admin panel</strong><small>Users and roles, modules, the Settings center, branding, sign-in security, records and backups${offCount() ? ` · ${offCount()} module${offCount() === 1 ? '' : 's'} off` : ''}</small></span>
-            <span class="sys-open">Open ${icon('chevronRight', 16)}</span>
+            <span class="sys-open" aria-hidden="true"><span class="open-word">Open</span> ${icon('chevronRight', 16)}</span>
           </a>
           <div class="admin-tiles" id="admin-tiles">${adminTiles()}</div>
         </section>`
@@ -310,9 +426,31 @@ export async function launcherView(el) {
     const wrap = el.querySelector('#sys-carousel');
     refresh = wrap ? modulesCarousel(wrap) : () => {};
     // Company-wide forms (Document circulation, 0.70), once they load; hidden when there are none.
-    homeForms(el.querySelector('#forms-section'));
+    // Their height last time is kept for them meanwhile, at the same width and view (QA HL-19).
+    const forms = el.querySelector('#forms-section');
+    const f = data.shape?.forms;
+    if (f?.h && f.view === view && Math.abs(f.w - window.innerWidth) < 40) {
+      forms.hidden = false;
+      forms.style.minHeight = `${f.h}px`;
+      forms.setAttribute('aria-busy', 'true');
+    }
+    formsReady = homeForms(forms).finally(() => {
+      if (!forms.isConnected) return;
+      forms.style.minHeight = '';
+      forms.removeAttribute('aria-busy');
+      if (!forms.childElementCount) forms.hidden = true;
+      keepShape({ forms: { view, w: window.innerWidth, h: forms.hidden ? 0 : forms.offsetHeight } });
+    });
   };
   const dueNow = () => ({ ...data.due, approvals: data.approvals });
+  // While the counts load: as many link places as last time (the first time, one for an approver's
+  // requests and one for project tasks), and the note about a missed clock-out if there was one.
+  const pendingBand = () => {
+    if (data.loaded) return null;
+    const s = data.shape;
+    if (s) return { links: s.links || 0, missed: Boolean(s.missed) && keepsAttendance() };
+    return { links: Math.min(3, (u.isApprover && mayUseModule('hr') ? 1 : 0) + (can('pm.view') || u.inProjects ? 1 : 0)), missed: false };
+  };
 
   // The figures and counts, into the page as it is (the focus stays where it was).
   const fill = () => {
@@ -334,7 +472,8 @@ export async function launcherView(el) {
     if (focusedPin) el.querySelector(`[data-pin="${focusedPin}"]`)?.focus({ preventScroll: true });
     else if (focusedModule && !focusedModule.isConnected) {
       const key = focusedModule.dataset.module ? `[data-module="${focusedModule.dataset.module}"]` : `[data-tool="${focusedModule.dataset.tool}"]`;
-      const again = el.querySelector(`${view === 'compact' ? '.sys-compact' : '.sys-track, .int-grid'} ${key}`);
+      // Each container with the key (0.90 bug hunt: ".sys-track, .int-grid KEY" matched the track itself).
+      const again = el.querySelector(view === 'compact' ? `.sys-compact ${key}` : `.sys-track ${key}, .int-grid ${key}`);
       (again?.matches('a') ? again : again?.querySelector('a'))?.focus({ preventScroll: true });
     }
   };
@@ -343,10 +482,10 @@ export async function launcherView(el) {
   // new state; the greeting, the date and the time since clocking in keep up while the page is open.
   let busy = false;
   const band = () => el.querySelector('#today-line');
-  const stateOf = () => (data.entries ? attendanceToday(data.entries) : null);
+  const stateOf = () => (data.entries && data.entries !== LOAD_FAILED ? attendanceToday(data.entries) : null);
   let drawn = '';
   const drawBand = (focus) => {
-    mount(band(), todayLine(u, data.entries, dueNow()));
+    mount(band(), todayLine(u, data.entries, dueNow(), pendingBand()));
     drawn = JSON.stringify([stateOf()?.state, stateOf()?.canIn, Boolean(stateOf()?.missed)]);
     if (focus) (band().querySelector('#today-clock-btn') || band().querySelector('#today-clock'))?.focus({ preventScroll: true });
   };
@@ -357,6 +496,15 @@ export async function launcherView(el) {
   let tick = 0;
   paint();
   wire();
+  // A link followed from the home: where to come back to (capture: before the page changes).
+  el.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href]');
+    // Not a link opened in another tab or window (0.90 bug hunt): this tab stays on the home.
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (a && el.contains(a) && !e.defaultPrevented) rememberReturn(el, a);
+  }, true);
+  const back = returning();
+  back.restore();
   // Then everything that needs the server, at once; the page fills in as one.
   const was = JSON.stringify([ctx.modules, roleOverrides()]);
   const [, loaded, approvals, entries, devlogNew, feedbackNew] = await Promise.all([
@@ -369,7 +517,7 @@ export async function launcherView(el) {
     can('feedback.view') ? api.get('/api/feedback/summary').then((r) => r.new).catch(() => 0) : 0,
   ]);
   if (!el.isConnected || el.homeToken !== token) return () => {}; // left before it loaded: no timer
-  Object.assign(data, { stats: loaded.stats, due: loaded.due, approvals: approvals?.pending || 0, entries, devlogNew, feedbackNew });
+  Object.assign(data, { stats: loaded.stats, due: loaded.due, approvals: approvals?.pending || 0, entries, devlogNew, feedbackNew, loaded: true });
   // The CORE home always shows the modules and access as they are now (an administrator may have
   // turned a module off or changed an account type since this page was loaded).
   if (JSON.stringify([ctx.modules, roleOverrides()]) !== was) {
@@ -379,6 +527,16 @@ export async function launcherView(el) {
     wire();
   }
   fill();
+  back.restore(true);
+  // Only while this drawing of the home is on screen (0.90 bug hunt: the forms could settle on the next page).
+  formsReady.then(() => {
+    if (el.isConnected && el.homeToken === token) back.restore(true);
+  });
+  keepShape({
+    links: dueLinks(dueNow()).length,
+    missed: Boolean(stateOf()?.missed),
+    figs: Object.fromEntries(Object.entries(data.stats).map(([id, f]) => [id, f.length])),
+  });
 
   // Every minute: the words change in place; the band is drawn again only when the day's state
   // changes (past midnight, or a shift left open too long), and not while it is being used.
@@ -403,14 +561,29 @@ export async function launcherView(el) {
       // top of the page, because the button is disabled while it works).
       const hadFocus = band().contains(document.activeElement) || document.activeElement === document.body;
       try {
+        if (btn.dataset.action === 'retry') {
+          btn.disabled = true;
+          data.entries = await recentEntries();
+          drawBand(hadFocus);
+          return;
+        }
         await clockFromButton(btn, btn.dataset.action);
         // Read again whatever happened: a refusal from a page left open (clocked in on another
         // device) shows the day as it is (QA HU-11).
-        data.entries = (await recentEntries()) || data.entries;
+        const again = await recentEntries();
+        if (again !== LOAD_FAILED) data.entries = again || data.entries;
         drawBand(hadFocus);
       } finally {
         busy = false;
       }
+    });
+    // Opened or folded by the person (not the page being drawn): kept (QA HU-11).
+    el.querySelector('#roadmap')?.addEventListener('toggle', (e) => {
+      if (e.target.open === roadmapOpen) return;
+      roadmapOpen = e.target.open;
+      try {
+        localStorage.setItem(ROADMAP_KEY, roadmapOpen ? 'open' : 'closed');
+      } catch {}
     });
     el.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
       view = b.dataset.view;

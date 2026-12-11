@@ -29,6 +29,26 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.90.0-alpha',
+    date: '2026-12-11',
+    title: 'CORE home: the design review\'s remaining findings',
+    modules: ['system', 'hr', 'projects'],
+    notes: 'Asked for: "fix the low findings too". The detailed Low list of the home QA had been lost with the earlier scratch files, so both testers ran again on a local demo copy: 2 Medium and 32 Low findings, fixed here except one (HL-11: "Users & Access" stays, it is that page\'s name everywhere). Layout shift on a phone while the home loads: 0.002-0.007 on a return visit and 0.045-0.063 on a first one (was 0.08-0.14).',
+    changes: [
+      ['fixed', 'hr', 'CORE home: when your attendance cannot be read, the Today line says "Couldn\'t load your attendance." with Try again and a link to My Home (the line and the Clock in button vanished without a word).'],
+      ['fixed', 'system', 'CORE home: the page no longer jumps while its figures load: the Today line\'s links, the missed clock-out note, the cards\' figures and the forms keep the room they took last time (only counts and a height are kept, per account).'],
+      ['fixed', 'system', 'CORE home: drawn once at sign-in (every request went twice, and "Coming to CORE" was already folded on the first visit). "Coming to CORE" stays open or folded as you leave it, says what each item is in words (not only in a tooltip), has a chevron and a heading like the others, and C-suite is grey like the rest.'],
+      ['fixed', 'system', 'CORE home: Back returns to where you were (scroll, the modules\' and forms\' rows) with the tile or link you chose focused; Projects → My work at the overdue tasks no longer hides the heading under the top bar.'],
+      ['new', 'system', 'Skip to content, the first Tab on every page; the browser tab and history name each page ("CORE home · CORE · ERP by Lancaster", "Forms & downloads · …").'],
+      ['fixed', 'system', 'Bug hunt: after signing out (or the session ending) the browser tab says "CORE · ERP by Lancaster" again, not the last page\'s heading (which can be a person\'s name), and the next account\'s CORE home does not open where the last one left it. Back from a card in Cards focuses that card, not the first one.'],
+      ['improved', 'system', 'CORE home: dates month first ("Friday, December 11"; "You didn\'t clock out on Thu, Dec 10"), as everywhere else in CORE; "Project tasks" with "3 overdue" in place of "Tasks due 3 late".'],
+      ['improved', 'system', 'CORE home: IT Assets for someone who sees only their own equipment says "The equipment assigned to you"; HR for someone who only reads employee records (a project manager) "The employee directory". Compact tiles have two lines for their figure and the whole line in the tooltip.'],
+      ['improved', 'system', 'Forms & downloads → All N opens the company-wide forms as a page of the CORE home (no module\'s side menu), with "CORE home" to go back.'],
+      ['fixed', 'system', 'CORE home accessibility: module and tool cards are named by their module, with the description and figures read after it; the forms\' sliding row is a list again; the roadmap\'s "+" is no longer read aloud; every link has the same focus ring.'],
+      ['improved', 'system', 'CORE home look: tool cards like module cards; one name per card ("Open"); the admin tiles the size of the module tiles; the Today line\'s boxes one height; the carousel dots 3 : 1; Clock in visible in dark; locked tiles sunk, not raised, in dark; hovers you can see on Cards / Compact and Download; form tiles on a phone the height of the others; the Tools line names its tools.'],
+    ],
+  },
+  {
     version: '0.89.0-alpha',
     date: '2026-12-11',
     title: 'PDF Studio: every file keeps its text and design',

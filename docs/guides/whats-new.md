@@ -9,6 +9,16 @@ order: 2
 
 ## December 2026
 
+### The CORE home: the rest of the design review (0.90.0)
+
+- **The page stays still while it loads.** The Today line, the cards' figures and the forms keep their room while they arrive, so a tap lands where you aimed.
+- **If your attendance can't be read**, the Today line says so, with **Try again** and a link to **My Home**, instead of losing the **Clock in** button. See [Getting started](getting-started#walkthrough).
+- **Back brings you back where you were** on the CORE home, with the tile or link you chose selected. **Skip to content** is the first **Tab** on every page, and each page has its own name in your browser's tab.
+- **Dates read month first**, as everywhere else in CORE (*Friday, December 11*; *You didn't clock out on Thu, Dec 10*). The link to your project tasks is **Project tasks**, with the number *overdue* in red. See [Projects](projects).
+- **Coming to CORE** stays open or folded as you leave it, and says what each item is.
+- **IT Assets** says *The equipment assigned to you* when that is what you see; **HR Management** says *The employee directory* when you only read employee records. **All** under **Forms & downloads** opens the company-wide forms on a page of the CORE home, with **CORE home** to go back.
+- Cards and tiles are easier to read with a screen reader, and dark mode shows **Clock in** and locked tiles clearly.
+
 ### Every file you add to PDF Studio keeps its text and design (0.89.0)
 
 - **Documents look as they do in Word.** Word, OpenDocument, Rich Text and .doc files keep their page size and margins, headers and footers, fonts, sizes, colours, highlights, spacing, indents, and tables with their widths, borders and shading. Excel and OpenDocument sheets keep their column widths, cell colours, borders and fonts; web pages and e-mails their colours and sizes. See [Turn a Word, Excel or PowerPoint file into a PDF](pdf-studio#turn-a-word-excel-or-powerpoint-file-into-a-pdf).

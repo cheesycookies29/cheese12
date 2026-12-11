@@ -88,6 +88,8 @@ The screenshot script also creates the first administrator, `admin` (password `G
   Shots run in order on one server, so later shots see these changes.
 - `click` (optional): Playwright selectors clicked in order after the page loads, e.g. `text=Approve`,
   `#add`, `tr[data-href] >> nth=0`.
+- `storage` (optional): what the browser remembers before the page opens, as `localStorage` items,
+  e.g. `{ "core-home-roadmap": "open" }` for **Coming to CORE** left open.
 - `files`, `select`, `fill` (optional): files chosen in a file box (paths from the repo), options picked,
   text typed, in that order after `click`; then `after` (optional): selectors clicked last, e.g. the
   **Upload** button of the dialog the chosen files opened.

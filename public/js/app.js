@@ -155,6 +155,9 @@ const routes = [
   ['/tools/pdf', pdfStudioView, 'auth', 'pdf'],
   // Document circulation (0.70): a module's Forms & downloads, and the screen of those who keep its
   // forms. Shown inside the module that is open, like your own pages.
+  // The company-wide forms ("All N" on the CORE home): a page of the home, without a module's
+  // menu (QA HU-7: it opened inside the first module, next to that module's own Forms & downloads).
+  ['/forms/home', formsView, 'auth', null],
   ['/forms/:module', formsView, 'auth', 'user'],
   ['/circulation', formsAdminView, 'forms', 'user'],
   ['/circulation/:module', formsAdminView, 'forms', 'user'],
@@ -751,13 +754,24 @@ async function navigate() {
   runCleanup();
   refreshBadge();
   refreshCount();
+  // The page before this one (the CORE home puts back where you were when you come back from it).
+  ctx.prevPath = ctx.path || null;
+  ctx.path = path;
   // A fresh container per page, so listeners a view attached to it can't fire on the next page.
   const old = document.getElementById('app');
   const el = old.cloneNode(false);
   old.replaceWith(el);
   window.scrollTo(0, 0);
+  // The heading is often drawn before the page's data arrives: the title follows it.
+  const titleWatch = new MutationObserver(() => {
+    if (el.isConnected) document.title = titleFor(el, path);
+  });
+  titleWatch.observe(el, { childList: true, subtree: true, characterData: true });
+  setTimeout(() => titleWatch.disconnect(), 5000);
+  document.title = titleFor(el, path);
   try {
     cleanup = await match.view(el, params, query);
+    if (el.isConnected) document.title = titleFor(el, path);
   } catch (err) {
     // A deleted record or an old link: a way back into the module, not out of CORE.
     const home = (match.module === 'system' ? '/admin/dashboard' : match.module && moduleHome(match.module === 'user' ? ctx.module : match.module)) || homeRoute();
@@ -774,6 +788,11 @@ function setMode(mode) {
 function showAuth(view) {
   runCleanup();
   setMode('auth-mode');
+  // Nothing of the last account's pages is kept: not the tab's title (it may be a person's name),
+  // nor where the CORE home was left (0.90 bug hunt).
+  document.title = BASE_TITLE;
+  ctx.path = null;
+  ctx.prevPath = null;
   mount(document.getElementById('app'), '');
   view(document.getElementById('auth'), { onSignedIn: () => boot({ fresh: true }), onSignOut: signOut });
 }
@@ -803,7 +822,15 @@ async function boot({ fresh = false } = {}) {
   startBell();
   startChat();
   // Just signed in: the CORE home, unless they came by a task's link (/t/LEA-12), which opens it.
-  if ((fresh && !/^#\/t\/[A-Za-z0-9-]+$/.test(location.hash)) || !location.hash || location.hash === '#/') location.hash = `#${homeRoute()}`;
+  // Changing the address opens the page (hashchange): opened here only when it stays the same, so
+  // the home is drawn once (QA HU-2: twice, which also folded "Coming to CORE" on the first visit).
+  if ((fresh && !/^#\/t\/[A-Za-z0-9-]+$/.test(location.hash)) || !location.hash || location.hash === '#/') {
+    const target = `#${homeRoute()}`;
+    if (location.hash !== target) {
+      location.hash = target;
+      return;
+    }
+  }
   navigate();
 }
 
@@ -818,6 +845,29 @@ async function signOut() {
 ctx.signOut = signOut;
 ctx.moduleHome = moduleHome;
 ctx.changePassword = openChangePassword;
+
+// Skip to content (QA HU-5): past the top bar and the menu, to the page (the address is the page's
+// route, so the link moves the focus itself).
+document.getElementById('skip-link')?.addEventListener('click', (e) => {
+  e.preventDefault();
+  const main = document.getElementById('app');
+  const to = main.querySelector('h1') || main;
+  if (!to.hasAttribute('tabindex')) {
+    to.setAttribute('tabindex', '-1');
+    to.addEventListener('blur', () => to.removeAttribute('tabindex'), { once: true });
+  }
+  to.focus();
+});
+
+// The browser tab's title (QA HU-8): the page's own name, so history and screen readers tell pages
+// apart. The CORE home is "CORE home"; other pages by their heading.
+const BASE_TITLE = document.title;
+function titleFor(el, path) {
+  if (path === '/launcher') return `CORE home · ${BASE_TITLE}`;
+  const h1 = el.querySelector('h1');
+  const text = (h1?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  return text ? `${text} · ${BASE_TITLE}` : BASE_TITLE;
+}
 
 // A dialog belongs to the page it was opened on: changing page closes it.
 window.addEventListener('hashchange', () => document.querySelectorAll('.modal-backdrop').forEach((b) => b.remove()));

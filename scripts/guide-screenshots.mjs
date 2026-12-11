@@ -113,6 +113,8 @@ try {
       const context = await b.newContext(contextOpts);
       if (s.dark) await context.addInitScript(() => localStorage.setItem('core-theme', 'dark'));
       else await context.addInitScript(() => localStorage.setItem('core-theme', 'light'));
+      // "storage": what this browser remembers before the page opens (e.g. the roadmap left open).
+      if (s.storage) await context.addInitScript((items) => { for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v); }, s.storage);
       return context.newPage();
     };
     let page = await newPage(browser);

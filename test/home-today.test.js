@@ -30,10 +30,10 @@ test('the greeting follows Philippine time at the boundary hours, not the comput
   // 4:30 PM in London is already half past midnight in Manila: Wednesday, and morning.
   const lateUtc = new Date('2026-12-01T16:30:00Z');
   assert.equal(greetingAt(lateUtc), 'Good morning');
-  assert.equal(dateLabel(lateUtc), 'Wednesday 2 December');
+  assert.equal(dateLabel(lateUtc), 'Wednesday, December 2');
   assert.equal(manilaClock(lateUtc).date, '2026-12-02');
-  assert.equal(dateLabel(at('2026-12-09T18:00')), 'Wednesday 9 December');
-  assert.equal(dateLabel(at('2027-01-01T08:00')), 'Friday 1 January');
+  assert.equal(dateLabel(at('2026-12-09T18:00')), 'Wednesday, December 9');
+  assert.equal(dateLabel(at('2027-01-01T08:00')), 'Friday, January 1');
   // The home no longer reads the browser's hour or date for the greeting.
   assert.doesNotMatch(launcher, /getHours\(\)/);
   assert.doesNotMatch(launcher, /toLocaleDateString\('en-PH', \{ weekday/);
@@ -55,7 +55,7 @@ test('attendance: not clocked in, in since, clocked out, leave and a remote day;
   // Left open from yesterday (forgot to clock out): still in, with the day.
   const open = attendanceToday([{ date: '2026-12-01', type: 'work', timeIn: '22:00', timeOut: null }], now);
   assert.equal(open.state, 'in');
-  assert.equal(attendanceText(open), 'In since Tue 1 Dec 10:00 PM · 13 h 52 min');
+  assert.equal(attendanceText(open), 'In since Tue, Dec 1, 10:00 PM · 13 h 52 min');
 
   const done = attendanceToday([{ date: '2026-12-02', type: 'work', timeIn: '08:42', timeOut: '18:01' }], at('2026-12-02T19:00'));
   assert.deepEqual([done.state, done.canIn, done.canOut], ['done', false, false], 'once a day: no Clock in after clocking out');
@@ -81,10 +81,10 @@ test('which links show for which counts: only numbers above zero, at most three,
   const all = dueLinks({ approvals: 2, myOpen: 5, myOverdue: 1, ticketReplies: 1 });
   assert.deepEqual(all.map((l) => [l.label, l.count, l.href, Boolean(l.late)]), [
     ['Approvals', '2', '#/approvals', false],
-    ['Tasks due', '1 late', '#/projects/my-work?group=overdue', true],
+    ['Project tasks', '1 overdue', '#/projects/my-work?group=overdue', true],
     ['Ticket reply', '1', '#/helpdesk/mine', false],
   ]);
-  assert.deepEqual(dueLinks({ myOpen: 3 }).map((l) => [l.label, l.count, Boolean(l.late)]), [['My tasks', '3', false]], 'open tasks, none late');
+  assert.deepEqual(dueLinks({ myOpen: 3 }).map((l) => [l.label, l.count, Boolean(l.late)]), [['Project tasks', '3', false]], 'open tasks, none late');
   assert.deepEqual(dueLinks({ approvals: 1 }).map((l) => l.id), ['approvals']);
   assert.equal(dueLinks({ ticketReplies: 2 })[0].label, 'Ticket replies');
   assert.match(all[0].title, /^2 requests waiting for your decision$/);
@@ -163,7 +163,7 @@ test('0.87 (QA HU-01): a forgotten clock-out is never closed with today\'s time;
   assert.equal(forgot.canIn, true);
   assert.equal(forgot.canOut, false);
   assert.equal(forgot.missed.date, '2026-12-10');
-  assert.equal(missedText(forgot), "You didn't clock out on Thu 10 Dec. Ask HR to correct that day's record.");
+  assert.equal(missedText(forgot), "You didn't clock out on Thu, Dec 10. Ask HR to correct that day's record.");
   // Through the API: the server refuses the clock-out, keeps the old day open for HR, and clocks in today.
   const db = openDb(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'core-forgot-')), 'db.json'));
   const handle = createApi(db);
@@ -191,7 +191,7 @@ test('0.87 (QA HU-01): a forgotten clock-out is never closed with today\'s time;
   db.data.timeEntries.push({ id: 'old-open', employeeId: emp.id, date: oldDate, type: 'work', timeIn: '08:05', timeOut: null });
   const out = await ana('POST', '/api/me/clock', { action: 'out' });
   assert.equal(out.status, 409);
-  assert.match(out.data.error, /^You didn't clock out on \w{3} \d{1,2} \w{3}, so that day's record stays open for HR to correct\./);
+  assert.match(out.data.error, /^You didn't clock out on \w{3}, \w{3} \d{1,2}, so that day's record stays open for HR to correct\./);
   assert.equal(db.data.timeEntries.find((e) => e.id === 'old-open').timeOut, null, 'the forgotten day is not closed with today\'s time');
   const inToday = await ana('POST', '/api/me/clock', { action: 'in', locationError: 'denied' });
   assert.ok(!(inToday.status >= 400), JSON.stringify(inToday.data));
@@ -263,7 +263,7 @@ test('0.87 (QA HU-02, HU-03): clocking out asks first, and the carousel arrows k
 
 test('0.87 (QA HL-01..04, HU-06): roadmap at the end, tools first for a tools-only account, an empty state, forms follow Compact', () => {
   // What cannot be opened yet: one row at the end, folded after the first visit.
-  assert.match(launcher, /<details class="roadmap" id="roadmap" \$\{roadmapSeen \? '' : 'open'\}>/);
+  assert.match(launcher, /<details class="roadmap" id="roadmap" \$\{roadmapOpen \? 'open' : ''\}>/);
   assert.match(launcher, /if \(L\.soon\.length \|\| L\.integrations\.length\) localStorage\.setItem\(ROADMAP_SEEN, '1'\)/, 'seen only when it had something in it');
   assert.doesNotMatch(launcher, /soonCard|coming soon<\/span>/i, 'no coming-soon cards among the modules');
   // Event staff (tools only) find their tools first; nothing to open says why.
@@ -302,4 +302,74 @@ test('0.87 bug hunt: Users & Access shows the same line under a name as the top 
   const users = read('public/js/views/users.js');
   assert.doesNotMatch(users, /u\.companyRole \|\| 'Employee'/);
   assert.match(users, /companyRoleOf\(u, \{ position: emp\?\.position \}\)/);
+});
+
+test('0.90 (QA of the home, Low findings): dates month first, "overdue" for project tasks, self-service wording, a page of its own for the company forms', () => {
+  // HU-10, HL-9: one order of dates on the home, as the rest of CORE.
+  assert.equal(dateLabel(at('2026-12-11T09:00')), 'Friday, December 11');
+  // HL-10: the Today line says "overdue" and counts project tasks only, and says so.
+  assert.deepEqual(dueLinks({ myOpen: 5, myOverdue: 3 }).map((l) => [l.label, l.count]), [['Project tasks', '3 overdue']]);
+  // HU-6: IT Assets as My Assets, HR as a directory, say what they are for that person.
+  const modules = read('shared/modules.js');
+  assert.match(modules, /selfTagline: 'The equipment assigned to you'/);
+  assert.match(modules, /viewTagline: 'The employee directory'/);
+  assert.match(launcher, /id === 'assets' \? !can\('assets\.view'\)/);
+  // HU-7: "All N" opens the company forms without a module's menu, with the way back to the home.
+  const app = read('public/js/app.js');
+  assert.ok(app.indexOf("['/forms/home', formsView, 'auth', null]") > -1 && app.indexOf("['/forms/home'") < app.indexOf("['/forms/:module'"), 'matched before the module forms');
+  const forms = read('public/js/views/forms.js');
+  assert.match(forms, /const moduleId = params\.module \|\| 'home';/);
+  assert.match(forms, /<a href="#\/launcher">CORE home<\/a>/);
+  // HU-14: the forms' sliding row stays a list inside the section's one region.
+  assert.doesNotMatch(forms, /<ul class="sys-track fm-track"[^>]*role="region"/);
+});
+
+test('0.90 (QA HU-5, HU-8, HU-11..13, HU-15): skip link, page titles, the roadmap kept as left, written out, and module cards named by their module', () => {
+  const index = read('public/index.html');
+  const app = read('public/js/app.js');
+  assert.match(index, /<div class="app">\s*<a class="skip-link" id="skip-link" href="#">Skip to content<\/a>/);
+  assert.match(app, /if \(path === '\/launcher'\) return `CORE home · \$\{BASE_TITLE\}`;/);
+  // The roadmap: opened or folded by the person is kept; drawing the page does not count.
+  assert.match(launcher, /if \(e\.target\.open === roadmapOpen\) return;/);
+  assert.match(launcher, /localStorage\.setItem\(ROADMAP_KEY, roadmapOpen \? 'open' : 'closed'\)/);
+  assert.match(launcher, /<span class="road-desc">\$\{x\.description\}<\/span>/, 'written out, not a tooltip');
+  assert.doesNotMatch(launcher, /class="road-item[^"]*" [^>]*title=/);
+  assert.doesNotMatch(css, /\.roadmap summary::after \{ content: '\+'/, 'no "+" read aloud');
+  assert.match(launcher, /aria-labelledby="card-name-\$\{m\.id\}" aria-describedby="card-desc-\$\{m\.id\} card-figs-\$\{m\.id\}"/);
+  assert.match(launcher, /<span class="sys-open" aria-hidden="true">Open \$\{icon\('chevronRight', 16\)\}<\/span>/, 'one name per card (QA HL-8)');
+});
+
+test('0.90 (QA HL-1, HL-12..14, HL-19): the page keeps its size while loading; dots, Clock in and locked tiles read right', () => {
+  // Places for the links, figures and forms as many as last time, for this account only.
+  assert.match(launcher, /return s && s\.user === ctx\.user\.id \? s : null;/);
+  assert.match(launcher, /pending\?\.links \? html`<div class="today-due skel" aria-hidden="true">/);
+  assert.match(launcher, /const wait = !data\.loaded && !off \? data\.shape\?\.figs\?\.\[m\.id\] \?\? 2 : 0;/);
+  assert.match(launcher, /forms\.style\.minHeight = `\$\{f\.h\}px`;/);
+  // Carousel dots: 3 : 1 against the page in light (they were 2.08 : 1).
+  const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const mix = (a, b, p) => `#${hex(a).map((v, i) => Math.round(v * p + hex(b)[i] * (1 - p)).toString(16).padStart(2, '0')).join('')}`;
+  assert.match(css, /\.sys-dots button::before \{[^}]*color-mix\(in srgb, var\(--muted\) 80%, var\(--surface\)\)/);
+  assert.ok(contrast(mix('#636a76', '#ffffff', 0.8), '#f5f6f8') >= 3, 'light');
+  assert.ok(contrast(mix('#94a3b8', '#111827', 0.8), '#0b1120') >= 3, 'dark');
+  assert.match(css, /:root\[data-theme='dark'\] \.today-btn\.primary \{ background: var\(--brand-text\);/);
+  assert.match(css, /:root\[data-theme='dark'\] :is\(\.sys-card\.locked, \.sys-mini\.locked\) \{ background: var\(--bg\); \}/);
+});
+
+test('0.90 bug hunt: Back finds the card chosen, waits for the home to be on screen, and keeps nothing of the last account', () => {
+  // The redrawn card is found inside each container, not the container itself.
+  assert.doesNotMatch(launcher, /'\.sys-track, \.int-grid'\} \$\{key\}/);
+  assert.match(launcher, /`\.sys-track \$\{key\}, \.int-grid \$\{key\}`/);
+  // The forms settling after the home was left change nothing on the next page.
+  assert.match(launcher, /formsReady\.then\(\(\) => \{\n\s+if \(el\.isConnected && el\.homeToken === token\) back\.restore\(true\);/);
+  // Tied to the account; a link opened in another tab records nothing.
+  assert.match(launcher, /user: ctx\.user\?\.id,/);
+  assert.match(launcher, /const ok = s && s\.user === ctx\.user\?\.id && /);
+  assert.match(launcher, /if \(e\.button !== 0 \|\| e\.ctrlKey \|\| e\.metaKey \|\| e\.shiftKey \|\| e\.altKey\) return;/);
+  // Signed out or timed out: the tab's title (a person's name, perhaps) and the home's place go.
+  const app = read('public/js/app.js');
+  const auth = app.slice(app.indexOf('function showAuth('), app.indexOf('async function boot('));
+  assert.match(auth, /document\.title = BASE_TITLE;/);
+  assert.match(auth, /ctx\.path = null;\n\s+ctx\.prevPath = null;/);
+  // Three tools read "A, B and C".
+  assert.match(launcher, /const list = names\.length === 1 \? names\[0\] : `\$\{names\.slice\(0, -1\)\.join\(', '\)\} and /);
 });

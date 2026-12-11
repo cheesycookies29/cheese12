@@ -525,6 +525,8 @@ section.hub-wrap { margin-top: 28px; }
 .today-link.late b { color: var(--danger); }
 .today-clock[data-state='loading'] { color: var(--muted); }
 .today-clock[data-state='loading'] .today-dot { background: var(--border-strong); }
+.today-clock[data-state='error'] .today-dot { background: var(--danger); }
+.today-alt { font-size: 13px; padding-right: 8px; white-space: nowrap; }
 .today-missed { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--warn-soft, color-mix(in srgb, var(--warn) 12%, var(--surface))); color: var(--text); font-size: 13px; }
 .today-missed svg { color: var(--warn); flex: none; }
 .today-att { white-space: normal; }
@@ -560,7 +562,7 @@ section.hub-wrap { margin-top: 28px; }
 .sys-dots[hidden] { display: none; }
 /* 24px targets around small dots. */
 .sys-dots button { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 4px; border: 0; background: none; cursor: pointer; }
-.sys-dots button::before { content: ''; width: 8px; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 55%, var(--surface)); transition: width 0.2s, background 0.2s; }
+.sys-dots button::before { content: ''; width: 8px; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 80%, var(--surface)); transition: width 0.2s, background 0.2s; }
 .sys-dots button:hover::before { background: var(--muted); }
 .sys-dots button[aria-current='true']::before { width: 22px; background: var(--brand-text); }
 .sys-dots button:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 0; border-radius: 999px; }
@@ -914,6 +916,8 @@ h2.spaced { margin-top: 22px; }
 .report-flag { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--maroon); }
 .my-reports { display: grid; gap: 14px; }
 .my-report { border: 1px solid var(--border); border-left: 4px solid var(--gold-bright); border-radius: 8px; padding: 14px 16px; scroll-margin-top: 20px; }
+/* My work's groups clear the sticky top bar when a link scrolls to one (QA HU-4). */
+.pm-mywork { scroll-margin-top: calc(var(--topbar) + 12px); }
 .my-report header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
 .my-report .report-text { color: var(--muted); }
 
@@ -5153,8 +5157,6 @@ a.dm-main:hover strong { color: var(--brand-text); }
 .roadmap { border-top: 1px solid var(--border); padding-top: 4px; }
 .roadmap summary { display: flex; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; cursor: pointer; list-style: none; padding: 10px 0; min-height: 44px; }
 .roadmap summary::-webkit-details-marker { display: none; }
-.roadmap summary::after { content: '+'; margin-left: auto; color: var(--muted); font-size: 18px; line-height: 1; }
-.roadmap[open] summary::after { content: '–'; }
 .roadmap summary h2 { margin: 0; font-size: 15px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
 .roadmap summary:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; border-radius: 6px; }
 .road-row { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -5162,7 +5164,6 @@ a.dm-main:hover strong { color: var(--brand-text); }
 .road-item strong { display: block; font-size: 13px; font-weight: 600; color: var(--text); line-height: 1.2; }
 .road-item small { display: block; font-size: 11.5px; color: var(--muted); }
 .road-ic { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); filter: grayscale(1); flex: none; }
-.road-item.accent-gold .road-ic { background: var(--accent-soft); color: var(--gold-text); filter: none; }
 /* PDF Studio page editor (0.88): the document's own styles and colours */
 .ps-ed-fontnote { margin: -4px 0 0; color: var(--muted); }
 .ps-ed-docstyles { display: flex; flex-direction: column; gap: 6px; }
@@ -5174,3 +5175,70 @@ a.dm-main:hover strong { color: var(--brand-text); }
 .ps-ed-doccolors small { flex-basis: 100%; }
 .grid.two.ps-ed-sizefont { grid-template-columns: minmax(64px, 84px) minmax(0, 1fr); }
 .ps-ed-sizefont select { width: 100%; text-overflow: ellipsis; }
+
+/* Skip to content (QA HU-5): out of sight until it has the keyboard's focus. */
+.skip-link { position: absolute; left: 12px; top: -60px; z-index: 1000; padding: 10px 16px; border-radius: 8px; background: var(--surface); color: var(--brand-text); border: 2px solid var(--brand-text); font-weight: 600; text-decoration: none; }
+.skip-link:focus { top: 8px; }
+
+/* ----- CORE home, 0.90 (the Low findings of the home's design QA) ----- */
+/* Compact: two lines under every name, used or not, so a figure is never cut mid-word and every
+   tile is the same height (QA HU-9, HL-2); form tiles: two lines for the name, one for its kind. */
+.sys-mini small { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.35; min-height: 2.7em; }
+.fm-mini strong { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 2.5em; }
+.fm-mini small { white-space: nowrap; display: block; min-height: 0; }
+/* Form tiles on a phone: the download mark in the corner, as the star is (QA HL-17). */
+@media (max-width: 560px) {
+  .fm-mini > svg { position: absolute; top: 12px; right: 12px; }
+  .fm-mini strong { padding-right: 22px; }
+}
+/* The Today line: one height for its boxes (QA HL-3). */
+.today-link { min-height: 44px; border-radius: 10px; }
+/* Places for what is loading (QA HL-1): the size it had last time, grey, still. */
+.today-due.skel .today-link { width: 132px; border-style: dashed; background: var(--surface-2); }
+.today-missed.skel { min-height: 37px; background: var(--surface-2); }
+@media (max-width: 560px) { .today-missed.skel { min-height: 56px; } }
+/* With touch the button inside is 44 px: the box is that tall while it loads too. */
+@media (pointer: coarse) { .today-clock { min-height: 54px; } }
+.sys-figs.skel li { height: 15px; }
+.sys-figs.skel li::before { display: none; }
+.sys-figs.skel li::after { content: ''; display: block; height: 10px; width: 70%; border-radius: 6px; background: var(--surface-2); }
+.sys-figs.skel li + li::after { width: 52%; }
+/* Clock in in dark: the lighter brand colour, as the selected Cards/Compact button (QA HL-13). */
+:root[data-theme='dark'] .today-btn.primary { background: var(--brand-text); border-color: var(--brand-text); color: var(--bg); }
+:root[data-theme='dark'] .today-btn.primary:hover { background: color-mix(in srgb, var(--brand-text) 85%, #fff); border-color: color-mix(in srgb, var(--brand-text) 85%, #fff); }
+/* No access in dark: sunk into the page, not raised above it (QA HL-14). */
+:root[data-theme='dark'] :is(.sys-card.locked, .sys-mini.locked) { background: var(--bg); }
+/* One focus ring everywhere (QA HL-15). */
+.fm-links a:focus-visible, .crumbs a:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; border-radius: 4px; }
+.topbar .brand:focus-visible { outline: 2px solid var(--hd-line, var(--brand-text)); outline-offset: 2px; border-radius: 6px; }
+/* A hover you can see (QA HL-16). */
+.seg-btns button:not(.active):hover { background: var(--brand-soft); color: var(--brand-text); }
+.fm-card-dl:hover { border-color: var(--brand-text); color: var(--brand-text); background: var(--brand-softer, var(--surface-2)); }
+/* The Admin panel's "Open" level with its name; on a phone the chevron alone (QA HL-5). */
+.admin-panel-card .sys-open { margin-top: 0; padding-top: 0; align-self: center; }
+@media (max-width: 600px) {
+  .admin-panel-card .sys-open { display: inline-flex; }
+  .admin-panel-card .sys-open .open-word { display: none; }
+}
+/* The admin tiles the size of the module tiles above them (QA HL-6). */
+.admin-tiles { gap: 10px; }
+.admin-tile { min-height: 68px; padding: 12px 14px; }
+.admin-tile .ic-box { width: 40px; height: 40px; border-radius: 11px; }
+.admin-tile strong { font-size: 14px; }
+/* Tools: the modules' card and tile (QA HL-7). */
+.sys-card.tool-card .sys-open { font-weight: 700; }
+/* Coming to CORE: a heading like the others, in line, with a chevron and a hover (QA HL-4, HU-13). */
+.roadmap summary { align-items: center; border-radius: 8px; }
+.roadmap summary h2 { font-size: 16px; }
+.roadmap summary:hover h2, .roadmap summary:hover .road-chev { color: var(--brand-text); }
+.road-chev { margin-left: auto; display: inline-flex; color: var(--muted); transition: transform 0.15s ease; }
+.roadmap[open] .road-chev { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .road-chev { transition: none; } }
+/* What each coming item is, written out (QA HU-12). */
+.road-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
+.road-item { align-items: flex-start; padding: 10px 12px 10px 10px; }
+.road-item strong { display: inline; }
+.road-item small { display: inline; margin-left: 4px; }
+.road-desc { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+/* The company-wide forms as a page of the CORE home, without a module's menu (QA HU-7). */
+.plain-page { padding-top: 24px; padding-bottom: 36px; }

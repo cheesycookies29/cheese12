@@ -163,7 +163,7 @@ The three starter templates are under **Templates** in the filter.
 
 ### My work
 
-On the CORE home, the line at the top links here when you have open tasks: **Tasks due** with the number that are late, in red, or **My tasks** with the number open when none is late.
+On the CORE home, the line at the top links here when you have open tasks: **Project tasks** with the number that are *overdue*, in red, or with the number open when none is overdue.
 
 1. Sign in as `employee.demo` and open **My work** in the side menu. **For you** at the top lists what others did that concerns Juan: Andrea mentioned him, there are *2 comments on* a task of his, a task was assigned to him. Unread ones are in bold; open one or click its tick to mark it read, or **Mark all read**.
 2. Under it, **Daily digest** sums up Juan's day: overdue tasks, tasks due within 3 working days, and unread notifications. **Show today's digest** lists them; **Email me a daily digest** turns the email on or off for him.

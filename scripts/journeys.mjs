@@ -648,6 +648,43 @@ await journey('Module pinned to the front', async (pages) => {
   if ((await order(again)).join() !== before.join()) throw new Error('Unpinning did not put the modules back in their order.');
 });
 
+// Back to the CORE home (0.90, QA HU-3, HU-7, HU-16): an employee opens the company forms ("All N")
+// from the home with the keyboard: a page of the home, without a module's menu; Back puts the home
+// where it was, with the focus on that link. The roadmap stays as it was left (QA HU-11).
+await journey('CORE home: back where you left it', async (pages) => {
+  const emp = await signIn('employee.demo', DEMO_PW, DESK, { init: () => localStorage.setItem('core-home-view', 'cards') });
+  pages.push(emp);
+  await go(emp, '/launcher');
+  await emp.waitForSelector('a[href="#/forms/home"]', { timeout: 15000 });
+  await emp.focus('a[href="#/forms/home"]');
+  const y = await emp.evaluate(() => Math.round(window.scrollY));
+  await emp.keyboard.press('Enter');
+  await emp.waitForSelector('.plain-page h1', { timeout: 15000 });
+  if (await emp.locator('.sidebar').isVisible()) throw new Error('The company forms open inside a module\'s menu.');
+  if (!/^Forms & downloads · /.test(await emp.title())) throw new Error(`Tab title: ${await emp.title()}`);
+  await emp.goBack();
+  await emp.waitForSelector('#today-greeting');
+  await emp.waitForTimeout(2500);
+  const back = await emp.evaluate(() => ({ y: Math.round(window.scrollY), href: document.activeElement?.getAttribute('href') }));
+  if (back.href !== '#/forms/home') throw new Error(`After Back the focus is on ${back.href || 'the page'}, not the link left from.`);
+  if (Math.abs(back.y - y) > 40) throw new Error(`After Back the page is at ${back.y}px, not ${y}px.`);
+  // A module card the same way (0.90 bug hunt: the focus went to the first card once the figures came).
+  await emp.focus('#sys-track a.sys-card[data-module=assets]');
+  await emp.keyboard.press('Enter');
+  await emp.waitForFunction(() => !location.hash.startsWith('#/launcher'), null, { timeout: 15000 });
+  await emp.waitForTimeout(800);
+  await emp.goBack();
+  await emp.waitForSelector('#today-greeting');
+  await emp.waitForTimeout(2500);
+  const card = await emp.evaluate(() => document.activeElement?.dataset?.module);
+  if (card !== 'assets') throw new Error(`After Back from IT Assets the focus is on ${card || 'the page'}.`);
+  // The roadmap, folded by the person, stays folded.
+  if (await emp.locator('#roadmap[open]').count()) await emp.click('#roadmap summary');
+  await go(emp, '/launcher');
+  if (await emp.locator('#roadmap[open]').count()) throw new Error('Coming to CORE opened again after being folded.');
+  if (emp.errors.length) throw new Error(emp.errors.join('\n'));
+});
+
 // The Today line (0.80): an employee opens the CORE home, sees "Not clocked in", clocks in from the
 // band (the browser shares its location) and the band says "In since"; My Home agrees.
 await journey('Clock in from the CORE home', async (pages) => {

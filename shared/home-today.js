@@ -37,17 +37,18 @@ export function greetName(name = '') {
 // never shows "₱1000K" (0.87, QA HL).
 export const peso = (n) => (n >= 999500 ? `₱${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M` : n >= 1000 ? `₱${Math.round(n / 1000)}K` : `₱${Math.round(n)}`);
 
-// "Wednesday 2 December" (Manila time).
+// "Wednesday, December 2" (Manila time). Month first, as every other date in CORE (0.90, QA HU-10:
+// the home said "Wednesday 2 December" next to forms dated "Nov 21, 2026").
 export function dateLabel(now = new Date()) {
   const c = manilaClock(now);
-  return `${WEEKDAYS[c.weekday]} ${c.day} ${MONTHS[c.month]}`;
+  return `${WEEKDAYS[c.weekday]}, ${MONTHS[c.month]} ${c.day}`;
 }
 
-// "Tue 1 Dec": for a clock-in that is not today's.
+// "Tue, Dec 1": for a clock-in that is not today's.
 export function shortDate(ymd) {
   const [y, m, d] = ymd.split('-').map(Number);
   const w = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  return `${WEEKDAYS[w].slice(0, 3)} ${d} ${MONTHS[m - 1].slice(0, 3)}`;
+  return `${WEEKDAYS[w].slice(0, 3)}, ${MONTHS[m - 1].slice(0, 3)} ${d}`;
 }
 
 // "8:42 AM" from "08:42".
@@ -105,7 +106,7 @@ export const missedText = (a) => (a.missed ? `You didn't clock out on ${shortDat
 
 // What the band says about attendance, in words: "In since 8:42 AM · 3 h 10 min".
 export function attendanceText(a, { leaveName = () => 'leave' } = {}) {
-  if (a.state === 'in') return `In since ${a.open.date === a.today ? '' : `${shortDate(a.open.date)} `}${timeLabel(a.open.timeIn)}${a.minutesIn ? ` · ${durationLabel(a.minutesIn)}` : ''}`;
+  if (a.state === 'in') return `In since ${a.open.date === a.today ? '' : `${shortDate(a.open.date)}, `}${timeLabel(a.open.timeIn)}${a.minutesIn ? ` · ${durationLabel(a.minutesIn)}` : ''}`;
   if (a.state === 'leave') return `On ${leaveName(a.todays)} today`;
   if (a.state === 'remote') return 'Remote work today';
   if (a.state === 'done') return a.todays.timeOut ? `Clocked out at ${timeLabel(a.todays.timeOut)}` : 'Done for today';
@@ -118,8 +119,10 @@ export function attendanceText(a, { leaveName = () => 'leave' } = {}) {
 export function dueLinks({ approvals = 0, myOpen = 0, myOverdue = 0, ticketReplies = 0 } = {}) {
   const out = [];
   if (approvals > 0) out.push({ id: 'approvals', label: 'Approvals', count: String(approvals), href: '#/approvals', title: `${approvals} request${approvals === 1 ? '' : 's'} waiting for your decision` });
-  if (myOverdue > 0) out.push({ id: 'tasks', label: 'Tasks due', count: `${myOverdue} late`, late: true, href: '#/projects/my-work?group=overdue', title: `${myOverdue} of your project tasks ${myOverdue === 1 ? 'is' : 'are'} past the due date` });
-  else if (myOpen > 0) out.push({ id: 'tasks', label: 'My tasks', count: String(myOpen), href: '#/projects/my-work', title: `${myOpen} open project task${myOpen === 1 ? '' : 's'} of yours` });
+  // "Project tasks" and "overdue", as the Projects card says it (0.90, QA HL-10: "Tasks due 3 late"
+  // next to "3 overdue", and sales tasks are not counted here).
+  if (myOverdue > 0) out.push({ id: 'tasks', label: 'Project tasks', count: `${myOverdue} overdue`, late: true, href: '#/projects/my-work?group=overdue', title: `${myOverdue} of your project tasks ${myOverdue === 1 ? 'is' : 'are'} past the due date` });
+  else if (myOpen > 0) out.push({ id: 'tasks', label: 'Project tasks', count: String(myOpen), href: '#/projects/my-work', title: `${myOpen} open project task${myOpen === 1 ? '' : 's'} of yours` });
   if (ticketReplies > 0) out.push({ id: 'tickets', label: ticketReplies === 1 ? 'Ticket reply' : 'Ticket replies', count: String(ticketReplies), href: '#/helpdesk/mine', title: `${ticketReplies} of your tickets ${ticketReplies === 1 ? 'is' : 'are'} waiting on your reply` });
   return out.slice(0, 3);
 }
