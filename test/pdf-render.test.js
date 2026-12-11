@@ -183,7 +183,7 @@ test('runs: TJ kerning, Tz/Tc/Tw, \' and ", Type0 with ToUnicode and /W, /Differ
   assert.match(page.svg, /a &lt; b &amp; c &gt; d/);
   assert.match(page.svg, /textLength="[\d.]+" lengthAdjust="spacingAndGlyphs"/);
   assert.match(page.svg, /fill="#336699"/);
-  assert.match(page.svg, /font-family="serif" font-size="20" font-weight="bold"/);
+  assert.match(page.svg, /font-family="'Noto Serif', serif" font-size="20" font-weight="700"/);
   // A large TJ gap splits the SVG text, so the browser's font cannot stretch over it.
   assert.match(page.svg, />AB<\/text>.*>C<\/text>/);
 });

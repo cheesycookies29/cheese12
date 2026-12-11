@@ -11,12 +11,16 @@
 //   replace    { run, text, size, family, bold, italic, color }          an existing line of text,
 //              changed: the original is taken out of the page (render.js removeTextOps) and the
 //              new words are drawn where it started, in the page's own space.
+// text and replace may also name `font`: one of the page's own fonts, by its name in the page's
+// resources (0.88). The words are then written in the document's font itself, when it has every
+// character they need; otherwise in the standard face (family, bold, italic), as before.
 import { faceOf, encodeWinAnsi, widthOf } from './writer.js';
 import { decodePng, jpegInfo } from './images.js';
 
 export const MAX_EDITS = 300; // per page
 export const MAX_EDIT_IMAGE_BYTES = 2 * 1024 * 1024;
 const FAMILIES = ['sans', 'serif', 'mono'];
+const FONT_RES = /^[A-Za-z0-9_.+-]{1,64}$/;
 const MARKS = ['check', 'cross', 'dot'];
 const bad = (msg) => Object.assign(new Error(msg), { status: 400 });
 const num = (v, lo, hi, label) => {
@@ -37,7 +41,7 @@ export function cleanEdits(list) {
     const t = e?.type;
     const pos = () => ({ x: num(e.x, -50, 20000, 'a position'), y: num(e.y, -50, 20000, 'a position') });
     const size = () => ({ w: num(e.w, 0.5, 20000, 'a width'), h: num(e.h, 0.5, 20000, 'a height') });
-    const font = () => ({ size: num(e.size ?? 12, 3, 200, 'the text size'), family: FAMILIES.includes(e.family) ? e.family : 'sans', bold: e.bold === true, italic: e.italic === true, color: color(e.color) });
+    const font = () => ({ size: num(e.size ?? 12, 3, 200, 'the text size'), family: FAMILIES.includes(e.family) ? e.family : 'sans', bold: e.bold === true, italic: e.italic === true, color: color(e.color), font: typeof e.font === 'string' && FONT_RES.test(e.font) ? e.font : null });
     if (t === 'text') {
       const words = text(e.text, 4000);
       return { type: t, ...pos(), w: e.w == null || e.w === '' ? null : num(e.w, 4, 20000, 'a width'), text: words, ...font() };
@@ -70,9 +74,11 @@ export function cleanEdits(list) {
   });
 }
 
-// Lines of a text box: its own line breaks, then wrapped to `width` (when set).
+// Lines of a text box: its own line breaks, then wrapped to `width` (when set). `face` is a
+// standard face, or a function giving a line's width in points (a document's font).
 export const MAX_BOX_LINES = 400;
 export function boxLines(words, face, size, width) {
+  const measure = typeof face === 'function' ? face : (s) => widthOf(encodeWinAnsi(s), face, size);
   const out = [];
   for (const para of String(words).split('\n')) {
     if (out.length >= MAX_BOX_LINES) break;
@@ -83,7 +89,7 @@ export function boxLines(words, face, size, width) {
     let line = '';
     for (const word of para.split(/(\s+)/)) {
       const next = line + word;
-      if (line && widthOf(encodeWinAnsi(next.trimEnd()), face, size) > width) {
+      if (line && measure(next.trimEnd()) > width) {
         out.push(line.trimEnd());
         line = word.trimStart();
       } else line = next;
@@ -96,8 +102,9 @@ export function boxLines(words, face, size, width) {
 // Draws the edits that sit on the page as shown (all but replace) into `c`, already turned so that
 // (0, 0) is the bottom-left of the page as shown and it is h tall. image(data) embeds a picture and
 // returns its key. W: the page's width as shown (a text box without a width wraps at its edge, as
-// the editor shows it).
-export function drawEdits(c, edits, h, image, W = 10000) {
+// the editor shows it). docFonts(res): the page's own font of that name, as a function that encodes
+// text in it (render.js encodeIn), or null.
+export function drawEdits(c, edits, h, image, W = 10000, docFonts = null) {
   for (const e of edits) {
     if (e.type === 'replace') continue;
     if (e.type === 'box' || e.type === 'highlight') {
@@ -108,10 +115,22 @@ export function drawEdits(c, edits, h, image, W = 10000) {
     } else if (e.type === 'image') {
       c.image(image(e.data), e.x, h - e.y - e.h, e.w, e.h);
     } else if (e.type === 'text') {
+      const width = e.w || Math.max(20, W - e.x - 8);
       const face = faceOf(e.family, e.bold, e.italic);
-      const lines = boxLines(e.text, face, e.size, e.w || Math.max(20, W - e.x - 8));
+      // The document's font when it has every character of the box (then wrapped with its own
+      // widths); otherwise the standard face for the whole box.
+      let enc = writerFor(e, docFonts);
+      if (enc && enc(e.text.replace(/\n/g, ' ')).missing.length) enc = null;
+      const lines = boxLines(e.text, enc ? (s) => (enc(s).width * e.size) / 1000 : face, e.size, width);
+      const encoded = enc && lines.map(enc);
+      const own = Boolean(encoded);
+      if (own) e.ownFont = true; // written in the document's font (no "?" warning for it)
       c.save().color(...rgb(e.color));
-      lines.forEach((line, i) => c.text(e.x, h - e.y - e.size * 0.85 - i * e.size * 1.2, line, face, e.size));
+      lines.forEach((line, i) => {
+        const y = h - e.y - e.size * 0.85 - i * e.size * 1.2;
+        if (own) c.docText(e.x, y, e.font, e.size, encoded[i].parts);
+        else c.text(e.x, y, line, face, e.size);
+      });
       c.restore();
     } else if (e.type === 'mark') {
       const s = e.size;
@@ -143,15 +162,29 @@ export function runScale(run) {
 }
 // Draws the changed lines of text in the page's own space: each where its original started, through
 // the original's matrix (render.js run.matrix, from the page box's bottom-left), at (bx, by).
-export function drawReplacements(c, edits, runs, bx, by) {
+export function drawReplacements(c, edits, runs, bx, by, docFonts = null) {
   for (const e of edits) {
     if (e.type !== 'replace' || !e.text) continue;
     const run = runs.get(e.run);
     if (!run) continue;
     const face = faceOf(e.family, e.bold, e.italic);
+    const lines = String(e.text).split('\n');
+    const enc = writerFor(e, docFonts);
+    const encoded = enc && lines.map(enc);
+    const own = encoded && encoded.every((x) => !x.missing.length);
+    if (own) e.ownFont = true;
     c.save().transform(1, 0, 0, 1, bx, by).transform(...runScale(run).matrix).color(...rgb(e.color));
-    String(e.text).split('\n').forEach((line, i) => c.text(0, -i * e.size * 1.2, line, face, e.size));
+    lines.forEach((line, i) => {
+      if (own) c.docText(0, -i * e.size * 1.2, e.font, e.size, encoded[i].parts);
+      else c.text(0, -i * e.size * 1.2, line, face, e.size);
+    });
     c.restore();
   }
 }
+// The encoder of the document's font an edit asks for, or null (none asked for, or not on the page).
+function writerFor(e, docFonts) {
+  if (!e.font || typeof docFonts !== 'function') return null;
+  return docFonts(e.font) || null;
+}
+
 export const hasSignature = (edits) => edits.some((e) => e.type === 'image' && e.signature);

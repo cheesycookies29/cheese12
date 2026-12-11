@@ -180,6 +180,14 @@ export class Content {
     if (underline) this.save().lineWidth(Math.max(0.5, size / 18)).line(x, y - size * 0.12, x + widthOf(buf, font, size), y - size * 0.12).restore();
     return this;
   }
+  // Text in one of the page's own fonts (0.88: a changed line keeps the document's font). `res` is
+  // the font's name in the page's resources (never prefixed); `parts` are its encoded strings
+  // (Buffers) and moves to the right (numbers, thousandths of the size), as one TJ.
+  docText(x, y, res, size, parts) {
+    const items = parts.map((p) => (Buffer.isBuffer(p) ? `<${p.toString('hex')}>` : fmt(-p))).join(' ');
+    if (!items) return this;
+    return this.raw(`BT ${nameOut(res)} ${fmt(size)} Tf ${fmt(x)} ${fmt(y)} Td [${items}] TJ ET`);
+  }
   // Text turned by `angle` degrees about (x, y) (a watermark).
   textRotated(x, y, s, font, size, angle) {
     const buf = encodeWinAnsi(s);

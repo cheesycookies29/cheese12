@@ -45,7 +45,7 @@ test('edits: checked and cleaned; unknown kinds, bad pictures and wild positions
     { type: 'image', x: 0, y: 0, w: 100, h: 40, data: `data:image/png;base64,${PNG.toString('base64')}`, signature: true },
     { type: 'replace', run: 3, text: 'New words', size: 11, family: 'serif' },
   ].map((e, i) => (i === 0 ? { ...e, size: 30 } : e)));
-  assert.deepEqual(out[0], { type: 'text', x: 10, y: 20, w: null, text: 'Hello\nworld', size: 30, family: 'sans', bold: true, italic: false, color: '#111111' });
+  assert.deepEqual(out[0], { type: 'text', x: 10, y: 20, w: null, text: 'Hello\nworld', size: 30, family: 'sans', bold: true, italic: false, color: '#111111', font: null });
   assert.deepEqual(out[1], { type: 'box', x: 1, y: 2, w: 30, h: 10, color: '#ffffff' });
   assert.equal(out[2].color, '#a7f3d0');
   assert.equal(out[3].kind, 'check');

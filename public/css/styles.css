@@ -5163,3 +5163,14 @@ a.dm-main:hover strong { color: var(--brand-text); }
 .road-item small { display: block; font-size: 11.5px; color: var(--muted); }
 .road-ic { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); filter: grayscale(1); flex: none; }
 .road-item.accent-gold .road-ic { background: var(--accent-soft); color: var(--gold-text); filter: none; }
+/* PDF Studio page editor (0.88): the document's own styles and colours */
+.ps-ed-fontnote { margin: -4px 0 0; color: var(--muted); }
+.ps-ed-docstyles { display: flex; flex-direction: column; gap: 6px; }
+.ps-ed-docstyle { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 8px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); text-align: left; cursor: pointer; min-width: 0; }
+.ps-ed-docstyle:hover, .ps-ed-docstyle:focus-visible { border-color: var(--brand); }
+.ps-ed-docstyle > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; border-radius: 4px; }
+.ps-ed-docstyle small { font-size: 11px; }
+.ps-ed-doccolors { margin-bottom: 6px; }
+.ps-ed-doccolors small { flex-basis: 100%; }
+.grid.two.ps-ed-sizefont { grid-template-columns: minmax(64px, 84px) minmax(0, 1fr); }
+.ps-ed-sizefont select { width: 100%; text-overflow: ellipsis; }

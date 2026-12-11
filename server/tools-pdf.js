@@ -27,7 +27,8 @@ import { epubToDoc, emlToDoc, codeToDoc, looksLikeMail } from './pdf/office-extr
 import * as layoutModule from './pdf/layout.js';
 import { readPdf, pageJpeg, pageText } from './pdf/reader.js';
 import { buildPdf, NUMBER_FORMATS, NUMBER_POSITIONS } from './pdf/build.js';
-import { renderPage } from './pdf/render.js';
+import { renderPage, webFontOf } from './pdf/render.js';
+import { pageStyles, pageColors } from '../shared/pdf-design.js';
 import { cleanEdits, hasSignature, runScale } from './pdf/edits.js';
 import { isJpeg, isPng } from './pdf/images.js';
 import { PAGE_SIZES, missingChars, MISSING_NOTE } from './pdf/writer.js';
@@ -472,8 +473,11 @@ export function registerPdfStudio(route, db, { audit, clock = () => new Date() }
 
   // ----- The page editor (0.65): a page drawn as SVG, and where its lines of text are -----
   // Drawn by server/pdf/render.js (the browser has no PDF renderer here), kept while in use: the
-  // last RENDERS_KEPT pages drawn, for everyone.
+  // last RENDERS_KEPT pages drawn, for everyone, and no more than RENDERS_BYTES of drawing (0.88:
+  // a page's SVG carries its fonts, so some pages are much larger than others).
   const RENDERS_KEPT = 150;
+  const RENDERS_BYTES = 160 * MB;
+  let renderBytes = 0;
   const renders = new Map();
   function rendered(s, n) {
     const k = `${s.id}:${s.version || 0}:${n}`;
@@ -485,7 +489,12 @@ export function registerPdfStudio(route, db, { audit, clock = () => new Date() }
     }
     const r = renderPage(docOf(s), n);
     renders.set(k, r);
-    while (renders.size > RENDERS_KEPT) renders.delete(renders.keys().next().value);
+    renderBytes += r.svg.length;
+    while (renders.size > 1 && (renders.size > RENDERS_KEPT || renderBytes > RENDERS_BYTES)) {
+      const first = renders.keys().next().value;
+      renderBytes -= renders.get(first).svg.length;
+      renders.delete(first);
+    }
     return r;
   }
   const pageOf = (s, n) => {
@@ -497,13 +506,30 @@ export function registerPdfStudio(route, db, { audit, clock = () => new Date() }
   route('GET', '/api/tools/pdf/sources/:id/pages/:n/svg', 'auth', ({ params, user: u }) => {
     const s = find(params.id, u);
     const r = rendered(s, pageOf(s, params.n));
-    return { data: Buffer.from(r.svg, 'utf8'), headers: { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Content-Disposition': 'inline; filename="page.svg"', 'Content-Security-Policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox", 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=3600' } };
+    return { data: Buffer.from(r.svg, 'utf8'), headers: { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Content-Disposition': 'inline; filename="page.svg"', 'Content-Security-Policy': "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; sandbox", 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=3600' } };
   });
   // Its lines of text, to change them in the editor (invisible text over a scan is left out).
   route('GET', '/api/tools/pdf/sources/:id/pages/:n/text', 'auth', ({ params, user: u }) => {
     const s = find(params.id, u);
     const r = rendered(s, pageOf(s, params.n));
-    return { width: r.width, height: r.height, rotate: r.rotate || 0, note: r.error || null, runs: (r.runs || []).filter((x) => !x.invisible && x.text.trim()).map((x) => ({ id: x.id, text: x.text, x: x.x, y: x.y, width: x.width, height: x.height, size: runScale(x).size, family: x.family, bold: Boolean(x.bold), italic: Boolean(x.italic), color: x.color, editable: x.editable !== false })) };
+    const runs = (r.runs || []).filter((x) => !x.invisible && x.text.trim()).map((x) => ({ id: x.id, text: x.text, x: x.x, y: x.y, width: x.width, height: x.height, size: runScale(x).size, family: x.family, bold: Boolean(x.bold), italic: Boolean(x.italic), color: x.color, font: x.font || null, editable: x.editable !== false }));
+    // The document's own fonts and design (0.88): its fonts by name, the text styles it uses most,
+    // and its colours, for the editor to write in them again.
+    const fonts = {};
+    for (const [res, f] of Object.entries(r.fonts || {})) fonts[res] = { name: f.name, familyName: f.familyName, style: f.style, family: f.family, weight: f.weight, bold: f.bold, italic: f.italic, embedded: f.embedded, subset: f.subset, usable: f.usable, chars: f.chars, web: f.web };
+    return { width: r.width, height: r.height, rotate: r.rotate || 0, note: r.error || null, runs, fonts, styles: pageStyles(runs, fonts), colors: pageColors(runs, r.fills || []) };
+  });
+  // One of the page's fonts rebuilt for the browser (TrueType only), so the editor shows changed
+  // words in the document's own letters. 404 when it cannot be.
+  route('GET', '/api/tools/pdf/sources/:id/pages/:n/fonts/:res', 'auth', ({ params, user: u }) => {
+    const s = find(params.id, u);
+    const n = pageOf(s, params.n);
+    // Read again with its fonts kept (the cached drawing keeps none, so as not to hold the file).
+    const ok = /^[A-Za-z0-9_.+-]{1,64}$/.test(params.res) && rendered(s, n).fonts[params.res]?.web;
+    const font = ok ? renderPage(docOf(s), n, { draw: false, keepFonts: true }).fontOf(params.res) : null;
+    const data = font ? webFontOf(font, true) : null;
+    if (!data) throw new HttpError(404, 'This font cannot be shown in the browser.');
+    return { data, headers: { 'Content-Type': 'font/ttf', 'Content-Disposition': 'inline; filename="font.ttf"', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=3600' } };
   });
 
   // A page's thumbnail: the picture itself, or the scan of a scanned PDF page.
@@ -674,7 +700,8 @@ export function registerPdfStudio(route, db, { audit, clock = () => new Date() }
     }
     for (const s of used.values()) s.usedAt = Date.now();
     // Text typed for this export that the standard fonts cannot show: said in a header the page reads.
-    const typedText = [stamp.header, stamp.footer, stamp.watermark?.text, ...pages.flatMap((p) => (p.edits || []).map((e) => e.text || ''))].join(' ');
+    // (Words written in the document's own font are not: build.js marks them ownFont.)
+    const typedText = [stamp.header, stamp.footer, stamp.watermark?.text, ...pages.flatMap((p) => (p.edits || []).map((e) => (e.ownFont ? '' : e.text || '')))].join(' ');
     const missing = missingChars(typedText);
     if (!preview) audit?.record('tools.pdf-export', { label: 'PDF Studio', note: `${list.length} page${list.length === 1 ? '' : 's'} from ${used.size} file${used.size === 1 ? '' : 's'} → ${result.name} (${Math.round(result.size / 1024)} KB)` });
     // What the reading back could not keep (0.68): said in a header the page shows with the download.

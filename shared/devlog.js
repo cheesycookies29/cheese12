@@ -29,6 +29,19 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.88.0-alpha',
+    date: '2026-12-11',
+    title: 'PDF Studio: a document\'s own fonts and design, identified and kept',
+    modules: ['system'],
+    notes: 'Asked for: "Improve the pdf editor tool to be able to identify and capture custom fonts and designs of documents." The page reader names each font the way people know it and works out which characters the PDF\'s copy of it can draw (from the embedded TrueType program, whose cut-out glyphs have no outline). New words are written through the page\'s own font resource. Embedded TrueType fonts are rebuilt for the browser (server/pdf/sfnt.js: a Unicode cmap, name, OS/2 and post tables), with Node\'s standard library only.',
+    changes: [
+      ['new', 'system', 'Page editor → Change text on the page: the line\'s own font is named (e.g. "DM Sans Bold", from ABCDEF+DMSans-Bold) and kept; the new words are written in the PDF\'s embedded font itself, so they match the page. When that copy lacks a character typed (PDFs keep only the letters they use), the panel lists it as you type and the line is written in the closest standard face, as before.'],
+      ['new', 'system', 'Page editor: "Styles in this document" (the page\'s text styles by font, size and colour, most used first, each shown as it looks) applies a style in one click, to changed lines and added text; the Font list has the document\'s fonts under "In this document"; Colour has a "This document" row with the page\'s text and shape colours.'],
+      ['new', 'system', 'Add text can be written in one of the page\'s own fonts, wrapped with that font\'s widths.'],
+      ['improved', 'system', 'PDF Studio draws pages with the PDF\'s embedded TrueType fonts (rebuilt for the browser, up to 1.5 MB of fonts a page), and with the font\'s own name and weight otherwise; the page editor shows changed words in the document font while you type.'],
+    ],
+  },
+  {
     version: '0.87.0-alpha',
     date: '2026-12-11',
     title: 'CORE home: the design QA fixes (3 High, 15 Medium)',

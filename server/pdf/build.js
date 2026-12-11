@@ -5,7 +5,7 @@
 // is turned. The result is one PDF, or (split) several: one per source document or one per page.
 import { PdfWriter, Content, Ref, FONTS, ref, textWidth, PAGE_SIZES } from './writer.js';
 import { importPages } from './reader.js';
-import { renderPage, removeTextOps } from './render.js';
+import { renderPage, removeTextOps, encodeIn } from './render.js';
 import { drawEdits, drawReplacements } from './edits.js';
 import { embedImage } from './images.js';
 
@@ -95,8 +95,16 @@ export function buildPdf(pages, stamp = {}, meta = {}, { file = null } = {}) {
     const edits = p.edits || [];
     const replaces = edits.filter((e) => e.type === 'replace');
     let runs = new Map();
-    if (replaces.length && p.doc) {
-      runs = new Map((renderPage(p.doc, p.index).runs || []).filter((r) => r.editable !== false).map((r) => [r.id, r]));
+    // The page's own fonts, for words written in them (0.88): read only when an edit asks for one.
+    let docFonts = null;
+    // Not drawn (the same runs and ids as the editor's, without building the page's picture).
+    const rendered = p.doc && (replaces.length || edits.some((e) => e.font)) ? renderPage(p.doc, p.index, { draw: false, keepFonts: true }) : null;
+    if (rendered) docFonts = (res) => {
+      const f = rendered.fontOf(res);
+      return f ? (text) => encodeIn(f, text) : null;
+    };
+    if (replaces.length && rendered) {
+      runs = new Map((rendered.runs || []).filter((r) => r.editable !== false).map((r) => [r.id, r]));
       const ids = replaces.map((e) => e.run).filter((id) => runs.has(id));
       if (ids.length) dict.Contents = ref(writer.stream({}, removeTextOps(p.doc, p.index, ids)));
     }
@@ -109,7 +117,7 @@ export function buildPdf(pages, stamp = {}, meta = {}, { file = null } = {}) {
       const c = new Content({ prefix: 'Core' });
       const images = {};
       let imageNo = 0;
-      drawReplacements(c, replaces, runs, b.x, b.y);
+      drawReplacements(c, replaces, runs, b.x, b.y, docFonts);
       // From the page as shown (upright) to the page as stored.
       const m = { 0: [1, 0, 0, 1, b.x, b.y], 90: [0, 1, -1, 0, b.x + b.w, b.y], 180: [-1, 0, 0, -1, b.x + b.w, b.y + b.h], 270: [0, -1, 1, 0, b.x, b.y + b.h] }[turn];
       c.save().transform(...m);
@@ -117,7 +125,7 @@ export function buildPdf(pages, stamp = {}, meta = {}, { file = null } = {}) {
         const key = `Im${++imageNo}`;
         images[key] = embedImage(writer, data).id;
         return key;
-      }, w);
+      }, w, docFonts);
       const numbered = !(skipFirst && i === 0);
       // A cover left unnumbered has no {page} in its header or footer either.
       if (stamped) stamps(c, w, h, stamp, { page: numbered ? start + i - (skipFirst ? 1 : 0) : '', pages: start - 1 + counted, numbered, title: meta.title || '', date, file: meta.file || '' });

@@ -9,6 +9,7 @@ import { api } from '../api.js';
 import { ctx } from '../state.js';
 import { html, mount, toast, modal } from '../ui.js';
 import { icon } from '../icons.js';
+import { missingIn, fontCss } from '/shared/pdf-design.js';
 
 const FAMILY_CSS = { sans: 'Helvetica, Arial, sans-serif', serif: '"Times New Roman", Times, serif', mono: '"Courier New", Courier, monospace' };
 const COLORS = ['#111111', '#1d4ed8', '#b91c1c', '#15803d', '#ffffff'];
@@ -372,9 +373,75 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
     if (p.blank || notes.has(k)) return;
     notes.set(k, '');
     try {
-      notes.set(k, (await api.get(`/api/tools/pdf/sources/${p.source}/pages/${p.page}/text`)).note || '');
+      keep(p, await api.get(`/api/tools/pdf/sources/${p.source}/pages/${p.page}/text`));
     } catch { /* the page itself says what went wrong */ }
-    if (shell.isConnected && page() === p && notes.get(k) && !selected) side();
+    if (shell.isConnected && page() === p && !selected) side();
+  }
+  // The page's own fonts, text styles and colours (0.88), as the server read them, by page.
+  const designs = new Map();
+  const keep = (p, t) => {
+    notes.set(`${p.source}:${p.page}`, t.note || '');
+    designs.set(`${p.source}:${p.page}`, { fonts: t.fonts || {}, styles: t.styles || [], colors: t.colors || [] });
+  };
+  const design = () => (page().blank ? null : designs.get(`${page().source}:${page().page}`) || null);
+  const docFont = (e) => (e.font && design()?.fonts[e.font]) || null;
+  // A document font loaded into the browser (its copy rebuilt by the server), so changed words
+  // show in its own letters; until it has loaded (or when it cannot be), its name and the
+  // closest standard family.
+  const loadedFonts = new Map();
+  function webName(f, res) {
+    const p = page();
+    if (!f?.web || p.blank || typeof FontFace !== 'function') return null;
+    const k = `${p.source}:${source(p.source).version || 0}:${p.page}:${res}`;
+    let x = loadedFonts.get(k);
+    if (!x) {
+      x = { name: `ps-doc-${loadedFonts.size + 1}`, ready: false };
+      loadedFonts.set(k, x);
+      const face = new FontFace(x.name, `url(/api/tools/pdf/sources/${p.source}/pages/${p.page}/fonts/${encodeURIComponent(res)}${source(p.source).version ? `?v=${source(p.source).version}` : ''})`, { weight: String(f.weight || 400), style: f.italic ? 'italic' : 'normal' });
+      face.load().then(() => {
+        document.fonts.add(face);
+        x.ready = true;
+      }).catch(() => { x.failed = true; });
+    }
+    // Named while it loads: the browser shows the next family until then, and the font once added.
+    return x.failed ? null : x.name;
+  }
+  // A style of the document, shown in itself (on a dark chip when its colour is light).
+  function styleCss(st) {
+    const f = st.font && design()?.fonts[st.font];
+    const css = f ? fontCss(f, webName(f, st.font)) : FAMILY_CSS[st.family] || FAMILY_CSS.sans;
+    const light = /^#[0-9a-f]{6}$/.test(st.color) && [1, 3, 5].reduce((n, i) => n + parseInt(st.color.slice(i, i + 2), 16), 0) > 600;
+    return `font:${st.italic ? 'italic ' : ''}${f ? f.weight || 400 : st.bold ? 700 : 400} ${Math.min(18, Math.max(11, st.size))}px/1.2 ${css};color:${st.color}${light ? ';background:#374151' : ''}`;
+  }
+  // What the words will be written in, said under the font: the document's font, or why not.
+  function fontNote(e) {
+    const el = shell.querySelector('#ed-fontnote');
+    if (!el) return;
+    const d = design();
+    const f = docFont(e);
+    const std = `${{ sans: 'Helvetica', serif: 'Times', mono: 'Courier' }[e.family] || 'Helvetica'}${e.bold ? ' bold' : ''}${e.italic ? ' italic' : ''}`;
+    let note = '';
+    let warn = false;
+    if (f?.usable) {
+      const missing = missingIn(f.chars, e.text);
+      if (missing.length) {
+        warn = true;
+        note = `The copy of ${f.name} in this file has no ${missing.map((c) => `“${c}”`).join(' ')}${f.subset ? ' (a PDF usually keeps only the letters it uses)' : ''}. These words will be written in ${std} instead, unless you change ${missing.length === 1 ? 'that character' : 'those characters'}.`;
+      } else note = `Written in ${f.name}, the font in this document.`;
+    } else if (e.type === 'replace' && e.origFont && d?.fonts[e.origFont] && !d.fonts[e.origFont].usable) {
+      note = `This line is in ${d.fonts[e.origFont].name}, which CORE cannot write new words in. It will be written in ${std}.`;
+    }
+    el.textContent = note;
+    el.hidden = !note;
+    el.classList.toggle('ps-ed-note', warn);
+  }
+  // The CSS font of an edit's words as they will be written: the document's font when it is
+  // asked for and has every character; otherwise the standard face.
+  function editFont(e, k) {
+    const f = docFont(e);
+    const lh = e.type === 'replace' ? 1.25 : 1.2;
+    if (f?.usable && !missingIn(f.chars, e.text).length) return `font:${f.italic ? 'italic ' : ''}${f.weight || 400} ${e.size * k}px/${lh} ${fontCss(f, webName(f, e.font))}`;
+    return `font:${e.italic ? 'italic ' : ''}${e.bold ? '700 ' : ''}${e.size * k}px/${lh} ${FAMILY_CSS[e.family]}`;
   }
   async function pick(k) {
     if (k === 'sign') {
@@ -411,7 +478,7 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
     try {
       const t = await api.get(`/api/tools/pdf/sources/${p.source}/pages/${p.page}/text`);
       runs = t.runs;
-      notes.set(`${p.source}:${p.page}`, t.note || '');
+      keep(p, t);
       if (!runs.length) toast('No text was found on this page (a scan is a picture: use White-out and Add text instead).');
     } catch (err) {
       toast(err.message, 'error');
@@ -442,7 +509,7 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
     const item = (e) => {
       const sel = selected === e.id ? 'sel' : '';
       const at = `left:${e.x * k}px;top:${e.y * k}px`;
-      if (e.type === 'text') return html`<div class="ps-ed-item ps-ed-text ${sel}" data-id="${e.id}" style="${at};${e.w ? `width:${e.w * k}px;` : `max-width:${Math.max(20, dw - e.x - 8) * k}px;`}font:${e.italic ? 'italic ' : ''}${e.bold ? '700 ' : ''}${e.size * k}px/${1.2} ${FAMILY_CSS[e.family]};color:${e.color}">${e.text || ' '}${sel ? html`<span class="ps-ed-grip" data-grip="w"></span>` : ''}</div>`;
+      if (e.type === 'text') return html`<div class="ps-ed-item ps-ed-text ${sel}" data-id="${e.id}" style="${at};${e.w ? `width:${e.w * k}px;` : `max-width:${Math.max(20, dw - e.x - 8) * k}px;`}${editFont(e, k)};color:${e.color}">${e.text || ' '}${sel ? html`<span class="ps-ed-grip" data-grip="w"></span>` : ''}</div>`;
       if (e.type === 'box' || e.type === 'highlight') return html`<div class="ps-ed-item ps-ed-${e.type} ${sel}" data-id="${e.id}" style="${at};width:${e.w * k}px;height:${e.h * k}px;background:${e.color}">${sel ? html`<span class="ps-ed-grip" data-grip="wh"></span>` : ''}</div>`;
       if (e.type === 'image') return html`<div class="ps-ed-item ps-ed-image ${sel}" data-id="${e.id}" style="${at};width:${e.w * k}px;height:${e.h * k}px"><img src="${e.data.startsWith('data:') ? e.data : `data:image/png;base64,${e.data}`}" alt="${e.signature ? 'Signature' : 'Picture'}" draggable="false" />${sel ? html`<span class="ps-ed-grip" data-grip="ratio"></span>` : ''}</div>`;
       if (e.type === 'mark') return html`<div class="ps-ed-item ps-ed-mark ${sel}" data-id="${e.id}" style="${at};width:${e.size * k}px;height:${e.size * k}px;color:${e.color}">${icon(e.kind === 'cross' ? 'x' : e.kind === 'dot' ? 'circle' : 'check', Math.round(e.size * k))}${sel ? html`<span class="ps-ed-grip" data-grip="size"></span>` : ''}</div>`;
@@ -453,7 +520,7 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
         const b = shownBox(rb, inf.width, inf.height, t);
         // On a turned page the line runs along the page: drawn turned the same way, from its start.
         const turnCss = t ? `transform-origin:0 0;transform:rotate(${t}deg);left:${(t === 90 ? b.x + b.w : t === 180 ? b.x + b.w : b.x) * k}px;top:${(t === 90 ? b.y : b.y + b.h) * k}px;` : `left:${b.x * k}px;top:${(b.y - b.h * 0.15) * k}px;`;
-        return html`<div class="ps-ed-item ps-ed-replaced ${sel}" data-id="${e.id}" style="${turnCss}min-width:${rb.width * k}px;height:${rb.height * 1.3 * k}px;font:${e.italic ? 'italic ' : ''}${e.bold ? '700 ' : ''}${e.size * k}px/${1.25} ${FAMILY_CSS[e.family]};color:${e.color}">${e.text || ' '}</div>`;
+        return html`<div class="ps-ed-item ps-ed-replaced ${sel}" data-id="${e.id}" style="${turnCss}min-width:${rb.width * k}px;height:${rb.height * 1.3 * k}px;${editFont(e, k)};color:${e.color}">${e.text || ' '}</div>`;
       }
       return '';
     };
@@ -483,7 +550,7 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
       mount(box, html`<h3>${icon('help', 16)} ${{ select: 'Select and move', edit: 'Change text', text: 'Add text', box: 'White-out', highlight: 'Highlight', check: 'Tick', cross: 'Cross', date: 'Date', sign: 'Signature' }[tool] || 'Edit'}</h3>
         <p class="muted small">${{
           select: 'Click something you added to change it; drag it to move it; drag its corner to resize. Delete removes it; the arrow keys nudge it.',
-          edit: 'Click a line of text on the page to change it. The old words are taken out of the page and the new ones are written where they began, in the closest standard font.',
+          edit: 'Click a line of text on the page to change it. The old words are taken out of the page and the new ones are written where they began, in the document\'s own font when it has the letters they need (otherwise in the closest standard font).',
           text: 'Click on the page where the text begins, then type it here.',
           box: 'Drag over what to cover: a white box hides it. (The text underneath is still in the file: to take text out, use Change text.)',
           highlight: 'Drag over what to highlight.',
@@ -501,16 +568,28 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
       return;
     }
     const isText = e.type === 'text' || e.type === 'replace';
+    const d = design();
+    // The document's fonts that can write new words (those that cannot are still named on the
+    // line they belong to, below).
+    const docFonts = Object.entries(d?.fonts || {}).filter(([, f]) => f.usable);
+    const usingDoc = Boolean(isText && e.font && d?.fonts[e.font]?.usable);
+    if (isText && e.font && d && !d.fonts[e.font]?.usable) e.font = null;
     mount(box, html`<h3>${{ text: 'Text', replace: 'Changed text', box: 'White-out', highlight: 'Highlight', image: e.signature ? 'Signature' : 'Picture', mark: 'Mark' }[e.type]}</h3>
       ${e.type === 'replace' ? html`<p class="muted small">Was: <q>${e.was || ''}</q></p>` : ''}
       ${isText ? html`
         <label class="field"><span>Text</span><textarea name="text" rows="4" maxlength="4000">${e.text}</textarea></label>
-        <div class="grid two">
+        <div class="grid two ps-ed-sizefont">
           <label class="field"><span>Size</span><input type="number" name="size" min="3" max="200" step="0.5" value="${e.size}" /></label>
-          <label class="field"><span>Font</span><select name="family" title="Sans: Helvetica; Serif: Times; Fixed: Courier">${[['sans', 'Sans'], ['serif', 'Serif'], ['mono', 'Fixed']].map(([v, l]) => html`<option value="${v}" ${e.family === v ? 'selected' : ''}>${l}</option>`)}</select></label>
+          <label class="field"><span>Font</span><select name="family" title="The document's own fonts, or Sans (Helvetica), Serif (Times), Fixed (Courier)">
+            ${docFonts.length ? html`<optgroup label="In this document">${docFonts.map(([res, f]) => html`<option value="doc:${res}" ${e.font === res ? 'selected' : ''}>${f.name}</option>`)}</optgroup><optgroup label="Standard">` : ''}
+            ${[['sans', 'Sans'], ['serif', 'Serif'], ['mono', 'Fixed']].map(([v, l]) => html`<option value="${v}" ${!usingDoc && e.family === v ? 'selected' : ''}>${l}</option>`)}
+            ${docFonts.length ? html`</optgroup>` : ''}
+          </select></label>
         </div>
-        <div class="ps-ed-styles"><label class="check"><input type="checkbox" name="bold" ${e.bold ? 'checked' : ''} /><span><b>Bold</b></span></label><label class="check"><input type="checkbox" name="italic" ${e.italic ? 'checked' : ''} /><span><i>Italic</i></span></label></div>` : ''}
-      ${e.type !== 'image' ? html`<div class="field"><span>Colour</span><div class="ps-ed-colors">${(e.type === 'highlight' ? ['#ffe066', '#a7f3d0', '#bfdbfe', '#fbcfe8'] : e.type === 'box' ? ['#ffffff', '#111111', '#f3f4f6'] : COLORS).map((c) => html`<label class="ps-ed-color" title="${c}"><input type="radio" name="color" value="${c}" ${e.color === c ? 'checked' : ''} /><i style="background:${c}"></i></label>`)}<input type="color" name="colorPick" value="${e.color}" aria-label="Another colour" /></div></div>` : ''}
+        <p class="small ps-ed-fontnote" id="ed-fontnote" aria-live="polite"></p>
+        <div class="ps-ed-styles" ${usingDoc ? 'hidden' : ''}><label class="check"><input type="checkbox" name="bold" ${e.bold ? 'checked' : ''} /><span><b>Bold</b></span></label><label class="check"><input type="checkbox" name="italic" ${e.italic ? 'checked' : ''} /><span><i>Italic</i></span></label></div>
+        ${d?.styles.length ? html`<div class="field"><span>Styles in this document</span><div class="ps-ed-docstyles">${d.styles.map((st, i) => html`<button type="button" class="ps-ed-docstyle" data-style="${i}" title="${st.name}, ${st.size} pt${st.usable ? '' : ' (written in the closest standard font)'}"><span style="${styleCss(st)}">${st.sample || 'Aa'}</span><small class="muted">${st.name} · ${st.size} pt</small></button>`)}</div></div>` : ''}` : ''}
+      ${e.type !== 'image' ? html`<div class="field"><span>Colour</span>${isText && d?.colors.length ? html`<div class="ps-ed-colors ps-ed-doccolors" role="group" aria-label="Colours in this document"><small class="muted">This document</small>${d.colors.map((c) => html`<label class="ps-ed-color" title="${c}"><input type="radio" name="color" value="${c}" ${e.color === c ? 'checked' : ''} /><i style="background:${c}"></i></label>`)}</div>` : ''}<div class="ps-ed-colors">${(e.type === 'highlight' ? ['#ffe066', '#a7f3d0', '#bfdbfe', '#fbcfe8'] : e.type === 'box' ? ['#ffffff', '#111111', '#f3f4f6', ...(d?.colors || []).slice(0, 4)] : COLORS).filter((c, i, a) => a.indexOf(c) === i && !(isText && d?.colors.includes(c))).map((c) => html`<label class="ps-ed-color" title="${c}"><input type="radio" name="color" value="${c}" ${e.color === c ? 'checked' : ''} /><i style="background:${c}"></i></label>`)}<input type="color" name="colorPick" value="${e.color}" aria-label="Another colour" /></div></div>` : ''}
       ${e.type === 'mark' ? html`<label class="field"><span>Kind</span><select name="kind">${[['check', 'Tick'], ['cross', 'Cross'], ['dot', 'Dot']].map(([v, l]) => html`<option value="${v}" ${e.kind === v ? 'selected' : ''}>${l}</option>`)}</select></label>` : ''}
       <button type="button" class="btn small-btn danger" id="ed-del">${icon('trash', 14)} ${e.type === 'replace' ? 'Undo this change' : 'Remove'}</button>`);
     // One undo step for all the typing while this is selected.
@@ -518,17 +597,49 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
     box.oninput = update;
     box.onchange = update;
     box.querySelector('#ed-del').addEventListener('click', () => remove(e.id));
-    if (isText) box.querySelector('[name=text]').focus();
+    box.querySelectorAll('[data-style]').forEach((b) => b.addEventListener('click', () => {
+      const st = d.styles[Number(b.dataset.style)];
+      snapshot();
+      Object.assign(e, { size: st.size, color: st.color, family: st.family, bold: st.bold, italic: st.italic, font: st.usable ? st.font : null });
+      layout();
+      side();
+    }));
+    if (isText) {
+      fontNote(e);
+      box.querySelector('[name=text]').focus();
+    }
     function update(ev) {
       const f = ev.target;
       if (!f.name) return;
       if (!snapped) (snapshot(), (snapped = true));
       if (f.name === 'text') e.text = f.value;
       else if (f.name === 'size') e.size = Math.max(3, Math.min(200, Number(f.value) || e.size));
-      else if (f.name === 'family') e.family = f.value;
+      else if (f.name === 'family') {
+        if (f.value.startsWith('doc:')) {
+          const res = f.value.slice(4);
+          const df = design()?.fonts[res];
+          e.font = res;
+          if (df) Object.assign(e, { family: df.family, bold: df.bold, italic: df.italic });
+        } else {
+          e.font = null;
+          e.family = f.value;
+        }
+        // Updated in place (not drawn again), so the keyboard stays on the list of fonts.
+        const own = Boolean(docFont(e)?.usable);
+        const styles = box.querySelector('.ps-ed-styles');
+        if (styles) styles.hidden = own;
+        for (const k of ['bold', 'italic']) {
+          const c = box.querySelector(`[name=${k}]`);
+          if (c) c.checked = Boolean(e[k]);
+        }
+        fontNote(e);
+        layout();
+        return;
+      }
       else if (f.name === 'bold' || f.name === 'italic') e[f.name] = f.checked;
       else if (f.name === 'color' || f.name === 'colorPick') e.color = f.value;
       else if (f.name === 'kind') e.kind = f.value;
+      if (f.name === 'text') fontNote(e);
       layout();
     }
   }
@@ -545,7 +656,8 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
     const r = runs.find((x) => x.id === Number(runBtn.dataset.run));
     if (!r?.editable) return toast('This text is inside a drawing on the page and cannot be changed here. Cover it with White-out and add text instead.', 'error');
     snapshot();
-    const e = { id: uid(), type: 'replace', run: r.id, was: r.text, text: r.text, size: Math.max(3, Math.min(200, Math.round(r.size * 10) / 10)), family: r.family, bold: r.bold, italic: r.italic, color: hex(r.color), box: { x: r.x, y: r.y, width: r.width, height: r.height } };
+    const own = r.font && design()?.fonts[r.font];
+    const e = { id: uid(), type: 'replace', run: r.id, was: r.text, text: r.text, size: Math.max(3, Math.min(200, Math.round(r.size * 10) / 10)), family: r.family, bold: r.bold, italic: r.italic, color: hex(r.color), font: own?.usable ? r.font : null, origFont: r.font || null, box: { x: r.x, y: r.y, width: r.width, height: r.height } };
     edits().push(e);
     selected = e.id;
     layout();

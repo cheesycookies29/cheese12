@@ -22,6 +22,7 @@ import { deflateSync, inflateSync } from 'node:zlib';
 import * as zlib from 'node:zlib';
 import { Name, Bytes, widthOf, encodeWinAnsi } from './writer.js';
 import { decodeCcitt } from './ccitt.js';
+import { readSfnt, simpleGlyph, webFont } from './sfnt.js';
 import { pageInternals, pageAnnotations, Parser, PdfStream, Keyword, isDict, nameOf, toArray, toUnicode, inflate, ascii85, asciiHex, WHITE, isRegular, MAX_CONTENT_BYTES } from './reader.js';
 
 const MAX_FORM_DEPTH = 6;
@@ -257,7 +258,15 @@ function loadFont(src, dict) {
   const italic = /Italic|Oblique/i.test(base) || (flags & (1 << 6)) !== 0 || (isDict(fd) && num(r(fd.ItalicAngle)) !== 0);
   let cmap = null;
   try { cmap = toUnicode(src, dict); } catch { cmap = null; }
-  const font = { base, family: familyOf(base), bold, italic, bytes: type0 ? 2 : 1, glyphs: new Map(), cmap };
+  const rawBase = nameOf(r(dict.BaseFont)) || nameOf(r(isDict(desc) ? desc.BaseFont : null)) || '';
+  const font = {
+    base, family: familyOf(base), bold, italic, bytes: type0 ? 2 : 1, glyphs: new Map(), cmap,
+    // What 0.88 tells about the font, and what it needs to write with it again.
+    subtype, type0, src, fd: isDict(fd) ? fd : null, desc: isDict(desc) ? desc : null, flags,
+    weight: weight >= 100 && weight <= 1000 ? Math.round(weight / 100) * 100 : weightOf(base, bold),
+    italicAngle: isDict(fd) ? num(r(fd.ItalicAngle)) : 0,
+    subset: /^[A-Z]{6}\+/.test(rawBase), familyName: isDict(fd) ? textOf(r(fd.FontFamily)) : '',
+  };
 
   if (type0) {
     // A CID font: /W lists widths as "c [w1 w2 …]" or "first last w"; /DW for the rest.
@@ -279,6 +288,8 @@ function loadFont(src, dict) {
     // Only Identity encodings say which CID a code is (the code itself); for any other CMap the
     // default width is the best guess.
     const identity = /^Identity-[HV]$/.test(nameOf(r(dict.Encoding)) || '');
+    font.identity = identity;
+    font.vertical = /-V$/.test(nameOf(r(dict.Encoding)) || '');
     font.width = (code) => (identity ? widths.get(code) ?? dw : dw);
     font.text = (code) => (cmap ? cmapText(cmap, code) : '');
     return font;
@@ -322,7 +333,205 @@ function loadFont(src, dict) {
     const t = cmap ? cmapText(cmap, code) : undefined;
     return t !== undefined ? t : codes[code] || '';
   };
+  font.encodingText = (code) => codes[code] || '';
+  font.symbolic = symbolic;
+  font.hasWidths = widths.length > 0;
   return font;
+}
+
+// A PDF text string (a FontDescriptor's /FontFamily) as plain text.
+function textOf(v) {
+  if (v instanceof Bytes) {
+    const b = v.b;
+    return b[0] === 0xfe && b[1] === 0xff ? Buffer.from(b.subarray(2, b.length & ~1)).swap16().toString('utf16le') : Buffer.from(b).toString('latin1');
+  }
+  return typeof v === 'string' ? v : '';
+}
+const WEIGHTS = [[/Thin|Hairline/i, 100], [/Extra-?Light|Ultra-?Light/i, 200], [/Light/i, 300], [/Medium/i, 500], [/Semi-?Bold|Demi/i, 600], [/Extra-?Bold|Ultra-?Bold|Heavy/i, 800], [/Black/i, 900], [/Bold/i, 700]];
+function weightOf(base, bold) {
+  for (const [re, w] of WEIGHTS) if (re.test(base)) return w;
+  return bold ? 700 : 400;
+}
+
+// ---------- The document's own fonts (0.88) ----------
+// A font's name as people know it, from its PostScript name ("ABCDEF+Montserrat-SemiBoldItalic",
+// "TimesNewRomanPS-BoldMT", "Calibri,Bold"): the family and the style, in words. Only letters,
+// digits, spaces and . - _ are kept (it goes into the page's SVG and the editor's CSS).
+const safeName = (s) => String(s || '').replace(/[^A-Za-z0-9 ._-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 64);
+const words = (s) => s.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').replace(/[_]+/g, ' ');
+export function fontNames(base, familyName = '') {
+  const plain = String(base || '').replace(/^[A-Z]{6}\+/, '');
+  const cut = plain.search(/[-,]/);
+  let family = cut > 0 ? plain.slice(0, cut) : plain;
+  let style = cut > 0 ? plain.slice(cut + 1) : '';
+  family = family.replace(/(PSMT|PS|MT)$/, '');
+  style = style.replace(/(PSMT|MT|PS)$/, '');
+  // A style run into the family ("ArialBold", "HelveticaNeueLight") comes off it.
+  if (!style) {
+    const m = family.match(/^(.+?)(Regular|Bold|Italic|Oblique|Light|Medium|SemiBold|Semibold|DemiBold|Black|Heavy|Thin|ExtraBold|BoldItalic|BoldOblique)+$/);
+    if (m && m[1].length > 2) {
+      style = family.slice(m[1].length);
+      family = m[1];
+    }
+  }
+  const fam = safeName(familyName) || safeName(words(family)) || 'Unnamed font';
+  const sty = safeName(words(style).replace(/\bReg\b/, 'Regular'));
+  return { family: fam, style: sty, name: sty && !/^(Regular|Roman|Book|Normal)$/i.test(sty) ? `${fam} ${sty}` : fam, postscript: safeName(plain.replace(/,/g, '-')) };
+}
+
+// The program embedded with a font, when it is TrueType (or OpenType with TrueType outlines).
+const MAX_FONT_BYTES = 8 * 1024 * 1024;
+function programOf(font) {
+  if (font.program !== undefined) return font.program;
+  font.program = null;
+  const fd = font.fd;
+  if (!fd) return null;
+  const r = (v) => font.src.resolve(v);
+  font.embedded = Boolean(r(fd.FontFile) || r(fd.FontFile2) || r(fd.FontFile3));
+  let stream = r(fd.FontFile2);
+  if (!(stream instanceof PdfStream)) {
+    const f3 = r(fd.FontFile3);
+    stream = f3 instanceof PdfStream && nameOf(r(f3.dict.Subtype)) === 'OpenType' ? f3 : null;
+  }
+  if (!stream || stream.raw.length > MAX_FONT_BYTES) return null;
+  try { font.program = readSfnt(font.src.decode(stream, MAX_FONT_BYTES)); } catch { font.program = null; }
+  return font.program;
+}
+
+// The glyph (in the embedded program) a code draws, or 0.
+function glyphOf(font, code) {
+  const prog = programOf(font);
+  if (!prog) return 0;
+  if (font.type0) {
+    if (font.cidToGid === undefined) {
+      const m = font.desc ? font.src.resolve(font.desc.CIDToGIDMap) : null;
+      font.cidToGid = null;
+      if (m instanceof PdfStream) { try { font.cidToGid = font.src.decode(m, 2 * 1024 * 1024); } catch { font.cidToGid = null; } }
+    }
+    if (font.cidToGid) return code * 2 + 2 <= font.cidToGid.length ? font.cidToGid.readUInt16BE(code * 2) : 0;
+    return code < prog.numGlyphs ? code : 0;
+  }
+  return simpleGlyph(prog, code, font.encodingText(code), font.symbolic || (font.flags & 4) !== 0);
+}
+
+// Whether the font can draw `code` (whose text is `t`) for new text: its glyph is really there.
+// A program that can be read decides (a subset's cut glyphs have no outline); otherwise a font
+// not cut down can draw what its encoding names, and a subset only what this page already uses.
+function drawable(font, code, t) {
+  const space = /^\s$/.test(t);
+  if (!space && (font.type0 || font.hasWidths) && !(font.width(code) > 0)) return false;
+  const prog = programOf(font);
+  if (prog && prog.hasOutline) {
+    const g = glyphOf(font, code);
+    return g > 0 && (space || prog.hasOutline(g));
+  }
+  if (!font.embedded) return true;
+  if (!font.subset) return true;
+  return font.glyphs.has(code);
+}
+
+// The characters a font can write: Map(character → code), worked out once.
+function coverage(font) {
+  if (font.cover) return font.cover;
+  const cover = new Map();
+  programOf(font);
+  let codes;
+  // A Type0 font's codes come from its ToUnicode map, read out once (a range can name any number
+  // of codes: at most 70,000 are looked at, so a hostile map cannot hold the server).
+  let textOf = (code) => font.text(code);
+  if (font.type0) {
+    const texts = new Map();
+    for (const [code, g] of font.glyphs) texts.set(code, g.text);
+    if (font.cmap) {
+      let work = 0;
+      for (const [c, t] of font.cmap.chars) if (work++ < 70000 && c < 65536 && !texts.has(c)) texts.set(c, t);
+      for (const rg of font.cmap.ranges) {
+        // The first range that names a code wins (as cmapText reads it), so a code once set stays.
+        for (let c = rg.lo; c <= rg.hi && c < 65536 && work < 70000; c++, work++) if (!texts.has(c)) { const t = rangeText(rg, c); if (t !== undefined) texts.set(c, t); }
+        if (work >= 70000) break;
+      }
+    }
+    codes = [...texts.keys()].sort((a, b) => a - b);
+    textOf = (code) => texts.get(code) || '';
+  } else codes = Array.from({ length: 256 }, (_, i) => i);
+  for (const code of codes) {
+    const t = textOf(code);
+    if (!t || [...t].length !== 1 || cover.has(t) || /[\u0000-\u001f]/.test(t)) continue;
+    if (drawable(font, code, t)) cover.set(t, code);
+  }
+  font.cover = cover;
+  return cover;
+}
+
+// Characters that may stand in for one the font lacks.
+const ALIKE = { '\u2019': "'", '\u2018': "'", "'": '\u2019', '\u201c': '"', '\u201d': '"', '"': '\u201d', '\u2013': '-', '\u2014': '-', '-': '\u2010', '\u2010': '-', '\u2212': '-', '\u00a0': ' ', '\u202f': ' ', '\u2009': ' ', '\u00ad': '' };
+// Text written in a font of the page: TJ parts (encoded strings and moves), its width in
+// thousandths of the size, and the characters the font cannot write.
+export function encodeIn(font, text) {
+  const cover = coverage(font);
+  const parts = [];
+  let bytes = [];
+  let width = 0;
+  const missing = new Set();
+  const flush = () => { if (bytes.length) parts.push(Buffer.from(bytes)); bytes = []; };
+  for (const raw of String(text ?? '').normalize('NFC')) {
+    const ch = raw === '\t' ? ' ' : raw;
+    let code = cover.get(ch);
+    if (code === undefined && ALIKE[ch] !== undefined) {
+      if (ALIKE[ch] === '') continue;
+      code = cover.get(ALIKE[ch]);
+    }
+    if (code === undefined) {
+      if (/^\s$/.test(ch)) {
+        // A space the font does not have (subsets often leave it out): a move as wide as one.
+        flush();
+        const move = font.type0 ? 250 : 278;
+        if (typeof parts[parts.length - 1] === 'number') parts[parts.length - 1] += move;
+        else parts.push(move);
+        width += move;
+      } else missing.add(ch);
+      continue;
+    }
+    if (font.bytes === 2) bytes.push(code >> 8, code & 255);
+    else bytes.push(code);
+    width += font.width(code);
+  }
+  flush();
+  return { parts, width, missing: [...missing] };
+}
+
+// What the page says about one of its fonts (for the editor), keyed by its resource name.
+function describeFont(font, res) {
+  programOf(font);
+  const names = fontNames(font.base, font.familyName);
+  const kind = font.type0 ? (font.desc && nameOf(font.src.resolve(font.desc.Subtype)) === 'CIDFontType0' ? 'cff' : 'truetype') : font.subtype === 'TrueType' ? 'truetype' : font.subtype === 'Type3' ? 'type3' : 'type1';
+  const usable = /^[A-Za-z0-9_.+-]{1,64}$/.test(res) && (font.type0 ? Boolean(font.identity && !font.vertical) : font.subtype !== 'Type3');
+  // The characters it can write, for the editor to warn as you type; null when there are too many
+  // to send (a large font: the server still checks when it writes).
+  const list = usable ? [...coverage(font).keys()].sort() : [];
+  const chars = list.length > 8000 ? null : list.join('');
+  return {
+    name: names.name, familyName: names.family, style: names.style, postscript: names.postscript, family: font.family,
+    weight: shownWeight(font), bold: font.bold, italic: font.italic, embedded: Boolean(font.embedded), subset: font.subset, kind,
+    usable: usable && list.length > 0, chars, web: Boolean(programOf(font)?.hasOutline),
+  };
+}
+
+// The weight a font is shown at: its own, or bold's when only its flags say it is bold (the same
+// for the face declared in the SVG and the text that uses it, so the browser never thickens it).
+const shownWeight = (font) => (font.weight && font.weight !== 400 ? font.weight : font.bold ? 700 : 400);
+// The CSS font list for a font: its rebuilt copy when there is one, its own name (a computer that
+// has the font installed shows it), then the closest of the three every browser has.
+function cssFamily(font) {
+  if (font.css && font.cssFor === font.webId) return font.css;
+  const names = fontNames(font.base, font.familyName);
+  const list = [];
+  if (font.webId) list.push(`'${font.webId}'`);
+  if (names.family && names.family !== 'Unnamed font') list.push(`'${names.family}'`);
+  list.push(CSS_FAMILY[font.family]);
+  font.cssFor = font.webId;
+  font.css = list.join(', ');
+  return font.css;
 }
 
 // The text of one code in a ToUnicode map, or undefined when the map does not say.
@@ -331,13 +540,20 @@ function cmapText(cmap, code) {
   if (t !== undefined) return t;
   for (const r of cmap.ranges) {
     if (code < r.lo || code > r.hi) continue;
-    if (r.dst instanceof Bytes && r.dst.b.length >= 2) {
-      const d = Buffer.from(r.dst.b.subarray(0, r.dst.b.length & ~1));
-      d.writeUInt16BE((d.readUInt16BE(d.length - 2) + code - r.lo) & 0xffff, d.length - 2);
-      return d.swap16().toString('utf16le');
-    }
-    if (Array.isArray(r.dst) && r.dst[code - r.lo] instanceof Bytes) return Buffer.from(r.dst[code - r.lo].b.subarray(0, r.dst[code - r.lo].b.length & ~1)).swap16().toString('utf16le');
+    const x = rangeText(r, code);
+    if (x !== undefined) return x;
   }
+  return undefined;
+}
+// The text of a code in one bfrange (lo ≤ code ≤ hi): its first character counted up, or the
+// code's entry in a list.
+function rangeText(r, code) {
+  if (r.dst instanceof Bytes && r.dst.b.length >= 2) {
+    const d = Buffer.from(r.dst.b.subarray(0, r.dst.b.length & ~1));
+    d.writeUInt16BE((d.readUInt16BE(d.length - 2) + code - r.lo) & 0xffff, d.length - 2);
+    return d.swap16().toString('utf16le');
+  }
+  if (Array.isArray(r.dst) && r.dst[code - r.lo] instanceof Bytes) return Buffer.from(r.dst[code - r.lo].b.subarray(0, r.dst[code - r.lo].b.length & ~1)).swap16().toString('utf16le');
   return undefined;
 }
 
@@ -635,7 +851,7 @@ function newState(ctm) {
   const black = { kind: 'gray', n: 1 };
   return {
     ctm, lw: 1, cap: 0, join: 0, dash: null, fillCS: black, strokeCS: black, fill: [0, 0, 0], stroke: [0, 0, 0], fa: 1, sa: 1,
-    font: FALLBACK_FONT, size: 0, Tc: 0, Tw: 0, Th: 1, TL: 0, Ts: 0, Tr: 0, groups: 0,
+    font: FALLBACK_FONT, fontRes: null, size: 0, Tc: 0, Tw: 0, Th: 1, TL: 0, Ts: 0, Tr: 0, groups: 0,
   };
 }
 
@@ -673,6 +889,7 @@ function interpret(ctx, data, resources, level) {
 
   const paint = (fill, stroke, evenOdd) => {
     if (draw && path && (fill || stroke)) {
+      if (fill && ctx.fills.size < 5000) ctx.fills.set(hex(gs.fill), (ctx.fills.get(hex(gs.fill)) || 0) + 1);
       let s = `<path d="${path}" fill="${fill ? hex(gs.fill) : 'none'}"`;
       if (fill && evenOdd) s += ' fill-rule="evenodd"';
       if (fill) s += opacity('fill-opacity', gs.fa);
@@ -763,8 +980,9 @@ function interpret(ctx, data, resources, level) {
         // browsers will not draw text at 1px however much it is scaled up).
         const k = Math.hypot(m[2], m[3]) || 1;
         m = [m[0] / k, m[1] / k, m[2] / k, m[3] / k, m[4], m[5]];
-        let s = `<text transform="${matrixAttr(m)}" font-family="${CSS_FAMILY[font.family]}" font-size="${n3(size * k)}"`;
-        if (font.bold) s += ' font-weight="bold"';
+        if (font.webId === undefined) font.webId = font.fd && programOf(font)?.hasOutline ? `pdf${ctx.webFonts.push(font) - 1}` : null;
+        let s = `<text transform="${matrixAttr(m)}" font-family="${cssFamily(font)}" font-size="${n3(size * k)}"`;
+        if (shownWeight(font) !== 400) s += ` font-weight="${shownWeight(font)}"`;
         if (font.italic) s += ' font-style="italic"';
         s += fillOn ? ` fill="${hex(gs.fill)}"${opacity('fill-opacity', gs.fa)}` : ' fill="none"';
         if (stroke) s += ` stroke="${hex(gs.stroke)}" stroke-width="${n3(Math.max(0.3, gs.lw))}"`;
@@ -787,7 +1005,7 @@ function interpret(ctx, data, resources, level) {
       ctx.runs.push({
         id, text: text.replace(/\s+/g, ' '), // trimmed once the line is put together
         x: round(Math.min(...xs)), y: round(Math.min(...ys)), width: round(Math.max(...xs) - Math.min(...xs)), height: round(Math.max(...ys) - Math.min(...ys)),
-        size: round(size), family: font.family, bold: font.bold, italic: font.italic, color: gs.fill.map((c) => round(c)),
+        size: round(size), family: font.family, bold: font.bold, italic: font.italic, color: gs.fill.map((c) => round(c)), font: level === 0 ? gs.fontRes || null : null,
         matrix: m.map(round), invisible, editable: level === 0, ops: [id], adv: total,
       });
     }
@@ -943,7 +1161,12 @@ function interpret(ctx, data, resources, level) {
             ctx.fonts.set(f, font);
           }
           gs.font = font;
-        } else gs.font = FALLBACK_FONT;
+          gs.fontRes = level === 0 && o[0] instanceof Name ? o[0].v : null;
+          if (gs.fontRes && !ctx.pageFonts.has(gs.fontRes)) ctx.pageFonts.set(gs.fontRes, font);
+        } else {
+          gs.font = FALLBACK_FONT;
+          gs.fontRes = null;
+        }
         gs.size = num(o[1]);
         break;
       }
@@ -1041,7 +1264,7 @@ function runPage(doc, index, { maxImagePixels = 4_000_000, maxOps = 400_000, dra
   const ctx = {
     src, draw, out: [], runs: [], ops: [], fonts: new Map(), images: new Map(), ids: 0, textOps: 0, formRuns: 0,
     opsLeft: maxOps, stopped: false, maxImagePixels, x0: box[0], y0: box[1], x1: box[2], y1: box[3], gs: newState(IDENTITY),
-    pictures: pictures && draw ? [] : null, urls: new Map(),
+    pictures: pictures && draw ? [] : null, urls: new Map(), pageFonts: new Map(), webFonts: [], fills: new Map(),
   };
   const data = pageContent(src, page);
   const resources = src.resolve(page.attrs.Resources);
@@ -1108,6 +1331,38 @@ function sameLine(a, b) {
   return Math.abs(v) < 0.2 * a.size && u > a.adv - 0.3 * a.size && u < a.adv + 1.5 * a.size;
 }
 
+// A font rebuilt for a browser (sfnt.js webFont): `all` the characters it can write (for the
+// editor), else those this page shows (for the page's picture). null when it cannot be.
+export function webFontOf(font, all = false) {
+  const prog = programOf(font);
+  if (!prog || !prog.hasOutline) return null;
+  const chars = new Map();
+  const add = (t, code) => {
+    if (!t || [...t].length !== 1) return;
+    const cp = t.codePointAt(0);
+    if (chars.has(cp)) return;
+    const g = glyphOf(font, code);
+    if (g > 0) chars.set(cp, g);
+  };
+  for (const [code, g] of font.glyphs) add(g.text, code);
+  if (all) for (const [t, code] of coverage(font)) add(t, code);
+  return webFont(prog, chars, { family: fontNames(font.base, font.familyName).family, weight: shownWeight(font), italic: font.italic, italicAngle: font.italicAngle || 0 });
+}
+// The page's fonts rebuilt as web fonts, for the <style> of its SVG: at most this much of them
+// on one page (the rest show in the closest standard face).
+const MAX_PAGE_FONT_BYTES = 1536 * 1024;
+function fontFaces(ctx) {
+  let left = MAX_PAGE_FONT_BYTES;
+  const faces = [];
+  for (const font of ctx.webFonts) {
+    const data = webFontOf(font);
+    if (!data || data.length > left) continue;
+    left -= data.length;
+    faces.push(`@font-face{font-family:'${font.webId}';src:url(data:font/ttf;base64,${data.toString('base64')}) format('truetype');font-weight:${shownWeight(font)};font-style:${font.italic ? 'italic' : 'normal'}}`);
+  }
+  return faces.length ? `<style>${faces.join('')}</style>` : '';
+}
+
 const blankSvg = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n3(w)} ${n3(h)}" width="${n3(w)}" height="${n3(h)}"><rect width="${n3(w)}" height="${n3(h)}" fill="#ffffff"/></svg>`;
 
 // The page as SVG and its text runs. Never throws: a page that cannot be drawn is a white page
@@ -1127,14 +1382,26 @@ export function renderPage(doc, index, options = {}) {
     const { ctx, box } = runPage(doc, index, options);
     const w = n3(box[2] - box[0]);
     const h = n3(box[3] - box[1]);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#ffffff"/><g transform="matrix(1 0 0 -1 ${n3(-box[0])} ${n3(box[3])})">${ctx.out.join('')}</g></svg>`;
+    const faces = options.draw === false ? '' : fontFaces(ctx);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${faces}<rect width="${w}" height="${h}" fill="#ffffff"/><g transform="matrix(1 0 0 -1 ${n3(-box[0])} ${n3(box[3])})">${ctx.out.join('')}</g></svg>`;
     const result = { width: Math.round(width * 1000) / 1000, height: Math.round(height * 1000) / 1000, rotate, svg, runs: ctx.runs };
+    // The page's own fonts and colours (0.88), and a way to write in its fonts again.
+    // Plain data only: a result is kept in tools-pdf's cache of drawn pages, and must not hold the
+    // document (a font object holds its source). keepFonts (an export, a font for the browser):
+    // fontOf(res) gives the font itself, to write in it.
+    result.fonts = {};
+    for (const [res, font] of ctx.pageFonts) if (font !== FALLBACK_FONT) result.fonts[res] = describeFont(font, res);
+    result.fills = [...ctx.fills].sort((a, b) => b[1] - a[1]).slice(0, 24).map(([c, n]) => ({ color: c, count: n }));
+    const objects = options.keepFonts ? ctx.pageFonts : new Map();
+    Object.defineProperty(result, 'fontOf', { value: (res) => (result.fonts[res]?.usable ? objects.get(res) || null : null), enumerable: false });
     if (ctx.pictures) result.pictures = ctx.pictures;
     if (ctx.stopped) result.error = 'This page has more drawing than can be shown; part of it is missing.';
     else if (ctx.unshown) result.error = `${ctx.unshown === 1 ? 'A picture on this page is' : `${ctx.unshown} pictures on this page are`} in a format CORE cannot show here (JPEG 2000 or JBIG2), so ${ctx.unshown === 1 ? 'it shows' : 'they show'} as grey. ${ctx.unshown === 1 ? 'It stays' : 'They stay'} as ${ctx.unshown === 1 ? 'it is' : 'they are'} in the PDF.`;
     return result;
   } catch (err) {
-    return { width: Math.round(width * 1000) / 1000, height: Math.round(height * 1000) / 1000, rotate, svg: blankSvg(width, height), runs: [], error: err && err.message ? err.message : 'This page could not be drawn.' };
+    const result = { width: Math.round(width * 1000) / 1000, height: Math.round(height * 1000) / 1000, rotate, svg: blankSvg(width, height), runs: [], fonts: {}, fills: [], error: err && err.message ? err.message : 'This page could not be drawn.' };
+    Object.defineProperty(result, 'fontOf', { value: () => null, enumerable: false });
+    return result;
   }
 }
 

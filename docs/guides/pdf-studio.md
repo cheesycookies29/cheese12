@@ -96,16 +96,22 @@ Good to know:
 ### Change the text on a page
 
 1. Open the page in the editor (the pencil on its card) and choose **Change text on the page**. Each line of the page's text is outlined in blue.
-2. Click the line to change, and type the new words in the panel on the right. Change the **Size**, the **Font** (*Sans*, *Serif* or *Fixed*), **Bold**, **Italic** or the **Colour** if you need to.
+2. Click the line to change, and type the new words in the panel on the right. Under **Font**, CORE names the line's own font (for example *DM Sans Bold*) and keeps it. Change the **Size**, the **Font**, **Bold**, **Italic** or the **Colour** if you need to.
 3. Click **Done**. In the PDF, the old words are taken out of the page itself (they cannot be found or copied any more) and the new ones are written where the old ones began.
 
-The new words are in a standard font close to the original (Helvetica, Times or Courier), so they may look a little different from the rest of the page. These fonts have the letters of Western European languages: a character they do not have (for example Chinese, Greek or some symbols) is written as **?**, and CORE warns you when you export. A line drawn inside a picture or a drawing on the page cannot be changed (it is outlined in dots): cover it with **White-out** and use **Add text**. A scanned page is a picture: it has no lines of text to change.
+![Changing a line: its own font kept, the document's styles and colours on the right](pdf-studio-fonts.jpg)
+
+**The document's own fonts.** A PDF carries its fonts with it, and CORE writes the new words in that same font, so they match the rest of the page. The panel says so: *Written in DM Sans Bold, the font in this document.* Most PDFs keep only the letters they use, though. If you type a character the file's copy of the font does not have (often a digit or a capital that appears nowhere else in the document), the panel lists it, and the whole line is written in the closest standard font (Helvetica, Times or Courier) instead. Change that character, or accept the standard font. The **Font** list has the document's fonts under *In this document* and the standard ones under *Standard*. With a document font, **Bold** and **Italic** come from the font itself.
+
+**The document's styles and colours.** Under **Styles in this document**, the panel lists the text styles the page uses most (font, size and colour, each shown as it looks). Click one to give the words that style, for example to make added text look like the page's headings. Under **Colour**, the first row, *This document*, has the page's own colours.
+
+The standard fonts have the letters of Western European languages: a character they do not have (for example Chinese, Greek or some symbols) is written as **?**, and CORE warns you when you export. A few fonts cannot be written in again (fonts drawn as pictures, and fonts for vertical writing); CORE says so and uses the closest standard font. A line drawn inside a picture or a drawing on the page cannot be changed (it is outlined in dots): cover it with **White-out** and use **Add text**. A scanned page is a picture: it has no lines of text to change.
 
 ### Add text, white-out, highlights, ticks and dates
 
 In the page editor:
 
-- **Add text**: click where it begins, then type it on the right; drag its corner to make it wrap.
+- **Add text**: click where it begins, then type it on the right; drag its corner to make it wrap. To match the page, choose one of its **Styles in this document** or one of its fonts under **Font**.
 - **White-out**: drag over what to hide. A white box covers it, but whatever is under it stays in the file: to take text out, use **Change text on the page**.
 - **Highlight**: drag over the words.
 - **Tick** and **Cross**: click where they go; **Today's date**: click where it goes (you can edit it afterwards).
@@ -151,7 +157,7 @@ Click **Start over** at the top: every file and page goes from PDF Studio (downl
 | Screen | What it is for |
 |---|---|
 | PDF Studio | Add files (drop or choose); **Files**: each file with its kind, size and pages, its **Page setup** and remove; **Pages**: every page as a card to drag, turn, edit or remove, with **Select all**, **Sign**, **Blank page** and **Reverse**; **Export**: the file name, the **Format** (PDF, Word, OpenDocument, Rich Text, web page, Markdown, text, Excel, CSV, PNG, JPEG or SVG), one file or a ZIP, page numbers, header and footer, watermark, document details, the signature record page, **Download** and **Preview**; **Verify a signed PDF** |
-| Page editor | One page at a time: **Change text on the page**, **Add text**, **White-out**, **Highlight**, **Tick**, **Cross**, **Today's date**, **Signature**, **Picture**; the panel on the right for what is selected; **Undo**, the previous and next page, **Done** |
+| Page editor | One page at a time: **Change text on the page**, **Add text**, **White-out**, **Highlight**, **Tick**, **Cross**, **Today's date**, **Signature**, **Picture**; the panel on the right for what is selected, with the document's fonts, **Styles in this document** and colours; **Undo**, the previous and next page, **Done** |
 | CORE home | **Tools**: the card that opens PDF Studio |
 
 ## Questions
@@ -169,7 +175,10 @@ The text CORE writes (page numbers, header, footer, watermark, the text you add 
 That part is a picture in a format browsers cannot show (JPEG 2000 or JBIG2, used by some scanners); the page editor says so. It is only how PDF Studio shows it: the picture stays as it is in the PDF you download (use **Preview** to see it).
 
 **Why does a page look slightly different in PDF Studio than in my PDF reader?**
-CORE draws each page itself, with the fonts of your browser in place of the PDF's own, so the letters can differ a little (the words and their places are the same). Use **Preview** to see the PDF exactly as it will be.
+CORE draws each page itself. It shows the PDF's own fonts when they are TrueType fonts (the most common kind, made by Word, Google Docs, browsers and most design tools). Other fonts show in your browser's closest font, so their letters can differ a little (the words and their places are the same). Use **Preview** to see the PDF exactly as it will be.
+
+**Why are my changed words in Helvetica and not in the document's font?**
+The file's copy of the font does not have one of the characters you typed (the panel lists them). PDFs usually keep only the letters they use, so a digit or a capital that appears nowhere else in the document is often missing. Change those characters, or use a style or font from the document that has them.
 
 **Is a signature made here legally binding?**
 It is a signature you place on the document, with CORE's record of who signed, when, and of the file as it was signed. Whether that is enough for a given document is for your company and its lawyers to say; documents that need a digital certificate signature need one from a certificate provider.

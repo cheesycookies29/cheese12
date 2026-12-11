@@ -9,6 +9,12 @@ order: 2
 
 ## December 2026
 
+### PDF Studio keeps a document's own fonts and design (0.88.0)
+
+- **Changed text keeps the document's font.** In the page editor, **Change text on the page** names the line's font (for example *DM Sans Bold*) and writes the new words in it, using the font the PDF carries, so they match the rest of the page. When the file's copy of the font lacks a character you type, the panel lists it and that line uses the closest standard font. See [Change the text on a page](pdf-studio#change-the-text-on-a-page).
+- **The document's styles and colours.** The panel lists the page's text styles (font, size and colour, shown as they look) and its colours. One click gives added or changed words the same look. The **Font** list has the document's fonts too.
+- **Pages look like the PDF.** PDF Studio now draws pages with the PDF's own TrueType fonts, not your browser's nearest font.
+
 ### The CORE home: the design review's fixes (0.87.0)
 
 - **Forgot to clock out yesterday?** Clocking out the next morning no longer puts today's time on yesterday's record (a made-up day of hours that could reach payroll). The day stays open for HR to correct, the CORE home and My Home tell you so, and you clock in for today as usual. A night shift past midnight is not affected. See [Clock in and out](employee#clock-in-and-out).
