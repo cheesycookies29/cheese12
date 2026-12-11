@@ -2,6 +2,7 @@ import { randomUUID, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { computePayslip, toMinutes } from '../shared/calc.js';
 import { DAY_TYPES } from '../shared/holidays.js';
+import { SHIFT_LIMIT_MIN, shortDate, timeLabel } from '../shared/home-today.js';
 import { HttpError, localDate, localTime, notOwnRecord } from './util.js';
 import { registerLeaveRoutes, findLeaveType, migrateLeaveTypes } from './leave.js';
 import { createAttachments, parseUpload } from './attachments.js';
@@ -546,13 +547,25 @@ function demoAccounts(db, employees) {
 }
 
 // Clock in / out for the current date and time. Clocking in also records where (see server/geo.js).
+// source 'self' (My Home and the CORE home): the refusals speak to the person ("You ..."), with
+// 12-hour times; the kiosk names the employee. A record left open from an earlier day for longer than
+// a shift (shared/home-today.js SHIFT_LIMIT_MIN, 16 h) is a forgotten clock-out (0.87, QA HU-01): it
+// is never closed with today's time (a forgotten day would read as a short one); it waits for HR,
+// and clocking in for today goes ahead.
 function clock(db, emp, action, body = {}, source = 'self') {
   if (emp.status !== 'Active') throw new HttpError(400, 'This employee is inactive.');
-  const date = localDate();
-  const time = localTime();
-  const open = db.data.timeEntries.find((e) => e.employeeId === emp.id && e.type === 'work' && e.timeIn && !e.timeOut);
+  const now = new Date();
+  const date = localDate(now);
+  const time = localTime(now);
+  const you = source === 'self';
+  const openFor = (e) => Math.floor((now - new Date(`${e.date}T${e.timeIn}`)) / 60000);
+  const stale = (e) => e.date !== date && openFor(e) > SHIFT_LIMIT_MIN;
+  const opens = db.data.timeEntries.filter((e) => e.employeeId === emp.id && e.type === 'work' && e.timeIn && !e.timeOut);
+  const open = opens.find((e) => !stale(e));
+  const missed = opens.filter(stale).sort((x, y) => y.date.localeCompare(x.date))[0];
+  const since = (e) => `${e.date === date ? '' : `${shortDate(e.date)} `}${timeLabel(e.timeIn)}`;
   if (action === 'in') {
-    if (open) throw new HttpError(400, `Already clocked in since ${open.date} ${open.timeIn}.`);
+    if (open) throw new HttpError(400, you ? `You are already clocked in, since ${since(open)}.` : `${emp.firstName} is already clocked in, since ${since(open)}.`);
     // An approved remote or official-business day, or a half-day leave, is clocked on its own entry.
     const planned = db.data.timeEntries.find((e) => e.employeeId === emp.id && e.date === date && e.type === 'work' && !e.timeIn && (e.remote || e.halfLeave));
     if (planned) {
@@ -563,14 +576,18 @@ function clock(db, emp, action, body = {}, source = 'self') {
       return { message: `${emp.firstName} clocked in at ${time} (${why}).`, entry: planned };
     }
     const onLeave = db.data.timeEntries.find((e) => e.employeeId === emp.id && e.date === date && e.type === 'leave');
-    if (onLeave) throw new HttpError(400, `${emp.firstName} is on approved leave today.`);
+    if (onLeave) throw new HttpError(400, you ? 'You are on approved leave today.' : `${emp.firstName} is on approved leave today.`);
+    // Once a day: a second clock-in after clocking out is refused in words the person understands.
+    const doneToday = db.data.timeEntries.find((e) => e.employeeId === emp.id && e.date === date && e.type === 'work' && e.timeIn && e.timeOut);
+    if (doneToday) throw new HttpError(400, you ? `You already clocked out today, at ${timeLabel(doneToday.timeOut)}. If that was a mistake, ask HR to correct today's record.` : `${emp.firstName} already clocked out today, at ${timeLabel(doneToday.timeOut)}. Correct the record in Attendance instead.`);
     const entry = { id: randomUUID(), ...validateEntry({ employeeId: emp.id, date, type: 'work', timeIn: time }, db), clockInLocation: clockInLocation(db.data.settings, body, source) };
     db.data.timeEntries.push(entry);
     db.save();
     return { message: `${emp.firstName} clocked in at ${time}.`, entry };
   }
   if (action === 'out') {
-    if (!open) throw new HttpError(400, 'Not clocked in.');
+    if (!open && missed) throw new HttpError(409, you ? `You didn't clock out on ${shortDate(missed.date)}, so that day's record stays open for HR to correct. Clock in for today as usual.` : `${emp.firstName} did not clock out on ${shortDate(missed.date)}. Correct that day's record in Attendance; clock in for today as usual.`);
+    if (!open) throw new HttpError(400, you ? 'You are not clocked in.' : `${emp.firstName} is not clocked in.`);
     if (time === open.timeIn && open.date === date) throw new HttpError(400, 'Clock out must be at least a minute after clock in.');
     open.timeOut = time;
     db.save();
@@ -671,7 +688,9 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
     return { data: { user: authUser(user) }, headers: { 'Set-Cookie': sessionCookie(token, { maxAge: sessions.maxAgeSeconds(), secure: client.https }) } };
   }
   // The signed-in account as the browser sees it, with whether 2-step verification must be set up first.
-  const authUser = (user) => ({ ...publicUser(user), isApprover: isApprover(db, user), inProjects: isProjectMember(db, user), timesheet: timesheetAccess(db, user), twoFactorSetupRequired: twoFactorRequired(sec(), user) && !user.twoFactor?.enabledAt });
+  // jobTitle: the position on the account's own employee record, for the line under its name (0.87).
+  const jobTitleOf = (user) => (user.employeeId && db.data.employees.find((e) => e.id === user.employeeId)?.position) || null;
+  const authUser = (user) => ({ ...publicUser(user), jobTitle: jobTitleOf(user), isApprover: isApprover(db, user), inProjects: isProjectMember(db, user), timesheet: timesheetAccess(db, user), twoFactorSetupRequired: twoFactorRequired(sec(), user) && !user.twoFactor?.enabledAt });
   const requirePassword = (user, password) => {
     if (!verifyPassword(String(password || ''), user.passwordHash)) throw new HttpError(400, 'Your password is not right.');
   };
@@ -976,11 +995,12 @@ export function createApi(db, { rateLimits = false, digestMail, digestClock, eve
     const shared = u.id === me.id || !moduleOn(db.data.modules, 'projects') ? [] : (db.data.pmProjects || [])
       .filter((p) => !p.isTemplate && p.members.some((m) => m.userId === u.id) && p.members.some((m) => m.userId === me.id))
       .map((p) => ({ id: p.id, code: p.code, name: p.name })).sort((a, b) => a.code.localeCompare(b.code));
-    const out = { id: u.id, name: u.name, companyRole: companyRoleOf(u), department: emp?.department || null, supervisor: supervisor ? `${supervisor.firstName} ${supervisor.lastName}` : null, sharedProjects: shared, active: u.active !== false, self: u.id === me.id, canEditRole: userCan(me, 'users.manage') };
+    const out = { id: u.id, name: u.name, companyRole: companyRoleOf(u, { position: emp?.position }), department: emp?.department || null, supervisor: supervisor ? `${supervisor.firstName} ${supervisor.lastName}` : null, sharedProjects: shared, active: u.active !== false, self: u.id === me.id, canEditRole: userCan(me, 'users.manage') };
     if (!full) return out;
     const approver = isApprover(db, u);
     return {
       ...out,
+      companyRoleSet: u.companyRole || '',
       username: u.username, accountType: u.role, accountTypeLabel: ROLES[u.role]?.label || u.role,
       twoFactorEnabled: Boolean(u.twoFactor?.enabledAt), createdAt: u.createdAt || null,
       modules: moduleAccess(u, { modules: db.data.modules, inProjects: isProjectMember(db, u), isApprover: approver }),

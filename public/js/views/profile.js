@@ -101,19 +101,19 @@ export async function personView(el, { id }) {
   }));
   el.querySelector('#change-pw')?.addEventListener('click', openChangePassword);
   el.querySelector('#edit-role')?.addEventListener('click', () => {
-    const now = p.companyRole === DEFAULT_COMPANY_ROLE ? '' : p.companyRole;
+    const now = p.companyRoleSet ?? (p.companyRole === DEFAULT_COMPANY_ROLE ? '' : p.companyRole);
     const listId = `roles-${p.id}`;
     modal({
       title: 'Role in the company', submitLabel: 'Save role',
       subtitle: `${p.name}'s role, as everyone in CORE sees it. It does not change what they can open: that is their account type.`,
-      body: html`<label class="field"><span>Role in the company</span><input name="companyRole" value="${now}" maxlength="${COMPANY_ROLE_MAX}" placeholder="${DEFAULT_COMPANY_ROLE}" list="${listId}" autocomplete="off" />
-        <small class="hint">For example Software Engineer or Finance Officer. Leave it empty for ${DEFAULT_COMPANY_ROLE}.</small></label>
+      body: html`<label class="field"><span>Role in the company</span><input name="companyRole" value="${now}" maxlength="${COMPANY_ROLE_MAX}" placeholder="${p.companyRoleSet ? 'Their job title, or account type' : p.companyRole}" list="${listId}" autocomplete="off" />
+        <small class="hint">For example Software Engineer or Finance Officer. Leave it empty to show their job title from HR, or else their account type (${DEFAULT_COMPANY_ROLE} for an employee account).</small></label>
         <datalist id="${listId}">${(p.roleSuggestions || []).map((r) => html`<option value="${r}"></option>`)}</datalist>`,
       onSubmit: async (f) => {
         const saved = await api.put(`/api/people/${encodeURIComponent(p.id)}/company-role`, { companyRole: f.companyRole.value });
         toast('Role saved.');
         if (p.self) {
-          ctx.user.companyRole = saved.companyRole;
+          ctx.user.companyRole = saved.companyRoleSet || undefined;
           window.dispatchEvent(new Event('avatar:changed'));
         }
         personView(el, { id });

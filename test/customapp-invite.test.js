@@ -178,7 +178,10 @@ async function setup({ paused = true } = {}) {
   await c.admin('PUT', '/api/helpdesk/settings/outgoing', { enabled: true, host: '127.0.0.1', port: smtp.port, security: 'none', sameLogin: true });
   const e = await eventWith(c, { rows: ROWS });
   let ev = await c.as.lead('GET', e.base);
-  ev = await c.as.lead('PATCH', e.base, { rev: ev.rev, status: 'live', settings: { emailFrom: 'events@ltdc-core.com', replyTo: 'rsvp@ltdc-core.com', invitation: { subject: 'You are invited', intro: 'Join us.', dressCode: 'Cocktail', time: '6:00 PM' } } });
+  ev = await c.as.lead('PATCH', e.base, { rev: ev.rev, status: 'live', settings: { emailFrom: 'events@ltdc-core.com', replyTo: 'rsvp@ltdc-core.com', invitation: { subject: 'You are invited', intro: 'Join us.', dressCode: 'Cocktail', time: '6:00 PM' } },
+    // The doors open tomorrow, whatever today is: replies close when they open, so a fixed date stopped
+    // the RSVP tests once it had passed (they began failing on 9 Dec 2026).
+    window: { opensAt: new Date(Date.now() + 864e5).toISOString(), closesAt: new Date(Date.now() + 864e5 + 5 * 36e5).toISOString() } });
   if (!paused) await e.cmd('lead', { type: 'setFlag', flag: 'emailPaused', value: false });
   const lead = (method, path, body) => c.as.lead(method, `${e.base}${path}`, body);
   const linkOf = (raw) => parseMessage(raw).text.match(/https?:\/\/\S+#i=[A-Za-z0-9_-]{43}/)?.[0];

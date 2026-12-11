@@ -2677,11 +2677,20 @@ export async function myWorkView(el, _params, query = {}) {
         : html`<p class="muted small">Nothing yet. When someone assigns you a task, mentions you, comments on a task of yours or one you watch, finishes or cancels it, or adds you to a project, it shows here.</p>`}
     </section>
     ${dg ? digestCard(dg) : ''}
-    ${total ? Object.entries(MY_WORK_GROUPS).filter(([k]) => g[k].length).map(([k, label]) => html`<section class="card pm-mywork ${k}">
-        <div class="card-head"><h2>${k === 'overdue' ? icon('alert') : icon('calendar')} ${label} <span class="muted small">${g[k].length}</span></h2></div>
+    ${total ? Object.entries(MY_WORK_GROUPS).filter(([k]) => g[k].length).map(([k, label]) => html`<section class="card pm-mywork ${k}" id="mywork-${k}" aria-labelledby="mywork-${k}-h">
+        <div class="card-head"><h2 id="mywork-${k}-h" tabindex="-1">${k === 'overdue' ? icon('alert') : icon('calendar')} ${label} <span class="muted small">${g[k].length}</span></h2></div>
         <ul class="crm-mini">${g[k].map(row)}</ul></section>`)
       : html`<div class="card empty">${icon('task', 40)}<h2>Nothing assigned to you</h2><p>Tasks assigned to you in any project show here, soonest first.</p>${can('pm.view') || ctx.user.inProjects ? html`<p><a class="btn" href="#/projects">Open the projects</a></p>` : ''}</div>`}`);
   wireDensity(el);
+  // ?group=overdue (the CORE home's "Tasks due · N late", 0.87, QA HU-05): that group in view and its
+  // heading focused, so the tasks the link promised are what is read first. Once: a redraw after a
+  // change keeps the place it is in.
+  const goTo = query.group && el.querySelector(`#mywork-${CSS.escape(String(query.group))}-h`);
+  delete query.group;
+  if (goTo) {
+    goTo.closest('section').scrollIntoView({ block: 'start' });
+    goTo.focus({ preventScroll: true });
+  }
   el.querySelectorAll('[data-status]').forEach((s) => s.addEventListener('change', guard(async () => {
     const t = Object.values(g).flat().find((x) => x.id === s.dataset.status);
     const r = await api.put(`/api/pm/tasks/${t.id}/move`, { statusId: s.value });

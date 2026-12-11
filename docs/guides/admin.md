@@ -72,7 +72,7 @@ A first tour of the Admin panel, signed in as `admin` with the demo data loaded.
 
 1. Open **Admin panel → Users & Access** and click **+ Add user**.
 2. Enter the **Full name** and a **Username** (3 to 32 letters, numbers, dots, dashes or underscores).
-3. Type their **Role in the company**, such as *Software Engineer* (empty means *Employee*), and pick the **Account type**. What the account type may do is shown under it.
+3. Type their **Role in the company**, such as *Software Engineer* (empty means their job title from their employee record, or else their account type, such as *Administrator*; *Employee* for an employee account with neither), and pick the **Account type**. What the account type may do is shown under it.
 4. Under **Linked employee record**, pick the person's employee record. It is required for an *Employee* account and gives other account types the **My account** pages (their own attendance, payslips and requests).
 5. Type a **Temporary password** of at least 8 characters, leave **Ask them to choose a new password at first sign-in** ticked, and click **Create user**.
 
@@ -96,7 +96,7 @@ These are CORE's defaults; your company can change them under **Roles & permissi
 ### Set someone's role in the company
 
 1. Open their profile: click their name in **Admin panel → Users & Access** (or anywhere their name is a link).
-2. Click **Change role in the company**, type the role (CORE suggests the ones already in use) and click **Save role**. Empty means *Employee*.
+2. Click **Change role in the company**, type the role (CORE suggests the ones already in use) and click **Save role**. Empty means their job title from their employee record, or else their account type (*Employee* for an employee account with no title).
 
 Or edit the user under **Users & Access**: **Role in the company** is in the same form. Only administrators can change it; the change is in the audit log. Everyone sees it beside the person's name at the top right and on their profile. It is a job title only: what the person can open is still their **account type** and any access grants, and their profile shows both (*What they can open*, for you and for them).
 

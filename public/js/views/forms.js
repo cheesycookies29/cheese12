@@ -96,12 +96,13 @@ export async function homeForms(section) {
   // all of them as a searchable list; up to 4, the lists by category as before.
   const slide = d.total > HOME_FORMS_LIST_MAX;
   mount(section, html`<div class="card-head"><h2 id="forms-heading">${icon('download')} Forms &amp; downloads</h2>
-      <div class="sys-nav"><span class="muted small">Company-wide forms · always the latest version${slide ? html` · <a href="#/forms/home">All ${d.total}</a>` : ''}${d.manages ? html` · <a href="#/circulation/home">Document circulation</a>` : ''}</span>
+      <div class="sys-nav"><span class="muted small fm-links">Always the latest version${d.total > HOME_FORMS_COMPACT_MAX || slide ? html` · <a href="#/forms/home">All ${d.total}</a>` : ''}${d.manages ? html` · <a href="#/circulation/home">Document circulation</a>` : ''}</span>
         ${slide ? html`<span class="sys-arrows fm-arrows" hidden><button type="button" class="icon-btn" data-fm-prev aria-label="Previous forms" aria-controls="fm-track">${icon('chevronLeft', 18)}</button><button type="button" class="icon-btn" data-fm-next aria-label="More forms" aria-controls="fm-track">${icon('chevronRight', 18)}</button></span>` : ''}</div></div>
     ${!d.total ? html`<p class="muted">No company-wide forms yet. Upload one in <a href="#/circulation/home">Document circulation</a>.</p>`
       : slide ? html`<div class="sys-carousel fm-carousel"><ul class="sys-track fm-track" id="fm-track" role="region" aria-labelledby="forms-heading" tabindex="0">${d.categories.flatMap((c) => c.forms.map((f) => formCard(f, c.name)))}</ul></div>
         <div class="sys-dots fm-dots" hidden></div>`
-      : html`<div class="form-groups home-forms">${formGroups(d.categories)}</div>`}`);
+      : html`<div class="form-groups home-forms">${formGroups(d.categories)}</div>`}
+    ${d.total ? html`<ul class="sys-compact fm-compact" aria-labelledby="forms-heading">${d.categories.flatMap((c) => c.forms.map((f) => ({ f, c }))).slice(0, HOME_FORMS_COMPACT_MAX).map(({ f }) => formMini(f))}</ul>` : ''}`);
   if (slide) {
     const wrap = section.querySelector('.fm-carousel');
     carousel({ wrap, track: wrap.querySelector('.fm-track'), arrows: section.querySelector('.fm-arrows'), prev: section.querySelector('[data-fm-prev]'), next: section.querySelector('[data-fm-next]'), dots: section.querySelector('.fm-dots'), label: 'Forms' });
@@ -109,6 +110,13 @@ export async function homeForms(section) {
 }
 // Up to this many company-wide forms show as lists on the home; more slide (0.75.1).
 export const HOME_FORMS_LIST_MAX = 4;
+// The home's Compact view shows forms as tiles like the modules' (0.87, QA HL-04), at most this many
+// (All N lists the rest).
+export const HOME_FORMS_COMPACT_MAX = 8;
+function formMini(f) {
+  const [, ic, kind] = kindOf(f.ext);
+  return html`<li><a class="sys-mini fm-mini" href="/api/forms/${f.id}/file" download data-form="${f.id}" title="Download ${f.title}" aria-label="Download ${f.title}"><span class="sys-ic" aria-hidden="true">${icon(ic, 20)}</span><span class="grow"><strong>${f.title}</strong><small>${kind} · ${sizeLabel(f.size)}</small></span>${icon('download', 16)}</a></li>`;
+}
 // One form as a compact card in the home's sliding row.
 function formCard(f, category) {
   const [, ic, kind] = kindOf(f.ext);

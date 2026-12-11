@@ -29,6 +29,28 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.87.0-alpha',
+    date: '2026-12-11',
+    title: 'CORE home: the design QA fixes (3 High, 15 Medium)',
+    modules: ['system', 'hr'],
+    notes: 'Asked for after the design QA of the CORE home: "fix the high and medium findings". Two testers (look and use) ran on local copies; this release fixes their 3 High and 15 Medium findings. The Low ones are left for later.',
+    changes: [
+      ['fixed', 'hr', 'Forgot to clock out yesterday: Clock out no longer writes today\'s time onto yesterday\'s record (a fake 2-hour day that could reach payroll), and Clock in for today works. A record left open on an earlier day for more than 16 hours stays open for HR to correct; the Today line and My Home say "You didn\'t clock out on Thu 10 Dec. Ask HR to correct that day\'s record." A night shift that crosses midnight is still clocked in.'],
+      ['improved', 'hr', 'Clock out asks first ("You can clock in only once a day…"), on the CORE home and My Home. The refusals speak to the person, with times as on the clock: "You are already clocked in, since 8:42 AM.", "You already clocked out today, at 5:10 PM. If that was a mistake, ask HR to correct today\'s record."'],
+      ['improved', 'system', 'CORE home: the modules coming soon and the integrations are one "Coming to CORE" row at the end of the page, open the first time and folded after that, instead of cards taller than the modules you can open.'],
+      ['fixed', 'system', 'CORE home: an account whose only work is a tool (Event staff) sees "Your tools" first, with the event\'s live figures, not "0 of 0 available to you"; an account that opens nothing is told why and whom to ask.'],
+      ['improved', 'system', 'CORE home: the page appears at once and its figures fill in as they arrive (it waited for the slowest of about 15 requests); Administration comes right after the modules; Compact also shows the company\'s forms as small tiles.'],
+      ['fixed', 'system', 'CORE home: the keyboard focus stays on the clock button after Clock in or out, and on the carousel arrow at the last page (it jumped to the top of the page).'],
+      ['fixed', 'system', 'CORE home: "Tasks due · N late" opens My work at the late tasks, not at the top of the page.'],
+      ['fixed', 'system', 'Dark mode: the current carousel dot and the pressed Cards / Compact button stand out from the others, the footer\'s CORE mark is visible, and the Dev log "new" count reads at 4.5 : 1.'],
+      ['fixed', 'system', 'The line under a person\'s name shows the role set for them, else their job title from HR, else their account type ("Administrator", "Sales Officer"); "Employee" only for an employee account with no title (QA BIZ-17).'],
+      ['fixed', 'system', 'CORE home: the Service Desk and HR cards describe what they do for you when you use them as self-service ("Ask IT for help, follow your tickets", "Your attendance, leave and payslips"); employees\' HR card shows leave left and the latest payslip; figures that are zero are left out; sales reads "₱53.4M in 29 open deals".'],
+      ['fixed', 'hr', 'Time Clock (the shared computer): a forgotten clock-out from an earlier day no longer keeps Clock in off; the status says "Did not clock out on Dec 10, 2026: HR corrects that day." (found in this release\'s bug hunt).'],
+      ['fixed', 'system', 'Users & Access shows the same line under each name as the top bar and the profile (it still said "Employee" for anyone with no role set); the role editor says what an empty role shows.'],
+      ['fixed', 'system', 'The greeting skips a title before the first name ("Good morning, Concepcion" for Ma. Concepcion); a long name in the top bar is cut short instead of squeezing the menus; the forms\' "All" and "Document circulation" links are 44 px tall on touch screens.'],
+    ],
+  },
+  {
     version: '0.86.2-alpha',
     date: '2026-12-09',
     title: 'Events: the reception QR poster in the Legati look',

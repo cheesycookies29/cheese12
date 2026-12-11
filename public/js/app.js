@@ -523,11 +523,11 @@ function renderUserBox() {
   mount(box, html`
     <button type="button" class="user-btn" id="user-btn" aria-haspopup="menu" aria-expanded="false">
       ${avatar(u.id, u.name)}
-      <span class="who-text"><strong>${u.name}</strong><small>${companyRoleOf(u)}</small></span>
+      <span class="who-text"><strong>${u.name}</strong><small>${companyRoleOf(u, { position: u.jobTitle })}</small></span>
       ${icon('chevronDown', 16)}
     </button>
     <div class="menu-pop" id="user-pop" role="menu" hidden>
-      <div class="who who-pic">${avatar(u.id, u.name, { size: 'lg' })}<div><strong>${u.name}</strong><small>${companyRoleOf(u)}</small><small>${u.username}</small></div></div>
+      <div class="who who-pic">${avatar(u.id, u.name, { size: 'lg' })}<div><strong>${u.name}</strong><small>${companyRoleOf(u, { position: u.jobTitle })}</small><small>${u.username}</small></div></div>
       <a role="menuitem" href="#/profile">${icon('user')} My profile</a>
       <button type="button" role="menuitem" id="my-picture">${icon('image')} ${ctx.avatars?.[u.id] ? 'Change my picture' : 'Add my picture'}</button>
       <button type="button" role="menuitem" id="theme-item">${themeItem()}</button>

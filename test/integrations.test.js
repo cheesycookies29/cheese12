@@ -25,13 +25,13 @@ test('the integrations are Microsoft 365, Google Cloud, CodeRabbit and PhilGEPS,
   for (const i of INTEGRATIONS) assert.ok(Object.hasOwn(PH, i.glyph), `icon ${i.glyph}`);
 });
 
-test('the CORE home shows them under Your modules, as cards or compact tiles, with nothing to open', () => {
+test('the CORE home lists them in the roadmap row at the end, with nothing to open (0.87, QA HL-01)', () => {
   const home = fs.readFileSync(new URL('../public/js/views/launcher.js', import.meta.url), 'utf8');
-  assert.match(home, /id="int-section"/);
-  assert.ok(home.indexOf('id="sys-section"') < home.indexOf('id="int-section"'), 'below the modules');
-  assert.match(home, /integrations\.map\(intCard\)/, 'the integrations shown (an administrator can hide them, 0.63)');
-  assert.match(home, /integrations\.map\(intMini\)/);
-  const cards = home.slice(home.indexOf('const intCard'), home.indexOf('const intMini') + 400);
-  assert.doesNotMatch(cards, /<a |href=/, 'nothing to open yet');
+  assert.doesNotMatch(home, /id="int-section"|intCard|intMini/, 'no longer cards beside the modules');
+  assert.match(home, /<details class="roadmap" id="roadmap"/);
+  assert.ok(home.indexOf('${roadmap()}') > home.indexOf('id="forms-section"'), 'after the modules and forms');
+  assert.match(home, /L\.integrations\.map\(\(i\) => roadItem\(i, 'integration'\)\)/, 'the integrations shown (an administrator can hide them, 0.63)');
+  const item = home.slice(home.indexOf('const roadItem'), home.indexOf('const roadItem') + 500);
+  assert.doesNotMatch(item, /<a |href=|<button/, 'nothing to open yet');
   assert.match(fs.readFileSync(new URL('../public/js/modules.js', import.meta.url), 'utf8'), /INTEGRATIONS/);
 });

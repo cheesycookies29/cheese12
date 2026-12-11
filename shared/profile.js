@@ -1,7 +1,7 @@
 // Everyone's profile (0.32): the role a person has in the company (a job title such as "Software
 // Engineer", set by administrators; "Employee" until then), and which CORE modules they can open.
 // Shared by the server (the profile page's data) and the browser (the module switcher, the launcher).
-import { userCan, usesAdminPanel, confinedTo } from './roles.js';
+import { userCan, usesAdminPanel, confinedTo, ROLES } from './roles.js';
 import { MODULES, moduleOn } from './modules.js';
 
 export const DEFAULT_COMPANY_ROLE = 'Employee';
@@ -16,7 +16,11 @@ export function cleanCompanyRole(value) {
   if (v.length > COMPANY_ROLE_MAX) throw Object.assign(new Error(`The role in the company can be up to ${COMPANY_ROLE_MAX} characters.`), { status: 400 });
   return v && v.toLowerCase() !== DEFAULT_COMPANY_ROLE.toLowerCase() ? v : null;
 }
-export const companyRoleOf = (user) => user?.companyRole || DEFAULT_COMPANY_ROLE;
+// The line under a person's name: the role an administrator set; else the job title on their employee
+// record; else their account type ("Administrator", "Sales Officer"); "Employee" only for an employee
+// account (0.87, QA BIZ-17: an Administrator with no role set read "Employee").
+export const companyRoleOf = (user, { position } = {}) =>
+  user?.companyRole || (typeof position === 'string' && position.trim()) || (user?.role && user.role !== 'employee' && ROLES[user.role]?.label) || DEFAULT_COMPANY_ROLE;
 
 // Which live modules this account opens, where each one opens for it, and what it does there.
 // modules: the company's on/off switches; inProjects: a member of any project; isApprover: on an

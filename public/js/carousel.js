@@ -22,8 +22,9 @@ export function carousel({ wrap, track, arrows, prev, next, dots, label = 'Page'
     dots.hidden = !overflow;
     wrap.classList.toggle('more-left', overflow && track.scrollLeft > 4);
     wrap.classList.toggle('more-right', overflow && track.scrollLeft + track.clientWidth < track.scrollWidth - 4);
-    prev.disabled = track.scrollLeft <= 4;
-    next.disabled = atEnd();
+    // aria-disabled, not disabled: a disabled button drops the keyboard focus to the page (QA HU-03).
+    prev.setAttribute('aria-disabled', String(track.scrollLeft <= 4));
+    next.setAttribute('aria-disabled', String(atEnd()));
     if (!overflow) return;
     if (drawn !== pages()) {
       drawn = pages();
@@ -31,8 +32,9 @@ export function carousel({ wrap, track, arrows, prev, next, dots, label = 'Page'
     }
     [...dots.children].forEach((d, i) => d.setAttribute('aria-current', i === pageNow() ? 'true' : 'false'));
   };
-  prev.addEventListener('click', () => goPage(pageNow() - 1));
-  next.addEventListener('click', () => goPage(pageNow() + 1));
+  const off = (b) => b.getAttribute('aria-disabled') === 'true';
+  prev.addEventListener('click', () => off(prev) || goPage(pageNow() - 1));
+  next.addEventListener('click', () => off(next) || goPage(pageNow() + 1));
   dots.addEventListener('click', (e) => {
     const b = e.target.closest('[data-page]');
     if (b) goPage(Number(b.dataset.page));

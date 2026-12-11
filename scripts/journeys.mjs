@@ -623,8 +623,9 @@ await journey('Module pinned to the front', async (pages) => {
   // The home starts in Compact (0.75.4); the pins are checked on the Cards row.
   await admin.click('[data-view=cards]');
   const before = await order(admin);
-  if (!before.includes('csuite')) throw new Error('C-suite is not on the CORE home.');
-  if (!(await admin.locator('.sys-card.soon[data-module=csuite]').count())) throw new Error('C-suite is not marked Coming soon.');
+  // Coming soon (0.87, QA HL-01): in the roadmap row at the end, not among the modules, and never pinned.
+  if (before.includes('csuite')) throw new Error('C-suite (coming soon) is among the modules.');
+  if (!(await admin.locator('#roadmap .road-item[data-module=csuite]').count())) throw new Error('C-suite is not under Coming to CORE.');
   if (await admin.locator('[data-module=csuite] [data-pin]').count()) throw new Error('A module coming soon can be pinned.');
   const pinnable = await admin.$$eval('#sys-track > .sys-slot', (els) => els.map((e) => e.dataset.module));
   if (pinnable.length < 2) throw new Error('The administrator has fewer than two modules to pin.');
@@ -675,6 +676,16 @@ await journey('Clock in from the CORE home', async (pages) => {
   if (!/^In since \d{1,2}:\d{2} [AP]M/.test(said)) throw new Error(`After clocking in the band says "${said}".`);
   if ((await emp.getAttribute('#today-clock-btn', 'data-action')) !== 'out') throw new Error('No Clock out button after clocking in.');
   if (!/^You clocked in at \d{1,2}:\d{2} [AP]M\.$/.test((await emp.textContent('#toast')).trim())) throw new Error(`Message: ${await emp.textContent('#toast')}`);
+  // The focus stays on the band's button (0.87, QA HU-02: it fell to the top of the page).
+  if (!(await emp.evaluate(() => document.activeElement?.id === 'today-clock-btn'))) throw new Error(`After clocking in the focus is on ${await emp.evaluate(() => document.activeElement?.outerHTML.slice(0, 80))}.`);
+  // Clock out asks first (QA HU-04); Cancel leaves the day as it is.
+  await emp.click('#today-clock-btn');
+  await emp.waitForSelector('.modal', { timeout: 5000 });
+  if (!/You can clock in only once a day/.test(await emp.textContent('.modal'))) throw new Error('Clock out did not ask first.');
+  await emp.keyboard.press('Escape');
+  await emp.waitForSelector('.modal', { state: 'detached', timeout: 5000 });
+  await emp.waitForTimeout(500);
+  if ((await emp.getAttribute('#today-clock', 'data-state')) !== 'in') throw new Error('Cancelling Clock out clocked out.');
   // Recorded with the location the browser gave, as from My Home.
   const rec = (await admin('GET', `/api/time-entries?employeeId=${empId}`)).find((e) => e.timeIn && !e.timeOut);
   if (!rec) throw new Error('No open attendance record after clocking in.');

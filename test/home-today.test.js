@@ -11,7 +11,7 @@ import path from 'node:path';
 import { openDb } from '../server/db.js';
 import { createApi } from '../server/api.js';
 import { contrast } from '../shared/brand.js';
-import { manilaClock, greetingAt, dateLabel, attendanceToday, attendanceText, dueLinks, durationLabel, clockMessage } from '../shared/home-today.js';
+import { manilaClock, greetingAt, dateLabel, attendanceToday, attendanceText, dueLinks, durationLabel, clockMessage, missedText, greetName, peso } from '../shared/home-today.js';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const css = read('public/css/styles.css');
@@ -81,7 +81,7 @@ test('which links show for which counts: only numbers above zero, at most three,
   const all = dueLinks({ approvals: 2, myOpen: 5, myOverdue: 1, ticketReplies: 1 });
   assert.deepEqual(all.map((l) => [l.label, l.count, l.href, Boolean(l.late)]), [
     ['Approvals', '2', '#/approvals', false],
-    ['Tasks due', '1 late', '#/projects/my-work', true],
+    ['Tasks due', '1 late', '#/projects/my-work?group=overdue', true],
     ['Ticket reply', '1', '#/helpdesk/mine', false],
   ]);
   assert.deepEqual(dueLinks({ myOpen: 3 }).map((l) => [l.label, l.count, Boolean(l.late)]), [['My tasks', '3', false]], 'open tasks, none late');
@@ -151,6 +151,60 @@ test('clocking through the API, the band reads in, then clocked out, and Clock i
   assert.match(attendanceText(done), /^Clocked out at \d{1,2}:\d{2} [AP]M$/);
 });
 
+test('0.87 (QA HU-01): a forgotten clock-out is never closed with today\'s time; a night shift still is', async () => {
+  // The shared reading: a night shift (in 10:00 PM, 13 h 52 min ago) is still "in"; a day left open
+  // for 26 h is missed, and the band offers Clock in for today.
+  const now = at('2026-12-11T10:02');
+  const night = attendanceToday([{ date: '2026-12-10', type: 'work', timeIn: '22:00', timeOut: null }], at('2026-12-11T06:00'));
+  assert.equal(night.state, 'in');
+  assert.equal(night.canOut, true);
+  const forgot = attendanceToday([{ date: '2026-12-10', type: 'work', timeIn: '08:05', timeOut: null }], now);
+  assert.equal(forgot.state, 'out');
+  assert.equal(forgot.canIn, true);
+  assert.equal(forgot.canOut, false);
+  assert.equal(forgot.missed.date, '2026-12-10');
+  assert.equal(missedText(forgot), "You didn't clock out on Thu 10 Dec. Ask HR to correct that day's record.");
+  // Through the API: the server refuses the clock-out, keeps the old day open for HR, and clocks in today.
+  const db = openDb(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'core-forgot-')), 'db.json'));
+  const handle = createApi(db);
+  const client = () => {
+    let cookie = '';
+    return async (method, url, body = {}) => {
+      try {
+        const res = await handle({ method, headers: { cookie } }, new URL(url, 'http://localhost'), body);
+        if (res.headers['Set-Cookie']) cookie = res.headers['Set-Cookie'].split(';')[0];
+        return res;
+      } catch (err) {
+        return { status: err.status, data: { error: err.message } };
+      }
+    };
+  };
+  const admin = client();
+  await admin('POST', '/api/auth/setup', { name: 'Ada Admin', username: 'admin', password: 'secret123' });
+  const emp = (await admin('POST', '/api/employees', { employeeNo: 'E-1', firstName: 'Ana', lastName: 'Reyes', hireDate: '2024-01-01', payType: 'monthly', rate: 30000, gender: 'Female', email: 'ana@company.com' })).data;
+  await admin('POST', '/api/users', { name: 'Ana Reyes', username: 'ana', role: 'employee', employeeId: emp.id, password: 'secret123', mustChangePassword: false });
+  const ana = client();
+  await ana('POST', '/api/auth/login', { username: 'ana', password: 'secret123' });
+  const back = new Date(Date.now() - 2 * 86400000);
+  const pad = (n) => String(n).padStart(2, '0');
+  const oldDate = `${back.getFullYear()}-${pad(back.getMonth() + 1)}-${pad(back.getDate())}`;
+  db.data.timeEntries.push({ id: 'old-open', employeeId: emp.id, date: oldDate, type: 'work', timeIn: '08:05', timeOut: null });
+  const out = await ana('POST', '/api/me/clock', { action: 'out' });
+  assert.equal(out.status, 409);
+  assert.match(out.data.error, /^You didn't clock out on \w{3} \d{1,2} \w{3}, so that day's record stays open for HR to correct\./);
+  assert.equal(db.data.timeEntries.find((e) => e.id === 'old-open').timeOut, null, 'the forgotten day is not closed with today\'s time');
+  const inToday = await ana('POST', '/api/me/clock', { action: 'in', locationError: 'denied' });
+  assert.ok(!(inToday.status >= 400), JSON.stringify(inToday.data));
+  // Refusals speak to the person, in 12-hour time.
+  const again = await ana('POST', '/api/me/clock', { action: 'in', locationError: 'denied' });
+  assert.match(again.data.error, /^You are already clocked in, since \d{1,2}:\d{2} [AP]M\.$/);
+  const today = db.data.timeEntries.find((e) => e.employeeId === emp.id && e.id !== 'old-open');
+  today.timeIn = '00:00';
+  if ((await ana('POST', '/api/me/clock', { action: 'out' })).status >= 400) return; // run at exactly midnight
+  const twice = await ana('POST', '/api/me/clock', { action: 'in', locationError: 'denied' });
+  assert.match(twice.data.error, /^You already clocked out today, at \d{1,2}:\d{2} [AP]M\. If that was a mistake, ask HR/);
+});
+
 test('the banner is gone: one white band, no gradient, watermark, uppercase date or role pill', () => {
   for (const gone of ['hub-hero', 'hero-mark', 'hub-kicker', 'hub-role', 'hub-logo']) {
     assert.ok(!launcher.includes(gone), `launcher.js has no ${gone}`);
@@ -158,7 +212,8 @@ test('the banner is gone: one white band, no gradient, watermark, uppercase date
   }
   assert.doesNotMatch(launcher, /Choose a module to continue/);
   assert.doesNotMatch(launcher, /companyRoleOf/);
-  assert.match(launcher, /<section class="today-line" id="today-line" aria-labelledby="today-greeting">/);
+  // 0.87 (QA HU): the region is named "Today", not by the greeting that changes through the day.
+  assert.match(launcher, /<section class="today-line" id="today-line" aria-label="Today">/);
   assert.match(launcher, /<h1 id="today-greeting">/);
   const band = css.match(/\n\.today-line \{([^}]*)\}/)?.[1] || '';
   assert.match(band, /background: var\(--surface\)/);
@@ -187,4 +242,64 @@ test('text in the band reads at 4.5 : 1 in light and dark', () => {
   assert.match(css, /:root \{[\s\S]*?--surface-2: #f9fafb;[\s\S]*?--muted: #636a76;[\s\S]*?--danger: #b91c1c;/);
   assert.match(css, /:root\[data-theme='dark'\] \{[\s\S]*?--surface-2: #162032;[\s\S]*?--muted: #94a3b8;[\s\S]*?--danger: #f87171;/);
   assert.match(css, /\.today-link\.late b \{ color: var\(--danger\); \}/);
+});
+
+test('0.87 (QA HU-04, HL): the greeting skips titles; peso figures never read "₱1000K"', () => {
+  for (const [name, first] of [['Ma. Concepcion Reyes', 'Concepcion'], ['Engr. Paolo Santos', 'Paolo'], ['Dr. Ana Cruz', 'Ana'], ['Ma', 'Ma'], ['Demo HR', 'Demo'], ['  Juan   Cruz ', 'Juan'], ['', '']]) assert.equal(greetName(name), first, name);
+  assert.match(launcher, /greetName\(u\.name\)/, 'the home greets with it');
+  for (const [n, text] of [[850, '₱850'], [53000, '₱53K'], [999499, '₱999K'], [999500, '₱1M'], [53400000, '₱53.4M']]) assert.equal(peso(n), text, String(n));
+  assert.match(launcher, /\$\{peso\(crm\.openValue\)\} in \$\{plural\(crm\.openCount, 'open deal'\)\}/);
+});
+
+test('0.87 (QA HU-02, HU-03): clocking out asks first, and the carousel arrows keep the keyboard focus', () => {
+  assert.match(clock, /export const CLOCK_OUT_CONFIRM = 'Clock out now\? You can clock in only once a day/);
+  assert.match(clock, /action === 'out' && !\(await confirmDialog\(CLOCK_OUT_CONFIRM/);
+  const carousel = read('public/js/carousel.js');
+  assert.doesNotMatch(carousel, /\.disabled = /, 'a disabled button drops the focus to the page');
+  assert.match(carousel, /prev\.setAttribute\('aria-disabled'/);
+  assert.match(carousel, /getAttribute\('aria-disabled'\) === 'true'/, 'a click on an end arrow does nothing');
+  assert.match(css, /\[aria-disabled="true"\]/);
+});
+
+test('0.87 (QA HL-01..04, HU-06): roadmap at the end, tools first for a tools-only account, an empty state, forms follow Compact', () => {
+  // What cannot be opened yet: one row at the end, folded after the first visit.
+  assert.match(launcher, /<details class="roadmap" id="roadmap" \$\{roadmapSeen \? '' : 'open'\}>/);
+  assert.match(launcher, /if \(L\.soon\.length \|\| L\.integrations\.length\) localStorage\.setItem\(ROADMAP_SEEN, '1'\)/, 'seen only when it had something in it');
+  assert.doesNotMatch(launcher, /soonCard|coming soon<\/span>/i, 'no coming-soon cards among the modules');
+  // Event staff (tools only) find their tools first; nothing to open says why.
+  assert.match(launcher, /if \(!L\.open && L\.tools\.length\) return html`<section[^`]*id="tool-section"/);
+  assert.match(launcher, /id="home-empty">[\s\S]*?Nothing to open yet/);
+  // Administration follows the modules; the forms follow the Cards / Compact switch.
+  const page = launcher.slice(launcher.indexOf('const paint = '));
+  assert.ok(page.indexOf('${modulesSection()}') < page.indexOf('id="admin-section"') && page.indexOf('id="admin-section"') < page.indexOf('id="forms-section"'));
+  assert.match(launcher, /querySelectorAll\('\.sys-section'\)/, 'the switch changes every section');
+  const forms = read('public/js/views/forms.js');
+  assert.match(forms, /export const HOME_FORMS_COMPACT_MAX = 8;/);
+  assert.match(forms, /<ul class="sys-compact fm-compact"/);
+  assert.match(css, /\.sys-section\.compact \.home-forms \{ display: none; \}/);
+});
+
+test('0.87 (QA HL-03): the home draws at once and fills its figures in; leaving it stops the work', () => {
+  assert.match(launcher, /paint\(\);[\s\S]*?moduleStats\(\)/, 'drawn before the figures are asked for');
+  assert.match(launcher, /el\.homeToken/);
+  assert.match(launcher, /data-state="loading"/);
+  assert.match(launcher, /Checking your attendance/);
+});
+
+test('0.87 bug hunt: the shared Time Clock reads a forgotten clock-out as the server does (Clock in for today stays on)', () => {
+  const kiosk = read('public/js/views/time.js');
+  assert.match(kiosk, /import \{ forgotten \} from '\/shared\/home-today\.js';/);
+  assert.match(kiosk, /const open = opens\.find\(\(e\) => !forgotten\(e\)\);/, 'a forgotten record does not count as clocked in');
+  assert.match(kiosk, /btnIn\.disabled = Boolean\(open \|\| done\);/);
+  assert.match(kiosk, /Did not clock out on \$\{fmtDate\(missed\.date\)\}/);
+  // The editor of the role in the company says what an empty role shows now (not "Employee" for everyone).
+  const profile = read('public/js/views/profile.js');
+  assert.doesNotMatch(profile, /Leave it empty for \$\{DEFAULT_COMPANY_ROLE\}\./);
+  assert.match(profile, /Leave it empty to show their job title from HR/);
+});
+
+test('0.87 bug hunt: Users & Access shows the same line under a name as the top bar and the profile (QA BIZ-17)', () => {
+  const users = read('public/js/views/users.js');
+  assert.doesNotMatch(users, /u\.companyRole \|\| 'Employee'/);
+  assert.match(users, /companyRoleOf\(u, \{ position: emp\?\.position \}\)/);
 });

@@ -9,10 +9,11 @@ import { requestForm, requestDetail, progressText } from '../requests.js';
 import { ACCEPT, prepareUpload, viewAttachment } from '../attachments.js';
 import { LOCATION_NOTICE } from '../geo.js';
 import { clockFromButton } from '../clock.js';
-import { attendanceToday } from '/shared/home-today.js';
+import { attendanceToday, missedText } from '/shared/home-today.js';
 import { payslipCard } from './payroll.js';
 import { openChangePassword } from './login.js';
 import { avatar, editMyAvatar } from '../avatars.js';
+import { icon } from '../icons.js';
 
 function greeting() {
   const h = new Date().getHours();
@@ -74,6 +75,7 @@ export async function meHomeView(el) {
           <div class="clock-time" id="clock-time"></div>
           <div class="clock-date" id="clock-date"></div>
           <div class="clock-status">${status}</div>
+          ${day.missed ? html`<p class="today-missed clock-missed" role="note">${icon('alert', 16)} ${missedText(day)}</p>` : ''}
           <div class="clock-buttons">
             <button class="btn primary big" id="btn-in" ${day.canIn ? '' : 'disabled'}>Clock in</button>
             <button class="btn big" id="btn-out" ${day.canOut ? '' : 'disabled'}>Clock out</button>

@@ -9,6 +9,16 @@ order: 2
 
 ## December 2026
 
+### The CORE home: the design review's fixes (0.87.0)
+
+- **Forgot to clock out yesterday?** Clocking out the next morning no longer puts today's time on yesterday's record (a made-up day of hours that could reach payroll). The day stays open for HR to correct, the CORE home and My Home tell you so, and you clock in for today as usual. A night shift past midnight is not affected. See [Clock in and out](employee#clock-in-and-out).
+- **Clock out asks first**, because you can clock in only once a day. Messages such as *You are already clocked in, since 8:42 AM.* now speak to you, with the time as on a clock.
+- **What is coming** (modules in development and the integrations) is one **Coming to CORE** row at the end of the CORE home, folded after your first visit, instead of large cards among your modules. See [Getting started](getting-started#walkthrough).
+- The CORE home **appears at once** and its figures fill in; **Administration** comes right after your modules; **Compact** also shrinks the company's forms to small tiles; figures that are zero are left out; employees' **HR Management** shows leave left and the latest payslip.
+- **Event staff** see their YEP tool first, with its live check-in figures. An account that can open nothing is told why.
+- **Tasks due** opens **My work** at the late tasks. The keyboard focus stays on the clock button and the carousel arrows. In dark mode the current dot, the pressed **Cards** / **Compact** button and the footer's CORE mark are easier to see.
+- Under your name, CORE shows the role set for you, else your **job title**, else your account type (it said *Employee* for administrators). The greeting skips titles such as *Ma.* or *Engr.*
+
 ### The reception QR poster in the Legati look (0.86.2)
 
 In the **Corp Comm YEP tool**, the reception QR code on **Generate QR** now looks like the guest page it opens: a Legati Green band with the Legati mark and gold chevrons, the event's name in Legati's serif, the QR code on a gold-edged card, and *Legati webapp | powered by CORE* at the foot. The A4 poster and A5 card (PDF or PNG) are drawn that way, **Print** now prints that same poster instead of the plain code, and a long event name is made smaller rather than cut. See [Corp Comm YEP tool: Events](custom-app-events.md).

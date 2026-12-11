@@ -72,13 +72,13 @@ On a phone, **My Home** shows the same clock at the top. It works the same way.
 ### Clock in and out
 
 1. Open **My Home**, or stay on the **CORE home**: the line at the top shows the same **Clock in** and **Clock out** button.
-2. Click **Clock in** when you start and **Clock out** when you leave.
+2. Click **Clock in** when you start and **Clock out** when you leave. **Clock out** asks first: choose **Clock out** again to confirm, or **Cancel**.
 
 Times are the server's, not your device's. Your location is recorded when you clock in; only HR and administrators can see it. If the location cannot be read (you said no, or the connection is not secure), you are clocked in without it. Late, undertime and overtime are worked out from your schedule, which is on **My HR record**.
 
 You clock in once a day. After you clock out, **Clock in** stays off until tomorrow, and the CORE home says *Clocked out at* and the time. On a day of approved leave you cannot clock in. On an approved work-from-home or official-business day, My Home says *Remote work today*: clock in to record your hours, or leave it as a full day.
 
-> **Tip:** Forgot to clock out? My Home still shows *Working* since that day (the CORE home: *In since* with that day's date), and the day has no hours worked until it is fixed. Tell HR the time you left.
+> **Tip:** Forgot to clock out? The next day, My Home and the CORE home say *You didn't clock out on Thu 10 Dec. Ask HR to correct that day's record.* That day keeps no hours worked until HR fixes it: tell HR the time you left. Clock in for today as usual; **Clock out** never writes today's time onto the forgotten day. A night shift that goes past midnight is not affected: you stay clocked in until you clock out, up to 16 hours.
 
 Some offices have a shared **Time Clock** computer instead. HR sets it up.
 

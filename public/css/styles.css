@@ -128,6 +128,8 @@ body:not(.auth-mode) #auth { display: none; }
 .user-btn { display: flex; align-items: center; gap: 10px; padding: 4px 8px 4px 4px; border: 0; background: none; color: var(--text); cursor: pointer; border-radius: 999px; font: inherit; text-align: left; }
 .user-btn:hover { background: var(--surface-2); }
 .user-btn strong { display: block; font-size: 13px; line-height: 1.2; }
+.user-btn .who-text { min-width: 0; max-width: 220px; }
+.user-btn .who-text strong, .user-btn .who-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-btn small { display: block; font-size: 12px; color: var(--muted); }
 /* The top bar's actions (0.79, "words, not icons"): Modules, Chat, Notifications and Help, each an
    icon and its word, with no circle or border, the full height of the bar. Pointing at one, or
@@ -521,6 +523,11 @@ section.hub-wrap { margin-top: 28px; }
 .today-link:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
 .today-link b { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
 .today-link.late b { color: var(--danger); }
+.today-clock[data-state='loading'] { color: var(--muted); }
+.today-clock[data-state='loading'] .today-dot { background: var(--border-strong); }
+.today-missed { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--warn-soft, color-mix(in srgb, var(--warn) 12%, var(--surface))); color: var(--text); font-size: 13px; }
+.today-missed svg { color: var(--warn); flex: none; }
+.today-att { white-space: normal; }
 @media (prefers-reduced-motion: no-preference) { .today-link, .today-btn { transition: border-color 0.12s ease, background-color 0.12s ease; } }
 @media (max-width: 760px) {
   .today-line { padding-block: 12px 14px; }
@@ -537,7 +544,7 @@ section.hub-wrap { margin-top: 28px; }
 .sys-arrows[hidden] { display: none; }
 .sys-arrows .icon-btn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); }
 .sys-arrows .icon-btn:hover:not(:disabled) { border-color: var(--brand-line); color: var(--brand-text); }
-.sys-arrows .icon-btn:disabled { opacity: 0.4; cursor: default; }
+.sys-arrows .icon-btn:disabled, .sys-arrows .icon-btn[aria-disabled="true"] { opacity: 0.4; cursor: default; }
 .sys-carousel { position: relative; }
 .sys-track { --gap: 16px; --per: 4; display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - (var(--per) - 1) * var(--gap)) / var(--per)); gap: var(--gap);
   overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none;
@@ -553,9 +560,9 @@ section.hub-wrap { margin-top: 28px; }
 .sys-dots[hidden] { display: none; }
 /* 24px targets around small dots. */
 .sys-dots button { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 4px; border: 0; background: none; cursor: pointer; }
-.sys-dots button::before { content: ''; width: 8px; height: 8px; border-radius: 999px; background: var(--border-strong); transition: width 0.2s, background 0.2s; }
+.sys-dots button::before { content: ''; width: 8px; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 55%, var(--surface)); transition: width 0.2s, background 0.2s; }
 .sys-dots button:hover::before { background: var(--muted); }
-.sys-dots button[aria-current='true']::before { width: 22px; background: var(--brand); }
+.sys-dots button[aria-current='true']::before { width: 22px; background: var(--brand-text); }
 .sys-dots button:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 0; border-radius: 999px; }
 @media (prefers-reduced-motion: reduce) { .sys-track { scroll-behavior: auto; } .sys-dots button::before { transition: none; } }
 @media (max-width: 1100px) { .sys-track { --per: 3; } }
@@ -934,6 +941,9 @@ h2.spaced { margin-top: 22px; }
 .seg-btns button:first-child { border-left: 0; }
 .seg-btns button:hover { background: var(--surface-2); }
 .seg-btns button.active { background: var(--brand); color: #fff; }
+:root[data-theme='dark'] .seg-btns button.active { background: var(--brand-text); color: var(--bg); }
+.seg-btns button:focus-visible { outline: 2px solid var(--brand-text); outline-offset: -2px; }
+.icon-btn:focus-visible, .btn.small-btn:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
 .releases { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow: hidden; }
 .releases > .card.empty { border: 0; margin: 0; }
 .release { border-top: 1px solid var(--border); }
@@ -1537,9 +1547,11 @@ body.launcher-mode main#app { padding: 0; max-width: none; display: flex; flex-d
 .admin-tile strong { display: block; font-size: 13.5px; }
 .admin-tile small { display: block; color: var(--muted); font-size: 12px; }
 .admin-tile .grow { flex: 1; min-width: 0; }
-.admin-tile .count { padding: 1px 8px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; }
+.admin-tile .count { padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--gold-text); font-size: 11px; font-weight: 700; }
 .hub-foot .core-foot { display: inline-flex; align-items: center; gap: 8px; }
 .hub-foot .core-foot img { width: 18px; height: 18px; }
+.hub-foot .core-foot img.on-dark, :root[data-theme='dark'] .hub-foot .core-foot img.on-light { display: none; }
+:root[data-theme='dark'] .hub-foot .core-foot img.on-dark { display: inline; }
 
 @media (max-width: 1100px) {
   .admin-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -5118,3 +5130,36 @@ a.dm-main:hover strong { color: var(--brand-text); }
 .topbar .icon-btn:hover, .topbar .round-btn:hover { color: var(--hd-strong); background: var(--hd-hover); }
 .topbar :is(.icon-btn, .round-btn):focus-visible { outline: 2px solid var(--hd-line); outline-offset: 2px; }
 #menu-btn .dot, .topbar .notif-count { border-color: var(--hd-bg); }
+
+/* ----- CORE home, 0.87 (design QA of the home) ----- */
+/* Card names one size (QA HL-18: 26px in CSS, 20px inline in five places). */
+.sys-card .sys-name { font-size: 20px; }
+/* The module pictures readable in dark (QA HL-05). */
+:root[data-theme='dark'] { --tile-ic-bg: color-mix(in srgb, var(--brand-text) 16%, var(--surface)); }
+/* Forms follow Compact (QA HL-04): tiles like the modules'. */
+.sys-section.compact .home-forms { display: none; }
+.forms-section .fm-compact { list-style: none; margin: 0; padding: 0; }
+.forms-section .fm-compact li { display: contents; }
+.fm-mini > svg { color: var(--muted); flex: none; }
+.fm-mini strong { color: var(--text); }
+/* The forms header links: a target, not 17px of text (QA X-25, HU-12). */
+.fm-links a { display: inline-flex; align-items: center; min-height: 24px; }
+@media (pointer: coarse) { .fm-links a { min-height: 44px; padding-inline: 4px; } }
+/* Nothing to open (QA HL-02). */
+.home-empty { padding: 28px 20px; text-align: center; }
+.home-empty h3 { margin: 10px 0 6px; font-size: 17px; }
+.home-empty p { margin: 0 auto; max-width: 56ch; color: var(--muted); }
+/* The roadmap: one quiet row at the end (QA HL-01). */
+.roadmap { border-top: 1px solid var(--border); padding-top: 4px; }
+.roadmap summary { display: flex; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; cursor: pointer; list-style: none; padding: 10px 0; min-height: 44px; }
+.roadmap summary::-webkit-details-marker { display: none; }
+.roadmap summary::after { content: '+'; margin-left: auto; color: var(--muted); font-size: 18px; line-height: 1; }
+.roadmap[open] summary::after { content: '–'; }
+.roadmap summary h2 { margin: 0; font-size: 15px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
+.roadmap summary:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; border-radius: 6px; }
+.road-row { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.road-item { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 1px dashed var(--border-strong); border-radius: 10px; color: var(--muted); background: transparent; }
+.road-item strong { display: block; font-size: 13px; font-weight: 600; color: var(--text); line-height: 1.2; }
+.road-item small { display: block; font-size: 11.5px; color: var(--muted); }
+.road-ic { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); filter: grayscale(1); flex: none; }
+.road-item.accent-gold .road-ic { background: var(--accent-soft); color: var(--gold-text); filter: none; }

@@ -41,6 +41,12 @@ const pia = await account('pia', 'pm', 'Pia Manager', { companyRole: '  Delivery
 
 test('the role in the company: "Employee" until set; one cleaned line of text', () => {
   assert.equal(companyRoleOf({}), DEFAULT_COMPANY_ROLE);
+  // 0.87 (QA BIZ-17): set role, else job title, else the account type; "Employee" only for an employee account.
+  assert.equal(companyRoleOf({ role: 'admin' }), 'Administrator');
+  assert.equal(companyRoleOf({ role: 'employee' }), DEFAULT_COMPANY_ROLE);
+  assert.equal(companyRoleOf({ role: 'admin' }, { position: 'HR Manager' }), 'HR Manager');
+  assert.equal(companyRoleOf({ role: 'admin', companyRole: 'CEO' }, { position: 'HR Manager' }), 'CEO');
+  assert.equal(companyRoleOf({ role: 'employee' }, { position: '  ' }), DEFAULT_COMPANY_ROLE, 'a blank position is no title');
   assert.equal(cleanCompanyRole('  Software\tEngineer  '), 'Software Engineer');
   assert.equal(cleanCompanyRole(''), null);
   assert.equal(cleanCompanyRole('employee'), null, 'the default is stored as nothing');
@@ -49,8 +55,11 @@ test('the role in the company: "Employee" until set; one cleaned line of text', 
   assert.throws(() => cleanCompanyRole({ a: 1 }), /as text/);
 });
 
-test('a new account is an Employee; set when created; the sign-in status carries it', async () => {
-  assert.equal((await juan('GET', `/api/people/${juan.id}`)).companyRole, 'Employee');
+test('a new account shows its job title (0.87: Employee only without one); set when created; the sign-in status carries it', async () => {
+  const j = await juan('GET', `/api/people/${juan.id}`);
+  assert.equal(j.companyRole, 'Software Engineer', 'no role set: the position from HR, not "Employee" (QA BIZ-17)');
+  assert.equal(j.companyRoleSet, '', 'the editor starts empty: nothing was set');
+  assert.equal((await pia('GET', `/api/people/${juan.id}`)).companyRoleSet, undefined, 'only the person and administrators see whether it was set');
   assert.equal((await pia('GET', `/api/people/${pia.id}`)).companyRole, 'Delivery Lead');
   assert.equal((await pia('GET', '/api/auth/status')).user.companyRole, 'Delivery Lead');
 });
@@ -108,7 +117,7 @@ test('module access on the profile follows the account type, grants, project mem
   assert.equal(shared.home, '/crm');
 });
 
-test('only administrators change the role in the company; it is audited; cleared means Employee', async () => {
+test('only administrators change the role in the company; it is audited; cleared means the job title again', async () => {
   await fails(juan('PUT', `/api/people/${juan.id}/company-role`, { companyRole: 'CEO' }), 403);
   await fails(pia('PUT', `/api/people/${juan.id}/company-role`, { companyRole: 'CEO' }), 403);
   await fails(admin('PUT', `/api/people/${juan.id}/company-role`, { companyRole: 'x'.repeat(61) }), 400, /up to 60/);
@@ -123,7 +132,7 @@ test('only administrators change the role in the company; it is audited; cleared
   assert.equal(db.data.users.find((u) => u.id === juan.id).companyRole, 'Team Lead');
   await admin('PUT', `/api/users/${juan.id}`, { name: j.name, username: j.username, role: j.role, employeeId: j.employeeId, active: true, companyRole: '' });
   assert.equal(db.data.users.find((u) => u.id === juan.id).companyRole, undefined);
-  assert.equal((await juan('GET', `/api/people/${juan.id}`)).companyRole, 'Employee');
+  assert.equal((await juan('GET', `/api/people/${juan.id}`)).companyRole, 'Software Engineer');
 });
 
 test('a disabled account: profile for administrators only', async () => {

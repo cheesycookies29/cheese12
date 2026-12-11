@@ -36,7 +36,7 @@ test('the screens leave out what is hidden', () => {
   const home = read('views/launcher.js');
   assert.match(home, /MODULES\.filter\(\(m\) => m\.status !== 'live' && shown\(m\.id\)\)/);
   assert.match(home, /INTEGRATIONS\.filter\(\(i\) => shown\(i\.id\)\)/);
-  assert.match(home, /\$\{integrations\.length \? html`<section/, 'no Integrations area when all are hidden');
+  assert.match(home, /const roadmap = \(\) => \(L\.soon\.length \|\| L\.integrations\.length \? html`<section/, 'no roadmap row when all are hidden (0.87)');
   const app = read('app.js');
   assert.match(app, /MODULES\.filter\(\(m\) => m\.status !== 'live' && shown\(m\.id\)\)/, 'the modules menu');
   assert.match(app, /\(!n\.soon \|\| shown\(n\.soon\)\)/, 'the side menu');

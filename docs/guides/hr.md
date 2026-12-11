@@ -140,6 +140,8 @@ You can still edit a day inside a **finalized** payroll. CORE saves it, but that
 
 The **Today** list shows who has clocked in. Someone on approved leave cannot clock in; someone on an approved remote day can, to record their hours.
 
+Someone who forgot to clock out on an earlier day is not clocked out the next day with that day's time: their record stays open (with no hours worked) for you to correct on **Attendance (DTR)**, and they clock in for today as usual. CORE tells them so on My Home and the CORE home, and the **Time Clock** says *Did not clock out on* that day. A record counts as forgotten once it is from an earlier day and has been open more than 16 hours, so a night shift that goes past midnight is clocked out normally.
+
 ### Set the office location for clock-ins
 
 1. Open **Clock-in locations** and click **Set office location** (or **Change**).

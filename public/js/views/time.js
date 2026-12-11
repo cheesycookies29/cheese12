@@ -6,6 +6,7 @@ import { DAY_TYPES } from '/shared/holidays.js';
 import { html, mount, fmtDate, fmtTime, fmtMinutes, fullName, badge, toast, modal, confirmDialog, downloadFile, toCsv, today, WEEKDAYS, showClock } from '../ui.js';
 import { readClockLocation, LOCATION_NOTICE, locationPill, openLocation } from '../geo.js';
 import { LOCATION_STATUS, fmtDistance } from '/shared/geo.js';
+import { forgotten } from '/shared/home-today.js';
 
 // Half-day leave and official-business labels for a DTR entry.
 const typeName = (id) => ctx.leaveTypes.find((t) => t.id === id)?.code || 'Leave';
@@ -84,7 +85,11 @@ export async function clockView(el) {
       statusEl.textContent = '';
       return;
     }
-    const open = entries.find((e) => e.employeeId === id && e.type === 'work' && e.timeIn && !e.timeOut);
+    // A record from an earlier day left open longer than a shift is a forgotten clock-out (0.87): it
+    // waits for HR, and the person clocks in for today as the server allows (it refuses to close it).
+    const opens = entries.filter((e) => e.employeeId === id && e.type === 'work' && e.timeIn && !e.timeOut);
+    const open = opens.find((e) => !forgotten(e));
+    const missed = opens.find((e) => forgotten(e));
     const todays = entries.find((e) => e.employeeId === id && e.date === today());
     const remoteDay = todays?.remote && !todays.timeIn; // approved remote day: clocking in records hours
     const done = !open && !remoteDay && todays;
@@ -96,6 +101,7 @@ export async function clockView(el) {
         ? done.type === 'leave' ? `On ${leaveName(done)} today.` : `Done for today (${fmtTime(done.timeIn)} – ${fmtTime(done.timeOut)}).`
         : remoteDay ? 'Approved for remote work today.'
         : 'Not clocked in.';
+    if (missed) statusEl.textContent += ` Did not clock out on ${fmtDate(missed.date)}: HR corrects that day.`;
   }
 
   async function clock(action) {

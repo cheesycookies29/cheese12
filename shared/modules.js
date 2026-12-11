@@ -5,11 +5,15 @@
 // Shared by the server (which refuses the API of a module that is turned off) and the browser.
 export const MODULES = [
   { id: 'hr', short: 'HR Management', code: 'MOD-01', name: 'Human Resource Management', glyph: 'users', status: 'live', tagline: 'People, time, leave and pay',
-    description: 'Employee records, time and attendance, leave and remote-work approvals, and Philippine payroll.' },
+    description: 'Employee records, time and attendance, leave and remote-work approvals, and Philippine payroll.',
+    // For a person who opens it as self-service (My Home), not as HR (0.87, QA HU-09).
+    selfTagline: 'Your attendance, leave and payslips', selfDescription: 'Clock in and out, file leave and remote-work requests, and see your attendance and payslips.' },
   { id: 'assets', short: 'IT Assets', code: 'MOD-02', name: 'IT Asset Management', glyph: 'laptop', status: 'live', tagline: 'Equipment, stock and allocations',
     description: 'Laptops, devices and consumable stock: who holds what, where it is, its warranty and full history.' },
   { id: 'helpdesk', short: 'Service Desk', code: 'MOD-07', name: 'IT Service Desk', glyph: 'headset', status: 'live', tagline: 'Tickets, email and service levels',
-    description: 'Support tickets from the portal, by email and from the public form, with assignment, internal notes and service levels.' },
+    description: 'Support tickets from the portal, by email and from the public form, with assignment, internal notes and service levels.',
+    // For a person who asks for help (My tickets), not an agent (0.87, QA HL-07).
+    selfTagline: 'Ask IT for help, follow your tickets', selfDescription: 'Ask IT for help with a ticket, follow its progress and reply when IT asks you something.' },
   { id: 'crm', short: 'Sales & CRM', code: 'MOD-06', name: 'Sales & CRM', glyph: 'handshake', status: 'live', tagline: 'Leads, pipeline, bids and contracts',
     description: 'Leads, accounts and contacts, a drag-and-drop deal pipeline with forecasts, public bids with document checklists, and contract renewals.' },
   { id: 'projects', short: 'Projects', code: 'MOD-05', name: 'Project Management', glyph: 'kanban', status: 'live', tagline: 'Projects, milestones, tasks and time',

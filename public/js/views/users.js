@@ -4,6 +4,7 @@ import { ROLES } from '/shared/roles.js';
 import { html, mount, badge, toast, modal, confirmDialog } from '../ui.js';
 import { avatar, loadAvatars } from '../avatars.js';
 import { MICROSOFT_OFFERED } from '/shared/sso.js';
+import { companyRoleOf } from '/shared/profile.js';
 
 const ROLE_BADGE = { admin: 'maroon', hr: 'blue', payroll: 'amber', it: 'green', support: 'maroon-soft', sales: 'brand', salesmgr: 'brand', pm: 'green', employee: 'gray' };
 
@@ -17,7 +18,7 @@ function userForm(user, employees, isNew) {
   return html`
     <div class="grid two">
       <label class="field span-2"><span>Full name</span><input name="name" value="${user.name || ''}" required /></label>
-      <label class="field span-2"><span>Role in the company</span><input name="companyRole" value="${user.companyRole || ''}" maxlength="60" placeholder="Employee" autocomplete="off" />
+      <label class="field span-2"><span>Role in the company</span><input name="companyRole" value="${user.companyRole || ''}" maxlength="60" placeholder="Empty: their job title, or account type" autocomplete="off" />
         <small class="muted">Shown on their profile and beside their name, e.g. Software Engineer. Empty means Employee. It does not change what they can open.</small></label>
       <label class="field"><span>Username</span><input name="username" value="${user.username || ''}" autocapitalize="none" spellcheck="false" required /></label>
       <label class="field"><span>Account type</span>
@@ -89,7 +90,7 @@ export async function usersView(el, params = {}, query = {}) {
           const emp = empById.get(u.employeeId);
           return html`<tr>
             <td><div class="person">${avatar(u.id, u.name)}
-              <div><strong><a class="person-link" href="#/people/${u.id}">${u.name}</a>${u.id === ctx.user.id ? html` <span class="muted you">(you)</span>` : ''}</strong><small>${u.companyRole || 'Employee'} · ${u.username}</small></div></div></td>
+              <div><strong><a class="person-link" href="#/people/${u.id}">${u.name}</a>${u.id === ctx.user.id ? html` <span class="muted you">(you)</span>` : ''}</strong><small>${companyRoleOf(u, { position: emp?.position })} · ${u.username}</small></div></div></td>
             <td>${badge(roleLabel(u.role), ROLE_BADGE[u.role])}${u.role !== 'admin' && typeof u.helpdeskAgent === 'boolean' ? html`<small><a href="#/admin/access">${u.helpdeskAgent ? '+ Helpdesk agent' : 'Helpdesk agent access removed'}</a></small>` : ''}${u.role !== 'admin' && typeof u.crmAccess === 'boolean' ? html`<small><a href="#/admin/access">${u.crmAccess ? '+ Sales & CRM' : 'Sales & CRM access removed'}</a></small>` : ''}${u.role !== 'admin' && typeof u.pmAccess === 'boolean' ? html`<small><a href="#/admin/access">${u.pmAccess ? '+ Projects' : 'Projects access removed'}</a></small>` : ''}</td>
             <td>${emp ? html`<a href="#/employees/${emp.id}">${emp.firstName} ${emp.lastName}</a>` : html`<span class="muted">—</span>`}</td>
             <td>${u.active ? badge('Active', 'green') : badge('Disabled', 'gray')} ${u.mustChangePassword ? badge('Temp. password', 'amber') : ''} ${u.demo ? badge('Demo', 'gray') : ''}</td>

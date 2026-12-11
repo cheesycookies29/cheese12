@@ -24,6 +24,19 @@ export function greetingAt(now = new Date()) {
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 }
 
+// The name in the greeting (0.87, QA HU-10): the first name, past a title or an abbreviation that
+// comes first in Philippine names ("Ma. Concepcion" reads "Concepcion", "Engr. Paolo" reads "Paolo").
+const NAME_PREFIXES = new Set(['ma.', 'ma', 'mª', 'm.', 'mr.', 'ms.', 'mrs.', 'dr.', 'dra.', 'engr.', 'atty.', 'arch.', 'hon.', 'sr.', 'sra.', 'fr.', 'sis.', 'prof.']);
+export function greetName(name = '') {
+  const words = String(name).trim().split(/\s+/).filter(Boolean);
+  const first = words.find((w, i) => i === words.length - 1 || !NAME_PREFIXES.has(w.toLowerCase()));
+  return first || '';
+}
+
+// Peso amounts on the home's cards: ₱850, ₱53K, ₱53.4M. From ₱999,500 it reads in millions, so it
+// never shows "₱1000K" (0.87, QA HL).
+export const peso = (n) => (n >= 999500 ? `₱${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M` : n >= 1000 ? `₱${Math.round(n / 1000)}K` : `₱${Math.round(n)}`);
+
 // "Wednesday 2 December" (Manila time).
 export function dateLabel(now = new Date()) {
   const c = manilaClock(now);
@@ -59,23 +72,36 @@ export function durationLabel(mins) {
   return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
 }
 
+// The longest a clock-in stays open as one shift (0.87): 16 hours, enough for a night shift that
+// crosses midnight (in at 10:00 PM, out at 6:00 AM). A record from an earlier day open longer than
+// that is a clock-out that was forgotten: it is left for HR to correct, and the person clocks in for
+// today as usual (QA HU-01: closing it with today's time turned a forgotten day into a short one).
+export const SHIFT_LIMIT_MIN = 16 * 60;
+export const forgotten = (e, now = new Date(), today = manilaClock(now).date) => e.date !== today && minutesSince(e.date, e.timeIn, now) > SHIFT_LIMIT_MIN;
+
 // Today's attendance from the employee's own records (newest first, as /api/me/time-entries gives
-// them), read as My Home reads them: clocked in (an open record, even from an earlier day), on leave,
-// a remote or official-business day not clocked yet, done for the day, or not clocked in.
+// them), read as My Home reads them: clocked in (an open record, from an earlier day only for a
+// shift that crosses midnight), on leave, a remote or official-business day not clocked yet, done for
+// the day, or not clocked in. missed: a record from an earlier day never clocked out (for HR).
 // Once a day: after a clock-out, Clock in stays off until tomorrow.
 export function attendanceToday(entries = [], now = new Date()) {
   const date = manilaClock(now).date;
-  const open = entries.find((e) => e.type === 'work' && e.timeIn && !e.timeOut) || null;
+  const opens = entries.filter((e) => e.type === 'work' && e.timeIn && !e.timeOut);
+  const open = opens.find((e) => !forgotten(e, now, date)) || null;
+  const missed = opens.find((e) => forgotten(e, now, date)) || null;
   const todays = entries.find((e) => e.date === date) || null;
   const remoteToday = Boolean(todays?.remote && !todays.timeIn);
   const state = open ? 'in' : todays?.type === 'leave' ? 'leave' : remoteToday ? 'remote' : todays ? 'done' : 'out';
   return {
-    state, open, todays, today: date,
+    state, open, todays, missed, today: date,
     canIn: !open && (!todays || remoteToday),
     canOut: Boolean(open),
     minutesIn: open ? minutesSince(open.date, open.timeIn, now) : 0,
   };
 }
+
+// A forgotten clock-out, in words (the Today line and My Home).
+export const missedText = (a) => (a.missed ? `You didn't clock out on ${shortDate(a.missed.date)}. Ask HR to correct that day's record.` : '');
 
 // What the band says about attendance, in words: "In since 8:42 AM · 3 h 10 min".
 export function attendanceText(a, { leaveName = () => 'leave' } = {}) {
@@ -92,7 +118,7 @@ export function attendanceText(a, { leaveName = () => 'leave' } = {}) {
 export function dueLinks({ approvals = 0, myOpen = 0, myOverdue = 0, ticketReplies = 0 } = {}) {
   const out = [];
   if (approvals > 0) out.push({ id: 'approvals', label: 'Approvals', count: String(approvals), href: '#/approvals', title: `${approvals} request${approvals === 1 ? '' : 's'} waiting for your decision` });
-  if (myOverdue > 0) out.push({ id: 'tasks', label: 'Tasks due', count: `${myOverdue} late`, late: true, href: '#/projects/my-work', title: `${myOverdue} of your project tasks ${myOverdue === 1 ? 'is' : 'are'} past the due date` });
+  if (myOverdue > 0) out.push({ id: 'tasks', label: 'Tasks due', count: `${myOverdue} late`, late: true, href: '#/projects/my-work?group=overdue', title: `${myOverdue} of your project tasks ${myOverdue === 1 ? 'is' : 'are'} past the due date` });
   else if (myOpen > 0) out.push({ id: 'tasks', label: 'My tasks', count: String(myOpen), href: '#/projects/my-work', title: `${myOpen} open project task${myOpen === 1 ? '' : 's'} of yours` });
   if (ticketReplies > 0) out.push({ id: 'tickets', label: ticketReplies === 1 ? 'Ticket reply' : 'Ticket replies', count: String(ticketReplies), href: '#/helpdesk/mine', title: `${ticketReplies} of your tickets ${ticketReplies === 1 ? 'is' : 'are'} waiting on your reply` });
   return out.slice(0, 3);
