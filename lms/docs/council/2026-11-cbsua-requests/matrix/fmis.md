@@ -171,7 +171,7 @@ is still open.
 | PL-116 | Project coordination | The provider assigns a representative to work with each office | Not ATLAS | About the provider, not the software. ATLAS can support it: a settings export/import with preview, change history with undo (`server/config.js`), and the in-app guides | Working method: a focal person per office, sign-off on each configured form, the configuration exported and versioned | — |
 | PL-117 | Attachments / routing | Uploaded attachments do not follow the document to the next office | Missing | Finance documents take no attachments; uploads exist elsewhere in ATLAS (`server/files.js`, ATLAS Documents) | Attachments on PR, PO, IAR, ORS, DV and liquidations, kept on the document and seen at every step; a configurable checklist of required attachments per transaction type at Box C | M |
 | PL-118 | Collections and receipts | Not presented at the rollout | Has | Revenue: O.R. booklets, receipts, RCD and deposit, RAAF (`finance-cash.js`); since 2026-11-29 also **Orders of payment** from students' assessments, received by the cashier, who issues the O.R. from them (Finance → Revenue → Orders of payment, `views/orders.js`), and the **Fee schedules** the accountant approves (Finance → Revenue → Fee schedules) | Demo it to the Accounting Office and the Cashier's Office after the collections hardening: online payments straight to Cash in Bank; Accounting reviews the RCD and deposit entries the cashier posts; no administrator O.R. cancellation; O.R. dates checked against the booklet's serial order; "Paid outside ATLAS" O.R.s checked against Finance's receipts; a receipt to a student counted against the student's open order of payment; one O.R. serial check across booklets. The Chief Accountant designates in writing who issues orders of payment (GAM App. 28) | S |
-| PL-119 | PPMP > PR | No control stopping a PR from going over the office's PPMP | Missing | No PPMP | Check each PR line against the PPMP balance per item; block or warn, as a setting | M |
+| PL-119 | PPMP > PR | No control stopping a PR from going over the office's PPMP | Missing | No PPMP | Check each PR line against the PPMP balance per item and **block** a PR that goes over it (owner decision, 2026-12-12: block, with no warn or off setting; the way out is an approved PPMP or APP amendment) | M |
 | PL-120 | JEV | Daily consolidation of JEVs not demonstrated | Partly | One JEV per RCD (collections), per paid DV, per RSMI and per depreciation run | An optional daily summary JEV per fund and journal (e.g. one day's checks), keeping the detail per document. Confirm with COA first | M |
 
 ### Counts
@@ -324,7 +324,7 @@ The books and reports stay per cluster, with sub-fund filters.
 - PPMP per office and year, and APP consolidated from the PPMPs;
 - a version type lookup (Indicative, Final, Amended, Supplemental) with history;
 - a yearly CSE price list;
-- a PR must cite an APP line (owner decision 3, 2026-11-30): a typed APP reference until planning exists, a rule with no switch to turn it off (built 2026-12-09); the PR checked against the PPMP balance per item (PL-119).
+- a PR must cite an APP line (owner decision 3, 2026-11-30): a typed APP reference until planning exists, a rule with no switch to turn it off (built 2026-12-09); the PR checked against the PPMP balance per item and blocked when it goes over (PL-119, owner decision 2026-12-12).
 
 Stages, documents and modes follow RA 12009 (the New Government Procurement Act) and its IRR, not RA 9184.
 This is the largest single gap in the list. Time it to the FY 2028 indicative PPMP (early 2027; the BAC to confirm).
@@ -425,8 +425,7 @@ The items below need the office's sample format or a decision before anything is
 9. **Procurement planning (PL-04, PL-22–PL-28, PL-119):**
    - the PPMP and APP templates in use;
    - how the versions are approved;
-   - where the CSE price list comes from;
-   - whether a PR over the PPMP should be blocked or only warned.
+   - where the CSE price list comes from. (Whether a PR over the PPMP is blocked is decided: it is blocked.)
 10. **Procurement and inspection (PL-05, PL-30, PL-114):**
     - the stages per mode of procurement;
     - what "supplier name blank" on the PO means;

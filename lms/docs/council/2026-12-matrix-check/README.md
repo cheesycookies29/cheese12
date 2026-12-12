@@ -107,9 +107,11 @@ are voided), FMIS PL-52, PL-27, LMS-PL-18, LMS-PL-20, HRIS PL-047 and PL-060, an
 
 ## For the owner
 
-1. **PL-119 ("block or warn") and the head-of-office signatory (PL-37, 41, 46).** The rows still offer "warn" and the
-   head as a signatory. The 2026-12-09 council recommended "block" and the head as a "Noted by" slot only. The text is
-   left unchanged until you decide.
+1. **PL-119: decided 2026-12-12, block.** A PR that goes over the office's PPMP balance is blocked, with no warn or
+   off setting; the way out is an approved PPMP or APP amendment. The row's text now says so. Not built: it needs PPMP
+   planning (PL-28) first.
+   **Still open: the head-of-office signatory (PL-37, 41, 46).** The rows still show the head as a signatory; the
+   2026-12-09 council recommended a "Noted by" slot only. The text is left unchanged until you decide.
 2. **Held questions.** Thirteen questions are now waiting: the ten from 2026-12-09 and the Advocate's three.
 3. **The fixes behind the four Partly rows** are in the whole-application review's batches (Learn and Academic, people
    and payroll, security); none is built without your approval.
