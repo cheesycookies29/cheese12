@@ -417,7 +417,10 @@ export function lengthToPt(v) {
   return Number.isFinite(n) && n > 0 ? round2(n) : undefined;
 }
 
-// A run with only the keys that are set. f: { bold, italic, underline, mono, size, link, color }.
+// A run with only the keys that are set. f: { bold, italic, underline, mono, size, link, color }, and
+// since 0.89 { font (family name), strike, bg (highlight [r, g, b]), script ('sup' | 'sub'), caps,
+// field ('page' | 'pages') }.
+const isRgb = (c) => Array.isArray(c) && c.length === 3 && c.every((v) => Number.isFinite(v) && v >= 0 && v <= 1);
 export function makeRun(text, f = {}) {
   const r = { text: String(text) };
   if (f.bold) r.bold = true;
@@ -427,11 +430,24 @@ export function makeRun(text, f = {}) {
   if (Number.isFinite(f.size) && f.size > 0) r.size = round2(f.size);
   const link = safeLink(f.link);
   if (link) r.link = link;
-  if (Array.isArray(f.color) && f.color.length === 3 && f.color.some((v) => v > 0)) r.color = f.color;
+  if (isRgb(f.color) && f.color.some((v) => v > 0)) r.color = f.color;
+  const font = cleanFontName(f.font);
+  if (font) r.font = font;
+  if (f.strike) r.strike = true;
+  if (isRgb(f.bg)) r.bg = f.bg;
+  if (f.script === 'sup' || f.script === 'sub') r.script = f.script;
+  if (f.caps) r.caps = true;
+  if (f.field === 'page' || f.field === 'pages') r.field = f.field;
   return r;
 }
+// A font family name as a document gives it: no quotes, fallbacks or odd characters.
+export function cleanFontName(v) {
+  const s = String(v ?? '').split(',')[0].replace(/["']/g, '').replace(/[^\p{L}\p{N} ._+-]/gu, '').trim().slice(0, 64);
+  return s || null;
+}
 const sameFormat = (a, b) => a.bold === b.bold && a.italic === b.italic && a.underline === b.underline && a.mono === b.mono
-  && a.size === b.size && a.link === b.link && String(a.color) === String(b.color);
+  && a.size === b.size && a.link === b.link && String(a.color) === String(b.color) && a.font === b.font && a.strike === b.strike
+  && String(a.bg) === String(b.bg) && a.script === b.script && a.caps === b.caps && !a.field && !b.field && !a.image && !b.image;
 // Control characters a PDF cannot show are dropped; tabs become four spaces.
 const cleanText = (t) => String(t).replace(/\r\n?/g, '\n').replace(/\t/g, '    ').replace(/[\u0000-\u0008\u000b-\u001f\u007f￾￿]/g, '');
 // Runs with empty text are dropped and neighbours with the same formatting are joined.
@@ -464,6 +480,23 @@ export function blockHasContent(b) {
   return false;
 }
 
+// A paragraph's own look (0.89), as the file gives it: spacing, indents and shading, in points.
+const num = (v) => (Number.isFinite(v) ? round2(v) : undefined);
+export function ownLook(l) {
+  const o = { own: true };
+  for (const k of ['left', 'right', 'first', 'before', 'after', 'size']) {
+    const v = num(l[k]);
+    if (v !== undefined) o[k] = Math.max(k === 'first' ? -720 : 0, Math.min(720, v));
+  }
+  if (l.line && typeof l.line === 'object') {
+    if (l.line.exact > 0) o.line = { exact: Math.min(400, num(l.line.exact)) };
+    else if (l.line.atLeast > 0) o.line = { atLeast: Math.min(400, num(l.line.atLeast)) };
+    else if (l.line.mult > 0) o.line = { mult: Math.max(0.5, Math.min(5, num(l.line.mult))) };
+  }
+  if (isRgb(l.bg)) o.bg = l.bg;
+  return o;
+}
+
 // The blocks of one document, as a converter finds them, with the warnings for the user.
 export class Out {
   constructor() {
@@ -478,6 +511,11 @@ export class Out {
   warn(message) {
     if (!this.warnings.includes(message)) this.warnings.push(message);
   }
+  // What a header or footer, read on its own, could not keep is said for the whole file.
+  absorb(sub) {
+    for (const w of sub.warnings) this.warn(w);
+    this.unreadablePictures += sub.unreadablePictures || 0;
+  }
   // Stops the converter once the document holds as much as a PDF may take (list items count too).
   room() {
     if (this.blocks.length + this.extraItems >= MAX_BLOCKS) {
@@ -490,15 +528,18 @@ export class Out {
     this.blocks.push(block);
     return block;
   }
-  paragraph(runs, { align, indent } = {}) {
+  paragraph(runs, { align, indent, ...look } = {}) {
     const b = { type: 'paragraph', runs };
     if (align && align !== 'left' && !blank(runs)) b.align = align;
     if (indent > 0 && !blank(runs)) b.indent = Math.min(6, Math.round(indent));
+    if (look.own) Object.assign(b, ownLook(look));
     return this.add(b);
   }
-  heading(level, runs) {
+  heading(level, runs, look = {}) {
     if (blank(runs)) return null;
-    return this.add({ type: 'heading', level: Math.max(1, Math.min(4, level || 1)), runs });
+    const b = { type: 'heading', level: Math.max(1, Math.min(4, level || 1)), runs };
+    if (look.own) Object.assign(b, ownLook(look), look.align && look.align !== 'left' ? { align: look.align } : {});
+    return this.add(b);
   }
   // A list item joins the list just before it when that list is of the same kind, or when it is a
   // nested item (bullets under a numbered point stay in the numbered list).
@@ -554,7 +595,13 @@ export class Out {
         ? '1 picture in a format a PDF cannot hold (EMF, WMF, GIF, SVG…) was left out.'
         : `${n} pictures in a format a PDF cannot hold (EMF, WMF, GIF, SVG…) were left out.`);
     }
-    return { title: this.title || null, blocks: finish(this.blocks), landscape: !!this.landscape, warnings: this.warnings };
+    const doc = { title: this.title || null, blocks: finish(this.blocks), landscape: !!this.landscape, warnings: this.warnings };
+    // 0.89: the file's own page, header, footer and fonts, when it has them.
+    if (this.page) doc.page = this.page;
+    if (this.header?.length) doc.header = this.header;
+    if (this.footer?.length) doc.footer = this.footer;
+    if (this.fonts?.length) doc.fonts = this.fonts;
+    return doc;
   }
 }
 
@@ -568,11 +615,11 @@ export function finish(blocks) {
     let block = b;
     if (b.type === 'paragraph') {
       const runs = cleanRuns(b.runs);
-      block = blank(runs) ? { type: 'paragraph', runs: [] } : { ...b, runs };
+      block = blank(runs) && !runs.some((r) => r.field) ? (b.own ? { ...b, runs: [] } : { type: 'paragraph', runs: [] }) : { ...b, runs };
     } else if (b.type === 'heading') {
       const runs = cleanRuns(b.runs);
       if (blank(runs)) continue;
-      block = { type: 'heading', level: b.level, runs };
+      block = { ...b, runs };
     } else if (b.type === 'list') {
       const items = b.items.map((i) => ({ runs: cleanRuns(i.runs), level: i.level })).filter((i) => !blank(i.runs));
       if (!items.length) continue;
@@ -593,7 +640,8 @@ export function finish(blocks) {
       block = { type: 'code', text: expandTabs(text).replace(/\s+$/, '') };
     }
     const prev = out[out.length - 1];
-    if (emptyPara(block) && (!prev || emptyPara(prev) || prev.type === 'pagebreak')) continue;
+    // Empty paragraphs are spacing: a file with its own look keeps them all (a letter's blank lines).
+    if (emptyPara(block) && !block.own && (!prev || emptyPara(prev) || prev.type === 'pagebreak')) continue;
     if (block.type === 'pagebreak') {
       while (emptyPara(out[out.length - 1])) out.pop();
       if (!out.length || out[out.length - 1].type === 'pagebreak') continue;
@@ -652,13 +700,63 @@ export function sheetTable(grid, out, name, { header = true } = {}) {
       const cell = { runs: (c && c.runs) || [] };
       if (c && c.colspan > 1) cell.colspan = Math.min(c.colspan, right - k + 1);
       if (c && c.align && c.align !== 'left' && filled(c)) cell.align = c.align;
+      if (c && Array.isArray(c.bg)) cell.bg = c.bg;
+      if (c && typeof c.border === 'boolean') cell.border = c.border;
       if (cell.colspan === 1) delete cell.colspan;
       cells.push(cell);
     }
     const isHeader = header instanceof Set ? header.has(r) : header && r === top;
     rows.push(isHeader ? { header: true, cells } : { cells });
   }
-  return { block: { type: 'table', rows }, columns: right - left + 1 };
+  return { block: { type: 'table', rows }, columns: right - left + 1, first: left };
+}
+
+// Text longer than its cell runs on over the empty cells to its right, as a spreadsheet shows it.
+export function spillText(grid, width) {
+  // Within the columns the sheet uses.
+  let last = 0;
+  for (const row of grid) if (row) last = Math.max(last, row.length);
+  for (const row of grid) {
+    if (!row) continue;
+    for (let k = 0; k < row.length; k++) {
+      const c = row[k];
+      // Merged cells keep their text inside them, as in Excel.
+      if (!c || c.colspan > 1 || !(c.spill > width(k))) continue;
+      let span = c.colspan || 1;
+      let room = width(k);
+      while (room < c.spill && k + span < last && row[k + span] === undefined) {
+        room += width(k + span);
+        span++;
+      }
+      if (span > (c.colspan || 1)) {
+        for (let j = k + (c.colspan || 1); j < k + span; j++) row[j] = null;
+        c.colspan = span;
+      }
+    }
+    for (const c of row) if (c) delete c.spill;
+  }
+}
+
+// A sheet's table keeps the sheet's look (0.89): its fonts and colours, its column widths, and its
+// borders (or light grid lines, as Excel shows them, when it has none). A sheet wider than a
+// landscape page is shrunk to fit instead.
+export function styleSheetTable(t, widths, border) {
+  if (widths.length !== t.columns || !widths.every((w) => w > 0)) return;
+  t.block.widths = widths;
+  const total = widths.reduce((a, w) => a + w, 0);
+  if (total <= 760) {
+    t.block.own = true;
+    t.block.widthsPt = widths;
+  }
+  // The sheet's own borders on the cells that have them; else grid lines on every cell.
+  for (const r of t.block.rows) {
+    for (const c of r.cells) {
+      if (border && c.border !== true) c.border = false;
+      else delete c.border;
+    }
+  }
+  if (border) t.block.borders = border;
+  t.wide = total > 520;
 }
 
 // Text of a plain file: UTF-8 without its byte-order mark, UTF-16 when it starts with that mark, and

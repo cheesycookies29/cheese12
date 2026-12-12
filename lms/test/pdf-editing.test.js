@@ -44,7 +44,7 @@ test('edits: checked and cleaned; unknown kinds, bad pictures and wild positions
     { type: 'image', x: 0, y: 0, w: 100, h: 40, data: `data:image/png;base64,${PNG.toString('base64')}`, signature: true },
     { type: 'replace', run: 3, text: 'New words', size: 11, family: 'serif' },
   ].map((e, i) => (i === 0 ? { ...e, size: 30 } : e)));
-  assert.deepEqual(out[0], { type: 'text', x: 10, y: 20, w: null, text: 'Hello\nworld', size: 30, family: 'sans', bold: true, italic: false, color: '#111111' });
+  assert.deepEqual(out[0], { type: 'text', x: 10, y: 20, w: null, text: 'Hello\nworld', size: 30, family: 'sans', bold: true, italic: false, color: '#111111', font: null });
   assert.deepEqual(out[1], { type: 'box', x: 1, y: 2, w: 30, h: 10, color: '#ffffff' });
   assert.equal(out[2].color, '#a7f3d0');
   assert.equal(out[3].kind, 'check');
@@ -96,6 +96,20 @@ test('export with edits: drawn on top, upright on a turned page; a line of text 
   // The changed line starts where the old one did.
   const after = renderPage(out, 0).runs.find((r) => r.text.includes('2,500'));
   assert.ok(Math.abs(after.x - target.x) < 0.6 && Math.abs(after.y - target.y) < 0.6, `${after.x},${after.y} vs ${target.x},${target.y}`);
+});
+
+test('typed text the standard fonts lack (Cyrillic, Greek, Polish) is written in a bundled font, not as "?" (0.89)', () => {
+  const src = readPdf(docToPdf({ blocks: [{ type: 'paragraph', runs: [{ text: 'Keep this line' }] }] }).pdf);
+  const edits = cleanEdits([
+    { type: 'text', x: 72, y: 300, w: 120, text: 'Привет, мир — Ζωή łódź', size: 14, bold: true },
+    { type: 'text', x: 72, y: 400, text: 'Plain words', size: 12, family: 'serif' },
+  ]);
+  const pdf = buildPdf([{ doc: src, index: 0, rotate: 0, edits }], { header: 'Отчёт {page}', watermark: { text: 'Черновик' } }, {});
+  const out = readPdf(pdf);
+  const text = renderPage(out, 0).runs.map((r) => r.text).join(' ');
+  for (const words of ['Привет', 'мир', 'Ζωή', 'łódź', 'Отчёт 1', 'Черновик', 'Plain words']) assert.ok(text.includes(words), `${words} in: ${text}`);
+  assert.doesNotMatch(text, /\?/);
+  assert.match(drawn(pdf), /\(Plain words\) Tj/, 'words the standard font has stay in it');
 });
 
 test('signing codes are unambiguous', () => {
@@ -166,4 +180,58 @@ test('API: the page as SVG and its lines of text; sign, record, verify; a change
   // A bad change is refused before anything is made.
   await fails(sam('POST', '/api/tools/pdf/export', { pages: [{ source: up.id, page: 0, edits: [{ type: 'iframe' }] }] }), 400, /unknown kind/);
   done();
+});
+
+test('0.92 paint tools: drawings are checked, and written into the PDF as paths with their colour, thickness and opacity', async () => {
+  const { drawGeometry, toSvg, touches, fromPoints, turnPoints, MAX_POINTS } = await import('../shared/pdf-draw.js');
+  const stroke = fromPoints([[100, 100], [140, 120], [180, 100], [220, 130]]);
+  assert.deepEqual([stroke.x, stroke.y, stroke.w, stroke.h], [100, 100, 120, 30]);
+  assert.deepEqual(stroke.points[3], [1, 1]);
+  assert.ok(touches({ kind: 'pen', ...stroke, width: 2 }, 140, 117), 'on the stroke');
+  assert.ok(!touches({ kind: 'pen', ...stroke, width: 2 }, 140, 140), 'off the stroke');
+  assert.ok(touches({ kind: 'rect', x: 0, y: 0, w: 50, h: 50, width: 2 }, 0, 25) && !touches({ kind: 'rect', x: 0, y: 0, w: 50, h: 50, width: 2 }, 25, 25), 'an empty rectangle: its outline only');
+  assert.ok(touches({ kind: 'rect', x: 0, y: 0, w: 50, h: 50, width: 0, fill: '#ff0000' }, 25, 25), 'a filled one: inside too');
+  assert.deepEqual(turnPoints([[0.25, 0]], true), [[1, 0.25]]);
+  assert.deepEqual(turnPoints(turnPoints([[0.25, 0.5]], true), false), [[0.25, 0.5]]);
+  assert.match(toSvg(drawGeometry({ kind: 'pen', ...stroke }).stroke), /^M100 100C.*L220 130$/);
+  const arrow = drawGeometry({ kind: 'arrow', x: 0, y: 0, w: 100, h: 1, points: [[0, 0], [1, 0]], width: 2 });
+  assert.ok(arrow.head && arrow.stroke[1][1] < 100, 'an arrow: the line stops where its head begins');
+
+  const edits = cleanEdits([
+    { type: 'draw', kind: 'pen', ...stroke, width: 3, color: '#1D4ED8', opacity: 1 },
+    { type: 'draw', kind: 'marker', x: 72, y: 300, w: 200, h: 1, points: [[0, 0], [1, 0]], width: 12, color: '#ffe066', opacity: 0.5 },
+    { type: 'draw', kind: 'rect', x: 72, y: 400, w: 120, h: 60, width: 2, color: '#b91c1c', fill: '#fde68a', radius: 8, opacity: 1 },
+    { type: 'draw', kind: 'ellipse', x: 300, y: 400, w: 80, h: 40, width: 0, color: '#111111', fill: '#15803d', opacity: 0.4 },
+    { type: 'draw', kind: 'arrow', x: 300, y: 500, w: 100, h: 50, points: [[0, 1], [1, 0]], width: 2, color: '#111111' },
+  ]);
+  assert.equal(edits[0].color, '#1d4ed8');
+  assert.equal(edits[2].radius, 8);
+  for (const [bad, re] of [
+    [{ type: 'draw', kind: 'spray', x: 0, y: 0, w: 1, h: 1 }, /unknown kind of drawing/],
+    [{ type: 'draw', kind: 'pen', x: 0, y: 0, w: 1, h: 1, points: [] }, /1 to 2000 points/],
+    [{ type: 'draw', kind: 'line', x: 0, y: 0, w: 1, h: 1, points: [[0, 0]] }, /2 points/],
+    [{ type: 'draw', kind: 'pen', x: 0, y: 0, w: 1, h: 1, points: [[0, 2]] }, /point of a drawing is out of range/],
+    [{ type: 'draw', kind: 'pen', x: 0, y: 0, w: 1, h: 1, points: [[0, 0]], width: 80 }, /thickness is out of range/],
+    [{ type: 'draw', kind: 'rect', x: 0, y: 0, w: 1, h: 1, width: 0 }, /outline or a fill/],
+    [{ type: 'draw', kind: 'pen', x: 0, y: 0, w: 1, h: 1, points: Array(MAX_POINTS + 1).fill([0, 0]) }, /1 to 2000 points/],
+  ]) assert.throws(() => cleanEdits([bad]), re);
+  assert.throws(() => cleanEdits(Array(31).fill({ type: 'draw', kind: 'pen', x: 0, y: 0, w: 1, h: 1, points: Array(2000).fill([0, 0]) })), /more than 60,000 points/);
+  // Bug hunt: a page of handwriting is a stroke a letter: drawings are counted apart from the 300 other changes.
+  const strokeEdit = { type: 'draw', kind: 'pen', x: 10, y: 10, w: 5, h: 5, points: [[0, 0], [1, 1]], width: 1 };
+  assert.equal(cleanEdits([...Array(800).fill(strokeEdit), ...Array(300).fill({ type: 'box', x: 0, y: 0, w: 1, h: 1 })]).length, 1100);
+  assert.throws(() => cleanEdits(Array(1501).fill(strokeEdit)), /up to 1,500 drawings/);
+  const { simplify } = await import('../shared/pdf-draw.js');
+  const wobble = Array.from({ length: 200 }, (_, i) => [i, i % 2 ? 0.1 : 0]);
+  assert.deepEqual(simplify(wobble, 0.25), [[0, 0], [199, 0.1]], 'a straight stroke keeps its ends');
+  assert.equal(simplify([[0, 0], [10, 10], [20, 0]], 0.25).length, 3, 'a corner is kept');
+
+  const src = readPdf(docToPdf({ blocks: [{ type: 'paragraph', runs: [{ text: 'Keep this line' }] }] }).pdf);
+  const pdf = buildPdf([{ doc: src, index: 0, rotate: 0, edits }], {}, { title: 'Drawn' });
+  const content = drawn(pdf);
+  assert.match(content, /0\.113\d* 0\.305\d* 0\.847\d* RG\s+3 w\s+1 J 1 j\s+100 [\d.]+ m [\d. ]+ c/, 'the pen stroke: its colour, thickness, round ends, smoothed');
+  assert.match(content, /\/\w*GM50 gs/, 'the marker: see-through and multiplied');
+  assert.match(content, /0\.99\d* 0\.90\d* 0\.54\d* rg\s+[\d. ]+ m [\d. ]+ l [\d. ]+ c[^\n]*? h f/, 'the rectangle\'s fill, with rounded corners');
+  assert.match(content, /\/\w*GA40 gs/, 'the ellipse at 40 %');
+  const page = renderPage(readPdf(pdf), 0);
+  assert.match(page.svg, /stroke="#1d4fd9"|stroke="rgb\(29,7[89],21[67]\)"|stroke="#1c4fd9"|stroke="#1d4ed8"/i, 'the drawing shows in PDF Studio too');
 });

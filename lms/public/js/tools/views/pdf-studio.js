@@ -1,4 +1,4 @@
-// PDF Studio (ported from CORE's PDF Studio 0.68): an ATLAS tool. Drop or choose files (PDFs,
+// PDF Studio (ported from CORE's PDF Studio 0.68, brought up to 0.92 on 2026-12-12): an ATLAS tool. Drop or choose files (PDFs,
 // pictures, Word, Excel, PowerPoint, OpenDocument, text, Markdown, CSV, HTML); each becomes PDF
 // pages on the server (server/tools-pdf.js). Arrange the pages of all of them in one grid (drag, or
 // the arrows; turn, remove, add blank pages), set the page layout of documents and pictures, then
@@ -8,6 +8,7 @@ import { api } from '../../api.js';
 import { ctx } from '../../shell.js';
 import { html, mount, toast, confirmDialog, modal } from '../../ui.js';
 import { icon } from '../../icons.js';
+import { drawGeometry, toSvg, turnPoints } from '/shared/pdf-draw.js';
 import { openPageEditor, whenClosed } from './pdf-editor.js';
 import { PDF_LIMITS, PDF_DIRECT_EXTS, PDF_BROWSER_IMAGES, PDF_ACCEPT, PDF_SIZES, PDF_KIND_TAG, PDF_EXPORT_FORMATS, PDF_PICTURE_DPI } from '/shared/pdf-studio.js';
 import { zipStore } from '../../zip-store.js';
@@ -35,7 +36,7 @@ const formatNote = (as) => (isPictures(as) ? 'A picture of each page, in a ZIP w
   : `ATLAS reads the text, headings, tables and pictures back from the pages. Check the result: a PDF does not keep how its document was made, and scans without recognised text have no text to take.${as === 'md' ? ' When there are pictures, Download Markdown gives a ZIP: the Markdown file with its pictures in a folder beside it.' : ''}`);
 // The arrangement is kept for this browser tab (a reload keeps it while the files are there).
 const STORE = () => `atlas.pdf.${ctx.user?.id || ''}`;
-const DEFAULT_LAYOUT = { size: 'a4', orientation: 'auto', margin: 15, fontSize: 11, fit: 'fit' };
+const DEFAULT_LAYOUT = { size: 'a4', orientation: 'auto', margin: 15, fontSize: 11, fit: 'fit', own: true };
 const DEFAULT_EXPORT = { as: 'pdf', dpi: 150, fileName: '', split: 'none', numbers: false, format: 'of', position: 'bottom-center', start: 1, skipFirst: false, header: '', footer: '', watermark: '', opacity: 0.15, color: 'gray', title: '', author: '' };
 
 function load() {
@@ -208,6 +209,12 @@ export async function pdfStudioView(el, params = {}, query = {}) {
     const font = (e) => `font:${e.italic ? 'italic ' : ''}${e.bold ? '700 ' : ''}calc(${e.size / dw} * 100cqw)/1.2 ${{ serif: 'Times, serif', mono: 'Courier, monospace' }[e.family] || 'Helvetica, Arial, sans-serif'};color:${e.color}`;
     return html`<span class="ps-marks" aria-hidden="true">${list.map((e) => {
       if (e.type === 'image') return html`<img src="${e.data}" alt="" style="left:${pct(e.x, dw)};top:${pct(e.y, dh)};width:${pct(e.w, dw)};height:${pct(e.h, dh)}" />`;
+      if (e.type === 'draw') {
+        const g = drawGeometry(e);
+        const pad = (e.width || 0) / 2 + (e.kind === 'arrow' ? e.width * 2 + 4 : 2);
+        const round = e.kind !== 'rect';
+        return html`<svg class="draw ${e.kind === 'marker' ? 'marker' : ''}" viewBox="${e.x - pad} ${e.y - pad} ${e.w + 2 * pad} ${e.h + 2 * pad}" preserveAspectRatio="none" style="left:${pct(e.x - pad, dw)};top:${pct(e.y - pad, dh)};width:${pct(e.w + 2 * pad, dw)};height:${pct(e.h + 2 * pad, dh)}"><g opacity="${e.opacity}">${g.fill ? html`<path d="${toSvg(g.fill)}" fill="${e.fill}" />` : ''}${g.stroke ? html`<path d="${toSvg(g.stroke)}" fill="none" stroke="${e.color}" stroke-width="${e.width}" stroke-linecap="${round ? 'round' : 'butt'}" stroke-linejoin="${round ? 'round' : 'miter'}" />` : ''}${g.head ? html`<path d="${toSvg(g.head)}" fill="${e.color}" />` : ''}</g></svg>`;
+      }
       if (e.type === 'box' || e.type === 'highlight') return html`<i class="${e.type}" style="left:${pct(e.x, dw)};top:${pct(e.y, dh)};width:${pct(e.w, dw)};height:${pct(e.h, dh)};background:${e.color}"></i>`;
       if (e.type === 'text') return html`<b style="left:${pct(e.x, dw)};top:${pct(e.y, dh)};${e.w ? `width:${pct(e.w, dw)};` : ''}${font(e)}">${e.text}</b>`;
       if (e.type === 'mark') return html`<i class="mark" style="left:${pct(e.x, dw)};top:${pct(e.y, dh)};width:${pct(e.size, dw)};height:${pct(e.size, dh)};color:${e.color}">${icon(e.kind === 'cross' ? 'x' : e.kind === 'dot' ? 'circle' : 'check', 12)}</i>`;
@@ -449,10 +456,12 @@ export async function pdfStudioView(el, params = {}, query = {}) {
     const move = (x, y) => (cw ? [H - y, x] : [y, W - x]);
     for (const e of p.edits || []) {
       if (e.type === 'replace') continue;
-      if (e.type === 'box' || e.type === 'highlight') {
+      if (e.type === 'box' || e.type === 'highlight' || e.type === 'draw') {
         const [a, b] = move(e.x, e.y);
         const [c, d] = move(e.x + e.w, e.y + e.h);
         Object.assign(e, { x: Math.min(a, c), y: Math.min(b, d), w: Math.abs(c - a), h: Math.abs(d - b) });
+        // A drawing's points across its box turn with it.
+        if (e.points) e.points = turnPoints(e.points, cw);
       } else {
         const w = e.type === 'image' ? e.w : e.type === 'mark' ? e.size : e.w || (e.size || 12) * 6;
         const h = e.type === 'image' ? e.h : e.type === 'mark' ? e.size : (e.size || 12) * 1.2;
@@ -510,11 +519,12 @@ export async function pdfStudioView(el, params = {}, query = {}) {
         <label class="field"><span>Orientation</span><select name="orientation">${option('auto', 'As the file suits', l.orientation)}${option('portrait', 'Portrait', l.orientation)}${option('landscape', 'Landscape', l.orientation)}</select></label>
         <label class="field"><span>Margins (mm)</span><input type="number" name="margin" min="0" max="40" value="${l.margin}" inputmode="numeric" /></label>
         ${hasDocs ? html`<label class="field"><span>Text size (documents)</span><select name="fontSize">${[9, 10, 11, 12, 14].map((n) => option(n, `${n} pt${n === 11 ? ' (usual)' : ''}`, l.fontSize))}</select></label>` : ''}
+        ${hasDocs ? html`<label class="check span-2"><input type="checkbox" name="own" ${l.own !== false ? 'checked' : ''} /><span>Keep each document's own page size and margins (when the file has them); the size and margins above are for the rest</span></label>` : ''}
         ${hasImages ? html`<label class="field span-2"><span>Pictures</span><select name="fit">${option('fit', 'Whole picture, within the margins', l.fit)}${option('fill', 'Fill the page (edges may be cut)', l.fit)}${option('actual', 'Its own size (smaller if needed)', l.fit)}</select></label>` : ''}
         ${only ? '' : html`<label class="check span-2"><input type="checkbox" name="apply" ${targets.length ? 'checked' : ''} ${targets.length ? '' : 'disabled'} /><span>Also lay out again the ${plural(targets.length, 'document or picture', 'documents and pictures')} already here</span></label>`}
       </div>`,
       onSubmit: async (f) => {
-        const layout = { size: f.size.value, orientation: f.orientation.value, margin: Number(f.margin.value), fontSize: Number(f.fontSize?.value || l.fontSize), fit: f.fit?.value || l.fit };
+        const layout = { size: f.size.value, orientation: f.orientation.value, margin: Number(f.margin.value), fontSize: Number(f.fontSize?.value || l.fontSize), fit: f.fit?.value || l.fit, own: f.own ? f.own.checked : l.own !== false };
         if (!only) state.layout = layout;
         const redo = only ? targets : f.apply?.checked ? targets : [];
         let lost = 0;

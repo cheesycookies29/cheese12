@@ -1809,7 +1809,7 @@ body.ps-editing { overflow: hidden; }
 /* The page editor by touch: a swipe on the page scrolls it (it was held still, so the bottom of a
    page could not be reached on a phone); the drawing tools (white-out, highlight) and the things
    you added still follow the finger. pdf-editor.js places text, marks and signatures on a tap. */
-.ps-ed-page:not([data-tool="box"], [data-tool="highlight"]) { touch-action: pan-x pan-y; }
+.ps-ed-page:not([data-tool="box"], [data-tool="highlight"], [data-tool="pen"], [data-tool="marker"], [data-tool="shape"], [data-tool="eraser"]) { touch-action: pan-x pan-y; }
 .ps-ed-item, .ps-ed-grip { touch-action: none; }
 .ps-ed-stage { overscroll-behavior: contain; }
 .ps-ed-word { display: contents; }
@@ -2226,3 +2226,43 @@ form#sec .grid + h2 { margin-top: 24px; padding-top: 18px; border-top: 1px solid
 .topbar .icon-btn, .topbar .round-btn { color: var(--hd-text); background: transparent; border-color: var(--hd-rule); }
 .topbar .icon-btn:hover, .topbar .round-btn:hover { color: var(--hd-strong); background: var(--hd-hover); }
 .topbar :is(.icon-btn, .round-btn):focus-visible { outline: 2px solid var(--hd-line); outline-offset: 2px; }
+/* PDF Studio page editor (0.88): the document's own styles and colours */
+.ps-ed-fontnote { margin: -4px 0 0; color: var(--muted); }
+.ps-ed-docstyles { display: flex; flex-direction: column; gap: 6px; }
+.ps-ed-docstyle { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 8px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); text-align: left; cursor: pointer; min-width: 0; }
+.ps-ed-docstyle:hover, .ps-ed-docstyle:focus-visible { border-color: var(--brand); }
+.ps-ed-docstyle > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; border-radius: 4px; }
+.ps-ed-docstyle small { font-size: 11px; }
+.ps-ed-doccolors { margin-bottom: 6px; }
+.ps-ed-doccolors small { flex-basis: 100%; }
+.grid.two.ps-ed-sizefont { grid-template-columns: minmax(64px, 84px) minmax(0, 1fr); }
+.ps-ed-sizefont select { width: 100%; text-overflow: ellipsis; }
+
+/* ---------- PDF Studio: paint tools, eyedropper, picture tools (0.92) ---------- */
+.ps-ed-page[data-tool="pen"], .ps-ed-page[data-tool="marker"], .ps-ed-page[data-tool="shape"], .ps-ed-page[data-tool="eyedrop"] { cursor: crosshair; }
+.ps-ed-page[data-tool="eraser"] { cursor: cell; }
+/* A drawing takes the pointer on its lines only (an invisible, wider copy of them); selected, its whole box. */
+.ps-ed-draw { pointer-events: none; outline-offset: 2px; }
+.ps-ed-draw.sel, .ps-ed-draw .ps-ed-grip { pointer-events: auto; }
+.ps-ed-draw svg { position: absolute; overflow: visible; pointer-events: none; }
+.ps-ed-draw .ps-ed-hit path { pointer-events: visiblePainted; cursor: move; }
+.ps-ed-draw:not(.sel):hover { outline-color: transparent; }
+.ps-ed-draw.marker svg, .ps-marks svg.marker { mix-blend-mode: multiply; }
+.ps-ed-page[data-tool="pen"] .ps-ed-hit path, .ps-ed-page[data-tool="marker"] .ps-ed-hit path, .ps-ed-page[data-tool="shape"] .ps-ed-hit path, .ps-ed-page[data-tool="eraser"] .ps-ed-hit path, .ps-ed-page[data-tool="eyedrop"] .ps-ed-hit path { cursor: inherit; }
+@media (pointer: coarse) { .ps-ed-draw::before { content: none; } }
+.ps-marks svg { overflow: visible; }
+.ps-ed-drop { width: 32px; height: 32px; border: 1px solid var(--border-strong); border-radius: 8px; }
+.ps-ed-recent { margin-top: 6px; }
+.ps-ed-recent small { flex-basis: 100%; }
+.ps-ed-swatch { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.ps-ed-swatch i { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--border-strong); }
+.ps-ed-shapes { flex-wrap: wrap; align-self: flex-start; width: fit-content; }
+.ps-ed-picbtns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ps-ed-picbtns [aria-pressed="true"] { background: var(--brand-soft); color: var(--brand-text); }
+.ps-ed-fx { border-top: 1px solid var(--border); padding: 8px 0 2px; margin-top: 8px; }
+.ps-ed-fx summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 2px 0 6px; }
+.ps-ed-fx[open] summary { margin-bottom: 4px; }
+.ps-ed-range span { display: flex; justify-content: space-between; }
+.ps-ed-range output, .ps-ed-side .field output { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
+.ps-ed-side input[type=range] { width: 100%; accent-color: var(--brand); }
+@media (pointer: coarse) { .ps-ed-fine { display: none; } }

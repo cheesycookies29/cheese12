@@ -28,10 +28,11 @@ import { epubToDoc, emlToDoc, codeToDoc, looksLikeMail } from './pdf/office-extr
 import * as layoutModule from './pdf/layout.js';
 import { readPdf, pageJpeg, pageText } from './pdf/reader.js';
 import { buildPdf, NUMBER_FORMATS, NUMBER_POSITIONS } from './pdf/build.js';
-import { renderPage } from './pdf/render.js';
-import { cleanEdits, hasSignature, runScale } from './pdf/edits.js';
+import { renderPage, webFontOf } from './pdf/render.js';
+import { pageStyles, pageColors } from '../shared/pdf-design.js';
+import { cleanEdits, hasSignature, runScale, typedMissing } from './pdf/edits.js';
 import { isJpeg, isPng } from './pdf/images.js';
-import { PAGE_SIZES, missingChars, MISSING_NOTE } from './pdf/writer.js';
+import { PAGE_SIZES, MISSING_NOTE } from './pdf/writer.js';
 import { convertPdf, pageSvgs, MIME } from './pdf/convert.js';
 import { PDF_LIMITS, PDF_DOC_EXTS, PDF_EXPORT_FORMATS } from '../shared/pdf-studio.js';
 import { brandName, isSchoolBrand } from '../shared/brand.js';
@@ -50,7 +51,9 @@ export class FileReply {
 }
 // An answer that is a file: ATLAS's request handler passes { raw, type, headers } on as it is.
 const fileAnswer = (data, headers) => ({ raw: data, type: headers['Content-Type'], headers });
-const { docToPdf, imageToPdf } = layoutModule;
+const { docToPdf, imageToPdf, layoutNotes } = layoutModule;
+// The note on typed letters no font can show (CORE 0.89: the bundled fonts are tried first).
+const missingNote = (chars) => MISSING_NOTE(chars).replace("the PDF's standard fonts", 'any font ATLAS has');
 const { toBlocks } = office;
 const { maxConvertPages: MAX_CONVERT_PAGES, maxPicturePages: MAX_PICTURE_PAGES } = PDF_LIMITS;
 // Another kind of file (0.68) is made in memory from pages of files of up to this size together,
@@ -129,7 +132,8 @@ function zipKind(buf) {
   return 'zip';
 }
 
-// Layout options as sent by the page: page size, orientation, margin (mm), font size, picture fit.
+// Layout options as sent by the page: page size, orientation, margin (mm), font size, picture fit,
+// and whether a document keeps its own pages.
 export function cleanLayout(o = {}) {
   const v = o && typeof o === 'object' ? o : {};
   return {
@@ -138,6 +142,8 @@ export function cleanLayout(o = {}) {
     margin: Number.isFinite(Number(v.margin)) ? Math.max(0, Math.min(40, Math.round(Number(v.margin)))) : 15,
     fontSize: Number.isFinite(Number(v.fontSize)) ? Math.max(8, Math.min(16, Number(v.fontSize))) : 11,
     fit: ['fit', 'fill', 'actual'].includes(v.fit) ? v.fit : 'fit',
+    // A document's own page size and margins, when the file gives them (0.89); off: the ones above.
+    own: v.own !== false,
   };
 }
 const text = (v, max) => (v == null || typeof v === 'object' ? '' : String(v)).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
@@ -209,17 +215,8 @@ export function registerPdfStudio(route, db, { record: log = () => {}, clock = (
     }
     const out = docToPdf(doc, layout, { title: doc.title || s.title });
     if (doc.title && !s.title && !GENERIC_TITLE.test(doc.title.trim())) s.title = doc.title;
-    // Letters the standard fonts lack (Greek, Chinese, emoji…) are said, not silently replaced.
-    const all = [];
-    const walk = (runs) => (runs || []).forEach((r) => all.push(r.text || ''));
-    for (const b of doc.blocks || []) {
-      walk(b.runs);
-      if (b.type === 'code') all.push(b.text || '');
-      (b.items || []).forEach((it) => walk(it.runs));
-      (b.rows || []).forEach((row) => row.cells.forEach((c) => walk(c.runs)));
-    }
-    const missing = missingChars(all.join(' '));
-    if (missing.length) (doc.warnings ||= []).push(MISSING_NOTE(missing));
+    // Fonts replaced and letters no font could show (Chinese, emoji…) are said, not silently changed.
+    for (const n of layoutNotes(out)) (doc.warnings ||= []).push(n);
     return { pdf: out.pdf, captions: out.captions, warnings: doc.warnings || [] };
   }
   // Reads the source's PDF and notes its pages: size, turn, a caption, and whether it has a picture
@@ -482,8 +479,11 @@ export function registerPdfStudio(route, db, { record: log = () => {}, clock = (
 
   // ----- The page editor (0.65): a page drawn as SVG, and where its lines of text are -----
   // Drawn by server/pdf/render.js (the browser has no PDF renderer here), kept while in use: the
-  // last RENDERS_KEPT pages drawn, for everyone.
+  // last RENDERS_KEPT pages drawn, for everyone, and no more than RENDERS_BYTES of drawing (0.88:
+  // a page's SVG carries its fonts, so some pages are much larger than others).
   const RENDERS_KEPT = 150;
+  const RENDERS_BYTES = 160 * MB;
+  let renderBytes = 0;
   const renders = new Map();
   function rendered(s, n) {
     const k = `${s.id}:${s.version || 0}:${n}`;
@@ -495,7 +495,12 @@ export function registerPdfStudio(route, db, { record: log = () => {}, clock = (
     }
     const r = renderPage(docOf(s), n);
     renders.set(k, r);
-    while (renders.size > RENDERS_KEPT) renders.delete(renders.keys().next().value);
+    renderBytes += r.svg.length;
+    while (renders.size > 1 && (renders.size > RENDERS_KEPT || renderBytes > RENDERS_BYTES)) {
+      const first = renders.keys().next().value;
+      renderBytes -= renders.get(first).svg.length;
+      renders.delete(first);
+    }
     return r;
   }
   const pageOf = (s, n) => {
@@ -507,13 +512,30 @@ export function registerPdfStudio(route, db, { record: log = () => {}, clock = (
   tool('GET', '/api/tools/pdf/sources/:id/pages/:n/svg', ({ params, user: u }) => {
     const s = find(params.id, u);
     const r = rendered(s, pageOf(s, params.n));
-    return fileAnswer(Buffer.from(r.svg, 'utf8'), { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Content-Disposition': 'inline; filename="page.svg"', 'Content-Security-Policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox", 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=3600' });
+    return fileAnswer(Buffer.from(r.svg, 'utf8'), { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Content-Disposition': 'inline; filename="page.svg"', 'Content-Security-Policy': "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; sandbox", 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=3600' });
   });
   // Its lines of text, to change them in the editor (invisible text over a scan is left out).
   tool('GET', '/api/tools/pdf/sources/:id/pages/:n/text', ({ params, user: u }) => {
     const s = find(params.id, u);
     const r = rendered(s, pageOf(s, params.n));
-    return { width: r.width, height: r.height, rotate: r.rotate || 0, note: r.error || null, runs: (r.runs || []).filter((x) => !x.invisible && x.text.trim()).map((x) => ({ id: x.id, text: x.text, x: x.x, y: x.y, width: x.width, height: x.height, size: runScale(x).size, family: x.family, bold: Boolean(x.bold), italic: Boolean(x.italic), color: x.color, editable: x.editable !== false })) };
+    const runs = (r.runs || []).filter((x) => !x.invisible && x.text.trim()).map((x) => ({ id: x.id, text: x.text, x: x.x, y: x.y, width: x.width, height: x.height, size: runScale(x).size, family: x.family, bold: Boolean(x.bold), italic: Boolean(x.italic), color: x.color, font: x.font || null, editable: x.editable !== false }));
+    // The document's own fonts and design (0.88): its fonts by name, the text styles it uses most,
+    // and its colours, for the editor to write in them again.
+    const fonts = {};
+    for (const [res, f] of Object.entries(r.fonts || {})) fonts[res] = { name: f.name, familyName: f.familyName, style: f.style, family: f.family, weight: f.weight, bold: f.bold, italic: f.italic, embedded: f.embedded, subset: f.subset, usable: f.usable, chars: f.chars, web: f.web };
+    return { width: r.width, height: r.height, rotate: r.rotate || 0, note: r.error || null, runs, fonts, styles: pageStyles(runs, fonts), colors: pageColors(runs, r.fills || []) };
+  });
+  // One of the page's fonts rebuilt for the browser (TrueType only), so the editor shows changed
+  // words in the document's own letters. 404 when it cannot be.
+  route('GET', '/api/tools/pdf/sources/:id/pages/:n/fonts/:res', 'auth', ({ params, user: u }) => {
+    const s = find(params.id, u);
+    const n = pageOf(s, params.n);
+    // Read again with its fonts kept (the cached drawing keeps none, so as not to hold the file).
+    const ok = /^[A-Za-z0-9_.+-]{1,64}$/.test(params.res) && rendered(s, n).fonts[params.res]?.web;
+    const font = ok ? renderPage(docOf(s), n, { draw: false, keepFonts: true }).fontOf(params.res) : null;
+    const data = font ? webFontOf(font, true) : null;
+    if (!data) throw new HttpError(404, 'This font cannot be shown in the browser.');
+    return { data, headers: { 'Content-Type': 'font/ttf', 'Content-Disposition': 'inline; filename="font.ttf"', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=3600' } };
   });
 
   // A page's thumbnail: the picture itself, or the scan of a scanned PDF page.
@@ -610,7 +632,7 @@ export function registerPdfStudio(route, db, { record: log = () => {}, clock = (
     const notes = new Set();
     const warnings = new Set();
     // Text typed for this export (on pictures of the pages and PDFs, the header, footer and watermark too).
-    const typedList = (list, withStamp) => [...(withStamp ? [stamp.header, stamp.footer, stamp.watermark?.text] : []), ...list.flatMap((p) => (p.edits || []).map((e) => e.text || ''))].filter(Boolean);
+    const typedList = (list, withStamp) => [...(withStamp ? [stamp.header, stamp.footer, stamp.watermark?.text] : []), ...list.flatMap((p) => (p.edits || []).map((e) => (e.ownFont ? '' : e.text || '')))].filter(Boolean);
     const typedOf = (list, withStamp) => typedList(list, withStamp).join(' ');
     if (as !== 'pdf') {
       // Another kind of file (0.68): the PDF is made in memory as for a download, then read back
@@ -630,8 +652,8 @@ export function registerPdfStudio(route, db, { record: log = () => {}, clock = (
         for (const s of used.values()) s.usedAt = Date.now();
         log({ kind: 'document', system: 'tools', action: `Exported ${fmt.label} from PDF Studio`, actor: u, ip, agent, targetName: base, detail: `${list.length} page${list.length === 1 ? '' : 's'} from ${used.size} file${used.size === 1 ? '' : 's'}` });
         // Typed text the standard fonts cannot show is drawn as "?" on the pictures: said, as for a PDF.
-        const lost = missingChars(typedOf(pages, true));
-        return { base, ext: fmt.ext, pages: list.map((x) => ({ svg: x.svg, width: x.width, height: x.height })), ...(lost.length ? { warning: MISSING_NOTE(lost) } : {}) };
+        const lost = typedMissing(typedOf(pages, true));
+        return { base, ext: fmt.ext, pages: list.map((x) => ({ svg: x.svg, width: x.width, height: x.height })), ...(lost.length ? { warning: missingNote(lost) } : {}) };
       }
       const groups = pictures || split === 'none' ? [{ name: base, pages }] : groupsOf();
       const files = [];
@@ -691,10 +713,12 @@ export function registerPdfStudio(route, db, { record: log = () => {}, clock = (
       result = { data: zip, size: zip.length, name: `${base}.zip`, type: 'application/zip' };
     }
     for (const s of used.values()) s.usedAt = Date.now();
-    // Text typed for this export that the standard fonts cannot show: said in a header the page reads.
+    // Text typed for this export that no font ATLAS has can show (CORE 0.89: the bundled fonts write
+    // what the standard ones lack): said in a header the page reads. Words written in the document's
+    // own font are not (build.js marks them ownFont).
     // (Other formats put it back where they can, and say what they could not: `warnings`.)
-    const missing = as === 'pdf' ? missingChars(typedOf(pages, true)) : [];
-    if (missing.length) warnings.add(MISSING_NOTE(missing));
+    const missing = as === 'pdf' ? typedMissing(typedOf(pages, true)) : [];
+    if (missing.length) warnings.add(missingNote(missing));
     if (!preview) log({ kind: 'document', system: 'tools', action: as === 'pdf' ? 'Exported a PDF from PDF Studio' : `Exported ${fmt.label} from PDF Studio`, actor: u, ip, agent, targetName: result.name, detail: `${list.length} page${list.length === 1 ? '' : 's'} from ${used.size} file${used.size === 1 ? '' : 's'} (${Math.round(result.size / 1024)} KB)` });
     // What the reading back could not keep (0.68): said in a header the page shows with the download.
     return fileAnswer(result.data, { 'Content-Type': result.type, 'Content-Disposition': disposition(result.name), 'Content-Security-Policy': "default-src 'none'; sandbox", 'X-Content-Type-Options': 'nosniff', 'X-Download-Options': 'noopen', 'Cache-Control': 'no-store', ...(warnings.size ? { 'X-Atlas-Warning': encodeURIComponent([...warnings].join(' ')) } : {}), ...(notes.size ? { 'X-Atlas-Note': encodeURIComponent([...notes].join(' ')) } : {}) });

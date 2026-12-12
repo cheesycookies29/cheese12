@@ -9,6 +9,14 @@ order: 2
 
 ## December 2026
 
+### PDF Studio: the document's own fonts and design, drawing and picture tools (12 December)
+- **Files keep their design.** Word, OpenDocument, Rich Text and .doc files keep their page size and margins, headers and footers, fonts, colours, spacing and tables; Excel sheets keep their column widths, fills and borders; PowerPoint and OpenDocument presentations are drawn slide by slide as they look. A font that is not in the file is replaced by one with the same letter widths, and Greek and Cyrillic letters are now kept instead of **?**. See [PDF Studio](pdf-studio#turn-a-word-excel-or-powerpoint-file-into-a-pdf).
+- **Changed text in the document's own font.** The page editor names a line's font (*DM Sans Bold*, not a code) and writes your new words in it, says as you type when the file's copy lacks a letter, and lists the page's **Styles in this document** and its colours. See [PDF Studio](pdf-studio#change-the-text-on-a-page).
+- **Draw on a page.** **Pen**, **Marker**, **Shapes** (rectangle, ellipse, line, arrow) and **Eraser**, with colour, thickness and opacity. See [PDF Studio](pdf-studio#draw-and-paint-on-a-page).
+- **Eyedropper.** Take a colour from the page (or, in Chrome and Edge, from anywhere on the screen); picked colours are kept under **Recent**. See [PDF Studio](pdf-studio#pick-a-colour-from-the-page-eyedropper).
+- **Picture tools.** Turn, flip, crop, make a colour see-through (for a logo or a stamp), add a border or rounded corners, blur, or make a picture black and white. See [PDF Studio](pdf-studio#change-a-picture-or-a-signature).
+- **Logos keep their see-through background** on the pages PDF Studio shows, instead of a black square.
+
 ### Work done in class, quiz questions as text, unreleased checks (9 December)
 - **Learn: activities done in class.** Tick **Done in class** on an assignment for a recitation, seatwork or laboratory: students hand in nothing, nobody shows as missing, and you type everyone's score on one screen with **Enter scores** (also handy for scoring many hand-ins at once). See [Teacher](teacher#score-work-done-in-class), [Student](student#hand-in-an-assignment) and [Parent](parent#see-what-is-due-and-what-is-missing).
 - **Learn: many quiz questions at once.** In the quiz builder, **Paste questions** adds questions written as text (from a document or another system), **Copy from another quiz** brings questions from any of your quizzes, and **Save questions as text** downloads them. See [Teacher](teacher#build-a-quiz-or-exam).

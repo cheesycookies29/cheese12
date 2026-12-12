@@ -226,23 +226,23 @@ test('API: export as Word, split into a ZIP, pictures for the browser, stamps on
   await fails(sam('POST', '/api/tools/pdf/export', { pages: many, as: 'docx' }), 400, /Word can be made from up to 300 pages/);
   const pics = Array.from({ length: PDF_LIMITS.maxPicturePages + 1 }, () => ({ source: src.id, page: 0 }));
   await fails(sam('POST', '/api/tools/pdf/export', { pages: pics, as: 'jpg' }), 400, /JPEG pictures can be made from up to 100 pages/);
-  // Characters the standard fonts lack, typed in the page editor: "?" in the PDF (said), the real
+  // Characters no font ATLAS has can write (Chinese; Greek now comes from the bundled fonts), typed in the page editor: "?" in the PDF (said), the real
   // character in the other formats; one that cannot be told from a question mark is said.
-  const typed = [{ source: src.id, page: 0, edits: [{ type: 'text', x: 60, y: 700, text: 'Approved — Ωmega', size: 12 }] }];
+  const typed = [{ source: src.id, page: 0, edits: [{ type: 'text', x: 60, y: 700, text: 'Approved — 中mega', size: 12 }] }];
   const asPdf = await sam('POST', '/api/tools/pdf/export', { pages: typed, fileName: 'T' });
-  assert.match(decodeURIComponent(asPdf.headers['X-Atlas-Warning']), /appear as “\?”: Ω/);
+  assert.match(decodeURIComponent(asPdf.headers['X-Atlas-Warning']), /appear as “\?”: 中/);
   const asWord = await sam('POST', '/api/tools/pdf/export', { pages: typed, as: 'docx', fileName: 'T' });
-  assert.match(part(asWord.data, 'word/document.xml'), /Approved — Ωmega/);
+  assert.match(part(asWord.data, 'word/document.xml'), /Approved — 中mega/);
   assert.equal(asWord.headers['X-Atlas-Warning'], undefined);
   const asCsv = await sam('POST', '/api/tools/pdf/export', { pages: typed, as: 'csv', fileName: 'T' });
-  assert.match(asCsv.data.toString('utf8'), /Approved — Ωmega/);
-  const alone = await sam('POST', '/api/tools/pdf/export', { pages: [{ ...typed[0], edits: [{ ...typed[0].edits[0], text: 'Angle θ = 90°' }] }], as: 'txt', fileName: 'T' });
+  assert.match(asCsv.data.toString('utf8'), /Approved — 中mega/);
+  const alone = await sam('POST', '/api/tools/pdf/export', { pages: [{ ...typed[0], edits: [{ ...typed[0].edits[0], text: 'Angle 中 = 90°' }] }], as: 'txt', fileName: 'T' });
   assert.match(alone.data.toString('utf8'), /Angle \? = 90°/);
-  assert.match(decodeURIComponent(alone.headers['X-Atlas-Warning']), /appear as “\?” in this file: θ/);
+  assert.match(decodeURIComponent(alone.headers['X-Atlas-Warning']), /appear as “\?” in this file: 中/);
   const asSvg = await sam('POST', '/api/tools/pdf/export', { pages: typed, as: 'svg', fileName: 'T' });
-  assert.match(decodeURIComponent(asSvg.headers['X-Atlas-Warning']), /Ω/);
+  assert.match(decodeURIComponent(asSvg.headers['X-Atlas-Warning']), /中/);
   const asPng = (await sam('POST', '/api/tools/pdf/export', { pages: typed, as: 'png', fileName: 'T' })).data;
-  assert.match(asPng.warning, /Ω/);
+  assert.match(asPng.warning, /中/);
   // Markdown, one file for each file added: two files of the same name each link to their own picture.
   const photo = (await sam('POST', '/api/tools/pdf/sources', { file: { name: 'scan.jpg', type: 'image/jpeg', data: fs.readFileSync(new URL('../scripts/fixtures/profile-sample.jpg', import.meta.url)).toString('base64') } })).data;
   const md = readZip((await sam('POST', '/api/tools/pdf/export', { pages: [{ source: scan.id, page: 0 }, { source: photo.id, page: 0 }], as: 'md', split: 'documents', fileName: 'Both' })).data);

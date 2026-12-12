@@ -4,15 +4,16 @@
 // comments, charts, speaker notes, field codes) is left out; text that was deleted with "track
 // changes" on stays deleted and inserted text is kept.
 import {
-  MAX_ROWS, ReadError, at, dropPrefixes, emuToPt, fail, find, findAll, hexColor, isMonoFont, isOn, kid, kids,
-  makeRun, mainPart, propsTitle, readRels, relOfType, safeLink, sheetTable, textOf, xmlPart, blockHasContent,
+  MAX_ROWS, Out, ReadError, STOP, at, dropPrefixes, emuToPt, fail, find, findAll, finish, hexColor, isMonoFont, isOn, kid, kids,
+  makeRun, mainPart, propsTitle, readRels, relOfType, safeLink, sheetTable, spillText, styleSheetTable, textOf, xmlPart, blockHasContent,
 } from './office-core.js';
+import { deobfuscateOdttf, unwrapFontData, MAX_DOC_FONTS } from './fonts.js';
 import { formatExcel, BUILTIN_CODES } from './xlsx-format.js';
 
 const dirOf = (part) => part.slice(0, part.lastIndexOf('/') + 1);
 
 // A picture from the package (a path from the relationships), when it is JPEG or PNG.
-function picture(zip, out, path, info) {
+export function picture(zip, out, path, info) {
   if (!path || !zip.has(path)) {
     out.warn('A picture this file refers to is missing from it and was left out.');
     return null;
@@ -26,12 +27,47 @@ function picture(zip, out, path, info) {
   }
 }
 // mc:AlternateContent holds the same thing twice, for new and old programs: the first choice is used.
-const alternative = (el) => kid(el, 'mc:Choice') || kid(el, 'mc:Fallback') || { children: [] };
+export const alternative = (el) => kid(el, 'mc:Choice') || kid(el, 'mc:Fallback') || { children: [] };
 
 // =============================================================================================
 // Word
+//
+// 0.89: a Word document keeps its look. Runs carry their font, size, colour, highlight, strike-
+// through, superscript and subscript as the styles (document defaults, table style, paragraph style,
+// character style) and the run itself give them; paragraphs their spacing, indents, shading and
+// alignment; tables their column widths, borders and cell colours (also from the table style's first
+// row and banded rows); and the document its page size, margins, header and footer, and the fonts
+// it carries (word/fonts, saved with "Embed fonts in the file").
 
 const ALIGN = { left: 'left', start: 'left', center: 'center', right: 'right', end: 'right', both: 'justify', distribute: 'justify', justify: 'justify' };
+const HIGHLIGHT = {
+  yellow: 'FFFF00', green: '00FF00', cyan: '00FFFF', magenta: 'FF00FF', blue: '0000FF', red: 'FF0000', darkBlue: '000080', darkCyan: '008080',
+  darkGreen: '008000', darkMagenta: '800080', darkRed: '800000', darkYellow: '808000', darkGray: '808080', lightGray: 'C0C0C0', black: '000000', white: 'FFFFFF',
+};
+// "1F4E79" → [r, g, b] (black too); null for "auto" and anything unreadable.
+export function rgbOf(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round((v / 255) * 1000) / 1000);
+}
+const twip = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n / 20 : undefined;
+};
+const shading = (shd) => {
+  const fill = shd?.attrs['w:fill'];
+  return fill && fill !== 'auto' ? rgbOf(fill) : null;
+};
+// The font a w:rFonts names: the Latin one, or the theme's (minorHAnsi → the body font).
+function rFont(el, theme) {
+  const a = el.attrs;
+  const named = a['w:ascii'] || a['w:hAnsi'];
+  if (named) return named;
+  const t = a['w:asciiTheme'] || a['w:hAnsiTheme'];
+  if (t) return /^major/.test(t) ? theme.major : theme.minor;
+  return a['w:cs'] || a['w:eastAsia'] || null;
+}
 
 // Run formatting from a w:rPr, on top of what the run inherits (f).
 function wordRunFormat(rPr, ctx, f) {
@@ -39,6 +75,7 @@ function wordRunFormat(rPr, ctx, f) {
   const g = { ...f };
   const charStyle = kid(rPr, 'w:rStyle');
   if (charStyle) Object.assign(g, ctx.style(charStyle.attrs['w:val'])?.rpr || {});
+  let highlight = false;
   for (const c of rPr.children) {
     if (typeof c === 'string') continue;
     const v = c.attrs['w:val'];
@@ -46,21 +83,78 @@ function wordRunFormat(rPr, ctx, f) {
       case 'w:b': g.bold = isOn(v); break;
       case 'w:i': g.italic = isOn(v); break;
       case 'w:u': g.underline = !!v ? v !== 'none' : true; break;
+      case 'w:strike': case 'w:dstrike': g.strike = isOn(v); break;
+      case 'w:caps': case 'w:smallCaps': g.caps = isOn(v); break;
+      case 'w:vertAlign': g.script = v === 'superscript' ? 'sup' : v === 'subscript' ? 'sub' : null; break;
       case 'w:sz': if (Number(v) > 0) g.size = Number(v) / 2; break;
       case 'w:color': g.color = v === 'auto' ? null : hexColor(v); break;
-      case 'w:rFonts': g.mono = isMonoFont(c.attrs['w:ascii'] || c.attrs['w:hAnsi'] || c.attrs['w:cs']); break;
+      case 'w:highlight': g.bg = v && v !== 'none' ? rgbOf(HIGHLIGHT[v]) : null; highlight = true; break;
+      case 'w:shd': if (!highlight) g.bg = shading(c); break;
+      case 'w:rFonts': {
+        const font = rFont(c, ctx.theme || {});
+        if (font) {
+          g.font = font;
+          g.mono = isMonoFont(font);
+        }
+        break;
+      }
       case 'w:vanish': g.hidden = isOn(v); break;
       default:
     }
   }
   return g;
 }
+// A paragraph's look from a w:pPr: alignment, spacing, indents and shading (points; only what it sets).
+function wordParaLook(pPr) {
+  const o = {};
+  if (!pPr) return o;
+  const jc = kid(pPr, 'w:jc')?.attrs['w:val'];
+  if (jc) o.jc = jc;
+  const sp = kid(pPr, 'w:spacing');
+  if (sp) {
+    const a = sp.attrs;
+    if (a['w:beforeAutospacing'] && isOn(a['w:beforeAutospacing'])) o.before = 14;
+    else if (a['w:before'] !== undefined) o.before = twip(a['w:before']);
+    if (a['w:afterAutospacing'] && isOn(a['w:afterAutospacing'])) o.after = 14;
+    else if (a['w:after'] !== undefined) o.after = twip(a['w:after']);
+    const line = Number(a['w:line']);
+    if (Number.isFinite(line) && line > 0) {
+      const rule = a['w:lineRule'] || 'auto';
+      o.line = rule === 'exact' ? { exact: line / 20 } : rule === 'atLeast' ? { atLeast: line / 20 } : { mult: line / 240 };
+    }
+  }
+  const ind = kid(pPr, 'w:ind');
+  if (ind) {
+    const a = ind.attrs;
+    const left = a['w:left'] ?? a['w:start'];
+    const right = a['w:right'] ?? a['w:end'];
+    if (left !== undefined) o.left = twip(left);
+    if (right !== undefined) o.right = twip(right);
+    if (a['w:hanging'] !== undefined) o.first = -twip(a['w:hanging']);
+    else if (a['w:firstLine'] !== undefined) o.first = twip(a['w:firstLine']);
+  }
+  const shd = kid(pPr, 'w:shd');
+  if (shd) o.bg = shading(shd);
+  return o;
+}
+// Borders from a w:tblBorders: a colour when any is drawn, false when none is, undefined when it
+// does not say.
+function wordBorders(el) {
+  if (!el) return undefined;
+  const sides = kids(el).filter((b) => /^w:(top|left|bottom|right|start|end|insideH|insideV)$/.test(b.name));
+  if (!sides.length) return undefined;
+  const drawn = sides.filter((b) => !/^(nil|none)$/i.test(b.attrs['w:val'] || ''));
+  if (!drawn.length) return false;
+  const color = drawn.map((b) => b.attrs['w:color']).find((c) => c && c !== 'auto');
+  return (color && rgbOf(color)) || [0, 0, 0];
+}
 
-// Paragraph and character styles (word/styles.xml): heading level, list numbering, alignment and the
-// run formatting each gives, with what it inherits from the style it is based on.
-function wordStyles(root) {
+// Paragraph, character and table styles (word/styles.xml): heading level, list numbering, and the
+// run formatting and paragraph look each gives, with what it inherits from the style it is based on.
+function wordStyles(root, theme) {
   const raw = new Map();
   let defaultPara = null;
+  let defaultTable = null;
   for (const s of kids(root, 'w:style')) {
     const id = s.attrs['w:styleId'];
     if (!id) continue;
@@ -75,35 +169,76 @@ function wordStyles(root) {
     const numPr = kid(pPr, 'w:numPr');
     // "List Bullet 2", "List Number 3": built-in list styles one level deeper each.
     const listLevel = /^list (bullet|number)\s*([2-5])$/.exec(name);
+    const conditional = new Map();
+    for (const c of kids(s, 'w:tblStylePr')) conditional.set(c.attrs['w:type'], { rPr: kid(c, 'w:rPr'), shd: shading(at(c, 'w:tcPr', 'w:shd')) });
     raw.set(id, {
       basedOn: kid(s, 'w:basedOn')?.attrs['w:val'],
       heading,
-      jc: kid(pPr, 'w:jc')?.attrs['w:val'],
       numId: kid(numPr, 'w:numId')?.attrs['w:val'],
       ilvl: kid(numPr, 'w:ilvl')?.attrs['w:val'] ?? (listLevel ? String(Number(listLevel[2]) - 1) : undefined),
       rPr: kid(s, 'w:rPr'),
+      look: wordParaLook(pPr),
+      borders: wordBorders(at(s, 'w:tblPr', 'w:tblBorders')),
+      shd: shading(at(s, 'w:tcPr', 'w:shd')),
+      conditional,
     });
-    if (s.attrs['w:type'] === 'paragraph' && isOn(s.attrs['w:default']) && s.attrs['w:default'] !== undefined) defaultPara = id;
+    const isDefault = s.attrs['w:default'] !== undefined && isOn(s.attrs['w:default']);
+    if (s.attrs['w:type'] === 'paragraph' && isDefault) defaultPara = id;
+    if (s.attrs['w:type'] === 'table' && isDefault) defaultTable = id;
   }
+  const plain = { style: () => null, theme };
   const done = new Map();
+  // A built-in heading or title the file names but does not define (files made by other programs
+  // often have no styles.xml): as Word shows it, its 2013+ look in the theme's heading font.
+  const builtIn = (id) => {
+    const m = /^(?:heading\s*([1-9])|(title))$/i.exec(String(id));
+    if (!m) return null;
+    const n = m[1] ? Number(m[1]) : 0;
+    const hex = (h) => [0, 2, 4].map((i) => Math.round((parseInt(h.slice(i, i + 2), 16) / 255) * 1000) / 1000);
+    const font = theme.major || 'Calibri Light';
+    const rpr = n === 0 ? { size: 28, font } : { size: n === 1 ? 16 : n === 2 ? 13 : n === 3 ? 12 : 11, font, color: hex(n === 3 ? '1F3763' : '2F5496'), ...(n === 4 ? { italic: true } : {}) };
+    return { heading: n || 1, rpr, look: n === 0 ? { after: 0, line: { mult: 1 } } : { before: n === 1 ? 12 : 2, after: 0 }, conditional: new Map(), shd: null };
+  };
   const resolve = (id, depth = 0) => {
-    if (!id || !raw.has(id)) return null;
+    if (!id) return null;
+    if (!raw.has(id)) return builtIn(id);
     if (done.has(id)) return done.get(id);
     const s = raw.get(id);
     const base = depth < 20 ? resolve(s.basedOn, depth + 1) : null;
     const style = {
       heading: s.heading || base?.heading || 0,
-      jc: s.jc || base?.jc,
       numId: s.numId ?? base?.numId,
       ilvl: s.ilvl ?? base?.ilvl,
-      rpr: { ...(base?.rpr || {}) },
+      rpr: wordRunFormat(s.rPr, plain, { ...(base?.rpr || {}) }),
+      look: { ...(base?.look || {}), ...s.look },
+      borders: s.borders !== undefined ? s.borders : base?.borders,
+      shd: s.shd || base?.shd || null,
+      conditional: new Map([...(base?.conditional || []), ...s.conditional]),
     };
-    const f = wordRunFormat(s.rPr, { style: () => null }, {});
-    for (const k of ['bold', 'italic', 'underline', 'mono']) if (f[k] !== undefined) style.rpr[k] = f[k];
+    style.jc = style.look.jc;
     done.set(id, style);
     return style;
   };
-  return { get: resolve, defaultPara };
+  // The document defaults (w:docDefaults): the formatting every run and paragraph starts from.
+  const dd = kid(root, 'w:docDefaults');
+  const defaults = {
+    rpr: wordRunFormat(at(dd, 'w:rPrDefault', 'w:rPr'), plain, { size: 10, font: theme.minor || 'Times New Roman' }),
+    look: wordParaLook(at(dd, 'w:pPrDefault', 'w:pPr')),
+  };
+  if (!root) {
+    defaults.rpr = { size: 11, font: theme.minor || 'Calibri' };
+    defaults.look = { after: 8, line: { mult: 259 / 240 } };
+  }
+  return { get: resolve, defaultPara, defaultTable, defaults };
+}
+
+// The theme's fonts (word/theme/theme1.xml): the heading (major) and body (minor) Latin fonts.
+function themeFonts(root) {
+  const scheme = find(root, 'a:fontScheme');
+  return {
+    major: at(scheme, 'a:majorFont', 'a:latin')?.attrs.typeface || null,
+    minor: at(scheme, 'a:minorFont', 'a:latin')?.attrs.typeface || null,
+  };
 }
 
 // Numbering (word/numbering.xml): whether a list is numbered or bulleted, and where it starts.
@@ -172,9 +307,31 @@ function wordDrawing(d, ctx, parts) {
       height: one ? emuToPt(ext?.attrs.cy) : undefined,
       alt: docPr?.attrs.descr || docPr?.attrs.title,
     });
-    if (img) parts.mark({ image: img });
+    if (!img) continue;
+    // 0.89: a picture placed on the page (a letterhead's logo, a picture behind the text) stays
+    // where the document puts it; one that text wraps around flows with the text.
+    const float = holder?.name === 'wp:anchor' ? wordAnchor(holder, ctx) : null;
+    if (float) img.float = float;
+    parts.mark({ image: img, inline: holder?.name === 'wp:inline' });
   }
   parts.after.push(...findAll(d, 'w:txbxContent'));
+}
+// Where an anchored picture goes: { x, y (points from the edge it is measured from), fromX ('page' |
+// 'margin'), fromY ('page' | 'margin' | 'para'), alignX, alignY, behind } — or null when text wraps
+// around it (it then flows with the text).
+function wordAnchor(a, ctx) {
+  const behind = isOn(a.attrs.behindDoc) && a.attrs.behindDoc !== undefined;
+  const wrapNone = Boolean(kid(a, 'wp:wrapNone'));
+  if (!behind && !wrapNone && !ctx.inHeader) return null;
+  const axis = (el, from) => {
+    const rel = el?.attrs.relativeFrom || from;
+    const off = Number(textOf(kid(el, 'wp:posOffset')));
+    const align = textOf(kid(el, 'wp:align')).trim();
+    return { from: rel === 'page' ? 'page' : /paragraph|line/.test(rel) ? 'para' : 'margin', off: Number.isFinite(off) ? off / 12700 : 0, align: align || null };
+  };
+  const h = axis(kid(a, 'wp:positionH'), 'column');
+  const v = axis(kid(a, 'wp:positionV'), 'paragraph');
+  return { x: h.off, y: v.off, fromX: h.from === 'para' ? 'margin' : h.from, fromY: v.from, alignX: h.align, alignY: v.align, behind };
 }
 // Old-style (VML) pictures and text boxes: w:pict and w:object.
 function wordVml(el, ctx, parts) {
@@ -203,7 +360,14 @@ function wordRun(r, ctx, fmt, parts) {
     for (const c of children) {
       if (typeof c === 'string') continue;
       switch (c.name) {
-        case 'w:t': if (!inCode) parts.text(textOf(c), f); break;
+        case 'w:t':
+          if (inCode) break;
+          // A page number or count: one run the layout fills in on each page.
+          if (field?.result && field.page) {
+            if (!field.shown) parts.text(textOf(c) || '1', { ...f, field: field.page });
+            field.shown = true;
+          } else parts.text(textOf(c), f);
+          break;
         case 'w:tab': case 'w:ptab': if (!inCode) parts.text('    ', f); break;
         case 'w:br':
           if (inCode) break;
@@ -212,6 +376,17 @@ function wordRun(r, ctx, fmt, parts) {
           break;
         case 'w:cr': if (!inCode) parts.text('\n', f); break;
         case 'w:noBreakHyphen': if (!inCode) parts.text('-', f); break;
+        case 'w:sym': {
+          // A symbol from a symbol font (Wingdings, Symbol): kept when it is a plain character.
+          const code = parseInt(c.attrs['w:char'] || '', 16);
+          if (!inCode && Number.isFinite(code)) {
+            const cp = code >= 0xf020 && code <= 0xf0ff ? code - 0xf000 : code;
+            const font = c.attrs['w:font'] || '';
+            if (/wingdings|webdings|symbol/i.test(font) && cp < 0x100) parts.text(cp === 0xfc || cp === 0xfe ? '✓' : '•', f);
+            else if (cp >= 0x20) parts.text(String.fromCodePoint(cp), { ...f, font: font || f.font });
+          }
+          break;
+        }
         case 'w:fldChar': {
           const type = c.attrs['w:fldCharType'];
           if (type === 'begin') ctx.fields.push({ code: '', result: false, link: null });
@@ -220,6 +395,7 @@ function wordRun(r, ctx, fmt, parts) {
             top.result = true;
             const m = /HYPERLINK\s+"([^"]+)"/i.exec(top.code);
             if (m && !/\\l\b/.test(top.code.slice(0, m.index))) top.link = safeLink(m[1]);
+            top.page = pageField(top.code);
           } else if (type === 'end') ctx.fields.pop();
           break;
         }
@@ -233,6 +409,8 @@ function wordRun(r, ctx, fmt, parts) {
   };
   each(r.children);
 }
+// 'page' for a PAGE field, 'pages' for NUMPAGES or SECTIONPAGES, null for others.
+const pageField = (code) => (/^\s*PAGE\b/i.test(code) ? 'page' : /^\s*(NUMPAGES|SECTIONPAGES)\b/i.test(code) ? 'pages' : null);
 
 // The inline contents of a paragraph (runs, links, inserted text, content controls, simple fields).
 function wordInline(children, ctx, fmt, parts) {
@@ -247,9 +425,16 @@ function wordInline(children, ctx, fmt, parts) {
         break;
       }
       case 'w:fldSimple': {
-        const m = /HYPERLINK\s+"([^"]+)"/i.exec(el.attrs['w:instr'] || '');
+        const instr = el.attrs['w:instr'] || '';
+        const m = /HYPERLINK\s+"([^"]+)"/i.exec(instr);
         const link = m ? safeLink(m[1]) : null;
+        const page = pageField(instr);
+        if (page) ctx.fields.push({ code: instr, result: true, link: null, page });
         wordInline(el.children, ctx, link ? { ...fmt, link } : fmt, parts);
+        if (page) {
+          const f = ctx.fields.pop();
+          if (!f.shown) parts.text('1', { ...fmt, field: page });
+        }
         break;
       }
       case 'w:sdt': wordInline(kid(el, 'w:sdtContent')?.children || [], ctx, fmt, parts); break;
@@ -263,8 +448,8 @@ function wordInline(children, ctx, fmt, parts) {
   }
 }
 
-// How a paragraph is shown: heading level, list, alignment, indent, and the formatting its style
-// gives to its runs.
+// How a paragraph is shown: heading level, list, alignment, spacing, indents and shading, and the
+// formatting its runs start from.
 function wordParagraphProps(p, ctx) {
   const pPr = kid(p, 'w:pPr');
   const style = ctx.style(kid(pPr, 'w:pStyle')?.attrs['w:val'] || ctx.defaultPara) || {};
@@ -279,14 +464,20 @@ function wordParagraphProps(p, ctx) {
     const n = ctx.numbering(numId, ilvl);
     if (n.kind !== 'none') list = { ordered: n.kind === 'number', level: ilvl, start: n.start };
   }
+  // Document defaults, then the table's style (in a table), then the paragraph's style, then itself.
+  const look = { ...ctx.defaults.look, ...(ctx.table?.look || {}), ...(style.look || {}), ...wordParaLook(pPr) };
+  const fmt = { ...ctx.defaults.rpr, ...(ctx.table?.rpr || {}), ...(style.rpr || {}) };
+  delete fmt.hidden;
+  const mark = wordRunFormat(kid(pPr, 'w:rPr'), ctx, fmt);
   const ind = kid(pPr, 'w:ind');
   const left = Number(ind?.attrs['w:left'] ?? ind?.attrs['w:start'] ?? 0);
   return {
     level: Math.min(4, level),
     list,
-    align: ALIGN[kid(pPr, 'w:jc')?.attrs['w:val'] || style.jc] || undefined,
+    align: ALIGN[look.jc] || undefined,
     indent: left > 0 ? Math.min(6, Math.round(left / 720)) : 0,
-    fmt: level ? {} : { ...(style.rpr || {}) },
+    fmt,
+    look: { own: true, left: look.left, right: look.right, first: look.first, before: look.before, after: look.after, line: look.line, bg: look.bg, size: mark.size },
     breakBefore: isOn(kid(pPr, 'w:pageBreakBefore')?.attrs['w:val']) && !!kid(pPr, 'w:pageBreakBefore'),
   };
 }
@@ -298,14 +489,27 @@ function wordParagraph(p, ctx) {
   const { out } = ctx;
   if (props.breakBefore) out.pageBreak();
   const emit = (runs) => {
-    if (props.level) out.heading(props.level, runs);
+    if (props.level) out.heading(props.level, runs, { ...props.look, align: props.align });
     else if (props.list) out.listItem(props.list.ordered, runs, props.list.level, props.list.start);
-    else out.paragraph(runs, props);
+    else out.paragraph(runs, { ...props.look, align: props.align, indent: props.indent });
   };
   let shown = false;
-  for (const part of parts.done()) {
+  let list = parts.done();
+  // 0.89: pictures in a line of text (a logo beside a name) stay in the line.
+  const hasText = list.some((x) => x.runs?.some((r) => r.text.trim()));
+  if (hasText && list.some((x) => x.image && x.inline) && !list.some((x) => x.pagebreak)) {
+    const runs = [];
+    const rest = [];
+    for (const x of list) {
+      if (x.runs) runs.push(...x.runs);
+      else if (x.image && x.inline) runs.push({ text: '\ufffc', image: x.image });
+      else rest.push(x);
+    }
+    list = [{ runs }, ...rest];
+  }
+  for (const part of list) {
     if (part.runs) {
-      if (part.runs.some((r) => r.text.trim())) {
+      if (part.runs.some((r) => r.text.trim() || r.field)) {
         emit(part.runs);
         shown = true;
       }
@@ -313,11 +517,12 @@ function wordParagraph(p, ctx) {
       out.pageBreak();
       shown = true;
     } else if (part.image) {
+      part.image.align = props.align === 'center' || props.align === 'right' ? props.align : 'left';
       out.add(part.image);
       shown = true;
     }
   }
-  if (!shown && !props.level && !props.list) out.paragraph([]);
+  if (!shown && !props.level && !props.list) out.paragraph([], props.look);
   for (const box of parts.after) wordBody(box.children, ctx);
 }
 
@@ -328,7 +533,10 @@ function wordCellRuns(children, ctx, images) {
   let align;
   const line = (more) => {
     if (!more.some((r) => r.text.trim())) return;
-    if (runs.length) runs.push({ text: '\n' });
+    if (runs.length) {
+      const { field, link, ...look } = runs[runs.length - 1];
+      runs.push({ ...look, text: '\n' });
+    }
     runs.push(...more);
   };
   for (const el of children) {
@@ -378,29 +586,72 @@ function wordCells(tr) {
 }
 
 function wordTable(tbl, ctx) {
-  const widths = kids(kid(tbl, 'w:tblGrid'), 'w:gridCol').map((g) => Number(g.attrs['w:w']) || 0);
+  const tblPr = kid(tbl, 'w:tblPr');
+  const style = ctx.style(kid(tblPr, 'w:tblStyle')?.attrs['w:val'] || ctx.defaultTable) || {};
+  // Which parts of the table style apply (w:tblLook): the first row, banded rows.
+  const lookEl = kid(tblPr, 'w:tblLook');
+  const lookVal = parseInt(lookEl?.attrs['w:val'] || '', 16);
+  const flag = (name, bit, dflt) => {
+    const v = lookEl?.attrs[`w:${name}`];
+    if (v !== undefined) return isOn(v);
+    return Number.isFinite(lookVal) ? Boolean(lookVal & bit) : dflt;
+  };
+  const firstRow = flag('firstRow', 0x20, true);
+  const banded = !flag('noHBand', 0x200, false);
+  const cond = (type) => (style.conditional?.get(type) || null);
+  const firstRpr = firstRow && cond('firstRow') ? wordRunFormat(cond('firstRow').rPr, ctx, {}) : null;
+  let borders = wordBorders(kid(tblPr, 'w:tblBorders')) ?? style.borders ?? false;
+  // Borders set on the cells themselves (as LibreOffice and older Word files do).
+  if (!borders) {
+    for (const tc of findAll(tbl, 'w:tcBorders').slice(0, 50)) {
+      const b = wordBorders(tc);
+      if (b) {
+        borders = b;
+        break;
+      }
+    }
+  }
+  const outer = ctx.table;
+  ctx.table = { look: style.look || {}, rpr: style.rpr || {} };
+  const grid = kids(kid(tbl, 'w:tblGrid'), 'w:gridCol').map((g) => Number(g.attrs['w:w']) || 0);
   const images = [];
   const rows = [];
-  for (const tr of wordRows(tbl)) {
-    if (rows.length >= MAX_ROWS) {
-      ctx.out.warn(`A table had more than ${MAX_ROWS.toLocaleString('en-US')} rows: only the first ${MAX_ROWS.toLocaleString('en-US')} were kept.`);
-      break;
+  let bodyRow = 0;
+  try {
+    for (const tr of wordRows(tbl)) {
+      if (rows.length >= MAX_ROWS) {
+        ctx.out.warn(`A table had more than ${MAX_ROWS.toLocaleString('en-US')} rows: only the first ${MAX_ROWS.toLocaleString('en-US')} were kept.`);
+        break;
+      }
+      const header = kid(kid(tr, 'w:trPr'), 'w:tblHeader');
+      const isFirst = rows.length === 0 && firstRow && cond('firstRow');
+      const band = !isFirst && banded ? cond(bodyRow % 2 === 0 ? 'band1Horz' : 'band2Horz') : null;
+      if (!isFirst) bodyRow++;
+      ctx.table = { look: style.look || {}, rpr: { ...(style.rpr || {}), ...(isFirst ? firstRpr : band?.rPr ? wordRunFormat(band.rPr, ctx, {}) : {}) } };
+      const cells = wordCells(tr).map((tc) => {
+        const { runs, align } = wordCellRuns(tc.children, ctx, images);
+        const cell = { runs };
+        const span = Number(at(tc, 'w:tcPr', 'w:gridSpan')?.attrs['w:val']);
+        if (span > 1) cell.colspan = span;
+        if (align && align !== 'left') cell.align = align;
+        const bg = shading(at(tc, 'w:tcPr', 'w:shd')) || (isFirst ? cond('firstRow').shd : band?.shd) || style.shd;
+        if (bg) cell.bg = bg;
+        return cell;
+      });
+      if (!cells.length) continue;
+      rows.push(header && isOn(header.attrs['w:val']) ? { header: true, cells } : { cells });
     }
-    const header = kid(kid(tr, 'w:trPr'), 'w:tblHeader');
-    const cells = wordCells(tr).map((tc) => {
-      const { runs, align } = wordCellRuns(tc.children, ctx, images);
-      const cell = { runs };
-      const span = Number(at(tc, 'w:tcPr', 'w:gridSpan')?.attrs['w:val']);
-      if (span > 1) cell.colspan = span;
-      if (align && align !== 'left') cell.align = align;
-      return cell;
-    });
-    if (!cells.length) continue;
-    rows.push(header && isOn(header.attrs['w:val']) ? { header: true, cells } : { cells });
+  } finally {
+    ctx.table = outer;
   }
   if (rows.length) {
-    const block = { type: 'table', rows };
-    if (widths.length && widths.every((w) => w > 0)) block.widths = widths;
+    const block = { type: 'table', rows, own: true, borders };
+    if (grid.length && grid.every((w) => w > 0)) {
+      block.widths = grid;
+      block.widthsPt = grid.map((w) => w / 20);
+    }
+    const jc = ALIGN[kid(tblPr, 'w:jc')?.attrs['w:val']];
+    if (jc === 'center' || jc === 'right') block.align = jc;
     ctx.out.add(block);
   }
   for (const img of images) ctx.out.add(img);
@@ -420,6 +671,50 @@ function wordBody(children, ctx) {
   }
 }
 
+// A header or footer (word/header1.xml…): its blocks, with its own pictures.
+function wordHeaderFooter(ctx, sectPr, kind) {
+  const refs = kids(sectPr, `w:${kind}Reference`);
+  const ref = refs.find((r) => (r.attrs['w:type'] || 'default') === 'default') || refs[0];
+  const rel = ref && ctx.rels.get(ref.attrs['r:id']);
+  if (!rel || rel.external || !ctx.zip.has(rel.path)) return null;
+  const root = xmlPart(ctx.zip, rel.path, ctx.out);
+  if (!root) return null;
+  const sub = new Out();
+  const inner = { ...ctx, out: sub, rels: readRels(ctx.zip, rel.path, ctx.out), fields: [] };
+  try {
+    wordBody(root.children, inner);
+  } catch (err) {
+    if (err !== STOP) throw err;
+  }
+  ctx.out.absorb(sub);
+  const blocks = finish(sub.blocks).filter((b) => b.type !== 'pagebreak').slice(0, 60);
+  return blocks.length ? blocks : null;
+}
+
+// The fonts saved in the file (word/fontTable.xml → word/fonts/*.odttf).
+function wordFonts(zip, out, part) {
+  const root = part && xmlPart(zip, part, out);
+  if (!root) return [];
+  const rels = readRels(zip, part, out);
+  const fonts = [];
+  for (const f of kids(root, 'w:font')) {
+    const family = f.attrs['w:name'];
+    for (const [tag, bold, italic] of [['w:embedRegular', false, false], ['w:embedBold', true, false], ['w:embedItalic', false, true], ['w:embedBoldItalic', true, true]]) {
+      const e = kid(f, tag);
+      const rel = e && rels.get(e.attrs['r:id']);
+      if (!rel || rel.external || !zip.has(rel.path) || fonts.length >= MAX_DOC_FONTS) continue;
+      try {
+        const raw = zip.read(rel.path);
+        const data = e.attrs['w:fontKey'] ? deobfuscateOdttf(raw, e.attrs['w:fontKey']) : raw;
+        if (data) fonts.push({ family, data, bold, italic });
+      } catch (err) {
+        if (!(err instanceof ReadError)) throw err;
+      }
+    }
+  }
+  return fonts;
+}
+
 export function docxToBlocks(zip, out, label) {
   const missing = `${label} is not a Word document ATLAS can read: its main text (word/document.xml) is missing. Open it in Word, save it as .docx and try again.`;
   const main = mainPart(zip, out, 'word/document.xml');
@@ -428,13 +723,32 @@ export function docxToBlocks(zip, out, label) {
   if (!body) fail(missing);
   const dir = dirOf(main);
   const rels = readRels(zip, main, out);
-  const styles = wordStyles(xmlPart(zip, relOfType(rels, 'styles') || `${dir}styles.xml`, out));
+  const theme = themeFonts(xmlPart(zip, relOfType(rels, 'theme') || `${dir}theme/theme1.xml`, out));
+  const styles = wordStyles(xmlPart(zip, relOfType(rels, 'styles') || `${dir}styles.xml`, out), theme);
   const numbering = wordNumbering(xmlPart(zip, relOfType(rels, 'numbering') || `${dir}numbering.xml`, out));
   out.title = propsTitle(zip, out);
   const sections = findAll(body, 'w:sectPr');
-  const pgSz = kid(kid(body, 'w:sectPr') || sections[sections.length - 1], 'w:pgSz');
+  const sectPr = kid(body, 'w:sectPr') || sections[sections.length - 1];
+  const pgSz = kid(sectPr, 'w:pgSz');
   if (pgSz) out.landscape = pgSz.attrs['w:orient'] === 'landscape' || Number(pgSz.attrs['w:w']) > Number(pgSz.attrs['w:h']);
-  const ctx = { zip, out, rels, style: styles.get, defaultPara: styles.defaultPara, numbering, fields: [] };
+  // The page as the document sets it (twentieths of a point).
+  const w = twip(pgSz?.attrs['w:w']);
+  const h = twip(pgSz?.attrs['w:h']);
+  if (w > 0 && h > 0) {
+    const m = kid(sectPr, 'w:pgMar')?.attrs || {};
+    const mar = (k, d) => (Number.isFinite(twip(m[k])) ? Math.abs(twip(m[k])) : d);
+    out.page = {
+      width: w, height: h,
+      margins: { top: mar('w:top', 72), right: mar('w:right', 72), bottom: mar('w:bottom', 72), left: mar('w:left', 72) },
+      header: mar('w:header', 36), footer: mar('w:footer', 36),
+    };
+  }
+  const ctx = { zip, out, rels, style: styles.get, defaultPara: styles.defaultPara, defaultTable: styles.defaultTable, defaults: styles.defaults, theme, numbering, fields: [], table: null };
+  out.fonts = wordFonts(zip, out, relOfType(rels, 'fontTable') || `${dir}fontTable.xml`);
+  if (sectPr) {
+    out.header = wordHeaderFooter({ ...ctx, inHeader: true }, sectPr, 'header');
+    out.footer = wordHeaderFooter({ ...ctx, inHeader: true }, sectPr, 'footer');
+  }
   wordBody(body.children, ctx);
 }
 
@@ -485,14 +799,74 @@ function excelDate(serial, kind, date1904) {
   return kind === 'datetime' && secs % 86400 ? `${date} ${time}` : date;
 }
 
-function excelStyles(root) {
+// 0.89: Excel's colours: rgb (ARGB), a theme colour (with a tint) or one of the indexed colours.
+export const INDEXED = ['000000', 'FFFFFF', 'FF0000', '00FF00', '0000FF', 'FFFF00', 'FF00FF', '00FFFF', '000000', 'FFFFFF', 'FF0000', '00FF00', '0000FF', 'FFFF00', 'FF00FF', '00FFFF',
+  '800000', '008000', '000080', '808000', '800080', '008080', 'C0C0C0', '808080', '9999FF', '993366', 'FFFFCC', 'CCFFFF', '660066', 'FF8080', '0066CC', 'CCCCFF',
+  '000080', 'FF00FF', 'FFFF00', '00FFFF', '800080', '800000', '008080', '0000FF', '00CCFF', 'CCFFFF', 'CCFFCC', 'FFFF99', '99CCFF', 'FF99CC', 'CC99FF', 'FFCC99',
+  '3366FF', '33CCCC', '99CC00', 'FFCC00', 'FF9900', 'FF6600', '666699', '969696', '003366', '339966', '003300', '333300', '993300', '993366', '333399', '333333'];
+function tinted(rgb, tint) {
+  if (!tint) return rgb;
+  return rgb.map((c) => Math.round((tint < 0 ? c * (1 + tint) : c + (1 - c) * tint) * 1000) / 1000);
+}
+export function excelColor(el, theme) {
+  if (!el) return null;
+  const a = el.attrs;
+  let rgb = null;
+  if (/^[0-9a-f]{8}$/i.test(a.rgb || '')) rgb = rgbOf(a.rgb.slice(2));
+  else if (/^[0-9a-f]{6}$/i.test(a.rgb || '')) rgb = rgbOf(a.rgb);
+  else if (a.theme !== undefined) {
+    // Excel counts light 1, dark 1, light 2, dark 2, then the accents.
+    const order = [1, 0, 3, 2, 4, 5, 6, 7, 8, 9, 10, 11];
+    const hex = theme?.[order[Number(a.theme)] ?? Number(a.theme)];
+    rgb = hex ? rgbOf(hex) : null;
+  } else if (a.indexed !== undefined && INDEXED[Number(a.indexed)]) rgb = rgbOf(INDEXED[Number(a.indexed)]);
+  return rgb ? tinted(rgb, Number(a.tint) || 0) : null;
+}
+// The colours of a theme (a:clrScheme): dark 1, light 1, dark 2, light 2, accents 1–6, links.
+export function themeColors(root) {
+  const scheme = root && find(root, 'a:clrScheme');
+  if (!scheme) return null;
+  return kids(scheme).map((c) => {
+    const v = kid(c, 'a:srgbClr')?.attrs.val || kid(c, 'a:sysClr')?.attrs.lastClr;
+    return /^[0-9a-f]{6}$/i.test(v || '') ? v : null;
+  });
+}
+
+function excelStyles(root, theme) {
   const custom = new Map();
   for (const f of kids(kid(root, 'numFmts'), 'numFmt')) custom.set(Number(f.attrs.numFmtId), f.attrs.formatCode || '');
-  const fonts = kids(kid(root, 'fonts'), 'font').map((f) => ({ bold: !!kid(f, 'b') && isOn(kid(f, 'b').attrs.val), italic: !!kid(f, 'i') && isOn(kid(f, 'i').attrs.val) }));
+  const on = (f, tag) => !!kid(f, tag) && isOn(kid(f, tag).attrs.val);
+  const fonts = kids(kid(root, 'fonts'), 'font').map((f) => ({
+    bold: on(f, 'b'), italic: on(f, 'i'), strike: on(f, 'strike'),
+    underline: !!kid(f, 'u') && kid(f, 'u').attrs.val !== 'none',
+    size: Number(kid(f, 'sz')?.attrs.val) || undefined,
+    color: excelColor(kid(f, 'color'), theme),
+    font: kid(f, 'name')?.attrs.val,
+    script: { superscript: 'sup', subscript: 'sub' }[kid(f, 'vertAlign')?.attrs.val],
+  }));
+  const fills = kids(kid(root, 'fills'), 'fill').map((f) => {
+    const pf = kid(f, 'patternFill');
+    if (pf && pf.attrs.patternType && pf.attrs.patternType !== 'none') return excelColor(kid(pf, 'fgColor'), theme) || excelColor(kid(pf, 'bgColor'), theme);
+    const stop = find(f, 'stop');
+    return stop ? excelColor(kid(stop, 'color'), theme) : null;
+  });
+  const borders = kids(kid(root, 'borders'), 'border').map((b) => {
+    for (const side of ['top', 'bottom', 'left', 'right']) {
+      const e = kid(b, side);
+      if (e?.attrs.style && e.attrs.style !== 'none') return excelColor(kid(e, 'color'), theme) || [0, 0, 0];
+    }
+    return null;
+  });
   return kids(kid(root, 'cellXfs'), 'xf').map((xf) => {
     const id = Number(xf.attrs.numFmtId) || 0;
     const font = fonts[Number(xf.attrs.fontId) || 0] || {};
-    return { kind: formatKind(id, custom.get(id)), code: custom.get(id) ?? BUILTIN_CODES[id], bold: font.bold, italic: font.italic };
+    const h = kid(xf, 'alignment')?.attrs.horizontal;
+    return {
+      kind: formatKind(id, custom.get(id)), code: custom.get(id) ?? BUILTIN_CODES[id], ...font,
+      fill: fills[Number(xf.attrs.fillId) || 0] || null,
+      border: borders[Number(xf.attrs.borderId) || 0] || null,
+      align: h === 'center' || h === 'centerContinuous' ? 'center' : h === 'right' ? 'right' : h === 'left' ? 'left' : null,
+    };
   });
 }
 
@@ -571,9 +945,23 @@ function excelSheet(root, name, ctx) {
       if (!text) continue;
       if (first < 0) first = r;
       const st = ctx.styles[Number(c.attrs.s) || 0] || {};
-      (grid[r] ||= [])[k] = { runs: [makeRun(text, { bold: st.bold, italic: st.italic })], align: numeric ? 'right' : undefined };
+      const cell = { runs: [makeRun(text, st)], align: st.align || (numeric ? 'right' : undefined) };
+      if (st.fill) cell.bg = st.fill;
+      if (st.border && !ctx.border) ctx.border = st.border;
+      cell.border = !!st.border;
+      if (!numeric && !st.align) cell.spill = text.length * ((st.size || 11) / 11);
+      (grid[r] ||= [])[k] = cell;
+    }
+    // Empty cells with a colour or borders keep them (a coloured band across a sheet).
+    for (const c of kids(row, 'c')) {
+      const st = ctx.styles[Number(c.attrs.s) || 0];
+      const m = /^([A-Z]{1,3})(\d+)$/i.exec(c.attrs.r || '');
+      if (!(st?.fill || st?.border) || !m || first < 0) continue;
+      const k = colIndex(m[1]);
+      if (k <= 16383 && !(grid[r] ||= [])[k]) grid[r][k] = { runs: [], bg: st.fill || undefined, border: !!st.border };
     }
   }
+  ctx.colWidth = colWidths(root);
   // Merged cells: the first one spans the columns; the others are covered.
   for (const mc of kids(kid(root, 'mergeCells'), 'mergeCell')) {
     const m = /^([A-Z]{1,3})(\d+):([A-Z]{1,3})(\d+)$/i.exec(mc.attrs.ref || '');
@@ -587,9 +975,27 @@ function excelSheet(root, name, ctx) {
       for (let k = c1 + 1; k <= c2; k++) row[k] = null;
     }
   }
+  spillText(grid, ctx.colWidth);
   const t = sheetTable(grid, ctx.out, name);
   if (cut) ctx.out.warn(`Sheet ${name}: only the first ${MAX_ROWS.toLocaleString('en-US')} rows were kept.`);
+  if (t) {
+    const widths = [];
+    for (let k = t.first; k < t.first + t.columns; k++) widths.push(Math.round((ctx.colWidth(k) * 7 + 5) * 0.75 * 100) / 100);
+    styleSheetTable(t, widths, ctx.border);
+  }
+  ctx.border = null;
   return t;
+}
+
+// Column widths in characters of the default font: k → width.
+function colWidths(root) {
+  const fmt = kid(root, 'sheetFormatPr')?.attrs || {};
+  const dflt = Number(fmt.defaultColWidth) || (Number(fmt.baseColWidth) || 8) + 0.43;
+  const spans = kids(kid(root, 'cols'), 'col').map((c) => ({
+    lo: Number(c.attrs.min) - 1, hi: Number(c.attrs.max) - 1,
+    w: c.attrs.hidden !== undefined && isOn(c.attrs.hidden) ? 0.5 : Number(c.attrs.width) || dflt,
+  }));
+  return (k) => spans.find((s) => k >= s.lo && k <= s.hi)?.w ?? dflt;
 }
 
 export function xlsxToBlocks(zip, out, label) {
@@ -603,10 +1009,11 @@ export function xlsxToBlocks(zip, out, label) {
     return root ? dropPrefixes(root) : null;
   };
   const sst = part('sharedStrings', 'sharedStrings.xml');
+  const themeRoot = xmlPart(zip, relOfType(rels, 'theme') || `${dir}theme/theme1.xml`, out);
   const ctx = {
     out,
     shared: kids(sst, 'si').map(stringText),
-    styles: excelStyles(part('styles', 'styles.xml')),
+    styles: excelStyles(part('styles', 'styles.xml'), themeColors(themeRoot)),
     date1904: (() => { const v = kid(wb, 'workbookPr')?.attrs.date1904; return v !== undefined && isOn(v); })(),
   };
   out.title = propsTitle(zip, out);
@@ -633,174 +1040,11 @@ export function xlsxToBlocks(zip, out, label) {
     const t = excelSheet(dropPrefixes(root), name, ctx);
     if (t) {
       out.add(t.block);
-      if (t.columns > 6) out.landscape = true;
+      if (t.wide ?? t.columns > 6) out.landscape = true;
     } else out.paragraph([{ text: '(This sheet is empty.)', italic: true }]);
   }
   if (hidden) out.warn(hidden === 1 ? '1 hidden sheet was left out.' : `${hidden} hidden sheets were left out.`);
   if (!shown) out.paragraph([{ text: '(This workbook has no sheets to show.)', italic: true }]);
 }
 
-// =============================================================================================
-// PowerPoint
-
-const SLIDE_ALIGN = { l: 'left', ctr: 'center', r: 'right', just: 'justify', dist: 'justify' };
-
-function slideRunFormat(rPr, rels, base = {}) {
-  if (!rPr) return base;
-  const f = { ...base };
-  const a = rPr.attrs;
-  if (a.b !== undefined) f.bold = a.b === '1' || a.b === 'true';
-  if (a.i !== undefined) f.italic = a.i === '1' || a.i === 'true';
-  if (a.u !== undefined) f.underline = a.u !== 'none';
-  if (Number(a.sz) > 0) f.size = Number(a.sz) / 100;
-  const fill = at(rPr, 'a:solidFill', 'a:srgbClr');
-  if (fill) f.color = hexColor(fill.attrs.val);
-  const latin = kid(rPr, 'a:latin');
-  if (latin) f.mono = isMonoFont(latin.attrs.typeface);
-  const click = kid(rPr, 'a:hlinkClick');
-  const rel = click && rels.get(click.attrs['r:id']);
-  if (rel && rel.external) f.link = safeLink(rel.target);
-  return f;
-}
-// The runs of a:p: text, fields (slide numbers, dates) and line breaks.
-function slideRuns(p, rels) {
-  const runs = [];
-  for (const c of kids(p)) {
-    if (c.name === 'a:r' || c.name === 'a:fld') runs.push(makeRun(textOf(kid(c, 'a:t')), slideRunFormat(kid(c, 'a:rPr'), rels)));
-    else if (c.name === 'a:br') runs.push(makeRun('\n', slideRunFormat(kid(c, 'a:rPr'), rels)));
-  }
-  return runs;
-}
-function slideText(txBody, rels, out, bullets) {
-  for (const p of kids(txBody, 'a:p')) {
-    const pPr = kid(p, 'a:pPr');
-    const runs = slideRuns(p, rels);
-    const level = Number(pPr?.attrs.lvl) || 0;
-    const auto = kid(pPr, 'a:buAutoNum');
-    const bullet = !kid(pPr, 'a:buNone') && (auto || kid(pPr, 'a:buChar') || kid(pPr, 'a:buBlip') || bullets);
-    if (bullet && runs.some((r) => r.text.trim())) out.listItem(!!auto, runs, level, Number(auto?.attrs.startAt) || 1);
-    else out.paragraph(runs, { align: SLIDE_ALIGN[pPr?.attrs.algn] });
-  }
-}
-function slideTable(tbl, rels, out) {
-  const widths = kids(kid(tbl, 'a:tblGrid'), 'a:gridCol').map((g) => Number(g.attrs.w) || 0);
-  const firstRow = kid(tbl, 'a:tblPr')?.attrs.firstRow;
-  const rows = kids(tbl, 'a:tr').slice(0, MAX_ROWS).map((tr, i) => {
-    const cells = [];
-    for (const tc of kids(tr, 'a:tc')) {
-      if (isOn(tc.attrs.hMerge) && tc.attrs.hMerge !== undefined) continue;
-      const runs = [];
-      let align;
-      for (const p of kids(kid(tc, 'a:txBody'), 'a:p')) {
-        const more = slideRuns(p, rels);
-        if (align === undefined) align = SLIDE_ALIGN[kid(p, 'a:pPr')?.attrs.algn] || null;
-        if (!more.some((r) => r.text.trim())) continue;
-        if (runs.length) runs.push({ text: '\n' });
-        runs.push(...more);
-      }
-      const cell = { runs };
-      if (Number(tc.attrs.gridSpan) > 1) cell.colspan = Number(tc.attrs.gridSpan);
-      if (align && align !== 'left' && align !== 'justify') cell.align = align;
-      cells.push(cell);
-    }
-    return i === 0 && firstRow !== undefined && isOn(firstRow) ? { header: true, cells } : { cells };
-  });
-  if (!rows.length) return;
-  const block = { type: 'table', rows };
-  if (widths.length && widths.every((w) => w > 0)) block.widths = widths;
-  out.add(block);
-}
-
-function slideBlocks(slide, rels, zip, out, number) {
-  const titles = [];
-  const items = [];
-  const placeholderKinds = ['dt', 'ftr', 'sldNum', 'hdr'];
-  const shapes = (children) => {
-    for (const el of children) {
-      if (typeof el === 'string') continue;
-      switch (el.name) {
-        case 'p:sp': {
-          const ph = at(el, 'p:nvSpPr', 'p:nvPr', 'p:ph');
-          const type = ph?.attrs.type;
-          if (placeholderKinds.includes(type)) break;
-          const body = kid(el, 'p:txBody');
-          if (!body) break;
-          if (type === 'title' || type === 'ctrTitle') titles.push(body);
-          else items.push({ text: body, bullets: !!ph && (!type || type === 'body' || type === 'obj') });
-          break;
-        }
-        case 'p:grpSp': shapes(el.children); break;
-        case 'p:graphicFrame': {
-          const tbl = find(el, 'a:tbl');
-          if (tbl) items.push({ table: tbl });
-          break;
-        }
-        case 'p:pic': items.push({ pic: el }); break;
-        case 'mc:AlternateContent': shapes(alternative(el).children); break;
-        default:
-      }
-    }
-  };
-  shapes(at(slide, 'p:cSld', 'p:spTree')?.children || []);
-  const from = out.blocks.length;
-  for (const t of titles) {
-    const runs = [];
-    for (const p of kids(t, 'a:p')) {
-      const more = slideRuns(p, rels);
-      if (!more.some((r) => r.text.trim())) continue;
-      if (runs.length) runs.push({ text: '\n' });
-      runs.push(...more);
-    }
-    out.heading(1, runs);
-  }
-  for (const item of items) {
-    if (item.text) {
-      slideText(item.text, rels, out, item.bullets);
-      out.paragraph([]);
-    } else if (item.table) slideTable(item.table, rels, out);
-    else if (item.pic) {
-      const rel = rels.get(find(item.pic, 'a:blip')?.attrs['r:embed']);
-      if (!rel || rel.external) continue;
-      const ext = at(item.pic, 'p:spPr', 'a:xfrm', 'a:ext');
-      const img = picture(zip, out, rel.path, {
-        width: emuToPt(ext?.attrs.cx),
-        height: emuToPt(ext?.attrs.cy),
-        alt: at(item.pic, 'p:nvPicPr', 'p:cNvPr')?.attrs.descr,
-      });
-      if (img) out.add(img);
-    }
-  }
-  if (!out.blocks.slice(from).some(blockHasContent)) {
-    out.blocks.length = from;
-    out.paragraph([{ text: `(Slide ${number} has no text)`, italic: true }]);
-  }
-}
-
-export function pptxToBlocks(zip, out, label) {
-  const missing = `${label} is not a PowerPoint presentation ATLAS can read: its list of slides (ppt/presentation.xml) is missing. Open it in PowerPoint, save it as .pptx and try again.`;
-  const main = mainPart(zip, out, 'ppt/presentation.xml');
-  const pres = xmlPart(zip, main, out, missing);
-  const rels = readRels(zip, main, out);
-  out.landscape = true;
-  out.title = propsTitle(zip, out);
-  let number = 0;
-  let shown = 0;
-  let hidden = 0;
-  for (const s of kids(kid(pres, 'p:sldIdLst'), 'p:sldId')) {
-    number++;
-    const rel = rels.get(s.attrs['r:id']);
-    const slide = rel?.path ? xmlPart(zip, rel.path, out) : null;
-    if (!slide) {
-      out.warn(`Slide ${number} could not be read and was left out.`);
-      continue;
-    }
-    if (slide.attrs.show === '0' || slide.attrs.show === 'false') {
-      hidden++;
-      continue;
-    }
-    if (shown++) out.pageBreak();
-    slideBlocks(slide, readRels(zip, rel.path, out), zip, out, number);
-  }
-  if (hidden) out.warn(hidden === 1 ? '1 hidden slide was left out.' : `${hidden} hidden slides were left out.`);
-  if (!shown) out.paragraph([{ text: '(This presentation has no slides.)', italic: true }]);
-}
+// PowerPoint: server/pdf/office-pptx.js.

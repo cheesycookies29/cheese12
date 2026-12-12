@@ -11,7 +11,7 @@ import { deflateSync, inflateSync } from 'node:zlib';
 import { pdfSchool } from './support/pdf-api.js';
 import { encodeWinAnsi, textWidth, serialize, name, ref, str, bytes, PdfWriter, Content, FONTS } from '../server/pdf/writer.js';
 import { decodePng, jpegInfo, embedImage } from '../server/pdf/images.js';
-import { docToPdf, imageToPdf, pageGeometry } from '../server/pdf/layout.js';
+import { docToPdf, imageToPdf, pageGeometry, docGeometry } from '../server/pdf/layout.js';
 import { buildPdf, fillIn } from '../server/pdf/build.js';
 import { readPdf } from '../server/pdf/reader.js';
 import { formatOf, cleanLayout, cleanStamp, safeFileName } from '../server/tools-pdf.js';
@@ -134,7 +134,10 @@ test('layout: page geometry; a long table goes on over pages with its header; pi
   assert.ok(out.captions.slice(1, -1).every((c) => c.startsWith('Name Amount')), 'the header row on each page of the table');
   const text = drawn(out.pdf);
   assert.ok((text.match(/\(Amount\) Tj/g) || []).length >= 3);
-  assert.match(text, /\(PHP 119.00\) Tj/);
+  // The peso sign itself (0.89: drawn in an embedded font), then the amount in Helvetica.
+  assert.match(text, /\/E\d+ [\d.]+ Tf [\d. ]+ Td <[0-9a-f]{4}> Tj ET\nBT \/F1 [\d.]+ Tf [\d. ]+ Td \(119.00\) Tj/);
+  assert.match(out.pdf.toString('latin1'), /\/BaseFont \/[A-Z]{6}\+Arimo-Regular/);
+  assert.deepEqual(out.missing, []);
   const doc = readPdf(out.pdf);
   assert.equal(doc.pageCount, out.pages);
   // A picture on its page: fitted within the margins.
@@ -183,7 +186,8 @@ test('tools-pdf helpers: what a file is, clean options, safe names', () => {
   assert.equal(formatOf(Buffer.from('From: a@b.ph\r\nSubject: Hi\r\n\r\nBody'), 'mail.eml'), 'eml');
   assert.equal(formatOf(Buffer.from('{\\rtf1\\ansi Hello}'), 'x.doc'), 'rtf', 'RTF saved with a .doc name');
   assert.equal(formatOf(Buffer.from([0x49, 0x49, 42, 0, 8, 0, 0, 0, 0, 0]), 'scan.tif'), 'tiff');
-  assert.deepEqual(cleanLayout({ size: 'tabloid', orientation: 'sideways', margin: 99, fontSize: 3, fit: 'zoom' }), { size: 'a4', orientation: 'auto', margin: 40, fontSize: 8, fit: 'fit' });
+  assert.deepEqual(cleanLayout({ size: 'tabloid', orientation: 'sideways', margin: 99, fontSize: 3, fit: 'zoom' }), { size: 'a4', orientation: 'auto', margin: 40, fontSize: 8, fit: 'fit', own: true });
+  assert.equal(cleanLayout({ own: false }).own, false, 'a document can be laid out on the chosen pages instead of its own');
   assert.ok(!safeFileName('../../etc/passwd').includes('/'));
   assert.equal(safeFileName('Q3 report.pdf'), 'Q3 report.pdf');
   assert.equal(safeFileName('', 'document', 'zip'), 'document.zip');
@@ -309,4 +313,16 @@ test('older Node: CRC-32 without zlib.crc32 is the same', () => {
   assert.equal(crc32Js(data[0]), 0);
   if (typeof zlib.crc32 === 'function') assert.deepEqual(data.map(crc32Js), data.map((b) => zlib.crc32(b) >>> 0));
   assert.deepEqual(data.map(crc32), data.map(crc32Js));
+});
+
+test('a document keeps its own page size and margins unless page setup says not to (0.89)', () => {
+  const doc = { page: { width: 612, height: 792, margins: { top: 36, right: 54, bottom: 36, left: 54 } }, blocks: [{ type: 'paragraph', runs: [{ text: 'Letter page' }] }] };
+  const own = docGeometry(doc, cleanLayout({ size: 'a4', margin: 20 }));
+  assert.deepEqual([own.width, own.height, own.left, own.right, own.top, own.bottom, own.own], [612, 792, 54, 558, 756, 36, true]);
+  const chosen = docGeometry(doc, cleanLayout({ size: 'a4', margin: 20, own: false }));
+  assert.equal(chosen.own, false);
+  assert.deepEqual([Math.round(chosen.width), Math.round(chosen.height), Math.round(chosen.left)], [595, 842, 57]);
+  const box = (pdf) => [readPdf(pdf).pages[0].width, readPdf(pdf).pages[0].height].map(Math.round);
+  assert.deepEqual(box(docToPdf(doc, cleanLayout({ size: 'a4' })).pdf), [612, 792]);
+  assert.deepEqual(box(docToPdf(doc, cleanLayout({ size: 'a4', own: false })).pdf), [595, 842]);
 });

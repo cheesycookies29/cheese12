@@ -3,10 +3,11 @@
 // each turned as asked; blank pages can go in between. Then, on every page, what was asked for:
 // page numbers, a header and a footer line, and a see-through watermark, upright however the page
 // is turned. The result is one PDF, or (split) several: one per source document or one per page.
-import { PdfWriter, Content, Ref, FONTS, ref, textWidth, PAGE_SIZES } from './writer.js';
+import { PdfWriter, Content, Ref, ref, PAGE_SIZES } from './writer.js';
 import { importPages } from './reader.js';
-import { renderPage, removeTextOps } from './render.js';
-import { drawEdits, drawReplacements } from './edits.js';
+import { renderPage, removeTextOps, encodeIn } from './render.js';
+import { drawEdits, drawReplacements, typed } from './edits.js';
+import { drawSegs } from './shape.js';
 import { embedImage } from './images.js';
 
 export const NUMBER_FORMATS = { n: '1', of: 'Page 1 of 9', slash: '1 / 9' };
@@ -30,18 +31,19 @@ function stamps(c, w, h, s, v) {
   const size = 9;
   const put = (text, where, y) => {
     if (!text) return;
-    const tw = textWidth(text, FONTS.regular, size);
-    const x = where === 'right' ? w - EDGE - tw : where === 'left' ? EDGE : (w - tw) / 2;
+    // In the standard font, and a bundled one for what it lacks (0.89: not "?").
+    const t = typed(text, {}, size);
+    const x = where === 'right' ? w - EDGE - t.w : where === 'left' ? EDGE : (w - t.w) / 2;
     c.save();
     gray();
-    c.text(Math.max(4, x), y, text, FONTS.regular, size);
+    drawSegs(c, t.segs, Math.max(4, x), y, size);
     c.restore();
   };
   if (s.watermark?.text) {
     const text = String(s.watermark.text).slice(0, 60);
     const angle = Math.atan2(h, w);
     const diag = Math.hypot(w, h);
-    const one = textWidth(text, FONTS.bold, 1) || 1;
+    const one = typed(text, { bold: true }, 1).w || 1;
     const fs = Math.max(12, Math.min(140, (diag * 0.7) / one));
     const tw = one * fs;
     const cx = w / 2;
@@ -53,7 +55,9 @@ function stamps(c, w, h, s, v) {
     c.save().opacity(Math.max(0.05, Math.min(0.6, Number(s.watermark.opacity) || 0.15)));
     const col = s.watermark.color === 'red' ? [0.75, 0.1, 0.1] : s.watermark.color === 'blue' ? [0.1, 0.3, 0.7] : [0.45, 0.45, 0.48];
     c.color(...col);
-    c.textRotated(x, y, text, FONTS.bold, fs, (angle * 180) / Math.PI);
+    c.save().transform(cos, sin, -sin, cos, x, y);
+    drawSegs(c, typed(text, { bold: true }, fs).segs, 0, 0, fs);
+    c.restore();
     c.restore();
   }
   if (s.header) put(fillIn(s.header, v), s.headerAlign || 'center', h - EDGE - size * 0.4);
@@ -95,8 +99,16 @@ export function buildPdf(pages, stamp = {}, meta = {}, { file = null } = {}) {
     const edits = p.edits || [];
     const replaces = edits.filter((e) => e.type === 'replace');
     let runs = new Map();
-    if (replaces.length && p.doc) {
-      runs = new Map((renderPage(p.doc, p.index).runs || []).filter((r) => r.editable !== false).map((r) => [r.id, r]));
+    // The page's own fonts, for words written in them (0.88): read only when an edit asks for one.
+    let docFonts = null;
+    // Not drawn (the same runs and ids as the editor's, without building the page's picture).
+    const rendered = p.doc && (replaces.length || edits.some((e) => e.font)) ? renderPage(p.doc, p.index, { draw: false, keepFonts: true }) : null;
+    if (rendered) docFonts = (res) => {
+      const f = rendered.fontOf(res);
+      return f ? (text) => encodeIn(f, text) : null;
+    };
+    if (replaces.length && rendered) {
+      runs = new Map((rendered.runs || []).filter((r) => r.editable !== false).map((r) => [r.id, r]));
       const ids = replaces.map((e) => e.run).filter((id) => runs.has(id));
       if (ids.length) dict.Contents = ref(writer.stream({}, removeTextOps(p.doc, p.index, ids)));
     }
@@ -109,7 +121,7 @@ export function buildPdf(pages, stamp = {}, meta = {}, { file = null } = {}) {
       const c = new Content({ prefix: 'Core' });
       const images = {};
       let imageNo = 0;
-      drawReplacements(c, replaces, runs, b.x, b.y);
+      drawReplacements(c, replaces, runs, b.x, b.y, docFonts);
       // From the page as shown (upright) to the page as stored.
       const m = { 0: [1, 0, 0, 1, b.x, b.y], 90: [0, 1, -1, 0, b.x + b.w, b.y], 180: [-1, 0, 0, -1, b.x + b.w, b.y + b.h], 270: [0, -1, 1, 0, b.x, b.y + b.h] }[turn];
       c.save().transform(...m);
@@ -117,7 +129,7 @@ export function buildPdf(pages, stamp = {}, meta = {}, { file = null } = {}) {
         const key = `Im${++imageNo}`;
         images[key] = embedImage(writer, data).id;
         return key;
-      }, w);
+      }, w, docFonts);
       const numbered = !(skipFirst && i === 0);
       // A cover left unnumbered has no {page} in its header or footer either.
       if (stamped) stamps(c, w, h, stamp, { page: numbered ? start + i - (skipFirst ? 1 : 0) : '', pages: start - 1 + counted, numbered, title: meta.title || '', date, file: meta.file || '' });

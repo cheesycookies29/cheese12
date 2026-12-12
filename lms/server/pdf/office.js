@@ -11,7 +11,8 @@
 // PowerPoint), office-odf.js (OpenDocument) and office-text.js (text, Markdown, CSV, HTML); the ZIP
 // reader, the XML parser and the block collector in office-core.js.
 import { Out, ReadError, STOP, readZip } from './office-core.js';
-import { docxToBlocks, xlsxToBlocks, pptxToBlocks } from './office-ooxml.js';
+import { docxToBlocks, xlsxToBlocks } from './office-ooxml.js';
+import { pptxToBlocks } from './office-pptx.js';
 import { odfToBlocks } from './office-odf.js';
 import { txtToBlocks, mdToBlocks, csvToBlocks, htmlToBlocks } from './office-text.js';
 import { readCfb, isCompound } from './office-cfb.js';
