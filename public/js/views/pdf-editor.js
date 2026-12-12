@@ -10,11 +10,67 @@ import { ctx } from '../state.js';
 import { html, mount, toast, modal } from '../ui.js';
 import { icon } from '../icons.js';
 import { missingIn, fontCss } from '/shared/pdf-design.js';
+import { drawGeometry, toSvg, touches, fromPoints, simplify, FREEHAND, MAX_POINTS, MAX_PAGE_POINTS, MAX_DRAWS } from '/shared/pdf-draw.js';
 
 const FAMILY_CSS = { sans: 'Helvetica, Arial, sans-serif', serif: '"Times New Roman", Times, serif', mono: '"Courier New", Courier, monospace' };
 const COLORS = ['#111111', '#1d4ed8', '#b91c1c', '#15803d', '#ffffff'];
 const today = () => new Date().toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' });
 const hex = (rgb) => (Array.isArray(rgb) ? `#${rgb.map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('')}` : '#111111');
+// The paint tools' settings (0.92), kept in this browser: the pen, the marker and the shapes each
+// keep their own colour, thickness and opacity.
+const PAINT_KEY = 'core.pdfPaint';
+const PAINT_DEFAULTS = {
+  pen: { color: '#1d4ed8', width: 2, opacity: 1 },
+  marker: { color: '#ffe066', width: 12, opacity: 0.5 },
+  shape: { kind: 'rect', color: '#b91c1c', width: 2, fill: null, radius: 0, opacity: 1 },
+};
+const SHAPES = [['rect', 'Rectangle'], ['ellipse', 'Ellipse'], ['line', 'Line'], ['arrow', 'Arrow']];
+const isHex = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+const paint = (() => {
+  let kept = {};
+  try {
+    kept = JSON.parse(localStorage.getItem(PAINT_KEY)) || {};
+  } catch {}
+  const out = {};
+  for (const [k, d] of Object.entries(PAINT_DEFAULTS)) {
+    const v = { ...d, ...(kept[k] && typeof kept[k] === 'object' ? kept[k] : {}) };
+    if (!isHex(v.color)) v.color = d.color;
+    if (v.fill != null && !isHex(v.fill)) v.fill = null;
+    const w = Number(v.width);
+    v.width = Math.max(k === 'shape' ? 0 : 0.5, Math.min(50, Number.isFinite(w) && (w > 0 || k === 'shape') ? w : d.width));
+    v.opacity = Math.max(0.1, Math.min(1, Number(v.opacity) || d.opacity));
+    if (k === 'shape') {
+      if (!SHAPES.some(([s]) => s === v.kind)) v.kind = 'rect';
+      v.radius = Math.max(0, Math.min(60, Number(v.radius) || 0));
+    }
+    out[k] = v;
+  }
+  return out;
+})();
+const savePaint = () => {
+  try {
+    localStorage.setItem(PAINT_KEY, JSON.stringify(paint));
+  } catch {}
+};
+// Colours picked with the eyedropper (or chosen with "Another colour"), newest first, in every
+// colour field of the editor.
+const RECENT_KEY = 'core.pdfColors';
+export function recentColors() {
+  try {
+    const v = JSON.parse(localStorage.getItem(RECENT_KEY));
+    return Array.isArray(v) ? v.filter(isHex).slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+}
+function rememberColor(c) {
+  if (!isHex(c)) return;
+  const list = [c.toLowerCase(), ...recentColors().filter((x) => x !== c.toLowerCase())].slice(0, 8);
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+  } catch {}
+}
+const toHex = (r, g, b) => `#${[r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
 let nextId = 1;
 const uid = () => `e${Date.now().toString(36)}${(nextId++).toString(36)}`;
 
@@ -254,6 +310,8 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
   let selected = null;
   let runs = null; // the page's lines of text, when changing them
   let pendingSig = null; // a signature waiting to be placed
+  let pickTarget = null; // the eyedropper's: { id, field } of something added, or { paint: 'pen' | 'marker' | 'shape' }
+  let backTo = 'select'; // the tool before the eyedropper (it goes back to it once a colour is picked)
   const undo = [];
   const shell = document.createElement('div');
   shell.className = 'ps-editor';
@@ -294,8 +352,10 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
 
   const TOOLS = [
     ['select', 'Select and move', 'grid'], ['edit', 'Change text on the page', 'edit'], ['text', 'Add text', 'file'], ['box', 'White-out', 'square'],
-    ['highlight', 'Highlight', 'sparkle'], ['check', 'Tick', 'check'], ['cross', 'Cross', 'x'], ['date', 'Today\'s date', 'calendar'], ['sign', 'Signature', 'pen'], ['picture', 'Picture', 'image'],
+    ['highlight', 'Highlight', 'sparkle'], ['pen', 'Pen', 'brush'], ['marker', 'Marker', 'highlighter'], ['shape', 'Shapes', 'shapes'], ['eraser', 'Eraser', 'eraser'], ['eyedrop', 'Eyedropper', 'eyedropper'],
+    ['check', 'Tick', 'check'], ['cross', 'Cross', 'x'], ['date', 'Today\'s date', 'calendar'], ['sign', 'Signature', 'pen'], ['picture', 'Picture', 'image'],
   ];
+  const PAINTS = ['pen', 'marker', 'shape']; // the tools that draw (the eraser rubs drawings out)
   // Drawing again keeps where the page and the row of tools were scrolled to (on a phone the page
   // is larger than its part of the screen: choosing a tool must not jump back to the top). Zooming
   // keeps the same part of the page in the middle.
@@ -467,10 +527,118 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
       input.click();
       return;
     }
+    if (k === 'eyedrop') return startPick(selected ? { id: selected, field: 'color' } : PAINTS.includes(tool) ? { paint: tool === 'shape' ? 'shape' : tool } : null);
     tool = k;
     selected = null;
     draw();
     if (k === 'edit') loadRuns();
+  }
+  // ----- The eyedropper -----
+  // Pick a colour from the page for `target` (null: the pen's and the shapes' colour, for what you
+  // draw next). The tool goes back to the one before once it is picked.
+  function startPick(target) {
+    pickTarget = target;
+    if (tool !== 'eyedrop') backTo = tool;
+    tool = 'eyedrop';
+    draw();
+    if (target?.id) toast('Click on the page to take its colour. Esc cancels.');
+  }
+  function usePicked(c) {
+    rememberColor(c);
+    const t = pickTarget;
+    pickTarget = null;
+    const e = t?.id && edits().find((x) => x.id === t.id);
+    if (e) {
+      snapshot();
+      if (t.field === 'fill') e.fill = c;
+      else if (t.field === 'clear' || t.field === 'border') {
+        e.fx = { ...(e.fx || {}), ...(t.field === 'clear' ? { clear: { color: c, tol: e.fx?.clear?.tol ?? 12 } } : { border: { w: e.fx?.border?.w || 1, color: c } }) };
+        refreshPicture(e);
+      } else e.color = c;
+      selected = e.id;
+    } else if (t?.paint) {
+      if (t.field === 'fill') paint.shape.fill = c;
+      else paint[t.paint].color = c;
+      savePaint();
+    } else {
+      paint.pen.color = c;
+      paint.shape.color = c;
+      savePaint();
+    }
+    tool = backTo === 'eyedrop' ? 'select' : backTo;
+    draw();
+    toast(`Colour ${c} picked${e ? '' : t?.paint ? ` for the ${{ pen: 'pen', marker: 'marker', shape: 'shapes' }[t.paint]}` : ' for the pen and shapes'}. It is also under Recent in every colour.`);
+  }
+  // The colour of the page as shown at a point (page points): the page's drawing, then what was
+  // added on it (white-out, highlights, pictures, drawings; typed text and marks are thin, and left
+  // out), drawn into one pixel.
+  function sampleAt(pt) {
+    const pageEl = shell.querySelector('#ed-page');
+    const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
+    const g = c.getContext('2d', { willReadFrequently: true });
+    const k = scale;
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, 1, 1);
+    g.translate(-Math.floor(pt.x * k), -Math.floor(pt.y * k));
+    const bg = pageEl.querySelector('.ps-ed-bg');
+    if (bg?.complete && bg.naturalWidth) {
+      const inf = info();
+      g.save();
+      g.translate(pageEl.clientWidth / 2, pageEl.clientHeight / 2);
+      g.rotate((turn() * Math.PI) / 180);
+      g.drawImage(bg, (-inf.width * k) / 2, (-inf.height * k) / 2, inf.width * k, inf.height * k);
+      g.restore();
+    }
+    for (const e of edits()) {
+      g.save();
+      if (e.type === 'box' || e.type === 'highlight') {
+        if (e.type === 'highlight') (g.globalCompositeOperation = 'multiply'), (g.globalAlpha = 0.85);
+        g.fillStyle = e.color;
+        g.fillRect(e.x * k, e.y * k, e.w * k, e.h * k);
+      } else if (e.type === 'image') {
+        const img = pageEl.querySelector(`[data-id="${e.id}"] img`);
+        if (img?.complete && img.naturalWidth) g.drawImage(img, e.x * k, e.y * k, e.w * k, e.h * k);
+      } else if (e.type === 'draw') {
+        const geo = drawGeometry(e);
+        g.scale(k, k);
+        g.globalAlpha = e.opacity;
+        if (e.kind === 'marker') g.globalCompositeOperation = 'multiply';
+        if (geo.fill) (g.fillStyle = e.fill), g.fill(new Path2D(toSvg(geo.fill)));
+        if (geo.stroke) {
+          Object.assign(g, { strokeStyle: e.color, lineWidth: e.width, lineCap: e.kind === 'rect' ? 'butt' : 'round', lineJoin: e.kind === 'rect' ? 'miter' : 'round' });
+          g.stroke(new Path2D(toSvg(geo.stroke)));
+        }
+        if (geo.head) (g.fillStyle = e.color), g.fill(new Path2D(toSvg(geo.head)));
+      }
+      g.restore();
+    }
+    const [r, gg, b] = g.getImageData(0, 0, 1, 1).data; // throws if the browser will not let the page be read
+    return toHex(r, gg, b);
+  }
+  async function pickAt(pt) {
+    let c = null;
+    try {
+      c = sampleAt(pt);
+    } catch {
+      c = await pickFromScreen(true);
+      if (!c) return;
+    }
+    usePicked(c);
+  }
+  // The browser's own eyedropper (Chrome and Edge on a computer): any colour on the screen.
+  async function pickFromScreen(fallback = false) {
+    if (!('EyeDropper' in window)) {
+      if (fallback) toast('This browser cannot read colours from this page. Type the colour under Another colour instead.', 'error');
+      return null;
+    }
+    try {
+      const { sRGBHex } = await new window.EyeDropper().open();
+      const m = /^#?([0-9a-f]{6})$/i.exec(sRGBHex || '') || /rgba?\((\d+),\s*(\d+),\s*(\d+)/i.exec(sRGBHex || '');
+      if (!m) return null;
+      return m.length === 2 ? `#${m[1].toLowerCase()}` : toHex(+m[1], +m[2], +m[3]);
+    } catch {
+      return null; // Escape
+    }
   }
   async function loadRuns() {
     const p = page();
@@ -512,6 +680,7 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
       if (e.type === 'text') return html`<div class="ps-ed-item ps-ed-text ${sel}" data-id="${e.id}" style="${at};${e.w ? `width:${e.w * k}px;` : `max-width:${Math.max(20, dw - e.x - 8) * k}px;`}${editFont(e, k)};color:${e.color}">${e.text || ' '}${sel ? html`<span class="ps-ed-grip" data-grip="w"></span>` : ''}</div>`;
       if (e.type === 'box' || e.type === 'highlight') return html`<div class="ps-ed-item ps-ed-${e.type} ${sel}" data-id="${e.id}" style="${at};width:${e.w * k}px;height:${e.h * k}px;background:${e.color}">${sel ? html`<span class="ps-ed-grip" data-grip="wh"></span>` : ''}</div>`;
       if (e.type === 'image') return html`<div class="ps-ed-item ps-ed-image ${sel}" data-id="${e.id}" style="${at};width:${e.w * k}px;height:${e.h * k}px"><img src="${e.data.startsWith('data:') ? e.data : `data:image/png;base64,${e.data}`}" alt="${e.signature ? 'Signature' : 'Picture'}" draggable="false" />${sel ? html`<span class="ps-ed-grip" data-grip="ratio"></span>` : ''}</div>`;
+      if (e.type === 'draw') return drawItem(e, k, sel);
       if (e.type === 'mark') return html`<div class="ps-ed-item ps-ed-mark ${sel}" data-id="${e.id}" style="${at};width:${e.size * k}px;height:${e.size * k}px;color:${e.color}">${icon(e.kind === 'cross' ? 'x' : e.kind === 'dot' ? 'circle' : 'check', Math.round(e.size * k))}${sel ? html`<span class="ps-ed-grip" data-grip="size"></span>` : ''}</div>`;
       if (e.type === 'replace') {
         const r = (runs || []).find((x) => x.id === e.run) || e.box;
@@ -538,16 +707,130 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
     saveTimer = setTimeout(onSave, 600);
   }
 
+  // A drawing: an SVG over its box (a little larger, for the stroke's thickness and an arrow's head),
+  // in page points. Only its lines take the pointer (a wider, invisible copy of them, so a thin line
+  // is easy to hit), so what is under the rest of its box can still be clicked.
+  function drawItem(e, k, sel) {
+    const g = drawGeometry(e);
+    const pad = (e.width || 0) / 2 + (e.kind === 'arrow' ? e.width * 2 + 4 : 2);
+    const hit = Math.max(e.width || 0, 12 / k);
+    const round = e.kind !== 'rect';
+    return html`<div class="ps-ed-item ps-ed-draw ${e.kind === 'marker' ? 'marker' : ''} ${sel}" data-id="${e.id}" style="left:${e.x * k}px;top:${e.y * k}px;width:${e.w * k}px;height:${e.h * k}px">
+      <svg viewBox="${e.x - pad} ${e.y - pad} ${e.w + 2 * pad} ${e.h + 2 * pad}" width="${(e.w + 2 * pad) * k}" height="${(e.h + 2 * pad) * k}" style="left:${-pad * k}px;top:${-pad * k}px" aria-hidden="true">
+        <g opacity="${e.opacity}">
+          ${g.fill ? html`<path d="${toSvg(g.fill)}" fill="${e.fill}" />` : ''}
+          ${g.stroke ? html`<path d="${toSvg(g.stroke)}" fill="none" stroke="${e.color}" stroke-width="${e.width}" stroke-linecap="${round ? 'round' : 'butt'}" stroke-linejoin="${round ? 'round' : 'miter'}" />` : ''}
+          ${g.head ? html`<path d="${toSvg(g.head)}" fill="${e.color}" />` : ''}
+        </g>
+        <g class="ps-ed-hit">
+          ${g.fill ? html`<path d="${toSvg(g.fill)}" fill="transparent" />` : ''}
+          ${g.stroke ? html`<path d="${toSvg(g.stroke)}" fill="none" stroke="transparent" stroke-width="${hit}" stroke-linecap="round" />` : ''}
+          ${g.head ? html`<path d="${toSvg(g.head)}" fill="transparent" />` : ''}
+        </g>
+      </svg>${sel ? html`<span class="ps-ed-grip" data-grip="wh"></span>` : ''}</div>`;
+  }
+
+  // A colour field: the given swatches, the recent ones, another colour, and the eyedropper.
+  // name: the radio group's name (its picker is name + 'Pick'); eyedrop: what the eyedropper fills.
+  function colorField(label, name, value, swatches, eyedrop, extra = '') {
+    const recent = recentColors().filter((c) => !swatches.includes(c));
+    const sw = (c) => html`<label class="ps-ed-color" title="${c}"><input type="radio" name="${name}" value="${c}" ${value === c ? 'checked' : ''} /><i style="background:${c}"></i><span class="sr-only">${c}</span></label>`;
+    return html`<div class="field"><span>${label}</span>${extra}<div class="ps-ed-colors">${swatches.map(sw)}<input type="color" name="${name}Pick" value="${isHex(value) ? value : '#111111'}" aria-label="Another colour" title="Another colour" />
+      <button type="button" class="icon-btn ps-ed-drop" data-eyedrop="${eyedrop}" aria-label="Pick a colour from the page" title="Pick a colour from the page (eyedropper)">${icon('eyedropper', 16)}</button></div>
+      ${recent.length ? html`<div class="ps-ed-colors ps-ed-recent" role="group" aria-label="Recent colours"><small class="muted">Recent</small>${recent.map(sw)}</div>` : ''}</div>`;
+  }
+  // The pen's, marker's and shapes' settings, for what you draw next (o: paint[…]) or for a drawing
+  // that is selected (o: the drawing).
+  function paintFields(o, kind) {
+    const shape = !FREEHAND.includes(kind);
+    const closed = kind === 'rect' || kind === 'ellipse';
+    const swatches = kind === 'marker' ? ['#ffe066', '#a7f3d0', '#bfdbfe', '#fbcfe8', '#fdba74'] : ['#111111', '#1d4ed8', '#b91c1c', '#15803d', '#ffffff'];
+    return html`
+      ${shape ? html`<div class="field"><span>Shape</span><div class="seg-btns ps-ed-shapes" role="group" aria-label="Shape">${SHAPES.map(([v, l]) => html`<button type="button" data-shape="${v}" class="${kind === v ? 'active' : ''}" aria-pressed="${kind === v}">${l}</button>`)}</div></div>` : ''}
+      ${colorField(closed ? 'Outline' : 'Colour', 'color', o.color, swatches, 'color')}
+      <label class="field"><span>Thickness <output>${o.width} pt</output></span><input type="range" name="width" min="${closed ? 0 : 0.5}" max="${kind === 'marker' ? 40 : 20}" step="0.5" value="${o.width}" /></label>
+      ${closed ? html`<label class="check"><input type="checkbox" name="fillOn" ${o.fill ? 'checked' : ''} /><span>Fill it</span></label>
+        ${o.fill ? colorField('Fill', 'fill', o.fill, ['#ffffff', '#fde68a', '#bfdbfe', '#bbf7d0', '#fecaca'], 'fill') : ''}` : ''}
+      ${kind === 'rect' ? html`<label class="field"><span>Rounded corners <output>${o.radius || 0} pt</output></span><input type="range" name="radius" min="0" max="60" step="1" value="${o.radius || 0}" /></label>` : ''}
+      <label class="field"><span>Opacity <output>${Math.round(o.opacity * 100)}%</output></span><input type="range" name="opacity" min="10" max="100" step="5" value="${Math.round(o.opacity * 100)}" /></label>`;
+  }
+  // Changes from the paint fields to o (a drawing, or paint[…]). Returns true when it was one of them.
+  function paintInput(o, f) {
+    const v = f.value;
+    if (f.name === 'color' || f.name === 'colorPick') o.color = v;
+    else if (f.name === 'fill' || f.name === 'fillPick') o.fill = v;
+    else if (f.name === 'fillOn') o.fill = f.checked ? o.fill || '#fde68a' : null;
+    else if (f.name === 'width') o.width = Number(v);
+    else if (f.name === 'radius') o.radius = Number(v);
+    else if (f.name === 'opacity') o.opacity = Number(v) / 100;
+    else return false;
+    if (f.name === 'colorPick' || f.name === 'fillPick') rememberColor(v);
+    // A shape with neither outline nor fill would not show: it keeps a thin outline.
+    if (['rect', 'ellipse'].includes(o.kind) && !o.width && !o.fill) o.width = 0.5;
+    const out = f.closest('.field')?.querySelector('output');
+    if (out) out.textContent = f.name === 'opacity' ? `${v}%` : `${v} pt`;
+    return true;
+  }
+  // The panel for a paint tool when nothing is selected.
+  function paintSide(box) {
+    const key = tool === 'shape' ? 'shape' : tool;
+    const o = paint[key];
+    const kind = tool === 'shape' ? o.kind : tool;
+    mount(box, html`<h3>${icon(tool === 'pen' ? 'brush' : tool === 'marker' ? 'highlighter' : 'shapes', 16)} ${{ pen: 'Pen', marker: 'Marker', shape: 'Shapes' }[tool]}</h3>
+      <p class="muted small">${{
+        pen: 'Draw on the page with the mouse, a finger or a pen. Each stroke can be selected, moved and removed afterwards.',
+        marker: 'Draw over words to mark them, as with a highlighter pen: the words stay readable.',
+        shape: 'Drag on the page to draw it. Hold Shift for a square, a circle or a straight line at 45°.',
+      }[tool]}<span class="ps-ed-fine"> Alt-click to pick a colour from the page.</span></p>
+      ${paintFields(o, kind)}`);
+    box.oninput = box.onchange = (ev) => {
+      if (!ev.target.name) return;
+      if (paintInput(o, ev.target)) savePaint();
+      if (ev.type === 'change' && ['fillOn', 'colorPick', 'fillPick'].includes(ev.target.name)) paintSide(box);
+    };
+    wirePaintButtons(box, o, { paint: key });
+  }
+  // The shape buttons and the eyedropper buttons of a paint panel.
+  function wirePaintButtons(box, o, target) {
+    box.querySelectorAll('[data-shape]').forEach((b) => b.addEventListener('click', () => {
+      const v = b.dataset.shape;
+      if (target.paint) {
+        o.kind = v;
+        savePaint();
+        side();
+        return;
+      }
+      // A drawn shape changed into another: a line becomes a box, a box a line from corner to corner.
+      if (v === o.kind) return;
+      snapshot();
+      if (v === 'line' || v === 'arrow') {
+        if (!o.points) o.points = [[0, 0], [1, 1]];
+        delete o.fill;
+        delete o.radius;
+        if (!o.width) o.width = 2;
+      } else {
+        delete o.points;
+        o.fill ??= null;
+        if (v === 'rect') o.radius ??= 0;
+      }
+      o.kind = v;
+      layout();
+      side();
+    }));
+    box.querySelectorAll('[data-eyedrop]').forEach((b) => b.addEventListener('click', () => startPick(target.id ? { id: target.id, field: b.dataset.eyedrop } : { paint: target.paint, field: b.dataset.eyedrop })));
+  }
+
   // ----- The side panel: what is selected -----
   function side() {
     const box = shell.querySelector('#ed-side');
     const e = edits().find((x) => x.id === selected);
     const n = edits().length;
     const signed = edits().some((x) => x.type === 'image' && x.signature);
+    if (!e && PAINTS.includes(tool)) return paintSide(box);
     if (!e) {
       box.oninput = null;
       box.onchange = null;
-      mount(box, html`<h3>${icon('help', 16)} ${{ select: 'Select and move', edit: 'Change text', text: 'Add text', box: 'White-out', highlight: 'Highlight', check: 'Tick', cross: 'Cross', date: 'Date', sign: 'Signature' }[tool] || 'Edit'}</h3>
+      mount(box, html`<h3>${icon('help', 16)} ${{ select: 'Select and move', edit: 'Change text', text: 'Add text', box: 'White-out', highlight: 'Highlight', check: 'Tick', cross: 'Cross', date: 'Date', sign: 'Signature', eraser: 'Eraser', eyedrop: 'Eyedropper' }[tool] || 'Edit'}</h3>
         <p class="muted small">${{
           select: 'Click something you added to change it; drag it to move it; drag its corner to resize. Delete removes it; the arrow keys nudge it.',
           edit: 'Click a line of text on the page to change it. The old words are taken out of the page and the new ones are written where they began, in the document\'s own font when it has the letters they need (otherwise in the closest standard font).',
@@ -556,10 +839,18 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
           highlight: 'Drag over what to highlight.',
           check: 'Click where the tick goes.', cross: 'Click where the cross goes.', date: 'Click where today\'s date goes.',
           sign: pendingSig ? `Click on the page where the ${pendingSig.picture ? 'picture' : 'signature'} goes; then drag its corner to size it.` : 'Choose Signature to draw, type or upload it.',
+          eraser: 'Drag over the pen, marker and shape drawings to rub them out. (Text, white-out and pictures are removed with Select and move, then Delete.)',
+          eyedrop: pickTarget?.id ? 'Click on the page to take its colour there for what you selected.' : pickTarget?.paint ? `Click on the page to take its colour for the ${{ pen: 'pen', marker: 'marker', shape: 'shapes' }[pickTarget.paint]}.` : 'Click on the page to take its colour there: the pen and the shapes draw with it next, and it is kept under Recent in every colour.',
         }[tool] || ''}</p>
+        ${tool === 'eyedrop' && 'EyeDropper' in window ? html`<button type="button" class="btn small-btn ghost" id="ed-screen-pick">${icon('eyedropper', 14)} Pick from anywhere on the screen</button>` : ''}
+        ${tool === 'eyedrop' && recentColors().length ? html`<div class="field"><span>Recent colours</span><div class="ps-ed-colors ps-ed-recent">${recentColors().map((c) => html`<span class="ps-ed-swatch" title="${c}"><i style="background:${c}"></i><code>${c}</code></span>`)}</div></div>` : ''}
         ${notes.get(`${page().source}:${page().page}`) ? html`<p class="small ps-ed-note">${notes.get(`${page().source}:${page().page}`)}</p>` : ''}
         <p class="small"><strong>${n}</strong> change${n === 1 ? '' : 's'} on this page${signed ? ' · signed' : ''}.</p>
         ${n ? html`<button type="button" class="btn small-btn danger" id="ed-clear">${icon('trash', 14)} Remove all changes on this page</button>` : ''}`);
+      box.querySelector('#ed-screen-pick')?.addEventListener('click', async () => {
+        const c = await pickFromScreen(true);
+        if (c) usePicked(c);
+      });
       box.querySelector('#ed-clear')?.addEventListener('click', () => {
         snapshot();
         page().edits = [];
@@ -567,6 +858,8 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
       });
       return;
     }
+    if (e.type === 'draw') return drawSide(box, e);
+    if (e.type === 'image') return pictureSide(box, e);
     const isText = e.type === 'text' || e.type === 'replace';
     const d = design();
     // The document's fonts that can write new words (those that cannot are still named on the
@@ -589,7 +882,7 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
         <p class="small ps-ed-fontnote" id="ed-fontnote" aria-live="polite"></p>
         <div class="ps-ed-styles" ${usingDoc ? 'hidden' : ''}><label class="check"><input type="checkbox" name="bold" ${e.bold ? 'checked' : ''} /><span><b>Bold</b></span></label><label class="check"><input type="checkbox" name="italic" ${e.italic ? 'checked' : ''} /><span><i>Italic</i></span></label></div>
         ${d?.styles.length ? html`<div class="field"><span>Styles in this document</span><div class="ps-ed-docstyles">${d.styles.map((st, i) => html`<button type="button" class="ps-ed-docstyle" data-style="${i}" title="${st.name}, ${st.size} pt${st.usable ? '' : ' (written in the closest standard font)'}"><span style="${styleCss(st)}">${st.sample || 'Aa'}</span><small class="muted">${st.name} · ${st.size} pt</small></button>`)}</div></div>` : ''}` : ''}
-      ${e.type !== 'image' ? html`<div class="field"><span>Colour</span>${isText && d?.colors.length ? html`<div class="ps-ed-colors ps-ed-doccolors" role="group" aria-label="Colours in this document"><small class="muted">This document</small>${d.colors.map((c) => html`<label class="ps-ed-color" title="${c}"><input type="radio" name="color" value="${c}" ${e.color === c ? 'checked' : ''} /><i style="background:${c}"></i></label>`)}</div>` : ''}<div class="ps-ed-colors">${(e.type === 'highlight' ? ['#ffe066', '#a7f3d0', '#bfdbfe', '#fbcfe8'] : e.type === 'box' ? ['#ffffff', '#111111', '#f3f4f6', ...(d?.colors || []).slice(0, 4)] : COLORS).filter((c, i, a) => a.indexOf(c) === i && !(isText && d?.colors.includes(c))).map((c) => html`<label class="ps-ed-color" title="${c}"><input type="radio" name="color" value="${c}" ${e.color === c ? 'checked' : ''} /><i style="background:${c}"></i></label>`)}<input type="color" name="colorPick" value="${e.color}" aria-label="Another colour" /></div></div>` : ''}
+      ${e.type !== 'image' ? html`<div class="field"><span>Colour</span>${isText && d?.colors.length ? html`<div class="ps-ed-colors ps-ed-doccolors" role="group" aria-label="Colours in this document"><small class="muted">This document</small>${d.colors.map((c) => html`<label class="ps-ed-color" title="${c}"><input type="radio" name="color" value="${c}" ${e.color === c ? 'checked' : ''} /><i style="background:${c}"></i></label>`)}</div>` : ''}<div class="ps-ed-colors">${(e.type === 'highlight' ? ['#ffe066', '#a7f3d0', '#bfdbfe', '#fbcfe8'] : e.type === 'box' ? ['#ffffff', '#111111', '#f3f4f6', ...(d?.colors || []).slice(0, 4)] : COLORS).filter((c, i, a) => a.indexOf(c) === i && !(isText && d?.colors.includes(c))).map((c) => html`<label class="ps-ed-color" title="${c}"><input type="radio" name="color" value="${c}" ${e.color === c ? 'checked' : ''} /><i style="background:${c}"></i></label>`)}<input type="color" name="colorPick" value="${e.color}" aria-label="Another colour" title="Another colour" /><button type="button" class="icon-btn ps-ed-drop" data-eyedrop="color" aria-label="Pick a colour from the page" title="Pick a colour from the page (eyedropper)">${icon('eyedropper', 16)}</button></div>${recentColors().length ? html`<div class="ps-ed-colors ps-ed-recent" role="group" aria-label="Recent colours"><small class="muted">Recent</small>${recentColors().map((c) => html`<label class="ps-ed-color" title="${c}"><input type="radio" name="color" value="${c}" ${e.color === c ? 'checked' : ''} /><i style="background:${c}"></i><span class="sr-only">${c}</span></label>`)}</div>` : ''}</div>` : ''}
       ${e.type === 'mark' ? html`<label class="field"><span>Kind</span><select name="kind">${[['check', 'Tick'], ['cross', 'Cross'], ['dot', 'Dot']].map(([v, l]) => html`<option value="${v}" ${e.kind === v ? 'selected' : ''}>${l}</option>`)}</select></label>` : ''}
       <button type="button" class="btn small-btn danger" id="ed-del">${icon('trash', 14)} ${e.type === 'replace' ? 'Undo this change' : 'Remove'}</button>`);
     // One undo step for all the typing while this is selected.
@@ -597,6 +890,7 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
     box.oninput = update;
     box.onchange = update;
     box.querySelector('#ed-del').addEventListener('click', () => remove(e.id));
+    box.querySelector('[data-eyedrop]')?.addEventListener('click', () => startPick({ id: e.id, field: 'color' }));
     box.querySelectorAll('[data-style]').forEach((b) => b.addEventListener('click', () => {
       const st = d.styles[Number(b.dataset.style)];
       snapshot();
@@ -637,11 +931,139 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
         return;
       }
       else if (f.name === 'bold' || f.name === 'italic') e[f.name] = f.checked;
-      else if (f.name === 'color' || f.name === 'colorPick') e.color = f.value;
+      else if (f.name === 'color' || f.name === 'colorPick') {
+        e.color = f.value;
+        if (f.name === 'colorPick' && ev.type === 'change') rememberColor(f.value);
+      }
       else if (f.name === 'kind') e.kind = f.value;
       if (f.name === 'text') fontNote(e);
       layout();
     }
+  }
+  // A drawing that is selected: its own settings.
+  function drawSide(box, e) {
+    mount(box, html`<h3>${{ pen: 'Pen stroke', marker: 'Marker stroke', line: 'Line', arrow: 'Arrow', rect: 'Rectangle', ellipse: 'Ellipse' }[e.kind]}</h3>
+      ${paintFields(e, e.kind)}
+      <button type="button" class="btn small-btn danger" id="ed-del">${icon('trash', 14)} Remove</button>`);
+    let snapped = false;
+    box.oninput = box.onchange = (ev) => {
+      if (!ev.target.name) return;
+      if (!snapped) (snapshot(), (snapped = true));
+      paintInput(e, ev.target);
+      layout();
+      if (ev.type === 'change' && ['fillOn', 'colorPick', 'fillPick'].includes(ev.target.name)) side();
+    };
+    box.querySelector('#ed-del').addEventListener('click', () => remove(e.id));
+    wirePaintButtons(box, e, { id: e.id });
+  }
+  // A picture or signature that is selected: n8n-style picture tools (0.92), worked on a copy of
+  // the picture as it was added (kept in this browser tab), so each can be changed back.
+  function pictureSide(box, e) {
+    if (!ORIGINALS.has(e.id)) {
+      // Added before this tab was opened (or before 0.92): what it looks like now is its start.
+      ORIGINALS.set(e.id, e.data);
+      e.fx = {};
+    }
+    const fx = (e.fx ||= {});
+    const crop = fx.crop || { t: 0, r: 0, b: 0, l: 0 };
+    const pct = (v) => Math.round((v || 0) * 100);
+    const range = (name, label, value, max, unit = '%', step = 1) => html`<label class="field ps-ed-range"><span>${label} <output>${value}${unit}</output></span><input type="range" name="${name}" min="0" max="${max}" step="${step}" value="${value}" /></label>`;
+    mount(box, html`<h3>${e.signature ? 'Signature' : 'Picture'}</h3>
+      <div class="field"><span>Turn and flip</span><div class="ps-ed-picbtns">
+        <button type="button" class="btn small-btn ghost" data-fx="left" title="Turn left">${icon('rotateCcw', 14)} Left</button>
+        <button type="button" class="btn small-btn ghost" data-fx="right" title="Turn right">${icon('rotateCw', 14)} Right</button>
+        <button type="button" class="btn small-btn ghost" data-fx="flipX" aria-pressed="${Boolean(fx.flipX)}">⇆ Flip</button>
+        <button type="button" class="btn small-btn ghost" data-fx="flipY" aria-pressed="${Boolean(fx.flipY)}">⇅ Flip</button>
+      </div></div>
+      <details class="ps-ed-fx" ${crop.t || crop.r || crop.b || crop.l ? 'open' : ''}><summary>Crop</summary>
+        ${range('cropT', 'Top', pct(crop.t), 45)}${range('cropB', 'Bottom', pct(crop.b), 45)}${range('cropL', 'Left', pct(crop.l), 45)}${range('cropR', 'Right', pct(crop.r), 45)}
+      </details>
+      <details class="ps-ed-fx" ${fx.clear ? 'open' : ''}><summary>Make a colour see-through</summary>
+        <p class="muted small">For a logo or a stamp on a white or coloured background: the colour you choose, and those close to it, become see-through.</p>
+        <div class="ps-ed-picbtns">
+          <button type="button" class="btn small-btn ghost" data-fx="white">Remove the white</button>
+          <button type="button" class="btn small-btn ghost" data-eyedrop="clear">${icon('eyedropper', 14)} Pick the colour</button>
+          ${fx.clear ? html`<span class="ps-ed-swatch" title="${fx.clear.color}"><i style="background:${fx.clear.color}"></i><code>${fx.clear.color}</code></span><button type="button" class="btn small-btn ghost" data-fx="unclear">Keep it</button>` : ''}
+        </div>
+        ${fx.clear ? range('tol', 'How close', fx.clear.tol, 60) : ''}
+      </details>
+      <details class="ps-ed-fx" ${fx.border || fx.radius ? 'open' : ''}><summary>Border and corners</summary>
+        ${range('border', 'Border', fx.border?.w || 0, 20, ' pt', 0.5)}
+        ${fx.border?.w ? colorField('Border colour', 'borderColor', fx.border.color, ['#111111', '#ffffff', '#5d0013', '#1d4ed8', '#b5a46b'], 'border') : ''}
+        ${range('radius', 'Rounded corners', pct(fx.radius), 50)}
+      </details>
+      <details class="ps-ed-fx" ${fx.blur || fx.grey ? 'open' : ''}><summary>Blur and colour</summary>
+        ${range('blur', 'Blur', fx.blur || 0, 20, ' pt', 0.5)}
+        <label class="check"><input type="checkbox" name="grey" ${fx.grey ? 'checked' : ''} /><span>Black and white</span></label>
+      </details>
+      <p class="small muted" id="ed-picnote" aria-live="polite"></p>
+      <div class="ps-ed-picbtns">
+        ${Object.keys(fx).length ? html`<button type="button" class="btn small-btn ghost" data-fx="reset">${icon('undo', 14)} Back to the original</button>` : ''}
+        <button type="button" class="btn small-btn danger" id="ed-del">${icon('trash', 14)} Remove</button>
+      </div>`);
+    let snapped = false;
+    const step = () => {
+      if (!snapped) (snapshot(), (snapped = true));
+    };
+    box.oninput = box.onchange = (ev) => {
+      const f = ev.target;
+      if (!f.name) return;
+      step();
+      const v = Number(f.value);
+      if (f.name.startsWith('crop')) {
+        const c = { ...crop, ...(fx.crop || {}) };
+        c[f.name.slice(4).toLowerCase()] = v / 100;
+        fx.crop = c;
+      } else if (f.name === 'tol' && fx.clear) fx.clear = { ...fx.clear, tol: v };
+      else if (f.name === 'border') fx.border = v ? { w: v, color: fx.border?.color || '#111111' } : null;
+      else if (f.name === 'borderColor' || f.name === 'borderColorPick') {
+        fx.border = { w: fx.border?.w || 1, color: f.value };
+        if (f.name === 'borderColorPick' && ev.type === 'change') rememberColor(f.value);
+      } else if (f.name === 'radius') fx.radius = v / 100;
+      else if (f.name === 'blur') fx.blur = v;
+      else if (f.name === 'grey') fx.grey = f.checked;
+      else return;
+      for (const k of Object.keys(fx)) if (!fx[k] || (k === 'crop' && !Object.values(fx[k]).some(Boolean))) delete fx[k];
+      const out = f.closest('.field')?.querySelector('output');
+      if (out) out.textContent = `${f.value}${f.name === 'border' || f.name === 'blur' ? ' pt' : '%'}`;
+      refreshPicture(e);
+      if (ev.type === 'change' && (f.name === 'border' || f.name === 'grey')) side();
+    };
+    box.querySelectorAll('[data-fx]').forEach((b) => b.addEventListener('click', () => {
+      step();
+      const k = b.dataset.fx;
+      if (k === 'left' || k === 'right') fx.rot = (((fx.rot || 0) + (k === 'right' ? 90 : 270)) % 360) || undefined;
+      else if (k === 'flipX' || k === 'flipY') fx[k] = !fx[k] || undefined;
+      else if (k === 'white') fx.clear = { color: '#ffffff', tol: fx.clear?.tol ?? 12 };
+      else if (k === 'unclear') delete fx.clear;
+      else if (k === 'reset') for (const x of Object.keys(fx)) delete fx[x];
+      for (const x of Object.keys(fx)) if (fx[x] === undefined) delete fx[x];
+      refreshPicture(e);
+      side();
+    }));
+    box.querySelectorAll('[data-eyedrop]').forEach((b) => b.addEventListener('click', () => startPick({ id: e.id, field: b.dataset.eyedrop })));
+    box.querySelector('#ed-del').addEventListener('click', () => remove(e.id));
+  }
+  // Works the picture's tools on its original, a moment after the last change (a slider sends many).
+  const picTimers = new Map();
+  function refreshPicture(e) {
+    clearTimeout(picTimers.get(e.id));
+    picTimers.set(e.id, setTimeout(async () => {
+      const token = {};
+      picTimers.set(e.id, token);
+      const note = shell.querySelector('#ed-picnote');
+      if (note) note.textContent = 'Working on the picture…';
+      try {
+        const out = await applyPictureFx(ORIGINALS.get(e.id) || e.data, e.fx || {}, e.w);
+        if (picTimers.get(e.id) !== token || !pages.some((p) => (p.edits || []).includes(e))) return; // changed again, or gone (undone, removed)
+        e.data = out.data;
+        e.h = (e.w * out.height) / out.width;
+        if (note) note.textContent = '';
+        layout();
+      } catch (err) {
+        if (note) note.textContent = err.message;
+      }
+    }, 120));
   }
   function remove(id) {
     snapshot();
@@ -679,8 +1101,17 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
     const pt = pointPt(ev);
     const runBtn = ev.target.closest('[data-run]');
     if (runBtn) return changeRun(runBtn);
+    // The paint tools draw over anything (but the handle of what is selected still resizes it);
+    // Alt-click takes the colour under the pointer instead.
+    if ((PAINTS.includes(tool) || tool === 'eraser') && !ev.target.closest('[data-grip]')) {
+      if (ev.altKey && tool !== 'eraser') {
+        startPick(selected ? { id: selected, field: 'color' } : { paint: tool });
+        return pickAt(pt);
+      }
+      return startPaint(pt, ev, pageEl);
+    }
     const itemEl = ev.target.closest('[data-id]');
-    if (itemEl && !(tool === 'sign' && pendingSig)) {
+    if (itemEl && !(tool === 'sign' && pendingSig) && tool !== 'eyedrop') {
       const e = edits().find((x) => x.id === itemEl.dataset.id);
       selected = e.id;
       const grip = ev.target.closest('[data-grip]')?.dataset.grip;
@@ -706,9 +1137,10 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
     }
     place(pt, ev, pageEl);
   });
-  const TAP_TOOLS = ['text', 'date', 'check', 'cross', 'sign'];
+  const TAP_TOOLS = ['text', 'date', 'check', 'cross', 'sign', 'eyedrop'];
   let tap = null;
   function place(pt, ev, pageEl) {
+    if (tool === 'eyedrop') return pickAt(pt);
     snapshot();
     let e = null;
     if (tool === 'text') e = { type: 'text', x: pt.x, y: pt.y - 6, w: null, text: '', size: 12, family: 'sans', bold: false, italic: false, color: '#111111' };
@@ -736,9 +1168,118 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
     if (tool === 'date' || tool === 'check' || tool === 'cross') tool = 'select';
     draw();
   }
+  // ----- Painting: a pen or marker stroke, a shape, the eraser -----
+  // A point of the paint tools, kept on the page (the pointer is captured, so it can leave it: a
+  // drawing off the page would be refused at export).
+  const onPage = (pt) => {
+    const [dw, dh] = shownSize(info(), turn());
+    return { x: Math.max(0, Math.min(dw, pt.x)), y: Math.max(0, Math.min(dh, pt.y)) };
+  };
+  function startPaint(raw, ev, pageEl) {
+    ev.preventDefault();
+    const pt = onPage(raw);
+    if (tool !== 'eraser') {
+      const list = edits().filter((x) => x.type === 'draw');
+      if (list.length >= MAX_DRAWS || list.reduce((n, x) => n + (x.points?.length || 0), 0) >= MAX_PAGE_POINTS - MAX_POINTS) {
+        toast(`This page has as many drawings as one page can take (${MAX_DRAWS.toLocaleString('en-US')} strokes and shapes). Rub some out, or draw on another page.`, 'error');
+        return;
+      }
+    }
+    snapshot();
+    pageEl.setPointerCapture(ev.pointerId);
+    if (tool === 'eraser') {
+      drag = { paint: 'eraser', erased: 0 };
+      erase(pt);
+      return;
+    }
+    const o = paint[tool === 'shape' ? 'shape' : tool];
+    const kind = tool === 'shape' ? o.kind : tool;
+    const e = { id: uid(), type: 'draw', kind, color: o.color, width: kind === 'rect' || kind === 'ellipse' ? o.width : Math.max(0.5, o.width), opacity: o.opacity };
+    if (kind === 'rect' || kind === 'ellipse') Object.assign(e, { fill: o.fill, ...(kind === 'rect' ? { radius: o.radius } : {}) });
+    if (!e.width && !e.fill) e.width = 0.5;
+    if (FREEHAND.includes(kind)) Object.assign(e, fromPoints([[pt.x, pt.y]]));
+    else Object.assign(e, { x: pt.x, y: pt.y, w: 1, h: 1, ...(kind === 'line' || kind === 'arrow' ? { points: [[0, 0], [1, 1]] } : {}) });
+    edits().push(e);
+    selected = null;
+    drag = { paint: kind, e, pts: [[pt.x, pt.y]], start: pt };
+    layout();
+  }
+  function paintMove(raw, ev) {
+    if (drag.paint === 'eraser') return erase(raw);
+    const pt = onPage(raw);
+    const { e } = drag;
+    if (FREEHAND.includes(drag.paint)) {
+      const last = drag.pts[drag.pts.length - 1];
+      if (Math.hypot(pt.x - last[0], pt.y - last[1]) < Math.max(0.5, 1.5 / scale)) return;
+      drag.pts.push([pt.x, pt.y]);
+      // A long stroke goes on as a new one (a stroke has at most MAX_POINTS points).
+      if (drag.pts.length >= MAX_POINTS) {
+        Object.assign(e, fromPoints(drag.pts));
+        const next = { ...e, id: uid() };
+        drag.pts = [[pt.x, pt.y]];
+        Object.assign(next, fromPoints(drag.pts));
+        edits().push(next);
+        drag.e = next;
+      } else Object.assign(e, fromPoints(drag.pts));
+    } else {
+      let { x, y } = pt;
+      const s = drag.start;
+      if (ev.shiftKey) {
+        const dx = x - s.x;
+        const dy = y - s.y;
+        if (drag.paint === 'line' || drag.paint === 'arrow') {
+          // Straight across, down or at 45°.
+          const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+          const len = Math.hypot(dx, dy);
+          x = s.x + Math.cos(a) * len;
+          y = s.y + Math.sin(a) * len;
+        } else {
+          const m = Math.max(Math.abs(dx), Math.abs(dy));
+          x = s.x + Math.sign(dx || 1) * m;
+          y = s.y + Math.sign(dy || 1) * m;
+        }
+      }
+      if (drag.paint === 'line' || drag.paint === 'arrow') Object.assign(e, fromPoints([[s.x, s.y], [x, y]]));
+      else Object.assign(e, { x: Math.min(s.x, x), y: Math.min(s.y, y), w: Math.max(1, Math.abs(x - s.x)), h: Math.max(1, Math.abs(y - s.y)) });
+    }
+    layout();
+  }
+  function erase(pt) {
+    const slack = Math.max(3, 8 / scale);
+    const before = edits().length;
+    page().edits = edits().filter((x) => x.type !== 'draw' || !touches(x, pt.x, pt.y, slack));
+    if (edits().length !== before) {
+      drag.erased += before - edits().length;
+      if (selected && !edits().some((x) => x.id === selected)) selected = null;
+      layout();
+    }
+  }
+  function endPaint() {
+    const d = drag;
+    drag = null;
+    if (d.paint === 'eraser') {
+      if (!d.erased) undo.pop(); // nothing rubbed out: no step to undo
+      layout();
+      side();
+      return;
+    }
+    const { e } = d;
+    // A stroke keeps only the points it needs to keep its shape (smaller to save and to send).
+    if (FREEHAND.includes(d.paint) && d.pts.length > 2) Object.assign(e, fromPoints(simplify(d.pts, 0.25)));
+    // A click with a shape tool draws one of a usual size there.
+    if (!FREEHAND.includes(d.paint) && e.w < 3 && e.h < 3) {
+      if (d.paint === 'line' || d.paint === 'arrow') Object.assign(e, fromPoints([[d.start.x, d.start.y], [d.start.x + 80, d.start.y]]));
+      else Object.assign(e, { w: 80, h: d.paint === 'ellipse' ? 80 : 50 });
+    }
+    // Nothing is selected after drawing: the panel keeps the tool's settings, for the next one
+    // (Select and move changes one already drawn).
+    layout();
+    side();
+  }
   shell.addEventListener('pointermove', (ev) => {
     if (!drag) return;
     const pt = pointPt(ev);
+    if (drag.paint) return paintMove(pt, ev);
     const dx = pt.x - drag.start.x;
     const dy = pt.y - drag.start.y;
     const { e, orig } = drag;
@@ -760,6 +1301,7 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
   });
   const endDrag = () => {
     if (!drag) return;
+    if (drag.paint) return endPaint();
     if (drag.fresh && drag.e.w < 3 && drag.e.h < 3) Object.assign(drag.e, { w: 120, h: 18 });
     delete drag.e.__new;
     drag = null;
@@ -784,6 +1326,12 @@ export function openPageEditor({ pages, at, source, onChange, onSave = () => {},
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
     if (ev.key === 'Escape') {
       ev.preventDefault();
+      if (tool === 'eyedrop') {
+        pickTarget = null;
+        tool = backTo === 'eyedrop' ? 'select' : backTo;
+        draw();
+        return;
+      }
       if (selected) {
         selected = null;
         layout();
@@ -852,6 +1400,140 @@ async function pictureData(file) {
     const data = jpeg || tries >= 4 ? c.toDataURL('image/jpeg', 0.85) : c.toDataURL('image/png');
     if (bytes(data) <= LIMIT) return { data, width: c.width, height: c.height };
     s *= 0.75;
+  }
+  throw new Error('This picture is too large even made smaller. Choose a smaller one.');
+}
+
+// ---------- Picture tools (0.92) ----------
+// The pictures as they were added, by the id of what was added: the tools always start from it.
+const ORIGINALS = new Map();
+const loadImage = (src) => new Promise((res, rej) => {
+  const img = new Image();
+  img.onload = () => res(img);
+  img.onerror = () => rej(new Error('The picture could not be read.'));
+  img.src = src;
+});
+// fx: { rot (90, 180, 270), flipX, flipY, crop { t, r, b, l } (0–0.45 of each side), clear { color,
+// tol (0–60 %) }, border { w (points), color }, radius (0–0.5 of the shorter side), blur (points),
+// grey }; shownWidth: the picture's width on the page, in points (borders and blur are in points).
+// Resolves to { data, width, height }: a PNG when anything is see-through, else as the original was.
+export async function applyPictureFx(src, fx = {}, shownWidth = 200) {
+  const img = await loadImage(src);
+  const W0 = img.naturalWidth;
+  const H0 = img.naturalHeight;
+  const c = fx.crop || {};
+  const sx = Math.round(W0 * (c.l || 0));
+  const sy = Math.round(H0 * (c.t || 0));
+  const sw = Math.max(1, Math.round(W0 * (1 - (c.l || 0) - (c.r || 0))));
+  const sh = Math.max(1, Math.round(H0 * (1 - (c.t || 0) - (c.b || 0))));
+  const a = Object.assign(document.createElement('canvas'), { width: sw, height: sh });
+  const ga = a.getContext('2d', { willReadFrequently: true });
+  ga.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+  const turned = fx.rot === 90 || fx.rot === 270;
+  const W = turned ? sh : sw;
+  const H = turned ? sw : sh;
+  const perPt = W / Math.max(1, shownWidth); // pixels a point, as the picture will be shown
+  if (fx.clear || fx.grey || fx.blur) {
+    const d = ga.getImageData(0, 0, sw, sh);
+    if (fx.clear) seeThrough(d.data, fx.clear.color, fx.clear.tol);
+    if (fx.grey) for (let i = 0; i < d.data.length; i += 4) d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.round(0.299 * d.data[i] + 0.587 * d.data[i + 1] + 0.114 * d.data[i + 2]);
+    if (fx.blur) boxBlur(d, Math.max(1, Math.round(fx.blur * perPt)));
+    ga.putImageData(d, 0, 0);
+  }
+  const b = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const gb = b.getContext('2d');
+  const r = Math.min(W, H) * Math.min(0.5, fx.radius || 0);
+  const shape = new Path2D();
+  if (r) {
+    // Rounded corners (arcs: Path2D.roundRect is missing from older browsers).
+    shape.moveTo(r, 0);
+    shape.arcTo(W, 0, W, H, r);
+    shape.arcTo(W, H, 0, H, r);
+    shape.arcTo(0, H, 0, 0, r);
+    shape.arcTo(0, 0, W, 0, r);
+    shape.closePath();
+  } else shape.rect(0, 0, W, H);
+  gb.save();
+  gb.clip(shape);
+  gb.translate(W / 2, H / 2);
+  gb.rotate(((fx.rot || 0) * Math.PI) / 180);
+  gb.scale(fx.flipX ? -1 : 1, fx.flipY ? -1 : 1);
+  gb.drawImage(a, -sw / 2, -sh / 2);
+  gb.restore();
+  if (fx.border?.w) {
+    // Inside the picture's edge, following its corners.
+    gb.save();
+    gb.clip(shape);
+    gb.lineWidth = fx.border.w * perPt * 2;
+    gb.strokeStyle = fx.border.color;
+    gb.stroke(shape);
+    gb.restore();
+  }
+  // A photo stays a JPEG unless part of it is now see-through.
+  return encodeCanvas(b, fx.clear || r || !/^data:image\/jpeg/.test(src) ? 'png' : 'jpeg');
+}
+// The colour and those within tol % of it become see-through (a soft edge over the last third).
+function seeThrough(px, hexColor, tol) {
+  const t = [1, 3, 5].map((i) => parseInt(hexColor.slice(i, i + 2), 16));
+  const max = (Math.max(1, tol) / 100) * 441.7; // 441.7: black to white
+  const soft = max * 0.66;
+  for (let i = 0; i < px.length; i += 4) {
+    const d = Math.hypot(px[i] - t[0], px[i + 1] - t[1], px[i + 2] - t[2]);
+    if (d <= soft) px[i + 3] = 0;
+    else if (d < max) px[i + 3] = Math.round((px[i + 3] * (d - soft)) / (max - soft));
+  }
+}
+// A blur of radius r: three box blurs across and down (close to a Gaussian), on premultiplied
+// colours (so see-through edges do not turn dark).
+function boxBlur(img, r) {
+  const { width: w, height: h, data } = img;
+  const f = new Float32Array(data.length);
+  for (let i = 0; i < data.length; i += 4) {
+    const al = data[i + 3] / 255;
+    f[i] = data[i] * al;
+    f[i + 1] = data[i + 1] * al;
+    f[i + 2] = data[i + 2] * al;
+    f[i + 3] = data[i + 3];
+  }
+  const tmp = new Float32Array(data.length);
+  const pass = (src, dst, len, count, stride, step) => {
+    for (let n = 0; n < count; n++) {
+      const base = n * stride;
+      for (let ch = 0; ch < 4; ch++) {
+        let sum = 0;
+        const at = (k) => src[base + Math.max(0, Math.min(len - 1, k)) * step + ch];
+        for (let k = -r; k <= r; k++) sum += at(k);
+        for (let k = 0; k < len; k++) {
+          dst[base + k * step + ch] = sum / (2 * r + 1);
+          sum += at(k + r + 1) - at(k - r);
+        }
+      }
+    }
+  };
+  for (let i = 0; i < 3; i++) {
+    pass(f, tmp, w, h, w * 4, 4);
+    pass(tmp, f, h, w, 4, w * 4);
+  }
+  for (let i = 0; i < data.length; i += 4) {
+    const al = f[i + 3];
+    data[i + 3] = Math.round(al);
+    const k = al > 0 ? 255 / al : 0;
+    data[i] = Math.round(f[i] * k);
+    data[i + 1] = Math.round(f[i + 1] * k);
+    data[i + 2] = Math.round(f[i + 2] * k);
+  }
+}
+// Under the server's 2 MB a picture: smaller until it fits.
+function encodeCanvas(canvas, type) {
+  const LIMIT = 1.9 * 1024 * 1024;
+  const bytes = (url) => Math.floor((url.length - url.indexOf(',') - 1) * 0.75);
+  let c = canvas;
+  for (let tries = 0; tries < 8; tries++) {
+    const data = type === 'png' ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.9);
+    if (bytes(data) <= LIMIT) return { data, width: c.width, height: c.height };
+    const next = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(c.width * 0.75)), height: Math.max(1, Math.round(c.height * 0.75)) });
+    next.getContext('2d').drawImage(c, 0, 0, next.width, next.height);
+    c = next;
   }
   throw new Error('This picture is too large even made smaller. Choose a smaller one.');
 }

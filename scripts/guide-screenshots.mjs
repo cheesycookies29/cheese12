@@ -181,6 +181,22 @@ try {
         await page.click(sel, { timeout: 8000 });
         await page.waitForTimeout(wait);
       }
+      // "steps" (0.92): in order, a selector to click, or { "drag": selector, "path": [[x, y], …] } to
+      // draw with the mouse over it, x and y 0–1 across and down its box (one point: a click).
+      for (const st of s.steps || []) {
+        if (typeof st === 'string') {
+          await page.click(st, { timeout: 8000 });
+          await page.waitForTimeout(300);
+          continue;
+        }
+        const bx = await page.locator(st.drag).first().boundingBox();
+        const at = ([x, y]) => [bx.x + x * bx.width, bx.y + y * bx.height];
+        await page.mouse.move(...at(st.path[0]));
+        await page.mouse.down();
+        for (const q of st.path.slice(1)) await page.mouse.move(...at(q), { steps: 6 });
+        await page.mouse.up();
+        await page.waitForTimeout(300);
+      }
       // "apiAfter": api steps (as "api") made once the page has done its part, then "wait" again
       // (e.g. staff seat the guest a phone just checked in, so the phone shows the table, 0.84).
       for (const step of s.apiAfter || []) {

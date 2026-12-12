@@ -8,6 +8,9 @@
 //   highlight  { x, y, w, h, color }                                     see-through colour
 //   image      { x, y, w, h, data, signature? }                          a picture: a signature
 //   mark       { x, y, size, kind: check | cross | dot, color }          a tick, a cross, a dot
+//   draw       { kind, x, y, w, h, points?, width, color, fill?, opacity, radius? }   the paint
+//              tools (0.92): a pen or marker stroke, a line, an arrow, a rectangle, an ellipse
+//              (shared/pdf-draw.js has the shapes; drawn here as PDF paths)
 //   replace    { run, text, size, family, bold, italic, color }          an existing line of text,
 //              changed: the original is taken out of the page (render.js removeTextOps) and the
 //              new words are drawn where it started, in the page's own space.
@@ -19,6 +22,7 @@
 import { FontBook } from './fonts.js';
 import { shape, drawSegs } from './shape.js';
 import { decodePng, jpegInfo } from './images.js';
+import { DRAW_KINDS, FREEHAND, MAX_POINTS, MAX_PAGE_POINTS, MAX_DRAWS, drawGeometry } from '../../shared/pdf-draw.js';
 
 export const MAX_EDITS = 300; // per page
 export const MAX_EDIT_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -53,8 +57,11 @@ const text = (v, max) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').repl
 export function cleanEdits(list) {
   if (list == null) return [];
   if (!Array.isArray(list)) throw bad('Page editor: send the changes as a list.');
-  if (list.length > MAX_EDITS) throw bad(`A page can have up to ${MAX_EDITS} changes.`);
-  return list.map((e) => {
+  // Drawings are counted on their own (0.92): a note written by hand is a stroke for each letter.
+  const draws = list.filter((e) => e?.type === 'draw').length;
+  if (list.length - draws > MAX_EDITS) throw bad(`A page can have up to ${MAX_EDITS} changes.`);
+  if (draws > MAX_DRAWS) throw bad(`A page can have up to ${MAX_DRAWS.toLocaleString('en-US')} drawings.`);
+  const out = list.map((e) => {
     const t = e?.type;
     const pos = () => ({ x: num(e.x, -50, 20000, 'a position'), y: num(e.y, -50, 20000, 'a position') });
     const size = () => ({ w: num(e.w, 0.5, 20000, 'a width'), h: num(e.h, 0.5, 20000, 'a height') });
@@ -82,6 +89,26 @@ export function cleanEdits(list) {
       }
       return { type: t, ...pos(), ...size(), data, signature: e.signature === true };
     }
+    if (t === 'draw') {
+      const kind = DRAW_KINDS.includes(e.kind) ? e.kind : null;
+      if (!kind) throw bad('Page editor: an unknown kind of drawing.');
+      const out = { type: t, kind, ...pos(), w: num(e.w, 0.5, 20000, 'a width'), h: num(e.h, 0.5, 20000, 'a height'), width: num(e.width ?? 2, 0, 50, 'a line\'s thickness'), color: color(e.color), opacity: num(e.opacity ?? 1, 0.1, 1, 'the opacity') };
+      if (kind === 'rect' || kind === 'ellipse') {
+        out.fill = e.fill ? color(e.fill, null) : null;
+        if (kind === 'rect') out.radius = num(e.radius ?? 0, 0, 10000, 'the corners');
+        if (!out.width && !out.fill) throw bad('Page editor: a shape needs an outline or a fill.');
+      } else {
+        const pts = Array.isArray(e.points) ? e.points : null;
+        const need = FREEHAND.includes(kind) ? 1 : 2;
+        if (!pts || pts.length < need || pts.length > (FREEHAND.includes(kind) ? MAX_POINTS : 2)) throw bad(`Page editor: a drawing has ${FREEHAND.includes(kind) ? `1 to ${MAX_POINTS}` : '2'} points.`);
+        out.points = pts.map((p) => {
+          if (!Array.isArray(p) || p.length !== 2) throw bad('Page editor: a point of a drawing is not a pair.');
+          return [num(p[0], 0, 1, 'a point of a drawing'), num(p[1], 0, 1, 'a point of a drawing')];
+        });
+        if (!out.width) throw bad('Page editor: a line needs a thickness.');
+      }
+      return out;
+    }
     if (t === 'replace') {
       const run = Number(e.run);
       if (!Number.isInteger(run) || run < 0 || run > 1_000_000) throw bad('Page editor: that line of text is not on the page.');
@@ -89,6 +116,9 @@ export function cleanEdits(list) {
     }
     throw bad('Page editor: an unknown kind of change.');
   });
+  const points = out.reduce((n, e) => n + (e.points?.length || 0), 0);
+  if (points > MAX_PAGE_POINTS) throw bad(`Page editor: the drawings on a page add up to more than ${MAX_PAGE_POINTS.toLocaleString('en-US')} points. Draw with fewer, longer strokes.`);
+  return out;
 }
 
 // Lines of a text box: its own line breaks, then wrapped to `width` (when set). `measure` gives a
@@ -151,6 +181,8 @@ export function drawEdits(c, edits, h, image, W = 10000, docFonts = null) {
         else drawSegs(c, typed(line, e, e.size).segs, e.x, y, e.size);
       });
       c.restore();
+    } else if (e.type === 'draw') {
+      drawDrawing(c, e, h);
     } else if (e.type === 'mark') {
       const s = e.size;
       const x = e.x;
@@ -169,6 +201,30 @@ export function drawEdits(c, edits, h, image, W = 10000, docFonts = null) {
       c.restore();
     }
   }
+}
+
+// A drawing of the paint tools, as PDF paths (page points from the top-left → PDF from the bottom).
+const f2 = (v) => String(Math.round(v * 100) / 100);
+function pathOps(segs, h) {
+  return segs.map(([op, ...v]) => {
+    if (op === 'Z') return 'h';
+    const xy = v.map((n, i) => f2(i % 2 ? h - n : n)).join(' ');
+    return `${xy} ${op === 'M' ? 'm' : op === 'L' ? 'l' : 'c'}`;
+  }).join(' ');
+}
+function drawDrawing(c, e, h) {
+  const g = drawGeometry(e);
+  const marker = e.kind === 'marker';
+  c.save();
+  if (e.opacity < 1 || marker) c.opacity(e.opacity, { multiply: marker });
+  if (g.fill) c.color(...rgb(e.fill)).raw(`${pathOps(g.fill, h)} f`);
+  if (g.stroke) {
+    // Freehand and lines: round ends and joins (as a pen draws); shapes: mitred corners, closed.
+    const round = e.kind !== 'rect';
+    c.stroke(...rgb(e.color)).lineWidth(e.width).raw(round ? '1 J 1 j' : '0 J 0 j').raw(`${pathOps(g.stroke, h)} S`);
+  }
+  if (g.head) c.color(...rgb(e.color)).raw(`${pathOps(g.head, h)} f`);
+  c.restore();
 }
 
 // A run's size as it looks on the page, and its matrix without that scale: a line set as "1 Tf" in

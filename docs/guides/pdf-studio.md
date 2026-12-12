@@ -1,7 +1,7 @@
 ---
 id: pdf-studio
 title: Making PDFs with PDF Studio
-summary: For everyone: turn Word, Excel, PowerPoint, OpenDocument, text, CSV and pictures into PDF, put PDFs together, arrange, turn and remove pages, change and add text, sign, and export with page numbers, a header, a footer or a watermark; export as PDF, Word, OpenDocument, Rich Text, a web page, Markdown, text, Excel, CSV or pictures of the pages; check that a signed PDF is unchanged.
+summary: For everyone: turn Word, Excel, PowerPoint, OpenDocument, text, CSV and pictures into PDF, put PDFs together, arrange, turn and remove pages, change and add text, draw and paint on pages with an eyedropper for colours, edit pictures, sign, and export with page numbers, a header, a footer or a watermark; export as PDF, Word, OpenDocument, Rich Text, a web page, Markdown, text, Excel, CSV or pictures of the pages; check that a signed PDF is unchanged.
 roles: admin, hr, hrstaff, payroll, it, support, sales, salesmgr, pm, employee
 apps: pdf, home
 order: 15
@@ -30,7 +30,7 @@ Your files are yours only: nobody else sees them, not even administrators. They 
 2. Drag a few files from your computer onto the page, or click **choose files**. Each one is converted as it arrives (*Converting report.docx…*), then its pages appear under **Pages** and the file under **Files**.
 3. In **Pages**, every page of every file is a card, in one row: the first page of a picture or a scanned PDF shows the picture itself; a typed page shows its first words. Drag a card to another place, or use its arrows. **Turn left** and **Turn right** turn it; the bin removes it from the PDF (the file stays under **Files**, with **Add all pages** to put its pages back).
 4. Tick several cards to change them together: turn them, move them **To the start** or **To the end**, or **Remove** them.
-5. Click the pencil on a page (or double-click it) to open the **page editor**: change its text, add text, white-out, highlights, ticks, today's date, a picture or your signature. **Sign**, above the pages, opens it ready to sign.
+5. Click the pencil on a page (or double-click it) to open the **page editor**: change its text, add text, white-out, highlights, ticks, today's date, a picture or your signature, or draw on it with a pen, a marker and shapes. **Sign**, above the pages, opens it ready to sign.
 6. On the right, under **Export**, give the file a name, choose **One PDF**, and click **Download PDF**. **Preview** opens it in a new tab first. To get something other than a PDF (a Word file to edit, an Excel sheet, pictures of the pages), choose it under **Format** first.
 
 ![PDF Studio with three files and their pages](pdf-studio.jpg)
@@ -127,6 +127,42 @@ In the page editor:
 - **Picture**: choose a picture (a logo, a stamp) and click where it goes.
 
 On a phone or tablet, swipe to move around the page and tap where things go; with **White-out** and **Highlight** a swipe draws, so choose **Select and move** to scroll again.
+
+### Draw and paint on a page
+
+The page editor has paint tools, for marking up a page by hand:
+
+- **Pen**: draw freely with the mouse, a finger or a pen, for a circle around a figure, an underline or a note in the margin.
+- **Marker**: draw over words to mark them, as with a highlighter pen; the words stay readable.
+- **Shapes**: a **Rectangle**, an **Ellipse**, a **Line** or an **Arrow**. Drag on the page to draw it, and hold **Shift** for a square, a circle or a line straight across, down or at 45°. A rectangle or an ellipse can be filled (**Fill it**) and a rectangle can have **Rounded corners**.
+- **Eraser**: drag over pen, marker and shape drawings to rub them out (text, white-out and pictures are removed with **Select and move** and **Delete**).
+
+With a paint tool chosen, the panel on the right sets its **Colour**, **Thickness** and **Opacity** for what you draw next. CORE remembers them in your browser for next time. To change something already drawn, choose **Select and move** and click its line: the panel then changes that drawing (its colour, thickness, fill, or another shape), and you can drag it, resize it from its corner, or press **Delete**.
+
+![Drawing on a letter: a marker over the heading, a pen circle and an arrow in the heading's red, picked with the eyedropper](pdf-studio-paint.jpg)
+
+### Pick a colour from the page (eyedropper)
+
+To use a colour that is already on the page (a logo's blue, a heading's red):
+
+1. Choose **Eyedropper** (or the eyedropper button beside any **Colour** in the panel).
+2. Click on the page where the colour is.
+
+The colour goes to what you had selected (text, a white-out box, a drawing, a mark). With nothing selected, the pen and the shapes draw with it next. Each colour you pick is kept under **Recent** in every colour field, so you can use it again with one click. **Alt**-click with the pen, the marker or the shapes also picks a colour. Press **Esc** to stop picking.
+
+In Chrome and Edge on a computer, **Pick from anywhere on the screen** (in the panel, with the eyedropper chosen) takes a colour from anything on your screen, such as your company's website.
+
+### Change a picture or a signature
+
+Click a picture you added (or your signature) with **Select and move**. The panel on the right has picture tools:
+
+- **Turn and flip**: **Left** and **Right** turn it a quarter; the two **Flip** buttons mirror it across or upside down.
+- **Crop**: cut a share off the **Top**, **Bottom**, **Left** or **Right**.
+- **Make a colour see-through**: for a logo or a stamp on a white or coloured background. **Remove the white** makes the white see-through; **Pick the colour** takes another one from the page with the eyedropper. **How close** sets how near a colour must be to go too.
+- **Border and corners**: a **Border** in the colour you choose, and **Rounded corners**.
+- **Blur and colour**: **Blur** the picture (for a face or a number that should not be read), or make it **Black and white**.
+
+**Back to the original** undoes all of these. CORE keeps the original picture while PDF Studio is open in that browser tab. After a reload, what the picture looks like then becomes its starting point.
 
 **Select and move** picks anything you added: drag it to move it, drag its corner to resize it, press **Delete** to remove it, use the arrow keys to nudge it. **Undo** (or Ctrl+Z) goes back a step. The arrows at the top go to the previous or next page. A card with changes shows how many; a signed page shows **Signed**.
 

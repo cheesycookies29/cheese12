@@ -8,6 +8,7 @@ import { api } from '../api.js';
 import { ctx } from '../state.js';
 import { html, mount, toast, confirmDialog, modal } from '../ui.js';
 import { icon, glyph } from '../icons.js';
+import { drawGeometry, toSvg, turnPoints } from '/shared/pdf-draw.js';
 import { openPageEditor } from './pdf-editor.js';
 import { PDF_LIMITS, PDF_DIRECT_EXTS, PDF_BROWSER_IMAGES, PDF_ACCEPT, PDF_SIZES, PDF_KIND_TAG, PDF_EXPORT_FORMATS, PDF_PICTURE_DPI } from '/shared/pdf-studio.js';
 import { zipStore } from '../zip-store.js';
@@ -197,6 +198,12 @@ export async function pdfStudioView(el) {
     const font = (e) => `font:${e.italic ? 'italic ' : ''}${e.bold ? '700 ' : ''}calc(${e.size / dw} * 100cqw)/1.2 ${{ serif: 'Times, serif', mono: 'Courier, monospace' }[e.family] || 'Helvetica, Arial, sans-serif'};color:${e.color}`;
     return html`<span class="ps-marks" aria-hidden="true">${list.map((e) => {
       if (e.type === 'image') return html`<img src="${e.data}" alt="" style="left:${pct(e.x, dw)};top:${pct(e.y, dh)};width:${pct(e.w, dw)};height:${pct(e.h, dh)}" />`;
+      if (e.type === 'draw') {
+        const g = drawGeometry(e);
+        const pad = (e.width || 0) / 2 + (e.kind === 'arrow' ? e.width * 2 + 4 : 2);
+        const round = e.kind !== 'rect';
+        return html`<svg class="draw ${e.kind === 'marker' ? 'marker' : ''}" viewBox="${e.x - pad} ${e.y - pad} ${e.w + 2 * pad} ${e.h + 2 * pad}" preserveAspectRatio="none" style="left:${pct(e.x - pad, dw)};top:${pct(e.y - pad, dh)};width:${pct(e.w + 2 * pad, dw)};height:${pct(e.h + 2 * pad, dh)}"><g opacity="${e.opacity}">${g.fill ? html`<path d="${toSvg(g.fill)}" fill="${e.fill}" />` : ''}${g.stroke ? html`<path d="${toSvg(g.stroke)}" fill="none" stroke="${e.color}" stroke-width="${e.width}" stroke-linecap="${round ? 'round' : 'butt'}" stroke-linejoin="${round ? 'round' : 'miter'}" />` : ''}${g.head ? html`<path d="${toSvg(g.head)}" fill="${e.color}" />` : ''}</g></svg>`;
+      }
       if (e.type === 'box' || e.type === 'highlight') return html`<i class="${e.type}" style="left:${pct(e.x, dw)};top:${pct(e.y, dh)};width:${pct(e.w, dw)};height:${pct(e.h, dh)};background:${e.color}"></i>`;
       if (e.type === 'text') return html`<b style="left:${pct(e.x, dw)};top:${pct(e.y, dh)};${e.w ? `width:${pct(e.w, dw)};` : ''}${font(e)}">${e.text}</b>`;
       if (e.type === 'mark') return html`<i class="mark" style="left:${pct(e.x, dw)};top:${pct(e.y, dh)};width:${pct(e.size, dw)};height:${pct(e.size, dh)};color:${e.color}">${icon(e.kind === 'cross' ? 'x' : e.kind === 'dot' ? 'circle' : 'check', 12)}</i>`;
@@ -428,10 +435,12 @@ export async function pdfStudioView(el) {
     const move = (x, y) => (cw ? [H - y, x] : [y, W - x]);
     for (const e of p.edits || []) {
       if (e.type === 'replace') continue;
-      if (e.type === 'box' || e.type === 'highlight') {
+      if (e.type === 'box' || e.type === 'highlight' || e.type === 'draw') {
         const [a, b] = move(e.x, e.y);
         const [c, d] = move(e.x + e.w, e.y + e.h);
         Object.assign(e, { x: Math.min(a, c), y: Math.min(b, d), w: Math.abs(c - a), h: Math.abs(d - b) });
+        // A drawing's points across its box turn with it.
+        if (e.points) e.points = turnPoints(e.points, cw);
       } else {
         const w = e.type === 'image' ? e.w : e.type === 'mark' ? e.size : e.w || (e.size || 12) * 6;
         const h = e.type === 'image' ? e.h : e.type === 'mark' ? e.size : (e.size || 12) * 1.2;

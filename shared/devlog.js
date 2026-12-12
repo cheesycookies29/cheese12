@@ -29,6 +29,19 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.92.0-alpha',
+    date: '2026-12-12',
+    title: 'PDF Studio: paint tools, an eyedropper and picture tools',
+    modules: ['system'],
+    notes: 'Asked for: "for the PDF editor, add paint tools and eyedrop tools. better to check n8n repositories for picture editing tools." n8n\'s Edit Image node (blur, border, crop, draw: line, rectangle with a corner radius, circle; rotate, transparent colour) was the model for the picture tools; it has no freehand painting or eyedropper, which are CORE\'s own. Drawings are one new kind of change, draw (shared/pdf-draw.js), written into the PDF as vector paths; the picture tools work in the browser on a copy of the picture as added.',
+    changes: [
+      ['new', 'system', 'PDF Studio page editor: Pen, Marker, Shapes (rectangle with fill and rounded corners, ellipse, line, arrow; Shift for square, circle, 45°) and Eraser, each with its colour, thickness and opacity kept in the browser; drawings can be selected by their line, moved, resized, recoloured and removed, and turn with the page.'],
+      ['new', 'system', 'PDF Studio page editor: an Eyedropper (a tool, a button by every colour, Alt-click with the paint tools) takes a colour from the page for what is selected or for the next drawing; picked colours are kept under Recent; in Chrome and Edge, any colour on the screen.'],
+      ['new', 'system', 'PDF Studio page editor: picture tools for a picture or signature you add (after n8n\'s Edit Image): turn, flip, crop, make a colour see-through (Remove the white, or a picked colour, with How close), border, rounded corners, blur, black and white, and Back to the original.'],
+      ['fixed', 'system', 'Bug hunt: a stroke or shape drawn past the page\'s edge stops at the edge (it was refused at export); a page of handwriting is not held to the 300 changes of a page (drawings have their own 1,500, and strokes keep only the points they need); a picture change made just before going to another page is kept; rounded corners work in older browsers.'],
+    ],
+  },
+  {
     version: '0.91.0-alpha',
     date: '2026-12-12',
     title: 'PDF Studio: logos keep their see-through background',

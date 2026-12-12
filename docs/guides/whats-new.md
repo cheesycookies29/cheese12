@@ -9,6 +9,12 @@ order: 2
 
 ## December 2026
 
+### PDF Studio: paint tools, an eyedropper and picture tools (0.92.0)
+
+- **Draw on a page** in the page editor: **Pen**, **Marker**, **Shapes** (rectangle, ellipse, line, arrow) and an **Eraser**. Each has its own colour, thickness and opacity, and what you draw is drawn into the PDF crisply at any size. See [Draw and paint on a page](pdf-studio#draw-and-paint-on-a-page).
+- **Eyedropper**: take a colour from the page (a logo's, a heading's) for text, white-out, drawings or marks; picked colours stay under **Recent** in every colour field. See [Pick a colour from the page](pdf-studio#pick-a-colour-from-the-page-eyedropper).
+- **Picture tools** for a picture or signature you add: turn, flip, crop, make a colour see-through (remove a white background), border, rounded corners, blur, and black and white. See [Change a picture or a signature](pdf-studio#change-a-picture-or-a-signature).
+
 ### PDF Studio: logos keep their see-through background (0.91.0)
 
 - **A logo in a PDF's header no longer shows on a black square** in PDF Studio's pages and the page editor. Pictures with a see-through background, as LibreOffice, Word and design tools save them, show as they print. See [PDF Studio](pdf-studio#questions).
