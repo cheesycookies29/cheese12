@@ -68,7 +68,7 @@ not S; PL-117 and UIS-PL-35 are L, not M; LMS-PL-06 and LMS-PL-15 cannot be size
 | The head of office as the signatory (PL-37, 41, 46) | The form names the accountable officer | Add the head as a "Noted by" slot, never the preparer; the name is frozen at signing (F4) |
 | Free-text remarks on the TOR (UIS-PL-53) | The TOR only prints from the posted record | The remark comes from the requirements not yet met, in wording from a fixed list |
 | An exam lockdown that stops students opening other tabs (LMS-PL-14) | A browser cannot do it | Honest integrity options: shuffled questions and choices, one question at a time, time limits, and a log of leaving the page (with the DPO's approval). Safe Exam Browser later, as an opt-in |
-| A printed IIRUSP after a one-person disposal (PL-109) | Under COA Circular 2022-004 the report comes before disposal; today one person disposes and the loss posts at once | Two steps: proposed and inspected, then approved by a different person, then written off; one number for a batch of items |
+| A printed IIRUSP after a one-person disposal (PL-109) | Under COA Circular 2022-004 the report comes before disposal; until Batch 0 one person disposed and the loss posted at once | Two steps: proposed and inspected, then approved by a different person, then written off (built 2026-12-09, Batch 0; the IIRUSP print is still to build); one number for a batch of items |
 
 ## Defects found in what ATLAS does today (Batch 0)
 

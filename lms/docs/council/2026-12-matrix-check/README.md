@@ -85,7 +85,7 @@ are voided), FMIS PL-52, PL-27, LMS-PL-18, LMS-PL-20, HRIS PL-047 and PL-060, an
 - **CSC, 2026:** agency memoranda cite CSC MC No. 05, s. 2026 (a revised Personal Data Sheet) and CSC MC No. 01, s.
   2026 (Wellness Leave: five days a year, not cumulative, forfeited at year end). Both are recorded as "to confirm
   against the circular"; the date format of the new PDS is not stated until it is.
-- **Data privacy:** NPC Circular 16-01 was repealed by NPC Circular 2023-06; new text cites 2023-06.
+- **Data privacy:** NPC Circular 16-01 was repealed by NPC Circular 2023-06. The matrix cites neither; any new text should cite 2023-06.
 - Every other GAM appendix, RA 10931, the CSC leave rules, EO 64's tranches and RA 12009 were checked and are right.
 
 ## Workbook
@@ -98,7 +98,12 @@ are voided), FMIS PL-52, PL-27, LMS-PL-18, LMS-PL-20, HRIS PL-047 and PL-060, an
 - Existing questions corrected for the PDS revision, the Wellness Leave circular and RA 11984. **No new questions were
   added:** the owner is holding the ten new questions, and the three "confirm the default" questions the Advocate
   proposed are held with them.
-- Still open: 36 older Has and Configurable rows have no how-to flow.
+- New how-to flows for HRIS PL-037, PL-052, PL-065 and PL-067. Still open: about 30 older Has and Configurable rows
+  have no how-to flow. PL-033 got none: the Add employee form always proposes the next `EMP-` number and ignores a
+  changed numbering format, so its "a number is given if left blank" cannot be shown from the screen (a fix pending).
+- HRIS PL-041 left the Declined list: a row is never Has and Declined at once, so its note now reads "Redesigned".
+- The ATLAS issues sheet gains two People lines: no holiday list in payroll or leave, and a split pay period paying
+  each part in full; no year-end tax adjustment or BIR 2316.
 
 ## For the owner
 

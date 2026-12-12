@@ -218,8 +218,8 @@ The workbook carries the requesters' names from CBSUA's original file, so it is 
 
 **Owner decision, 2026-11-29: forms through the document catalog.** As in the ERP, every form to be printed is
 uploaded by the CBSUA admin in Document circulation and downloaded there. ATLAS builds no document templates for now,
-so the council's "document templates" mechanism is deferred. Form-only requests (HRIS PL-001, 026, 031, 035, 036, 044;
-FMIS PL-34, 35, 112) are counted as Configurable.
+so the council's "document templates" mechanism is deferred. Form-only requests are Configurable (HRIS PL-031, 035, 044;
+FMIS PL-35, 112); HRIS PL-001, 026, 036 and FMIS PL-34 became Partly on 2026-11-30.
 
 Many requests depend on forms that are CBSUA's own (PDS, appointment papers, payslip, ORS/BURS and DV, cash reports,
 procurement forms, TOR and certifications, and more). The workbook lists them on the sheet **CBSUA form templates**

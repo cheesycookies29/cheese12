@@ -21,7 +21,7 @@ order: 2
 - **A voided check's number is never issued again**, on the same voucher or another: the voucher is paid with the next check. See [Chief Accountant](accountant#void-a-check-payment).
 - **A purchase order cannot be for more than its approved purchase request.** See [Supply Officer](supply-officer#questions).
 - **A school's own account keeps its title once it is used** in an entry, so past reports do not change. See [Chief Accountant](accountant).
-- **Learn: final grades are locked once the grade sheet is submitted**; they open again if the sheet is returned, and once it is posted a grade changes by a grade change request in Academic. So Learn and the student's record always agree. See [Teacher](teacher#give-final-grades).
+- **Learn: final grades are locked once the grade sheet is submitted**; they open again if the sheet is returned, and once it is posted a grade changes by a grade change request in Academic. So a teacher can no longer change a submitted grade in Learn. See [Teacher](teacher#give-final-grades).
 
 ### The top bar's menus open on hover (6 December)
 - With a mouse, the top bar's **Systems**, **Quick access**, **Chat**, **Notifications** and the menu under your name now open when you rest the pointer on them, and close when you move away. Opening this way leaves the keyboard where it was. Click the button to keep a menu open; **Esc** closes it, wherever you are on the page. On phones and tablets, tap as before. See [Getting started](getting-started).
