@@ -9,6 +9,10 @@ order: 2
 
 ## December 2026
 
+### PDF Studio: logos keep their see-through background (0.91.0)
+
+- **A logo in a PDF's header no longer shows on a black square** in PDF Studio's pages and the page editor. Pictures with a see-through background, as LibreOffice, Word and design tools save them, show as they print. See [PDF Studio](pdf-studio#questions).
+
 ### The CORE home: the rest of the design review (0.90.0)
 
 - **The page stays still while it loads.** The Today line, the cards' figures and the forms keep their room while they arrive, so a tap lands where you aimed.

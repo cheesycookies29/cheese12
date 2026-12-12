@@ -183,6 +183,9 @@ No font CORE has can write it. CORE's fonts cover the Latin, Greek and Cyrillic 
 **Why is part of a page a grey box?**
 That part is a picture in a format browsers cannot show (JPEG 2000 or JBIG2, used by some scanners); the page editor says so. It is only how PDF Studio shows it: the picture stays as it is in the PDF you download (use **Preview** to see it).
 
+**A logo shows on a black square.**
+Up to version 0.90, the pages PDF Studio showed lost the see-through background of some pictures: a logo saved from LibreOffice, Word or a design tool could show on black, though the PDF itself was fine. Open the file again: logos and other see-through pictures now show as they print. If you turn such a PDF into Word, a logo saved as a JPEG with a see-through mask can still come out on black there: put the original logo back in Word.
+
 **Why does a page look slightly different in PDF Studio than in my PDF reader?**
 CORE draws each page itself. It shows the PDF's own fonts when they are TrueType fonts (the most common kind, made by Word, Google Docs, browsers and most design tools). Other fonts show in your browser's closest font, so their letters can differ a little (the words and their places are the same). Use **Preview** to see the PDF exactly as it will be.
 

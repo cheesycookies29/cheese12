@@ -813,8 +813,8 @@ function imageUrl(ctx, stream, resources, fill) {
   let channels = cs.kind === 'gray' ? 1 : 3;
   let px;
   if (cs.kind === 'gray') {
-    px = s;
-    if (invert) for (let i = 0; i < px.length; i++) px[i] = 255 - px[i];
+    // Inverted into a copy: a colour key (below) is read from the samples as they are stored.
+    px = invert ? s.map((v) => 255 - v) : s;
   } else if (cs.kind === 'rgb') px = s;
   else {
     px = Buffer.alloc(W * H * 3);
@@ -828,22 +828,86 @@ function imageUrl(ctx, stream, resources, fill) {
       px[i * 3 + 2] = Math.round(v[2] * 255);
     }
   }
-  // A soft mask of the same size becomes the PNG's alpha.
-  const sm = r(d.SMask);
-  if (sm instanceof PdfStream && r(sm.dict.Width) === w && r(sm.dict.Height) === h) {
-    try {
-      const md = decodeStream(ctx.src, sm, w * h * 2 + 1024).data;
-      const alpha = shrink(unpack(md, w, h, 1, num(r(sm.dict.BitsPerComponent), 8), true), 1);
-      const withAlpha = Buffer.alloc(W * H * (channels + 1));
-      for (let i = 0; i < W * H; i++) {
-        for (let k = 0; k < channels; k++) withAlpha[i * (channels + 1) + k] = px[i * channels + k];
-        withAlpha[i * (channels + 1) + channels] = alpha[i];
+  // What is see-through becomes the PNG's alpha: a soft mask or a mask picture of any size, or a
+  // colour key (/Mask [min max …]: a logo's background, often). 0.91: only a soft mask the size of
+  // the picture was read, so a transparent logo from Word or LibreOffice could show on black.
+  let alpha = null;
+  try {
+    alpha = maskAlpha(ctx, d, W, H);
+  } catch { alpha = null; }
+  const key = toArray(r(d.Mask)).map(r);
+  if (!alpha && key.length === 2 * n && key.every((v) => typeof v === 'number')) {
+    const sc = cs.kind === 'indexed' ? 1 : bpc === 16 ? 255 / 65535 : 255 / ((1 << bpc) - 1);
+    alpha = Buffer.alloc(W * H, 255);
+    for (let i = 0; i < W * H; i++) {
+      let inKey = true;
+      for (let c = 0; c < n && inKey; c++) {
+        const v = s[i * n + c];
+        inKey = v >= key[2 * c] * sc - 0.5 && v <= key[2 * c + 1] * sc + 0.5;
       }
-      px = withAlpha;
-      channels += 1;
-    } catch { /* drawn without its mask */ }
+      if (inKey) alpha[i] = 0;
+    }
+  }
+  if (alpha) {
+    const withAlpha = Buffer.alloc(W * H * (channels + 1));
+    for (let i = 0; i < W * H; i++) {
+      for (let c = 0; c < channels; c++) withAlpha[i * (channels + 1) + c] = px[i * channels + c];
+      withAlpha[i * (channels + 1) + channels] = alpha[i];
+    }
+    px = withAlpha;
+    channels += 1;
   }
   return `data:image/png;base64,${encodePng(W, H, channels, px).toString('base64')}`;
+}
+
+// The see-through part of a picture as alpha values, W × H (nearest sample), from its soft mask
+// (/SMask: 0 clear to 255 solid) or its mask picture (/Mask, one bit: 1 is not painted); either
+// may have a size of its own. null when it has neither, or it cannot be read.
+function maskAlpha(ctx, d, W, H) {
+  const r = (x) => ctx.src.resolve(x);
+  const sm = r(d.SMask);
+  const em = r(d.Mask);
+  const soft = sm instanceof PdfStream;
+  const m = soft ? sm : em instanceof PdfStream ? em : null;
+  if (!m) return null;
+  const md = m.dict;
+  const mw = r(md.Width ?? md.W);
+  const mh = r(md.Height ?? md.H);
+  if (!Number.isInteger(mw) || !Number.isInteger(mh) || mw <= 0 || mh <= 0 || mw * mh > MAX_DECODE_PIXELS) return null;
+  const { data, image } = decodeStream(ctx.src, m, mw * mh * 2 + 1024, true);
+  if (image) return null; // a mask kept as a JPEG or JBIG2: drawn without it
+  const bpc = soft ? num(r(md.BitsPerComponent ?? md.BPC), 8) : 1;
+  if (![1, 2, 4, 8, 16].includes(bpc)) return null;
+  const v = unpack(data, mw, mh, 1, bpc, true);
+  const dec = toArray(r(md.Decode ?? md.D)).map(r);
+  const inv = dec.length >= 2 && num(dec[0]) > num(dec[1]);
+  const out = Buffer.alloc(W * H);
+  for (let y = 0; y < H; y++) {
+    const sy = Math.min(mh - 1, Math.floor(((y + 0.5) * mh) / H));
+    for (let x = 0; x < W; x++) {
+      const sx = Math.min(mw - 1, Math.floor(((x + 0.5) * mw) / W));
+      let a = v[sy * mw + sx];
+      if (inv) a = 255 - a;
+      out[y * W + x] = soft ? a : a ? 0 : 255;
+    }
+  }
+  return out;
+}
+
+// A JPEG goes to the browser as it is, so its mask is drawn as an SVG mask over it: a PNG whose
+// alpha is the mask's (null when it has none).
+function jpegMaskUrl(ctx, stream) {
+  const r = (x) => ctx.src.resolve(x);
+  const w = r(stream.dict.Width ?? stream.dict.W);
+  const h = r(stream.dict.Height ?? stream.dict.H);
+  const k = Math.max(1, Math.ceil(Math.sqrt((w * h) / ctx.maxImagePixels)));
+  const W = Math.ceil(w / k);
+  const H = Math.ceil(h / k);
+  const alpha = maskAlpha(ctx, stream.dict, W, H);
+  if (!alpha) return null;
+  const px = Buffer.alloc(W * H * 2);
+  for (let i = 0; i < W * H; i++) px[i * 2 + 1] = alpha[i];
+  return `data:image/png;base64,${encodePng(W, H, 2, px).toString('base64')}`;
 }
 
 // ---------- Running a content stream ----------
@@ -1033,7 +1097,14 @@ function interpret(ctx, data, resources, level) {
           ctx.unshown = (ctx.unshown || 0) + 1;
         } else {
           id = `i${ctx.ids++}`;
-          out.push(`<defs><image id="${id}" width="1" height="1" preserveAspectRatio="none" href="${url}"/></defs>`);
+          // A JPEG's mask over it (0.91: its see-through part showed black).
+          let maskUrl = null;
+          if (!isMask && url.startsWith('data:image/jpeg')) {
+            try { maskUrl = jpegMaskUrl(ctx, xo); } catch { maskUrl = null; }
+          }
+          out.push(maskUrl
+            ? `<defs><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="1" height="1" style="mask-type:alpha"><image width="1" height="1" preserveAspectRatio="none" href="${maskUrl}"/></mask><image id="${id}" width="1" height="1" preserveAspectRatio="none" href="${url}" mask="url(#${id}m)"/></defs>`
+            : `<defs><image id="${id}" width="1" height="1" preserveAspectRatio="none" href="${url}"/></defs>`);
           if (ctx.pictures && !isMask) ctx.urls.set(id, url);
         }
         if (!isMask) ctx.images.set(xo, id);

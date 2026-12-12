@@ -473,3 +473,44 @@ test('a page that is one big picture is shown, not a grey box (QA 0.65.2: a CV e
   assert.match(jpx.svg, /#d9d9d9/);
   assert.match(jpx.error || '', /A picture on this page .*JPEG 2000/, 'one picture, drawn twice');
 });
+
+test('0.91: a transparent logo is never drawn on black: soft masks of another size, colour keys, mask pictures, JPEGs with a mask', () => {
+  // A 4 × 2 RGB logo: black on the left half (its background), red on the right.
+  const rgb = Buffer.alloc(4 * 2 * 3);
+  for (let i = 0; i < 8; i++) if (i % 4 >= 2) rgb[i * 3] = 255;
+  const w = new PdfWriter();
+  const img = (extra) => w.stream({ Type: name('XObject'), Subtype: name('Image'), Width: 4, Height: 2, ColorSpace: name('DeviceRGB'), BitsPerComponent: 8, ...extra }, rgb);
+  // Word and LibreOffice: a soft mask at half the size; other tools: a colour key, or a one-bit mask picture.
+  const half = w.stream({ Type: name('XObject'), Subtype: name('Image'), Width: 2, Height: 1, ColorSpace: name('DeviceGray'), BitsPerComponent: 8 }, Buffer.from([0, 255]));
+  const bits = w.stream({ Type: name('XObject'), Subtype: name('Image'), Width: 4, Height: 2, ImageMask: true, BitsPerComponent: 1 }, Buffer.from([0b11000000, 0b11000000]));
+  const sameSize = w.stream({ Type: name('XObject'), Subtype: name('Image'), Width: 640, Height: 480, ColorSpace: name('DeviceGray'), BitsPerComponent: 8, Decode: [1, 0] }, Buffer.alloc(640 * 480, 200));
+  const grey = w.stream({ Type: name('XObject'), Subtype: name('Image'), Width: 2, Height: 1, ColorSpace: name('DeviceGray'), BitsPerComponent: 8, Decode: [1, 0], Mask: [0, 0] }, Buffer.from([0, 255]));
+  const images = {
+    Im5: grey,
+    Im1: img({ SMask: ref(half) }),
+    Im2: img({ Mask: [0, 0, 0, 0, 0, 0] }),
+    Im3: img({ Mask: ref(bits) }),
+    Im4: w.stream({ Type: name('XObject'), Subtype: name('Image'), Width: 640, Height: 480, ColorSpace: name('DeviceRGB'), BitsPerComponent: 8, Filter: name('DCTDecode'), SMask: ref(sameSize) }, photo),
+  };
+  const c = new Content().image('Im1', 72, 600, 80, 40).image('Im2', 72, 500, 80, 40).image('Im3', 72, 400, 80, 40).image('Im4', 72, 100, 160, 120).image('Im5', 300, 600, 40, 20);
+  w.addPage({ MediaBox: [0, 0, 612, 792], Resources: w.resourcesFor(c, {}, images), Contents: ref(w.stream({}, c.toBuffer())) });
+  const page = renderPage(readPdf(w.toBuffer()), 0);
+  wellFormed(page.svg);
+  safe(page.svg);
+  const pngs = dataUrls(page.svg, 'png').map(readPng);
+  // Each logo: clear where its background is, solid where it is drawn.
+  const logos = pngs.filter((p) => p.width === 4 && p.height === 2);
+  assert.equal(logos.length, 3, 'three logos, each with its alpha');
+  for (const [i, p] of logos.entries()) {
+    assert.equal(p.channels, 4, `logo ${i + 1} has an alpha channel`);
+    const a = (x, y) => p.pixels[(y * 4 + x) * 4 + 3];
+    assert.deepEqual([a(0, 0), a(1, 1), a(2, 0), a(3, 1)], [0, 0, 255, 255], `logo ${i + 1}`);
+  }
+  // The JPEG goes as it is, under an SVG mask with the mask's alpha.
+  assert.match(page.svg, /<mask id="(i\d+)m" maskUnits="userSpaceOnUse" x="0" y="0" width="1" height="1" style="mask-type:alpha"><image [^>]*href="data:image\/png;base64,[^"]+"\/><\/mask><image id="\1" [^>]*href="data:image\/jpeg;base64,[^"]+" mask="url\(#\1m\)"\/>/);
+  // A grey picture with Decode [1 0]: its colour key is the stored value (0), not the value shown (255).
+  const greyPng = pngs.find((p) => p.width === 2 && p.height === 1);
+  assert.deepEqual(greyPng && [...greyPng.pixels], [255, 0, 0, 255], 'stored 0 (shown white) is clear; stored 255 (shown black) is solid');
+  const mask = pngs.find((p) => p.channels === 2 && p.width !== 2);
+  assert.ok(mask && mask.pixels[1] === 55, 'the JPEG\'s mask keeps its values, inverted by its Decode as LibreOffice writes it');
+});

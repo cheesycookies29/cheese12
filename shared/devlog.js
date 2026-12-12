@@ -29,6 +29,16 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.91.0-alpha',
+    date: '2026-12-12',
+    title: 'PDF Studio: logos keep their see-through background',
+    modules: ['system'],
+    notes: 'Asked for: "some headers appear like this for the pdf tool" (an LTDC logo on a black square in a Bill of Materials). The page drawing ignored four ways a PDF marks a picture\'s see-through parts: a soft mask of another size than the picture, a soft mask on a JPEG (LibreOffice writes logos this way, with an inverted Decode), a colour-key mask and a one-bit mask picture. All four are now applied; a JPEG with a mask is drawn with an SVG alpha mask.',
+    changes: [
+      ['fixed', 'system', 'PDF Studio: a logo or other picture with a see-through background no longer shows on a black square in the pages and the page editor (PDFs from LibreOffice, Word and design tools). The PDF you download was never affected.'],
+    ],
+  },
+  {
     version: '0.90.0-alpha',
     date: '2026-12-11',
     title: 'CORE home: the design review\'s remaining findings',
