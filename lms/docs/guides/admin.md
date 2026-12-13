@@ -712,7 +712,7 @@ Both settings are also in the **Settings center** (*Document circulation*), with
 2. Choose **Add demo data** (or **Refresh demo data** when it is already there).
 3. To take it out, choose **Remove demo data** and confirm.
 
-The demo school is added next to your own data, at your first campus and three demo campuses. Removing it removes every demo record and signs the demo accounts out; your own records stay. **Refresh demo data** puts the demo school back as it was first added, with its applicants' documents and HR's review of them.
+The demo school is added next to your own data, at your first campus and three demo campuses. Its names and numbers look like a real school's: terms such as *1st Semester, AY 2026–2027*, student numbers such as *2025-0101*, plantilla items such as *INST1-0412-2026*. Where one of your own terms or campuses already has the name, the demo's gets *(demo)* after it; its accounts' usernames end in *.demo*. Remove the demo before your school starts using ATLAS. Removing it removes every demo record and signs the demo accounts out; your own records stay. **Refresh demo data** puts the demo school back as it was first added, with its applicants' documents and HR's review of them.
 
 If your own records use a demo job opening (a real person applied to it, or HR appointed someone real on it), refreshing or removing the demo keeps that opening, and the plantilla item it uses, as your own records, marked *Kept from the demo data*, so nothing of yours points at a deleted record. **Demo data & backup** says so before you choose, and the message after names what was kept. Delete or close them yourself when you no longer need them.
 

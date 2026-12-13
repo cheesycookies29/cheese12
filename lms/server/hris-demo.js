@@ -135,6 +135,14 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
   hrisAccount('payroll', 'payroll.demo', 'Benjamin Soriano', [main.id]);
   hrisAccount('staff', 'staff.demo', 'Nestor Abello', [main.id]);
 
+  // A position's code in an item number: its initials (or a one-word title's first four letters) and
+  // its rank as a number: Instructor III → INST3, Administrative Officer II → AO2.
+  const itemCode = (title) => {
+    const words = title.replace(/\s*\(.*\)$/, '').split(/\s+/).filter(Boolean);
+    const rank = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'].indexOf(words.at(-1)) + 1;
+    if (rank) words.pop();
+    return (words.length === 1 ? words[0].slice(0, 4) : words.map((w) => w[0]).join('')).toUpperCase() + (rank || '');
+  };
   const campusCode = (e) => (data.campuses.find((c) => c.id === e.campusId)?.code || 'CAM').toUpperCase();
   const emps = PEOPLE.map(([firstName, lastName, gender, position, department, category, payType, rate, campus, username, extra]) => {
     const emp = add('employees', {
@@ -326,8 +334,8 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
         const years = Math.max(0, Number(today.slice(0, 4)) - Number(e.hireDate.slice(0, 4)));
         Object.assign(e, { salaryGrade: sg, step: Math.min(8, 1 + Math.floor(years / 3)), payType: 'monthly', minimumWageEarner: false });
         e.rate = salaryFor(e.salaryGrade, e.step, today);
-        // A demo item number (DBM issues the real ones), unique within the demo.
-        const base = `DEMO-${campusCode(e)}-${e.position.replace(/[^A-Z]/g, '') || 'POS'}${sg}-${e.hireDate.slice(0, 4)}`;
+        // An item number in DBM's style (position code, campus, year created; DBM issues the real ones), unique within the demo.
+        const base = `${itemCode(e.position)}-${campusCode(e)}-${e.hireDate.slice(0, 4)}`;
         let no = base;
         for (let k = 2; itemNos.has(no); k++) no = `${base}-${k}`;
         itemNos.add(no);

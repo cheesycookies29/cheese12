@@ -55,7 +55,7 @@ A first tour with the demo school. It takes about ten minutes.
 
 1. Open **Plantilla**. Each row is one position (item) as DBM issued it: the item number, position title and salary grade, the office, campus and fund source, the status, the incumbent and the authorized and actual salaries a year. The cards at the top count the **Filled**, **Vacant** and **Unfunded** items and add up the salaries: **Authorized a year, funded** counts the filled and vacant items, and says what it comes to with the unfunded ones, which is the table's **Total, all items** and the PSIPOP's total.
 2. Under **Filled, vacant and unfunded**, pick **Vacant**. Four items are left, three of them with a job opening already.
-3. Choose **DEMO-ADOF2-0107-2026** (Administrative Officer II). It has no incumbent, the authorized annual salary comes from the salary schedule (SG 11, step 1, × 12), and its job opening is listed. **Post a job opening** starts another from it.
+3. Choose **ADOF2-0107-2026** (Administrative Officer II). It has no incumbent, the authorized annual salary comes from the salary schedule (SG 11, step 1, × 12), and its job opening is listed. **Post a job opening** starts another from it.
 4. Go back and choose a filled item. The **Incumbent** card shows the person's name, sex, date of birth, TIN, GSIS no., status of appointment and actual salary, read from their employee record.
 
 ![People → Plantilla at Main Campus and Sipocot](hr-plantilla.jpg)

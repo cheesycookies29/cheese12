@@ -661,7 +661,7 @@
   "user": "hr.demo",
   "url": "/hris/#/plantilla?status=vacant",
   "click": [
-   "text=DEMO-ADOF2-0107-2026"
+   "text=ADOF2-0107-2026"
   ],
   "wait": 1000
  },

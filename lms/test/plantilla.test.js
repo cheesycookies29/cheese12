@@ -436,6 +436,6 @@ test('demo data: one item per demo employee with a government item, vacant and u
   assert.equal(items.filter((i) => i.status === 'unfunded').length, 1);
   assert.ok(!data.employees.some((e) => e.demo && ['Job order', 'Contract of service'].includes(e.appointment) && items.some((i) => i.incumbentId === e.id)));
   // The demo job openings come from their vacant items.
-  const opening = data.jobOpenings.find((o) => o.plantillaItem === 'DEMO-INST1-0412-2026');
-  assert.equal(opening.plantillaItemId, items.find((i) => i.itemNo === 'DEMO-INST1-0412-2026').id);
+  const opening = data.jobOpenings.find((o) => o.plantillaItem === 'INST1-0412-2026');
+  assert.equal(opening.plantillaItemId, items.find((i) => i.itemNo === 'INST1-0412-2026').id);
 });

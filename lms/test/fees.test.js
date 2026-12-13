@@ -614,7 +614,7 @@ test('demo: added, refreshed and removed with everything else, nothing left poin
   assert.ok(d().finReceipts.some((r) => r.no === paidReq.orNo && r.orderOfPaymentId === paidReq.orderId));
   // One hold, and last term's officially enrolled: some of the waiting sheet's class are not (E3, E5).
   assert.deepEqual(d().studentHolds.map((h) => [h.office, h.studentId]), [['Library', by('paolo.demo').id]]);
-  const past = d().terms.find((t) => t.demo && t.name === 'Demo: Previous Term');
+  const past = d().terms.find((t) => t.demo && t.demoKey === 'past');
   assert.ok(d().registrations.filter((r) => r.termId === past.id && r.status === 'enrolled').length > 20);
   const rafael = ops.find((o) => o.studentId === by('rafael.demo').id);
   assert.equal(rafael.payments.length, 1, 'paid with a demo official receipt');
@@ -634,7 +634,7 @@ test('demo: added, refreshed and removed with everything else, nothing left poin
   };
   assert.deepEqual((await (await client('cashier.demo')).get('/api/finance/orders-of-payment')).rows.map((o) => o.kind).sort(), ['assessment', ...Array(d().documentRequests.filter((r) => r.status === 'requested').length).fill('document')].sort());
   assert.equal((await (await client('accountant.demo')).get('/api/fees/schedules?status=submitted')).length, 1);
-  const demoTerm = d().terms.find((t) => t.demo && t.name === 'Demo: Current Term');
+  const demoTerm = d().terms.find((t) => t.demo && t.demoKey === 'current');
   assert.ok((await (await client('student.demo')).get(`/api/academic/my/assessment?termId=${demoTerm.id}`)).assessment);
   check();
   // A real schedule, made while the demo is loaded, copied from a demo one.

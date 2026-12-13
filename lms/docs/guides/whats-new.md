@@ -9,6 +9,9 @@ order: 2
 
 ## December 2026
 
+### Demo data that looks like a real school (13 December)
+- **Real names in the demo.** The demo's terms are named as a school names them (*1st Semester, AY 2026–2027* and the semester before it, from today's date), students have student numbers by the year they entered (*2025-0101*), fee schedules and plantilla items have ordinary names and numbers, and an enrollment's history shows who did each step (the student, the registrar) instead of *Demo data*. Every demo record is still marked as demo and goes with **Remove demo data**. See [Administrator](admin#add-or-remove-the-demo-school) and [Registrar](registrar#4-look-at-the-terms).
+
 ### PDF Studio: the document's own fonts and design, drawing and picture tools (12 December)
 - **Files keep their design.** Word, OpenDocument, Rich Text and .doc files keep their page size and margins, headers and footers, fonts, colours, spacing and tables; Excel sheets keep their column widths, fills and borders; PowerPoint and OpenDocument presentations are drawn slide by slide as they look. A font that is not in the file is replaced by one with the same letter widths, and Greek and Cyrillic letters are now kept instead of **?**. See [PDF Studio](pdf-studio#turn-a-word-excel-or-powerpoint-file-into-a-pdf).
 - **Changed text in the document's own font.** The page editor names a line's font (*DM Sans Bold*, not a code) and writes your new words in it, says as you type when the file's copy lacks a letter, and lists the page's **Styles in this document** and its colours. See [PDF Studio](pdf-studio#change-the-text-on-a-page).

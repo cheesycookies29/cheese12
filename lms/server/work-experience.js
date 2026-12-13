@@ -275,7 +275,7 @@ export function addWorkExperienceDemo(data, today, { employees, applicant }) {
   const add = (kind, id, rows, verifiedBy = '') => rows.forEach((r, i) => {
     const { entry, error } = cleanEntry(r, today);
     if (error) throw new Error(`Demo work experience: ${error}`);
-    list.push({ id: randomUUID(), demo: true, ownerKind: kind, ownerId: id, order: i + 1, ...entry, verified: verifiedBy && r.verified !== false ? { at, by: verifiedBy, byId: null } : null, createdAt: at, createdBy: 'Demo data' });
+    list.push({ id: randomUUID(), demo: true, ownerKind: kind, ownerId: id, order: i + 1, ...entry, verified: verifiedBy && r.verified !== false ? { at, by: verifiedBy, byId: null } : null, createdAt: at, createdBy: 'Human Resources' });
   });
   const HR = 'Josefina Dimaculangan';
   for (const [emp, rows, by] of employees) if (emp) add('employee', emp.id, rows, by ?? HR);
@@ -284,7 +284,7 @@ export function addWorkExperienceDemo(data, today, { employees, applicant }) {
       from: '2024-06-17', present: true, position: 'Part-time Instructor', office: 'College of Information Technology', agency: 'Example Private College', location: 'Naga City, Camarines Sur',
       supervisor: 'Dean, College of Information Technology', appointmentStatus: 'Part-time', government: false, monthlySalary: 18000,
       duties: 'Teaches two sections of Computer Programming 1 and one of Data Structures each semester; prepares the course packs and grades the laboratory exercises.',
-      accomplishments: ['Wrote the laboratory manual for Computer Programming 1 now used by the department', 'Coached the team that placed second in the regional programming contest (demo)'],
+      accomplishments: ['Wrote the laboratory manual for Computer Programming 1 now used by the department', 'Coached the team that placed second in the regional programming contest'],
     },
     {
       from: '2021-07-01', to: '2024-05-31', position: 'Junior Web Developer', office: 'Software Team', agency: 'Example Software Services, Inc.', location: 'Pili, Camarines Sur',

@@ -152,7 +152,7 @@ test('demo data is added next to real data and removed cleanly', async () => {
   // The real current term stays current; the demo term is listed next to it.
   const terms = await demoStudent.get('/api/enrollment/terms');
   assert.equal(terms.find((t) => t.current).name, 'First Semester');
-  const demoTerm = terms.find((t) => t.name === 'Demo: Current Term');
+  const demoTerm = terms.find((t) => t.demoKey === 'current');
   const catalog = await demoStudent.get(`/api/enrollment/catalog?termId=${demoTerm.id}`);
   assert.equal(catalog.term.open, true, 'demo enrollment is open around today');
   assert.ok(catalog.sections.length >= 8);

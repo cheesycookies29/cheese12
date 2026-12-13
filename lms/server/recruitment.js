@@ -907,19 +907,19 @@ export function addRecruitmentDemo(data, today, { main, person, userByName, now 
     return rec;
   };
   const instructor = opening({
-    title: 'Instructor I', plantillaItem: 'DEMO-INST1-0412-2026', salaryGrade: 12, office: 'College of Computing', vacancies: 2,
+    title: 'Instructor I', plantillaItem: 'INST1-0412-2026', salaryGrade: 12, office: 'College of Computing', vacancies: 2,
     education: "Master's degree in Information Technology, Computer Science or a related field", training: 'None required', experience: 'None required', eligibility: 'None required (RA 1080 for a licensed profession, where it applies)',
     description: 'Teaches undergraduate programming and laboratory courses, advises students and takes part in extension work.', closingDate: plus(21), audience: 'all', status: 'open',
     categoryId: 'faculty', templateId: 'faculty-example',
   });
   const officer = opening({
-    title: 'Administrative Officer II', plantillaItem: 'DEMO-ADOF2-0107-2026', salaryGrade: 11, office: 'Human Resources', vacancies: 1,
+    title: 'Administrative Officer II', plantillaItem: 'ADOF2-0107-2026', salaryGrade: 11, office: 'Human Resources', vacancies: 1,
     education: "Bachelor's degree relevant to the job", training: 'None required', experience: 'None required', eligibility: 'Career Service (Professional) or second-level eligibility',
     description: 'Open to the school\'s employees for promotion or transfer: keeps personnel records, prepares appointments and service records.', closingDate: plus(14), audience: 'internal', status: 'open',
     categoryId: 'non-teaching', templateId: 'non-teaching-example',
   });
   const lab = opening({
-    title: 'Laboratory Technician I', plantillaItem: 'DEMO-LABT1-0033-2026', salaryGrade: 6, office: 'College of Agriculture',
+    title: 'Laboratory Technician I', plantillaItem: 'LABT1-0033-2026', salaryGrade: 6, office: 'College of Agriculture',
     education: 'Completion of two years of college studies', training: 'None required', experience: 'None required', eligibility: 'Career Service (Subprofessional) or first-level eligibility',
     closingDate: plus(30), audience: 'all', status: 'open', createdAt: at(2),
     categoryId: 'non-teaching', templateId: 'non-teaching-example',
@@ -927,7 +927,7 @@ export function addRecruitmentDemo(data, today, { main, person, userByName, now 
   // A closed opening, decided weeks ago: its applicants were rated, and one who was not selected is
   // in the pool of applicants.
   const assistant = opening({
-    title: 'Administrative Assistant III', plantillaItem: 'DEMO-ADAS3-0215-2026', salaryGrade: 9, office: 'Accounting Office',
+    title: 'Administrative Assistant III', plantillaItem: 'ADAS3-0215-2026', salaryGrade: 9, office: 'Accounting Office',
     education: 'Completion of two years of college studies', training: '4 hours of relevant training', experience: '1 year of relevant experience', eligibility: 'Career Service (Subprofessional) or first-level eligibility',
     description: 'Keeps the accounting office\'s files and vouchers, and prepares routine reports.', closingDate: plus(-45), audience: 'all', status: 'closed', createdAt: at(80),
     categoryId: 'non-teaching', templateId: 'non-teaching-example',
@@ -1057,7 +1057,7 @@ export function addRecruitmentDemo(data, today, { main, person, userByName, now 
     employees: [
       [staffEmp, staffEmp && [
         { ...heldNow(staffEmp, 'Runs the library\'s collection, circulation and reference services; supervises the library aides and prepares the monthly report.', ['Set up the barcode check-out of the reserve section', 'Kept the personnel files of the library complete']), supervisor: 'Vice President for Academic Affairs' },
-        { from: before(staffEmp, 4), to: dayBefore(staffEmp.hireDate), position: 'Librarian I', office: 'Municipal Library', agency: 'Municipality of Example (demo)', location: 'Camarines Sur', supervisor: 'Municipal Administrator', appointmentStatus: 'Casual', government: true, salaryGrade: 11, step: 1, monthlySalary: 27000, duties: 'Catalogued new books and ran the reading programs for schools.', accomplishments: [], verified: false },
+        { from: before(staffEmp, 4), to: dayBefore(staffEmp.hireDate), position: 'Librarian I', office: 'Municipal Library', agency: 'Municipality of San Isidro', location: 'Camarines Sur', supervisor: 'Municipal Administrator', appointmentStatus: 'Casual', government: true, salaryGrade: 11, step: 1, monthlySalary: 27000, duties: 'Catalogued new books and ran the reading programs for schools.', accomplishments: [], verified: false },
       ]],
       [teacherEmp, teacherEmp && [heldNow(teacherEmp, 'Teaches programming and database courses; advises capstone projects.', ['Prepared the course syllabi for the curriculum review'])]],
       [hrEmp, hrEmp && [heldNow(hrEmp, 'Heads recruitment, appointments and personnel records.')], ''],
@@ -1065,7 +1065,7 @@ export function addRecruitmentDemo(data, today, { main, person, userByName, now 
   });
   if (ramonUser) {
     data.workExperience.push(...[
-      { from: '2021-03-01', to: plus(-80), position: 'Records Clerk', office: 'Municipal Treasurer\'s Office', agency: 'Municipality of Example (demo)', location: 'Camarines Sur', supervisor: 'Municipal Treasurer', appointmentStatus: 'Casual', government: true, salaryGrade: 3, step: 1, monthlySalary: 13000, duties: 'Kept the treasurer\'s files, logbooks and vouchers; prepared routine reports.', accomplishments: ['Indexed eight years of vouchers for the COA audit'] },
+      { from: '2021-03-01', to: plus(-80), position: 'Records Clerk', office: 'Municipal Treasurer\'s Office', agency: 'Municipality of San Isidro', location: 'Camarines Sur', supervisor: 'Municipal Treasurer', appointmentStatus: 'Casual', government: true, salaryGrade: 3, step: 1, monthlySalary: 13000, duties: 'Kept the treasurer\'s files, logbooks and vouchers; prepared routine reports.', accomplishments: ['Indexed eight years of vouchers for the COA audit'] },
     ].map((e, i) => ({ id: randomUUID(), demo: true, ownerKind: 'applicant', ownerId: ramonUser.id, order: i + 1, present: false, ...e, verified: { at: at(55), by: HR, byId: hrId }, createdAt: at(74), createdBy: ramonUser.name })));
     // Appointed (PL-025): the appointment form and the oath issued, made an employee; the
     // assumption is still to be recorded.

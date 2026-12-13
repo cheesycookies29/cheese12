@@ -17,6 +17,18 @@ import { addPerfDemo, removePerfDemo } from './hris-perf.js';
 import { addClearanceDemo, removeClearanceDemo } from './hris-clearance.js';
 
 export const DEMO_PASSWORD = 'demo1234';
+const REGISTRAR = 'Rosa Villanueva'; // the demo registrar: enrollments, holidays and events are hers
+
+// The demo terms' names, from the current term's start date, as a Philippine school names them:
+// 1st Semester from August, 2nd Semester from January, the Midyear Term in June and July. The
+// previous term is the one before it. schoolYear: the year the current school year began.
+export function demoTermNames(start) {
+  const y = Number(start.slice(0, 4)), m = Number(start.slice(5, 7));
+  const ay = (from) => `AY ${from}–${from + 1}`;
+  if (m >= 8) return { current: `1st Semester, ${ay(y)}`, past: `2nd Semester, ${ay(y - 1)}`, schoolYear: y };
+  if (m <= 5) return { current: `2nd Semester, ${ay(y - 1)}`, past: `1st Semester, ${ay(y - 1)}`, schoolYear: y - 1 };
+  return { current: `Midyear Term ${y}`, past: `2nd Semester, ${ay(y - 1)}`, schoolYear: y - 1 };
+}
 const COLLECTIONS = ['guardianLinks', 'campuses', 'programs', 'terms', 'courses', 'sections', 'enrollments', 'lessons', 'announcements', 'assignments', 'submissions', 'attempts', 'resources', 'attendance', 'news', 'events', 'users', 'employees', 'timeEntries', 'requests', 'payrollRuns', 'curricula', 'academicRecords', 'gradeSheets', 'documentRequests'];
 
 export function demoStatus(data) {
@@ -123,9 +135,12 @@ export function addDemo(data, today, files = null) {
   ]) P[code] = add('programs', { code: data.programs.some((p) => p.code === code) ? `${code}-DEMO` : code, name, description });
   const ALL = Object.keys(P);
 
-  // ----- Terms: one finished (grades, for prerequisites), one with enrollment open now -----
-  const past = add('terms', { name: 'Demo: Previous Term', startDate: addDays(today, -200), endDate: addDays(today, -80), enrollStart: addDays(today, -230), enrollEnd: addDays(today, -195), dropDeadline: addDays(today, -170), status: 'active' });
-  const term = add('terms', { name: 'Demo: Current Term', startDate: addDays(today, -24), endDate: addDays(today, 100), enrollStart: addDays(today, -31), enrollEnd: addDays(today, 20), dropDeadline: addDays(today, 30), status: 'active' });
+  // ----- Terms: one finished (grades, for prerequisites), one with enrollment open now, named as a
+  // school names them (demoKey finds them again) -----
+  const names = demoTermNames(addDays(today, -24));
+  const termName = (name) => (data.terms.some((t) => t.name === name) ? `${name} (demo)` : name);
+  const past = add('terms', { demoKey: 'past', name: termName(names.past), startDate: addDays(today, -200), endDate: addDays(today, -80), enrollStart: addDays(today, -230), enrollEnd: addDays(today, -195), dropDeadline: addDays(today, -170), status: 'active' });
+  const term = add('terms', { demoKey: 'current', name: termName(names.current), startDate: addDays(today, -24), endDate: addDays(today, 100), enrollStart: addDays(today, -31), enrollEnd: addDays(today, 20), dropDeadline: addDays(today, 30), status: 'active' });
   const realCurrent = findById(data.terms, data.settings.currentTermId);
   if (!realCurrent || realCurrent.demo) data.settings.currentTermId = term.id;
 
@@ -165,7 +180,7 @@ export function addDemo(data, today, files = null) {
     role, username: taken('username', username) ? `${username}2` : username, name, email: `${username}@example.edu`,
     status: 'active', mustChangePassword: false, passwordHash: hash, lastLoginAt: new Date(Date.now() - rand() * 6 * 86400000).toISOString(), campusIds: [main.id], ...extra,
   });
-  person('registrar', 'registrar.demo', 'Rosa Villanueva', { campusIds: [main.id, sipocot.id] }); // works at two campuses
+  person('registrar', 'registrar.demo', REGISTRAR, { campusIds: [main.id, sipocot.id] }); // works at two campuses
   const T = {
     maria: person('teacher', 'teacher.demo', 'Maria Santos', { department: 'College of Computing', employeeNo: 'T-1001', campusIds: [main.id, sipocot.id] }), // also teaches at Sipocot
     juan: person('teacher', 'jdelacruz.demo', 'Juan Dela Cruz', { department: 'College of Computing', employeeNo: 'T-1002' }),
@@ -180,9 +195,17 @@ export function addDemo(data, today, files = null) {
     josephine: person('teacher', 'jcabrera.demo', 'Josephine Cabrera', { department: 'College of Business', employeeNo: 'T-1011' }),
     victor: person('teacher', 'vbayani.demo', 'Victor Bayani', { department: 'College of Agriculture', employeeNo: 'T-1012' }),
   };
-  let n = 0;
+  // Student numbers as the default format gives them ({YYYY}-{N4}), the year being the year the
+  // student entered: a second-year entered a school year before the current one.
+  const serials = {};
+  const studentNo = (yearLevel) => {
+    const y = names.schoolYear - (Number(yearLevel) || 1) + 1;
+    let no;
+    do no = `${y}-${String(serials[y] = (serials[y] || 100) + 1).padStart(4, '0')}`; while (taken('studentNo', no));
+    return no;
+  };
   const student = (username, name, program, yearLevel, extra = {}) =>
-    person('student', username, name, { programId: P[program].id, yearLevel, studentNo: `DEMO-${String(++n).padStart(4, '0')}`, ...extra });
+    person('student', username, name, { programId: P[program].id, yearLevel, studentNo: studentNo(yearLevel), ...extra });
   // The students the guides talk about
   const S = {
     carlo: student('student.demo', 'Carlo Reyes', 'BSIT', 2),
@@ -299,7 +322,7 @@ export function addDemo(data, today, files = null) {
     return add('enrollments', {
       studentId: st.id, sectionId: sec.id, courseId: sec.courseId, termId: sec.termId, status, requestedBy: 'student',
       createdAt: when, updatedAt: when, queuedAt: status === 'waitlisted' ? when : undefined, finalGrade: null, passed: null,
-      history: [{ at: when, status, by: 'Demo data', note: 'Added with the demo data.' }], ...extra,
+      history: [{ at: when, status, ...(status === 'enrolled' || status === 'completed' ? { by: REGISTRAR, note: status === 'completed' ? 'Completed; final grade posted.' : 'Enrolled.' } : { by: st.name, note: status === 'waitlisted' ? 'Requested; the section is full.' : 'Requested.' }) }], ...extra,
     });
   };
   const done = (grade) => ({ finalGrade: grade, passed: grade >= data.settings.passingGrade });
@@ -359,8 +382,8 @@ export function addDemo(data, today, files = null) {
       const r = rand();
       if (r < 0.05) {
         const e = enroll(st, sec, 'dropped');
-        e.history.unshift({ at: e.createdAt, status: 'enrolled', by: 'Demo data', note: 'Enrolled.' });
-        e.history.at(-1).note = 'Dropped by the student.';
+        e.history.unshift({ at: e.createdAt, status: 'enrolled', by: REGISTRAR, note: 'Enrolled.' });
+        Object.assign(e.history.at(-1), { by: st.name, note: 'Dropped by the student.' });
         mine.pop();
       } else enroll(st, sec, r < 0.14 ? 'pending' : 'enrolled');
     }
@@ -640,15 +663,15 @@ export function addDemo(data, today, files = null) {
     [null, 'Final examinations week', 'See each class for the time and room.', '', 92, 96, '', '', 'exam'],
     [sipocot, 'Sipocot Campus clean-up drive', 'Bring gloves and a water bottle.', 'Sipocot Campus grounds', 6, 6, '07:00', '10:00', 'activity'],
     [pasacao, 'Pasacao Campus coastal clean-up', '', 'Pasacao beach', 5, 5, '06:00', '09:00', 'activity'],
-    [calabanga, 'Farm visit for first-years', 'Buses leave at 7:00 AM.', 'Calabanga demo farm', 8, 8, '07:00', '15:00', 'activity'],
-  ]) add('events', { campusId: campus?.id ?? null, title, description, location, startDate: addDays(today, start), endDate: addDays(today, end), startTime: from, endTime: to, category, audience: [], noClasses: category === 'holiday', ...extra, createdBy: 'Demo data' });
+    [calabanga, 'Farm visit for first-years', 'Buses leave at 7:00 AM.', 'Calabanga Campus experimental farm', 8, 8, '07:00', '15:00', 'activity'],
+  ]) add('events', { campusId: campus?.id ?? null, title, description, location, startDate: addDays(today, start), endDate: addDays(today, end), startTime: from, endTime: to, category, audience: [], noClasses: category === 'holiday', ...extra, createdBy: REGISTRAR });
   // National holidays (Philippines) from a month ago to five months ahead: no classes.
   const year = Number(today.slice(0, 4));
   for (const y of [year - 1, year, year + 1]) {
     for (const [md, title] of [['01-01', 'New Year\'s Day'], ['04-09', 'Araw ng Kagitingan'], ['05-01', 'Labor Day'], ['06-12', 'Independence Day'], ['08-21', 'Ninoy Aquino Day'], ['08-31', 'National Heroes Day'], ['11-01', 'All Saints\' Day'], ['11-30', 'Bonifacio Day'], ['12-08', 'Feast of the Immaculate Conception'], ['12-24', 'Christmas Eve'], ['12-25', 'Christmas Day'], ['12-30', 'Rizal Day'], ['12-31', 'Last day of the year']]) {
       const date = `${y}-${md}`;
       if (date < addDays(today, -31) || date > addDays(today, 150)) continue;
-      add('events', { campusId: null, title, description: 'National holiday: no classes.', location: '', startDate: date, endDate: date, startTime: '', endTime: '', category: 'holiday', audience: [], noClasses: true, createdBy: 'Demo data' });
+      add('events', { campusId: null, title, description: 'National holiday: no classes.', location: '', startDate: date, endDate: date, startTime: '', endTime: '', category: 'holiday', audience: [], noClasses: true, createdBy: REGISTRAR });
     }
   }
 

@@ -735,7 +735,7 @@ export function addAppointmentDemo(data, today, { application, opening, user, by
     nature: 'original', status: 'Permanent', vice: item?.previousIncumbent?.name || '', viceEmployeeId: '', viceReason: item?.previousIncumbent?.reason || 'retired',
     campusId: opening.campusId, campusName: campusName(data, opening.campusId), office: opening.office, agency: s.agency || data.settings.schoolName, place: s.place || data.hrSettings?.employerAddress || 'Pili, Camarines Sur',
     dateSigned: signed, effectiveDate: day(-28), assumptionDate: '',
-    publicationFrom: localDate(new Date(opening.createdAt)), publicationTo: opening.closingDate, publicationPlace: 'the school\'s website, bulletin boards and the CSC job portal (demo)', deliberationDate: day(-50),
+    publicationFrom: localDate(new Date(opening.createdAt)), publicationTo: opening.closingDate, publicationPlace: 'the school\'s website, bulletin boards and the CSC job portal', deliberationDate: day(-50),
     signatories: Object.fromEntries(Object.entries(DEMO_SIGNATORIES).map(([k, v]) => [k, { name: s.signatories[k].name || v.name, title: s.signatories[k].title || v.title }])),
   };
   const appt = { id: randomUUID(), demo: true, applicationId: application.id, openingId: opening.id, userId: user.id, internal: false, employeeId: null, campusId: opening.campusId, fields, papers: [], confirmed: null, createdAt: at(31), createdBy: by };

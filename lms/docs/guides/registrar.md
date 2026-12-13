@@ -48,7 +48,7 @@ Use the demo school to try the whole job once. Sign in as `registrar.demo` (pass
 
 ### 4. Look at the terms
 
-1. Open **Terms**. You see *Demo: Previous Term* and *Demo: Current Term*, with each term's enrollment window, drop deadline and class dates. *Current* marks the term everyone sees first.
+1. Open **Terms**. You see two terms named as a school names them, for example *2nd Semester, AY 2025–2026* and *1st Semester, AY 2026–2027* (the demo names them from today's date), with each term's enrollment window, drop deadline and class dates. *Current* marks the term everyone sees first.
 
 ### 5. Open ATLAS Academic
 

@@ -54,7 +54,7 @@ export function addAcademicDemo(data, { P, C, past, S, crowd, person, main, rand
   // ----- Curricula -----
   const ids = (codes) => codes.map((c) => C[c].id);
   const curriculum = (program, series, terms, status = 'posted') => add('curricula', {
-    programId: P[program].id, code: P[program].code, series, major: '', status, notes: 'Demo curriculum (a shortened prospectus).',
+    programId: P[program].id, code: P[program].code, series, major: '', status, notes: 'Shortened prospectus: the first-year and second-year subjects.',
     terms: terms.map(([year, term, codes]) => ({ year, term, courseIds: ids(codes) })),
     postedAt: status === 'posted' ? daysAgo(400) : null, postedBy: status === 'posted' ? REG : undefined, updatedAt: daysAgo(400),
   });

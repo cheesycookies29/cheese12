@@ -15,7 +15,7 @@ export function addFeesDemo(data, ctx) {
   const registrar = by('registrar.demo', 'registrar');
   const accountant = by('accountant.demo', 'accountant');
   const cashier = by('cashier.demo', 'cashier');
-  const term = data.terms.find((t) => t.demo && t.id === data.settings.currentTermId) || data.terms.find((t) => t.demo && t.name === 'Demo: Current Term');
+  const term = data.terms.find((t) => t.demo && t.id === data.settings.currentTermId) || data.terms.find((t) => t.demo && t.demoKey === 'current');
   if (!registrar || !accountant || !cashier || !term) return;
   const main = data.campuses[0];
   const as = (u) => ({ post: (p, b = {}) => ctx.invoke(u, 'POST', p, b), put: (p, b = {}) => ctx.invoke(u, 'PUT', p, b) });
@@ -54,16 +54,16 @@ export function addFeesDemo(data, ctx) {
       ...(course('NSTP1') ? [{ kind: 'subject', label: 'NSTP kit', amount: 150, itemId: kits, courseId: course('NSTP1').id }] : []),
       ...(course('PE101') ? [{ kind: 'subject', label: 'PE uniform', amount: 350, itemId: kits, courseId: course('PE101').id }] : []),
     ];
-    const general = R.post('/api/fees/schedules', { termId: term.id, name: 'Demo fee schedule (example amounts)', lines: lines() });
+    const general = R.post('/api/fees/schedules', { termId: term.id, name: 'General fees', lines: lines() });
     R.post(`/api/fees/schedules/${general.id}/submit`);
     A.post(`/api/fees/schedules/${general.id}/approve`);
     if (program('BSCS')) {
-      const cs = R.post('/api/fees/schedules', { termId: term.id, programId: program('BSCS').id, name: 'Demo: BSCS (example amounts, a higher laboratory fee)', lines: lines(400) });
+      const cs = R.post('/api/fees/schedules', { termId: term.id, programId: program('BSCS').id, name: 'BSCS (higher laboratory fee)', lines: lines(400) });
       R.post(`/api/fees/schedules/${cs.id}/submit`);
       A.post(`/api/fees/schedules/${cs.id}/approve`);
     }
     if (program('BSA')) {
-      const bsa = R.post('/api/fees/schedules', { termId: term.id, programId: program('BSA').id, yearLevel: '1', name: 'Demo: BSA first year (example amounts, field laboratory)', lines: [...lines(350), { kind: 'other', label: 'Field laboratory supplies', amount: 250, itemId: other }] });
+      const bsa = R.post('/api/fees/schedules', { termId: term.id, programId: program('BSA').id, yearLevel: '1', name: 'BSA first year (field laboratory)', lines: [...lines(350), { kind: 'other', label: 'Field laboratory supplies', amount: 250, itemId: other }] });
       R.post(`/api/fees/schedules/${bsa.id}/submit`); // waiting for the accountant
     }
 
@@ -77,7 +77,7 @@ export function addFeesDemo(data, ctx) {
     const joshua = student('joshua.manalo'); // an unpaid order of payment
     const carlo = student('student.demo');
 
-    if (camille) R.post(`/api/academic/students/${camille.id}/grants`, { termId: term.id, type: 'tes', mode: 'amount', value: 500, covers: ['subject', 'other'], sponsor: 'CHED-UniFAST', reference: 'TES-DEMO-0042' });
+    if (camille) R.post(`/api/academic/students/${camille.id}/grants`, { termId: term.id, type: 'tes', mode: 'amount', value: 500, covers: ['subject', 'other'], sponsor: 'CHED-UniFAST', reference: `TES-${term.startDate.slice(0, 4)}-0042` });
     if (carlo) R.put(`/api/academic/students/${carlo.id}/fhe`, { termId: term.id, action: 'confirm' });
     if (rafael) R.put(`/api/academic/students/${rafael.id}/fhe`, { termId: term.id, action: 'confirm' });
 
@@ -103,7 +103,7 @@ export function addFeesDemo(data, ctx) {
     // ----- Last term: who was officially enrolled -----
     // Everyone whose grades were posted; of ED101's class (its sheet waits to be posted), every other
     // student only: posting skips the rest, who were never officially enrolled.
-    const past = data.terms.find((t) => t.demo && t.name === 'Demo: Previous Term');
+    const past = data.terms.find((t) => t.demo && t.demoKey === 'past');
     if (past) {
       const posted = new Set(data.academicRecords.filter((r) => r.demo && r.termId === past.id).map((r) => r.studentId));
       const ed = course('ED101') && data.sections.find((x) => x.demo && x.termId === past.id && x.courseId === course('ED101').id);
@@ -115,7 +115,7 @@ export function addFeesDemo(data, ctx) {
         const st = data.users.find((u) => u.id === id);
         data.registrations.push({
           id: randomUUID(), demo: true, studentId: id, termId: past.id, campusId: st?.campusIds?.[0] || main.id, status: 'enrolled', fhe: { decision: null, disqualifications: [] },
-          officialAt: at, officialBy: 'Demo data', officialVia: 'zero', overrideReason: '', history: [{ at, by: 'Demo data', status: 'enrolled', note: 'nothing to pay' }], createdAt: at,
+          officialAt: at, officialBy: registrar.name, officialVia: 'zero', overrideReason: '', history: [{ at, by: registrar.name, status: 'enrolled', note: 'nothing to pay' }], createdAt: at,
         });
       }
     }
@@ -146,7 +146,7 @@ export function addFeesDemo(data, ctx) {
     // ----- UniFAST's validation of the TES grantee (a made-up file) -----
     if (camille?.studentNo) {
       const csv = `Student ID,Last Name,First Name,Validation Status\n${camille.studentNo},Navarro,Camille,Validated\n0000-0000,Dela Cruz,Juana,Validated\n`;
-      R.post('/api/academic/unifast/import', { csv, fileName: 'demo-unifast-tes-validation.csv', termId: term.id, target: 'tes' });
+      R.post('/api/academic/unifast/import', { csv, fileName: 'tes-validation-results.csv', termId: term.id, target: 'tes' });
     }
   } finally {
     ctx.db.save = save;

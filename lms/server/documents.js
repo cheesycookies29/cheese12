@@ -1135,6 +1135,9 @@ export function registerDocuments(route, db, { secrets, limits = null, downloads
     const juan = by('jdelacruz.demo');
     const carlo = by('student.demo');
     if (!registrar || !maria || !carlo) return;
+    // A few of the demo's second-years, with their own student numbers.
+    const deansList = () => ['Student no.,Name,Program,GWA', ...D.users.filter((u) => u.demo && u.role === 'student' && Number(u.yearLevel) === 2).slice(0, 4)
+      .map((u, i) => `${u.studentNo},${u.name},${(D.programs || []).find((p) => p.id === u.programId)?.code || ''},${(1.25 + i * 0.25).toFixed(2)}`)].join('\n') + '\n';
     const folder = (name, owner, parentId = null, acl = []) => {
       const f = { id: randomUUID(), parentId, name, kind: 'shared', ownerId: owner.id, acl, inherit: true, createdAt: now(), createdBy: owner.id, trashedAt: null, legalHold: false, demo: true };
       D.docFolders.push(f);
@@ -1155,7 +1158,7 @@ export function registerDocuments(route, db, { secrets, limits = null, downloads
     file(policies, registrar, 'Data privacy notice.pdf', pdf('Data privacy notice', ['The school keeps your records under the Data Privacy Act of 2012 (RA 10173).', 'Ask the registrar to see or correct your records.']), { classification: 'public', status: 'final', tags: ['policy', 'privacy'] });
     const registrarFiles = folder("Registrar's Office", registrar, null, [grant('department', "Registrar's Office", 'edit')]);
     file(registrarFiles, registrar, 'Enrollment checklist.txt', Buffer.from('Enrollment checklist\n\n1. Form 138 or transcript of records\n2. Certificate of good moral character\n3. PSA birth certificate\n4. Two 2x2 pictures\n'), { tags: ['enrollment'] });
-    file(registrarFiles, registrar, 'Graduation candidates 2026.csv', Buffer.from('Student no.,Name,Program,Units earned\nDEMO-0101,Bea Mendoza,BSIT,142\nDEMO-0102,Paolo Garcia,BSIT,139\n'), { classification: 'confidential', tags: ['graduation'] });
+    file(registrarFiles, registrar, 'Dean\'s list candidates, second year.csv', Buffer.from(deansList()), { classification: 'confidential', tags: ['graduation'] });
     const received = folder('Enrollment documents (received)', registrar, registrarFiles.id);
     file(received, registrar, 'Form 138 - Lea Fernandez.pdf', pdf('Form 138 (report card)', ['Learner: Lea Fernandez', 'Grade 12, STEM', 'General average: 91']), { source: 'link-upload', reviewed: false, sender: { name: 'Lea Fernandez', email: 'lea.fernandez@example.com' }, description: 'My report card for enrollment. Thank you!' });
     const computing = folder('College of Computing', maria, null, [grant('department', 'College of Computing', 'edit')]);
