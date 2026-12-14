@@ -14,14 +14,24 @@ export function carousel({ wrap, track, arrows, prev, next, dots, label = 'Page'
   const atEnd = () => track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
   const pageNow = () => (atEnd() ? pages() - 1 : Math.min(pages() - 1, Math.round(track.scrollLeft / (cardStep() * perPage()))));
   const goPage = (n) => track.scrollTo({ left: Math.max(0, n) * cardStep() * perPage(), behavior: smooth() });
+  // A card partly in view at that side of the row.
+  const cutOff = (side) => {
+    const view = track.getBoundingClientRect();
+    return [...track.children].some((c) => {
+      const r = c.getBoundingClientRect();
+      return side === 'right' ? r.left < view.right - 8 && r.right > view.right + 1 : r.right > view.left + 8 && r.left < view.left - 1;
+    });
+  };
   let drawn = -1;
   const update = () => {
     if (!track.isConnected) return;
     const overflow = track.scrollWidth > track.clientWidth + 2;
     if (arrows) arrows.hidden = !overflow;
     dots.hidden = !overflow;
-    wrap.classList.toggle('more-left', overflow && track.scrollLeft > 4);
-    wrap.classList.toggle('more-right', overflow && track.scrollLeft + track.clientWidth < track.scrollWidth - 4);
+    // The fade only over a card cut off at that side (0.93, QA HL-3: it faded the last card fully in
+    // view to about 2:1, when the next one had not begun); the arrows and dots say there are more.
+    wrap.classList.toggle('more-left', overflow && track.scrollLeft > 4 && cutOff('left'));
+    wrap.classList.toggle('more-right', overflow && !atEnd() && cutOff('right'));
     // aria-disabled, not disabled: a disabled button drops the keyboard focus to the page (QA HU-03).
     prev.setAttribute('aria-disabled', String(track.scrollLeft <= 4));
     next.setAttribute('aria-disabled', String(atEnd()));

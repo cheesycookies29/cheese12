@@ -53,7 +53,7 @@ test('anyone can open a ticket and follow it; agents see the queue', async () =>
   await assert.rejects(asBen('GET', `/api/helpdesk/mine/${t.id}`), /not found/i);
   for (const c of [asAna, payroll]) await assert.rejects(c('GET', '/api/helpdesk/tickets'), /does not have access/);
   for (const c of [it, agent, admin]) assert.equal((await c('GET', '/api/helpdesk/tickets')).length, 1);
-  assert.deepEqual(await agent('GET', '/api/helpdesk/summary'), { new: 1, unassigned: 1, mine: 0, overdue: 0, awaiting: 1, open: 1 });
+  assert.deepEqual(await agent('GET', '/api/helpdesk/summary'), { new: 1, unassigned: 1, mine: 0, overdue: 0, awaiting: 1, mineAwaiting: 0, open: 1 });
 });
 
 test('agents reply, add internal notes, assign and change status', async () => {

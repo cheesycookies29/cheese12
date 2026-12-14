@@ -91,11 +91,28 @@ export async function homeForms(section) {
   if (!section) return;
   let d;
   try {
-    d = await api.get('/api/forms?module=home');
-  } catch {
+    d = await api.get('/api/forms?module=home', { timeout: 10000 });
+  } catch (err) {
+    // Said, with Try again and the forms' own page (0.93, QA HU-3: the whole section vanished).
+    if (!section.isConnected) return;
+    section.hidden = false;
+    mount(section, html`<div class="card-head"><h2 id="forms-heading">${icon('download')} Forms &amp; downloads</h2></div>
+      <div class="forms-error" role="alert"><p>${icon('alert', 16)} Couldn't load the company's forms. ${err.message}</p>
+        <p><button type="button" class="btn small-btn" data-forms-retry>${icon('rotateCw', 14)} Try again</button> <a href="#/forms/home">Open Forms &amp; downloads</a></p></div>`);
+    section.querySelector('[data-forms-retry]').addEventListener('click', async (e) => {
+      e.currentTarget.disabled = true;
+      await homeForms(section);
+      // The focus stays in the section: on its first link, or on Try again if it failed again.
+      (section.querySelector('[data-forms-retry]') || section.querySelector('a[href], [tabindex="0"]'))?.focus({ preventScroll: true });
+    });
     return;
   }
-  if (!d.total && !d.manages) return;
+  // None (again): nothing to show; a Try again that found none takes its error away.
+  if (!d.total && !d.manages) {
+    mount(section, '');
+    section.hidden = true;
+    return;
+  }
   section.hidden = false;
   // More than 4 forms (0.75.1): compact cards in a sliding row, like "Your modules", with a link to
   // all of them as a searchable list; up to 4, the lists by category as before.

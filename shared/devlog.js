@@ -29,6 +29,25 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.93.0-alpha',
+    date: '2026-12-14',
+    title: 'CORE home: the Today line comes first, and what fails says so',
+    modules: ['system'],
+    notes: 'Asked for: "Fix High and Medium" (the third design QA of the CORE home: 1 High, 9 Medium). The Today line waited for every card figure, with no time limit, so one request that never answered left the attendance at "Checking…" and Clock in hidden; it now fills from its own requests, and figures give up after 8 seconds. Counts, forms and pages that fail say so with Try again instead of vanishing.',
+    changes: [
+      ['fixed', 'system', 'CORE home (QA HU-1): the Today line (attendance, Clock in, what is due) appears as soon as its own requests are in, not after every module figure; a figure, count or the status check that has not answered in 8 seconds (the attendance and the forms: 10) is given up, and its tile says what the module does.'],
+      ['fixed', 'system', 'CORE home (QA HU-2): a count of what is due that could not be read (approvals, project tasks) keeps its link without a number, with Couldn\'t count · Try again; it vanished.'],
+      ['fixed', 'system', 'CORE home (QA HU-3): company forms that could not be loaded say so, with Try again and a link to Forms & downloads; the whole section vanished.'],
+      ['fixed', 'system', 'CORE home (QA HU-4): a link or button reached with the keyboard is never hidden under the sticky top bar (on every page).'],
+      ['improved', 'system', 'CORE home (QA HU-5): a Compact tile shows the figure that asks something of you (pending requests, low stock, tickets overdue or awaiting a reply, tasks due, files to review) before a count of stock or employees.'],
+      ['new', 'system', 'CORE home (QA HU-6): Sales tasks (due today or earlier, the overdue ones in red) and, for Service Desk agents, Tickets for you (assigned to you, waiting on your reply) in the Today line; the CRM overview counts every task due, not the 8 it lists, and the desk summary counts the tickets of yours awaiting a reply.'],
+      ['fixed', 'system', 'Clock in and out (QA HU-7): the button says Clocking in… while the server records it, and a failure says plainly "Couldn\'t clock you in: … You are not clocked in." instead of "Failed to fetch" or "Request failed (500)".'],
+      ['fixed', 'system', 'Every page (QA HU-8): a page that did not load says what to do (check the connection, try again) with Try again and CORE home, instead of telling everyone to check "the window it was started from"; requests that never reached the server say "Couldn\'t reach CORE" everywhere.'],
+      ['fixed', 'system', 'CORE home (QA HL-1, HL-2, HL-3): the selected Cards/Compact button shows its keyboard focus; the home follows the browser\'s text size; the fade at the side of the sliding cards covers only a card that is cut off, not the last one fully in view.'],
+      ['fixed', 'system', 'Bug hunt: an answer whose body was still arriving when the time limit ran out is given up, not read as an empty answer (which turned the CORE home into an error page); a count answered in an unexpected shape shows as not read, with Try again, instead of grey placeholders that never go.'],
+    ],
+  },
+  {
     version: '0.92.0-alpha',
     date: '2026-12-12',
     title: 'PDF Studio: paint tools, an eyedropper and picture tools',

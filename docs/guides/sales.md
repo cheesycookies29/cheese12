@@ -17,6 +17,7 @@ This guide is for the **sales team**: the people who follow up leads, move deals
 What you need to know first:
 
 - Sign in to CORE and choose **Open Sales & CRM** on the CORE home. You land on the **Overview**. Every screen is in the side menu on the left.
+- On the CORE home, **Sales tasks** in the line at the top counts your tasks due today or earlier (the *overdue* ones in red) and opens your activities.
 - Everyone in sales sees every record. Each record has an **Owner**; the **Mine** filter on each list shows only yours.
 - Records are linked: an **account** is an organization; its **contacts** are the people there; a **deal** is an opportunity with an account; a **bid** is a public tender or RFP; a **contract** is what you won. A **lead** is interest that is not qualified yet.
 - Codes are given automatically: `LD-0001` for leads, `DL-0001` for deals, `BID-0001` for bids, `CT-0001` for contracts (demo records start with `DEMO-`).

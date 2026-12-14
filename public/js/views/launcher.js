@@ -29,13 +29,30 @@ const taglineOf = (m) => (selfView(m.id) && m.selfTagline) || (viewOnly(m.id) &&
 const descriptionOf = (m) => (selfView(m.id) && m.selfDescription) || (viewOnly(m.id) && m.viewDescription) || m.description;
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+// How long the home waits for a figure or a count before it goes without (0.93, QA HU-1: one request
+// that never answered held the whole page, the Clock in button included).
+const FIGURE_WAIT = 8000;
+// The attendance and the company's forms wait a little longer: they say so when they give up.
+const LIST_WAIT = 10000;
+// A promise that settles by then, whatever it does (undefined when it had not).
+const inTime = (p, ms = FIGURE_WAIT) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+
 // A few live figures per module, only from data this user may see (none from a module turned off).
-async function moduleStats() {
+// fetchOnce: the page's requests, each asked once (the Today line asks some of the same).
+// lead: the figure a compact tile shows, the one that asks for something to be done (0.93, QA HU-5:
+// it showed the first, a count of stock or of employees).
+async function moduleStats(fetchOnce) {
   const MOD = [[/^\/api\/(employees|requests)/, 'hr'], [/^\/api\/(assets|inventory|asset-reports|me\/assets)/, 'assets'], [/^\/api\/helpdesk/, 'helpdesk'], [/^\/api\/crm/, 'crm'], [/^\/api\/pm/, 'projects'], [/^\/api\/docs/, 'documents'], [/^\/api\/customapp/, 'customapp']];
-  const get = (url) => (mayUseModule(MOD.find(([re]) => re.test(url))?.[1]) ? api.get(url).catch(() => null) : null);
+  const get = (url) => (mayUseModule(MOD.find(([re]) => re.test(url))?.[1]) ? fetchOnce(url).catch(() => null) : null);
   // An employee's own HR figures (QA HL-10, HU-25): leave left and the latest payslip, as on My Home.
   const ownHr = selfView('hr') && can('self') && ctx.user.employeeId && mayUseModule('hr');
-  const mineHr = (url) => (ownHr ? api.get(url).catch(() => null) : null);
+  const mineHr = (url) => (ownHr ? fetchOnce(url).catch(() => null) : null);
+  const lead = {};
+  // A figure that asks for something, kept as the module's lead unless one more urgent came first.
+  const urgent = (id, list, f) => {
+    list.push(f);
+    lead[id] ||= f;
+  };
   const [employees, requests, assets, inventory, mine, reports, desk, myTickets, crm, pm, myDocs, received, events, balances, payslips] = await Promise.all([
     can('employees.view') ? get('/api/employees') : null,
     can('leave.manage') ? get('/api/requests/summary') : null,
@@ -55,44 +72,91 @@ async function moduleStats() {
   ]);
   const hr = [];
   if (employees) hr.push(`${employees.filter((e) => e.status === 'Active').length} active employees`);
-  if (requests?.pending) hr.push(`${requests.pending} pending request${requests.pending === 1 ? '' : 's'}`);
+  if (requests?.pending) urgent('hr', hr, `${requests.pending} pending request${requests.pending === 1 ? '' : 's'}`);
   for (const b of (balances || []).filter((x) => x.credits != null && x.remaining != null).slice(0, 2)) hr.push(`${b.name}: ${plural(b.remaining, 'day')} left`);
   const slip = (payslips || []).find((x) => x.status !== 'voided');
   if (slip) hr.push(`Latest payslip: ${fmtDate(slip.periodStart, { month: 'short', day: 'numeric' })} – ${fmtDate(slip.periodEnd, { month: 'short', day: 'numeric' })}`);
   const assetsOut = [];
   if (assets) assetsOut.push(`${assets.filter((a) => a.status !== 'retired' && a.status !== 'lost').length} assets`, `${assets.filter((a) => a.status === 'assigned').length} assigned`);
   const low = inventory?.filter((i) => i.quantity <= i.reorderLevel).length;
-  if (low) assetsOut.push(`${low} low stock`);
-  if (reports?.active) assetsOut.push(`${reports.active} open problem report${reports.active === 1 ? '' : 's'}`);
+  if (low) urgent('assets', assetsOut, `${low} low stock`);
+  if (reports?.active) urgent('assets', assetsOut, `${reports.active} open problem report${reports.active === 1 ? '' : 's'}`);
   if (mine?.assets.length) assetsOut.push(`${mine.assets.length} item${mine.assets.length === 1 ? '' : 's'} assigned to you`);
   const helpdesk = [];
-  if (desk) helpdesk.push(`${desk.open} open ticket${desk.open === 1 ? '' : 's'}`, ...(desk.awaiting ? [`${desk.awaiting} awaiting reply`] : []), ...(desk.overdue ? [`${desk.overdue} overdue`] : []));
+  if (desk) {
+    helpdesk.push(`${desk.open} open ticket${desk.open === 1 ? '' : 's'}`);
+    // Overdue first on a tile, then waiting on a reply (the card keeps its order).
+    if (desk.overdue) lead.helpdesk = `${desk.overdue} ticket${desk.overdue === 1 ? '' : 's'} overdue`;
+    if (desk.awaiting) urgent('helpdesk', helpdesk, `${desk.awaiting} awaiting reply`);
+    if (desk.overdue) helpdesk.push(`${desk.overdue} overdue`);
+  }
   const myOpen = myTickets?.filter((t) => !['resolved', 'closed'].includes(t.status)).length;
   if (myOpen) helpdesk.push(`${myOpen} open ticket${myOpen === 1 ? '' : 's'} of yours`);
   const sales = [];
   if (crm) {
     if (crm.openCount) sales.push(`${peso(crm.openValue)} in ${plural(crm.openCount, 'open deal')}`);
     if (crm.bids.length) sales.push(`${crm.bids.length} bid${crm.bids.length === 1 ? '' : 's'} being prepared`);
-    if (crm.myTasks.length) sales.push(`${crm.myTasks.length} task${crm.myTasks.length === 1 ? '' : 's'} due for you`);
-    if (crm.newLeads) sales.push(`${crm.newLeads} new lead${crm.newLeads === 1 ? '' : 's'}`);
+    const due = crm.myTasksDue ?? crm.myTasks.length;
+    if (due) urgent('crm', sales, `${due} task${due === 1 ? '' : 's'} due for you`);
+    if (crm.newLeads) urgent('crm', sales, `${crm.newLeads} new lead${crm.newLeads === 1 ? '' : 's'}`);
   }
   const projects = [];
   if (pm) {
     const n = pm.counts.open;
     projects.push(`${n} open project${n === 1 ? '' : 's'}`);
-    if (pm.counts.amber + pm.counts.red) projects.push(`${pm.counts.amber + pm.counts.red} at risk or off track`);
+    const risk = pm.counts.amber + pm.counts.red;
+    if (pm.counts.myOpen) lead.projects = `${pm.counts.myOpen} task${pm.counts.myOpen === 1 ? '' : 's'} of yours${pm.counts.myOverdue ? `, ${pm.counts.myOverdue} overdue` : ''}`;
+    if (risk) urgent('projects', projects, `${risk} at risk or off track`);
     if (pm.counts.myOpen) projects.push(`${pm.counts.myOpen} task${pm.counts.myOpen === 1 ? '' : 's'} of yours${pm.counts.myOverdue ? `, ${pm.counts.myOverdue} overdue` : ''}`);
   }
   // Documents (0.67): your own, and files received through your upload links waiting for review.
   const documents = [];
   if (myDocs?.documents.length) documents.push(`${myDocs.documents.length} document${myDocs.documents.length === 1 ? '' : 's'} of yours`);
-  if (received?.documents.length) documents.push(`${received.documents.length} received file${received.documents.length === 1 ? '' : 's'} to review`);
+  if (received?.documents.length) urgent('documents', documents, `${received.documents.length} received file${received.documents.length === 1 ? '' : 's'} to review`);
   // CUSTOM APP (0.71): the events this account is part of.
   const customapp = [];
-  if (events?.events.length) customapp.push(`${events.events.length} event${events.events.length === 1 ? '' : 's'}`, ...events.events.filter((e) => e.status === 'live').map((e) => `${e.name}: ${e.counts.checkedIn} checked in`));
-  // The Today line's links (0.80): your project tasks, and your tickets waiting on your reply.
-  const due = { myOpen: pm?.counts.myOpen || 0, myOverdue: pm?.counts.myOverdue || 0, ticketReplies: myTickets?.filter((t) => t.status === 'pending').length || 0 };
-  return { stats: { hr, assets: assetsOut, helpdesk, crm: sales, projects, documents, customapp }, due };
+  if (events?.events.length) {
+    customapp.push(`${events.events.length} event${events.events.length === 1 ? '' : 's'}`);
+    for (const e of events.events.filter((x) => x.status === 'live')) urgent('customapp', customapp, `${e.name}: ${e.counts.checkedIn} checked in`);
+  }
+  return { stats: { hr, assets: assetsOut, helpdesk, crm: sales, projects, documents, customapp }, lead };
+}
+
+// The Today line's counts (0.80; sales tasks and tickets assigned to you, 0.93 QA HU-6), from its own
+// requests: it no longer waits for every card's figures (QA HU-1). failed: those that could not be
+// read, whose links stay without a number (QA HU-2).
+async function dueCounts(fetchOnce) {
+  const failed = [];
+  const asked = [];
+  const ask = (on, id, url) => (on ? (asked.push(id), fetchOnce(url).catch(() => {
+    failed.push(id);
+    return null;
+  })) : null);
+  const [approvals, pm, crm, desk, mine] = await Promise.all([
+    ask(ctx.user.isApprover && mayUseModule('hr'), 'approvals', '/api/approvals/summary'),
+    ask((can('pm.view') || ctx.user.inProjects) && mayUseModule('projects'), 'tasks', '/api/pm/overview'),
+    ask(can('crm.view') && mayUseModule('crm'), 'sales', '/api/crm/overview'),
+    ask(can('helpdesk.agent') && mayUseModule('helpdesk'), 'awaiting', '/api/helpdesk/summary'),
+    ask(!can('helpdesk.agent') && mayUseModule('helpdesk'), 'tickets', '/api/helpdesk/mine'),
+  ]);
+  // An answer of another shape (0.93 bug hunt): those counts as not read, not the line's placeholders forever.
+  try {
+    return dueFrom(approvals, pm, crm, desk, mine, failed);
+  } catch {
+    return { failed: asked };
+  }
+}
+function dueFrom(approvals, pm, crm, desk, mine, failed) {
+  return {
+    approvals: approvals?.pending || 0,
+    myOpen: pm?.counts.myOpen || 0,
+    myOverdue: pm?.counts.myOverdue || 0,
+    salesDue: crm ? crm.myTasksDue ?? crm.myTasks.length : 0,
+    salesOverdue: crm?.myTasksOverdue || 0,
+    awaiting: desk?.mineAwaiting || 0,
+    ticketReplies: mine?.filter((t) => t.status === 'pending').length || 0,
+    failed,
+  };
 }
 
 // How the page looked last time for this account (how many links in the Today line, figures on each
@@ -124,7 +188,7 @@ const keepsAttendance = () => can('self') && Boolean(ctx.user.employeeId) && may
 const LOAD_FAILED = 'failed';
 const recentEntries = () => {
   const from = new Date(Date.now() - 35 * 86400000).toISOString().slice(0, 10);
-  return api.get(`/api/me/time-entries?from=${from}`).catch(() => LOAD_FAILED);
+  return api.get(`/api/me/time-entries?from=${from}`, { timeout: LIST_WAIT }).catch(() => LOAD_FAILED);
 };
 
 // The attendance in words, with its time in bold ("In since **8:42 AM** · 3 h 10 min").
@@ -142,7 +206,7 @@ function todayLine(u, entries, due, pending = null) {
   const failed = entries === LOAD_FAILED;
   const att = entries && !failed ? attendanceToday(entries, now) : null;
   const links = dueLinks(due);
-  const LINK_ICON = { approvals: 'checkCircle', tasks: 'task', tickets: 'ticket' };
+  const LINK_ICON = { approvals: 'checkCircle', tasks: 'task', sales: 'briefcase', awaiting: 'inbox', tickets: 'ticket' };
   const clockBtn = att?.canOut
     ? html`<button type="button" class="btn today-btn" id="today-clock-btn" data-action="out">${icon('clock', 16)} Clock out</button>`
     : att?.canIn ? html`<button type="button" class="btn primary today-btn" id="today-clock-btn" data-action="in">${icon('clock', 16)} Clock in</button>` : '';
@@ -155,7 +219,7 @@ function todayLine(u, entries, due, pending = null) {
       ${ctx.brand?.logo ? html`<img class="today-logo" src="${ctx.brand.logo}" alt="${ctx.settings.companyName}" />` : ''}
       <div class="today-hello"><h1 id="today-greeting">${greetingAt(now)}, ${greetName(u.name)}</h1><p id="today-date">${dateLabel(now)}</p></div>
       ${clock}
-      ${links.length ? html`<nav class="today-due" id="today-due" aria-label="Due for you">${links.map((l) => html`<a class="today-link${l.late ? ' late' : ''}" href="${l.href}" data-due="${l.id}" title="${l.title}" aria-label="${l.label}: ${l.title}">${icon(LINK_ICON[l.id], 16)}<span>${l.label}</span> <b>${l.count}</b></a>`)}</nav>`
+      ${links.length ? html`<nav class="today-due" id="today-due" aria-label="Due for you">${links.map((l) => html`<a class="today-link${l.late ? ' late' : ''}${l.unknown ? ' unknown' : ''}" href="${l.href}" data-due="${l.id}" title="${l.title}" aria-label="${l.label}: ${l.title}">${icon(LINK_ICON[l.id], 16)}<span>${l.label}</span>${l.count ? html` <b>${l.count}</b>` : ''}</a>`)}${due?.failed?.length ? html`<button type="button" class="today-retry" id="today-due-retry" title="Count what is due for you again">${icon('rotateCw', 14)} <span>Couldn't count · Try again</span></button>` : ''}</nav>`
         : pending?.links ? html`<div class="today-due skel" aria-hidden="true">${Array.from({ length: pending.links }, () => html`<span class="today-link"></span>`)}</div>` : ''}
       ${att?.missed ? html`<p class="today-missed" id="today-missed" role="note">${icon('alert', 16)} ${missedText(att)}</p>` : pending?.missed && entries === undefined ? html`<p class="today-missed skel" aria-hidden="true"></p>` : ''}
     </div>`;
@@ -246,7 +310,8 @@ function returning() {
 export async function launcherView(el) {
   const u = ctx.user;
   // What the figures, the attendance and the counts are, once they arrive (until then: none).
-  const data = { stats: {}, due: {}, approvals: 0, entries: undefined, devlogNew: 0, feedbackNew: 0, loaded: false, shape: lastShape() };
+  // dueLoaded: the Today line's counts are in (they come on their own, before or after the figures).
+  const data = { stats: {}, lead: {}, due: {}, entries: undefined, devlogNew: 0, feedbackNew: 0, loaded: false, dueLoaded: false, shape: lastShape() };
   let L = pageLists();
 
   const card = (m) => {
@@ -294,7 +359,7 @@ export async function launcherView(el) {
   const mini = (m) => {
     const home = ctx.moduleHome(m.id);
     const off = !moduleOn(m.id);
-    const sub = !home ? 'No access' : off ? 'Off for the company' : (data.stats[m.id] || [])[0] || taglineOf(m);
+    const sub = !home ? 'No access' : off ? 'Off for the company' : data.lead[m.id] || (data.stats[m.id] || [])[0] || taglineOf(m);
     const cls = `sys-mini${!home ? ' locked' : ''}${m.accent ? ` accent-${m.accent}` : ''}`;
     const inner = html`<span class="sys-ic">${glyph(m.glyph, 20)}</span><span class="grow"><strong>${m.short || m.name}</strong><small>${!home ? html`${icon('lock', 11)} ` : ''}${sub}</small></span>`;
     if (!home) return html`<div class="${cls}" data-module="${m.id}" aria-disabled="true" title="${m.short || m.name}: no access, ask your administrator">${inner}</div>`;
@@ -313,7 +378,7 @@ export async function launcherView(el) {
       ${toolFigs(t).length ? html`<ul class="sys-figs" id="tool-figs-${t.id}">${toolFigs(t).map((f) => html`<li>${f}</li>`)}</ul>` : html`<ul class="int-feats" id="tool-figs-${t.id}" aria-label="What it does">${t.features.map((f) => html`<li>${f}</li>`)}</ul>`}
       <span class="sys-open" aria-hidden="true">Open ${icon('chevronRight', 16)}</span>
     </a>`;
-  const toolSub = (t) => (moduleOn(t.id) ? toolFigs(t)[0] || t.tagline : 'Off for the company');
+  const toolSub = (t) => (moduleOn(t.id) ? (toolFigs(t).length && data.lead[t.id]) || toolFigs(t)[0] || t.tagline : 'Off for the company');
   const toolMini = (t) => html`<a class="sys-mini tool-mini" href="#${t.home}" data-tool="${t.id}" title="${t.short || t.name}: ${toolSub(t)}"><span class="sys-ic">${glyph(t.glyph, 20)}</span><span class="grow"><strong>${t.short || t.name}</strong><small>${toolSub(t)}</small></span></a>`;
   // The roadmap (0.87, QA HL-01): what is coming, in one quiet row at the end, open the first time
   // and folded after that (it was cards taller than the modules people can open); once someone opens
@@ -442,11 +507,11 @@ export async function launcherView(el) {
       keepShape({ forms: { view, w: window.innerWidth, h: forms.hidden ? 0 : forms.offsetHeight } });
     });
   };
-  const dueNow = () => ({ ...data.due, approvals: data.approvals });
+  const dueNow = () => data.due;
   // While the counts load: as many link places as last time (the first time, one for an approver's
   // requests and one for project tasks), and the note about a missed clock-out if there was one.
   const pendingBand = () => {
-    if (data.loaded) return null;
+    if (data.dueLoaded) return null;
     const s = data.shape;
     if (s) return { links: s.links || 0, missed: Boolean(s.missed) && keepsAttendance() };
     return { links: Math.min(3, (u.isApprover && mayUseModule('hr') ? 1 : 0) + (can('pm.view') || u.inProjects ? 1 : 0)), missed: false };
@@ -468,7 +533,6 @@ export async function launcherView(el) {
     }
     const tiles = el.querySelector('#admin-tiles');
     if (tiles) mount(tiles, html`${adminTiles()}`);
-    drawBand(false);
     if (focusedPin) el.querySelector(`[data-pin="${focusedPin}"]`)?.focus({ preventScroll: true });
     else if (focusedModule && !focusedModule.isConnected) {
       const key = focusedModule.dataset.module ? `[data-module="${focusedModule.dataset.module}"]` : `[data-tool="${focusedModule.dataset.tool}"]`;
@@ -485,14 +549,29 @@ export async function launcherView(el) {
   const stateOf = () => (data.entries && data.entries !== LOAD_FAILED ? attendanceToday(data.entries) : null);
   let drawn = '';
   const drawBand = (focus) => {
+    // What had the focus in the band keeps it, when it is there again (the line is drawn again as
+    // its parts arrive: 0.93).
+    const a = document.activeElement;
+    const kept = !focus && band().contains(a) ? (a.dataset?.due ? `[data-due="${a.dataset.due}"]` : a.id ? `#${a.id}` : null) : null;
     mount(band(), todayLine(u, data.entries, dueNow(), pendingBand()));
     drawn = JSON.stringify([stateOf()?.state, stateOf()?.canIn, Boolean(stateOf()?.missed)]);
     if (focus) (band().querySelector('#today-clock-btn') || band().querySelector('#today-clock'))?.focus({ preventScroll: true });
+    else if (kept) band().querySelector(kept)?.focus({ preventScroll: true });
+  };
+  // The Today line's counts, into it as soon as they are in (not while Clock in or out is working:
+  // the band is drawn again when that ends).
+  const loadDue = async (fetchOnce) => {
+    const due = await dueCounts(fetchOnce);
+    if (!live()) return;
+    Object.assign(data, { due, dueLoaded: true });
+    if (!busy) drawBand(false);
+    keepShape({ links: dueLinks(due).length });
   };
 
   // This drawing of the home (a later visit draws its own; this one then stops filling).
   const token = {};
   el.homeToken = token;
+  const live = () => el.isConnected && el.homeToken === token;
   let tick = 0;
   paint();
   wire();
@@ -505,19 +584,32 @@ export async function launcherView(el) {
   }, true);
   const back = returning();
   back.restore();
-  // Then everything that needs the server, at once; the page fills in as one.
+  // Then what needs the server. Each request is asked once for this drawing of the home, and given up
+  // after a while (QA HU-1); the Today line fills in from its own (the attendance, the counts of what is
+  // due), the cards when their figures are in.
+  const asked = new Map();
+  const once = (url) => {
+    if (!asked.has(url)) asked.set(url, api.get(url, { timeout: FIGURE_WAIT }));
+    return asked.get(url);
+  };
+  if (keepsAttendance()) {
+    recentEntries().then((entries) => {
+      if (!live()) return;
+      data.entries = entries;
+      if (!busy) drawBand(false);
+      keepShape({ missed: Boolean(stateOf()?.missed) });
+    });
+  }
+  loadDue(once);
   const was = JSON.stringify([ctx.modules, roleOverrides()]);
-  const [, loaded, approvals, entries, devlogNew, feedbackNew] = await Promise.all([
-    ctx.refreshStatus().catch(() => {}),
-    moduleStats(),
-    // Requests waiting for this person's decision (the Approval Center, HR's).
-    ctx.user.isApprover && mayUseModule('hr') ? api.get('/api/approvals/summary').catch(() => null) : null,
-    keepsAttendance() ? recentEntries() : null,
-    can('devlog.view') ? unseenCount().catch(() => 0) : 0,
-    can('feedback.view') ? api.get('/api/feedback/summary').then((r) => r.new).catch(() => 0) : 0,
+  const [, loaded, devlogNew, feedbackNew] = await Promise.all([
+    inTime(ctx.refreshStatus().catch(() => {})),
+    moduleStats(once),
+    can('devlog.view') ? inTime(unseenCount()).then((n) => n || 0, () => 0) : 0,
+    can('feedback.view') ? once('/api/feedback/summary').then((r) => r.new, () => 0) : 0,
   ]);
-  if (!el.isConnected || el.homeToken !== token) return () => {}; // left before it loaded: no timer
-  Object.assign(data, { stats: loaded.stats, due: loaded.due, approvals: approvals?.pending || 0, entries, devlogNew, feedbackNew, loaded: true });
+  if (!live()) return () => {}; // left before it loaded: no timer
+  Object.assign(data, { stats: loaded.stats, lead: loaded.lead, devlogNew, feedbackNew, loaded: true });
   // The CORE home always shows the modules and access as they are now (an administrator may have
   // turned a module off or changed an account type since this page was loaded).
   if (JSON.stringify([ctx.modules, roleOverrides()]) !== was) {
@@ -530,13 +622,9 @@ export async function launcherView(el) {
   back.restore(true);
   // Only while this drawing of the home is on screen (0.90 bug hunt: the forms could settle on the next page).
   formsReady.then(() => {
-    if (el.isConnected && el.homeToken === token) back.restore(true);
+    if (live()) back.restore(true);
   });
-  keepShape({
-    links: dueLinks(dueNow()).length,
-    missed: Boolean(stateOf()?.missed),
-    figs: Object.fromEntries(Object.entries(data.stats).map(([id, f]) => [id, f.length])),
-  });
+  keepShape({ figs: Object.fromEntries(Object.entries(data.stats).map(([id, f]) => [id, f.length])) });
 
   // Every minute: the words change in place; the band is drawn again only when the day's state
   // changes (past midnight, or a shift left open too long), and not while it is being used.
@@ -554,6 +642,23 @@ export async function launcherView(el) {
   // The page's controls (again after it is drawn again).
   function wire() {
     band().addEventListener('click', async (e) => {
+      // The counts of what is due, asked again (QA HU-2).
+      const recount = e.target.closest('#today-due-retry');
+      if (recount && !busy) {
+        busy = true;
+        recount.disabled = true;
+        try {
+          await loadDue((url) => api.get(url, { timeout: FIGURE_WAIT }));
+        } finally {
+          busy = false;
+        }
+        drawBand(false);
+        // Where it was, or the first link; nothing due now: the greeting holds the place.
+        const next = band().querySelector('#today-due-retry') || band().querySelector('#today-due a') || band().querySelector('#today-greeting');
+        if (next.id === 'today-greeting') next.setAttribute('tabindex', '-1');
+        next.focus({ preventScroll: true });
+        return;
+      }
       const btn = e.target.closest('#today-clock-btn');
       if (!btn || busy) return;
       busy = true;

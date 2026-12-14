@@ -556,6 +556,8 @@ export function registerHelpdeskRoutes(route, db, { files, secrets, linkedEmploy
       mine: open.filter((t) => t.assigneeId === user.id).length,
       overdue: open.filter((t) => slaState(t) === 'breached').length,
       awaiting: open.filter((t) => summary(t).awaitingAgent).length,
+      // Assigned to this agent and waiting on their reply (the CORE home's Today line: 0.93, QA HU-6).
+      mineAwaiting: open.filter((t) => t.assigneeId === user.id && summary(t).awaitingAgent).length,
       open: open.length,
     };
   });

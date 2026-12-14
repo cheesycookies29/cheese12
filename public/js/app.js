@@ -776,7 +776,15 @@ async function navigate() {
     // A deleted record or an old link: a way back into the module, not out of CORE.
     const home = (match.module === 'system' ? '/admin/dashboard' : match.module && moduleHome(match.module === 'user' ? ctx.module : match.module)) || homeRoute();
     if (err.status === 404) mount(el, html`<div class="card empty">${icon('flag', 40)}<h2>${err.message}</h2><p>It may have been deleted, or the link is out of date.</p><p><a class="btn" href="#${home}">Back to the module</a></p></div>`);
-    if (err.status !== 404) mount(el, html`<div class="card empty">${icon('flag', 40)}<h2>Something went wrong</h2><p>${err.message}</p><p class="muted">Is the server still running? Check the window it was started from.</p></div>`);
+    // Anything else (0.93, QA HU-8: it told everyone to check "the window it was started from"): what
+    // to do from where they are, Try again and the CORE home; the server only for administrators.
+    if (err.status !== 404) {
+      mount(el, html`<div class="card empty page-error" role="alert">${icon('flag', 40)}<h2>This page didn't load</h2><p>${err.message}</p>
+        <p class="muted">${err.code === 'offline' ? 'Check that this device is online, then try again.' : 'Try again in a moment. If it keeps happening, tell your administrator what you were opening.'}</p>
+        <p class="page-error-actions"><button type="button" class="btn primary" data-page-retry>${icon('rotateCw', 16)} Try again</button> <a class="btn" href="#/launcher">CORE home</a></p>
+        ${panelAccess() ? html`<p class="muted small">Administrators: if it fails for everyone, check that CORE's server is running.</p>` : ''}</div>`);
+      el.querySelector('[data-page-retry]')?.addEventListener('click', () => navigate());
+    }
   }
 }
 

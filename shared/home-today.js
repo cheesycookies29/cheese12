@@ -114,16 +114,29 @@ export function attendanceText(a, { leaveName = () => 'leave' } = {}) {
 }
 
 // The links to what is due, at most three, each only when its number is above zero:
-// approvals waiting for this person's decision, their project tasks (late ones in red) and their
-// Service Desk tickets waiting on their reply.
-export function dueLinks({ approvals = 0, myOpen = 0, myOverdue = 0, ticketReplies = 0 } = {}) {
+// approvals waiting for this person's decision, their project tasks (late ones in red), their sales
+// tasks due (0.93, QA HU-6), the Service Desk tickets assigned to them waiting on their reply (an
+// agent: 0.93, QA HU-6), and their own tickets waiting on their reply.
+// failed: the counts that could not be read (QA HU-2: their links vanished without a word); each is
+// a plain link, with no number, so the way there stays.
+export function dueLinks({ approvals = 0, myOpen = 0, myOverdue = 0, salesDue = 0, salesOverdue = 0, awaiting = 0, ticketReplies = 0, failed = [] } = {}) {
   const out = [];
-  if (approvals > 0) out.push({ id: 'approvals', label: 'Approvals', count: String(approvals), href: '#/approvals', title: `${approvals} request${approvals === 1 ? '' : 's'} waiting for your decision` });
+  const unknown = (id, label, href, what) => out.push({ id, label, count: '', unknown: true, href, title: `Couldn't count your ${what} just now: open them to see` });
+  if (failed.includes('approvals')) unknown('approvals', 'Approvals', '#/approvals', 'requests waiting for your decision');
+  else if (approvals > 0) out.push({ id: 'approvals', label: 'Approvals', count: String(approvals), href: '#/approvals', title: `${approvals} request${approvals === 1 ? '' : 's'} waiting for your decision` });
   // "Project tasks" and "overdue", as the Projects card says it (0.90, QA HL-10: "Tasks due 3 late"
-  // next to "3 overdue", and sales tasks are not counted here).
-  if (myOverdue > 0) out.push({ id: 'tasks', label: 'Project tasks', count: `${myOverdue} overdue`, late: true, href: '#/projects/my-work?group=overdue', title: `${myOverdue} of your project tasks ${myOverdue === 1 ? 'is' : 'are'} past the due date` });
+  // next to "3 overdue").
+  if (failed.includes('tasks')) unknown('tasks', 'Project tasks', '#/projects/my-work', 'project tasks');
+  else if (myOverdue > 0) out.push({ id: 'tasks', label: 'Project tasks', count: `${myOverdue} overdue`, late: true, href: '#/projects/my-work?group=overdue', title: `${myOverdue} of your project tasks ${myOverdue === 1 ? 'is' : 'are'} past the due date` });
   else if (myOpen > 0) out.push({ id: 'tasks', label: 'Project tasks', count: String(myOpen), href: '#/projects/my-work', title: `${myOpen} open project task${myOpen === 1 ? '' : 's'} of yours` });
-  if (ticketReplies > 0) out.push({ id: 'tickets', label: ticketReplies === 1 ? 'Ticket reply' : 'Ticket replies', count: String(ticketReplies), href: '#/helpdesk/mine', title: `${ticketReplies} of your tickets ${ticketReplies === 1 ? 'is' : 'are'} waiting on your reply` });
+  // Sales tasks due today or earlier, the late ones in red (as the CRM's My tasks lists them).
+  if (failed.includes('sales')) unknown('sales', 'Sales tasks', '#/crm/activities?view=mine', 'sales tasks');
+  else if (salesOverdue > 0) out.push({ id: 'sales', label: 'Sales tasks', count: `${salesOverdue} overdue`, late: true, href: '#/crm/activities?view=mine', title: `${salesOverdue} of your sales tasks ${salesOverdue === 1 ? 'is' : 'are'} past the due date${salesDue > salesOverdue ? `, ${salesDue - salesOverdue} more due today` : ''}` });
+  else if (salesDue > 0) out.push({ id: 'sales', label: 'Sales tasks', count: String(salesDue), href: '#/crm/activities?view=mine', title: `${salesDue} sales task${salesDue === 1 ? '' : 's'} of yours due today` });
+  if (failed.includes('awaiting')) unknown('awaiting', 'Tickets for you', '#/helpdesk/tickets?view=mine', 'tickets waiting on your reply');
+  else if (awaiting > 0) out.push({ id: 'awaiting', label: 'Tickets for you', count: String(awaiting), href: '#/helpdesk/tickets?view=mine', title: `${awaiting} ticket${awaiting === 1 ? '' : 's'} assigned to you ${awaiting === 1 ? 'is' : 'are'} waiting on your reply` });
+  if (failed.includes('tickets')) unknown('tickets', 'Ticket replies', '#/helpdesk/mine', 'tickets waiting on your reply');
+  else if (ticketReplies > 0) out.push({ id: 'tickets', label: ticketReplies === 1 ? 'Ticket reply' : 'Ticket replies', count: String(ticketReplies), href: '#/helpdesk/mine', title: `${ticketReplies} of your tickets ${ticketReplies === 1 ? 'is' : 'are'} waiting on your reply` });
   return out.slice(0, 3);
 }
 
@@ -132,3 +145,13 @@ export function dueLinks({ approvals = 0, myOpen = 0, myOverdue = 0, ticketRepli
 export const clockMessage = (message, locationError) =>
   message.replace(/^.*?\bclocked (in|out)\b/, 'You clocked $1').replace(/\b(\d{2}:\d{2})\b/, (t) => timeLabel(t)) +
   (locationError ? ' Your location could not be read, so it was recorded without one.' : '');
+
+// A clock-in or clock-out that did not happen, in words (0.93, QA HU-7: "Failed to fetch" or
+// "Request failed (500)", and nothing said whether it had worked). A refusal from the server (already
+// clocked in, a closed day) is its own message; anything else says plainly where things stand.
+export function clockFailText(err, action) {
+  if (err?.status >= 400 && err.status < 500 && err.message && !/^Request failed/.test(err.message)) return err.message;
+  const what = action === 'out' ? 'out' : 'in';
+  const how = err?.code === 'offline' ? 'check your connection and try again' : 'try again in a moment';
+  return `Couldn't clock you ${what}: ${how}. ${action === 'out' ? 'You are still clocked in.' : 'You are not clocked in.'}`;
+}

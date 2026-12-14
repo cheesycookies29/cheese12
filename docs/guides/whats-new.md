@@ -9,6 +9,13 @@ order: 2
 
 ## December 2026
 
+### CORE home: the Today line comes first (0.93.0)
+
+- **The line at the top of the CORE home appears at once**, with your attendance and **Clock in**, without waiting for the figures on your modules. A figure that takes too long is left out. See [Getting started](getting-started#walkthrough).
+- **New links in that line**: **Sales tasks** (your sales tasks due, the overdue ones in red) and, for Service Desk agents, **Tickets for you** (assigned to you, waiting on your reply). See [Sales & CRM](sales) and [IT Service Desk](service-desk#the-overview).
+- **What fails says so**: a count that cannot be read keeps its link with **Try again**; the company's forms say *Couldn't load* with **Try again**; a page that did not load offers **Try again** and **CORE home**; a clock-in that failed says *You are not clocked in*.
+- **Compact tiles show what needs you first** (pending requests, low stock, tickets overdue), the CORE home follows your browser's text size, and the keyboard focus is never hidden under the top bar.
+
 ### PDF Studio: paint tools, an eyedropper and picture tools (0.92.0)
 
 - **Draw on a page** in the page editor: **Pen**, **Marker**, **Shapes** (rectangle, ellipse, line, arrow) and an **Eraser**. Each has its own colour, thickness and opacity, and what you draw is drawn into the PDF crisply at any size. See [Draw and paint on a page](pdf-studio#draw-and-paint-on-a-page).

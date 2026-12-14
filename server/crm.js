@@ -265,6 +265,9 @@ export function registerCrmRoutes(route, db, { audit, files = null } = {}) {
       contracts: d().crmContracts.filter((c) => c.status === 'active' && c.endDate && Math.abs(daysBetween(today, c.endDate)) <= crm().renewalNoticeDays).map(out.contract).sort((a, b) => a.endDate.localeCompare(b.endDate)).slice(0, 6),
       myTasks: tasks.filter((a) => a.dueDate <= today).map(out.activity).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 8),
       myUpcoming: tasks.filter((a) => a.dueDate > today).length,
+      // All of them, not just the 8 listed (the CORE home's Today line counts them: 0.93, QA HU-6).
+      myTasksDue: tasks.filter((a) => a.dueDate <= today).length,
+      myTasksOverdue: tasks.filter((a) => a.dueDate < today).length,
       closingSoon: open.filter((x) => x.expectedClose && x.expectedClose >= today && daysBetween(today, x.expectedClose) <= 30).map(out.deal).sort((a, b) => a.expectedClose.localeCompare(b.expectedClose)).slice(0, 6),
     };
   });

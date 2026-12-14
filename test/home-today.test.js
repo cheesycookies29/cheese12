@@ -11,7 +11,7 @@ import path from 'node:path';
 import { openDb } from '../server/db.js';
 import { createApi } from '../server/api.js';
 import { contrast } from '../shared/brand.js';
-import { manilaClock, greetingAt, dateLabel, attendanceToday, attendanceText, dueLinks, durationLabel, clockMessage, missedText, greetName, peso } from '../shared/home-today.js';
+import { manilaClock, greetingAt, dateLabel, attendanceToday, attendanceText, dueLinks, durationLabel, clockMessage, clockFailText, missedText, greetName, peso } from '../shared/home-today.js';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const css = read('public/css/styles.css');
@@ -90,8 +90,9 @@ test('which links show for which counts: only numbers above zero, at most three,
   assert.match(all[0].title, /^2 requests waiting for your decision$/);
   // The counts come from what this account may already see: the approvals summary (approvers only),
   // the Projects overview and the tickets of yours waiting on you (status "pending").
-  assert.match(launcher, /ctx\.user\.isApprover && mayUseModule\('hr'\) \? api\.get\('\/api\/approvals\/summary'\)/);
-  assert.match(launcher, /myOpen: pm\?\.counts\.myOpen \|\| 0, myOverdue: pm\?\.counts\.myOverdue \|\| 0, ticketReplies: myTickets\?\.filter\(\(t\) => t\.status === 'pending'\)/);
+  assert.match(launcher, /ask\(ctx\.user\.isApprover && mayUseModule\('hr'\), 'approvals', '\/api\/approvals\/summary'\)/);
+  assert.match(launcher, /myOpen: pm\?\.counts\.myOpen \|\| 0,\n\s+myOverdue: pm\?\.counts\.myOverdue \|\| 0,/);
+  assert.match(launcher, /ticketReplies: mine\?\.filter\(\(t\) => t\.status === 'pending'\)/);
   assert.match(launcher, /approvals: approvals\?\.pending \|\| 0/);
   // Each link's accessible name starts with its visible word.
   assert.match(launcher, /aria-label="\$\{l\.label\}: \$\{l\.title\}"/);
@@ -100,7 +101,7 @@ test('which links show for which counts: only numbers above zero, at most three,
 
 test('attendance shows only for accounts linked to an employee, and uses My Home\'s clock-in code', () => {
   assert.match(launcher, /const keepsAttendance = \(\) => can\('self'\) && Boolean\(ctx\.user\.employeeId\) && mayUseModule\('hr'\);/);
-  assert.match(launcher, /keepsAttendance\(\) \? recentEntries\(\) : null/);
+  assert.match(launcher, /if \(keepsAttendance\(\)\) \{\n\s+recentEntries\(\)\.then/);
   // One shared function: the location first, then the server; refusals and messages the same on both pages.
   assert.match(clock, /export async function clockFromButton\(btn, action\)/);
   assert.match(clock, /readClockLocation\(\)/);
@@ -280,7 +281,7 @@ test('0.87 (QA HL-01..04, HU-06): roadmap at the end, tools first for a tools-on
 });
 
 test('0.87 (QA HL-03): the home draws at once and fills its figures in; leaving it stops the work', () => {
-  assert.match(launcher, /paint\(\);[\s\S]*?moduleStats\(\)/, 'drawn before the figures are asked for');
+  assert.match(launcher, /paint\(\);[\s\S]*?moduleStats\(once\)/, 'drawn before the figures are asked for');
   assert.match(launcher, /el\.homeToken/);
   assert.match(launcher, /data-state="loading"/);
   assert.match(launcher, /Checking your attendance/);
@@ -360,7 +361,8 @@ test('0.90 bug hunt: Back finds the card chosen, waits for the home to be on scr
   assert.doesNotMatch(launcher, /'\.sys-track, \.int-grid'\} \$\{key\}/);
   assert.match(launcher, /`\.sys-track \$\{key\}, \.int-grid \$\{key\}`/);
   // The forms settling after the home was left change nothing on the next page.
-  assert.match(launcher, /formsReady\.then\(\(\) => \{\n\s+if \(el\.isConnected && el\.homeToken === token\) back\.restore\(true\);/);
+  assert.match(launcher, /formsReady\.then\(\(\) => \{\n\s+if \(live\(\)\) back\.restore\(true\);/);
+  assert.match(launcher, /const live = \(\) => el\.isConnected && el\.homeToken === token;/);
   // Tied to the account; a link opened in another tab records nothing.
   assert.match(launcher, /user: ctx\.user\?\.id,/);
   assert.match(launcher, /const ok = s && s\.user === ctx\.user\?\.id && /);
@@ -372,4 +374,151 @@ test('0.90 bug hunt: Back finds the card chosen, waits for the home to be on scr
   assert.match(auth, /ctx\.path = null;\n\s+ctx\.prevPath = null;/);
   // Three tools read "A, B and C".
   assert.match(launcher, /const list = names\.length === 1 \? names\[0\] : `\$\{names\.slice\(0, -1\)\.join\(', '\)\} and /);
+});
+
+test('0.93 (QA HU-6, HU-2): sales tasks and tickets waiting on an agent are due too; a count that failed keeps its link', () => {
+  // Sales tasks: the late ones in red, as the CRM lists them; to your open activities.
+  assert.deepEqual(dueLinks({ salesDue: 4, salesOverdue: 1 }).map((l) => [l.id, l.label, l.count, l.href, Boolean(l.late)]), [['sales', 'Sales tasks', '1 overdue', '#/crm/activities?view=mine', true]]);
+  assert.equal(dueLinks({ salesDue: 4, salesOverdue: 1 })[0].title, '1 of your sales tasks is past the due date, 3 more due today');
+  assert.deepEqual(dueLinks({ salesDue: 2 }).map((l) => [l.count, Boolean(l.late)]), [['2', false]]);
+  // An agent's tickets waiting on their reply, to their own list.
+  assert.deepEqual(dueLinks({ awaiting: 2 }).map((l) => [l.id, l.label, l.count, l.href]), [['awaiting', 'Tickets for you', '2', '#/helpdesk/tickets?view=mine']]);
+  // Still three at most, in this order.
+  assert.deepEqual(dueLinks({ approvals: 1, myOpen: 2, salesDue: 3, awaiting: 4, ticketReplies: 5 }).map((l) => l.id), ['approvals', 'tasks', 'sales']);
+  assert.deepEqual(dueLinks({ salesDue: 3, awaiting: 4, ticketReplies: 5 }).map((l) => l.id), ['sales', 'awaiting', 'tickets']);
+  // A count that could not be read: the link stays, with no number, and says why (it vanished).
+  const failed = dueLinks({ failed: ['approvals', 'tasks'], approvals: 0, myOpen: 0 });
+  assert.deepEqual(failed.map((l) => [l.id, l.count, l.href, l.unknown]), [['approvals', '', '#/approvals', true], ['tasks', '', '#/projects/my-work', true]]);
+  assert.match(failed[0].title, /^Couldn't count your requests waiting for your decision just now/);
+  // The Today line draws them without a number, with one Try again.
+  assert.match(launcher, /\$\{l\.count \? html` <b>\$\{l\.count\}<\/b>` : ''\}/);
+  assert.match(launcher, /due\?\.failed\?\.length \? html`<button type="button" class="today-retry" id="today-due-retry"/);
+  assert.match(launcher, /ask\(can\('crm\.view'\) && mayUseModule\('crm'\), 'sales', '\/api\/crm\/overview'\)/);
+  assert.match(launcher, /ask\(can\('helpdesk\.agent'\) && mayUseModule\('helpdesk'\), 'awaiting', '\/api\/helpdesk\/summary'\)/);
+});
+
+test('0.93 (QA HU-1): the Today line no longer waits for the cards, and the home gives up on a request that never answers', () => {
+  // One Promise.all held the attendance, Clock in and the counts until every card figure was in.
+  assert.doesNotMatch(launcher, /const \[, loaded, approvals, entries/);
+  const flow = launcher.slice(launcher.indexOf('const asked = new Map();'), launcher.indexOf('const was = JSON.stringify'));
+  assert.match(flow, /recentEntries\(\)\.then\(\(entries\) => \{/);
+  assert.match(flow, /loadDue\(once\);/);
+  assert.match(flow, /api\.get\(url, \{ timeout: FIGURE_WAIT \}\)/);
+  assert.match(launcher, /const FIGURE_WAIT = 8000;/);
+  assert.match(launcher, /api\.get\(`\/api\/me\/time-entries\?from=\$\{from\}`, \{ timeout: LIST_WAIT \}\)\.catch\(\(\) => LOAD_FAILED\)/);
+  // The status check and the Dev log count are waited for no longer than a figure.
+  assert.match(launcher, /inTime\(ctx\.refreshStatus\(\)\.catch\(\(\) => \{\}\)\)/);
+  // The request itself: given up after the time asked, said in words.
+  const apiJs = read('public/js/api.js');
+  assert.match(apiJs, /const stop = timeout \? new AbortController\(\) : null;/);
+  assert.match(apiJs, /signal: stop\?\.signal,/);
+  assert.match(apiJs, /throw Object\.assign\(new Error\(stop\?\.signal\.aborted \? TOO_SLOW : NO_CONNECTION\)/);
+});
+
+test('0.93 (QA HU-1): an API request given a time limit is given up when the server never answers', async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (url, opts) => new Promise((resolve, reject) => opts.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+  try {
+    const { api, TOO_SLOW, NO_CONNECTION } = await import('../public/js/api.js');
+    const t0 = Date.now();
+    await assert.rejects(api.get('/api/me/leave-balances', { timeout: 50 }), (err) => err.message === TOO_SLOW && err.code === 'timeout' && err.status === 0);
+    assert.ok(Date.now() - t0 < 2000);
+    // Bug hunt: headers in time, the body cut off by the limit: given up, not an empty success.
+    globalThis.fetch = (url, opts) => Promise.resolve({ ok: true, status: 200, json: () => new Promise((resolve, reject) => opts.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))) });
+    await assert.rejects(api.get('/api/employees', { timeout: 50 }), (err) => err.message === TOO_SLOW && err.code === 'timeout');
+    // Without a limit, a body that is not JSON is still an empty answer, as before.
+    globalThis.fetch = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.reject(new SyntaxError('not json')) });
+    assert.deepEqual(await api.get('/api/x'), {});
+    globalThis.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+    await assert.rejects(api.get('/api/x'), (err) => err.message === NO_CONNECTION && err.code === 'offline');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('0.93 (QA HU-7): a clock-in that failed says plainly that you are not clocked in', () => {
+  assert.equal(clockFailText({ status: 0, code: 'offline', message: 'x' }, 'in'), "Couldn't clock you in: check your connection and try again. You are not clocked in.");
+  assert.equal(clockFailText({ status: 500, message: 'Request failed (500)' }, 'in'), "Couldn't clock you in: try again in a moment. You are not clocked in.");
+  assert.equal(clockFailText({ status: 0, code: 'offline' }, 'out'), "Couldn't clock you out: check your connection and try again. You are still clocked in.");
+  // The server's own refusal is its message.
+  assert.equal(clockFailText({ status: 409, message: 'You already clocked in today.' }, 'in'), 'You already clocked in today.');
+  assert.equal(clockFailText({ status: 502, message: 'Bad gateway' }, 'in'), "Couldn't clock you in: try again in a moment. You are not clocked in.");
+  assert.match(clock, /btn\.textContent = action === 'in' \? 'Clocking in…' : 'Clocking out…';/);
+  assert.match(clock, /toast\(clockFailText\(err, action\), 'error'\);/);
+});
+
+test('0.93 (QA HU-5, HU-3, HU-8): compact tiles lead with what needs doing; the forms and a page that failed say so', () => {
+  assert.match(launcher, /data\.lead\[m\.id\] \|\| \(data\.stats\[m\.id\] \|\| \[\]\)\[0\] \|\| taglineOf\(m\)/);
+  assert.match(launcher, /urgent\('assets', assetsOut, `\$\{low\} low stock`\)/);
+  assert.match(launcher, /urgent\('hr', hr, `\$\{requests\.pending\} pending request/);
+  assert.match(launcher, /lead\.helpdesk = `\$\{desk\.overdue\} ticket/);
+  const forms = read('public/js/views/forms.js');
+  assert.doesNotMatch(forms, /\} catch \{\n\s+return;\n\s+\}\n\s+if \(!d\.total && !d\.manages\) return;/);
+  assert.match(forms, /Couldn't load the company's forms\. \$\{err\.message\}/);
+  assert.match(forms, /<a href="#\/forms\/home">Open Forms &amp; downloads<\/a>/);
+  const app = read('public/js/app.js');
+  assert.doesNotMatch(app, /Check the window it was started from/);
+  assert.match(app, /data-page-retry>\$\{icon\('rotateCw', 16\)\} Try again<\/button> <a class="btn" href="#\/launcher">CORE home<\/a>/);
+  assert.match(app, /\$\{panelAccess\(\) \? html`<p class="muted small">Administrators:/);
+});
+
+test('0.93 (QA HU-4, HL-1, HL-2, HL-3): focus clear of the top bar and visible, text size followed, no fade over a whole card', () => {
+  assert.match(css, /html \{ scroll-padding-top: calc\(var\(--topbar\) \+ 8px\); \}/);
+  assert.match(css, /\.seg-btns button\.active:focus-visible \{ outline: 2px solid #fff; outline-offset: -4px; \}/);
+  assert.match(css, /:root\[data-theme='dark'\] \.seg-btns button\.active:focus-visible \{ outline-color: var\(--bg\); \}/);
+  // The browser's text size: the root follows it (14px at the default 16px), the home in rem.
+  assert.match(css, /^  font-size: 87\.5%;$/m);
+  assert.doesNotMatch(css, /^  font-size: 14px;$/m);
+  for (const sel of ['.today-hello h1', '.today-link', '.sys-mini strong', '.sys-mini small', '.road-desc']) {
+    const rule = css.split('\n').find((l) => l.startsWith(`${sel} {`));
+    assert.ok(rule, sel);
+    assert.doesNotMatch(rule, /font-size: *[0-9.]+px/, sel);
+    assert.match(rule, /font-size: *[0-9.]+rem/, sel);
+  }
+  const carousel = read('public/js/carousel.js');
+  assert.match(carousel, /wrap\.classList\.toggle\('more-right', overflow && !atEnd\(\) && cutOff\('right'\)\);/);
+  assert.match(carousel, /wrap\.classList\.toggle\('more-left', overflow && track\.scrollLeft > 4 && cutOff\('left'\)\);/);
+});
+
+test('0.93 (QA HU-6): the CRM counts every task due for you, and the desk counts the tickets of yours waiting on you', async () => {
+  const db = openDb(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'core-due-')), 'db.json'));
+  const handle = createApi(db);
+  const client = () => {
+    let cookie = '';
+    return async (method, url, body = {}) => {
+      const res = await handle({ method, headers: { cookie } }, new URL(url, 'http://localhost'), body);
+      if (res.headers['Set-Cookie']) cookie = res.headers['Set-Cookie'].split(';')[0];
+      assert.ok(!(res.status >= 400), `${method} ${url}: ${res.status} ${JSON.stringify(res.data)}`);
+      return res.data;
+    };
+  };
+  const admin = client();
+  await admin('POST', '/api/auth/setup', { name: 'Ada Admin', username: 'admin', password: 'secret123' });
+  const me = db.data.users.find((u) => u.username === 'admin');
+  // Twelve tasks due (more than the 8 the overview lists), three of them late, and one next week.
+  const day = (n) => new Date(Date.now() + 8 * 3600000 + n * 86400000).toISOString().slice(0, 10);
+  for (let i = 0; i < 12; i++) db.data.crmActivities.push({ id: `t${i}`, type: 'task', subject: `Call ${i}`, done: false, dueDate: day(i < 3 ? -2 : 0), ownerId: me.id, createdBy: me.id, createdAt: new Date().toISOString() });
+  db.data.crmActivities.push({ id: 'later', type: 'task', subject: 'Later', done: false, dueDate: day(7), ownerId: me.id, createdBy: me.id, createdAt: new Date().toISOString() });
+  const crm = await admin('GET', '/api/crm/overview');
+  assert.equal(crm.myTasks.length, 8);
+  assert.equal(crm.myTasksDue, 12);
+  assert.equal(crm.myTasksOverdue, 3);
+  // A ticket assigned to this agent, the requester's message last: waiting on them.
+  const emp = await admin('POST', '/api/employees', { employeeNo: 'E-1', firstName: 'Ana', lastName: 'Reyes', hireDate: '2024-01-01', payType: 'monthly', rate: 30000, gender: 'Female', email: 'ana@company.com' });
+  await admin('POST', '/api/users', { name: 'Ana Reyes', username: 'ana', role: 'employee', employeeId: emp.id, password: 'secret123', mustChangePassword: false });
+  const ana = client();
+  await ana('POST', '/api/auth/login', { username: 'ana', password: 'secret123' });
+  const t = await ana('POST', '/api/helpdesk/mine', { subject: 'Laptop will not charge', body: 'The charger light is off since this morning.', category: 'Hardware' });
+  assert.equal((await admin('GET', '/api/helpdesk/summary')).mineAwaiting, 0, 'not assigned to anyone yet');
+  await admin('PUT', `/api/helpdesk/tickets/${t.id}`, { assigneeId: me.id });
+  const desk = await admin('GET', '/api/helpdesk/summary');
+  assert.equal(desk.mineAwaiting, 1);
+  assert.equal(desk.awaiting, 1);
+});
+
+test('0.93 bug hunt: a count answered in another shape is shown as not read, not as placeholders forever', () => {
+  assert.match(launcher, /try \{\n\s+return dueFrom\(approvals, pm, crm, desk, mine, failed\);\n\s+\} catch \{\n\s+return \{ failed: asked \};/);
+  assert.match(launcher, /on \? \(asked\.push\(id\), fetchOnce\(url\)\.catch/);
+  // What the line then shows: each asked link without a number, and Try again.
+  assert.deepEqual(dueLinks({ failed: ['tasks'] }).map((l) => [l.id, l.count]), [['tasks', '']]);
 });

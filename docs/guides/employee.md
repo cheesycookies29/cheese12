@@ -74,7 +74,7 @@ On a phone, **My Home** shows the same clock at the top. It works the same way.
 1. Open **My Home**, or stay on the **CORE home**: the line at the top shows the same **Clock in** and **Clock out** button.
 2. Click **Clock in** when you start and **Clock out** when you leave. **Clock out** asks first: choose **Clock out** again to confirm, or **Cancel**.
 
-Times are the server's, not your device's. Your location is recorded when you clock in; only HR and administrators can see it. If the location cannot be read (you said no, or the connection is not secure), you are clocked in without it. Late, undertime and overtime are worked out from your schedule, which is on **My HR record**.
+While CORE reads your location the button says *Getting location…*, then *Clocking in…* while it records the time. If it cannot (a lost connection, a server problem), a message says so and ends with *You are not clocked in*: try again. Times are the server's, not your device's. Your location is recorded when you clock in; only HR and administrators can see it. If the location cannot be read (you said no, or the connection is not secure), you are clocked in without it. Late, undertime and overtime are worked out from your schedule, which is on **My HR record**.
 
 You clock in once a day. After you clock out, **Clock in** stays off until tomorrow, and the CORE home says *Clocked out at* and the time. On a day of approved leave you cannot clock in. On an approved work-from-home or official-business day, My Home says *Remote work today*: clock in to record your hours, or leave it as a full day.
 

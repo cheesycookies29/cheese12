@@ -5,7 +5,7 @@
 import { api } from './api.js';
 import { toast, confirmDialog } from './ui.js';
 import { readClockLocation } from './geo.js';
-import { clockMessage } from '/shared/home-today.js';
+import { clockMessage, clockFailText } from '/shared/home-today.js';
 
 // Clocking out ends the day: once a day, so a mistaken tap could not be undone without HR (0.87, QA
 // HU-04). It asks first.
@@ -22,11 +22,13 @@ export async function clockFromButton(btn, action) {
   try {
     if (action === 'in') btn.textContent = 'Getting location…';
     const where = action === 'in' ? await readClockLocation() : {};
+    // Then waiting for the server, not the location any more (QA HU-7).
+    btn.textContent = action === 'in' ? 'Clocking in…' : 'Clocking out…';
     const res = await api.post('/api/me/clock', { action, ...where });
     toast(clockMessage(res.message, where.locationError));
     return res;
   } catch (err) {
-    toast(err.message, 'error');
+    toast(clockFailText(err, action), 'error');
     btn.innerHTML = label;
     btn.disabled = false;
     if (hadFocus && btn.isConnected) btn.focus({ preventScroll: true });
