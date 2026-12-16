@@ -45,6 +45,11 @@ The source spreadsheet is not in the repository. The maps refer to offices and r
 No row is Missing since the builds of 2026-12-16. Has means ATLAS does it, not that it is ready to go live: the first
 council's gates are still open. Each matrix file's notes under "Counts" say what moved and when.
 
+Checked again the same day after the fixes from the code review (see "What's new" in the in-app guides): no status
+changed, as none of them closed the whole gap a Partly row names; the rows' texts now say what the fixes do (for example
+the Box C reason asked for by default, closed periods of certified cash reports, realignment approvals and plan vs budget
+by fund, NCA validity at payment, the holiday list, Separate and archive, and the posted record deciding "passed").
+
 **At the meeting (2026-11-25):**
 
 | Tab | Has | Configurable | Partly | Missing | Not ATLAS* |
