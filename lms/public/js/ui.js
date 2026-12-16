@@ -382,6 +382,7 @@ export function modal({ title, subtitle = '', body, submitLabel = 'Save', cancel
       close();
     } catch (err) {
       setTyped(wasTyped);
+      btn.disabled = false; // before the error: with no field to mark, the focus goes back to the button
       showFormError(form, errorEl, err.message);
     } finally {
       btn.disabled = false;

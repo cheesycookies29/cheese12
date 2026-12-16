@@ -1016,7 +1016,7 @@ How it is counted, for each day with blocks:
 | Leave without pay | a whole day, as for staff |
 | A weekday without classes | nothing: a regular work day (not a rest day, so work on it is not rest-day overtime) |
 
-Each minute is charged at the daily rate ÷ 480 (an 8-hour day), the same rate as for staff, and vacation leave is used first, in whole minutes, when payroll is set up that way. Leave is counted in working days as for staff. This applies to government payroll; private-sector payroll keeps the work schedule. The payslip shows the load scheduled and missed under **Attendance**. To go back to the old rule for every teacher, choose **HR settings → Attendance and requests → Deductions for faculty → Like other staff (the work schedule)**. The rule is to confirm with CBSUA's HR, as are which blocks count (classes only, or consultation hours too).
+Each minute is charged at the daily rate ÷ 480 (an 8-hour day), the same rate as for staff, and vacation leave is used first, in whole minutes, when payroll is set up that way. Leave is counted in working days as for staff. This applies to government payroll; private-sector payroll keeps the work schedule. The payslip shows the load scheduled and missed under **Attendance**. To go back to the old rule for every teacher, choose **HR settings → Attendance and requests → Deductions for faculty → Like other staff (the work schedule)**. The rule is to confirm with the school's HR office, as are which blocks count (classes only, or consultation hours too).
 
 ### Record the lunch break and set the MERF rules
 

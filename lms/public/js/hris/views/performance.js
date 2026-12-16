@@ -183,7 +183,7 @@ async function perfSettingsTab(el) {
       <label class="field"><span>Kinds of award (one per line)</span><textarea name="awardKinds" rows="7">${s.awardKinds.join('\n')}</textarea><span class="hint">Offered in Rewards & recognition. An award keeps its kind if the kind is later taken off this list.</span></label>
       <div class="actions" style="margin-top:12px"><button class="btn primary" type="submit">Save</button></div>
     </form>
-    <p class="hint-line">These apply to every campus, and are also in the Settings center (Admin panel), with their change history. To confirm with CBSUA's SPMS guidelines and PRAISE policy.</p>
+    <p class="hint-line">These apply to every campus, and are also in the Settings center (Admin panel), with their change history. To confirm with the school's SPMS guidelines and PRAISE policy.</p>
   </section>`);
   el.querySelector('#perf-settings').addEventListener('submit', async (e) => {
     e.preventDefault();

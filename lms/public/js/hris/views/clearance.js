@@ -58,7 +58,7 @@ async function settingsTab(el) {
       <label class="field"><span>Reasons for separation (one per line)</span><textarea name="reasons" rows="10">${s.reasons.join('\n')}</textarea></label>
     </div>
     <div class="actions" style="margin-top:12px"><button class="btn primary" type="submit">Save</button></div></form>
-    <p class="hint-line">These apply to every campus and are also in the Settings center (Admin panel), with their change history. To confirm with CBSUA's clearance form.</p>
+    <p class="hint-line">These apply to every campus and are also in the Settings center (Admin panel), with their change history. To confirm with the school's clearance form.</p>
   </section>`);
   el.querySelector('#cl-settings').addEventListener('submit', async (e) => {
     e.preventDefault();

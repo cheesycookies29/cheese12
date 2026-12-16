@@ -406,7 +406,7 @@ export function startApp(config) {
     });
     const open = foldsOpen();
     mount(document.getElementById('nav'), html`${out.map((g) => !g.n ? g : html`<div class="nav-fold ${open.includes(g.n.fold) ? '' : 'folded'}" data-fold="${g.n.fold}">
-      <button type="button" class="nav-heading nav-fold-btn" aria-expanded="${open.includes(g.n.fold)}"><span>${g.n.heading}</span><span class="nav-badge" data-fold-badge hidden></span>${icon('chevronDown', 14)}</button>
+      <button type="button" class="nav-heading nav-fold-btn" aria-expanded="${open.includes(g.n.fold) ? 'true' : 'false'}"><span>${g.n.heading}</span><span class="nav-badge" data-fold-badge hidden></span>${icon('chevronDown', 14)}</button>
       <div class="nav-items">${g.links}</div></div>`)}`);
     document.getElementById('side-foot').textContent = schoolBrand() ? 'Powered by ATLAS' : `ATLAS · ${BYLINE}`;
   }

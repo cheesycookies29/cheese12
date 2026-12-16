@@ -1024,7 +1024,7 @@ body.hub .topbar { padding-left: 24px; }
   .sys-card { min-height: 0; }
 }
 @media print {
-  .sidebar, .topbar, .nav-scrim, .no-print, #toast { display: none !important; }
+  .sidebar, .topbar, .nav-scrim, .no-print, #toast, .skip-link { display: none !important; }
   body, main { background: #fff; padding: 0; }
 }
 
@@ -1137,11 +1137,12 @@ details.config-area[open] > summary { margin-bottom: 12px; }
 .sticky-actions[hidden] { display: none; }
 .sticky-actions { position: sticky; bottom: 0; z-index: 5; padding: 12px 0; background: linear-gradient(to top, var(--bg) 70%, transparent); align-items: center; gap: 12px; }
 /* "On this page" on a long settings page: one button per card, kept in view under the top bar. */
-.page-index { position: sticky; top: var(--topbar); z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0; margin-bottom: 8px; background: var(--bg); border-bottom: 1px solid var(--border); }
+.page-index { position: sticky; top: var(--topbar); z-index: 6; display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; align-items: center; gap: 6px; padding: 8px 0; margin-bottom: 8px; background: var(--bg); border-bottom: 1px solid var(--border); }
+.page-index .btn, .page-index-label { flex: none; }
 .page-index[hidden] { display: none; }
 .page-index-label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-right: 4px; }
 .page-index ~ * .card, .page-index ~ .card { scroll-margin-top: calc(var(--topbar) + 64px); }
-@media (max-width: 720px) { .page-index { flex-wrap: nowrap; overflow-x: auto; } .page-index .btn { flex: none; } }
+@media (max-width: 720px) { .page-index { overflow-x: auto; } }
 @media (max-width: 720px) {
   .area-actions { position: static; justify-content: flex-end; margin-bottom: -6px; }
   details.config-area > summary { padding-right: 0; }
