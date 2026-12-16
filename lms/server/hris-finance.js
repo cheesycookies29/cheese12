@@ -193,14 +193,26 @@ export function registerPayrollFinanceRoutes(route, ctx, { data, save, findRun }
     if (s.dv && s.dv.status !== 'cancelled') fail(`This run already has a voucher${s.dv.no ? ` (DV ${s.dv.no})` : ''}.`);
     const entry = payrollEntry(run);
     const ors = data().finObligations.find((o) => o.id === run.finance.orsId);
-    const dv = atomic(() => call(user, 'POST', '/api/finance/dvs', {
-      fund: ors.fund, payeeId: ors.payeeId, orsId: ors.id, kind: 'payment', nature: 'none', gross: entry.gross,
-      mode: ['check', 'ada', 'bank'].includes(body.mode) ? body.mode : 'ada', date: body.date || run.payDate, submit: true,
-      particulars: `Payment of ${runName(run)}, ${run.campusName || ''}, per General Payroll ${run.id.slice(0, 8).toUpperCase()}: net pay ₱${entry.net.toLocaleString('en-PH', { minimumFractionDigits: 2 })} credited to the employees' accounts.`,
-      deductions: entry.deductions, boxA: { name: user.name, title: 'Payroll Officer' },
-    }));
-    if (Math.abs(dv.net - entry.net) > 0.01) fail('The voucher does not match the payroll net pay.');
-    run.finance.dvId = dv.id;
+    // Made once: a voucher already on this run's obligation (an earlier attempt that was not recorded on
+    // the run) is the run's voucher; asking again never makes a second one.
+    const made = data().finDvs.find((d) => d.orsId === ors.id && d.status !== 'cancelled');
+    if (made) {
+      if (Math.abs(made.net - entry.net) > 0.01) fail(`${ors.form} ${ors.no} already has a voucher${made.no ? ` (DV ${made.no})` : ''} that does not match this payroll's net pay. Cancel it in Finance first.`);
+      run.finance.dvId = made.id;
+      save();
+      return status(run);
+    }
+    // The check and the link are made inside atomic(): if the voucher does not match, it is not kept.
+    atomic(() => {
+      const dv = call(user, 'POST', '/api/finance/dvs', {
+        fund: ors.fund, payeeId: ors.payeeId, orsId: ors.id, kind: 'payment', nature: 'none', gross: entry.gross,
+        mode: ['check', 'ada', 'bank'].includes(body.mode) ? body.mode : 'ada', date: body.date || run.payDate, submit: true,
+        particulars: `Payment of ${runName(run)}, ${run.campusName || ''}, per General Payroll ${run.id.slice(0, 8).toUpperCase()}: net pay ₱${entry.net.toLocaleString('en-PH', { minimumFractionDigits: 2 })} credited to the employees' accounts.`,
+        deductions: entry.deductions, boxA: { name: user.name, title: 'Payroll Officer' },
+      });
+      if (Math.abs(dv.net - entry.net) > 0.01) fail('The voucher does not match the payroll net pay.');
+      run.finance.dvId = dv.id;
+    });
     save();
     return status(run);
   });

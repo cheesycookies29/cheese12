@@ -10,6 +10,7 @@ import { icon } from '../../icons.js';
 import { html, mount, modal, toast, formData, option, fmtDate, badge, downloadFile, toCsv } from '../../ui.js';
 import { today as localDate } from '../../ui.js';
 import { docCsvRows, docFileName } from '/shared/report-doc.js';
+import { manilaDate } from '/shared/finance.js';
 import { can, num, fundOptions, infoGrid, clickableRows } from '../state.js';
 
 const TABS = [
@@ -83,7 +84,7 @@ export async function cashReportsView(el, _p, query) {
       <span data-for="range"><label>From <input type="date" name="from" value="${p.from}" /></label> <label>to <input type="date" name="to" value="${p.to}" /></label></span>
       <button class="btn">Show</button></form>`;
   const status = cur
-    ? html`<div class="notice ok">${icon('checkCircle')}<p><strong>${tab === 'acic' ? `ACIC ${cur.no} issued` : 'Certified'}${cur.version > 1 ? ` (version ${cur.version})` : ''}</strong> by ${cur.certifiedBy.name} on ${fmtDate(cur.certifiedBy.at.slice(0, 10))}.${cur.doc.certs.find((c) => c.role === 'noted') ? ` Noted by ${cur.doc.certs.find((c) => c.role === 'noted').name}.` : ''} Print, CSV and Excel give this copy, with the names as signed.</p></div>
+    ? html`<div class="notice ok">${icon('checkCircle')}<p><strong>${tab === 'acic' ? `ACIC ${cur.no} issued` : 'Certified'}${cur.version > 1 ? ` (version ${cur.version})` : ''}</strong> by ${cur.certifiedBy.name} on ${fmtDate(cur.certifiedBy.date || manilaDate(cur.certifiedBy.at))}.${cur.doc.certs.find((c) => c.role === 'noted') ? ` Noted by ${cur.doc.certs.find((c) => c.role === 'noted').name}.` : ''} Print, CSV and Excel give this copy, with the names as signed.</p></div>
       ${r.changed ? html`<div class="notice">${icon('alert')}<p>The books have changed since it was certified (a check paid or cancelled, for example). The certified copy stays as it was. To report the change, certify a new version and give the reason. <a href="#/print/cashrep/draft?tab=${tab}&${params}">Print today's figures as a draft</a>.</p></div>` : ''}`
     : html`<div class="notice info">${icon('file')}<p><strong>Draft: not ${tab === 'acic' ? 'issued' : 'certified'} yet.</strong> ${tab === 'acic' ? 'The ACIC no. is given when you issue it.' : `${officer?.name || 'The certifying officer'} certifies it${noted ? `; ${noted.name || 'the head of office'} notes it` : ''}.`}${r.notOver ? ` The period is not over yet: it is ${tab === 'acic' ? 'issued' : 'certified'} once it ends (${fmtDate(r.period.to)}).` : ''}</p></div>`;
   const certifyBtn = r.canCertify && !r.notOver && !(tab === 'acic' && r.empty && !cur) ? html`<button class="btn primary" id="certify">${icon('check', 16)} ${cur ? `${tab === 'acic' ? 'Issue' : 'Certify'} a new version` : verb}</button>` : '';
@@ -102,7 +103,7 @@ export async function cashReportsView(el, _p, query) {
       ${tab === 'rci' || tab === 'radai' || tab === 'raaf' ? html`<p class="muted small">${noted ? 'The head of office signs as "Noted by" only, beside the officer who certifies. ' : ''}Who notes is set in Control panel → Signatories ("Noted by" on the cashier's reports).</p>` : ''}
     </div>
     ${r.versions.length ? html`<section class="card"><h2>${tab === 'acic' ? 'Issued' : 'Certified'} for this period</h2><div class="table-scroll"><table class="table compact"><thead><tr><th>Version</th>${tab === 'acic' ? html`<th>ACIC no.</th>` : ''}<th>Certified by</th><th>Reason for the new version</th><th></th></tr></thead>
-      <tbody>${r.versions.map((v) => html`<tr><td>${v.version} ${v.supersededBy ? badge('Replaced', 'gray') : badge('Current', 'green')}</td>${tab === 'acic' ? html`<td>${v.no}</td>` : ''}<td>${v.certifiedBy.name}<small>${fmtDate(v.certifiedBy.at.slice(0, 10))}</small></td><td>${v.reason || '—'}</td><td class="row-actions"><a class="btn sm" href="#/print/cashrep/${v.id}">${icon('file', 14)} Print</a><a class="btn sm" href="/api/finance/cash-report-versions/${v.id}/xlsx" download>${icon('table', 14)} Excel</a></td></tr>`)}</tbody></table></div></section>` : ''}
+      <tbody>${r.versions.map((v) => html`<tr><td>${v.version} ${v.supersededBy ? badge('Replaced', 'gray') : badge('Current', 'green')}</td>${tab === 'acic' ? html`<td>${v.no}</td>` : ''}<td>${v.certifiedBy.name}<small>${fmtDate(v.certifiedBy.date || manilaDate(v.certifiedBy.at))}</small></td><td>${v.reason || '—'}</td><td class="row-actions"><a class="btn sm" href="#/print/cashrep/${v.id}">${icon('file', 14)} Print</a><a class="btn sm" href="/api/finance/cash-report-versions/${v.id}/xlsx" download>${icon('table', 14)} Excel</a></td></tr>`)}</tbody></table></div></section>` : ''}
     <div id="register"></div>
     ${tab === 'acic' ? html`<div id="acic-layout"></div>` : ''}`);
 
@@ -142,7 +143,7 @@ export async function cashReportsView(el, _p, query) {
     const box = el.querySelector('#register');
     if (!box || !list.length) return;
     mount(box, html`<section class="card"><h2>${tab === 'acic' ? 'ACICs issued' : 'All certified reports'}${p.account ? ' for this account' : ''}</h2><div class="table-scroll"><table class="table compact"><thead><tr>${tab === 'acic' ? html`<th>ACIC no.</th>` : ''}<th>Period</th><th>Account / fund / officer</th><th>Version</th><th>Certified by</th><th class="num">Total</th><th></th></tr></thead>
-      <tbody>${list.slice(0, 50).map((v) => html`<tr>${tab === 'acic' ? html`<td><strong>${v.no}</strong></td>` : ''}<td>${v.label}</td><td>${v.accountLabel}</td><td>${v.version}${v.supersededBy ? html` ${badge('Replaced', 'gray')}` : ''}</td><td>${v.certifiedBy.name}<small>${fmtDate(v.certifiedBy.at.slice(0, 10))}</small></td><td class="num">${v.total == null ? '' : num(v.total)}</td><td class="row-actions"><a class="btn sm" href="#/print/cashrep/${v.id}">${icon('file', 14)} Print</a></td></tr>`)}</tbody></table></div></section>`);
+      <tbody>${list.slice(0, 50).map((v) => html`<tr>${tab === 'acic' ? html`<td><strong>${v.no}</strong></td>` : ''}<td>${v.label}</td><td>${v.accountLabel}</td><td>${v.version}${v.supersededBy ? html` ${badge('Replaced', 'gray')}` : ''}</td><td>${v.certifiedBy.name}<small>${fmtDate(v.certifiedBy.date || manilaDate(v.certifiedBy.at))}</small></td><td class="num">${v.total == null ? '' : num(v.total)}</td><td class="row-actions"><a class="btn sm" href="#/print/cashrep/${v.id}">${icon('file', 14)} Print</a></td></tr>`)}</tbody></table></div></section>`);
   }).catch(() => {});
 
   if (tab === 'acic') acicLayout(el.querySelector('#acic-layout'), reload);
@@ -161,7 +162,7 @@ async function acicLayout(box, reload) {
           <td class="row-actions">${d.canEdit ? (x.hidden ? html`<button class="btn sm" data-show="${x.key}">Print it again</button>` : html`<button class="btn sm" data-hide="${x.key}" ${x.covered ? '' : 'disabled'} title="${x.covered ? '' : 'Record the COA auditor\'s and the bank\'s written agreement first'}">Leave off</button>`) : ''}</td></tr>`;
       })}</tbody></table></div>
     ${d.agreements.length ? html`<h3 class="sub-h">Written agreements</h3><div class="table-scroll"><table class="table compact"><thead><tr><th>Fields</th><th>COA auditor</th><th>Bank</th><th>Recorded</th><th></th></tr></thead>
-      <tbody>${d.agreements.map((a) => html`<tr><td>${a.fieldLabels.join('; ')}${a.note ? html`<small>${a.note}</small>` : ''}</td><td>${a.coaRef}<small>${fmtDate(a.coaDate)}${a.coaAuditor ? ` · ${a.coaAuditor}` : ''}</small></td><td>${a.bankRef}<small>${fmtDate(a.bankDate)}${a.bankName ? ` · ${a.bankName}` : ''}</small></td><td>${a.recordedBy}<small>${fmtDate(a.at.slice(0, 10))}</small></td>
+      <tbody>${d.agreements.map((a) => html`<tr><td>${a.fieldLabels.join('; ')}${a.note ? html`<small>${a.note}</small>` : ''}</td><td>${a.coaRef}<small>${fmtDate(a.coaDate)}${a.coaAuditor ? ` · ${a.coaAuditor}` : ''}</small></td><td>${a.bankRef}<small>${fmtDate(a.bankDate)}${a.bankName ? ` · ${a.bankName}` : ''}</small></td><td>${a.recordedBy}<small>${fmtDate(manilaDate(a.at))}</small></td>
         <td class="row-actions">${a.revoked ? html`${badge('Withdrawn', 'gray')}<small>${a.revoked.reason}</small>` : d.canEdit ? html`<button class="btn sm" data-revoke="${a.id}">Withdraw</button>` : badge('In force', 'green')}</td></tr>`)}</tbody></table></div>` : ''}</section>`);
   const act = async (fn, msg) => {
     try {

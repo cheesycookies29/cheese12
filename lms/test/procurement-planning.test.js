@@ -131,10 +131,12 @@ test('PPMP: draft, submit, approve by someone else; versions supersede and an ap
   assert.equal(p.status, 'approved');
   assert.equal(p.approvedBy.name, 'Hector Head');
   assert.ok(p.history.some((h) => /Approved PPMP-2026-CCS-v1/.test(h.action)));
-  // Approved: never edited, never cancelled; every employee can read it.
+  // Approved: never edited, never cancelled. Its preparer and the finance offices read it; another employee
+  // does not (an office's plan is the finance offices' to read, beyond the lines a purchase request takes).
   await assert.rejects(f.teach.put(`/api/finance/ppmps/${p.id}`, { items: [] }), /never edited/);
   await assert.rejects(f.teach.post(`/api/finance/ppmps/${p.id}/cancel`, { reason: 'x' }), /not cancelled/);
-  assert.equal((await f.dean.get(`/api/finance/ppmps/${p.id}`)).status, 'approved');
+  assert.equal((await f.teach.get(`/api/finance/ppmps/${p.id}`)).status, 'approved');
+  await assert.rejects(f.dean.get(`/api/finance/ppmps/${p.id}`), status(404));
 
   // The next version: Final after Indicative, with a reason, starting as a copy with the same line keys.
   await assert.rejects(f.teach.post('/api/finance/ppmps', { office: 'CCS', fy: 2026, type: 'indicative', reason: 'x' }), /Final or Amended or Supplemental/);
@@ -211,16 +213,16 @@ test('APP: consolidated from the approved PPMPs, in versions; line references st
   assert.deepEqual([a2.lines[0].ref, a2.lines[0].qty, a2.ppmps[0].no], ['APP-2026-0003', 12, 'PPMP-2026-ADM-v2']);
   assert.equal(a2.pending.length, 0);
   a2 = await f.head.post(`/api/finance/apps/${a2.id}/approve`);
-  assert.deepEqual((await f.teach.get('/api/finance/apps?fy=2026')).list.map((x) => x.no), ['APP-2026-v2']); // employees read the current APP
+  await assert.rejects(f.teach.get('/api/finance/apps?fy=2026'), status(403)); // the APP is the finance offices'
   list = await f.supply.get('/api/finance/apps?fy=2026');
   assert.deepEqual(list.list.map((x) => [x.no, x.typeLabel, x.status]), [['APP-2026-v2', 'Final', 'approved'], ['APP-2026-v1', 'Indicative', 'superseded']]);
   assert.equal(list.currentId, a2.id);
   assert.equal(list.pending.length, 0);
   assert.deepEqual(a2.versions.map((v) => v.no), ['APP-2026-v2', 'APP-2026-v1']);
   assert.equal(ccs2.id, a2.ppmps.find((x) => x.office === 'CCS').ppmpId);
-  // A draft APP is cancelled with a reason; employees do not see drafts.
+  // A draft APP is cancelled with a reason; employees see no APP.
   const a3 = await f.supply.post('/api/finance/apps', { fy: 2026, type: 'amended', reason: 'Test' });
-  await assert.rejects(f.teach.get(`/api/finance/apps/${a3.id}`), status(404));
+  await assert.rejects(f.teach.get(`/api/finance/apps/${a3.id}`), status(403));
   assert.equal((await f.supply.post(`/api/finance/apps/${a3.id}/cancel`, { reason: 'Nothing changed' })).status, 'cancelled');
   assert.equal((await f.supply.post('/api/finance/apps', { fy: 2026, type: 'amended', reason: 'Again' })).no, 'APP-2026-v4');
 });

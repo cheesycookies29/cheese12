@@ -303,7 +303,7 @@ export function registerPlanningRoutes(route, fx) {
     }
   }
   const ppmpNo = (p) => `PPMP-${p.fy}-${p.office}-v${p.version}`;
-  function ppmpView(p, { detail = false } = {}) {
+  function ppmpView(p, { detail = false, user = null } = {}) {
     const out = { ...p, no: ppmpNo(p), officeName: officeName(p.office), typeLabel: TYPE_LABEL[p.type], current: p.status === 'approved', lines: p.items.length };
     if (!detail) {
       delete out.items;
@@ -315,14 +315,23 @@ export function registerPlanningRoutes(route, fx) {
     out.supersedesNo = prev ? ppmpNo(prev) : '';
     out.changes = prev ? diffItems(prev.items, p.items) : null;
     out.previousTotal = prev ? prev.total : null;
-    out.versions = ppmpsOf(p.office, p.fy).sort((a, b) => b.version - a.version).map((v) => ({ id: v.id, no: ppmpNo(v), version: v.version, type: v.type, typeLabel: TYPE_LABEL[v.type], status: v.status, total: v.total, lines: v.items.length, reason: v.reason || '', preparedBy: v.preparedBy?.name || '', approvedBy: v.approvedBy?.name || '', approvedAt: v.approvedBy?.at || '' }));
+    out.versions = ppmpsOf(p.office, p.fy).filter((v) => !user || maySee(user, v)).sort((a, b) => b.version - a.version).map((v) => ({ id: v.id, no: ppmpNo(v), version: v.version, type: v.type, typeLabel: TYPE_LABEL[v.type], status: v.status, total: v.total, lines: v.items.length, reason: v.reason || '', preparedBy: v.preparedBy?.name || '', approvedBy: v.approvedBy?.name || '', approvedAt: v.approvedBy?.at || '' }));
     out.history = history('ppmp', p);
     out.head = fx.office(p.office)?.head || '';
     const app = currentApp(p.fy);
     out.app = app ? { id: app.id, no: appNo(app), type: app.type, typeLabel: TYPE_LABEL[app.type], includes: app.ppmps.some((x) => x.ppmpId === p.id) } : null;
     return out;
   }
-  const maySee = (u, p) => userCan(u, 'finance.view') || p.preparedBy?.userId === u.id || p.status === 'approved';
+  // Everyone who had a hand in a version: who prepared it, changed it, or submitted it (kept even when the
+  // supply office takes over a returned draft). None of them approves it.
+  const contributorsOf = (p) => new Set([p.preparedBy?.userId, p.submittedBy?.userId, ...(p.contributors || [])].filter(Boolean));
+  const contributed = (p, user) => {
+    p.contributors = [...new Set([...(p.contributors || []), user.id])];
+  };
+  // The finance offices see every office's plans; any other employee sees the plans they had a hand in
+  // (and makes a purchase request from an office's current plan through /ppmps/current, which lists only
+  // what a request needs).
+  const maySee = (u, p) => userCan(u, 'finance.view') || contributorsOf(p).has(u.id);
   const mayEdit = (u, p) => p.preparedBy?.userId === u.id || userCan(u, 'finance.procure');
 
   route('GET', '/api/finance/ppmps', 'finance', ({ user, query }) => {
@@ -355,7 +364,7 @@ export function registerPlanningRoutes(route, fx) {
     employee(user);
     const p = fx.byId(D().finPpmps, params.id);
     if (!p || !maySee(user, p)) fail('PPMP not found.', 404);
-    return ppmpView(p, { detail: true });
+    return ppmpView(p, { detail: true, user });
   });
   // A new version: the first plan of the office for the year, or one that will supersede the current approved plan
   // (it starts as a copy of it, with the same line keys).
@@ -374,13 +383,13 @@ export function registerPlanningRoutes(route, fx) {
     const p = {
       id: randomUUID(), office, fy, version: Math.max(0, ...ppmpsOf(office, fy).map((x) => x.version)) + 1, type, status: 'draft',
       supersedes: cur?.id || null, reason, items, total: sum(items, (i) => i.amount),
-      preparedBy: { userId: user.id, name: user.name, title: text(body.preparerTitle, 120) }, createdAt: iso(),
+      preparedBy: { userId: user.id, name: user.name, title: text(body.preparerTitle, 120) }, contributors: [user.id], createdAt: iso(),
     };
     D().finPpmps.push(p);
     logTo(user, p, 'ppmp', `Started ${ppmpNo(p)} (${TYPE_LABEL[type]}) for ${officeName(office)}${cur ? `, to supersede ${ppmpNo(cur)}: ${reason}` : ''}`);
     if (body.submit) submitPpmp(p, user);
     save();
-    return ppmpView(p, { detail: true });
+    return ppmpView(p, { detail: true, user });
   });
   route('PUT', '/api/finance/ppmps/:id', 'finance', ({ user, params, body }) => {
     employee(user);
@@ -397,13 +406,15 @@ export function registerPlanningRoutes(route, fx) {
       p.total = sum(p.items, (i) => i.amount);
     }
     p.updatedAt = iso();
+    contributed(p, user);
     logTo(user, p, 'ppmp', `Changed the draft ${ppmpNo(p)}: ${p.items.length} line${p.items.length === 1 ? '' : 's'}, ${peso(p.total)}`);
     save();
-    return ppmpView(p, { detail: true });
+    return ppmpView(p, { detail: true, user });
   });
   function submitPpmp(p, user) {
     checkPpmp(p);
     Object.assign(p, { status: 'submitted', submittedAt: iso(), submittedBy: { userId: user.id, name: user.name } });
+    contributed(p, user);
     delete p.returned;
     logTo(user, p, 'ppmp', `Submitted ${ppmpNo(p)} for approval: ${peso(p.total)}`);
     tell(officers('finance.approve', [p.preparedBy?.userId, user.id]), user, { kind: 'ppmp.submitted', title: `${user.name} submitted ${ppmpNo(p)} (${TYPE_LABEL[p.type]} PPMP of ${officeName(p.office)})`, body: `${p.items.length} line${p.items.length === 1 ? '' : 's'} · ${peso(p.total)} · Waiting for your approval`, link: `/finance/#/ppmp/${p.id}` });
@@ -412,7 +423,7 @@ export function registerPlanningRoutes(route, fx) {
     employee(user);
     const p = fx.byId(D().finPpmps, params.id);
     if (!p || !maySee(user, p)) fail('PPMP not found.', 404);
-    const own = p.preparedBy?.userId === user.id || p.submittedBy?.userId === user.id;
+    const own = contributorsOf(p).has(user.id);
     const toPreparer = (kind, title, bodyText) => tell([p.preparedBy?.userId], user, { kind: `ppmp.${kind}`, title, body: bodyText, link: `/finance/#/ppmp/${p.id}` });
     if (params.action === 'submit') {
       if (!mayEdit(user, p)) fail('Only the person who prepared this PPMP, or the supply office, submits it.', 403);
@@ -421,7 +432,7 @@ export function registerPlanningRoutes(route, fx) {
     } else if (params.action === 'approve') {
       if (!userCan(user, 'finance.approve')) fail('Only the approving officer approves a PPMP.', 403);
       if (p.status !== 'submitted') fail('Only a submitted PPMP can be approved.');
-      if (own) fail('You cannot approve a PPMP you prepared or submitted.');
+      if (own) fail('You cannot approve a PPMP you prepared, changed or submitted. Another approving officer approves it.');
       checkPpmp(p);
       // Exactly one current approved version per office and year: the earlier one is superseded in the same write.
       for (const old of ppmpsOf(p.office, p.fy).filter((x) => x.status === 'approved')) {
@@ -451,7 +462,7 @@ export function registerPlanningRoutes(route, fx) {
       logTo(user, p, 'ppmp', `Cancelled ${ppmpNo(p)}: ${reason}`);
     } else fail('Unknown action.', 404);
     save();
-    return ppmpView(p, { detail: true });
+    return ppmpView(p, { detail: true, user });
   });
 
   // ===== APP (PL-24, PL-25) =====
@@ -513,11 +524,10 @@ export function registerPlanningRoutes(route, fx) {
     out.history = history('app', a);
     return out;
   }
-  route('GET', '/api/finance/apps', 'finance', ({ user, query }) => {
-    employee(user);
+  // The APP is the finance offices' (an employee's purchase request is checked against it without reading it).
+  route('GET', '/api/finance/apps', 'finance:finance.view', ({ query }) => {
     const fy = query.fy ? year(query.fy) : fx.fy();
-    const staff = userCan(user, 'finance.view');
-    const list = appsOf(fy).filter((a) => staff || a.status === 'approved').sort((a, b) => b.version - a.version);
+    const list = appsOf(fy).sort((a, b) => b.version - a.version);
     const cur = currentApp(fy);
     const open = list.find((a) => a.status === 'draft') || null;
     return {
@@ -529,10 +539,9 @@ export function registerPlanningRoutes(route, fx) {
       }),
     };
   });
-  route('GET', '/api/finance/apps/:id', 'finance', ({ user, params }) => {
-    employee(user);
+  route('GET', '/api/finance/apps/:id', 'finance:finance.view', ({ params }) => {
     const a = fx.byId(D().finApps, params.id);
-    if (!a || (!userCan(user, 'finance.view') && a.status !== 'approved')) fail('APP not found.', 404);
+    if (!a) fail('APP not found.', 404);
     return appView(a, { detail: true });
   });
   // Consolidate a new version of the year's APP from the approved PPMPs.
@@ -545,7 +554,7 @@ export function registerPlanningRoutes(route, fx) {
     const type = allowed.includes(body.type) ? body.type : body.type ? fail(`The next version of the ${fy} APP is ${allowed.map((t) => TYPE_LABEL[t]).join(' or ')}.`) : allowed[0];
     const reason = text(body.reason, 500);
     if (cur && !reason) fail('Say why the APP is changed (the reason for the amendment).');
-    const a = { id: randomUUID(), fy, version: Math.max(0, ...appsOf(fy).map((x) => x.version)) + 1, type, status: 'draft', supersedes: cur?.id || null, reason, resolutionNo: text(body.resolutionNo, 80), ppmps: [], lines: [], total: 0, preparedBy: { userId: user.id, name: user.name }, createdAt: iso() };
+    const a = { id: randomUUID(), fy, version: Math.max(0, ...appsOf(fy).map((x) => x.version)) + 1, type, status: 'draft', supersedes: cur?.id || null, reason, resolutionNo: text(body.resolutionNo, 80), ppmps: [], lines: [], total: 0, preparedBy: { userId: user.id, name: user.name }, contributors: [user.id], createdAt: iso() };
     consolidate(a);
     D().finApps.push(a);
     logTo(user, a, 'app', `Consolidated ${appNo(a)} (${TYPE_LABEL[type]}) from ${a.ppmps.length} PPMP${a.ppmps.length === 1 ? '' : 's'}: ${a.lines.length} lines, ${peso(a.total)}${cur ? `; to supersede ${appNo(cur)}: ${reason}` : ''}`);
@@ -562,11 +571,12 @@ export function registerPlanningRoutes(route, fx) {
       if (body.reason !== undefined && (text(body.reason, 500) || !a.supersedes)) a.reason = text(body.reason, 500);
       consolidate(a);
       a.preparedBy = { userId: user.id, name: user.name };
+      contributed(a, user); // everyone who consolidated it is kept
       logTo(user, a, 'app', `Consolidated ${appNo(a)} again: ${a.lines.length} lines, ${peso(a.total)}`);
     } else if (params.action === 'approve') {
       if (!userCan(user, 'finance.approve')) fail('Only the approving officer approves the APP.', 403);
       if (a.status !== 'draft') fail('Only a draft APP can be approved.');
-      if (a.preparedBy?.userId === user.id) fail('You cannot approve an APP you consolidated.');
+      if (contributorsOf(a).has(user.id)) fail('You cannot approve an APP you consolidated. Another approving officer approves it.');
       if (appPending(a).length) fail('The approved PPMPs changed since this APP was consolidated. The supply office chooses Consolidate again first.');
       if (body.resolutionNo !== undefined && text(body.resolutionNo, 80)) a.resolutionNo = text(body.resolutionNo, 80);
       for (const old of appsOf(a.fy).filter((x) => x.status === 'approved')) {

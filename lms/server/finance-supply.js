@@ -253,7 +253,7 @@ export function registerSupplyRoutes(route, fx) {
     });
   }
   route('POST', '/api/finance/pos', 'finance:finance.procure', ({ user, body }) => {
-    const viaRfq = fx.rfqForPo?.(body); // from an awarded abstract of quotations (finance-rfq.js)
+    const viaRfq = fx.rfqForPo(body); // from an awarded abstract of quotations (finance-rfq.js)
     const pr = viaRfq ? viaRfq.pr : body.prId ? fx.byId(D().finPrs, body.prId) || fail('Purchase request not found.') : null;
     if (pr && pr.status !== 'approved' && !(viaRfq && pr.status === 'ordered')) fail('The purchase request must be approved first.');
     const appRef = needAppRef(pr?.appRef || fx.plan.appRef(text(body.appRef, 120), fx.date(body.date || fx.today())));
@@ -666,7 +666,7 @@ export function registerSupplyRoutes(route, fx) {
       // IIRUP, with the inspection. It comes off the books only when someone else approves it (step 2).
       if (p.disposalProposal) fail(`A disposal is already waiting for approval (${p.disposalProposal.iiruspId ? 'IIRUSP' : 'IIRUP'} ${p.disposalProposal.docNo}).`);
       if (p.status === 'issued') fail('Return the property to the supply office before reporting it for disposal.');
-      if (p.type === 'semi' && fx.semi) {
+      if (p.type === 'semi') {
         // Semi-expendable property is reported on an IIRUSP (several items, one number): here, a report of one.
         fx.semi.report({ ...body, items: [{ propertyId: p.id, mode: body.mode, appraised: body.appraised, remarks: body.reason }] }, user);
         save();
@@ -682,7 +682,7 @@ export function registerSupplyRoutes(route, fx) {
       tell(officers('finance.approve', [user.id]), user, { kind: 'property.disposal', title: `${user.name} reported ${p.propertyNo} for disposal`, body: `${p.description} · ${mode} · IIRUP ${docNo} · Waiting for your approval`, link: `/finance/#/property/${p.id}` });
     } else if (params.action === 'cancel-disposal') {
       const d = p.disposalProposal || fail('No disposal is waiting for approval.');
-      if (d.iiruspId && fx.semi) {
+      if (d.iiruspId) {
         fx.semi.withdraw(d.iiruspId, { propertyId: p.id, reason: body.reason, date }, user);
         save();
         return propertyView(p, true);
@@ -708,7 +708,7 @@ export function registerSupplyRoutes(route, fx) {
     const d = p.disposalProposal || fail('No disposal is waiting for approval.');
     if (d.byId === user.id) fail('The disposal is approved by someone other than the one who reported it.', 403);
     const date = fx.date(body.date || fx.today());
-    if (d.iiruspId && fx.semi && ['approve', 'reject'].includes(params.decision)) {
+    if (d.iiruspId && ['approve', 'reject'].includes(params.decision)) {
       // On an IIRUSP the report is decided as a whole (a report of one item can be decided from the item).
       fx.semi.decide(d.iiruspId, params.decision, { ...body, single: p.id }, user);
       save();

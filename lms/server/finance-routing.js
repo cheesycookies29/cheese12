@@ -143,6 +143,12 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
   // A routing office's people have its permission; a requesting office is anyone (not a student or
   // parent) who can see the document (ATLAS has no list of who works in which office yet).
   const mayActFor = (user, o, k, d) => Boolean(o) && (o.permission ? userCan(user, o.permission) : canSee(user, k, d) && !['student', 'guardian'].includes(user.role));
+  // Saying Received is narrower. For a routing office: its people (its permission). For a requesting office
+  // (a responsibility center): whoever holds the permission named in Control panel → Routing & attachments,
+  // else the finance offices (finance.view); never just anyone who can see the document.
+  const mayReceiveFor = (user, o) => Boolean(o) && userCan(user, o.permission || R().requestingPermission || 'finance.view');
+  // And only where the document was sent: to the office it was forwarded to, or, as its first entry, to any.
+  const receivableAt = (o, w) => !w || (w.state === 'transit' && w.office === o.code);
 
   // ----- The routing log -----
   const entriesOf = (k, id) => routing().filter((e) => e.kind === k && e.docId === id).sort((a, b) => a.at.localeCompare(b.at));
@@ -258,7 +264,7 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
     const K = KINDS[k];
     const entries = entriesOf(k, d.id);
     const where = status(k, d, entries);
-    const list = offices().map((o) => ({ code: o.code, name: o.name, kind: o.kind, mine: mayActFor(user, o, k, d) }));
+    const list = offices().map((o) => ({ code: o.code, name: o.name, kind: o.kind, mine: mayActFor(user, o, k, d), receive: mayReceiveFor(user, o) && receivableAt(o, where) }));
     const holder = where && where.state !== 'transit' ? where.office : null;
     const groupOf = ({ kind, doc }) => ({ kind, id: doc.id, name: docName(kind, doc), kindLabel: DOC_KINDS[kind].label, link: KINDS[kind].link(doc), status: KINDS[kind].status(doc), files: attsOf(kind, doc.id).map((a) => attOut(user, a, doc)) });
     const out = {
@@ -266,7 +272,7 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
       draft: K.draft(d), closed: K.closed(d),
       entries: entries.map(entryOut), where, stops: stops(entries), overdueDays: R().overdueDays, offices: list,
       // Received: by an office the person acts for, not the one holding it; Forward and File: by the holder's people.
-      canReceive: !K.closed(d) && list.some((o) => o.mine && o.code !== holder),
+      canReceive: !K.closed(d) && list.some((o) => o.receive && o.code !== holder),
       canForward: !K.closed(d) && (where ? (where.state === 'transit' ? mayActFor(user, officeOf(where.from), k, d) : mayActFor(user, officeOf(where.office), k, d)) : list.some((o) => o.mine)),
       canFile: !K.closed(d) && Boolean(where && where.state === 'with' && mayActFor(user, officeOf(where.office), k, d)),
       files: attsOf(k, d.id).map((a) => attOut(user, a, d)),
@@ -296,9 +302,11 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
     const d = visible(user, k, params.id);
     if (KINDS[k].closed(d)) fail(`${docName(k, d)} is cancelled.`);
     const o = officeOf(String(body.office || '')) || fail('Pick the office that received it.');
-    if (!mayActFor(user, o, k, d)) fail(`Only the ${o.name}'s people say it was received there.`, 403);
+    if (!mayReceiveFor(user, o)) fail(o.permission ? `Only the ${o.name}'s people say it was received there.` : `Receipt at the ${o.name} is recorded by ${R().requestingPermission ? 'the office named for it in the routing settings' : 'the finance offices'}.`, 403);
     const w = whereNow(entriesOf(k, d.id));
     if (w?.state === 'with' && w.office === o.code) fail(`The ${o.name} already has it (received ${new Date(w.since).toLocaleString('en-PH')}).`);
+    // Received only where it was sent (or anywhere, as the document's first entry).
+    if (w && !receivableAt(o, w)) fail(w.state === 'transit' ? `It was sent to the ${officeName(w.office)}, not the ${o.name}: the ${officeName(w.office)} says Received.` : `It is ${w.state === 'filed' ? 'filed' : ''}${w.state === 'filed' ? ' at' : 'with'} the ${officeName(w.office)}: the ${officeName(w.office)} sends it to the ${o.name} first.`);
     // The receiving office records the receipt, never the person who sent it.
     if (w?.state === 'transit' && entriesOf(k, d.id).at(-1).byId === user.id) fail('You sent it: the receiving office says when it arrives.');
     const e = addEntry(user, k, d, 'received', o.code, { remarks: body.remarks });
@@ -519,6 +527,11 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
       next.maxUploadMb = n;
     }
     if (body.checkAtBoxC !== undefined) next.checkAtBoxC = Boolean(body.checkAtBoxC);
+    if (body.requestingPermission !== undefined) {
+      const p = String(body.requestingPermission || '');
+      if (p && !ROUTING_PERMISSIONS.some(([x]) => x === p)) fail('Pick who says Received for the requesting offices.');
+      next.requestingPermission = p;
+    }
     if (body.checklists !== undefined) {
       if (!body.checklists || typeof body.checklists !== 'object' || Array.isArray(body.checklists)) fail('The required attachments must be a list per transaction type.');
       const lists = { ...before.checklists };
@@ -543,7 +556,7 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
     fx.audit(user, 'Changed the routing and attachment settings', { kind: 'settings' });
     save();
     return settingsOut();
-  }, { body: { offices: t.arr(t.obj({ code: t.str(40), name: t.str(240), permission: t.str(40) }), 60), overdueDays: t.any(), maxUploadMb: t.any(), checkAtBoxC: t.bool(), checklists: t.any() } });
+  }, { body: { offices: t.arr(t.obj({ code: t.str(40), name: t.str(240), permission: t.str(40) }), 60), overdueDays: t.any(), maxUploadMb: t.any(), checkAtBoxC: t.bool(), requestingPermission: t.str(40), checklists: t.any() } });
 
   // ----- Demo data: files on a few documents, and the routes of the vouchers -----
   function removeDemo() {

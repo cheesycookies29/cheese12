@@ -199,6 +199,10 @@ export function registerSemiRoutes(route, fx) {
     const date = fx.date(body.date || fx.today(), 'Date of disposition');
     if (date < r.decision.date) fail('The disposition comes after the approval.');
     if (date > fx.today()) fail('The disposition cannot be dated in the future.');
+    // A disposition already recorded is changed only with a reason; the one it replaces is kept.
+    const reason = r.disposition ? text(body.reason, 300) : '';
+    if (r.disposition && reason.length < 5) fail('The disposition was already recorded. Give the reason for changing it (the earlier one is kept).');
+    const earlier = r.disposition ? { ...r.disposition, sales: r.items.filter((x) => x.orNo || x.saleAmount).map((x) => ({ propertyId: x.propertyId, orNo: x.orNo || '', saleAmount: x.saleAmount || 0 })), replacedBy: user.name, replacedAt: iso(), reason } : null;
     const sales = body.sales && typeof body.sales === 'object' ? body.sales : {};
     for (const i of r.items.filter((x) => x.status === 'disposed')) {
       const s = sales[i.propertyId];
@@ -219,7 +223,10 @@ export function registerSemiRoutes(route, fx) {
       if (amount > proceeds + 0.001) fail(`O.R. ${orNo} shows ₱${proceeds.toLocaleString(undefined, { minimumFractionDigits: 2 })} for the sale of unserviceable property; the items sold on it add up to ₱${amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}.`);
     }
     r.disposition = { date, witness: text(body.witness, 120) || fail('Who witnessed the disposition?'), by: user.name, at: iso() };
-    fx.audit(user, `IIRUSP ${r.no}: disposition recorded (${date}, witnessed by ${r.disposition.witness})`, { kind: 'iirusp', ref: r.id });
+    if (earlier) r.dispositionHistory = [...(r.dispositionHistory || []), earlier];
+    fx.audit(user, earlier
+      ? `IIRUSP ${r.no}: disposition changed (${date}, witnessed by ${r.disposition.witness}; was ${earlier.date}, witnessed by ${earlier.witness}): ${reason}`
+      : `IIRUSP ${r.no}: disposition recorded (${date}, witnessed by ${r.disposition.witness})`, { kind: 'iirusp', ref: r.id });
     save();
     return iiruspView(r);
   });

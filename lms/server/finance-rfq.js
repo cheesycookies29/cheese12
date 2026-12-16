@@ -15,7 +15,7 @@
 //   supplier, items and prices come from the award, and the PO links back to the RFQ and the PR.
 // Collections: finRfqs { prId, no, lines[], sentTo[], quotes[] } and finAbstracts.
 import { randomUUID } from 'node:crypto';
-import { text } from './util.js';
+import { text, localTime } from './util.js';
 import { userCan } from '../shared/roles.js';
 import { decidersFor, EMPLOYEE_ROLES } from './notifications.js';
 import { PROCUREMENT_MODES, round2, sum } from '../shared/finance.js';
@@ -45,7 +45,9 @@ export function registerRfqRoutes(route, fx) {
   const abcTotal = (r) => sum(r.lines, (l) => l.abcAmount);
   const sentTo = (r) => r.sentTo.filter((s) => !s.voided);
   const quoteTotal = (r, q) => round2(sum(r.lines.map((l, i) => (q.prices[i] == null ? 0 : round2(q.prices[i] * l.qty)))));
-  const late = (r, q) => q.date > r.deadline;
+  // Late: received after the deadline's date and time ("not later than 17:00 on …"). A quotation recorded
+  // without its time (before the time was asked) is judged by its date alone.
+  const late = (r, q) => q.date > r.deadline || (q.date === r.deadline && Boolean(q.time) && q.time > (r.deadlineTime || '23:59'));
   // POs made from an abstract (not cancelled), and how much of each RFQ line they order.
   const posOf = (a) => D().finPos.filter((o) => o.abstractId === a.id && o.status !== 'cancelled');
   const ordered = (a, line, supplierId) => sum(posOf(a).filter((o) => o.supplierId === supplierId), (o) => sum(o.items.filter((i) => i.rfqLine === line), (i) => i.qty));
@@ -130,6 +132,12 @@ export function registerRfqRoutes(route, fx) {
     abstracts: A().filter((a) => a.rfqId === r.id).map(abstractBrief),
     pos: D().finPos.filter((o) => o.rfqId === r.id).map((o) => ({ id: o.id, no: o.no, status: o.status, supplierName: name(o.supplierId), total: o.total })),
   });
+  // Everyone who had a hand in a canvass: who prepared the RFQ and the abstract, and who recorded or changed
+  // a quotation. None of them approves the award.
+  const participants = (a) => {
+    const r = fx.byId(R(), a.rfqId);
+    return [...new Set([a.preparedById, r?.createdById, ...[...(r?.quotes || []), ...(a.quotes || [])].flatMap((q) => [q.recordedById, q.changedById])].filter(Boolean))];
+  };
   const abstractView = (a) => {
     const r = fx.byId(R(), a.rfqId);
     const toOrder = a.status !== 'awarded' ? [] : a.recommended.map((supplierId) => ({
@@ -141,6 +149,7 @@ export function registerRfqRoutes(route, fx) {
     })).filter((t) => t.lines.length);
     return {
       ...a,
+      participants: participants(a),
       rfq: { id: r.id, no: r.no, date: r.date, deadline: r.deadline, deadlineTime: r.deadlineTime, mode: r.mode, place: r.place, deliveryTerm: r.deliveryTerm, paymentTerm: r.paymentTerm, fund: r.fund, office: r.office, sentCount: sentTo(r).length, posting: r.posting },
       pr: prBrief(prOf(r)),
       recommendedNames: a.recommended.map(name),
@@ -295,7 +304,12 @@ export function registerRfqRoutes(route, fx) {
     if (raw.length !== r.lines.length) fail('Give one unit price per item of the RFQ.');
     const prices = raw.map((p, i) => (p === '' || p == null ? null : fx.money(p, `Unit price of item ${i + 1}`)));
     if (prices.every((p) => p == null)) fail('The quotation needs at least one unit price.');
-    return { date, prices, ref: text(body.ref ?? existing?.ref, 60), remarks: text(body.remarks ?? existing?.remarks, 500) };
+    // The time it was received: as given, else now when it is received today (else unknown).
+    const given = String(body.time ?? existing?.time ?? '');
+    if (given && !TIME_RE.test(given)) fail('Give the time received as HH:MM, e.g. 16:45.');
+    const time = given || (date === fx.today() ? localTime(fx.ctx.now()) : '');
+    if (date === fx.today() && time > localTime(fx.ctx.now())) fail('The time received is still to come.');
+    return { date, time, prices, ref: text(body.ref ?? existing?.ref, 60), remarks: text(body.remarks ?? existing?.remarks, 500) };
   }
   route('POST', '/api/finance/rfqs/:id/quotes', 'finance:finance.procure', ({ user, params, body }) => {
     const r = rfqOf(params.id);
@@ -320,7 +334,7 @@ export function registerRfqRoutes(route, fx) {
     const q = r.quotes.find((x) => x.id === params.qid) || fail('Quotation not found.', 404);
     const before = quoteTotal(r, q);
     const reason = text(body.reason, 300) || fail('Give the reason for the change (it is kept in the audit trail).');
-    Object.assign(q, quoteFields(r, body, q), { changedBy: user.name, changedAt: iso() });
+    Object.assign(q, quoteFields(r, body, q), { changedBy: user.name, changedById: user.id, changedAt: iso() });
     fx.audit(user, `Changed ${name(q.supplierId)}'s quotation on RFQ ${r.no}: ₱${before.toLocaleString()} → ₱${quoteTotal(r, q).toLocaleString()} (${reason})`, { kind: 'rfq', ref: r.id });
     save();
     return rfqView(r);
@@ -399,7 +413,7 @@ export function registerRfqRoutes(route, fx) {
     const a = abstractOf(params.id);
     const r = fx.byId(R(), a.rfqId);
     if (a.status !== 'draft') fail('Only an abstract waiting for award can be approved.');
-    if (a.preparedById === user.id || r.createdById === user.id) fail('You prepared this canvass: the award is approved by someone else.');
+    if (participants(a).includes(user.id)) fail('You took part in this canvass (you prepared the RFQ or the abstract, or recorded or changed a quotation): the award is approved by someone else.');
     const pr = prOf(r);
     if (pr.status === 'cancelled') fail(`Purchase request ${pr.no} was cancelled.`);
     const date = fx.date(body.date || fx.today(), 'Date of the award');

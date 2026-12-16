@@ -165,6 +165,9 @@ export const DEFAULT_ROUTING = {
   // At Box C, a required attachment missing needs a reason from the accountant. On unless the Chief
   // Accountant turns it off; either way the voucher then prints the documents as lacking, never complete.
   checkAtBoxC: true,
+  // Who says Received for a requesting office (a responsibility center): the people with this permission;
+  // blank: the finance offices (anyone with Finance access), the safe default.
+  requestingPermission: '',
   checklists: DEFAULT_CHECKLISTS,
   reviewed: null, // { at, by }: when the Chief Accountant last saved the lists
 };
@@ -177,6 +180,7 @@ export function mergeRouting(s = {}) {
     overdueDays: Number(r.overdueDays) > 0 ? Number(r.overdueDays) : DEFAULT_ROUTING.overdueDays,
     maxUploadMb: Math.min(MAX_ATTACH_MB, Number(r.maxUploadMb) > 0 ? Number(r.maxUploadMb) : DEFAULT_ROUTING.maxUploadMb),
     checkAtBoxC: r.checkAtBoxC === undefined ? DEFAULT_ROUTING.checkAtBoxC : Boolean(r.checkAtBoxC),
+    requestingPermission: typeof r.requestingPermission === 'string' ? r.requestingPermission : DEFAULT_ROUTING.requestingPermission,
     checklists: Object.fromEntries(TRANSACTION_TYPE_IDS.map((t) => [t, Array.isArray(lists[t]) ? lists[t] : DEFAULT_CHECKLISTS[t]])),
     reviewed: r.reviewed || null,
   };

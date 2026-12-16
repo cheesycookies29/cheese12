@@ -308,11 +308,15 @@ export function openDb(file) {
     get data() {
       return data;
     },
+    // How many times the data was saved (or replaced): a Finance request that failed puts the books back
+    // only when nothing was saved since it started (server/api.js).
+    generation: 0,
     replace(next) {
       data = normalize(next);
       db.save();
     },
     save() {
+      db.generation += 1;
       const tmp = `${file}.tmp`;
       fs.writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o640 }); // not readable by other accounts on the computer
       fs.renameSync(tmp, file);
@@ -325,14 +329,19 @@ export function openDb(file) {
 // In-memory database for tests.
 export function memoryDb(initial = emptyData()) {
   let data = normalize(initial);
-  return {
+  const db = {
     dir: null,
+    generation: 0,
     get data() {
       return data;
     },
     replace(next) {
       data = normalize(next);
+      db.generation += 1;
     },
-    save() {},
+    save() {
+      db.generation += 1;
+    },
   };
+  return db;
 }

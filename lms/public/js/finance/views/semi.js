@@ -100,6 +100,7 @@ export async function iiruspView(el, params) {
       ${r.status === 'approved' && edit ? html`<button class="btn" id="disposition">${r.disposition ? 'Change the disposition' : 'Record the disposition'}</button>` : ''}`, ['/iirusps', 'Disposals (IIRUSP)'])}
     ${open ? html`<div class="notice">${icon('clock')}<p><strong>Waiting for approval.</strong> ${mine ? 'You reported it, so someone else (the approving officer) approves it.' : 'It is approved by someone other than the one who reported it.'} Nothing comes off the books until then.</p></div>` : ''}
     ${r.status === 'approved' ? html`<div class="notice ok">${icon('checkCircle')}<p><strong>Approved by ${r.decision.by} on ${fmtDate(r.decision.date)}.</strong> The items are off the books${r.disposition ? `; disposed of on ${fmtDate(r.disposition.date)}, witnessed by ${r.disposition.witness}` : '. Record the disposition (the witness, and the official receipt of what was sold) once it is carried out'}.</p></div>` : ''}
+    ${r.dispositionHistory?.length ? html`<details class="card"><summary>Earlier dispositions (${r.dispositionHistory.length})</summary><ul>${r.dispositionHistory.map((h) => html`<li>${fmtDate(h.date)}, witnessed by ${h.witness} (recorded by ${h.by}) · replaced by ${h.replacedBy}: <em>${h.reason}</em></li>`)}</ul></details>` : ''}
     ${r.status === 'not-approved' ? html`<div class="notice bad">${icon('alert')}<p><strong>Not approved by ${r.decision.by} on ${fmtDate(r.decision.date)}.</strong> ${r.decision.reason}. The items stay on the books.</p></div>` : ''}
     ${r.status === 'withdrawn' ? html`<div class="notice">${icon('x')}<p><strong>Withdrawn by ${r.withdrawn?.by || ''}.</strong> ${r.withdrawn?.reason || ''}</p></div>` : ''}
     <section class="card">${infoGrid([
@@ -124,10 +125,11 @@ export async function iiruspView(el, params) {
     body: html`<p class="muted small">How the disposal was carried out: printed on the IIRUSP's certificate of the witness and its record of sales.</p>
       <label class="field"><span>Date of disposition</span><input type="date" name="date" value="${r.disposition?.date || today()}" /></label>
       <label class="field"><span>Witnessed by</span><input name="witness" required value="${r.disposition?.witness || ''}" /></label>
-      ${sold.map((i) => html`<fieldset class="grid two"><legend>${i.propertyNo} · ${i.description} (sold)</legend><label class="field"><span>O.R. no.</span><input name="or_${i.propertyId}" value="${i.orNo || ''}" /></label><label class="field"><span>Amount</span><input type="number" step="0.01" min="0" name="amt_${i.propertyId}" value="${i.saleAmount || ''}" /></label></fieldset>`)}`,
+      ${sold.map((i) => html`<fieldset class="grid two"><legend>${i.propertyNo} · ${i.description} (sold)</legend><label class="field"><span>O.R. no.</span><input name="or_${i.propertyId}" value="${i.orNo || ''}" /></label><label class="field"><span>Amount</span><input type="number" step="0.01" min="0" name="amt_${i.propertyId}" value="${i.saleAmount || ''}" /></label></fieldset>`)}
+      ${r.disposition ? html`<label class="field"><span>Reason for the change</span><input name="reason" required minlength="5" maxlength="300" /><span class="hint">The disposition recorded on ${fmtDate(r.disposition.date)} (witnessed by ${r.disposition.witness}) is kept with this reason.</span></label>` : ''}`,
     async onSubmit(form) {
       const v = formData(form);
-      await api.put(`/api/finance/iirusps/${r.id}/disposition`, { date: v.date, witness: v.witness, sales: Object.fromEntries(sold.map((i) => [i.propertyId, { orNo: v[`or_${i.propertyId}`], amount: v[`amt_${i.propertyId}`] }])) });
+      await api.put(`/api/finance/iirusps/${r.id}/disposition`, { date: v.date, witness: v.witness, reason: v.reason || '', sales: Object.fromEntries(sold.map((i) => [i.propertyId, { orNo: v[`or_${i.propertyId}`], amount: v[`amt_${i.propertyId}`] }])) });
       toast('Saved.');
       reload();
     },

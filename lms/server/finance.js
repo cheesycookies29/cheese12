@@ -96,6 +96,8 @@ export function mergeChart(list) {
   return out.sort((a, b) => a.code.localeCompare(b.code));
 }
 
+// What each Finance module gives the others (see the end of registerFinanceRoutes).
+export const FINANCE_SEAMS = { plan: 'object', routing: 'object', semi: 'object', supply: 'object', cashReports: 'object', rfqForPo: 'function', realigned: 'function', createObligation: 'function', obligationView: 'function' };
 export function registerFinanceRoutes(route, ctx) {
   const data = () => ctx.db.data;
   const save = () => ctx.db.save();
@@ -252,11 +254,15 @@ export function registerFinanceRoutes(route, ctx) {
       return fx.balances({ ...opts, code })[code]?.balance || 0;
     },
     // Cash available for a payment from a fund (Box C): the cash account's balance less vouchers
-    // approved but not yet paid from it.
-    cashAvailable(fund, mode, bankId, exceptDvId) {
+    // approved but not yet paid from it. Paid in cash, it is the chosen special disbursing officer's
+    // own advance (their subsidiary ledger), never the whole fund's: one officer cannot pay out of
+    // another's cash.
+    cashAvailable(fund, mode, bankId, exceptDvId, officerId = null) {
       const code = fx.cashAccount(fund, mode, bankId);
-      const committed = sum(data().finDvs.filter((d) => d.id !== exceptDvId && d.fund === fund && ['certified', 'approved'].includes(d.status) && fx.cashAccount(d.fund, d.mode, d.bankId) === code), (d) => d.net);
-      return { code, title: fx.accountTitle(code), balance: fx.balance(code, { fund }), committed, available: round2(fx.balance(code, { fund }) - committed) };
+      const officer = mode === 'cash' ? officerId || '(none)' : null;
+      const committed = sum(data().finDvs.filter((d) => d.id !== exceptDvId && d.fund === fund && ['certified', 'approved'].includes(d.status) && fx.cashAccount(d.fund, d.mode, d.bankId) === code && (!officer || d.officerId === officer)), (d) => d.net);
+      const balance = fx.balance(code, { fund, ...(officer ? { cardId: officer } : {}) });
+      return { code, title: officer ? `${fx.accountTitle(code)} of ${fx.cardName(officer) || 'the officer'}` : fx.accountTitle(code), balance, committed, available: round2(balance - committed) };
     },
   };
 
@@ -355,6 +361,18 @@ export function registerFinanceRoutes(route, ctx) {
         return { id: b.id || randomUUID(), name: text(b.name, 120), number: text(b.number, 40), fund: fx.fund(String(b.fund)), code, kind };
       });
       keepUsed(before.map((b) => b.id), s.bankAccounts.map((b) => b.id), 'bankId', 'Bank account');
+      // Once used, an account's ledger account, fund and kind stay as they are: payments, cash balances and
+      // the cash reports already made (RCI, ACIC, FAR No. 4) rest on them. A change is a new account.
+      const usedBank = usedCodes('bankId');
+      const reported = usedCodes('account');
+      for (const b of s.bankAccounts) {
+        const was = before.find((x) => x.id === b.id);
+        if (!was) continue;
+        const changed = [was.code !== b.code && 'ledger account', was.fund !== b.fund && 'fund', bankKind(was) !== b.kind && 'kind (MDS or commercial)'].filter(Boolean);
+        if (!changed.length) continue;
+        const used = usedBank.has(b.id) || reported.has(b.id) || data().finJournals.some((j) => j.status === 'posted' && j.fund === was.fund && j.lines.some((l) => l.code === was.code));
+        if (used) fail(`${was.name} (${was.number}) is already used by payments or reports, so its ${changed.join(', ')} cannot change. Add a new bank account instead (and leave this one as it is).`);
+      }
     }
     if (body.notedByOffice !== undefined) {
       const code = text(body.notedByOffice, 20).toUpperCase();
@@ -467,33 +485,51 @@ export function registerFinanceRoutes(route, ctx) {
   const FIN_ONLY = () => FINANCE_ROLES.filter((r) => r !== 'admin' && ROLES[r].side === 'hris');
   // Only administrators create or change Finance accounts, so no finance officer can give themselves another role's powers (separation of duties).
   const adminOnly = (u) => (u.role === 'admin' ? u : fail('Only an administrator creates or changes Finance accounts.', 403));
+  // These two wait for the password hash, so they have no rollback (server/api.js, awaits): every check is
+  // made before the wait and made again after it (another administrator may have changed something
+  // meanwhile), and nothing is changed until both have passed.
   route('POST', '/api/finance/users', 'finance:finance.settings', async ({ user, body, campusId }) => {
-    adminOnly(user);
-    if (!FIN_ONLY().includes(body.role)) fail('Pick a Finance account type.');
-    validateUserFields({ ...body, role: body.role }, data());
+    const check = () => {
+      adminOnly(user);
+      if (!FIN_ONLY().includes(body.role)) fail('Pick a Finance account type.');
+      return validateUserFields({ ...body, role: body.role }, data());
+    };
+    check();
     const passwordHash = await newPasswordHash(body.password, data().settings.security);
-    const fields = validateUserFields({ ...body, role: body.role }, data()); // again, after the hash
+    const fields = check(); // again, after the wait (the username may have been taken meanwhile)
     const u = { id: randomUUID(), ...fields, campusIds: [campusId || data().campuses[0]?.id].filter(Boolean), status: 'active', mustChangePassword: Boolean(data().settings.security?.forcePasswordChange) || body.mustChangePassword !== false, passwordHash, createdAt: iso() };
     data().users.push(u);
     fx.audit(user, `Created ${ROLES[u.role].label} account ${u.username}`, { kind: 'user', ref: u.id });
     save();
     return financeAccount(u);
-  });
+  }, { awaits: true });
   route('PUT', '/api/finance/users/:id', 'finance:finance.settings', async ({ user, params, body }) => {
-    adminOnly(user);
+    // What would change, checked; nothing is changed here.
+    const check = () => {
+      adminOnly(user);
+      const u = byId(data().users, params.id);
+      if (!u || !FIN_ONLY().includes(u.role)) fail('Only Finance accounts are changed here. Administrators and other accounts are managed in the admin panel.', 404);
+      const role = body.role && body.role !== u.role ? body.role : null;
+      if (role) {
+        if (!FIN_ONLY().includes(role)) fail('Pick a Finance account type.');
+        if (u.id === user.id) fail('You cannot change your own account type.');
+      }
+      const status = body.status && body.status !== u.status ? body.status : null;
+      if (status) {
+        if (!['active', 'disabled'].includes(status)) fail('Status is active or disabled.');
+        if (u.id === user.id) fail('You cannot disable your own account.');
+      }
+      return { u, role, status };
+    };
+    check();
     const passwordHash = body.password ? await newPasswordHash(body.password, data().settings.security) : null;
-    const u = byId(data().users, params.id);
-    if (!u || !FIN_ONLY().includes(u.role)) fail('Only Finance accounts are changed here. Administrators and other accounts are managed in the admin panel.', 404);
-    if (body.role && body.role !== u.role) {
-      if (!FIN_ONLY().includes(body.role)) fail('Pick a Finance account type.');
-      if (u.id === user.id) fail('You cannot change your own account type.');
-      u.role = body.role;
+    const { u, role, status } = check(); // again, after the wait
+    if (role) {
+      u.role = role;
       ctx.signOutEverywhere(u.id);
     }
-    if (body.status && body.status !== u.status) {
-      if (!['active', 'disabled'].includes(body.status)) fail('Status is active or disabled.');
-      if (u.id === user.id) fail('You cannot disable your own account.');
-      u.status = body.status;
+    if (status) {
+      u.status = status;
       if (u.status === 'disabled') ctx.signOutEverywhere(u.id);
     }
     if (passwordHash) {
@@ -504,7 +540,7 @@ export function registerFinanceRoutes(route, ctx) {
     fx.audit(user, `Changed account ${u.username}`, { kind: 'user', ref: u.id });
     save();
     return financeAccount(u);
-  });
+  }, { awaits: true });
   route('GET', '/api/finance/audit', 'finance:finance.view', ({ query }) => {
     const q = String(query.q || '').toLowerCase();
     return data().finAudit.filter((a) => (!q || `${a.action} ${a.by}`.toLowerCase().includes(q)) && (!query.kind || a.kind === query.kind)).slice(-500).reverse();
@@ -914,6 +950,13 @@ export function registerFinanceRoutes(route, ctx) {
   registerCashReportRoutes(route, fx); // Cash reports: RCI, ADA issued, ACIC, FAR No. 4, RAAF (finance-cash-reports.js)
   registerPlanningRoutes(route, fx); // procurement planning: CSE price list, PPMP, APP, plan vs budget, realignments
   ctx.financeRouting = registerRoutingRoutes(route, fx); // routing log and attachments (PL-55, PL-117)
+  // The modules reach each other's controls through fx (the plan at the PR and PO, the required
+  // attachments at Box C, the RFQ at the PO, semi-expendable disposals, the realignment guard, the
+  // certified cash reports at payment). Each is called without a fallback, so a module left out here
+  // stops ATLAS at start-up instead of quietly switching its control off.
+  for (const [k, kind] of Object.entries(FINANCE_SEAMS)) {
+    if (typeof fx[k] !== kind) throw new Error(`Finance module not registered: fx.${k}`);
+  }
 
   return { permissionsFor: financePermissions, isStaff };
 }

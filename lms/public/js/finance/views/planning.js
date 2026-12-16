@@ -6,7 +6,7 @@ import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { html, mount, modal, toast, formData, option, fmtDate, fmtDateTime, badge, downloadFile, toCsv } from '../../ui.js';
 import { today as localDate } from '../../ui.js';
-import { fundName } from '/shared/finance.js';
+import { fundName, manilaDate } from '/shared/finance.js';
 import { fin, can, isStaff, money, num, fy, fundOptions, officeOptions, linesTable, wireLines, readLines, clickableRows, amt, infoGrid, trackChanges, busy } from '../state.js';
 import { prForm } from './inventory.js';
 
@@ -124,7 +124,7 @@ export async function ppmpListView(el, _p, query) {
   const list = await api.get(`/api/finance/ppmps?${new URLSearchParams({ fy: year, ...(tab ? { status: tab } : {}) })}`);
   const offices = fin.settings.offices || [];
   mount(el, html`
-    ${pageHead('PPMP', `Project Procurement Management Plans for ${year}: what each office plans to buy in the year. One plan per office; a change is a new version (Final, Amended, Supplemental) that supersedes the last, never an edit. Purchase requests are made from the approved plan.`, html`${isStaff() ? '' : html`<a class="btn" href="#/app-plan?fy=${year}">${icon('file', 16)} Annual procurement plan</a><a class="btn" href="#/price-list?fy=${year}">${icon('table', 16)} CSE price list</a>`}<button class="btn primary" id="add">${icon('plus', 16)} New PPMP</button>`)}
+    ${pageHead('PPMP', `Project Procurement Management Plans for ${year}: what each office plans to buy in the year. One plan per office; a change is a new version (Final, Amended, Supplemental) that supersedes the last, never an edit. Purchase requests are made from the approved plan.`, html`${isStaff() ? '' : html`<a class="btn" href="#/price-list?fy=${year}">${icon('table', 16)} CSE price list</a>`}<button class="btn primary" id="add">${icon('plus', 16)} New PPMP</button>`)}
     <nav class="tabs">${[['current', 'Current'], ['submitted', 'For approval'], ['draft', 'Drafts'], ['', 'All versions']].map(([v, l]) => html`<a href="#/ppmp?status=${v}&fy=${year}" class="${v === tab ? 'active' : ''}">${l}</a>`)}</nav>
     <form class="toolbar" id="f"><input type="hidden" name="status" value="${tab}" />${yearField(year)}<button class="btn">Show</button></form>
     ${offices.length ? '' : html`<p class="notice bad">The offices are not set up yet. The accounting office adds them in the Control panel (Offices / responsibility centers); a PPMP belongs to one of them.</p>`}
@@ -157,7 +157,7 @@ export async function ppmpView(el, params) {
   const reload = () => ppmpView(el, params);
   const mine = p.preparedBy?.userId === ctx.user.id;
   const edit = p.status === 'draft' && (mine || can('finance.procure'));
-  const approver = can('finance.approve') && !mine && p.submittedBy?.userId !== ctx.user.id;
+  const approver = can('finance.approve') && !mine && p.submittedBy?.userId !== ctx.user.id && !(p.contributors || []).includes(ctx.user.id);
   const code = (c) => `${c.code} · ${c.title}`;
   const cols = [
     { key: 'key', label: '', type: 'hidden' },
@@ -181,13 +181,13 @@ export async function ppmpView(el, params) {
       ${p.status === 'approved' ? html`<button class="btn" data-a="amend">${icon('plus', 16)} Amend</button>${p.type !== 'indicative' ? html`<button class="btn primary" data-a="pr">${icon('cart', 16)} Purchase request</button>` : ''}` : ''}
       ${['draft', 'submitted'].includes(p.status) && (mine || can('finance.procure') || can('finance.approve')) ? html`<button class="btn danger ghost" data-a="cancel">Cancel</button>` : ''}`, ['/ppmp', 'PPMP'])}
     ${p.returned && p.status === 'draft' ? html`<p class="notice bad">Returned by ${p.returned.by}: ${p.returned.reason}</p>` : ''}
-    ${p.status === 'submitted' && can('finance.approve') && !approver ? html`<p class="notice info">You prepared or submitted this PPMP, so another approving officer approves it.</p>` : ''}
+    ${p.status === 'submitted' && can('finance.approve') && !approver ? html`<p class="notice info">You prepared, changed or submitted this PPMP, so another approving officer approves it.</p>` : ''}
     ${p.status === 'approved' && p.type === 'indicative' ? html`<p class="notice info">An Indicative PPMP is a forecast made with the budget proposal. Purchases start from the <strong>Final</strong> PPMP: choose Amend once the budget is approved.</p>` : ''}
     ${p.status === 'approved' && p.app && !p.app.includes ? html`<p class="notice info">The approved APP (${p.app.no}) was consolidated before this version. Lines that are new or raised here can be requested once the supply office consolidates an APP amendment and it is approved.</p>` : ''}
     ${p.status === 'superseded' ? html`<p class="notice info">This version was superseded. It is kept as it was approved.</p>` : ''}
     <section class="card">${printHead(`Project Procurement Management Plan (${p.typeLabel})`, `${p.officeName} · Fiscal year ${p.fy} · ${p.no}`)}
       ${infoGrid([['Office', `${p.office} · ${p.officeName}`], ['Version', `${p.typeLabel}, version ${p.version}`], p.supersedesNo && ['Supersedes', p.supersedesNo], p.reason && ['Reason for the change', p.reason],
-        ['Prepared by', `${p.preparedBy?.name || ''}${p.preparedBy?.title ? `, ${p.preparedBy.title}` : ''}`], ['Approved by', p.approvedBy ? `${p.approvedBy.name}, ${fmtDate(p.approvedBy.at.slice(0, 10))}` : '—'], p.cancelReason && ['Cancelled', p.cancelReason]])}</section>
+        ['Prepared by', `${p.preparedBy?.name || ''}${p.preparedBy?.title ? `, ${p.preparedBy.title}` : ''}`], ['Approved by', p.approvedBy ? `${p.approvedBy.name}, ${fmtDate(manilaDate(p.approvedBy.at))}` : '—'], p.cancelReason && ['Cancelled', p.cancelReason]])}</section>
     ${edit ? html`<form class="card" id="lines-form"><h2>Lines</h2>
         <p class="muted small">One line for each thing the office plans to buy this year. Pick a CSE item to take its description, unit and this year's price; describe anything else yourself. The object code is the expense (MOOE) or capital outlay account it is charged to.</p>
         ${linesTable('ppmp-lines', cols, p.items, { total: true, addLabel: 'Add line' })}
@@ -199,7 +199,7 @@ export async function ppmpView(el, params) {
         ${signRow(['Prepared by:', p.preparedBy?.name, p.preparedBy?.title || 'End user / head of office'], ['Approved by:', p.approvedBy?.name || head.name, p.approvedBy?.title || head.title])}</section>`}
     ${changesCard(p.changes, { before: p.previousTotal, after: p.total, what: p.supersedesNo })}
     ${p.versions.length > 1 ? html`<section class="card no-print"><h2>Versions of this plan</h2><div class="table-scroll"><table class="table compact"><thead><tr><th>PPMP</th><th>Version</th><th>Status</th><th class="num">Total</th><th>Reason</th><th>Approved</th></tr></thead>
-      <tbody>${p.versions.map((v) => html`<tr data-href="/ppmp/${v.id}"><td><a href="#/ppmp/${v.id}">${v.id === p.id ? html`<strong>${v.no}</strong>` : v.no}</a></td><td>${v.typeLabel}</td><td>${planBadge(v.status)}</td>${amt(v.total)}<td>${v.reason || '—'}</td><td>${v.approvedBy ? `${v.approvedBy}, ${fmtDate(v.approvedAt.slice(0, 10))}` : '—'}</td></tr>`)}</tbody></table></div></section>` : ''}
+      <tbody>${p.versions.map((v) => html`<tr data-href="/ppmp/${v.id}"><td><a href="#/ppmp/${v.id}">${v.id === p.id ? html`<strong>${v.no}</strong>` : v.no}</a></td><td>${v.typeLabel}</td><td>${planBadge(v.status)}</td>${amt(v.total)}<td>${v.reason || '—'}</td><td>${v.approvedBy ? `${v.approvedBy}, ${fmtDate(manilaDate(v.approvedAt))}` : '—'}</td></tr>`)}</tbody></table></div></section>` : ''}
     ${historyCard(p.history)}`);
   clickableRows(el);
   el.querySelector('#print')?.addEventListener('click', () => window.print());
@@ -274,7 +274,7 @@ export async function appListView(el, _p, query) {
   mount(el, html`
     ${pageHead('Annual procurement plan', `The APP for ${year}, consolidated from the offices' approved PPMPs. It is never retyped: when a PPMP changes, a new version of the APP (an amendment) takes it in.`, edit && !open ? html`<button class="btn primary" id="add">${icon('plus', 16)} Consolidate ${cur ? 'an amendment' : 'the APP'}</button>` : '')}
     <form class="toolbar" id="f">${yearField(year)}<button class="btn">Show</button></form>
-    ${cur ? html`<div class="stats"><a class="card accent" href="#/app-plan/${cur.id}"><small>Current APP</small><strong>${cur.no}</strong><span class="muted small">${cur.typeLabel} · approved ${fmtDate(cur.approvedBy.at.slice(0, 10))}</span></a><div class="card"><small>Total</small><strong>${money(cur.total)}</strong><span class="muted small">${cur.lineCount} lines</span></div><div class="card"><small>Offices in it</small><strong>${cur.offices}</strong><span class="muted small">of ${d.offices.length}</span></div></div>` : ''}
+    ${cur ? html`<div class="stats"><a class="card accent" href="#/app-plan/${cur.id}"><small>Current APP</small><strong>${cur.no}</strong><span class="muted small">${cur.typeLabel} · approved ${fmtDate(manilaDate(cur.approvedBy.at))}</span></a><div class="card"><small>Total</small><strong>${money(cur.total)}</strong><span class="muted small">${cur.lineCount} lines</span></div><div class="card"><small>Offices in it</small><strong>${cur.offices}</strong><span class="muted small">of ${d.offices.length}</span></div></div>` : ''}
     ${open ? html`<p class="notice info"><span>${open.no} (${open.typeLabel}) is a draft waiting for the approving officer. <a href="#/app-plan/${open.id}">Open it</a>.</span></p>` : ''}
     ${cur && d.pending.length && !open ? html`<div class="notice bad"><p><strong>The APP needs an amendment.</strong> ${d.pending.length === 1 ? 'An office\'s approved PPMP has' : `${d.pending.length} offices' approved PPMPs have`} changed since ${cur.no}: ${d.pending.map((x) => (x.no ? `${x.office} (${x.no}${x.was ? `, was ${x.was}` : ', new'})` : `${x.office} (no longer in the plan)`)).join('; ')}. Their new or raised lines cannot be requested until an amendment is consolidated and approved.</p></div>` : ''}
     ${d.list.length ? html`<section class="card"><h2>Versions</h2><div class="table-scroll"><table class="table"><thead><tr><th>APP</th><th>Version</th><th>Status</th><th class="num">Offices</th><th class="num">Lines</th><th class="num">Total</th><th>Reason</th></tr></thead>
@@ -306,7 +306,7 @@ export async function appListView(el, _p, query) {
 export async function appView(el, params) {
   const a = await api.get(`/api/finance/apps/${params.id}`);
   const reload = () => appView(el, params);
-  const mineDraft = a.preparedBy?.userId === ctx.user.id;
+  const mineDraft = a.preparedBy?.userId === ctx.user.id || (a.contributors || []).includes(ctx.user.id);
   const head = fin.settings.signatories.head || {};
   const sup = fin.settings.signatories.supply || {};
   const offices = a.ppmps.map((x) => ({ ...x, lines: a.lines.filter((l) => l.office === x.office) }));
@@ -318,7 +318,7 @@ export async function appView(el, params) {
       ${a.status === 'draft' && (can('finance.procure') || can('finance.approve')) ? html`<button class="btn danger ghost" data-a="cancel">Cancel</button>` : ''}`, ['/app-plan', 'Annual procurement plan'])}
     ${a.pending.length ? html`<p class="notice bad">${a.status === 'draft' ? 'The approved PPMPs changed since this draft was consolidated' : 'Approved PPMPs changed since this APP'}: ${a.pending.map((x) => `${x.office}${x.no ? ` (${x.no})` : ''}`).join(', ')}. ${a.status === 'draft' ? 'Choose Consolidate again before it is approved.' : 'The supply office consolidates an amendment.'}</p>` : ''}
     ${a.status === 'draft' && can('finance.approve') && mineDraft ? html`<p class="notice info">You consolidated this APP, so another approving officer approves it.</p>` : ''}
-    <section class="card no-print">${infoGrid([['Version', `${a.typeLabel}, version ${a.version}`], a.supersedesNo && ['Supersedes', a.supersedesNo], a.reason && ['Reason for the change', a.reason], ['BAC resolution', a.resolutionNo || '—'], ['Consolidated by', `${a.preparedBy?.name || ''}, ${fmtDateTime(a.consolidatedAt)}`], ['Approved by', a.approvedBy ? `${a.approvedBy.name}, ${fmtDate(a.approvedBy.at.slice(0, 10))}` : '—'], a.cancelReason && ['Cancelled', a.cancelReason]])}</section>
+    <section class="card no-print">${infoGrid([['Version', `${a.typeLabel}, version ${a.version}`], a.supersedesNo && ['Supersedes', a.supersedesNo], a.reason && ['Reason for the change', a.reason], ['BAC resolution', a.resolutionNo || '—'], ['Consolidated by', `${a.preparedBy?.name || ''}, ${fmtDateTime(a.consolidatedAt)}`], ['Approved by', a.approvedBy ? `${a.approvedBy.name}, ${fmtDate(manilaDate(a.approvedBy.at))}` : '—'], a.cancelReason && ['Cancelled', a.cancelReason]])}</section>
     <section class="card">${printHead(`Annual Procurement Plan (${a.typeLabel})`, `Fiscal year ${a.fy} · ${a.no}${a.resolutionNo ? ` · ${a.resolutionNo}` : ''}`)}
       <div class="table-scroll"><table class="table compact report"><thead><tr><th>Reference</th><th>Description</th><th>Unit</th><th class="num">Qty</th><th class="num">Est. unit cost</th><th class="num">Est. budget</th><th>Mode</th><th>Qtr</th><th>Fund</th><th>Object code</th></tr></thead>
       ${offices.map((o) => html`<tbody><tr class="group"><th colspan="10">${o.office} · ${o.officeName} <small>${o.no} (${o.typeLabel})</small></th></tr>
@@ -330,7 +330,7 @@ export async function appView(el, params) {
       ${signRow(['Prepared by:', sup.name || a.preparedBy?.name, sup.title || 'Supply Officer / BAC Secretariat'], ['Approved by:', a.approvedBy?.name || head.name, a.approvedBy?.title || head.title])}</section>
     ${changesCard(a.changes, { before: a.previousTotal, after: a.total, what: a.supersedesNo })}
     ${a.versions.length > 1 ? html`<section class="card no-print"><h2>Versions of the ${a.fy} APP</h2><div class="table-scroll"><table class="table compact"><thead><tr><th>APP</th><th>Version</th><th>Status</th><th class="num">Total</th><th>Reason</th><th>Approved</th></tr></thead>
-      <tbody>${a.versions.map((v) => html`<tr data-href="/app-plan/${v.id}"><td><a href="#/app-plan/${v.id}">${v.id === a.id ? html`<strong>${v.no}</strong>` : v.no}</a></td><td>${v.typeLabel}</td><td>${planBadge(v.status)}</td>${amt(v.total)}<td>${v.reason || '—'}</td><td>${v.approvedBy ? `${v.approvedBy}, ${fmtDate(v.approvedAt.slice(0, 10))}` : '—'}</td></tr>`)}</tbody></table></div></section>` : ''}
+      <tbody>${a.versions.map((v) => html`<tr data-href="/app-plan/${v.id}"><td><a href="#/app-plan/${v.id}">${v.id === a.id ? html`<strong>${v.no}</strong>` : v.no}</a></td><td>${v.typeLabel}</td><td>${planBadge(v.status)}</td>${amt(v.total)}<td>${v.reason || '—'}</td><td>${v.approvedBy ? `${v.approvedBy}, ${fmtDate(manilaDate(v.approvedAt))}` : '—'}</td></tr>`)}</tbody></table></div></section>` : ''}
     ${historyCard(a.history)}`);
   clickableRows(el);
   el.querySelector('#print').addEventListener('click', () => window.print());
@@ -458,7 +458,7 @@ export async function realignmentView(el, params) {
     ${r.status === 'submitted' ? html`<p class="notice info no-print">Waiting for the approving officer. Nothing has moved yet: the amounts change when it is approved.</p>` : ''}
     <section class="card">${printHead(`Budget Realignment (${r.levelLabel.toLowerCase()} modification)`, `No. ${r.no} · ${fmtDate(r.date)} · Fiscal year ${r.fy}`)}
       ${infoGrid([['Amount', money(r.amount)], ['Reason', r.reason], r.basisLabel && ['Type', r.basisLabel], ['Authority', r.authority],
-        r.dbmApproval && ['DBM approval', `${r.dbmApproval.ref}, ${fmtDate(r.dbmApproval.date)}`], r.borResolution && ['Board of Regents resolution', `${r.borResolution.ref}, ${fmtDate(r.borResolution.date)}`], ['Prepared by', `${r.preparedBy?.name || ''}${r.preparedBy?.title ? `, ${r.preparedBy.title}` : ''}`], ['Approved by', r.approvedBy ? `${r.approvedBy.name}, ${fmtDate(r.approvedBy.at.slice(0, 10))}` : '—'], r.cancelReason && ['Cancelled', r.cancelReason]])}
+        r.dbmApproval && ['DBM approval', `${r.dbmApproval.ref}, ${fmtDate(r.dbmApproval.date)}`], r.borResolution && ['Board of Regents resolution', `${r.borResolution.ref}, ${fmtDate(r.borResolution.date)}`], ['Prepared by', `${r.preparedBy?.name || ''}${r.preparedBy?.title ? `, ${r.preparedBy.title}` : ''}`], ['Approved by', r.approvedBy ? `${r.approvedBy.name}, ${fmtDate(manilaDate(r.approvedBy.at))}` : '—'], r.cancelReason && ['Cancelled', r.cancelReason]])}
       <div class="table-scroll"><table class="table compact report"><thead><tr><th></th><th>${r.levelLabel}</th><th>Fund</th><th>PAP</th><th>Class</th><th class="num">Before</th><th class="num">After</th></tr></thead>
         <tbody>${row('From', r.from, r.before?.from, r.after?.from)}${row('To', r.to, r.before?.to, r.after?.to)}
         ${r.appropriations ? html`<tr class="group"><th colspan="7">Their appropriations moved with them</th></tr>${row('From', r.appropriations.from, r.appropriations.before.from, r.appropriations.after.from)}${row('To', r.appropriations.to, r.appropriations.before.to, r.appropriations.after.to)}` : ''}</tbody></table></div>

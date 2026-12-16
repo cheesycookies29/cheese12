@@ -146,7 +146,7 @@ export function registerBudgetRoutes(route, fx) {
     const amount = fx.money(body.amount ?? a.amount, 'Amount');
     // A correction of a typing mistake only: once allotments are released from it, or a realignment names it,
     // the amount changes through a realignment document (Budget → Realignments), never by an edit.
-    if (amount !== a.amount && (appropriationAllotted(a) > 0 || fx.realigned?.('appropriation', a.id))) fail('This appropriation is in use, so its amount is not edited. Record a realignment (Budget → Realignments): it names where the amount comes from or goes to, the authority, and who approved it.');
+    if (amount !== a.amount && (appropriationAllotted(a) > 0 || fx.realigned('appropriation', a.id))) fail('This appropriation is in use, so its amount is not edited. Record a realignment (Budget → Realignments): it names where the amount comes from or goes to, the authority, and who approved it.');
     Object.assign(a, { amount, ref: text(body.ref ?? a.ref, 60), particulars: text(body.particulars ?? a.particulars, 300) });
     fx.audit(user, `Changed appropriation ${a.ref || a.kind} to ₱${amount.toLocaleString()}`, { kind: 'appropriation', ref: a.id });
     save();
@@ -177,7 +177,7 @@ export function registerBudgetRoutes(route, fx) {
   route('DELETE', '/api/finance/allotments/:id', 'finance:finance.budget', ({ user, params }) => {
     const a = fx.byId(D().finAllotments, params.id) || fail('Allotment not found.', 404);
     if (D().finObligations.some((o) => o.status !== 'cancelled' && o.lines.some((l) => l.allotmentId === a.id))) fail('Obligations are charged to this allotment.');
-    if (fx.realigned?.('allotment', a.id)) fail('A realignment names this allotment, so it stays on record.');
+    if (fx.realigned('allotment', a.id)) fail('A realignment names this allotment, so it stays on record.');
     D().finAllotments = D().finAllotments.filter((x) => x !== a);
     D().finAllocations = D().finAllocations.filter((x) => x.allotmentId !== a.id);
     fx.audit(user, `Removed allotment ${a.ref || a.kind}`, { kind: 'allotment' });
@@ -211,6 +211,7 @@ export function registerBudgetRoutes(route, fx) {
     const amount = fx.money(body.amount, 'Amount');
     if (!(amount > 0)) fail('The amount must be more than zero.');
     const date = fx.date(body.date || fx.today());
+    if (date > fx.today()) fail('An allocation cannot be dated in the future: record it on the day it is made.');
     if (date < a.date) fail(`Allotment ${a.ref || a.kind} is dated ${a.date}; allocate on or after it.`);
     const al = allocationOf(a);
     if (!from && amount > al.notAllocated.allocated) fail(`Only ${peso(al.notAllocated.allocated)} of ${alName(a)} is not yet allocated.`);
