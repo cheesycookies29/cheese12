@@ -1,7 +1,7 @@
 ---
 id: supply-officer
 title: The Supply and Property Officer in ATLAS Finance
-summary: Canvass approved purchase requests with requests for quotation (RFQ) and the abstract of quotations, turn them into purchase orders, inspect and accept deliveries (IAR), keep stock and issue requisitions (RIS), book the RSMI and the physical count, and keep the school's property, PAR/ICS, disposals (IIRUP, IIRUSP), the RegSPI and RSPI, and depreciation.
+summary: Keep the CSE price list and consolidate the Annual Procurement Plan, canvass approved purchase requests with requests for quotation (RFQ) and the abstract of quotations, turn them into purchase orders, inspect and accept deliveries (IAR), keep stock and issue requisitions (RIS), book the RSMI and the physical count, and keep the school's property, PAR/ICS, disposals (IIRUP, IIRUSP), the RegSPI and RSPI, and depreciation.
 roles: supply
 apps: finance
 order: 63
@@ -11,7 +11,8 @@ order: 63
 
 This guide is for the Supply & Property Officer and the supply office staff. In **ATLAS Finance** you handle procurement (under the New Government Procurement Act, RA 12009), inventory and property, following the COA forms of the Government Accounting Manual:
 
-- **Purchase requests** (PR, Appendix 60) from the offices, approved by the head of agency.
+- **Procurement planning**: the yearly **CSE price list** (common-use supplies and equipment), the offices' **PPMPs** and the **Annual Procurement Plan** (APP) you consolidate from them.
+- **Purchase requests** (PR, Appendix 60) from the offices, made from the lines of their PPMP and approved by the head of agency.
 - **Requests for quotation** (RFQ) sent to several suppliers, the quotations they send back, and the **abstract of quotations** that names the lowest calculated responsive quotation; the approving officer approves the award.
 - **Purchase orders** (PO, Appendix 61), each with its obligation request (ORS/BURS) and **deliveries** on an Inspection and Acceptance Report (IAR, Appendix 62).
 - **Stock** on stock cards with FIFO cost, issued on **requisitions** (RIS, Appendix 63) and booked monthly on the **RSMI** (Appendix 64); the **physical count** (RPCI, Appendix 66).
@@ -108,15 +109,60 @@ The PO links back to the abstract, the RFQ and the PR. Remove a line to order it
 ### Turn a purchase request into a purchase order
 
 1. Open **Purchase requests → Approved** and open the PR.
-2. Choose **Prepare PO** (it shows when the PR is not being canvassed on an RFQ). The items and the PR's **APP reference** come over from the PR.
+2. Choose **Prepare PO** (it shows when the PR is not being canvassed on an RFQ). The items and the PR's **APP reference** (the reference numbers of its lines in the APP) come over from the PR.
 3. Pick the supplier, the mode of procurement, the delivery date (**Deliver by**), fund, office, place of delivery and payment term.
 4. For each item, check the **Kind** (*Supply*, *Semi-expendable*, *PPE* or *Service*) and the **Account**. Supplies come from the stock list. A unit cost of ₱50,000 or more is PPE; below that, semi-expendable.
 5. Optionally, enter the quotations under **Abstract of quotations (optional)**.
 6. Choose **Save PO**.
 
-ATLAS refuses a mode whose ceiling the order exceeds (Small Value Procurement and Direct Acquisition), and a blacklisted supplier. You can also choose **New PO** on **Purchase orders** to order without a PR; then type the **APP reference** yourself.
+ATLAS refuses a mode whose ceiling the order exceeds (Small Value Procurement and Direct Acquisition), and a blacklisted supplier. You can also choose **New PO** on **Purchase orders** to order without a PR; then type the **APP reference** yourself. Once the year has an approved APP in ATLAS, it must be the reference number of one of its lines (for example *APP-2026-0014*).
 
-> **Note:** Nothing is bought outside the approved Annual Procurement Plan (RA 12009). Every submitted PR, and every PO made without one, cites its APP line in **APP reference** (for example *APP 2027, item 14*). It prints on the PR and the PO. There is no switch to turn this off; an urgent purchase outside the APP needs an approved APP amendment first.
+> **Note:** Nothing is bought outside the approved Annual Procurement Plan (RA 12009). A PR is made from the lines of the office's approved PPMP and cannot go over what is left of a line; its APP reference is filled in from the APP. It prints on the PR and the PO. There is no switch to turn this off; an urgent purchase outside the plan needs an approved amendment of the PPMP and the APP first.
+
+### Keep the CSE price list
+
+The price list holds the year's prices of common-use supplies and equipment. The offices pick from it when they prepare a PPMP, and the price becomes the line's estimated unit cost.
+
+1. Open **CSE price list** and pick the **Fiscal year**.
+2. To add one item, choose **New item**, fill in the **Item code**, **Unit**, **Description** and **Price**, and choose **Add**.
+3. To change a price, choose **Edit** beside the item. Untick **In use** for an item no longer bought; it is kept on the list but no longer offered.
+4. To begin the next year, choose **Start** (next year) **from this list**, which copies the items and prices to the next year; then update the prices.
+
+![The CSE price list for the year](supply-officer-price-list.jpg)
+
+### Load the price list from a file
+
+1. On **CSE price list**, choose **Load a CSV file**.
+2. Pick the file: a CSV (saved from Excel or Google Sheets) whose first line names the columns **Item code, Description, Unit, Price**. Optionally type the **Source** (for example *PS-DBM price list, January 2026*). Choose **Check the file**.
+3. ATLAS shows what would be added, which prices would change, and the **Lines with errors** (a missing code, a price that is not a number, a code twice in the file). Nothing is loaded yet.
+4. Choose **Load … items** to load the good lines. Lines with errors are left out: correct them in the file and load it again.
+
+An item already on the list gets the new price; the others are added. A changed price does not change plans already approved.
+
+### Consolidate the Annual Procurement Plan (APP)
+
+The APP is made from the offices' approved PPMPs; you do not type its lines.
+
+1. Open **Annual procurement plan**. **The offices' PPMPs** shows which offices have an approved plan for the year.
+2. Choose **Consolidate the APP**. Pick the **Version** (*Indicative* takes in indicative PPMPs; *Final* takes in Final and later PPMPs only), optionally the **BAC resolution**, and choose **Consolidate**.
+3. Open the draft and check the lines by office, and the totals **By mode of procurement** and **By quarter**. If a PPMP is approved in the meantime, choose **Consolidate again**.
+4. The approving officer chooses **Approve**. You cannot approve an APP you consolidated.
+
+![The Annual Procurement Plan and its versions](supply-officer-app.jpg)
+
+Each line has a reference number (for example *APP-2026-0014*) that it keeps from version to version. **Print** gives the plan with its signature lines, and **CSV** a file for a spreadsheet.
+
+![The lines of the APP, by office](supply-officer-app-lines.jpg)
+
+### Amend the APP after a PPMP changes
+
+When an office's amended or supplemental PPMP is approved, you are told on the bell, and **Annual procurement plan** shows in the sidebar that an amendment is due.
+
+1. Open **Annual procurement plan** and choose **Consolidate an amendment**.
+2. Pick the **Version** (*Amended* or *Supplemental*), give the **Reason for the amendment** and choose **Consolidate**.
+3. Check what changed from the last version and have the approving officer approve it.
+
+The approved APP stays in force until the amendment is approved, and every version is kept under **Versions**. Until then, the office cannot request the lines that are new in its PPMP.
 
 ### Request the PO's obligation
 
@@ -254,6 +300,11 @@ The **RegSPI** and **RSPI** tabs on the same screen are described above.
 | Budget & allotments | Allotments and their balances (view) |
 | Obligations | The obligation requests your POs send |
 | Budget reports | Budget office reports (view) |
+| Plan vs budget | Each office's PPMP beside its allocation, what it has requested and what is obligated (view) |
+| Realignments | Budget moved from one line to another, each on its own document (view) |
+| PPMP | The offices' procurement plans and their versions; you can prepare or correct a draft for an office |
+| Annual procurement plan | Consolidate the APP from the approved PPMPs, and its amendments; print it |
+| CSE price list | The year's prices of common-use supplies and equipment: add, edit, load from a CSV file |
 | Purchase requests | PRs from the offices; **Prepare PO** on an approved one |
 | Quotations (RFQ) | Requests for quotation, where they went, the quotations, the abstract of quotations; **Prepare PO** on an awarded abstract |
 | Purchase orders | POs, their obligation and deliveries (IAR) |
@@ -293,6 +344,13 @@ The **RegSPI** and **RSPI** tabs on the same screen are described above.
 **Why does the RegSPI show one row per chair?** ATLAS keeps property one record per unit, each with its own property number, so each unit has its own row and balance (0 or 1).
 
 **Why is an issue on the RSPI with no JEV?** It was already charged to expense: a re-issue after a return, or property registered as already expensed before ATLAS.
+**Why can't an office file a purchase request?** It has no approved PPMP for the year, the plan is still *Indicative*, or the request is over what is left of a line. The office prepares or amends its PPMP under **PPMP**; this cannot be switched off.
+
+**An office's line is in its PPMP but ATLAS says it is not in the APP.** The PPMP was amended after the APP was approved. Consolidate an amendment of the APP and have it approved.
+
+**Does a new price change the approved plans?** No. A price is copied to the PPMP line when the line is made. Approved plans keep their estimates; a new version can take the new price.
+
+**Why can't I approve the APP?** The approving officer approves it, never the person who consolidated it.
 
 **Why can't I make the PO for more than the PR?** The approved purchase request is the approved budget for the purchase. Have the office amend the request first.
 

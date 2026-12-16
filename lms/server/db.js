@@ -189,6 +189,7 @@ export function emptyData() {
     finAppropriations: [], finAllotments: [], finAllocations: [], finNcas: [], finObligations: [], // budget: allotments, their allocations to offices, ORS/BURS
     finItems: [], finStock: [], finPrs: [], finPos: [], finIars: [], finRis: [], finCounts: [], // procurement and inventory
     finRfqs: [], finAbstracts: [], // requests for quotation and abstracts of quotations (finance-rfq.js)
+    finPriceList: [], finPpmps: [], finApps: [], finRealignments: [], // procurement planning: CSE prices, PPMPs, APPs; budget realignment documents
     finProperty: [], finDepRuns: [], // PPE and semi-expendable property
     finIirusps: [], // reports of unserviceable semi-expendable property (IIRUSP), several items each
     finDvs: [], finLddaps: [], finLiquidations: [], finRemittances: [], finBankRecons: [], // disbursement

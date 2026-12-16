@@ -1226,6 +1226,34 @@
   "wait": 1000
  },
  {
+  "file": "employee-ppmp.jpg",
+  "user": "teacher.demo",
+  "url": "/finance/#/ppmp",
+  "click": [
+   "tr[data-href] >> nth=2"
+  ],
+  "wait": 1000
+ },
+ {
+  "file": "employee-ppmp-draft.jpg",
+  "user": "lgonzales.demo",
+  "url": "/finance/#/ppmp?status=draft",
+  "click": [
+   "tr[data-href] >> nth=0"
+  ],
+  "wait": 1000
+ },
+ {
+  "file": "employee-pr-ppmp.jpg",
+  "user": "teacher.demo",
+  "url": "/finance/#/me/requests",
+  "click": [
+   "#pr",
+   "select:select[name=office]|CCS"
+  ],
+  "wait": 1000
+ },
+ {
   "file": "accountant-dashboard.jpg",
   "user": "accountant.demo",
   "url": "/finance/#/dashboard",
@@ -1351,6 +1379,21 @@
   "wait": 1000
  },
  {
+  "file": "budget-officer-plan-budget.jpg",
+  "user": "budget.demo",
+  "url": "/finance/#/plan-budget",
+  "wait": 1000
+ },
+ {
+  "file": "budget-officer-realignment.jpg",
+  "user": "budget.demo",
+  "url": "/finance/#/realignments",
+  "click": [
+   "tr[data-href] >> nth=1"
+  ],
+  "wait": 1000
+ },
+ {
   "file": "cashier-dashboard.jpg",
   "user": "cashier.demo",
   "url": "/finance/#/dashboard",
@@ -1450,6 +1493,27 @@
   "wait": 1000
  },
  {
+  "file": "supply-officer-price-list.jpg",
+  "user": "supply.demo",
+  "url": "/finance/#/price-list",
+  "wait": 1000
+ },
+ {
+  "file": "supply-officer-app.jpg",
+  "user": "supply.demo",
+  "url": "/finance/#/app-plan",
+  "wait": 1000
+ },
+ {
+  "file": "supply-officer-app-lines.jpg",
+  "user": "supply.demo",
+  "url": "/finance/#/app-plan",
+  "click": [
+   "a.card.accent"
+  ],
+  "wait": 1000
+ },
+ {
   "file": "supply-officer-iirusp.jpg",
   "user": "supply.demo",
   "url": "/finance/#/iirusps",
@@ -1527,6 +1591,15 @@
   "file": "approver-find.jpg",
   "user": "head.demo",
   "url": "/finance/#/find?q=Agri",
+  "wait": 1000
+ },
+ {
+  "file": "approver-ppmp.jpg",
+  "user": "head.demo",
+  "url": "/finance/#/ppmp?status=submitted",
+  "click": [
+   "tr[data-href] >> nth=0"
+  ],
   "wait": 1000
  },
  {

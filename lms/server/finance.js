@@ -26,6 +26,7 @@ import { registerRfqRoutes } from './finance-rfq.js';
 import { registerSemiRoutes } from './finance-semi.js';
 import { registerStatementsRoutes } from './finance-statements.js';
 import { registerCashReportRoutes, bankKind, MDS_CODES } from './finance-cash-reports.js';
+import { registerPlanningRoutes } from './finance-planning.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -869,6 +870,9 @@ export function registerFinanceRoutes(route, ctx) {
       dvToApprove: d.finDvs.filter((x) => x.status === 'certified').length,
       dvToPay: d.finDvs.filter((x) => x.status === 'approved').length,
       prToApprove: d.finPrs.filter((x) => x.status === 'submitted').length,
+      ppmpToApprove: d.finPpmps.filter((x) => x.status === 'submitted' && x.preparedBy?.userId !== user.id).length,
+      appToApprove: d.finApps.filter((x) => x.status === 'draft' && x.preparedBy?.userId !== user.id).length,
+      realignmentsToApprove: d.finRealignments.filter((x) => x.status === 'submitted' && x.preparedBy?.userId !== user.id).length,
       disposalsToApprove: d.finProperty.filter((p) => p.disposalProposal && !p.disposalProposal.iiruspId && p.disposalProposal.byId !== user.id).length,
       iiruspsToApprove: ctx.financeSemi?.iiruspsToApprove(user) || 0,
       abstractsToApprove: d.finAbstracts.filter((a) => a.status === 'draft' && a.preparedById !== user.id).length,
@@ -897,6 +901,7 @@ export function registerFinanceRoutes(route, ctx) {
   registerSemiRoutes(route, fx); // IIRUSP, RegSPI, RSPI (semi-expendable property, COA Circular 2022-004)
   registerStatementsRoutes(route, fx);
   registerCashReportRoutes(route, fx); // Cash reports: RCI, ADA issued, ACIC, FAR No. 4, RAAF (finance-cash-reports.js)
+  registerPlanningRoutes(route, fx); // procurement planning: CSE price list, PPMP, APP, plan vs budget, realignments
 
   return { permissionsFor: financePermissions, isStaff };
 }

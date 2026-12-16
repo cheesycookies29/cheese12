@@ -13,7 +13,7 @@ This guide is for **everyone with an employee record**: teachers, registrars, de
 
 - Sign in on the ATLAS home page and open the **People** tile. Teachers and registrars use the sign-in they already have; non-teaching staff get one from HR.
 - If you see **Getting started** instead of **My day**, your account is not linked to your employee record yet. Ask the HR office to link it (they do it from your record under **Employees → Sign-in account**). A Finance office account is linked by an administrator.
-- The **Finance** tile on the ATLAS home page has your accountabilities and your supply and purchase requests. Finance officers find **My accountabilities** at the bottom of the Finance sidebar.
+- The **Finance** tile on the ATLAS home page has your accountabilities, your supply and purchase requests, and your office's **PPMP** (its procurement plan for the year). Finance officers find **My accountabilities** at the bottom of the Finance sidebar.
 - The **Documents** tile keeps your files and your office's shared folders, and lets you share documents and send links to people outside the school: see [the Documents guide](documents).
 - To try things out, use the demo school: sign in as `staff.demo` (password `demo1234`), Nestor Abello, the college librarian. `teacher.demo` has the same in People, and property in her custody in Finance.
 
@@ -305,12 +305,44 @@ Like applicants from outside, you can ask to be kept in the school's **pool of a
 
 If an application of yours ends *Not selected* or *Not qualified*, you enter the pool for the months shown (12 unless the school changed it), and are told on the bell. HR may then invite you to apply for an opening, internal-only ones included; you apply yourself. Your account never closes because of the pool. Choose **Leave the pool** to leave at any time.
 
+### Prepare your office's PPMP
+
+The PPMP (Project Procurement Management Plan) lists what your office plans to buy in the year. Purchase requests are made from it, so an office without an approved PPMP cannot request a purchase. Usually the head of office, or the person they assign, prepares it.
+
+1. In Finance, open **PPMP** and choose **New PPMP**.
+2. Pick the **Office**, the **Fiscal year** and the **Version**: *Indicative* (a forecast made with the budget proposal) or *Final* (after the budget is approved; purchases are made from it). Choose **Start the draft**.
+3. Under **Lines**, add one line for each thing the office plans to buy. Pick a **CSE item** to take its description, unit and this year's price from the supply office's price list, or describe the item yourself. Give the quantity, the estimated unit cost, the mode of procurement, the quarter it is to be bought in, the fund and the object code.
+4. Choose **Save the lines**. You can come back to a draft as often as you need.
+5. Choose **Submit for approval**. The plan goes to the approving officer, and you are told on the bell when it is approved or returned.
+
+![A draft PPMP with its lines](employee-ppmp-draft.jpg)
+
+A returned plan is a draft again, with what is to be corrected at the top: correct it and submit it again. The approved plan shows, for each line, what has been requested and what is left.
+
+![An approved PPMP: what is requested and what is left on each line](employee-ppmp.jpg)
+
+### Change an approved PPMP
+
+An approved PPMP is never edited. A change is a new version that takes its place, and the old one is kept.
+
+1. Open **PPMP** and the approved plan, and choose **Amend**.
+2. Pick what the new version is: **Final** (after an Indicative plan), **Amended** (change, lower or remove lines) or **Supplemental** (only add lines or raise them). Give the **Reason for the change** and choose **Start the new version**.
+3. Change the lines, choose **Save the lines**, then **Submit for approval**.
+
+The approved plan stays in force until the new version is approved. **What changed from** the last version lists every line added, removed or changed, and **Versions of this plan** keeps all of them. A line cannot be removed, or go below what purchase requests already use of it.
+
 ### Request supplies or a purchase
 
 1. In Finance, open **Supply & purchase requests**.
 2. For supplies in stock, choose **Request supplies**. Choose your **Office**, write the **Purpose**, pick each item and quantity, and choose **Request**. The requisition (RIS) goes to the supply office.
-3. For something to be bought, choose **Purchase request**. Fill in the office, fund cluster, purpose, your position, the **APP reference** and the items with their estimated cost, and choose **Submit**. The purchase request (PR) goes to the approving officer. The APP reference is the line of the approved Annual Procurement Plan the purchase is under (for example *APP 2027, item 14*): nothing is bought outside the APP, so ask the supply office if you do not know it.
-4. Your requisitions and purchase requests are listed with their status. Choose one to open it, print it, or **Cancel** it while it is still open.
+3. For something to be bought, choose **Purchase request** (or **Purchase request** on the office's approved PPMP). Pick the **Office**: the lines of its approved PPMP appear.
+4. Fill in the fund cluster, purpose and your position. Under **Items**, pick each **Line of the PPMP** and give the quantity; the description, unit and estimated cost come from the plan, and each line shows what is left of it.
+5. Choose **Submit**. The purchase request (PR) goes to the approving officer. Its **APP reference** is filled in from the lines of the approved Annual Procurement Plan.
+6. Your requisitions and purchase requests are listed with their status. Choose one to open it, print it, or **Cancel** it while it is still open.
+
+![A purchase request made from the lines of the office's PPMP](employee-pr-ppmp.jpg)
+
+A request cannot ask for more than what is left of a line, in quantity or in amount, and it cannot ask for something that is not in the plan: ATLAS refuses it and says what is left. To buy more, or something else, the office changes its PPMP first (see [Change an approved PPMP](#change-an-approved-ppmp)). A cancelled request gives back what it used.
 
 In the **Purchase request** form, **Get the form** downloads the procurement forms the supply office uses.
 
@@ -337,8 +369,18 @@ Groups are for employees only. See [Chat with someone](getting-started#chat-with
 | Ratings to do | Only when HR names you on a job opening's selection board: the applicants you rate (see [the assessor's guide](assessor)) |
 | My accountabilities | In Finance: property in your custody, cash advances, receipts issued to you |
 | Supply & purchase requests | In Finance: request supplies (RIS) or a purchase (PR), and follow them |
+| PPMP | In Finance: your office's procurement plan for the year (prepare, submit, amend), the school's **Annual procurement plan** and the **CSE price list** |
 
 ## Questions
+
+**ATLAS says my office has no approved PPMP, so I cannot request a purchase.**
+Nothing is bought that is not in the office's plan (RA 12009). Prepare the PPMP under **Finance → PPMP** and have it approved, or ask your head of office who is preparing it. If the plan is still *Indicative*, make it *Final* with **Amend**.
+
+**ATLAS says my purchase request is over the PPMP.**
+The request asks for more than is left on that line of the plan, counting the requests already filed. Ask for less, or change the plan first with **Amend** on the PPMP. There is no way around it, and no one can switch it off.
+
+**ATLAS says a line is in the PPMP but not yet in the approved APP.**
+Your office's new version was approved after the school's Annual Procurement Plan. The supply office consolidates an amendment of the APP, and the approving officer approves it; then you can request the line.
 
 **Why does it say I was absent?**
 A scheduled work day with no attendance record counts as an absence. If you worked and did not clock in, file a MERF for that day with your time in and time out (see [File a MERF for missing time entries](#file-a-merf-for-missing-time-entries)).

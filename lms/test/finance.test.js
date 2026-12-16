@@ -45,6 +45,13 @@ async function office(env) {
   return { admin, acct, budget, cash, supply, head, teach, stud, settings: s, supplier, janitor, officer, employee, signIn, users: users.users };
 }
 
+// A purchase request is made from its office's approved PPMP (procurement planning; see
+// procurement-planning.test.js): an approved Final PPMP of an office with these lines. Returns the lines' keys.
+async function ppmp(f, items, officeCode = 'CCS') {
+  const p = await f.supply.post('/api/finance/ppmps', { office: officeCode, fy: 2026, type: 'final', submit: true, items: items.map((i) => ({ mode: 'Small Value Procurement', quarter: 3, fund: '01', code: '50203010', ...i })) });
+  return (await f.head.post(`/api/finance/ppmps/${p.id}/approve`)).items.map((i) => i.key);
+}
+
 async function funds(f) {
   // GAA (fund 01): appropriation → allotment → NCA. STF (fund 05): board-approved budget.
   const ap = await f.budget.post('/api/finance/appropriations', { fund: '01', pap: '310100100001000', cls: 'MOOE', kind: 'GAA – New appropriations', ref: 'GAA 2026', amount: 1000000 });
@@ -80,9 +87,10 @@ test('procure to pay: PR → PO with its ORS → IAR (stock, property, payable) 
   const item = await f.supply.post('/api/finance/items', { stockNo: 'OS-001', description: 'Bond paper, A4, 80gsm', unit: 'ream', code: '10404010', reorderPoint: 10 });
   // An office files a purchase request; only the approving officer approves it.
   // Every submitted PR cites its line in the approved APP (RA 12009); a draft may wait.
-  await assert.rejects(f.teach.post('/api/finance/prs', { office: 'CCS', fund: '01', purpose: 'Chairs', submit: true, items: [{ description: 'Chair', unit: 'pc', qty: 2, unitCost: 900 }] }), /Annual Procurement Plan/);
+  const [paperKey, laptopKey, chairKey] = await ppmp(f, [{ description: 'Bond paper, A4, 80gsm', unit: 'ream', qty: 100, unitCost: 250 }, { description: 'Laptop, Core i5, 16GB', unit: 'unit', qty: 1, unitCost: 65000, code: '10605030' }, { description: 'Chair', unit: 'pc', qty: 2, unitCost: 900 }]);
+  await assert.rejects(f.teach.post('/api/finance/prs', { office: 'CCS', fund: '01', purpose: 'Chairs', submit: true, items: [{ ppmpKey: chairKey, description: 'Chair', unit: 'pc', qty: 2, unitCost: 900 }] }), /Annual Procurement Plan/);
   const pr = await f.teach.post('/api/finance/prs', { office: 'CCS', fund: '01', purpose: 'Supplies and a laptop for the computing laboratory', appRef: 'APP 2026, item 7', submit: true,
-    items: [{ itemId: item.id, qty: 100, unitCost: 250 }, { description: 'Laptop, Core i5, 16GB', unit: 'unit', qty: 1, unitCost: 65000 }] });
+    items: [{ ppmpKey: paperKey, itemId: item.id, qty: 100, unitCost: 250 }, { ppmpKey: laptopKey, description: 'Laptop, Core i5, 16GB', unit: 'unit', qty: 1, unitCost: 65000 }] });
   assert.equal(pr.status, 'submitted');
   await assert.rejects(f.supply.post(`/api/finance/prs/${pr.id}/approve`), status(403));
   await f.head.post(`/api/finance/prs/${pr.id}/approve`);
@@ -415,7 +423,8 @@ test('review fixes: no double payment, obligations follow deliveries, all-or-not
   await assert.rejects(f.cash.post('/api/finance/lddaps', { dvIds: [dv.id] }), /not an approved ADA voucher/);
   // A PO's obligation cannot be edited down, and its voucher pays an accepted delivery only, up to its value.
   const item = await f.supply.post('/api/finance/items', { stockNo: 'P-1', description: 'Paper', unit: 'ream', code: '10404010' });
-  const pr = await f.teach.post('/api/finance/prs', { office: 'CCS', fund: '01', purpose: 'Paper', appRef: 'APP 2026, item 2', submit: true, items: [{ itemId: item.id, qty: 10, unitCost: 250 }] });
+  const [paperKey] = await ppmp(f, [{ description: 'Paper', unit: 'ream', qty: 10, unitCost: 250 }]);
+  const pr = await f.teach.post('/api/finance/prs', { office: 'CCS', fund: '01', purpose: 'Paper', appRef: 'APP 2026, item 2', submit: true, items: [{ ppmpKey: paperKey, itemId: item.id, qty: 10, unitCost: 250 }] });
   await f.head.post(`/api/finance/prs/${pr.id}/approve`);
   let po = await f.supply.post('/api/finance/pos', { prId: pr.id, supplierId: f.supplier.id, deliveryDate: '2026-08-20', items: [{ itemId: item.id, category: 'supply', qty: 10, unitCost: 250, description: 'Paper', unit: 'ream', code: '10404060' }] });
   assert.equal(po.items[0].code, '10404010', 'a stock item keeps its own inventory account');

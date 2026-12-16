@@ -456,13 +456,13 @@ export function registerRfqRoutes(route, fx) {
 // Demo (server/finance-demo.js): one canvass from request to PO. A PR for computer peripherals, an RFQ
 // sent to four suppliers, three quotations (one above the ABC), the abstract per lot, the award by the
 // approving officer and the PO to the winner, left as a draft for the supply office's next step.
-export function addRfqDemo({ accountant, supply, head, requester, card, sp, date, deliverBy, addDays, year }) {
+export function addRfqDemo({ accountant, supply, head, requester, card, sp, date, deliverBy, addDays, year, planned = (o, items) => items }) {
   // The Bids and Awards Committee who sign the RFQ and the abstract (fictional demo names).
   accountant.put('/api/finance/settings', { signatories: { bacChair: { name: 'Dr. Liza M. Gonzales', title: 'BAC Chairperson' }, bacVice: { name: 'Mr. Ronaldo S. Pascual', title: 'BAC Vice-Chairperson' }, bacMember1: { name: 'Ms. Grace T. Aquino', title: 'BAC Member' }, bacMember2: { name: 'Engr. Marites C. Dizon', title: 'BAC Member' }, bacMember3: { name: 'Mr. Victor L. Ramos', title: 'BAC Member' } } });
   const trade = card({ kind: 'supplier', name: 'Metro Naga Trading', tin: '418-226-907-000', vat: 'nonvat', taxType: 'individual', nature: 'goods', address: 'Elias Angeles St., Naga City', contact: 'Ms. Carmela Reyes' });
   const pr = requester.post('/api/finance/prs', {
-    office: 'CCS', fund: '01', date, purpose: 'Computer peripherals for the faculty room', appRef: `APP ${year}, item 17`, submit: true, requesterTitle: 'Head of office',
-    items: [{ description: 'Uninterruptible power supply (UPS), 650VA', unit: 'unit', qty: 10, unitCost: 3200 }, { description: 'Keyboard and mouse set, USB', unit: 'set', qty: 20, unitCost: 850 }, { description: 'USB flash drive, 64GB', unit: 'piece', qty: 30, unitCost: 450 }],
+    office: 'CCS', fund: '01', date, purpose: 'Computer peripherals for the faculty room', submit: true, requesterTitle: 'Head of office',
+    items: planned('CCS', [{ description: 'Uninterruptible power supply (UPS), 650VA', unit: 'unit', qty: 10, unitCost: 3200 }, { description: 'Keyboard and mouse set, USB', unit: 'set', qty: 20, unitCost: 850 }, { description: 'USB flash drive, 64GB', unit: 'piece', qty: 30, unitCost: 450 }]),
   });
   head.post(`/api/finance/prs/${pr.id}/approve`);
   const d = (n) => addDays(date, n);

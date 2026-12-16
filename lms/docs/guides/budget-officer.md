@@ -16,6 +16,8 @@ This guide is for the Budget Officer and the budget office staff. In **ATLAS Fin
 - **NCAs** (Notices of Cash Allocation) for fund 01 are the cash the voucher's Box C checks.
 - You can **distribute an allotment to the offices** (colleges, units: the responsibility centers), so each has its own budget. Box B then also checks that the requesting office's share covers the request, and the **Fund/Resource Allocation (FRA)** shows each office's allocation, obligations and balance.
 
+- **Plan vs budget** puts each office's procurement plan (PPMP) beside its allocation, its purchase requests and its obligations, and a **realignment** moves budget from one line to another on its own approved document.
+
 **Signing in.** Sign in on the ATLAS home page with your Finance account and open **Finance**. Only an administrator creates or changes Finance accounts.
 
 **Before you can record a budget,** the programs, activities and projects (PAPs) must be in the Control panel. The Chief Accountant keeps it; ask them to add a PAP if it is missing.
@@ -58,6 +60,8 @@ Try this with the demo school: sign in as `budget.demo` (password `demo1234`).
 
 It appears on the **Appropriations** tab, with what is allotted and what is still unreleased.
 
+You can correct an appropriation's amount only while nothing is released against it. After that the amount is not edited: record a realignment (see [Realign the budget](#realign-the-budget)), so the change has its own reference, date, reason and approval. The reference and the other details can still be corrected.
+
 ### Record an allotment
 
 1. Choose **Allotment** on **Budget & allotments**.
@@ -66,6 +70,29 @@ It appears on the **Appropriations** tab, with what is allotted and what is stil
 4. Choose **Record**.
 
 An allotment cannot be more than what is unreleased on its appropriation, and must match its fund, year, PAP and class. You can **Remove** an allotment only while nothing is obligated on it.
+
+### Compare the offices' plans with their budget
+
+1. Open **Plan vs budget** and pick the **Fiscal year** (and an **Office**, for one office only). Choose **Show**.
+2. For each office and allotment class, read **Planned (PPMP)**, the **Allocation** you gave the office, **Plan over allocation**, **Requested (PR)**, **Obligated** and **Allocation left**.
+3. Open **By object code** under an office to see its plan, requests and obligations per object code.
+
+![Plan vs budget: each office's PPMP beside its allocation and obligations](budget-officer-plan-budget.jpg)
+
+An amount in red under **Plan over allocation** means the office plans to buy more than it has been allocated: allocate more to it, or ask the office to amend its PPMP. **Print** and **CSV** give the same table on paper and for a spreadsheet.
+
+### Realign the budget
+
+A realignment moves budget from one appropriation or allotment to another. The amounts are not typed over: the realignment is a document with its number, date, reason, authority and approval, and the lines show their original amount and what was realigned.
+
+1. Open **Realignments** and choose **New realignment**.
+2. Under **Realign**, pick *Allotments* or *Appropriations*. Pick the line to take **From** (the list shows how much each can give) and the line to add **To**.
+3. Type the **Amount**, the **Authority** (the board resolution or DBM approval, with its number and date) and the **Reason**, and choose **Send for approval**.
+4. The approving officer opens it and chooses **Approve**. Only then do the two lines change.
+
+![A realignment, with the two lines before and after](budget-officer-realignment.jpg)
+
+A realignment stays within one fund cluster and one fiscal year. A line can give only what is not yet used: an appropriation, what is not released as allotments; an allotment, what is neither obligated nor allocated to an office (take it back from the office first, on **By office**). When the two allotments are released against different appropriations, the appropriations move with them. An approved realignment is not cancelled: reverse it with another one, the other way.
 
 ### Record an NCA
 
@@ -173,8 +200,13 @@ The page then compares each month's collections with the targets (the basis of F
 | Bank reconciliation | The accountant's reconciliations (view) |
 | Chart of accounts | Account and object codes |
 | Budget & allotments | Record appropriations, allotments and NCAs; see balances; distribute allotments to the offices (**By office**) |
+| Plan vs budget | Each office's PPMP beside its allocation, what it has requested and what is obligated |
+| Realignments | Move budget between appropriations or allotments on a document the approving officer approves |
 | Obligations | ORS/BURS: obligate (Box B), adjust, cancel, prepare |
 | Budget reports | SAAODB (FAR 1), RAOD, Aging (FAR 3), SCBAA, FRA |
+| PPMP | The offices' procurement plans and their versions (view) |
+| Annual procurement plan | The APP consolidated from the PPMPs (view) |
+| CSE price list | The year's prices of common-use supplies and equipment (view) |
 | Purchase requests | Requests from the offices |
 | Quotations (RFQ) | Requests for quotation and abstracts of quotations (view) |
 | Purchase orders | Orders and the obligation requests they send you |
@@ -214,6 +246,12 @@ The page then compares each month's collections with the targets (the basis of F
 **Can I charge a supply to a PS allotment?** No. Each line's object code must belong to the allotment's class (PS, MOOE, FE or CO). Capital outlays use the 506 UACS object codes.
 
 **In which quarter does an adjustment count?** In the quarter it was made, not the quarter of the original obligation. Earlier years' obligations adjusted or paid this year are shown in their own section of the SAAODB and RAOD.
+
+**ATLAS says "This appropriation is in use, so its amount is not edited."** Allotments were released against it, or a realignment names it. Record a realignment under **Realignments** instead; it keeps the original amount and shows who approved the change.
+
+**Why can't I remove this allotment?** Something is obligated on it, or a realignment names it. Reverse the realignment with another one first.
+
+**Who approves a realignment?** The approving officer, never the person who prepared it. Until then nothing changes.
 
 **Why can't I record a budget?** The PAP is missing. The Chief Accountant adds it under **Control panel → Funds & offices**.
 

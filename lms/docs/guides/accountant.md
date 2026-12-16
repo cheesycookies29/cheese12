@@ -318,6 +318,11 @@ To write first to an employee at your campus, choose **New**, type part of their
 | Budget & allotments | Appropriations, allotments and NCAs (the budget office records them) |
 | Obligations | ORS/BURS and their status of obligation |
 | Budget reports | SAAODB (FAR 1), RAOD, aging (FAR 3), SCBAA |
+| Plan vs budget | Each office's PPMP beside its allocation, what it has requested and what is obligated (view) |
+| Realignments | Budget moved from one line to another, each on its own document (view) |
+| PPMP | The offices' procurement plans and their versions (view) |
+| Annual procurement plan | The APP consolidated from the PPMPs (view) |
+| CSE price list | The year's prices of common-use supplies and equipment (view) |
 | Purchase requests | Requests from the offices |
 | Quotations (RFQ) | Requests for quotation and abstracts of quotations (view) |
 | Purchase orders | Orders to suppliers and their deliveries (IAR) |

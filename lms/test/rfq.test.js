@@ -37,14 +37,20 @@ async function office(env) {
     trade: await card({ kind: 'supplier', name: 'Metro Naga Trading' }),
     bad: await card({ kind: 'supplier', name: 'Pili Printing Press', status: 'blacklisted' }),
   };
-  return { admin, acct, supply, head, teach, stud, sp };
+  // A purchase request is made from the office's approved PPMP (procurement planning, PL-119): a Final PPMP of
+  // the College of Computing Studies with every line the tests request, in quantities that never run out.
+  const lines = [['Uninterruptible power supply, 650VA', 'unit', 3200], ['Keyboard and mouse set, USB', 'set', 850], ['USB flash drive, 64GB', 'piece', 450], ['Ream of paper', 'ream', 250], ['Office table', 'piece', 5000], ['Steel cabinet', 'piece', 9000], ['Whiteboard', 'piece', 3000], ['Chair', 'piece', 1000]];
+  const plan = await supply.post('/api/finance/ppmps', { office: 'CCS', fy: 2026, type: 'final', submit: true, items: lines.map(([description, unit, unitCost]) => ({ description, unit, qty: 1000, unitCost, mode: 'Small Value Procurement', quarter: 3, fund: '01', code: '50203210' })) });
+  const keys = Object.fromEntries((await head.post(`/api/finance/ppmps/${plan.id}/approve`)).items.map((i) => [i.description, i.key]));
+  const planned = (items) => items.map((i) => ({ ppmpKey: keys[i.description], ...i }));
+  return { admin, acct, supply, head, teach, stud, sp, planned };
 }
 
 // An approved PR: UPS 10 × 3,200; keyboard sets 20 × 850; flash drives 30 × 450 (ABC ₱62,500).
 async function approvedPr(f, items) {
   const pr = await f.teach.post('/api/finance/prs', {
     office: 'CCS', fund: '01', date: '2026-07-01', purpose: 'Computer peripherals for the faculty room', appRef: 'APP 2026, item 9', submit: true,
-    items: items || [{ description: 'Uninterruptible power supply, 650VA', unit: 'unit', qty: 10, unitCost: 3200 }, { description: 'Keyboard and mouse set, USB', unit: 'set', qty: 20, unitCost: 850 }, { description: 'USB flash drive, 64GB', unit: 'piece', qty: 30, unitCost: 450 }],
+    items: f.planned(items || [{ description: 'Uninterruptible power supply, 650VA', unit: 'unit', qty: 10, unitCost: 3200 }, { description: 'Keyboard and mouse set, USB', unit: 'set', qty: 20, unitCost: 850 }, { description: 'USB flash drive, 64GB', unit: 'piece', qty: 30, unitCost: 450 }]),
   });
   await f.head.post(`/api/finance/prs/${pr.id}/approve`);
   return pr;
@@ -66,7 +72,7 @@ test('RFQ (PL-29): made from an approved PR with no supplier, sent to many, quot
   await assert.rejects(rfq({ deadlineTime: '5pm' }), /HH:MM/);
   await f.acct.put('/api/finance/settings', { directAcquisitionLimit: 50000 });
   await assert.rejects(rfq({ mode: 'Direct Acquisition' }), /Direct Acquisition is for contracts up to ₱50,000; the ABC here is ₱62,500/);
-  const draftPr = await f.teach.post('/api/finance/prs', { office: 'CCS', fund: '01', purpose: 'Not yet approved', items: [{ description: 'Chair', unit: 'piece', qty: 1, unitCost: 1000 }] });
+  const draftPr = await f.teach.post('/api/finance/prs', { office: 'CCS', fund: '01', purpose: 'Not yet approved', items: f.planned([{ description: 'Chair', unit: 'piece', qty: 1, unitCost: 1000 }]) });
   await assert.rejects(f.supply.post('/api/finance/rfqs', { prId: draftPr.id, deadline: '2026-07-10' }), /made from an approved request/);
 
   // Two of the PR's three lines; the third cannot be on a second RFQ at the same time as the first two.
