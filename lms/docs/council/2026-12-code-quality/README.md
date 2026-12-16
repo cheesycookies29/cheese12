@@ -46,10 +46,14 @@ review (16 December)".
 
 ## Left for later
 
-- A shared test fixture for Finance (each test file builds its own office), and a static test of the browser code.
-- Small clean-ups: duplicated peso formatting, a little dead code, a temporary folder some tests leave behind.
+- A shared test fixture for Finance (each test file builds its own office), and a little dead code. (Static tests of
+  the browser code, the peso duplicate and the tests' temporary folders were done in the UI/UX round.)
 - The academic dashboard still takes about 1.3 s with 10,000 students (one row per student), and a save still holds
   the server for about 2–4 s at that size; the PostgreSQL design (`../2026-12-postgres/`) is the long-term answer.
 - The security test's informational notes, and the rest of its one partly fixed finding.
-- The decisions the fixers took on safe defaults (Box C reason on, Received by the finance offices, CSE price list
-  open to employees) are listed for the owner to confirm.
+
+## Owner's decision (2026-12-16)
+
+The safer defaults the fixers chose are kept: at Box C the accountant gives the reason when a required attachment is
+missing; at a requesting office the finance offices record Received unless the routing settings name another group;
+the CSE price list stays open to employees, who need it to prepare their PPMP.
