@@ -108,7 +108,7 @@ ATLAS posts the entry (Dr Cash – MDS, Regular / Cr Subsidy from National Gover
 3. Leave **From** as *Not allocated yet*, pick the office under **To**, and enter the amount, the date, the reference (the FRA or memorandum number) and, if you like, a reason.
 4. Choose **Record**.
 
-The office's row shows its **Allocated** amount and its **Balance**. Repeat for each office. The shares together can never be more than the allotment; what you do not allocate stays under **Not allocated**.
+The office's row shows its **Allocated** amount and its **Balance**. Repeat for each office. The shares together can never be more than the allotment; what you do not allocate stays under **Not allocated**. If an office with no share yet has already obligated part of the allotment (before you distributed it), that part is not free to allocate to another office: allocate to that office first, and its share takes its obligations along.
 
 Once an allotment has any allocation, it is **Distributed**: every request charged to it must name its responsibility center, and Box B refuses a request that is more than that office's balance. An allotment you do not distribute (for example, the PS allotment that payroll is charged to) works as before: Box B checks the allotment as a whole.
 

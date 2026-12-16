@@ -537,6 +537,11 @@ export function registerCashRoutes(route, fx) {
     const date = fx.date(body.date || fx.today());
     if (date > fx.today()) fail('A receipt cannot be dated in the future.');
     const b = D().finBooklets.find((x) => x.collectorId === user.id && x.fund === fund && x.status === 'active') || fail(`You have no Official Receipt booklet for fund ${fund}. The cashier issues one (Revenue → Accountable forms).`);
+    // Official receipts are issued in the order of their numbers: never dated before the booklet was
+    // issued, or before the last receipt from it (the RAAF counts the serials used by date).
+    if (date < b.issuedDate) fail(`Your booklet ${pad(b.from)}–${pad(b.to)} was issued on ${b.issuedDate}: a receipt from it cannot be dated before that.`);
+    const last = D().finReceipts.filter((r) => r.bookletId === b.id).reduce((m, r) => (!m || Number(r.no) > Number(m.no) ? r : m), null);
+    if (last && date < last.date) fail(`O.R. ${last.no} is dated ${last.date}: the next receipt (O.R. ${pad(b.next)}) cannot be dated before it. Receipts are issued in the order of their numbers.`);
     const student = body.studentId ? fx.byId(D().users, body.studentId) : null;
     if (body.studentId && student?.role !== 'student') fail('Student not found.');
     const card = body.payorCardId ? fx.card(body.payorCardId) : null;

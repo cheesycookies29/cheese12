@@ -89,7 +89,7 @@ The date and time are the server's, never typed, and your name is recorded with 
 1. Open the voucher and, under **Attachments**, choose **Add file**.
 2. Under **What is it?**, pick the document (the list is the required attachments for the voucher's kind of payment; **Something else** lets you type its name), choose the file and choose **Add file**.
 
-PDFs, pictures (JPG, PNG) and Word, Excel and PowerPoint files are accepted, up to 10 MB each (Control panel → Routing & attachments); programs, web pages and files with macros are refused. The voucher also shows, read-only, the files of the documents before it (the ORS/BURS, the PO, the IAR and the PR), grouped by document. While the voucher is a draft you can **Remove** a file you added; after that a wrong file is **Mark superseded** with the reason, and it stays on the voucher. After Box C, a file added says why (*Why is it added now?*). Every download is checked against who may see the document and logged in the audit trail.
+PDFs, pictures (JPG, PNG), Word, Excel, PowerPoint and OpenDocument files, and plain text or CSV are accepted, up to 10 MB each (Control panel → Routing & attachments); programs, web pages and files with macros are refused. The voucher also shows, read-only, the files of the documents before it (the ORS/BURS, the PO, the IAR and the PR), grouped by document. While the voucher is a draft you can **Remove** a file you added; after that a wrong file is **Mark superseded** with the reason, and it stays on the voucher. After Box C, a file added says why (*Why is it added now?*). Every download is checked against who may see the document and logged in the audit trail.
 
 ### Pay by LDDAP-ADA
 
@@ -120,7 +120,7 @@ The Report of Checks Issued (RCI, Appendix 35) lists every check you wrote on on
 1. Open **Cash reports** (under **Disbursement**). The **Checks issued (RCI)** tab opens; **ADA issued** is next to it.
 2. Pick the **Bank account** (each fund's account is listed; *MDS* marks an MDS sub-account), then the period: **A month**, **A day**, **A year** or **From – to**, and choose **Show**.
 3. Read the report: date, check number, voucher, ORS/BURS, office, payee, object code, nature of payment and amount, then the recapitulation by object code. A check voided by the Chief Accountant stays on its line marked *CANCELLED* with the reason, at 0.00.
-4. Choose **Certify**, then **Certify** again. Your name goes on the report as the officer who certifies it; the head of office set by the Chief Accountant goes beside you as *Noted by*.
+4. Choose **Certify**, then **Certify** again. Your name goes on the report as the officer who certifies it; the head of office set by the Chief Accountant goes beside you as *Noted by*. A period that is not over yet (this month, this year, a day to come) cannot be certified: **Certify** appears once it ends. For the days so far, pick **From – to**, ending today.
 5. Choose **Print** for the copy to sign, **Excel** for the .xlsx file, or **CSV**.
 
 ![The Report of Checks Issued for a year](cashier-cash-reports.jpg)
@@ -132,7 +132,7 @@ The result: the certified copy is kept as it was signed, names and figures inclu
 Checks on an MDS sub-account are advised to the bank on the Advice of Checks Issued and Cancelled (ACIC, Appendix 39). Only an account marked *MDS sub-account* in the Control panel has one.
 
 1. Open **Cash reports** and choose the **ACIC** tab.
-2. Pick the MDS **Bank account** and the day (**A day**), or **From – to** for several days, and choose **Show**. Checks already on an earlier ACIC are left out; a check cancelled after it was advised comes back as cancelled.
+2. Pick the MDS **Bank account** and the day (**A day**), or **From – to** for several days, and choose **Show**. Checks already on an earlier ACIC are left out; a check cancelled after it was advised comes back as cancelled, on the next ACIC, even when the cancellation is dated back into a period already advised.
 3. Check the lines and the totals, then choose **Issue ACIC** and **Issue**. The ACIC gets the next number (*2026-08-0001*), and the NCA number, object codes and the bank's *Received by*, *Verified by* and *Posted by* lines are filled in.
 4. Choose **Print** and send the signed copies to the bank with the checks.
 
@@ -176,6 +176,8 @@ For the 1601-EQ, use the **Quarterly alphalist and 2307** tab; the **2307** butt
 1. **Official receipts → Issue O.R.**: pick the fund, date and mode (Cash, Check, Online / bank transfer). The payor is a student, a card, or a name typed under **Payor name (as printed)**.
 2. Add a line per fee, and type the amount if the fee has no set amount. For something not on the fee list, pick *Other (pick the account)* and choose the account.
 3. Choose **Issue O.R.** and print it.
+
+Receipts are issued in the order of their numbers: a receipt cannot be dated before the last one from your booklet, or before the booklet was issued to you. The monthly RAAF counts the serial numbers used by their dates.
 
 To cancel a receipt you issued that is not yet on an RCD, choose **Cancel** on its row and give the reason. Write "Cancelled" on all copies and keep them in the booklet.
 

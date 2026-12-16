@@ -94,7 +94,7 @@ test('PL-51: each bank account is an MDS sub-account or a commercial one; an MDS
 });
 
 test('PL-36/37: the Report of Checks Issued by day, month and year; cancelled checks marked; certified with "Noted by", frozen; a new version needs a reason', async () => {
-  const env = setup();
+  const env = setup({ today: '2026-09-02' }); // the month is over: it can be certified
   const f = await office(env);
   await f.check(10000, '2026-08-03', '000101');
   const dv2 = await f.check(20000, '2026-08-04', '000102');
@@ -177,7 +177,7 @@ test('PL-37: the head of office notes, never certifies in the officer\'s place, 
 });
 
 test('PL-39/41: the Report of ADA Issued from the LDDAP-ADAs, per account, with "Noted by"', async () => {
-  const env = setup();
+  const env = setup({ today: '2026-09-02' }); // the month is over: it can be certified
   const f = await office(env);
   const dv = await f.approved(f.supplier, 11200, '2026-08-04', { mode: 'ada', nature: 'goods', code: '50203010' });
   const l = await f.cash.post('/api/finance/lddaps', { dvIds: [dv.id], date: '2026-08-05' });
@@ -245,7 +245,7 @@ test('PL-47–PL-50: the ACIC per MDS account, filled in, numbered when issued; 
 });
 
 test('PL-54: FAR No. 4 per fund and month, by allotment class and mode, with taxes remitted', async () => {
-  const env = setup();
+  const env = setup({ today: '2026-09-02' }); // the month is over: it can be certified
   const f = await office(env);
   await f.check(10000, '2026-08-03', '000401');
   const dv = await f.approved(f.supplier, 11200, '2026-08-04', { mode: 'ada', nature: 'goods', code: '50203010' });
@@ -265,7 +265,7 @@ test('PL-54: FAR No. 4 per fund and month, by allotment class and mode, with tax
 });
 
 test('PL-46: the monthly RAAF of O.R. booklets, certified by the officer, noted by the head', async () => {
-  const env = setup();
+  const env = setup({ today: '2026-09-02' }); // the month is over: it can be certified
   const f = await office(env);
   const users = (await f.admin.get('/api/finance/users')).users;
   const cash = users.find((u) => u.username === 'cash');
