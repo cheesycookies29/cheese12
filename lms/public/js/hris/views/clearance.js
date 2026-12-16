@@ -33,8 +33,8 @@ export async function clearancesView(el, _params, query) {
       <div class="card"><small>Completed</small><strong>${res.counts.completed}</strong></div>
       <div class="card"><small>Cancelled</small><strong>${res.counts.cancelled}</strong></div>
     </div>
+    <div class="toolbar"><select id="status" aria-label="Status"><option value="">All</option>${[['open', 'Open'], ['completed', 'Completed'], ['cancelled', 'Cancelled']].map(([k, l]) => option(k, l, status === k))}</select></div>
     <section class="card">
-      <div class="toolbar"><select id="status" aria-label="Status"><option value="">All</option>${[['open', 'Open'], ['completed', 'Completed'], ['cancelled', 'Cancelled']].map(([k, l]) => option(k, l, status === k))}</select></div>
       ${res.rows.length ? html`<div class="scroll-x"><table class="table">
         <thead><tr><th>Employee</th><th>Separation</th><th>Offices</th><th>Files</th><th>Status</th></tr></thead>
         <tbody>${res.rows.map((c) => html`<tr>

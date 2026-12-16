@@ -57,7 +57,7 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
   const D = () => data();
   const ctx = fx.ctx;
   const db = ctx.db;
-  const filesDir = dir || (db.dir ? path.join(db.dir, 'finance-files') : path.join(os.tmpdir(), `atlas-finance-files-${randomUUID()}`));
+  const filesDir = dir || ctx.financeFilesDir || (db.dir ? path.join(db.dir, 'finance-files') : path.join(os.tmpdir(), `atlas-finance-files-${randomUUID()}`));
   const blobs = createBlobStore(filesDir, ctx.secrets.derive('finance.attachments'));
   // While the tracking report is worked out (one synchronous pass), the settings and the offices are
   // read once (`scope`); everywhere else, each time.

@@ -19,7 +19,7 @@ export async function receiptListView(el, _p, query) {
   const reload = () => receiptListView(el, _p, query);
   mount(el, html`
     ${pageHead('Official receipts', 'Every collection gets an official receipt from the collector\'s booklet. Cancelled receipts keep all copies.', can('finance.collect') ? html`<button class="btn primary" id="issue">${icon('plus', 16)} Issue O.R.</button>` : '')}
-    <form class="toolbar" id="f"><label>Date <input type="date" name="date" value="${date}" /></label><input type="search" name="q" value="${query.q || ''}" placeholder="O.R. no. or payor" /><button class="btn">Show</button>${from ? html`<span class="muted small">Showing the last 30 days · <a href="#/receipts?from=">show all</a></span>` : ''}</form>
+    <form class="toolbar" id="f"><label>Date <input type="date" name="date" value="${date}" /></label><input type="search" name="q" value="${query.q || ''}" placeholder="O.R. no. or payor" aria-label="Search by O.R. no. or payor" /><button class="btn">Show</button>${from ? html`<span class="muted small">Showing the last 30 days · <a href="#/receipts?from=">show all</a></span>` : ''}</form>
     ${list.length ? html`<div class="card"><div class="table-scroll"><table class="table"><thead><tr><th>O.R. no.</th><th>Date</th><th>Payor</th><th>Nature of collection</th><th>Fund</th><th class="num">Amount</th><th>Collector</th><th>Status</th><th></th></tr></thead>
       <tbody>${list.map((r) => html`<tr><td><strong>${r.no}</strong></td><td class="nowrap">${fmtDate(r.date)}</td><td>${r.payorName}</td><td>${r.lines.map((l) => l.description).join(', ')}</td><td>${r.fund}</td>${amt(r.total)}<td>${r.collectorName}</td>
         <td>${r.status === 'cancelled' ? badge('Cancelled', 'gray') : r.rcdNo ? html`${badge('Reported', 'green')}<small class="nowrap"><a href="#/rcds/${r.rcdId}">RCD ${r.rcdNo}</a></small>` : badge('Not yet reported', 'amber')}</td>
@@ -194,7 +194,7 @@ export async function revenueView(el, _p, query) {
   const editTargets = (can('finance.collect') || can('finance.budget'));
   mount(el, html`
     ${pageHead('Revenue monitoring', `Fiscal year ${year}: the school's own income (not subsidies from the national government) by account and month, against the targets (the basis of FAR No. 5).`, html`${editTargets ? html`<button class="btn" id="targets">${icon('edit', 16)} Targets</button>` : ''}<button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" id="print">${icon('file', 16)} Print</button>`)}
-    <form class="toolbar" id="f"><input type="number" name="fy" value="${year}" style="width:100px" aria-label="Fiscal year" /><select name="fund">${fundOptions(fund, { all: true })}</select><button class="btn">Show</button></form>
+    <form class="toolbar" id="f"><input type="number" name="fy" value="${year}" style="width:100px" aria-label="Fiscal year" /><select name="fund" aria-label="Fund cluster">${fundOptions(fund, { all: true })}</select><button class="btn">Show</button></form>
     <div class="stats"><div class="card"><small>Target</small><strong>${money(d.totals.target)}</strong></div><div class="card accent"><small>Actual</small><strong>${money(d.totals.actual)}</strong></div><div class="card"><small>Achieved</small><strong>${d.totals.target ? `${Math.round((d.totals.actual / d.totals.target) * 1000) / 10}%` : '—'}</strong></div></div>
     <div class="card"><div class="table-scroll"><table class="table compact report"><thead><tr><th>Account</th>${MONTHS.map((m) => html`<th class="num">${m}</th>`)}<th class="num">Total</th><th class="num">Target</th><th class="num">%</th></tr></thead>
       <tbody>${d.rows.map((r) => html`<tr><td>${r.code}<small>${r.title}</small></td>${r.months.map((v) => amt(v, { blankZero: true }))}${amt(r.total, { strong: true })}${amt(r.target, { blankZero: true })}<td class="num">${r.percent == null ? '' : `${r.percent}%`}</td></tr>`)}</tbody>
@@ -214,7 +214,7 @@ export async function revenueView(el, _p, query) {
     const m = modal({
       title: `Revenue targets ${year}`, wide: true, submitLabel: 'Save targets',
       body: html`<label class="field"><span>Fund cluster</span><select name="fund">${fundOptions(tFund)}</select></label>
-        <div class="table-scroll" style="max-height:50vh"><table class="table compact"><tbody>${rev.map((a) => html`<tr><td>${a.code} · ${a.title}</td><td class="num"><input type="number" step="0.01" min="0" name="t${a.code}" value="${t0[a.code] || ''}" /></td></tr>`)}</tbody></table></div>`,
+        <div class="table-scroll" style="max-height:50vh"><table class="table compact"><tbody>${rev.map((a) => html`<tr><td>${a.code} · ${a.title}</td><td class="num"><input type="number" step="0.01" min="0" name="t${a.code}" value="${t0[a.code] || ''}" aria-label="Target for ${a.code} ${a.title}" /></td></tr>`)}</tbody></table></div>`,
       async onSubmit(form) {
         const v = formData(form);
         await api.put('/api/finance/revenue/targets', { fy: year, fund: v.fund, targets: Object.fromEntries(Object.entries(v).filter(([k, x]) => k.startsWith('t') && x).map(([k, x]) => [k.slice(1), Number(x)])) });

@@ -6,11 +6,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { setup } from './support.js';
+import { setup, tempDir } from './support.js';
 import { hashPassword } from '../server/auth.js';
 import { demoPdf, demoDocx, storedZip } from '../server/demo.js';
 import { checkFile, sniff, cleanName, isInline, FAMILIES, DEFAULT_FAMILIES } from '../server/dms/types.js';
@@ -119,7 +118,7 @@ test('file types come from the bytes; programs, web pages, macros and lies are r
 });
 
 test('blobs: encrypted at rest with a key per file; tampering and the wrong server key are detected', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-blobs-'));
+  const dir = tempDir('atlas-blobs-');
   const key = randomBytes(32);
   const store = createBlobStore(dir, key);
   const secret = Buffer.from('Salary review 2026: confidential figures');
@@ -140,7 +139,7 @@ test('blobs: encrypted at rest with a key per file; tampering and the wrong serv
 });
 
 test('the server key: made once beside the data file, private, and a separate key per purpose', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-key-'));
+  const dir = tempDir('atlas-key-');
   const a = createSecrets(dir, {});
   const k1 = a.derive('documents.master-key');
   const file = path.join(dir, 'server.key');

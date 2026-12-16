@@ -638,7 +638,8 @@ export function registerAcademicRoutes(route, ctx) {
       postedAt: iso(), postedBy: user.name, history: [],
     };
     data().academicRecords.push(r);
-    audit(user, `Credited ${c.code} from ${school}${grade != null ? ` (${grade.toFixed(2)})` : ''}`, { studentId: st.id });
+    // A credited subject is a grade on the permanent record: the entry also goes to the sealed trail, as graduations do.
+    audit(user, `Credited ${c.code} from ${school}${grade != null ? ` (${grade.toFixed(2)})` : ''}`, { studentId: st.id, seal: [r.originalCode ? `Taken as ${r.originalCode}` : '', r.termName !== 'Credited' ? r.termName : '', `${r.units} unit${r.units === 1 ? '' : 's'}`].filter(Boolean).join(' · ') });
     save();
     return recordView(r);
   });
@@ -802,6 +803,8 @@ export function registerAcademicRoutes(route, ctx) {
   });
 
   // ----- Grade changes (rectification, completing an INC): requested, then approved by someone else -----
+  const gradeText = (g) => (g.remark === 'dropped' ? 'dropped' : g.remark === 'inc' ? 'INC' : g.grade != null ? `${Number(g.grade).toFixed(2)}${g.percent != null ? ` (${g.percent})` : ''}` : g.remark || 'no grade');
+  const changeText = (c) => `${c.termName ? `${c.termName} · ` : ''}from ${gradeText(c.from)} to ${gradeText(c.to)}`;
   route('POST', '/api/academic/records/:id/changes', 'academic:academic.records', ({ user, params, body }) => {
     const r = byId(data().academicRecords, params.id);
     if (!r) fail('Record not found.', 404);
@@ -829,7 +832,8 @@ export function registerAcademicRoutes(route, ctx) {
       status: 'pending', requestedBy: user.name, requestedById: user.id, createdAt: iso(),
     };
     data().gradeChanges.push(change);
-    audit(user, `Requested ${change.kind === 'inc' ? 'INC completion' : 'grade change'} for ${r.courseCode}: ${reason}`, { studentId: r.studentId });
+    // Asking for, approving or rejecting a change of a posted grade is kept in the sealed trail too, with the grade before and after.
+    audit(user, `Requested ${change.kind === 'inc' ? 'INC completion' : 'grade change'} for ${r.courseCode}: ${reason}`, { studentId: r.studentId, seal: changeText(change) });
     tell(deciders('grades.approve', campusOf(byId(data().users, r.studentId) || {}), [user.id]), user, { kind: 'gradechange.requested', title: `${user.name} asked to ${change.kind === 'inc' ? 'complete an INC' : 'change a grade'} in ${r.courseCode}`, body: `${byId(data().users, r.studentId)?.name || 'A student'} · ${r.termName} · Waiting for your approval`, link: '/academic/#/changes' });
     save();
     return change;
@@ -852,7 +856,7 @@ export function registerAcademicRoutes(route, ctx) {
       r.history.push({ at: iso(), from: c.from, to: c.to, reason: c.reason, requestedBy: c.requestedBy, approvedBy: user.name });
       Object.assign(r, c.to, { source: r.source, incDeadline: null, changedAt: iso() });
     }
-    audit(user, `${c.status === 'approved' ? 'Approved' : 'Rejected'} grade change for ${c.courseCode}`, { studentId: c.studentId });
+    audit(user, `${c.status === 'approved' ? 'Approved' : 'Rejected'} grade change for ${c.courseCode}`, { studentId: c.studentId, seal: `${changeText(c)} · asked by ${c.requestedBy}${c.note ? ` · ${c.note}` : ''}` });
     tell([c.requestedById], user, { kind: `gradechange.${c.status}`, title: `${user.name} ${c.status} your ${c.kind === 'inc' ? 'INC completion' : 'grade change'} in ${c.courseCode}`, body: [byId(data().users, c.studentId)?.name, c.termName, c.note && (c.status === 'rejected' ? `Reason: ${c.note}` : c.note)].filter(Boolean).join(' · '), link: '/academic/#/changes' });
     save();
     return c;

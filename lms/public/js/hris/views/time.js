@@ -85,12 +85,12 @@ export async function dtrView(el, _params, query) {
   mount(el, html`
     ${pageHead('Attendance (DTR)', 'Daily time records, with late, undertime and overtime computed from each employee’s schedule.',
       html`<button class="btn" id="export">${icon('download', 16)} Export CSV</button>${edit ? html`<button class="btn primary" id="add" ${employees.length ? '' : 'disabled'}>${icon('plus', 16)} Add record</button>` : ''}`)}
+    <div class="toolbar">
+      <select id="f-emp" aria-label="Employee"><option value="">All employees</option>${employees.map((e) => html`<option value="${e.id}" ${e.id === state.employeeId ? 'selected' : ''}>${e.lastName}, ${e.firstName}</option>`)}</select>
+      <label class="inline">From <input type="date" id="f-from" value="${state.from}" /></label>
+      <label class="inline">To <input type="date" id="f-to" value="${state.to}" /></label>
+    </div>
     <section class="card">
-      <div class="toolbar">
-        <select id="f-emp" aria-label="Employee"><option value="">All employees</option>${employees.map((e) => html`<option value="${e.id}" ${e.id === state.employeeId ? 'selected' : ''}>${e.lastName}, ${e.firstName}</option>`)}</select>
-        <label class="inline">From <input type="date" id="f-from" value="${state.from}" /></label>
-        <label class="inline">To <input type="date" id="f-to" value="${state.to}" /></label>
-      </div>
       <div id="summary"></div>
       <div id="dtr-table" class="scroll-x"></div>
     </section>`);

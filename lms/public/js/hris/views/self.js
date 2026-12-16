@@ -184,11 +184,11 @@ export async function meAttendanceView(el, _params, query) {
 
   mount(el, html`
     ${pageHead('My attendance', 'Your daily time records. A missing entry: file a MERF. A wrong one: ask HR.', html`<a class="btn" href="#/me/requests?new=merf">${icon('plus', 16)} File a MERF</a>`)}
+    <div class="toolbar">
+      <label class="inline">From <input type="date" id="f-from" value="${state.from}" /></label>
+      <label class="inline">To <input type="date" id="f-to" value="${state.to}" /></label>
+    </div>
     <section class="card">
-      <div class="toolbar">
-        <label class="inline">From <input type="date" id="f-from" value="${state.from}" /></label>
-        <label class="inline">To <input type="date" id="f-to" value="${state.to}" /></label>
-      </div>
       <div id="me-dtr"></div>
     </section>`);
 

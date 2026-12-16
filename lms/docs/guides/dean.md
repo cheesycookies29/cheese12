@@ -73,7 +73,7 @@ The result: an approved sheet goes to the registrar, who posts it to the student
 2. Choose the student's name to see their grades first, if you need to.
 3. Choose **Approve** or **Reject**.
 
-The result: an approved change updates the student's record; the old grade stays in the record's history. A rejected change leaves the record as it was. The **Approved**, **Rejected** and **All** tabs keep the past decisions.
+The result: an approved change updates the student's record; the old grade stays in the record's history. A rejected change leaves the record as it was. The **Approved**, **Rejected** and **All** tabs keep the past decisions. Each request and each decision is also kept in the sealed audit log, with the grade before and after.
 
 ### Confirm a graduation record
 

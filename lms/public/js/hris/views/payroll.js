@@ -207,7 +207,7 @@ export async function payrollRunView(el, { id }) {
         ${bonus ? '' : html`<div class="card"><small>Government share</small><strong>${money(t.employerContributions)}</strong><span class="muted small">GSIS, ECC, PhilHealth, Pag-IBIG</span></div>`}
       </div>
       ${draft && notes.length ? html`<div class="notice stack-notice">${notes}</div>` : ''}
-      <nav class="tabs no-print">${[['register', 'Register'], ['remit', 'Remittances'], ['gp', 'General Payroll'], ['finance', 'Finance']].map(([k, l]) => html`<a href="javascript:void 0" role="button" data-tab="${k}" class="${tab === k ? 'active' : ''}">${l}</a>`)}</nav>
+      <nav class="tabs no-print">${[['register', 'Register'], ['remit', 'Remittances'], ['gp', 'General Payroll'], ['finance', 'Finance']].map(([k, l]) => html`<a href="#/payroll/${id}" role="button" data-tab="${k}" class="${tab === k ? 'active' : ''}">${l}</a>`)}</nav>
       ${tab === 'register' ? html`<section class="card scroll-x">${govRegister(run, { editable })}</section>` : ''}
       ${tab === 'remit' ? html`<section class="card">${remittancesView(run)}</section>` : ''}
       ${tab === 'finance' ? html`<section class="card" id="fin-box">${fin ? financeView(run, fin, { canEdit: can('payroll.edit') }) : html`<p class="muted">Loading…</p>`}</section>` : ''}

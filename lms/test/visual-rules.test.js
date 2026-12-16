@@ -43,7 +43,7 @@ test('one "on" colour: filled states use --brand-fill, which dark mode lifts; th
 
 test('paper: forms shown on a card take the theme inks; documents keep one set of paper inks', () => {
   const fin = read('public/css/finance.css');
-  for (const sel of ['.f-sub', '.f-small', '.f-appendix', '.f-head h1']) {
+  for (const sel of ['.f-sub', '.f-small', '.f-appendix', '.f-head h1, .f-head h2']) { // a form's title is an h2 under the page's h1
     const rule = fin.split('\n').find((l) => l.startsWith(`${sel} {`));
     assert.ok(rule, sel);
     assert.doesNotMatch(rule, /color: #/, `${sel} has a fixed ink`);

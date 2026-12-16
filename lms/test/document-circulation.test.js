@@ -6,13 +6,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import net from 'node:net';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { deflateRawSync, deflateSync } from 'node:zlib';
-import { setup } from './support.js';
+import { setup, tempDir } from './support.js';
 import { writeCfb } from './support/cfb-writer.js';
 import { hashPassword } from '../server/auth.js';
 import { demoPdf, demoDocx, storedZip } from '../server/demo.js';
@@ -578,7 +577,7 @@ test('a download the visitor stops reading is dropped after a while without prog
       s.close(() => resolve(p));
     });
   });
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-idle-'));
+  const dir = tempDir('atlas-idle-');
   const child = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', DB_FILE: path.join(dir, 'db.json'), RATE_LIMITS: 'off', OPEN_BROWSER: '', SETUP_CODE: '', RESPONSE_IDLE_MS: '1000' }, stdio: 'ignore' });
   const base = `http://127.0.0.1:${port}`;
   try {

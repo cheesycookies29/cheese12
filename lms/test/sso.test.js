@@ -4,9 +4,8 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { setup, seed, TODAY } from './support.js';
+import { setup, seed, TODAY, tempDir } from './support.js';
 import { memoryDb } from '../server/db.js';
 import { startProvider } from './oidc-provider.js';
 
@@ -254,7 +253,7 @@ test('set up for me: wrong or weak Keycloak accounts are refused clearly, and no
 });
 
 test('set up for me: the secret is kept in a file beside the data, readable by ATLAS only, and read again after a restart', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-sso-'));
+  const dir = tempDir('atlas-sso-');
   try {
     const db = memoryDb();
     db.dir = dir;

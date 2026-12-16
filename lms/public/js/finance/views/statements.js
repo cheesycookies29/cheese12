@@ -280,7 +280,7 @@ const figureTable = (fg) => {
     <tbody>${fg.rows.map((r) => html`<tr><td>${r.label}</td>${r.values.map((v, i) => html`<td class="num">${count(fg.columns[i + 1]) ? v : neg(v)}</td>`)}</tr>`)}</tbody>
     ${fg.total ? html`<tfoot><tr><td>Total</td>${fg.total.map((v, i) => html`<td class="num">${count(fg.columns[i + 1]) ? v : neg(v)}</td>`)}</tr></tfoot>` : ''}</table></div>`;
 };
-export const notesBody = (n) => n.sections.map((s) => html`<section class="note"><h3>Note ${s.no}. ${s.title}</h3>${paragraphs(s.text)}${figureTable(s.figures)}</section>`);
+export const notesBody = (n) => n.sections.map((s) => html`<section class="note"><h2 class="sub-h">Note ${s.no}. ${s.title}</h2>${paragraphs(s.text)}${figureTable(s.figures)}</section>`);
 const notesStatus = (n) => (n.status === 'final' ? badge('Final', 'green') : n.status === 'draft' ? badge(`Draft · version ${n.latest}`, 'amber') : badge('Not saved yet', 'gray'));
 
 export async function notesView(el, query) {

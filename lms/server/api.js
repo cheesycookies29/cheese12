@@ -126,6 +126,7 @@ const fail = (msg, status = 400) => {
 // options.applicantFilesDir: where job applicants' documents are kept, encrypted (default: data/applicant-files).
 // options.chatWaitMs: how long a chat tab's waiting request is held (default 25 s; shorter in tests).
 // options.chatFilesDir: where chat keeps its encrypted files (default: data/chat-files).
+// options.financeFilesDir: where Finance keeps its documents' attachments, encrypted (default: data/finance-files).
 // options.cloudflareFetch / options.cloudflareHelper: fetch for Cloudflare's API and the AWS instance
 // metadata, and where the server's Cloudflare helper is installed, for tests (default: fetch, /usr/local/sbin/ltdc-lms-cloudflare).
 // Addresses a page calls by itself while open (chat's waiting request and its count): not activity.
@@ -145,7 +146,7 @@ export function finSnapshot(data) {
   }
   return out;
 }
-export function createApi(db, { clock = () => new Date(), setupCode = process.env.SETUP_CODE || '', ssoSecret, ssoFetch, cloudflareFetch, cloudflareHelper, ssoLookup, rateLimits = process.env.RATE_LIMITS || '', sealAtStart = true, secrets = createSecrets(db.dir), documentsDir, formsDir, applicantFilesDir, secureCookies = cookiesSecureByDefault(), chatWaitMs, chatFilesDir } = {}) {
+export function createApi(db, { clock = () => new Date(), setupCode = process.env.SETUP_CODE || '', ssoSecret, ssoFetch, cloudflareFetch, cloudflareHelper, ssoLookup, rateLimits = process.env.RATE_LIMITS || '', sealAtStart = true, secrets = createSecrets(db.dir), documentsDir, formsDir, applicantFilesDir, secureCookies = cookiesSecureByDefault(), chatWaitMs, chatFilesDir, financeFilesDir } = {}) {
   const sameCode = (given) => {
     const a = createHash('sha256').update(String(given ?? '')).digest();
     const b = createHash('sha256').update(setupCode).digest();
@@ -304,6 +305,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     secrets, // the server key's derived keys (server/secrets.js): applicants' documents are encrypted with one
     downloads, // downloads of stored files at once (server/download-gate.js)
     applicantFilesDir,
+    financeFilesDir,
     // The bell (server/notifications.js): tells accounts about an event, at the server's time.
     notify: (userIds, entry, opts = {}) => notify(db.data, userIds, entry, { at: clock().toISOString(), nowMs: clock().getTime(), ...opts }),
   };

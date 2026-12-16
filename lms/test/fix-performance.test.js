@@ -5,15 +5,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { setup } from './support.js';
+import { setup, tempDir } from './support.js';
 import { openDb, writeJsonFile, readJsonFile, emptyData } from '../server/db.js';
 import { readPass, changePass, rowsWith, findById, appendIndex } from '../server/util.js';
 import { userCan } from '../shared/roles.js';
 
 const PW = 'password123';
-const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-speed-'));
+const tmpDir = () => tempDir('atlas-speed-');
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // ----- The data file -----

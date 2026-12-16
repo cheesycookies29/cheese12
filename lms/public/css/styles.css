@@ -1473,6 +1473,16 @@ fieldset.field > legend { padding: 0; font-weight: 600; font-size: 13px; margin-
   .top-pop-wrap { position: static; }
   .top-pop { position: fixed; left: 10px; right: 10px; top: calc(var(--topbar) + 4px); width: auto; }
 }
+/* 320 px (a phone at 400% zoom): the mark is smaller and keeps its own room, and the actions draw closer,
+   so the first action no longer sits on the mark. */
+@media (max-width: 359px) {
+  .topbar { gap: 4px; padding: 0 8px; }
+  .topbar .brand { flex: none; }
+  .topbar .brand > span { display: none; } /* its words are already hidden on phones; the link keeps its aria-label */
+  .topbar .brand img#brand-logo, .topbar .brand img#brand-logo.seal { height: 28px; max-width: 38px; }
+  .top-act { padding: 0 4px; min-width: 38px; gap: 4px; }
+  .topbar .user-menu { padding-left: 7px; }
+}
 
 /* Notifications: the bell in the top bar, its panel, and #/notifications (after CORE's) */
 /* The count on Chat and Notifications (as CORE 0.79): a small square number after the word (after the icon on

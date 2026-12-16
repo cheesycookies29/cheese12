@@ -4,13 +4,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import { REGISTRATION_FIELDS } from '../shared/registration.js';
 import path from 'node:path';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { setup } from './support.js';
+import { setup, tempDir } from './support.js';
 import { createRateLimiter, clientIp } from '../server/ratelimit.js';
 
 const PW = 'password123';
@@ -179,7 +178,7 @@ function raw(port, text) {
 
 test('the server answers malformed requests with 400 and keeps running; security headers; JSON bodies only', async () => {
   const port = await freePort();
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-sec-'));
+  const dir = tempDir('atlas-sec-');
   const child = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(port), DB_FILE: path.join(dir, 'db.json') }, stdio: 'ignore' });
   const base = `http://127.0.0.1:${port}`; // not localhost: Node 18 tries ::1 first and the server listens on IPv4
   try {
@@ -310,7 +309,7 @@ test('password hashes are encrypted with the server key: switch-on, key change, 
     await assert.rejects(sAdmin.post('/api/admin/restore', backup), /another server's key/);
 
     // The key file: made once beside the data, readable by the app only, and reused.
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-key-'));
+    const dir = tempDir('atlas-key-');
     const first = auth.loadPasswordKeys(dir, {});
     const file = path.join(dir, 'password.key');
     assert.ok(first.on && fs.existsSync(file));

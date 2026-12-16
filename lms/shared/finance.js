@@ -487,7 +487,7 @@ export const manilaDate = (at) => {
 };
 export const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 export const sum = (list, fn = (x) => x) => list.reduce((s, x) => s + Math.round(Number(fn(x) || 0) * 100), 0) / 100;
-export const peso = (n) => `₱${(Number(n) || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export { peso } from './fees.js'; // one peso format for Academic's fees and Finance
 
 const ONES = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
 const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];

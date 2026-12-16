@@ -5,9 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { setup, seed } from './support.js';
+import { setup, seed, tempDir } from './support.js';
 import { openDb } from '../server/db.js';
 import { regularHolidays } from '../shared/holidays.js';
 import { workDates } from '../shared/leave.js';
@@ -209,7 +208,7 @@ test('an employee record with history is separated and archived, never deleted; 
 });
 
 test('a restore keeps a copy of the data it replaces, records both fingerprints, and never takes the page-leave log switch from the file; downloads are recorded', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-restore-'));
+  const dir = tempDir('atlas-restore-');
   try {
     const env = setup({ db: openDb(path.join(dir, 'db.json')) });
     const f = await seed(env);

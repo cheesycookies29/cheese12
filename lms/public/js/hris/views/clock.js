@@ -234,13 +234,13 @@ export async function clockLocationsView(el, _params, query) {
   mount(el, html`
     ${pageHead('Clock-in locations', `Where each clock-in at ${ctx.info.campusName || 'this campus'} was made, from the device's location. Only HR managers and administrators see this.`, html`<button class="btn" id="export">${icon('download', 16)} Export CSV</button>`)}
     <section class="card office-bar" id="office"></section>
+    <div class="toolbar geo-filters">
+      <select id="f-emp" aria-label="Employee"><option value="">All employees</option>${employees.map((e) => html`<option value="${e.id}" ${e.id === state.employeeId ? 'selected' : ''}>${e.lastName}, ${e.firstName}</option>`)}</select>
+      <label class="inline">From <input type="date" id="f-from" value="${state.from}" /></label>
+      <label class="inline">To <input type="date" id="f-to" value="${state.to}" /></label>
+      <select id="f-flag" aria-label="Show">${Object.entries(FLAGS).map(([k, v]) => html`<option value="${k}" ${k === state.flag ? 'selected' : ''}>${v}</option>`)}</select>
+    </div>
     <section class="card">
-      <div class="toolbar geo-filters">
-        <select id="f-emp" aria-label="Employee"><option value="">All employees</option>${employees.map((e) => html`<option value="${e.id}" ${e.id === state.employeeId ? 'selected' : ''}>${e.lastName}, ${e.firstName}</option>`)}</select>
-        <label class="inline">From <input type="date" id="f-from" value="${state.from}" /></label>
-        <label class="inline">To <input type="date" id="f-to" value="${state.to}" /></label>
-        <select id="f-flag" aria-label="Show">${Object.entries(FLAGS).map(([k, v]) => html`<option value="${k}" ${k === state.flag ? 'selected' : ''}>${v}</option>`)}</select>
-      </div>
       <div id="summary"></div>
       <div id="list"></div>
       <p class="muted small">Locations come from each device's browser and are recorded at clock-in only. Phone GPS is usually accurate to 5–30 m; laptops on Wi-Fi can be off by a few hundred metres. A location can be faked with special tools, so treat a flag as a reason to check, not as proof. Approved remote-work days are not flagged.</p>

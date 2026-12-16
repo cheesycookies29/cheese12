@@ -81,10 +81,10 @@ export async function controlView(el, _p, query) {
     body = html`<section class="card"><h2>Closing the books</h2>
       ${infoGrid([['Closed through', s.lockedThrough ? monthName(s.lockedThrough) : 'Nothing closed yet']])}
       <p class="muted small">After the monthly reports are done, close the month: nothing dated in it, or before it, can be posted. Reopen only to correct, and close again.</p>
-      ${can('finance.accounts') ? html`<form class="toolbar" id="lock"><input type="month" name="lockedThrough" value="${s.lockedThrough}" /><button class="btn primary">Close through this month</button><button type="button" class="btn" id="reopen">Reopen all</button></form>` : ''}
+      ${can('finance.accounts') ? html`<form class="toolbar" id="lock"><label>Month <input type="month" name="lockedThrough" value="${s.lockedThrough}" /></label><button class="btn primary">Close through this month</button><button type="button" class="btn" id="reopen">Reopen all</button></form>` : ''}
     </section>
     <section class="card"><h2>Year-end closing</h2><p class="muted small">Closes revenue and expense accounts to Accumulated Surplus/(Deficit), one entry per fund cluster, dated December 31. Statements and the trial balance can still be shown before closing entries.</p>
-      ${can('finance.accounts') ? html`<form class="toolbar" id="close"><input type="number" name="year" value="${new Date().getFullYear() - 1}" aria-label="Year to close (the last year that is over)" style="width:100px" /><select name="fund">${fundOptions(s.funds[0])}</select><button class="btn primary">Post closing entry</button></form>` : ''}
+      ${can('finance.accounts') ? html`<form class="toolbar" id="close"><input type="number" name="year" value="${new Date().getFullYear() - 1}" aria-label="Year to close (the last year that is over)" style="width:100px" /><select name="fund" aria-label="Fund cluster">${fundOptions(s.funds[0])}</select><button class="btn primary">Post closing entry</button></form>` : ''}
     </section>`;
   } else if (tab === 'cashflow') {
     cashflow = await cashFlowMapTab(query);
@@ -199,7 +199,7 @@ export async function auditView(el, _p, query) {
   const list = await api.get(`/api/finance/audit?q=${encodeURIComponent(query.q || '')}`);
   mount(el, html`
     ${pageHead('Finance audit log', 'Who did what in Finance, newest first (the last 500 matching actions).')}
-    <form class="toolbar" id="f"><input type="search" name="q" value="${query.q || ''}" placeholder="Action or person" /><button class="btn">Show</button></form>
+    <form class="toolbar" id="f"><input type="search" name="q" value="${query.q || ''}" placeholder="Action or person" aria-label="Search by action or person" /><button class="btn">Show</button></form>
     <div class="card"><table class="table compact"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
       <tbody>${list.map((a) => html`<tr><td class="nowrap">${fmtDate(a.at.slice(0, 10))}<small>${new Date(a.at).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}</small></td><td>${a.by}</td><td>${a.action}</td></tr>`)}</tbody></table></div>`);
   el.querySelector('#f').onsubmit = (e) => {

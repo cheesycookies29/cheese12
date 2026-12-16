@@ -4,12 +4,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { setup } from './support.js';
+import { setup, tempDir } from './support.js';
 import { openDb } from '../server/db.js';
 import { createMonitor, signalOf, auditSignal, isProbe, percentile, TIERS, MAX_ADDRESSES, OTHERS, UNKNOWN_ROUTE } from '../server/monitor.js';
 import { NODE_END_OF_LIFE, tokenMatches, newToken } from '../server/monitor-panel.js';
@@ -17,7 +16,7 @@ import { NODE_END_OF_LIFE, tokenMatches, newToken } from '../server/monitor-pane
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PW = 'password123';
 const status = (code) => (e) => e.status === code;
-const tmpDir = (n) => fs.mkdtempSync(path.join(os.tmpdir(), `atlas-monitor-${n}-`));
+const tmpDir = (n) => tempDir(`atlas-monitor-${n}-`);
 
 async function school(env = setup()) {
   const admin = env.client();

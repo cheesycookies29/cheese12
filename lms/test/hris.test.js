@@ -2,7 +2,7 @@
 // employee records and accounts, the time clock, leave approval and payroll.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setup } from './support.js';
+import { setup, tempDir } from './support.js';
 import fs from 'node:fs';
 import * as lmsCalc from '../shared/calc.js';
 
@@ -592,7 +592,7 @@ test('an install that already ran private payroll stays private after the upgrad
   const os = await import('node:os');
   const path = await import('node:path');
   const { openDb } = await import('../server/db.js');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-upgrade-'));
+  const dir = tempDir('atlas-upgrade-');
   const file = path.join(dir, 'db.json');
   fs.writeFileSync(file, JSON.stringify({ hrSettings: { payFrequency: 'monthly' }, payrollRuns: [{ id: 'r', campusId: 'c', periodStart: '2026-01-01', periodEnd: '2026-01-31', payslips: [], employeeIds: [], status: 'finalized' }] }));
   assert.equal(openDb(file).data.hrSettings.payrollSystem, 'private');

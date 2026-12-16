@@ -21,7 +21,7 @@ export async function itemListView(el, _p, query) {
   const reload = () => itemListView(el, _p, query);
   mount(el, html`
     ${pageHead('Stock', 'Supplies and materials kept in the supply office: stock cards with FIFO cost, reorder points.', html`<a class="btn" href="#/inventory-reports">${icon('chart', 16)} RSMI and physical count</a>${edit ? html`<button class="btn primary" id="add">${icon('plus', 16)} New item</button>` : ''}`)}
-    <form class="toolbar" id="f"><input type="search" name="q" value="${query.q || ''}" placeholder="Stock no. or description" /><label class="check-row inline"><input type="checkbox" name="low" ${query.low ? 'checked' : ''} /> Low stock only</label><button class="btn">Show</button></form>
+    <form class="toolbar" id="f"><input type="search" name="q" value="${query.q || ''}" placeholder="Stock no. or description" aria-label="Search by stock no. or description" /><label class="check-row inline"><input type="checkbox" name="low" ${query.low ? 'checked' : ''} /> Low stock only</label><button class="btn">Show</button></form>
     ${shown.length ? html`<div class="card"><div class="table-scroll"><table class="table"><thead><tr><th>Stock no.</th><th>Description</th><th>Account</th><th class="num">On hand</th><th class="num">Value</th><th class="num">Reorder at</th>${edit ? html`<th></th>` : ''}</tr></thead>
       <tbody>${shown.map((i) => html`<tr data-href="/items/${i.id}"><td><a href="#/items/${i.id}"><strong>${i.stockNo}</strong></a></td><td>${i.description}${i.active ? '' : html` <span class="badge gray">Off</span>`}</td><td><small>${i.code} · ${i.accountTitle}</small></td>
         <td class="num">${num(i.onHand).replace(/\.00$/, '')} ${i.unit} ${i.low ? html`<span class="badge amber">Low</span>` : ''}</td>${amt(i.value)}<td class="num">${i.reorderPoint || ''}</td>${edit ? html`<td class="row-actions"><button class="btn sm" data-edit="${i.id}">Edit</button></td>` : ''}</tr>`)}</tbody></table></div></div>`
@@ -116,7 +116,7 @@ export async function prForm({ office = '' } = {}) {
     if (!plan) return mount(box, html`<p class="notice info">Pick the office. Its approved PPMP gives the lines you can request.</p>`);
     if (!plan.ppmp) return mount(box, html`<div class="notice bad"><p><strong>${plan.officeName} has no approved PPMP for ${year}.</strong> A purchase is requested from the office's plan, so it cannot be requested yet. ${plan.open ? html`Its PPMP ${plan.open.no} is ${plan.open.status === 'draft' ? 'still a draft' : 'waiting for approval'}.` : html`Prepare the office's PPMP first.`} <a href="#/ppmp" data-close-modal>Open PPMP</a></p></div>`);
     if (!plan.usable) return mount(box, html`<div class="notice bad"><p><strong>The PPMP of ${plan.officeName} for ${year} is still Indicative.</strong> Purchases start from the Final PPMP. <a href="#/ppmp/${plan.ppmp.id}" data-close-modal>Open ${plan.ppmp.no}</a> and choose Amend.</p></div>`);
-    mount(box, html`<h3 class="sub-h">Items, from ${plan.ppmp.no} (${plan.ppmp.typeLabel})</h3>
+    mount(box, html`<h2 class="sub-h">Items, from ${plan.ppmp.no} (${plan.ppmp.typeLabel})</h2>
       <p class="muted small">Pick each item from the office's plan. A request cannot ask for more than is left of a line, in quantity or in amount; to buy more, or something that is not in the plan, the office amends its PPMP first.${plan.app ? ` The APP reference comes from the lines (${plan.app.no}).` : ''}</p>
       ${linesTable('pr-lines', cols(), [], { total: true })}`);
     wireLines(m.form, 'pr-lines', (rows) => `Estimated total ${money(rows.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.unitCost) || 0), 0))}`);
@@ -230,7 +230,7 @@ export async function poFormView(el, _p, query) {
         <label class="field"><span>Payment term</span><input name="paymentTerm" value="${aoq?.rfq.paymentTerm || 'Upon complete delivery and acceptance'}" /></label>
         ${pr?.appRef ? html`<div class="field span-2"><span>APP reference</span><p class="muted">${pr.appRef} (from the PR)</p></div>` : html`<label class="field span-2"><span>APP reference</span><input name="appRef" id="po-app" required maxlength="120" placeholder="e.g. APP 2027, item 14" /><span class="hint">The line of the approved Annual Procurement Plan this order is under (RA 12009).</span></label>`}
       </div>
-      <h3 class="sub-h">Items</h3>
+      <h2 class="sub-h">Items</h2>
       ${linesTable('po-lines', cols, rows, { total: true })}
       ${award ? html`<p class="muted small">The quantities and unit prices are the award's. Remove a line to order it later.</p>` : html`${pr ? html`<p class="muted small">The lines are the purchase request's: a line can order less, never more than the request asks for, in quantity or in amount.</p>` : ''}<details class="quotes"><summary>Abstract of quotations (optional)</summary>
         ${linesTable('quotes', [{ key: 'supplierId', label: 'Supplier', type: 'select', options: (v) => cardOptions(cards, v, ['supplier']) }, { key: 'amount', label: 'Quoted total', type: 'number' }], [], { min: 1, addLabel: 'Add quotation' })}
@@ -321,7 +321,7 @@ export async function poView(el, params) {
     body: html`<div class="grid two"><label class="field"><span>Date accepted</span><input type="date" name="date" value="${today()}" /></label><label class="field"><span>Supplier's invoice no.</span><input name="invoiceNo" required /></label>
       <label class="field"><span>Invoice date</span><input type="date" name="invoiceDate" value="${today()}" /></label><label class="field"><span>Inspected by</span><input name="inspectedBy" value="${fin.settings.signatories.inspector.name}" required /></label></div>
       <table class="table compact"><thead><tr><th>Item</th><th class="num">Undelivered</th><th class="num">Delivered now</th></tr></thead>
-      <tbody>${o.items.map((i, n) => html`<tr><td>${i.description}<small>${i.category}</small></td><td class="num">${i.qty - i.delivered} ${i.unit}</td><td class="num"><input type="number" min="0" max="${i.qty - i.delivered}" step="${i.category === 'supply' ? 'any' : '1'}" name="q${n}" value="${i.qty - i.delivered}" /></td></tr>`)}</tbody></table>
+      <tbody>${o.items.map((i, n) => html`<tr><td>${i.description}<small>${i.category}</small></td><td class="num">${i.qty - i.delivered} ${i.unit}</td><td class="num"><input type="number" min="0" max="${i.qty - i.delivered}" step="${i.category === 'supply' ? 'any' : '1'}" name="q${n}" value="${i.qty - i.delivered}" aria-label="Delivered now: ${i.description}" /></td></tr>`)}</tbody></table>
       ${late ? html`<p class="notice bad">Delivered after ${fmtDate(o.deliveryDate)}: liquidated damages of 1/10 of 1% a day of the late items are computed (up to 10% of the contract).</p>` : ''}`,
     async onSubmit(form) {
       const v = formData(form);
@@ -397,7 +397,7 @@ export async function risView(el, params) {
     if (b.dataset.a === 'issue') {
       return modal({
         title: `Issue RIS ${r.no}`, submitLabel: 'Issue',
-        body: html`<table class="table compact"><thead><tr><th>Item</th><th class="num">Requested</th><th class="num">Issue</th></tr></thead><tbody>${r.items.map((i) => html`<tr><td>${i.description}</td><td class="num">${i.qty}</td><td class="num"><input type="number" min="0" max="${Math.min(i.qty, i.onHand)}" name="${i.itemId}" value="${Math.min(i.qty, i.onHand)}" /></td></tr>`)}</tbody></table>
+        body: html`<table class="table compact"><thead><tr><th>Item</th><th class="num">Requested</th><th class="num">Issue</th></tr></thead><tbody>${r.items.map((i) => html`<tr><td>${i.description}</td><td class="num">${i.qty}</td><td class="num"><input type="number" min="0" max="${Math.min(i.qty, i.onHand)}" name="${i.itemId}" value="${Math.min(i.qty, i.onHand)}" aria-label="Quantity to issue: ${i.description}" /></td></tr>`)}</tbody></table>
           <label class="field"><span>Received by</span><input name="receivedBy" value="${r.requestedBy.name}" /></label>`,
         onSubmit: (f) => {
           const v = formData(f);
@@ -421,13 +421,13 @@ export async function inventoryReportsView(el, _p, query) {
     ${pageHead('Inventory reports', tab === 'rsmi' ? 'Report of Supplies and Materials Issued (Appendix 64): the month\'s issues, and the entry that charges them to expense.' : 'Report on the Physical Count of Inventories (Appendix 66): count, then book shortages and overages.', html`<button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" data-window-print>${icon('file', 16)} Print</button>`)}
     <nav class="tabs">${[['rsmi', 'RSMI'], ['count', 'Physical count (RPCI)']].map(([k, l]) => html`<a href="#/inventory-reports?tab=${k}" class="${k === tab ? 'active' : ''}">${l}</a>`)}</nav>
     ${tab === 'rsmi' ? html`
-      <form class="toolbar" id="f"><input type="hidden" name="tab" value="rsmi" /><input type="month" name="month" value="${month}" /><button class="btn">Show</button>
-        ${d.unposted && can('finance.inventory') ? html`<span class="grow"></span><select id="post-fund">${fundOptions(fin.settings.funds[0])}</select><button type="button" class="btn primary" id="post">Book ${d.unposted} issue${d.unposted === 1 ? '' : 's'} (JEV)</button>` : ''}</form>
+      <form class="toolbar" id="f"><input type="hidden" name="tab" value="rsmi" /><label>Month <input type="month" name="month" value="${month}" /></label><button class="btn">Show</button>
+        ${d.unposted && can('finance.inventory') ? html`<span class="grow"></span><select id="post-fund" aria-label="Fund cluster of the entry">${fundOptions(fin.settings.funds[0])}</select><button type="button" class="btn primary" id="post">Book ${d.unposted} issue${d.unposted === 1 ? '' : 's'} (JEV)</button>` : ''}</form>
       <div class="card"><div class="print-head"><strong>${fin.settings.entity.name}</strong><span>Report of Supplies and Materials Issued · ${monthName(month)}</span></div>
         <div class="table-scroll"><table class="table compact"><thead><tr><th>RIS no.</th><th>Office</th><th>Stock no.</th><th>Item</th><th>Unit</th><th class="num">Qty issued</th><th class="num">Unit cost</th><th class="num">Amount</th><th></th></tr></thead>
         <tbody>${d.rows.map((r) => html`<tr><td>${r.risNo}</td><td>${r.office}</td><td>${r.stockNo}</td><td>${r.description}</td><td>${r.unit}</td><td class="num">${r.qty}</td>${amt(r.unitCost)}${amt(r.amount)}<td>${r.posted ? html`<span class="badge green">Booked</span>` : ''}</td></tr>`)}</tbody>
         <tfoot><tr><td colspan="7">Total</td>${amt(d.total, { strong: true })}<td></td></tr></tfoot></table></div>
-        ${d.recap.length ? html`<h3 class="sub-h">Recapitulation</h3><table class="table compact"><thead><tr><th>Expense (debit)</th><th>Inventory (credit)</th><th class="num">Amount</th></tr></thead><tbody>${d.recap.map((r) => html`<tr><td>${r.expense} ${r.expenseTitle}</td><td>${r.code} ${r.title}</td>${amt(r.amount)}</tr>`)}</tbody></table>` : ''}
+        ${d.recap.length ? html`<h2 class="sub-h">Recapitulation</h2><table class="table compact"><thead><tr><th>Expense (debit)</th><th>Inventory (credit)</th><th class="num">Amount</th></tr></thead><tbody>${d.recap.map((r) => html`<tr><td>${r.expense} ${r.expenseTitle}</td><td>${r.code} ${r.title}</td>${amt(r.amount)}</tr>`)}</tbody></table>` : ''}
         ${d.jevNos.length ? html`<p class="muted small">Booked in JEV ${d.jevNos.join(', ')}.</p>` : ''}</div>`
     : html`
       <form class="toolbar" id="f"><input type="hidden" name="tab" value="count" /><label>As of <input type="date" name="asOf" value="${asOf}" /></label><button class="btn">Show</button></form>
@@ -435,7 +435,7 @@ export async function inventoryReportsView(el, _p, query) {
         <div class="table-scroll"><table class="table compact"><thead><tr><th>Account</th><th>Stock no.</th><th>Article</th><th>Unit</th><th class="num">Unit value</th><th class="num">Per stock card</th><th class="num">Per count</th><th class="num">Difference</th><th class="num">Value per card</th></tr></thead>
         <tbody>${d.rows.map((r) => html`<tr data-qty="${r.qty}" data-unit-value="${r.unitValue}"><td><small>${r.code}</small></td><td>${r.stockNo}</td><td>${r.description}</td><td>${r.unit}</td>${amt(r.unitValue)}<td class="num">${r.qty}</td><td class="num">${can('finance.inventory') ? html`<input type="number" min="0" step="any" name="${r.id}" class="count-in" aria-label="Counted quantity of ${r.description}" />` : ''}</td><td class="num diff"></td>${amt(r.value)}</tr>`)}</tbody></table></div>
         ${can('finance.inventory') ? html`<p class="muted small no-print">Enter what was counted; items left blank are taken as matching the stock card.</p><div class="actions end"><label>Book differences to <select name="fund">${fundOptions(fin.settings.funds[0])}</select></label><button class="btn primary" id="book-count">Record the count</button></div>` : ''}
-        ${d.counts.length ? html`<h3 class="sub-h">Earlier counts</h3><ul class="tight">${d.counts.map((c) => html`<li>${fmtDate(c.asOf)} by ${c.by}: ${c.diffs.length ? c.diffs.map((x) => `${x.description} ${x.diff > 0 ? '+' : ''}${x.diff}`).join(', ') : 'no differences'}</li>`)}</ul>` : ''}
+        ${d.counts.length ? html`<h2 class="sub-h">Earlier counts</h2><ul class="tight">${d.counts.map((c) => html`<li>${fmtDate(c.asOf)} by ${c.by}: ${c.diffs.length ? c.diffs.map((x) => `${x.description} ${x.diff > 0 ? '+' : ''}${x.diff}`).join(', ') : 'no differences'}</li>`)}</ul>` : ''}
         <div class="sign-row print-only"><div>Certified correct by:<br /><br />Inventory committee</div><div>Approved by:<br /><br /><strong>${fin.settings.signatories.head.name}</strong></div><div>Verified by:<br /><br />COA representative</div></div></form>`}`);
   el.querySelector('#f').onsubmit = (e) => {
     e.preventDefault();

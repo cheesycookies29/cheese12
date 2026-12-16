@@ -84,7 +84,7 @@ Use the demo school to try the whole job once. Sign in as `registrar.demo` (pass
 ### 9. Download a report
 
 1. Open **Reports**. The **Enrollment list** shows everyone enlisted this term, with each one's registration status.
-2. Choose **CHED list CSV** or **FHE billing CSV** to download the file. The FHE billing CSV lists the officially enrolled students only; tick **Include assessed students** to add those assessed but not yet officially enrolled.
+2. Choose **CHED list CSV** or **FHE billing CSV**, at the top right of the page, to download the file. The FHE billing CSV lists the officially enrolled students only; tick **Include assessed students**, after the filters, to add those assessed but not yet officially enrolled.
 
 ### 10. Assess a student and give the order of payment
 
@@ -221,7 +221,7 @@ The result: each posted grade goes to the student's permanent record and is lock
 3. Type the **Corrected final grade (%)**, or choose *Dropped* under **Or mark**. Write the **Reason**.
 4. Choose **Ask for approval**.
 
-The result: the change waits under **Grade changes** until the dean approves or rejects it. Someone other than the person who asked must approve it. Once approved, the record is updated and the old grade stays in its history (*Changed 1×*). From then on the corrected grade is the one that counts everywhere: the **Evaluation**, prerequisites when the student enrolls, and graduation. A grade corrected to a failing one no longer opens the subjects that need it, whatever the class in Learn still shows; a posted INC shows as *INC*, not as a subject being taken, until it is completed.
+The result: the change waits under **Grade changes** until the dean approves or rejects it. Someone other than the person who asked must approve it. Once approved, the record is updated and the old grade stays in its history (*Changed 1×*). From then on the corrected grade is the one that counts everywhere: the **Evaluation**, prerequisites when the student enrolls, and graduation. A grade corrected to a failing one no longer opens the subjects that need it, whatever the class in Learn still shows; a posted INC shows as *INC*, not as a subject being taken, until it is completed. The request and the decision are also kept in the sealed audit log, with the grade before and after, like graduations.
 
 ### Credit a subject for a transferee
 
@@ -229,7 +229,7 @@ The result: the change waits under **Grade changes** until the dean approves or 
 2. Choose the **Subject here**, type the **School where it was taken**, and add the **Code there**, the **Grade (1.00–3.00)** (leave it blank if the transcript gives none) and the **Term or year taken**.
 3. Choose **Credit**.
 
-The result: the subject counts as passed in the student's evaluation and shows on the transcript as *credited from* that school. Credited grades are not counted in the GWA.
+The result: the subject counts as passed in the student's evaluation and shows on the transcript as *credited from* that school. Credited grades are not counted in the GWA. The credit is also kept in the sealed audit log, with who credited it.
 
 ### Keep a student's record up to date
 
@@ -382,9 +382,9 @@ Deans do the same work; see [the dean's guide](dean).
 
 1. Open **Academic → Reports** and choose a tab: **Enrollment list**, **Summary**, **Failing & INC**, **Dean's list**, **Graduation**, **Assessment summary** (by program and year: total, free higher education, scholarships, net, collected, balance), **FHE beneficiaries** or **Unpaid orders**.
 2. Pick the **Term** and any filters.
-3. Choose **Print** (A4), or the CSV button: **CHED list CSV** and **FHE billing CSV** on the enrollment list, **CSV** on the others.
+3. Choose **Print** (A4), or the CSV button, at the top right of the page: **CHED list CSV** and **FHE billing CSV** on the enrollment list, **CSV** on the others. The buttons and the filters are left out of the printout.
 
-The **FHE billing CSV** (UniFAST Form 2) has lecture and laboratory units and, from each student's assessment, the tuition, the other school fees and what free higher education covers. It lists the officially enrolled students only; tick **Include assessed students** beside it to add those assessed but not yet officially enrolled. The exact current UniFAST template is to confirm with a sample.
+The **FHE billing CSV** (UniFAST Form 2) has lecture and laboratory units and, from each student's assessment, the tuition, the other school fees and what free higher education covers. It lists the officially enrolled students only; tick **Include assessed students**, after the filters, to add those assessed but not yet officially enrolled. The exact current UniFAST template is to confirm with a sample.
 
 ### Change the academic settings
 

@@ -63,6 +63,22 @@ test('a PO made from a PR orders the PR\'s lines: no other item, no more than re
   assert.equal(ok.total, 6300);
 });
 
+test('a PO made from a PR is held to the request\'s exact quantity, to 4 decimals (not rounded to 2)', async () => {
+  const f = await office(setup());
+  const v1 = await plan(f, [line('Reagent, analytical grade', 0.5, 40000, { unit: 'kg' })]);
+  const pr = await f.teach.post('/api/finance/prs', { office: 'CCS', fund: '01', date: '2026-08-03', purpose: 'Laboratory reagent', appRef: 'APP 2026, item 1', submit: true, items: [{ ppmpKey: v1.items[0].key, qty: 0.0625 }] });
+  await f.head.post(`/api/finance/prs/${pr.id}/approve`);
+  const po = (items) => f.supply.post('/api/finance/pos', { prId: pr.id, supplierId: f.supplier.id, date: '2026-08-05', deliveryDate: '2026-08-20', items });
+  const reagent = (qty, extra = {}) => service('Reagent, analytical grade', qty, 30000, { unit: 'kg', ...extra });
+  // 0.064 kg rounds to 0.06 at 2 decimals, which is under 0.0625: it is more than the request all the same.
+  await assert.rejects(po([reagent(0.064)]), /Reagent, analytical grade: purchase request .* asks for 0\.0625 kg; the PO cannot order more/);
+  // Two lines of the same request line are added up exactly: 0.03 + 0.0326 = 0.0626.
+  await assert.rejects(po([reagent(0.03, { prLine: 0 }), reagent(0.0326, { prLine: 0 })]), /asks for 0\.0625 kg; the PO cannot order more/);
+  // Exactly what is asked, in two parts, is accepted: 0.03 + 0.0325 = 0.0625.
+  const ok = await po([reagent(0.03, { prLine: 0 }), reagent(0.0325, { prLine: 0 })]);
+  assert.deepEqual(ok.items.map((i) => [i.qty, i.prLine]), [[0.03, 0], [0.0325, 0]]);
+});
+
 test('a PO made without a PR cannot go over its APP line, and counts against the PPMP line', async () => {
   const f = await office(setup());
   const v1 = await plan(f, [line('Repair of air-conditioners', 1, 50000, { unit: 'lot', code: '50213050' }), line('Bond paper, A4', 100, 250)]);
