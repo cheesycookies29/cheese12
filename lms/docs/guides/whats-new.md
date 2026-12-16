@@ -19,6 +19,13 @@ A review of every screen, for every kind of user, on computers and phones, in li
 - **My profile** and **My security** open in the system you are in. See [Getting started](getting-started#see-your-profile).
 - Help guides no longer scroll sideways on a phone; past events in News & events are marked *Past* instead of greyed out; My day shows leave balances in days.
 
+**Look and print**
+- **Printing from dark mode gives the same paper as light mode.** Buttons, filters and tabs are left off the page, wide tables print whole, and totals print once at the end.
+- **Plan vs budget** and the wide cash reports (such as **FAR No. 4**) print on A4 landscape with every column. See [Budget officer](budget-officer#compare-the-offices-plans-with-their-budget) and [Accountant](accountant#prepare-the-monthly-report-of-disbursements-far-no-4).
+- **One word for the filter button: Show.** **Find a document** keeps **Find**. The Disbursement vouchers list shows the mode of payment under the particulars, and description columns keep a readable width.
+- **Dark mode:** the RSPI headings and the line under the open tab are readable; chosen filters, today's date and your own chat messages use the same colour as the main buttons.
+- **Admin panel:** the add buttons read **Add term**, **Add section**, **Add user** and so on, with a plus icon. **SF10** fits a phone screen, and dates in tables no longer break across two lines.
+
 **Learn, Academic and People**
 - **Approve several enrollment requests at once**: tick them and choose **Approve selected**. See [Registrar](registrar#approve-reject-or-drop-enrollments).
 - **Teachers: My sections is now My classes**, the name students see. See [Teacher](teacher#screens-at-a-glance).
