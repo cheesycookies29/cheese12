@@ -10,8 +10,10 @@ import { randomUUID } from 'node:crypto';
 import { hashPassword } from './auth.js';
 import { DEMO_PASSWORD } from './demo.js';
 import { depreciation, round2 } from '../shared/finance.js';
+import { addCashReportsDemo } from './finance-cash-reports.js';
 
 const FIN_ARRAYS = ['finCards', 'finJournals', 'finAppropriations', 'finAllotments', 'finAllocations', 'finNcas', 'finObligations', 'finItems', 'finStock', 'finPrs', 'finPos', 'finIars', 'finRis', 'finCounts', 'finProperty', 'finDepRuns', 'finDvs', 'finLddaps', 'finLiquidations', 'finRemittances', 'finBankRecons', 'finBooklets', 'finReceipts', 'finRcds', 'finRevenueTargets', 'finAudit'];
+FIN_ARRAYS.push('finCashReports', 'finAcicAgreements'); // Cash reports (server/finance-cash-reports.js)
 
 export function removeFinanceDemo(data) {
   for (const k of FIN_ARRAYS) data[k] = (data[k] || []).filter((x) => !x.demo);
@@ -388,6 +390,8 @@ export function addFinanceDemo(data, ctx) {
     const due = `${mm === 12 ? y + 1 : y}-${String(mm === 12 ? 1 : mm + 1).padStart(2, '0')}-10`;
     C.post('/api/finance/remittances', { month: m, fund, date: due > end ? end : due, ref: fund === '01' ? `TRA-${m.replace('-', '')}-01` : `eFPS-${m.replace('-', '')}-${fund}` });
   }
+
+  addCashReportsDemo(data, { A, C, today }); // Cash reports: the MDS account, a cancelled check, a certified RCI, an ACIC
 
   // Mark everything made here as demo data.
   for (const k of FIN_ARRAYS) for (const x of data[k]) if (!before[k].has(x.id)) x.demo = true;

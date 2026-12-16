@@ -278,8 +278,9 @@ export function registerCashRoutes(route, fx) {
     if (D().finLiquidations.some((l) => l.dvId === d.id)) fail('This advance is already partly liquidated.');
     const reason = text(body.reason, 300) || fail('Give the reason (spoiled, stale, cancelled).');
     if (d.taxTotal && D().finRemittances.some((r) => r.fund === d.fund && r.month === d.paidDate.slice(0, 7))) fail(`The taxes withheld in ${fx.monthLabel(d.paidDate.slice(0, 7))} were already remitted and certified (2307); correct this payment with a journal entry instead.`);
-    fx.reverseJournal(fx.byId(D().finJournals, d.journalId), user, `Check ${d.checkNo} ${reason}`, fx.date(body.date || fx.today()));
-    d.voided = [...(d.voided || []), { checkNo: d.checkNo, date: d.paidDate, reason, by: user.name }];
+    const rev = fx.reverseJournal(fx.byId(D().finJournals, d.journalId), user, `Check ${d.checkNo} ${reason}`, fx.date(body.date || fx.today()));
+    // on: the day it was cancelled; amount and bankId: what the Report of Checks Issued and the ACIC show for it.
+    d.voided = [...(d.voided || []), { checkNo: d.checkNo, date: d.paidDate, reason, by: user.name, on: rev.date, amount: d.net, bankId: d.bankId || null }];
     Object.assign(d, { status: 'approved', paidDate: null, checkNo: '', journalId: null, receipt: null });
     fx.audit(user, `Voided payment of DV ${d.no}: ${reason}`, { kind: 'dv', ref: d.id });
     save();

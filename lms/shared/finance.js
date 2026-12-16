@@ -506,6 +506,7 @@ export const DEFAULT_NUMBERING = {
   rcd: '{F}-{YYYY}-{MM}-{N4}',
   lddap: '{F}-{YYYY}-{MM}-{N4}',
   liq: '{YYYY}-{MM}-{N4}',
+  acic: '{YYYY}-{MM}-{N4}', // Advice of Checks Issued and Cancelled (Finance → Cash reports)
 };
 // GAM Volume II appendix of each form (shown on printouts).
 export const APPENDIX = { jev: 36, ors: 11, burs: 14, dv: 32, pr: 60, po: 61, iar: 62, ris: 63, rsmi: 64, rpci: 66, raaf: 67, pc: 70, ppelc: 72, par: 73, rpcppe: 74, iirup: 75, ptr: 77, ics: 59, sc: 58, slc: 57, rcd: 26, crrec: 29, lddap: 42, liq: 44, raod: 9, rbud: 10, saaodb: 17, far3: 22, brs: 81 };
@@ -514,6 +515,7 @@ export const DOC_LABELS = {
   pr: 'Purchase Request', po: 'Purchase Order', iar: 'Inspection and Acceptance Report', ris: 'Requisition and Issue Slip',
   par: 'Property Acknowledgment Receipt', ics: 'Inventory Custodian Slip', ptr: 'Property Transfer Report', iirup: 'Inventory and Inspection Report of Unserviceable Property',
   property: 'Property number', rcd: 'Report of Collections and Deposits', lddap: 'List of Due and Demandable Accounts Payable – ADA', liq: 'Liquidation Report',
+  acic: 'Advice of Checks Issued and Cancelled',
 };
 export function formatNo(format, { fund = '', date, serial }) {
   const [y, m] = date.split('-');
