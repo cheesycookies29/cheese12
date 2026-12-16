@@ -5,7 +5,7 @@
 import { api } from '../../api.js';
 import { pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
-import { html, mount, modal, toast, formData, option, fmtDate, downloadFile, toCsv } from '../../ui.js';
+import { html, mount, modal, confirmDialog, toast, formData, option, fmtDate, downloadFile, toCsv } from '../../ui.js';
 import { today as localDate } from '../../ui.js';
 import { fundName, obligationForm, classOf } from '/shared/finance.js';
 import { fin, can, money, num, fy, fundOptions, officeOptions, papOptions, classOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, orsBadge, amt, infoGrid, printLink , trackChanges, busy } from '../state.js';
@@ -43,7 +43,7 @@ export async function budgetView(el, _p, query) {
     ${tab !== 'ncas' ? html`<form class="toolbar" id="f"><input type="hidden" name="tab" value="${tab}" /><input type="number" name="fy" value="${year}" min="2000" max="2100" aria-label="Fiscal year" style="width:110px" /><select name="fund">${fundOptions(fund, { all: true })}</select><button class="btn">Show</button></form>` : ''}
     ${tab === 'allotments' ? (als.length ? html`<div class="card"><div class="table-scroll"><table class="table"><thead><tr><th>Reference</th><th>Fund</th><th>PAP</th><th>Class</th><th class="num">Allotment</th><th class="num">Obligated</th><th class="num">Balance</th>${edit ? html`<th></th>` : ''}</tr></thead>
       <tbody>${als.map((a) => html`<tr><td><strong>${a.ref || '—'}</strong><small>${a.kind} · ${fmtDate(a.date)}</small></td><td>${a.fund}</td><td>${a.pap}<small>${a.papName}</small></td><td>${a.cls}</td>${amt(a.amount)}${amt(a.obligated)}${amt(a.balance, { strong: true })}
-        ${edit ? html`<td class="row-actions">${a.obligated ? '' : html`<button class="btn sm danger ghost" data-del="${a.id}">Remove</button>`}</td>` : ''}</tr>`)}</tbody>
+        ${edit ? html`<td class="row-actions">${a.obligated ? '' : html`<button class="btn sm danger ghost" data-del="${a.id}" data-what="${a.ref || `${a.kind} of ${fmtDate(a.date)}`} (${money(a.amount)}, fund ${a.fund}, ${a.pap} ${a.cls})" aria-label="Remove allotment ${a.ref || fmtDate(a.date)}">Remove</button>`}</td>` : ''}</tr>`)}</tbody>
       <tfoot><tr><td colspan="4">Total</td>${amt(sumOf(als, 'amount'), { strong: true })}${amt(sumOf(als, 'obligated'), { strong: true })}${amt(sumOf(als, 'balance'), { strong: true })}${edit ? html`<td></td>` : ''}</tr></tfoot></table></div></div>`
       : html`<div class="card empty">${icon('wallet', 40)}<h2>No allotments for ${year}</h2><p>Record the GARO/SARO/ABM releases and board-approved budgets.</p></div>`) : ''}
     ${tab === 'offices' ? officesTab(alloc, edit) : ''}
@@ -66,6 +66,8 @@ export async function budgetView(el, _p, query) {
     }
     const b = e.target.closest('[data-del]');
     if (!b) return;
+    // An allotment is the authority to spend: removing one always asks first.
+    if (!(await confirmDialog(`Remove allotment ${b.dataset.what}? Obligations can no longer be charged to it.`, { confirmLabel: 'Remove allotment', title: 'Remove this allotment?' }))) return;
     try {
       await api.del(`/api/finance/allotments/${b.dataset.del}`);
       toast('Allotment removed.');
@@ -87,7 +89,7 @@ export async function budgetView(el, _p, query) {
     <label class="field span-2"><span>Particulars</span><input name="particulars" /></label></div>`;
   el.querySelector('#add-ap')?.addEventListener('click', () => modal({
     title: 'Record an appropriation', wide: true, submitLabel: 'Record',
-    body: fin.settings.paps.length ? lineFields(opts.appropriationKinds) : html`<p>Add the school's programs/activities/projects (PAP) in the Control panel first.</p>`,
+    body: fin.settings.paps.length ? lineFields(opts.appropriationKinds) : html`<p>Add the school's programs/activities/projects (PAP) in Finance settings first.</p>`,
     async onSubmit(form) {
       await api.post('/api/finance/appropriations', formData(form));
       toast('Appropriation recorded.');
@@ -96,7 +98,7 @@ export async function budgetView(el, _p, query) {
   }));
   el.querySelector('#add-al')?.addEventListener('click', () => modal({
     title: 'Record an allotment', wide: true, submitLabel: 'Record',
-    body: fin.settings.paps.length ? lineFields(opts.allotmentKinds, html`<label class="field span-2"><span>Against appropriation (optional)</span><select name="appropriationId"><option value="">None (e.g. sub-allotment received)</option>${aps.map((a) => option(a.id, `${a.ref} · fund ${a.fund} · ${a.pap} · ${a.cls} · ${num(a.unreleased)} unreleased`))}</select></label>`) : html`<p>Add the school's programs/activities/projects (PAP) in the Control panel first.</p>`,
+    body: fin.settings.paps.length ? lineFields(opts.allotmentKinds, html`<label class="field span-2"><span>Against appropriation (optional)</span><select name="appropriationId"><option value="">None (e.g. sub-allotment received)</option>${aps.map((a) => option(a.id, `${a.ref} · fund ${a.fund} · ${a.pap} · ${a.cls} · ${num(a.unreleased)} unreleased`))}</select></label>`) : html`<p>Add the school's programs/activities/projects (PAP) in Finance settings first.</p>`,
     async onSubmit(form) {
       await api.post('/api/finance/allotments', formData(form));
       toast('Allotment recorded.');
@@ -123,7 +125,7 @@ function officesTab(d, edit) {
   if (!d.allotments.length) return html`<div class="card empty">${icon('wallet', 40)}<h2>No allotments for ${d.fy}</h2><p>Record the allotments first; then distribute them to the offices here.</p></div>`;
   const offices = fin.settings.offices || [];
   return html`<p class="notice info">Distribute an allotment to the offices (responsibility centers) to give each its own budget. Once an allotment is distributed, Box B also checks the requesting office's share: an office cannot obligate more than its balance. An allotment that is not distributed is checked as a whole, as before.</p>
-    ${offices.length ? '' : html`<p class="notice bad">Add the offices in the Control panel first (Offices / responsibility centers).</p>`}
+    ${offices.length ? '' : html`<p class="notice bad">Add the offices in Finance settings first (Offices / responsibility centers).</p>`}
     ${d.allotments.map((a) => html`<section class="card alloc-card">
       <div class="card-head"><div><h2>${a.ref || a.kind} · ${a.cls}</h2><p class="muted small">Fund ${a.fund} · ${a.pap} ${a.papName} · ${a.kind}${a.continuing && a.fy !== d.fy ? ` (continuing, ${a.fy})` : ''}</p></div>
         <div class="row-actions">${a.distributed ? html`<span class="badge green">Distributed</span>` : html`<span class="badge">Not distributed</span>`}${edit && offices.length ? html`<button class="btn sm" data-allocate="${a.id}|">${icon('plus', 14)} Allocate</button>` : ''}</div></div>

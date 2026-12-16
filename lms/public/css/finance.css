@@ -240,3 +240,5 @@ td.util, th.util { width: 140px; }
 #ppmp-lines [data-k='mode'] { min-width: 180px; }
 #ppmp-lines [data-k='unit'], #ppmp-lines [data-k='quarter'], #ppmp-lines [data-k='fund'] { min-width: 70px; }
 #pr-lines [data-k='ppmpKey'] { min-width: 240px; }
+/* The dashboard's "Waiting for you" card, above the figures. */
+.dash-waiting { margin-bottom: 16px; }

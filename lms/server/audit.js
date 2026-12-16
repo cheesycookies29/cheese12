@@ -5,7 +5,7 @@
 // Kept as CORE ERP keeps its audit log (server/audit.js at the repository root): appended to
 // audit-log.jsonl beside the data file, a file of its own, so restoring a backup or removing the demo
 // school never rewrites it. Each entry carries a number and the hash of the one before, so an edited,
-// removed or reordered line breaks the chain, and Control's Audit trail page says so.
+// removed or reordered line breaks the chain, and Finance's audit log page says so.
 //
 // The trail shown to administrators also brings in the logs each system already keeps, so there is
 // one place to look: the Settings center's history (settingsLog, with old and new values), Finance's
@@ -170,7 +170,7 @@ export function createAudit(db, { onRecord = null } = {}) {
   }
 }
 
-// ----- The combined trail, for Control → Audit trail -----
+// ----- The combined trail, for Finance → Finance audit log -----
 const short = (v) => {
   if (v == null || v === '') return '—';
   if (typeof v === 'object') return v.omitted ? '(a picture)' : JSON.stringify(v).slice(0, 80);

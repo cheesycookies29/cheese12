@@ -20,7 +20,8 @@ const APPS = { portal: 'learn', admin: 'admin', academic: 'academic', hris: 'peo
 
 // Sidebar labels of an app (every `label:` in its app.js nav).
 function navLabels(app) {
-  const src = fs.readFileSync(path.join(ROOT, 'public', 'js', app, 'app.js'), 'utf8');
+  // app.js, and nav.js where an app keeps its sidebar apart (Finance).
+  const src = ['app.js', 'nav.js'].map((f) => path.join(ROOT, 'public', 'js', app, f)).filter((f) => fs.existsSync(f)).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
   const labels = new Set();
   for (const m of src.matchAll(/label:\s*((?:[^,'}\n]|'(?:[^'\\]|\\.)*')+)/g)) {
     for (const q of m[1].matchAll(/'((?:[^'\\]|\\.)*)'/g)) labels.add(q[1].replace(/\\'/g, "'"));

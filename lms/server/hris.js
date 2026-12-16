@@ -371,7 +371,7 @@ export function deleteEmployees(data, ids, removeFile = () => {}) {
 }
 
 // Finance office accounts (Chief Accountant, Budget Officer, Cashier, Supply, Approving Officer)
-// are made and changed by an administrator only, as in Finance's own Control panel: otherwise an
+// are made and changed by an administrator only, as in Finance's own settings: otherwise an
 // HR manager could give an account they control the power to approve payments (separation of duties).
 const FINANCE_OFFICE = HRIS_ROLES.filter((r) => (ROLES[r].permissions || []).some((p) => p.startsWith('finance.')));
 // The account types a user may give an employee's sign-in account (Employees → Account, and

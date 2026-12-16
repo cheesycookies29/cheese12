@@ -71,7 +71,7 @@ export const ROLES = {
   accountant: {
     label: 'Chief Accountant',
     side: 'hris',
-    description: 'Keeps the books in ATLAS Finance: journal entries, certifying vouchers (Box C), liquidations, bank reconciliation, statements, closing, and the Control panel.',
+    description: 'Keeps the books in ATLAS Finance: journal entries, certifying vouchers (Box C), liquidations, bank reconciliation, statements, closing, and Finance settings.',
     // academic.fees and academic.fees.approve: the fee schedules (server/fees.js), approved in Finance.
     // academic.holds: the accounting office's holds on students (Finance → Student holds; server/academic.js).
     permissions: ['finance.view', 'finance.cardfile', 'finance.accounts', 'finance.settings', 'academic.fees', 'academic.fees.approve', 'academic.holds'],

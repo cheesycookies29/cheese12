@@ -41,8 +41,17 @@ export async function dashboardView(el) {
   const disb = d.budget.reduce((s, r) => s + r.disbursements, 0);
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
   const maxRev = Math.max(1, ...d.revenue.months);
+  // The office's work comes before the figures (on a phone it is the first thing on the screen);
+  // with nothing waiting, a one-line note sits with the budget instead.
+  const waiting = items.length
+    ? html`<section class="card dash-waiting" aria-labelledby="dash-waiting-h">
+        <div class="card-head"><h2 id="dash-waiting-h">${icon('inbox')} Waiting for you</h2><span class="badge amber">${items.length}</span></div>
+        <div class="list">${items.map(([ic, title, text, href]) => html`<a class="list-item" href="${href}"><span class="item-ic">${icon(ic, 16)}</span><span class="grow"><strong>${title}</strong><small>${text}</small></span>${icon('chevronRight', 16)}</a>`)}</div>
+      </section>`
+    : html`<div class="notice ok">${icon('checkCircle')}<p><strong>Waiting for you:</strong> nothing. You are up to date.</p></div>`;
   mount(el, html`
     ${pageHead('Finance dashboard', `Fiscal year ${d.year}${d.lockedThrough ? ` · books closed through ${monthName(d.lockedThrough)}` : ''}`)}
+    ${items.length ? waiting : ''}
     <div class="stats">
       <a class="card" href="#/trial-balance"><small>Cash, all funds</small><strong>${money(totalCash)}</strong><span class="muted small">${d.cash.length} fund cluster${d.cash.length === 1 ? '' : 's'}</span></a>
       <a class="card" href="#/budget"><small>Allotments obligated</small><strong>${pct(oblig, allot)}%</strong><span class="muted small">${money(oblig)} of ${money(allot)}</span></a>
@@ -51,11 +60,8 @@ export async function dashboardView(el) {
     </div>
     <div class="cols wide-left">
       <section class="card">
-        <div class="card-head"><h2>${icon('inbox')} Waiting for you</h2></div>
-        ${items.length
-          ? html`<div class="list">${items.map(([ic, title, text, href]) => html`<a class="list-item" href="${href}"><span class="item-ic">${icon(ic, 16)}</span><span class="grow"><strong>${title}</strong><small>${text}</small></span>${icon('chevronRight', 16)}</a>`)}</div>`
-          : html`<div class="notice ok">${icon('checkCircle')}<p>Nothing is waiting for you.</p></div>`}
-        <h3 class="sub-h">Budget utilization, ${d.year}</h3>
+        ${items.length ? '' : waiting}
+        <div class="card-head"><h2>${icon('chart')} Budget utilization, ${d.year}</h2></div>
         ${d.budget.length ? html`<div class="table-scroll"><table class="table compact">
           <thead><tr><th>Class</th><th class="num">Allotment</th><th class="num">Obligations</th><th class="num">Disbursements</th><th class="num">Unobligated</th><th class="util">Used</th></tr></thead>
           <tbody>${d.budget.map((r) => html`<tr><td><strong>${r.cls}</strong><small>${r.label}</small></td><td class="num">${num(r.allotment)}</td><td class="num">${num(r.obligations)}</td><td class="num">${num(r.disbursements)}</td><td class="num">${num(r.unobligated)}</td>
@@ -76,7 +82,7 @@ export async function dashboardView(el) {
       </div>
     </div>
     <section class="card">
-      <div class="card-head"><h2>${icon('clock')} Recent activity</h2><a href="#/audit">Audit trail ${icon('chevronRight', 14)}</a></div>
+      <div class="card-head"><h2>${icon('clock')} Recent activity</h2><a href="#/audit">Finance audit log ${icon('chevronRight', 14)}</a></div>
       ${d.recent.length ? html`<div class="list">${d.recent.map((a) => html`<div class="list-item"><span class="item-ic">${icon('edit', 16)}</span><span class="grow"><strong>${a.action}</strong><small>${a.by} · ${timeAgo(a.at)}</small></span></div>`)}</div>` : html`<p class="muted">Nothing yet.</p>`}
     </section>`);
 }

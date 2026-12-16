@@ -5,7 +5,7 @@
 //    attachments for its transaction type.
 //  - boxCChecklist: the same list inside the Box C window, with the reason when one is missing.
 //  - trackingView: Document tracking, where each document is and how long each office had it.
-//  - routingSettingsTab: Control panel → Routing & attachments.
+//  - routingSettingsTab: Finance settings → Routing & attachments.
 //  - routingSlip: the routing slip printed under the voucher.
 import { api } from '../../api.js';
 import { ctx, pageHead } from '../../shell.js';
@@ -78,7 +78,7 @@ function folderHtml(f) {
   return html`
     ${f.checklist ? html`<section class="card req-card"><div class="card-head"><h2>${icon('clipboard', 18)} Required attachments</h2><small class="muted">${f.checklist.typeLabel}</small></div>
       ${checklistHtml(f.checklist, f.boxCCheck)}
-      ${!f.boxCCheck && !f.checklist.askReason ? html`<p class="muted small">Box C shows this list. Asking the accountant for a reason when one is missing is switched off (Control panel → Routing & attachments).</p>` : ''}</section>` : ''}
+      ${!f.boxCCheck && !f.checklist.askReason ? html`<p class="muted small">Box C shows this list. Asking the accountant for a reason when one is missing is switched off (Finance settings → Routing & attachments).</p>` : ''}</section>` : ''}
     <div class="cols folder-cols">
       <section class="card routing-card">
         <div class="card-head"><h2>${icon('clock', 18)} Routing</h2><div class="actions">
@@ -267,14 +267,14 @@ export async function trackingView(el, _p, query) {
   ])));
 }
 
-// ----- Control panel → Routing & attachments -----
+// ----- Finance settings → Routing & attachments -----
 export async function routingSettingsTab(el, tabs, tab) {
   const s = await api.get('/api/finance/routing/settings');
   const edit = can('finance.settings');
   const metBy = (v) => html`${option('', 'A file', !v)}${Object.entries(s.records).map(([k, l]) => option(k, l.replace(/^The /, 'the ').replace(/ in ATLAS.*$/, ' in ATLAS'), k === v))}`;
   const reqCols = [{ key: 'id', label: 'id', type: 'hidden' }, { key: 'label', label: 'Document', type: 'text' }, { key: 'required', label: 'Required', type: 'select', width: '120px', options: (v) => html`${option('yes', 'Required', v !== false && v !== 'no')}${option('no', 'If applicable', v === false || v === 'no')}` }, { key: 'record', label: 'Met by', type: 'select', width: '220px', options: metBy }];
   mount(el, html`
-    ${pageHead('Control panel', 'Settings that make Finance fit the school\'s accounting department.')}
+    ${pageHead('Finance settings', 'Settings that make Finance fit the school\'s accounting department.')}
     <nav class="tabs">${tabs.filter(([k]) => k === 'periods' || can('finance.settings')).map(([k, l]) => html`<a href="#/control?tab=${k}" class="${k === tab ? 'active' : ''}">${l}</a>`)}</nav>
     <form class="card" id="routing-form">
       <h2>Routing offices</h2>

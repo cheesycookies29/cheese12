@@ -9,10 +9,10 @@
 //  - Filed: the end of its route.
 //  Entries are never changed or removed (db.data.finRouting); a correction is a new entry. The
 //  tracking report shows where each document is now, how long it was with each office, and the
-//  documents with one office longer than the setting (Control panel → Routing & attachments).
+//  documents with one office longer than the setting (Finance settings → Routing & attachments).
 //
 // Attachments (PL-117). Files on those documents (PDFs, pictures, office documents, at most the
-// Control panel's size), checked from their bytes (server/dms/types.js: programs, macros, scripts,
+// Finance settings' size), checked from their bytes (server/dms/types.js: programs, macros, scripts,
 // web pages refused whatever their name) and kept encrypted at rest in data/finance-files with ATLAS
 // Documents' store (server/dms/blobs.js, a key of its own); only their details are in db.json
 // (db.data.finAttachments). They stay on the document and are seen at every later step: a voucher
@@ -131,7 +131,7 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
   }
 
   // ----- Offices -----
-  // The routing offices, then the Control panel's responsibility centers not already named by one.
+  // The routing offices, then Finance settings' responsibility centers not already named by one.
   function offices() {
     const own = R().offices.map((o) => ({ code: o.code, name: o.name, permission: o.permission || '', kind: 'routing' }));
     const codes = new Set(own.map((o) => o.code));
@@ -144,7 +144,7 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
   // parent) who can see the document (ATLAS has no list of who works in which office yet).
   const mayActFor = (user, o, k, d) => Boolean(o) && (o.permission ? userCan(user, o.permission) : canSee(user, k, d) && !['student', 'guardian'].includes(user.role));
   // Saying Received is narrower. For a routing office: its people (its permission). For a requesting office
-  // (a responsibility center): whoever holds the permission named in Control panel → Routing & attachments,
+  // (a responsibility center): whoever holds the permission named in Finance settings → Routing & attachments,
   // else the finance offices (finance.view); never just anyone who can see the document.
   const mayReceiveFor = (user, o) => Boolean(o) && userCan(user, o.permission || R().requestingPermission || 'finance.view');
   // And only where the document was sent: to the office it was forwarded to, or, as its first entry, to any.
@@ -495,7 +495,7 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
     return { overdueDays: days, rows, summary, toReceive, offices: offices().map((o) => ({ code: o.code, name: o.name })), kinds: DOC_KIND_IDS.map((id) => ({ id, label: DOC_KINDS[id].label })) };
   });
 
-  // ----- Settings (Control panel → Routing & attachments) -----
+  // ----- Settings (Finance settings → Routing & attachments) -----
   const settingsOut = () => ({ ...R(), types: TRANSACTION_TYPES, records: RECORDS, permissions: ROUTING_PERMISSIONS, defaults: DEFAULT_CHECKLISTS, responsibilityCenters: fx.S().offices.map((o) => ({ code: o.code, name: o.name })), maxAllowedMb: MAX_ATTACH_MB });
   route('GET', '/api/finance/routing/settings', 'finance:finance.view', () => settingsOut());
   route('PUT', '/api/finance/routing/settings', 'finance:finance.settings', ({ user, body }) => {
@@ -678,7 +678,7 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
     if (orsWaiting) log('ors', orsWaiting, [['received', 'BUDGET', orsWaiting.date, '09:40', bud, 'For Box B']]);
 
     // The routing settings are left as they are: asking for a reason at Box C stays the school's
-    // choice (Control panel → Routing & attachments), so the demo does not switch it on.
+    // choice (Finance settings → Routing & attachments), so the demo does not switch it on.
   }
 
   return { addDemo, removeDemo, blobs, dir: filesDir, checklist };

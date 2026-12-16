@@ -165,7 +165,7 @@ export function registerRfqRoutes(route, fx) {
   const modeChangeOf = (body, existing) => body.modeChange ?? (body.modeChangeRef !== undefined ? { ref: body.modeChangeRef, date: body.modeChangeDate } : existing?.modeChange?.ref ? existing.modeChange : null);
   fx.modeChangeOf = modeChangeOf; // for a PO made without an RFQ (finance-supply.js)
   // RA 12009 IRR: an RFQ by small value procurement above the posting threshold is posted on PhilGEPS before it goes
-  // out, and its posting reference is kept. The threshold is a setting (Control panel → Taxes & rules), to be confirmed
+  // out, and its posting reference is kept. The threshold is a setting (Finance settings → Taxes & rules), to be confirmed
   // against the current IRR.
   const needsPosting = (r) => r.mode === 'Small Value Procurement' && abcTotal(r) > (S().svpPostingThreshold ?? 50000);
   function rfqFields(body, pr, existing) {
@@ -389,7 +389,7 @@ export function registerRfqRoutes(route, fx) {
     const c = compare(r, basis, tieBreak);
     if (c.unresolved.length) fail(`${c.unresolved.map((u) => `${u.suppliers.map(name).join(' and ')} quoted the same lowest price for ${u.label}`).join('; ')}. Break the tie (by drawing lots) and pick the winner.`);
     if (!c.recommended.length) fail(basis === 'lot' ? 'No responsive quotation covers every item within the ABC. Try per item, or cancel the RFQ (failure of the canvass) and issue a new one.' : 'No responsive quotation within the ABC for any item. Cancel the RFQ (failure of the canvass) and issue a new one.');
-    // The BAC members' names as they are now (Control panel → Signatories), kept on the abstract.
+    // The BAC members' names as they are now (Finance settings → Signatories), kept on the abstract.
     const bac = ['bacChair', 'bacVice', 'bacMember1', 'bacMember2', 'bacMember3'].map((k) => ({ key: k, ...fx.signatory(k) })).filter((s) => s.name || s.key === 'bacChair');
     const a = {
       id: randomUUID(), no: fx.nextNo('aoq', { date }), date, rfqId: r.id, prId: r.prId, basis,

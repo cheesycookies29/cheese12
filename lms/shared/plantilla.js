@@ -58,7 +58,7 @@ export function authorizedSalary(item, date) {
 export const actualSalary = (emp, date) => (emp?.salaryGrade ? yearly(salaryFor(emp.salaryGrade, emp.step || 1, date)) : null);
 
 // ----- The signatures under the PSIPOP (names in People → Plantilla → Signatories) -----
-// fallback: the Finance signatory used when the name here is blank (Finance → Control panel).
+// fallback: the Finance signatory used when the name here is blank (Finance → Finance settings).
 // The captions are to be checked against HR's sample of the form.
 export const PSIPOP_SIGNATURES = [
   { key: 'hrOfficer', caption: 'Prepared by', defaultTitle: 'Human Resource Management Officer', fallback: null },

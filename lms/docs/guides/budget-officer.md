@@ -20,7 +20,9 @@ This guide is for the Budget Officer and the budget office staff. In **ATLAS Fin
 
 **Signing in.** Sign in on the ATLAS home page with your Finance account and open **Finance**. Only an administrator creates or changes Finance accounts.
 
-**Before you can record a budget,** the programs, activities and projects (PAPs) must be in the Control panel. The Chief Accountant keeps it; ask them to add a PAP if it is missing.
+**Your sidebar.** **Your work**, at the top, lists the screens your office uses: the **Dashboard**, **Find a document**, **Document tracking**, the **Card file**, the budget screens and **Revenue monitoring**. Every other Finance screen is still there to open and read, in the groups below (**Accounts**, **Procurement planning**, **Inventory**, **Property**, **Disbursement**, **Revenue**, **Setup**): choose a group's name to unfold it. ATLAS remembers the groups you keep open, and a number beside a folded group counts what is waiting inside it. **Find a document** opens any document by its number.
+
+**Before you can record a budget,** the programs, activities and projects (PAPs) must be in Finance settings. The Chief Accountant keeps it; ask them to add a PAP if it is missing.
 
 > **Tip:** The **?** button at the top of every page opens these guides. The other offices have theirs: [Chief Accountant](accountant), [Cashier](cashier), [Supply Officer](supply-officer), [Approving Officer](approver).
 
@@ -28,7 +30,7 @@ This guide is for the Budget Officer and the budget office staff. In **ATLAS Fin
 
 Try this with the demo school: sign in as `budget.demo` (password `demo1234`).
 
-1. Open **Finance**. On the **Dashboard**, the **Waiting for you** box shows *1 obligation request to certify (Box B)*. The cards above show how much of the year's allotments is obligated and how much of the obligations is paid.
+1. Open **Finance**. On the **Dashboard**, the **Waiting for you** box at the top shows *1 obligation request to certify (Box B)*. The cards below it show how much of the year's allotments is obligated and how much of the obligations is paid.
 
 ![The budget officer's dashboard](budget-officer-dashboard.jpg)
 
@@ -69,7 +71,7 @@ You can correct an appropriation's amount only while nothing is released against
 3. Under **Against appropriation (optional)**, pick the appropriation it releases. Leave *None* for a sub-allotment received from another office.
 4. Choose **Record**.
 
-An allotment cannot be more than what is unreleased on its appropriation, and must match its fund, year, PAP and class. You can **Remove** an allotment only while nothing is obligated on it.
+An allotment cannot be more than what is unreleased on its appropriation, and must match its fund, year, PAP and class. You can **Remove** an allotment only while nothing is obligated on it; ATLAS names the allotment and its amount and asks you to confirm first.
 
 ### Compare the offices' plans with their budget
 
@@ -124,7 +126,7 @@ The office's row shows its **Allocated** amount and its **Balance**. Repeat for 
 
 Once an allotment has any allocation, it is **Distributed**: every request charged to it must name its responsibility center, and Box B refuses a request that is more than that office's balance. An allotment you do not distribute (for example, the PS allotment that payroll is charged to) works as before: Box B checks the allotment as a whole.
 
-The offices are the responsibility centers in the Control panel (**Funds & offices**); the Chief Accountant adds them.
+The offices are the responsibility centers in Finance settings (**Funds & offices**); the Chief Accountant adds them.
 
 ### Move an allocation to another office, or take it back
 
@@ -186,7 +188,7 @@ The tabs:
 - **RAOD**: one fund and one allotment class at a time, in date order, with running unobligated and unpaid balances and a recap by object code. Choose a reference to open the ORS or DV.
 - **Aging (FAR 3)**: unpaid obligations as of a date, in 0–30 days, 31–90 days, 91–365 days and Over 1 year.
 - **SCBAA**: original budget, adjustments, final budget and actual obligations.
-- **FRA** (Fund/Resource Allocation): each office's allocation of the year's allotments by fund, PAP and class, what it has obligated, its balance and the share used, with a total per office, the part not allocated, and a summary by class. The printed copy has *Prepared by* (the Budget Officer) and *Approved by* (the head of the agency) from the Control panel's signatories.
+- **FRA** (Fund/Resource Allocation): each office's allocation of the year's allotments by fund, PAP and class, what it has obligated, its balance and the share used, with a total per office, the part not allocated, and a summary by class. The printed copy has *Prepared by* (the Budget Officer) and *Approved by* (the head of the agency) from Finance settings' signatories.
 
 ![Aging of due and demandable obligations](budget-officer-aging.jpg)
 
@@ -202,47 +204,49 @@ The page then compares each month's collections with the targets (the basis of F
 
 ## Screens at a glance
 
-| Screen | What it is for |
-|---|---|
-| Dashboard | Budget utilization by class, cash by fund, and **Waiting for you**: requests to obligate |
-| Find a document | Type any document number (ORS/BURS, DV, PO…), a check number or a name |
-| Document tracking | Where each ORS/BURS and the other documents are now, how long each office kept them, and the ones sent to the Budget Office not yet received |
-| Card file | Payees and suppliers; add a card before preparing a request for a new payee |
-| Journal entries | The books, as the accountant posts them (view) |
-| Ledgers | One account's ledger (view) |
-| Trial balance | Per fund (view) |
-| Financial statements | The full set: position, performance, changes in net assets/equity, cash flows and the notes (view) |
-| Bank reconciliation | The accountant's reconciliations (view) |
-| Chart of accounts | Account and object codes |
-| Budget & allotments | Record appropriations, allotments and NCAs; see balances; distribute allotments to the offices (**By office**) |
-| Plan vs budget | Each office's PPMP beside its allocation, what it has requested and what is obligated |
-| Realignments | Move budget between appropriations or allotments on a document the approving officer approves |
-| Obligations | ORS/BURS: obligate (Box B), adjust, cancel, prepare |
-| Budget reports | SAAODB (FAR 1), RAOD, Aging (FAR 3), SCBAA, FRA |
-| PPMP | The offices' procurement plans and their versions (view) |
-| Annual procurement plan | The APP consolidated from the PPMPs (view) |
-| CSE price list | The year's prices of common-use supplies and equipment (view) |
-| Purchase requests | Requests from the offices |
-| Quotations (RFQ) | Requests for quotation and abstracts of quotations (view) |
-| Purchase orders | Orders and the obligation requests they send you |
-| Requisitions | Supplies requested from stock |
-| Stock | Supplies on hand |
-| Inventory reports | RSMI and the physical count |
-| Property | The school's PPE and semi-expendable property |
-| Depreciation | Monthly depreciation |
-| Property reports | Physical count reports of property, the RegSPI and the RSPI |
-| Disposals (IIRUSP) | Reports of unserviceable semi-expendable property (view) |
-| Disbursement vouchers | Payments charged to your obligations |
-| LDDAP-ADA | Lists of ADA payments |
-| Unreleased checks | Checks not yet received by the payee (view) |
-| Cash advances | Outstanding advances |
-| Taxes withheld | Taxes withheld and remitted |
-| Official receipts | Collections on official receipts |
-| Collections & deposits | Reports of collections and deposits |
-| Accountable forms | O.R. booklets |
-| Revenue monitoring | Collections against targets; set the targets |
-| Audit trail | Who did what in Finance (under *Control panel* in the sidebar) |
-| My accountabilities | Property in your custody and your own cash advances |
+The middle column says where each screen is in your sidebar: under **Your work** at the top, or in a group that you unfold by choosing its name.
+
+| Screen | In the sidebar | What it is for |
+|---|---|---|
+| Dashboard | Your work | Budget utilization by class, cash by fund, and **Waiting for you**: requests to obligate |
+| Find a document | Your work | Type any document number (ORS/BURS, DV, PO…), a check number or a name |
+| Document tracking | Your work | Where each ORS/BURS and the other documents are now, how long each office kept them, and the ones sent to the Budget Office not yet received |
+| Card file | Your work | Payees and suppliers; add a card before preparing a request for a new payee |
+| Journal entries | Accounts | The books, as the accountant posts them (view) |
+| Ledgers | Accounts | One account's ledger (view) |
+| Trial balance | Accounts | Per fund (view) |
+| Financial statements | Accounts | The full set: position, performance, changes in net assets/equity, cash flows and the notes (view) |
+| Bank reconciliation | Accounts | The accountant's reconciliations (view) |
+| Chart of accounts | Accounts | Account and object codes |
+| Budget & allotments | Your work | Record appropriations, allotments and NCAs; see balances; distribute allotments to the offices (**By office**) |
+| Plan vs budget | Your work | Each office's PPMP beside its allocation, what it has requested and what is obligated |
+| Realignments | Your work | Move budget between appropriations or allotments on a document the approving officer approves |
+| Obligations | Your work | ORS/BURS: obligate (Box B), adjust, cancel, prepare |
+| Budget reports | Your work | SAAODB (FAR 1), RAOD, Aging (FAR 3), SCBAA, FRA |
+| PPMP | Procurement planning | The offices' procurement plans and their versions (view) |
+| Annual procurement plan | Procurement planning | The APP consolidated from the PPMPs (view) |
+| CSE price list | Procurement planning | The year's prices of common-use supplies and equipment (view) |
+| Purchase requests | Inventory | Requests from the offices |
+| Quotations (RFQ) | Inventory | Requests for quotation and abstracts of quotations (view) |
+| Purchase orders | Inventory | Orders and the obligation requests they send you |
+| Requisitions | Inventory | Supplies requested from stock |
+| Stock | Inventory | Supplies on hand |
+| Inventory reports | Inventory | RSMI and the physical count |
+| Property | Property | The school's PPE and semi-expendable property |
+| Depreciation | Property | Monthly depreciation |
+| Property reports | Property | Physical count reports of property, the RegSPI and the RSPI |
+| Disposals (IIRUSP) | Property | Reports of unserviceable semi-expendable property (view) |
+| Disbursement vouchers | Disbursement | Payments charged to your obligations |
+| LDDAP-ADA | Disbursement | Lists of ADA payments |
+| Unreleased checks | Disbursement | Checks not yet received by the payee (view) |
+| Cash advances | Disbursement | Outstanding advances |
+| Taxes withheld | Disbursement | Taxes withheld and remitted |
+| Official receipts | Revenue | Collections on official receipts |
+| Collections & deposits | Revenue | Reports of collections and deposits |
+| Accountable forms | Revenue | O.R. booklets |
+| Revenue monitoring | Your work | Collections against targets; set the targets |
+| Finance audit log | Setup | Who did what in Finance |
+| My accountabilities | Me | Property in your custody and your own cash advances |
 
 ## Questions
 
@@ -272,6 +276,6 @@ The page then compares each month's collections with the targets (the basis of F
 
 **Why can't I realign a GAA appropriation?** Appropriations of fund 01 are made by Congress. The school realigns allotments, with the approval the table under [Realign the budget](#realign-the-budget) gives.
 
-**Why can't I record a budget?** The PAP is missing. The Chief Accountant adds it under **Control panel → Funds & offices**.
+**Why can't I record a budget?** The PAP is missing. The Chief Accountant adds it under **Finance settings → Funds & offices**.
 
 **Where do I look up a document from a paper form?** **Find a document**: type the number, or part of the payee's name.

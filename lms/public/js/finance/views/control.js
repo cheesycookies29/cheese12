@@ -1,4 +1,4 @@
-// Control panel: the entity and fiscal year, fund clusters, responsibility centers, PAPs, bank
+// Finance settings: the entity and fiscal year, fund clusters, responsibility centers, PAPs, bank
 // accounts, fees, signatories, document numbering, withholding tax rates, thresholds, period
 // locks and year-end closing, Finance user accounts — and the audit trail.
 import { api } from '../../api.js';
@@ -102,7 +102,7 @@ export async function controlView(el, _p, query) {
       <p class="muted small">Administrators can do everything. Separation of duties: the voucher's approving officer must be someone other than its preparer and certifier; a purchase request is not approved by its requester.</p></section>`;
   }
   mount(el, html`
-    ${pageHead('Control panel', `Settings that make ${brandProduct('Finance')} fit the school's accounting department.`)}
+    ${pageHead('Finance settings', `Settings that make ${brandProduct('Finance')} fit the school's accounting department.`)}
     <nav class="tabs">${TABS.filter(([k]) => k === 'periods' || k === 'cashflow' || can('finance.settings')).map(([k, l]) => html`<a href="#/control?tab=${k}" class="${k === tab ? 'active' : ''}">${l}</a>`)}</nav>
     ${body}`);
   if (usersData) controlUsers(el, usersData, reload);
@@ -198,7 +198,7 @@ function controlUsers(el, d, reload) {
 export async function auditView(el, _p, query) {
   const list = await api.get(`/api/finance/audit?q=${encodeURIComponent(query.q || '')}`);
   mount(el, html`
-    ${pageHead('Audit trail', 'Who did what in Finance, newest first (the last 500 matching actions).')}
+    ${pageHead('Finance audit log', 'Who did what in Finance, newest first (the last 500 matching actions).')}
     <form class="toolbar" id="f"><input type="search" name="q" value="${query.q || ''}" placeholder="Action or person" /><button class="btn">${icon('search', 16)} Find</button></form>
     <div class="card"><table class="table compact"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
       <tbody>${list.map((a) => html`<tr><td class="nowrap">${fmtDate(a.at.slice(0, 10))}<small>${new Date(a.at).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}</small></td><td>${a.by}</td><td>${a.action}</td></tr>`)}</tbody></table></div>`);

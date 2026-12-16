@@ -7,7 +7,7 @@
 //     prior-period error, recognized directly, other, or beginning balances);
 //   - the Statement of Cash Flows by the direct method (PL-94): every posted entry that changes cash
 //     (the 101 accounts) is classified by its counter-lines, with an activity map per account the
-//     accountant can change (Control panel → Cash flow map); a payment of accounts payable made on a
+//     accountant can change (Finance settings → Cash flow map); a payment of accounts payable made on a
 //     delivery (IAR) is traced to what was delivered, so property bought lands in investing;
 //     beginning and ending cash are reconciled with the books, and a difference is shown;
 //   - the Notes to the Financial Statements (PL-94): a template the accountant writes each year, with
@@ -536,7 +536,7 @@ export function registerStatementsRoutes(route, fx) {
       ], { total: false }),
     };
   }
-  // The default narrative, from the Control panel's settings: the accountant rewrites it.
+  // The default narrative, from Finance settings: the accountant rewrites it.
   function defaultText(key, year) {
     const s = S();
     const e = { ...s.entity, name: s.entity.name || D().settings.schoolName || 'The agency' };

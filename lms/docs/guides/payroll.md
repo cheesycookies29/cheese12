@@ -191,7 +191,7 @@ Each step shows its document number, amount and status. Finance's officers find 
 3. Use **Try it** to check the result for a salary grade and step.
 4. Choose **Save payroll setup**.
 
-Changes apply to new runs and to drafts when you recompute; finalized runs keep the rules they were computed with. To change the **Payroll system** or **Pay frequency**, first finalize or delete the draft runs: ATLAS refuses while there are any. The payroll fund must be one of the fund clusters switched on in Finance's Control panel. **Restore default rates** fills in the current GSIS, PhilHealth and Pag-IBIG rates, PERA and bonus amounts and the TRAIN tax tables, without saving. The salary schedule is read-only.
+Changes apply to new runs and to drafts when you recompute; finalized runs keep the rules they were computed with. To change the **Payroll system** or **Pay frequency**, first finalize or delete the draft runs: ATLAS refuses while there are any. The payroll fund must be one of the fund clusters switched on in Finance settings. **Restore default rates** fills in the current GSIS, PhilHealth and Pag-IBIG rates, PERA and bonus amounts and the TRAIN tax tables, without saving. The salary schedule is read-only.
 
 ![Payroll setup](payroll-setup.jpg)
 

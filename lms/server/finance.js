@@ -1,6 +1,6 @@
 // ATLAS Finance (/finance/): government accounting for a state university or college, following
 // the COA Government Accounting Manual for NGAs, DBM budget execution and BIR withholding rules.
-// This file is the core: settings (the Control panel), the card file (suppliers, payees and
+// This file is the core: settings (the Finance settings screen), the card file (suppliers, payees and
 // accountable officers), the chart of accounts, journal entry vouchers and the books (general
 // ledger, subsidiary ledgers, trial balance, financial statements), bank reconciliation, period
 // locks and year-end closing. The other modules register their routes from:
@@ -139,7 +139,7 @@ export function registerFinanceRoutes(route, ctx) {
     cardName: (id) => byId(data().finCards, id)?.name || '',
     cardOfUser: (userId) => data().finCards.find((c) => c.userId === userId && c.status !== 'inactive') || null,
     fund(code) {
-      if (!S().funds.includes(code)) fail(`Fund cluster ${code || '(none)'} is not in use. Switch it on in the Control panel.`);
+      if (!S().funds.includes(code)) fail(`Fund cluster ${code || '(none)'} is not in use. Switch it on in Finance settings.`);
       return code;
     },
     date(v, label = 'Date') {
@@ -155,7 +155,7 @@ export function registerFinanceRoutes(route, ctx) {
     },
     assertOpen(date) {
       const lock = S().lockedThrough;
-      if (lock && date.slice(0, 7) <= lock) fail(`The books are closed through ${monthLabel(lock)}. Date it after, or reopen the period in the Control panel.`);
+      if (lock && date.slice(0, 7) <= lock) fail(`The books are closed through ${monthLabel(lock)}. Date it after, or reopen the period in Finance settings.`);
     },
     office: (code) => S().offices.find((o) => o.code === code) || null,
     signatory: (key) => S().signatories[key] || { name: '', title: '' },
@@ -266,7 +266,7 @@ export function registerFinanceRoutes(route, ctx) {
     },
   };
 
-  // ----- Settings and the Control panel -----
+  // ----- Finance settings -----
   const THRESHOLD_LABELS = { capitalization: 'The capitalization threshold', semiHighValue: 'The semi-expendable high-value threshold', residualRate: 'The residual value rate', depositDays: 'Days to deposit collections', svpLimit: 'The small value procurement limit', directAcquisitionLimit: 'The direct acquisition limit', svpPostingThreshold: 'The PhilGEPS posting threshold' };
   const publicSettings = () => ({
     ...S(),
@@ -341,7 +341,7 @@ export function registerFinanceRoutes(route, ctx) {
       const next = codeList(body.offices, 'office').map((o) => ({ code: o.code, name: o.name, head: text(o.head, 120) }));
       keepUsed(s.offices.map((o) => o.code), next.map((o) => o.code), 'office', 'Office');
       s.offices = next;
-      if (s.notedByOffice && body.notedByOffice === undefined && !next.some((o) => o.code === s.notedByOffice)) fail(`Office ${s.notedByOffice} signs "Noted by" on the cashier's reports (Control panel → Signatories). Pick another office there first.`);
+      if (s.notedByOffice && body.notedByOffice === undefined && !next.some((o) => o.code === s.notedByOffice)) fail(`Office ${s.notedByOffice} signs "Noted by" on the cashier's reports (Finance settings → Signatories). Pick another office there first.`);
     }
     if (body.paps) {
       const next = codeList(body.paps, 'program/activity/project', 30).map((p) => ({ code: p.code, name: p.name }));
@@ -475,7 +475,7 @@ export function registerFinanceRoutes(route, ctx) {
     return journalView(j);
   });
 
-  // ----- Finance accounts (users) from the Control panel -----
+  // ----- Finance accounts (users) from Finance settings -----
   const financeAccount = (u) => ({ ...publicUser(u), roleLabel: ROLES[u.role]?.label || u.role, status: u.status, lastLoginAt: u.lastLoginAt || null, permissions: financePermissions(u) });
   route('GET', '/api/finance/users', 'finance:finance.settings', () => ({
     users: data().users.filter((u) => FINANCE_ROLES.includes(u.role)).sort((a, b) => a.name.localeCompare(b.name)).map(financeAccount),

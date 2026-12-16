@@ -87,7 +87,7 @@ export function addFinanceDemo(data, ctx) {
   const H = as(head);
   const userBy = (username, name) => data.users.find((u) => u.demo && (u.username === username || u.name === name));
 
-  // ----- Control panel -----
+  // ----- Finance settings -----
   const s = A.put('/api/finance/settings', {
     entity: { name: data.settings.schoolName, agencyCode: '08 099 0000000', address: 'San Jose, Pili, Camarines Sur 4418', tin: '000-123-456-000' },
     fiscalYear: Y,

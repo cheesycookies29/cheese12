@@ -4,7 +4,7 @@
 // (COA Circular 2015-007) and the Updated Revised Chart of Accounts (COA Circular 2020-001),
 // COA-DBM Joint Circular 2013-1 (ORS/BURS, registries), DBM budget execution, BIR withholding
 // on government money payments, COA Circular 2022-004 (semi-expendable property).
-// Each school can change rates, thresholds, signatories and numbering in the Control panel.
+// Each school can change rates, thresholds, signatories and numbering in Finance settings.
 
 // ----- Fund clusters (GAM Vol. I, Chapter 1) -----
 export const FUND_CLUSTERS = [
@@ -588,7 +588,7 @@ export const FINANCE_PERMISSION_LABELS = [
   ['finance.disburse', 'Disbursement: vouchers, checks and LDDAP-ADA, cash advances, tax remittances'],
   ['finance.collect', 'Revenue: official receipts, collections and deposits, accountable forms'],
   ['finance.approve', 'Approving officer: purchase requests and orders, vouchers (Box D)'],
-  ['finance.settings', 'Control panel: entity, funds, offices, signatories, numbering, taxes, periods, users'],
+  ['finance.settings', 'Finance settings: entity, funds, offices, signatories, numbering, taxes, periods, users'],
 ];
 
 export const CARD_KINDS = [

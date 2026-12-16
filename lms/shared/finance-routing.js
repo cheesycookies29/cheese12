@@ -4,7 +4,7 @@
 // - The documents that move between offices, and carry files: PR, PO, IAR, ORS/BURS, DV, liquidation.
 // - The routing offices: the offices a document passes through (Supply, BAC, Budget, Accounting,
 //   Cashier, the head of agency). Each names the Finance permission its people have, so only that
-//   office's people can say "Received" for it. The Control panel's responsibility centers (the
+//   office's people can say "Received" for it. Finance settings' responsibility centers (the
 //   requesting offices) are routing offices too, open to anyone who can see the document.
 // - The required attachments per transaction type, checked at Box C of the voucher. The built-in
 //   lists are ATLAS's default, based on COA Circular 2012-001 (documentary requirements for common
