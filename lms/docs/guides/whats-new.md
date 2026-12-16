@@ -17,6 +17,8 @@ A review of every screen, for every kind of user, on computers and phones, in li
 - **Keyboard and screen readers.** **Skip to content** is the first link on every page, a new page starts at its heading, form errors are read aloud and put you in the box to correct, every box and filter has a name, and the phone menu keeps the focus inside it. See [Getting started](getting-started#questions).
 - **Long settings pages** have **On this page** buttons that jump to each section, and the Save button stays in view once you change something. See [HR](hr#change-hr-settings), [Payroll](payroll#change-payroll-setup) and [Administrator](admin#change-school-settings-and-branding).
 - **My profile** and **My security** open in the system you are in. See [Getting started](getting-started#see-your-profile).
+- **Finance filters have names** for screen readers, and date filters show their label (**As of**, **Month**, **From**, **To**) on the Trial balance, Ledgers, Bank reconciliation, Taxes withheld and Inventory reports. Headings follow in order. See [Accountant](accountant#screens-at-a-glance).
+- **Phones: lists start higher.** In Finance and People, filters share a row two by two and the search box keeps **Show** beside it; on very narrow screens the top bar's icons no longer cover the logo.
 - Help guides no longer scroll sideways on a phone; past events in News & events are marked *Past* instead of greyed out; My day shows leave balances in days.
 
 **Look and print**
@@ -27,6 +29,8 @@ A review of every screen, for every kind of user, on computers and phones, in li
 - **Admin panel:** the add buttons read **Add term**, **Add section**, **Add user** and so on, with a plus icon. **SF10** fits a phone screen, and dates in tables no longer break across two lines.
 
 **Learn, Academic and People**
+- **People: filters above the list** in Clearances, Clock-in locations, Due dates, Learning & development, Leave & approvals, Performance, Rewards & recognition, Attendance (DTR) and My attendance, as in Employees and Plantilla. See [HR](hr#screens-at-a-glance).
+- **Academic reports: CSV and Print at the top right**, and left out of the printout. See [Registrar](registrar#run-a-report).
 - **Approve several enrollment requests at once**: tick them and choose **Approve selected**. See [Registrar](registrar#approve-reject-or-drop-enrollments).
 - **Teachers: My sections is now My classes**, the name students see. See [Teacher](teacher#screens-at-a-glance).
 - **People: the HR list of openings is Recruitment → Manage job openings**; **Job openings** under **Me** is where employees apply. Removing a clearance file asks first. See [HR](hr#job-openings-and-applications).
@@ -66,6 +70,7 @@ A review of the code by six specialists, and a security test, led to these chang
 - **Realignments need the right approval.** A GAA appropriation is not realigned; moving a fund 01 allotment to another class or PAP needs the DBM approval's reference and date, and income and trust funds need a Board of Regents resolution. See [Realign the budget](budget-officer#realign-the-budget) and [Approve a realignment](approver#approve-a-realignment).
 - **Plan vs budget by fund.** Each fund cluster has its own table. See [Budget officer](budget-officer#compare-the-offices-plans-with-their-budget).
 - **Purchases keep to the plan's mode**, unless a change of mode is recorded; one APP line cannot be split to stay under a mode's ceiling; an SVP RFQ above the PhilGEPS posting threshold (₱50,000, in **Finance settings → Taxes & rules**) needs its posting reference. See [Issue an RFQ](supply-officer#issue-a-request-for-quotation-rfq).
+- **A purchase order cannot go over its request by a rounding**: it is checked against the request's exact quantity, to 4 decimals.
 - **PPMP lines** need a mode of procurement, and quantities take up to 4 decimals. An office's first allocation must cover what it already obligated.
 - **NCA validity.** After an NCA's *Valid until* date, its unused cash is not paid out on a fund 01 voucher. See [Record an NCA](budget-officer#record-an-nca).
 
@@ -83,6 +88,7 @@ A review of the code by six specialists, and a security test, led to these chang
 - **The page-leave log, tightened.** Switching it off hides what was recorded and offers to delete it; old entries are deleted daily; students see what was recorded about them. See [Administrator](admin#decide-whether-quizzes-may-record-students-leaving-the-page), [Student](student#take-a-quiz-or-exam) and [Teacher](teacher#make-an-exam-harder-to-copy).
 - **Class content stays in its campus.** Registrars copy between sections of their own campus. See [Registrar](registrar#copy-class-content-from-one-section-to-another).
 - **Faculty evaluation export: token or identity, never both.** See [Registrar](registrar#export-the-faculty-evaluation-list).
+- **Grade changes and credited subjects are in the sealed audit trail** with the grade before and after. See [Registrar](registrar#credit-a-subject-for-a-transferee) and [Dean](dean#decide-a-grade-change-or-an-inc-completion).
 - **Old records and basic education.** Whoever prepares a batch cannot approve it ([Dean](dean#approve-old-records)); a finalized school year is corrected by two people ([Registrar](registrar#correct-a-finalized-school-year)); a campus, term or program still in use cannot be deleted; graduations, old records and basic education entries are in the sealed audit trail.
 
 ### The missing pieces of the procurement, cash and Learn requests (16 December)
