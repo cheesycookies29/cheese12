@@ -59,7 +59,7 @@ async function office(env) {
   const approved = async (amount, date, extra = {}) => {
     const ors = await obligate(amount, date);
     const dv = await cash.post('/api/finance/dvs', { fund: '01', payeeId: janitor.id, orsId: ors.id, gross: amount, nature: 'services', mode: 'check', office: 'ADM', particulars: `Payment ${amount}`, date, submit: true, ...extra });
-    await acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, date });
+    await acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher', date });
     await head.post(`/api/finance/dvs/${dv.id}/approve`);
     return dv;
   };
@@ -153,9 +153,9 @@ test('a voucher paid in cash is certified only against the chosen officer\'s own
     return f.cash.post('/api/finance/dvs', { fund: '01', payeeId: f.janitor.id, orsId: ors.id, gross: 5000, nature: 'services', mode: 'cash', officerId, office: 'ADM', particulars: 'Cash payment', date: '2026-08-05', submit: true });
   };
   const byBen = await cashDv(ben.id);
-  await assert.rejects(f.acct.post(`/api/finance/dvs/${byBen.id}/certify`, { docsComplete: true, date: '2026-08-05' }), /Not enough cash: .* of Ben Disbursing has ₱0\.00 available/);
+  await assert.rejects(f.acct.post(`/api/finance/dvs/${byBen.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher', date: '2026-08-05' }), /Not enough cash: .* of Ben Disbursing has ₱0\.00 available/);
   const byAna = await cashDv(ana.id);
-  const ok = await f.acct.post(`/api/finance/dvs/${byAna.id}/certify`, { docsComplete: true, date: '2026-08-05' });
+  const ok = await f.acct.post(`/api/finance/dvs/${byAna.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher', date: '2026-08-05' });
   assert.equal(ok.status, 'certified');
 });
 
