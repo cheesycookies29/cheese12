@@ -79,9 +79,12 @@ test('a Finance change that fails after waiting never erases what someone else s
   const second = make();
   const price = f.supply.post('/api/finance/price-list', { fy: 2026, code: 'P-1', description: 'Paper, A4', unit: 'ream', price: 250 });
   const results = await Promise.allSettled([first, second, price]);
-  assert.equal(results[0].status, 'fulfilled');
-  assert.equal(results[1].status, 'rejected');
-  assert.match(results[1].reason.message, /username|taken|already/i);
+  // Whichever password hash finishes first wins; the other is refused.
+  const made = results.slice(0, 2).filter((r) => r.status === 'fulfilled');
+  const refused = results.slice(0, 2).filter((r) => r.status === 'rejected');
+  assert.equal(made.length, 1);
+  assert.equal(refused.length, 1);
+  assert.match(refused[0].reason.message, /username|taken|already/i);
   assert.equal(results[2].status, 'fulfilled');
   assert.ok(JSON.stringify(await f.supply.get('/api/finance/price-list?fy=2026')).includes('P-1'), 'the price added meanwhile is kept');
   assert.ok((await f.acct.get('/api/finance/audit')).some((a) => /Created .* account twin/.test(a.action)), 'the first account\'s audit entry is kept');

@@ -90,7 +90,7 @@ test('no unlabelled input, select or textarea in Learn, the Admin panel, People,
   assert.match(read('js/portal/views/classes.js'), /aria-label="Final grade for \$\{r\.student\.name\}"/);
   assert.match(read('js/portal/views/classes.js'), /id="date" aria-label="Attendance date"/);
   assert.match(read('js/hris/views/time.js'), /id="f-emp" aria-label="Employee"/);
-  assert.match(read('js/finance/views/revenue.js'), /id="stud" aria-label="Matching students"/);
+  assert.match(read('js/finance/views/revenue.js'), /<label for="stud"[^>]*>Matching students<\/label>/); // the Issue O.R. student list has a visible label
   assert.match(read('js/finance/views/revenue.js'), /id="stud-found" role="status" aria-live="polite"/);
 });
 
