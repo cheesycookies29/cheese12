@@ -126,6 +126,10 @@ test('IIRUSP, RegSPI and RSPI: several items on one report, two people, the regi
   await assert.rejects(f.supply.put(`/api/finance/iirusps/${r.id}/disposition`, { date: '2026-09-15', witness: 'COA Auditor', sales: { [printer.id]: { amount: 1600 } } }), /official receipt number/);
   await assert.rejects(f.supply.put(`/api/finance/iirusps/${r.id}/disposition`, { date: '2026-09-15' }), /witnessed/);
   assert.ok((await f.supply.get(`/api/finance/find?q=${r.no}`)).some((x) => x.href === `/iirusps/${r.id}`), 'Find a document finds the IIRUSP');
+  // The sale's O.R. is one issued in ATLAS, for the fund, coded to Sale of Unserviceable Property.
+  await assert.rejects(f.supply.put(`/api/finance/iirusps/${r.id}/disposition`, { date: '2026-09-15', witness: 'COA Auditor', sales: { [printer.id]: { orNo: '8812345', amount: 1600 } } }), /O\.R\. 8812345 is not an official receipt issued in ATLAS/);
+  env.db.data.finReceipts.push({ id: 'or-sale', no: '8812345', fund: '01', date: '2026-09-15', status: 'issued', lines: [{ code: '40601020', amount: 1600 }], total: 1600 });
+  await assert.rejects(f.supply.put(`/api/finance/iirusps/${r.id}/disposition`, { date: '2026-09-15', witness: 'COA Auditor', sales: { [printer.id]: { orNo: '8812345', amount: 1700 } } }), /add up to ₱1,700/);
   const done = await f.supply.put(`/api/finance/iirusps/${r.id}/disposition`, { date: '2026-09-15', witness: 'COA Auditor', sales: { [printer.id]: { orNo: '8812345', amount: 1600 } } });
   assert.deepEqual([done.disposition.witness, done.items[1].orNo, done.totalSales], ['COA Auditor', '8812345', 1600]);
 

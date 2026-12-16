@@ -284,7 +284,7 @@ test('Finance: purchase requests, requisitions and vouchers wait for the right o
   await cashier.put(`/api/finance/dvs/${waiting.id}`, { submit: true });
   assert.equal(await count(accountant), 0, 'saving a submitted voucher again tells nobody');
   await readAll(head);
-  await accountant.post(`/api/finance/dvs/${waiting.id}/certify`, { docsComplete: true });
+  await accountant.post(`/api/finance/dvs/${waiting.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher' });
   assert.match((await newest(head)).title, /^Teresita Lopez certified DV \S+ for \S/);
   assert.equal((await newest(head)).body, 'Waiting for your approval (Box D)');
   assert.equal(await count(cashier), 1, 'the preparer hears only of the approval');

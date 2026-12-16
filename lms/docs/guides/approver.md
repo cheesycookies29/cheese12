@@ -56,7 +56,7 @@ Try this with the demo school: sign in as `head.demo` (password `demo1234`).
 
 The voucher is ready for the cashier to pay by check or on an LDDAP-ADA. If something is wrong, do not approve it: ask the cashier or the Chief Accountant to correct or cancel it. Only they can cancel a voucher.
 
-Under the voucher, **Required attachments** shows what Box C found, and **Attachments** its files and those of the ORS/BURS, PO, IAR and PR. When you send the signed voucher on, choose **Forward…** under **Routing** and pick the *Cashier's Office*: the cashier sees it under **Document tracking** and says **Received** when it arrives.
+Under the voucher, **Required attachments** shows what Box C found, and **Attachments** its files and those of the ORS/BURS, PO, IAR and PR. If the accountant certified with a required document missing, the printed voucher says so beside Box C (*Lacking: …*, with the reason) and leaves *Supporting documents complete* unticked: read it before you approve. When you send the signed voucher on, choose **Forward…** under **Routing** and pick the *Cashier's Office*: the cashier sees it under **Document tracking** and says **Received** when it arrives.
 
 ### Approve a purchase request
 
@@ -132,7 +132,7 @@ From a voucher you can open its payee's card (**Card file**) to see everything p
 
 1. On the **Dashboard**, **Waiting for you** lists the disposals to approve; or open **Property** and pick *Reported for disposal*.
 2. Open the item and check the IIRUP: the mode of disposal, who inspected it, and who reported it.
-3. Choose **Approve disposal** and the date. The item comes off the books.
+3. Choose **Approve disposal** and the date. The item comes off the books: its book value is an impairment loss, or, for a transfer without cost to another agency, it goes against Accumulated Surplus/(Deficit).
 
 To refuse, choose **Do not approve** and give the reason; the item stays on the books. You cannot approve a disposal you reported yourself.
 

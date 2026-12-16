@@ -22,10 +22,12 @@
 // person who added it while the document is a draft; after that it can only be marked superseded,
 // with a reason, and stays. Once the voucher is certified (Box C), a file added to it needs a note.
 //
-// Required attachments (Box C). Each transaction type has a list (COA Circular 2012-001; the Chief
-// Accountant changes it). At Box C the list shows each requirement met (a file, or the record in
-// ATLAS) or missing; certifying with one missing asks the accountant for the reason, which is kept
-// on the voucher. It does not block: the signed paper may still be the official copy.
+// Required attachments (Box C). Each transaction type has a list (ATLAS's default list based on COA
+// Circular 2012-001; the Chief Accountant confirms and changes it). At Box C the list shows each
+// requirement met (a file, or the record in ATLAS: the RFQ and the awarded abstract a PO was made from
+// count) or missing; certifying with one missing asks the accountant for the reason, which is kept
+// on the voucher. It does not block (the signed paper may still be the official copy), but the
+// voucher then prints the supporting documents as lacking, never as complete.
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -198,12 +200,20 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
     const type = txType(d);
     const chain = ancestors('dv', d);
     const rec = (kk) => chain.find((x) => x.kind === kk)?.doc || null;
-    const records = { ors: rec('ors'), pr: rec('pr'), po: rec('po'), iar: rec('iar'), payroll: (D().payrollRuns || []).find((r) => r.finance?.dvId === d.id) || null };
+    const po = rec('po');
+    // The abstract a PO was made from (its award approved), and the RFQ it canvassed.
+    const abstract = po?.abstractId ? (D().finAbstracts || []).find((a) => a.id === po.abstractId && a.status !== 'cancelled') || null : null;
+    const rfqId = po?.rfqId || abstract?.rfqId;
+    const rfq = rfqId ? (D().finRfqs || []).find((r) => r.id === rfqId && r.status !== 'cancelled') || null : null;
+    const records = { ors: rec('ors'), pr: rec('pr'), po, iar: rec('iar'), rfq, abstract, payroll: (D().payrollRuns || []).find((r) => r.finance?.dvId === d.id) || null };
+    const recordName = (k, r) => (k === 'payroll' ? 'Payroll in ATLAS People'
+      : k === 'abstract' ? `Abstract of quotations ${r.no}${r.status === 'awarded' ? `, award approved ${r.awardDate || ''}`.trimEnd() : ''}`
+        : k === 'rfq' ? `RFQ ${r.no}${r.quotes?.length ? `, ${r.quotes.length} quotation${r.quotes.length === 1 ? '' : 's'}` : ''}` : docName(k, r));
     const files = [{ kind: 'dv', doc: d }, ...chain].flatMap((x) => attsOf(x.kind, x.doc.id).filter(active).map((a) => ({ a, from: docName(x.kind, x.doc) })));
     const items = (R().checklists[type] || []).map((i) => {
       if (i.record && RECORDS[i.record]) {
         const r = records[i.record];
-        const ref = r ? (i.record === 'payroll' ? 'Payroll in ATLAS People' : docName(i.record, r)) : '';
+        const ref = r ? recordName(i.record, r) : '';
         // A record not in ATLAS (e.g. a purchase made before ATLAS) can still be met by a file.
         const f = r ? [] : files.filter(({ a }) => a.reqId === i.id || norm(a.label) === norm(i.label));
         return { id: i.id, label: i.label, required: Boolean(i.required), record: i.record, met: Boolean(r) || f.length > 0, ref, files: f.map(({ a, from }) => ({ id: a.id, name: a.name, from })) };
@@ -221,7 +231,8 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
       if (c.missing.length && R().checkAtBoxC && !reason) {
         fail(`Required attachments are missing: ${c.missing.join('; ')}. Attach them, or give the reason for certifying without them (for example, the signed originals are with the paper voucher).`);
       }
-      d.boxCCheck = { type: c.type, typeLabel: c.typeLabel, missing: c.missing, reason: c.missing.length ? reason : '', at: stamp(), by: user.name };
+      // incomplete: the voucher prints the supporting documents as lacking, with this list.
+      d.boxCCheck = { type: c.type, typeLabel: c.typeLabel, missing: c.missing, incomplete: c.missing.length > 0, reason: c.missing.length ? reason : '', at: stamp(), by: user.name };
       if (c.missing.length) fx.audit(user, `Box C with required attachments missing (${c.missing.join('; ')})${reason ? `. Reason: ${reason}` : ''}`, { kind: 'dv', ref: d.id });
     },
     checklist,
@@ -231,8 +242,9 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
   function requirementOptions(k, d) {
     const seen = new Set();
     const out = [];
+    // The RFQ and the abstract are also often on paper (a purchase made outside ATLAS's RFQ): a file can meet them.
     const add = (i) => {
-      if (i.record || seen.has(i.id)) return;
+      if ((i.record && !['rfq', 'abstract'].includes(i.record)) || seen.has(i.id)) return;
       seen.add(i.id);
       out.push({ id: i.id, label: i.label });
     };
@@ -601,7 +613,8 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
         ['forwarded', 'HEAD', addDays(paidPo.date, 2), '14:45', head, 'Box D signed', 'CASHIER'], ['received', 'CASHIER', addDays(paidPo.date, 2), '15:30', cash, 'Check prepared'],
         ['forwarded', 'CASHIER', paid, '16:10', cash, 'Paid; check released', 'ACCOUNTING'], ['received', 'ACCOUNTING', addDays(paid, 1), '08:20', acct], ['filed', 'ACCOUNTING', addDays(paid, 1), '09:00', acct, 'Filed with the JEV'],
       ].sort((x, y) => `${x[2]}${x[3]}`.localeCompare(`${y[2]}${y[3]}`)));
-      paidPo.boxCCheck = { type: 'goods', typeLabel: typeLabel('goods'), missing: [], reason: '', at: at(notAfter(addDays(paidPo.date, 1)), '16:15'), by: acct.name };
+      paidPo.docsComplete = true;
+      paidPo.boxCCheck = { type: 'goods', typeLabel: typeLabel('goods'), missing: [], incomplete: false, reason: '', at: at(notAfter(addDays(paidPo.date, 1)), '16:15'), by: acct.name };
     }
 
     // 2. Agricultural supplies: certified, then with the head's office for Box D longer than it should be.
@@ -615,7 +628,9 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
         ['forwarded', 'CASHIER', atHead.date, '14:20', cash, 'With PO, IAR and the delivery receipt', 'ACCOUNTING'], ['received', 'ACCOUNTING', addDays(atHead.date, 1), '08:40', acct],
         ['forwarded', 'ACCOUNTING', cert, '15:10', acct, 'Box C signed', 'HEAD'], ['received', 'HEAD', addDays(cert, 1), '09:15', head, 'For Box D'],
       ]);
-      atHead.boxCCheck = { type: 'goods', typeLabel: typeLabel('goods'), missing: ['Abstract of quotations or canvass (or the BAC resolution and notice of award)'], reason: 'The abstract is with the BAC Secretariat; paper copy attached to the voucher', at: at(notAfter(cert), '15:05'), by: acct.name };
+      // Certified with the abstract lacking: the printed voucher says so beside Box C.
+      atHead.docsComplete = false;
+      atHead.boxCCheck = { type: 'goods', typeLabel: typeLabel('goods'), missing: ['Abstract of quotations or canvass (or the BAC resolution and notice of award)'], incomplete: true, reason: 'The abstract is with the BAC Secretariat; paper copy attached to the voucher', at: at(notAfter(cert), '15:05'), by: acct.name };
     }
 
     // 3. Janitorial services for the enrollment period: with the accounting office for Box C, one paper missing.
@@ -633,7 +648,8 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
       file('dv', travel, 'Approved itinerary of travel', 'itinerary', 'Itinerary of travel.pdf', ['Day 1: travel to Manila', 'Days 2-3: conference', 'Day 4: return'], cash, travel.date, '08:52');
       log('dv', travel, [['forwarded', 'CASHIER', travel.date, '09:00', cash, '', 'ACCOUNTING'], ['received', 'ACCOUNTING', travel.date, '10:10', acct], ['forwarded', 'ACCOUNTING', travel.date, '11:30', acct, 'Box C signed', 'HEAD'], ['received', 'HEAD', travel.date, '13:00', head], ['forwarded', 'HEAD', travel.date, '14:00', head, 'Box D signed', 'CASHIER'], ['received', 'CASHIER', travel.date, '14:25', cash, 'Check prepared'],
         ['forwarded', 'CASHIER', travel.paidDate || travel.date, '15:40', cash, 'Paid; check released', 'ACCOUNTING'], ['received', 'ACCOUNTING', addDays(travel.paidDate || travel.date, 1), '08:30', acct], ['filed', 'ACCOUNTING', addDays(travel.paidDate || travel.date, 1), '09:10', acct, 'Recorded and filed; liquidation due after the trip']]);
-      travel.boxCCheck = { type: 'ca-travel', typeLabel: typeLabel('ca-travel'), missing: [], reason: '', at: at(notAfter(travel.date), '11:25'), by: acct.name };
+      travel.docsComplete = true;
+      travel.boxCCheck = { type: 'ca-travel', typeLabel: typeLabel('ca-travel'), missing: [], incomplete: false, reason: '', at: at(notAfter(travel.date), '11:25'), by: acct.name };
     }
     // The special disbursing officer's advance: its liquidation carries the receipts.
     const liq = D().finLiquidations.find((l) => l.demo && l.expenses > 0);

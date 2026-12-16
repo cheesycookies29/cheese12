@@ -7,8 +7,9 @@
 //   office's people can say "Received" for it. The Control panel's responsibility centers (the
 //   requesting offices) are routing offices too, open to anyone who can see the document.
 // - The required attachments per transaction type, checked at Box C of the voucher. The built-in
-//   lists follow COA Circular 2012-001 (documentary requirements for common government
-//   transactions), shortened to what the Chief Accountant ticks; the Chief Accountant changes them.
+//   lists are ATLAS's default, based on COA Circular 2012-001 (documentary requirements for common
+//   government transactions) and shortened; they are not the circular itself. The Chief Accountant
+//   confirms them against the circular and changes them.
 
 export const DOC_KINDS = {
   pr: { label: 'Purchase request', short: 'PR' },
@@ -61,10 +62,13 @@ export const TRANSACTION_TYPE_IDS = TRANSACTION_TYPES.map(([id]) => id);
 export const typeLabel = (id) => TRANSACTION_TYPES.find(([k]) => k === id)?.[1] || id;
 
 // Requirements met by a record in ATLAS rather than by a file: the voucher's own obligation, and
-// the purchase request, purchase order and delivery (IAR) it pays, or the payroll it comes from.
+// the purchase request, request for quotation, abstract (with its approved award), purchase order
+// and delivery (IAR) it pays, or the payroll it comes from.
 export const RECORDS = {
   ors: 'The obligation request (ORS/BURS) in ATLAS',
   pr: 'The purchase request in ATLAS',
+  rfq: 'The request for quotation in ATLAS, with its quotations',
+  abstract: 'The abstract of quotations in ATLAS, with its approved award',
   po: 'The purchase order in ATLAS',
   iar: 'The Inspection and Acceptance Report in ATLAS',
   payroll: 'The payroll in ATLAS People',
@@ -76,7 +80,8 @@ export const DEFAULT_CHECKLISTS = {
   goods: [
     ORS,
     { id: 'pr', label: 'Approved purchase request', required: true, record: 'pr' },
-    { id: 'abstract', label: 'Abstract of quotations or canvass (or the BAC resolution and notice of award)', required: true },
+    { id: 'rfq', label: 'Request for quotation and the quotations received (alternative modes)', required: false, record: 'rfq' },
+    { id: 'abstract', label: 'Abstract of quotations or canvass (or the BAC resolution and notice of award)', required: true, record: 'abstract' },
     { id: 'po', label: 'Purchase order or contract, accepted by the supplier', required: true, record: 'po' },
     { id: 'invoice', label: 'Sales invoice or official receipt', required: true },
     { id: 'delivery', label: 'Delivery receipt', required: false },
@@ -157,9 +162,9 @@ export const DEFAULT_ROUTING = {
   offices: DEFAULT_ROUTING_OFFICES,
   overdueDays: 3, // a document with one office longer than this is listed as waiting too long
   maxUploadMb: 10,
-  // At Box C, a required attachment missing needs a reason from the accountant. Off until the Chief
-  // Accountant has reviewed the lists (the built-in ones are COA Circular 2012-001's); Box C shows them either way.
-  checkAtBoxC: false,
+  // At Box C, a required attachment missing needs a reason from the accountant. On unless the Chief
+  // Accountant turns it off; either way the voucher then prints the documents as lacking, never complete.
+  checkAtBoxC: true,
   checklists: DEFAULT_CHECKLISTS,
   reviewed: null, // { at, by }: when the Chief Accountant last saved the lists
 };
@@ -171,7 +176,7 @@ export function mergeRouting(s = {}) {
     offices: Array.isArray(r.offices) && r.offices.length ? r.offices : DEFAULT_ROUTING_OFFICES,
     overdueDays: Number(r.overdueDays) > 0 ? Number(r.overdueDays) : DEFAULT_ROUTING.overdueDays,
     maxUploadMb: Math.min(MAX_ATTACH_MB, Number(r.maxUploadMb) > 0 ? Number(r.maxUploadMb) : DEFAULT_ROUTING.maxUploadMb),
-    checkAtBoxC: Boolean(r.checkAtBoxC),
+    checkAtBoxC: r.checkAtBoxC === undefined ? DEFAULT_ROUTING.checkAtBoxC : Boolean(r.checkAtBoxC),
     checklists: Object.fromEntries(TRANSACTION_TYPE_IDS.map((t) => [t, Array.isArray(lists[t]) ? lists[t] : DEFAULT_CHECKLISTS[t]])),
     reviewed: r.reviewed || null,
   };

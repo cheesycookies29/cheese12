@@ -104,13 +104,14 @@ test('cash flows by the direct method: a hand-checked case reconciles; non-cash 
   const t = (x) => x.surplus + x.capital + x.revaluation;
   const c = ce.current;
   assert.deepEqual([t(c.beforeOpening), t(c.opening), t(c.beginning)], [0, 500000, 500000]);
-  assert.deepEqual([t(c.error), t(c.restated), t(c.surplus), t(c.other), t(c.ending), t(c.books), c.difference], [-1500, 498500, 2000, 0, 500500, 500500, 0]);
+  // A journal entry to Accumulated Surplus/(Deficit) is not assumed to be an error: it waits to be tagged.
+  assert.deepEqual([t(c.error), t(c.untagged), t(c.restated), t(c.surplus), t(c.other), t(c.ending), t(c.books), c.difference], [0, -1500, 500000, 2000, 0, 500500, 500500, 0]);
   // The surplus agrees with the Statement of Financial Performance; the ending with the Statement of Financial Position.
   const perf = await f.acct.get('/api/finance/statements/performance?fund=05&from=2026-01-01&to=2026-08-10');
   const pos = await f.acct.get('/api/finance/statements/position?fund=05&asOf=2026-08-10');
   assert.equal(perf.totals.surplus, t(c.surplus));
   assert.equal(pos.totals.equity, t(c.ending));
-  assert.deepEqual(c.entries.map((e) => [e.jevNo, e.tag, e.amount]).sort(), [[open.jevNo, 'opening', 500000], [fix.jevNo, 'error', -1500]].sort());
+  assert.deepEqual(c.entries.map((e) => [e.jevNo, e.tag, e.amount]).sort(), [[open.jevNo, 'opening', 500000], [fix.jevNo, 'untagged', -1500]].sort());
   // The accountant retags the correction; it moves to the other changes and the trail says so.
   await assert.rejects(f.acct.put(`/api/finance/statements/entry-tags/${dep.id}`, { tag: 'error' }), /does not post to a net assets\/equity/);
   await f.acct.put(`/api/finance/statements/entry-tags/${fix.id}`, { tag: 'other' });
@@ -140,7 +141,7 @@ test('notes to the financial statements: figures from the books, versions, final
   const t = (x) => x.surplus + x.capital + x.revaluation;
   assert.deepEqual([t(ce.current.beginning), t(ce.current.surplus), t(ce.current.ending), ce.current.difference], [100000, 19000, 119000, 0]);
   assert.ok(ce.previous, 'the prior year (2025) has books');
-  assert.deepEqual([t(ce.previous.beginning), t(ce.previous.other), t(ce.previous.error), t(ce.previous.ending)], [0, 0, 100000, 100000]);
+  assert.deepEqual([t(ce.previous.beginning), t(ce.previous.other), t(ce.previous.untagged), t(ce.previous.ending)], [0, 0, 100000, 100000]);
   const ce27 = await f.acct.get('/api/finance/statements/changes?fy=2027&fund=05');
   assert.deepEqual([t(ce27.current.beginning), t(ce27.current.surplus), t(ce27.current.ending), ce27.current.difference], [119000, 5000, 124000, 0]);
   await assert.rejects(f.acct.put(`/api/finance/statements/entry-tags/${env.db.data.finJournals.find((j) => j.source?.kind === 'closing').id}`, { tag: 'other' }), /closing entry/);
@@ -157,7 +158,8 @@ test('notes to the financial statements: figures from the books, versions, final
   const cash = n0.sections.find((s) => s.key === 'cash');
   assert.deepEqual(cash.figures.rows, [{ label: '10102020 Cash in Bank-Local Currency, Current Account', values: [65000, 100000] }]);
   const ppe = n0.sections.find((s) => s.key === 'ppe').figures;
-  assert.deepEqual(ppe[0].rows[0].values, [0, 60000, 0, 60000, 6000, 54000]);
+  // Cost Jan 1, additions, disposals, cost Dec 31, accumulated depreciation Jan 1, depreciation, on disposals, Dec 31, carrying amount.
+  assert.deepEqual(ppe[0].rows[0].values, [0, 60000, 0, 60000, 0, 6000, 0, 6000, 54000]);
   assert.deepEqual(ppe[1].rows[0].values, [0, 0, 60000, -60000]); // no property records: the difference shows
   assert.deepEqual(n0.sections.find((s) => s.key === 'revenue').figures.rows, [{ label: 'Service and Business Income', values: [40000, 0] }]);
   assert.match(n0.sections.find((s) => s.key === 'compliance').text, /Philippine Public Sector Accounting Standards/);

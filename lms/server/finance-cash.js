@@ -97,9 +97,10 @@ export function registerCashRoutes(route, fx) {
       if (ors.payeeId !== payee.id) fail(`The ${ors.form} is for ${fx.cardName(ors.payeeId)}; the voucher pays the obligation's payee.`);
       // A purchase order's obligation is paid for what was delivered and accepted, delivery by delivery.
       const poId = ors.source?.kind === 'po' ? ors.source.id : null;
+      let iar = null;
       if (poId && kind === 'payment') {
         if (!iarId) fail('Pay a purchase order against an accepted delivery (IAR).');
-        const iar = fx.byId(D().finIars, iarId);
+        iar = fx.byId(D().finIars, iarId);
         if (!iar || iar.poId !== poId) fail('That delivery (IAR) is not on this obligation\'s purchase order.');
         const before = sum(D().finDvs.filter((x) => x.iarId === iar.id && x.id !== existing?.id && x.status !== 'cancelled'), (x) => x.gross);
         if (gross > round2(iar.total - before) + 0.001) fail(`IAR ${iar.no} accepted ₱${iar.total.toLocaleString(undefined, { minimumFractionDigits: 2 })}; ₱${round2(iar.total - before).toLocaleString(undefined, { minimumFractionDigits: 2 })} of it is left to pay.`);
@@ -121,14 +122,48 @@ export function registerCashRoutes(route, fx) {
           if (c.amount > avail[c.line] + 0.001) fail(`${view.lines[c.line].title}: only ₱${avail[c.line].toLocaleString(undefined, { minimumFractionDigits: 2 })} of the obligation is left.`);
         }
       } else {
-        // Charge the obligation's lines in order until the gross is covered.
-        let left = gross;
-        avail.forEach((a, i) => {
-          const take = round2(Math.min(a, left));
-          if (take > 0) charges.push({ line: i, amount: take });
-          left = round2(left - take);
-        });
+        // A payment on a delivery is charged to the obligation lines of what was delivered: each item's
+        // object code (in proportion when only part of the delivery is paid), less what earlier vouchers
+        // on the same delivery charged. Anything else goes to the obligation's lines in order.
+        const taken = avail.map(() => 0);
+        const fill = (lines, amount) => {
+          let left = amount;
+          for (const i of lines) {
+            const t = round2(Math.min(round2(avail[i] - taken[i]), left));
+            if (t > 0) {
+              taken[i] = round2(taken[i] + t);
+              left = round2(left - t);
+            }
+          }
+          return left;
+        };
+        const po = iar ? fx.byId(D().finPos, poId) : null;
+        if (po && fx.poObjectCode) {
+          const need = {};
+          for (const l of iar.lines || []) {
+            const item = po.items?.[l.line];
+            if (!item) continue;
+            const code = fx.poObjectCode(item);
+            need[code] = round2((need[code] || 0) + l.amount);
+          }
+          for (const x of D().finDvs.filter((v) => v.iarId === iar.id && v.id !== existing?.id && v.status !== 'cancelled')) {
+            for (const c of x.charges || []) {
+              const code = ors.lines[c.line]?.code;
+              if (need[code] !== undefined) need[code] = round2(need[code] - c.amount);
+            }
+          }
+          const codes = Object.entries(need).filter(([, v]) => v > 0);
+          const whole = sum(codes, ([, v]) => v);
+          let rest = round2(Math.min(gross, whole));
+          codes.forEach(([code, v], k) => {
+            const share = k === codes.length - 1 ? rest : round2(Math.min(v, (Math.min(gross, whole) * v) / whole));
+            rest = round2(rest - share);
+            fill(ors.lines.map((l, i) => (l.code === code ? i : -1)).filter((i) => i >= 0), share);
+          });
+        }
+        const left = fill(avail.map((_, i) => i), round2(gross - sum(taken)));
         if (left > 0) fail(`The ${ors.form} has only ₱${sum(avail).toLocaleString(undefined, { minimumFractionDigits: 2 })} left to disburse.`);
+        charges = taken.map((amount, line) => ({ line, amount })).filter((c) => c.amount > 0);
       }
       if (sum(charges, (c) => c.amount) !== gross) fail('The charges to the obligation must add up to the gross amount.');
       if (kind === 'advance') debits = [{ code: advanceAccount(advanceType), amount: gross, cardId: payee.id }];
@@ -222,7 +257,7 @@ export function registerCashRoutes(route, fx) {
     if (d.mode === 'ada' && !payee.bankAccount) fail(`${payee.name || 'The payee'} has no bank account on their card. Add it before certifying a voucher paid by LDDAP-ADA.`);
     fx.routing?.atBoxC(d, body, user); // the required attachments: a reason when one is missing (server/finance-routing.js)
     d.payTo = { bankName: payee.bankName || '', bankAccount: payee.bankAccount || '', at: iso() };
-    Object.assign(d, { status: 'certified', no: fx.nextNo('dv', { fund: d.fund, date }), certifiedBy: { id: user.id, name: user.name, title: fx.signatory('accountant').title, at: iso() }, docsComplete: true });
+    Object.assign(d, { status: 'certified', no: fx.nextNo('dv', { fund: d.fund, date }), certifiedBy: { id: user.id, name: user.name, title: fx.signatory('accountant').title, at: iso() }, docsComplete: !d.boxCCheck?.missing?.length });
     fx.audit(user, `Certified DV ${d.no} (Box C)`, { kind: 'dv', ref: d.id });
     tell(officers('finance.approve', [d.createdById, user.id]), user, { kind: 'dv.certified', title: `${user.name} certified DV ${d.no} for ${fx.cardName(d.payeeId) || 'a payee'}`, body: 'Waiting for your approval (Box D)', link: dvLink(d) });
     save();

@@ -174,7 +174,7 @@ export async function dvView(el, params) {
   });
   el.querySelector('#certify')?.addEventListener('click', async () => modal({
     title: `Box C: certify DV`, submitLabel: 'Certify', wide: true,
-    body: html`<label class="field check"><input type="checkbox" name="docsComplete" required /> <span>Cash available; subject to Authority to Debit Account (when applicable); supporting documents complete and amount claimed proper.</span></label>
+    body: html`<label class="field check"><input type="checkbox" name="docsComplete" required /> <span>Cash available; subject to Authority to Debit Account (when applicable); amount claimed proper; supporting documents complete, except any required attachment listed below as missing (the printed voucher then shows it as lacking).</span></label>
       ${await boxCChecklist(d.id)}
       ${formLink('T-21', { lead: 'The voucher\'s paper layout:', block: true })}`,
     onSubmit: (f) => post('certify', { docsComplete: Boolean(formData(f).docsComplete), missingReason: formData(f).missingReason || '' }, 'Certified (Box C).'),

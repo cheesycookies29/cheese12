@@ -149,7 +149,7 @@ export function registerSemiRoutes(route, fx) {
         if (p.disposalProposal?.iiruspId !== r.id) fail(`${p.propertyNo} is no longer on this report.`);
         if (!p.expensed) {
           fx.account(p.code);
-          fx.account(ACCT.lossOfAssets);
+          fx.account(/transfer/i.test(p.disposalProposal.mode || '') ? ACCT.surplus : ACCT.impairmentInventories);
         }
       }
       for (const i of items) {
@@ -207,6 +207,16 @@ export function registerSemiRoutes(route, fx) {
       i.orNo = text(s.orNo, 40);
       i.saleAmount = s.amount === '' || s.amount == null ? 0 : fx.money(s.amount, `${i.propertyNo}: amount of the sale`, { allowZero: true });
       if (i.saleAmount && !i.orNo) fail(`${i.propertyNo}: the official receipt number of the sale.`);
+    }
+    // The proceeds are on an O.R. issued in ATLAS for the same fund, coded to Sale of Unserviceable
+    // Property, and the items sold on one O.R. add up to no more than it shows for that.
+    const byOr = {};
+    for (const x of D().finIirusps.flatMap((rr) => rr.items.filter((it) => it.orNo && it.saleAmount))) byOr[x.orNo] = round2((byOr[x.orNo] || 0) + x.saleAmount);
+    for (const [orNo, amount] of Object.entries(byOr)) {
+      if (!r.items.some((it) => it.orNo === orNo)) continue;
+      const rec = D().finReceipts.find((x) => x.no === orNo && x.fund === r.fund && x.status === 'issued') || fail(`O.R. ${orNo} is not an official receipt issued in ATLAS for fund ${r.fund}. Issue the O.R. for the sale first (Revenue → Official receipts).`);
+      const proceeds = round2(sum(rec.lines.filter((l) => l.code === ACCT.saleUnserviceable), (l) => l.amount));
+      if (amount > proceeds + 0.001) fail(`O.R. ${orNo} shows ₱${proceeds.toLocaleString(undefined, { minimumFractionDigits: 2 })} for the sale of unserviceable property; the items sold on it add up to ₱${amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}.`);
     }
     r.disposition = { date, witness: text(body.witness, 120) || fail('Who witnessed the disposition?'), by: user.name, at: iso() };
     fx.audit(user, `IIRUSP ${r.no}: disposition recorded (${date}, witnessed by ${r.disposition.witness})`, { kind: 'iirusp', ref: r.id });

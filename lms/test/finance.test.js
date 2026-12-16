@@ -128,8 +128,8 @@ test('procure to pay: PR → PO with its ORS → IAR (stock, property, payable) 
   assert.deepEqual(dv0.entry.map((l) => [l.code, l.debit, l.credit]), [['20101010', 89500, 0], ['20201010', 0, 4794.65], ['40201140', 0, 179], ['10104040', 0, 84526.35]]);
   // Box C needs the documents confirmed; Box D cannot be the preparer; then the check.
   await assert.rejects(f.acct.post(`/api/finance/dvs/${dv0.id}/certify`, {}), /supporting documents/);
-  await assert.rejects(f.cash.post(`/api/finance/dvs/${dv0.id}/certify`, { docsComplete: true }), status(403));
-  const dv1 = await f.acct.post(`/api/finance/dvs/${dv0.id}/certify`, { docsComplete: true });
+  await assert.rejects(f.cash.post(`/api/finance/dvs/${dv0.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher' }), status(403));
+  const dv1 = await f.acct.post(`/api/finance/dvs/${dv0.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher' });
   assert.equal(dv1.no, '01-2026-08-0001');
   await assert.rejects(f.cash.post(`/api/finance/dvs/${dv0.id}/pay`, { checkNo: '100001' }), /Only an approved voucher/);
   await f.head.post(`/api/finance/dvs/${dv0.id}/approve`);
@@ -197,7 +197,7 @@ test('services without a delivery, a BURS on the special trust fund, cash advanc
   const dv = await f.cash.post('/api/finance/dvs', { fund: '05', payeeId: f.janitor.id, orsId: burs.id, gross: 30000, nature: 'services', mode: 'bank', particulars: 'Janitorial services, July 2026', submit: true });
   assert.deepEqual(dv.taxes.map((t) => [t.atc, t.amount]), [['WI157', 600], ['WB080', 900]]);
   assert.deepEqual(dv.entry.map((l) => [l.code, l.debit, l.credit]), [['50212020', 30000, 0], ['20201010', 0, 1500], ['10102020', 0, 28500]]);
-  await assert.rejects(f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true }), /Not enough cash/);
+  await assert.rejects(f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher' }), /Not enough cash/);
   await assert.rejects(f.cash.post('/api/finance/dvs', { fund: '05', payeeId: f.janitor.id, orsId: burs.id, gross: 5000, nature: 'services', mode: 'bank', particulars: 'Double charge' }), /only ₱0.00 of the obligation is left|has only ₱0.00 left/);
 
   // Revenue: a booklet, receipts, the RCD (CRJ) and the deposit fund the bank account.
@@ -216,7 +216,7 @@ test('services without a delivery, a BURS on the special trust fund, cash advanc
   await assert.rejects(f.cash.post(`/api/finance/receipts/${or1.id}/cancel`, { reason: 'late' }), /already in a Report of Collections/);
   const bank = (await f.acct.get('/api/finance/settings')).bankAccounts[0];
   await f.cash.post(`/api/finance/rcds/${rcd.id}/deposit`, { bankId: bank.id, slipNo: 'DS-88812' });
-  const certified = await f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true });
+  const certified = await f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher' });
   await f.head.post(`/api/finance/dvs/${dv.id}/approve`);
   await f.cash.post(`/api/finance/dvs/${dv.id}/pay`, { checkNo: 'LB-0042' });
   assert.equal((await f.acct.get('/api/finance/ledger/10102020?fund=05')).closing, 40050 - 28500);
@@ -235,7 +235,7 @@ test('services without a delivery, a BURS on the special trust fund, cash advanc
   await assert.rejects(f.cash.post('/api/finance/dvs', { fund: '01', payeeId: f.supplier.id, orsId: ors.id, kind: 'advance', gross: 20000, particulars: 'x' }), /voucher pays the obligation's payee/);
   const ca = await f.cash.post('/api/finance/dvs', { fund: '01', payeeId: f.officer.id, orsId: ors.id, kind: 'advance', advanceType: 'sdo', gross: 20000, mode: 'check', particulars: 'Cash advance, seminar on GAM', submit: true });
   assert.deepEqual([ca.taxTotal, ca.entry[0].code], [0, '19901030']);
-  await f.acct.post(`/api/finance/dvs/${ca.id}/certify`, { docsComplete: true });
+  await f.acct.post(`/api/finance/dvs/${ca.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher' });
   await f.head.post(`/api/finance/dvs/${ca.id}/approve`);
   await f.cash.post(`/api/finance/dvs/${ca.id}/pay`, { checkNo: '100002' });
   // No new advance while this one is open.
@@ -395,9 +395,9 @@ test('review fixes: no double payment, obligations follow deliveries, all-or-not
   // Box C keeps the charges the preparer chose.
   const dv = await f.cash.post('/api/finance/dvs', { fund: '01', payeeId: f.janitor.id, orsId: ors.id, gross: 1000, nature: 'services', mode: 'ada', particulars: 'Line 2 only', charges: [{ line: 1, amount: 1000 }], submit: true });
   // An LDDAP-ADA voucher is certified only once the payee has a bank account on their card.
-  await assert.rejects(f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true }), /no bank account on their card/);
+  await assert.rejects(f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher' }), /no bank account on their card/);
   await f.acct.put(`/api/finance/cards/${f.janitor.id}`, { bankName: 'Land Bank', bankAccount: '555-1' });
-  const cert = await f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true });
+  const cert = await f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher' });
   assert.deepEqual(cert.charges, [{ line: 1, amount: 1000 }]);
   assert.equal(cert.entry[0].code, '50299990');
   await f.head.post(`/api/finance/dvs/${dv.id}/approve`);
@@ -460,7 +460,7 @@ test('QA pass 3: reports by the year things happened, aging as of a date, own-so
   await f.budget.post(`/api/finance/obligations/${ors.id}/obligate`, { date: '2026-08-01' });
   await f.budget.post(`/api/finance/obligations/${ors.id}/adjust`, { line: 0, amount: -2000, reason: 'Fewer personnel', date: '2026-11-10' });
   const dv = await f.cash.post('/api/finance/dvs', { fund: '01', payeeId: f.janitor.id, orsId: ors.id, gross: 8000, nature: 'services', mode: 'check', particulars: 'Janitorial', date: '2027-01-10', submit: true });
-  await f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, date: '2027-01-12' });
+  await f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher', date: '2027-01-12' });
   await f.head.post(`/api/finance/dvs/${dv.id}/approve`);
   await f.cash.post(`/api/finance/dvs/${dv.id}/pay`, { checkNo: '5001', date: '2027-01-15' });
   const s26 = await f.budget.get('/api/finance/budget/saaodb?fy=2026&fund=01');
@@ -530,7 +530,7 @@ test('controls (council 2026-12-09): a voided check number is never issued again
     const ors = await f.budget.post('/api/finance/obligations', { fund: '01', payeeId: f.janitor.id, particulars, lines: [{ allotmentId: b.al.id, code: '50212020', amount }] });
     await f.budget.post(`/api/finance/obligations/${ors.id}/obligate`, { date: '2026-09-01' });
     const dv = await f.cash.post('/api/finance/dvs', { fund: '01', payeeId: f.janitor.id, orsId: ors.id, gross: amount, nature: 'services', mode: 'check', particulars, date: '2026-09-02', submit: true });
-    await f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, date: '2026-09-03' });
+    await f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher', date: '2026-09-03' });
     await f.head.post(`/api/finance/dvs/${dv.id}/approve`);
     return dv;
   };
@@ -571,7 +571,7 @@ test('unreleased checks (PL-52, PL-53): paid by check, not yet received, as of a
     const ors = await f.budget.post('/api/finance/obligations', { fund: '01', payeeId: f.janitor.id, particulars: `Services ${checkNo}`, lines: [{ allotmentId: b.al.id, code: '50212020', amount }] });
     await f.budget.post(`/api/finance/obligations/${ors.id}/obligate`, { date: date < '2027' ? date : '2026-12-15' }); // 2026 allotments
     const dv = await f.cash.post('/api/finance/dvs', { fund: '01', payeeId: f.janitor.id, orsId: ors.id, gross: amount, nature: 'services', mode: 'check', particulars: `Services ${checkNo}`, date, submit: true });
-    await f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, date });
+    await f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher', date });
     await f.head.post(`/api/finance/dvs/${dv.id}/approve`);
     return f.cash.post(`/api/finance/dvs/${dv.id}/pay`, { checkNo, date });
   };
