@@ -31,6 +31,22 @@ The source spreadsheet is not in the repository. The maps refer to offices and r
 
 ## Where ATLAS stands (from the maps)
 
+**Today (2026-12-16, counted from the rows of the three matrix files):**
+
+| Tab | Has | Configurable | Partly | Missing | Not ATLAS* |
+|---|---|---|---|---|---|
+| HRIS (67) | 26 | 3 | 32 | 0 | 6 |
+| FMIS (120) | 53 | 5 | 51 | 0 | 11 |
+| LMS (21) | 9 | 2 | 10 | 0 | 0 |
+| UIS (60) | 12 | 5 | 38 | 0 | 5 |
+| Cross-system (1) | 0 | 0 | 1 | 0 | 0 |
+| **All (269)** | **100** | **15** | **132** | **0** | **22** |
+
+No row is Missing since the builds of 2026-12-16. Has means ATLAS does it, not that it is ready to go live: the first
+council's gates are still open. Each matrix file's notes under "Counts" say what moved and when.
+
+**At the meeting (2026-11-25):**
+
 | Tab | Has | Configurable | Partly | Missing | Not ATLAS* |
 |---|---|---|---|---|---|
 | HRIS (67) | 5 | 2 | 24 | 30 | 6 |
