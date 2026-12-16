@@ -8,7 +8,7 @@
 // Access ('academic' routes, see server/api.js): administrators, registrars and deans with
 // their admin-panel session; teachers and students with their portal session.
 import { randomUUID, randomBytes } from 'node:crypto';
-import { HttpError, text, DATE_RE } from './util.js';
+import { HttpError, text, DATE_RE, trimAcademicLog } from './util.js';
 import { t } from './validate.js';
 import { nextNumber } from './numbering.js';
 import { userCan } from '../shared/roles.js';
@@ -63,9 +63,20 @@ export function registerAcademicRoutes(route, ctx) {
   const isStaff = (u) => STAFF.includes(u.role);
   let more = null; // set at the end: the queues of server/academic-records.js, for the dashboard
 
-  function audit(user, action, detail = {}) {
-    data().auditLog.push({ id: randomUUID(), at: iso(), by: user?.name || 'System', byId: user?.id || null, action, ...detail });
-    if (data().auditLog.length > 20000) data().auditLog.splice(0, data().auditLog.length - 20000);
+  // seal: the entry also goes to the sealed audit trail (its own file, outside backups and restores) and
+  // is never trimmed here: graduations, old records, basic education records and every view of them.
+  // A text given as seal is kept there as the entry's detail.
+  function audit(user, action, { seal = false, ...detail } = {}) {
+    const kept = Boolean(seal) || detail.basicEd === true;
+    data().auditLog.push({ id: randomUUID(), at: iso(), by: user?.name || 'System', byId: user?.id || null, action, ...detail, ...(kept ? { kept: true } : {}) });
+    trimAcademicLog(data());
+    if (!kept) return;
+    const about = detail.studentId ? data().users.find((u) => u.id === detail.studentId) : null;
+    ctx.audit?.({
+      kind: 'data', system: 'academic', action, actor: user || null,
+      target: about || (detail.learnerId ? { id: detail.learnerId, name: '' } : null),
+      detail: [detail.basicEd ? 'Basic education record' : '', typeof seal === 'string' ? seal : '', action.length > 200 ? `…${action.slice(200)}` : ''].filter(Boolean).join(' · '),
+    });
   }
 
   // ----- The bell (server/notifications.js) -----
@@ -1300,7 +1311,7 @@ export function registerAcademicRoutes(route, ctx) {
 
   // The graduation record and old records (server/academic-records.js); basic education, off by default (server/basic-ed.js).
   more = registerAcademicRecordRoutes(route, ctx, { data, save, S, audit, tell, deciders, reachStudent, records, evaluation, programOf, courseOf, campusOf });
-  registerBasicEdRoutes(route, ctx, { data, save, audit });
+  registerBasicEdRoutes(route, ctx, { data, save, audit, tell, deciders });
 
   return { evaluation, permissionsFor: (user) => [...ACADEMIC_PERMISSION_LABELS, ...FEES_PERMISSION_LABELS].map(([p]) => p).filter((p) => userCan(user, p)) };
 }

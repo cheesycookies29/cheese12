@@ -84,7 +84,12 @@ test('basic education: a refused correction or class entry changes nothing (no h
   await reg.post(`${B}/records/${recOf(a).id}/finalize`);
   await assert.rejects(reg.put(`${B}/records/${recOf(a).id}`, { reason: 'English, quarter 1 was mistyped', rows: [{ area: 'English', q: [59, 85, 85, 85] }, { area: 'Mathematics', q: [85, 85, 85, 85] }] }), /whole number from 60 to 100/);
   assert.equal(recOf(a).history.length, 0, 'no correction was made, so none is recorded');
-  const fixed = await reg.put(`${B}/records/${recOf(a).id}`, { reason: 'English, quarter 1 was mistyped', rows: [{ area: 'English', q: [88, 85, 85, 85] }, { area: 'Mathematics', q: [85, 85, 85, 85] }] });
+  await reg.put(`${B}/records/${recOf(a).id}`, { reason: 'English, quarter 1 was mistyped', rows: [{ area: 'English', q: [88, 85, 85, 85] }, { area: 'Mathematics', q: [85, 85, 85, 85] }] });
+  // A second person who keeps these records approves the correction.
+  await s.admin.post('/api/admin/users', { role: 'registrar', username: 'reg2', name: 'Rey Records', password: PW, mustChangePassword: false });
+  const reg2 = env.client();
+  await reg2.post('/api/hub/login', { username: 'reg2', password: PW });
+  const fixed = await reg2.post(`${B}/records/${recOf(a).id}/correction/approve`);
   assert.equal(fixed.history.length, 1);
   assert.deepEqual(fixed.history[0].rows[0].q, [85, 85, 85, 85], 'what the grades were is kept');
 });

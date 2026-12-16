@@ -49,7 +49,7 @@ export function integrityNotice(i) {
     i.fullScreen && 'The quiz asks to fill your screen. Please stay in full screen until you submit.',
   ].filter(Boolean);
   return html`${lines.length ? html`<ul class="hint" style="margin:12px 0 0;padding-left:18px">${lines.map((l) => html`<li>${l}</li>`)}</ul>` : ''}
-    ${i.logLeaving ? html`<div class="notice info" style="margin-top:12px" id="leave-notice">${icon('eye')}<p><strong>Leaving this page is recorded.</strong> While you take this quiz, ATLAS records the times you switch to another tab or window${i.fullScreen ? ' or leave full screen' : ''}, and shows them to your teacher. It does not record what you open, your screen, your camera or your keys. The school's Data Protection Officer has approved this.</p></div>` : ''}`;
+    ${i.logLeaving ? html`<div class="notice info" style="margin-top:12px" id="leave-notice">${icon('eye')}<p><strong>Leaving this page is recorded.</strong> While you take this quiz, ATLAS records the times you switch to another tab or window${i.fullScreen ? ' or leave full screen' : ''}, and shows them to your teacher. It does not record what you open, your screen, your camera or your keys. The school's Data Protection Officer has approved this.${i.retentionDays ? ` The record is kept for ${i.retentionDays} days, then deleted.` : ''} After the quiz you can see what was recorded about you: <strong>What was recorded</strong>, beside your attempt.</p></div>` : ''}`;
 }
 
 // ----- During an attempt -----
@@ -132,8 +132,21 @@ const EVENT_TEXT = { hidden: 'Left the page (another tab, window or application)
 const away = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`);
 export function leaveLogCard(log) {
   if (!log || (!log.on && !log.events.length)) return '';
+  const told = log.notice?.at ? `The student was told before starting (${new Date(log.notice.at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}${log.notice.reference ? `, under ${log.notice.reference}` : ''}) that this is recorded.` : 'The student was told before starting that this is recorded.';
   return html`<section class="card" id="leave-log"><div class="card-head"><h2>${icon('eye')} Leaving the page</h2>
     <span class="muted">${log.left ? html`Left <strong>${log.left}</strong> time${log.left === 1 ? '' : 's'} · about <strong>${away(log.awaySeconds)}</strong> away` : 'Stayed on the page'}${log.fullScreenExits ? ` · left full screen ${log.fullScreenExits} time${log.fullScreenExits === 1 ? '' : 's'}` : ''}</span></div>
     ${log.events.length ? html`<ul class="leave-log">${log.events.map((e) => html`<li><time>${new Date(e.at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' })}</time><span>${EVENT_TEXT[e.type] || e.type}</span></li>`)}</ul>` : html`<p class="muted">Nothing was recorded for this attempt.</p>`}
-    <p class="hint" style="margin-top:10px">This shows that the quiz page was not in front, not what the student did: a notification, a dropped connection or a phone call looks the same. Use it to ask, not to decide. The student was told before starting that this is recorded.</p></section>`;
+    <p class="hint" style="margin-top:10px">This shows that the quiz page was not in front, not what the student did: a notification, a dropped connection or a phone call looks the same. Use it to ask, not to decide. ${told} The student can see this record too, and opening it is noted in the school's audit trail.</p></section>`;
+}
+
+// ----- The student's own record of one attempt -----
+export async function showOwnLeaveLog(attemptId, { modal }) {
+  const log = await api.get(`/api/attempts/${attemptId}/page-leaves`);
+  const when = (at) => new Date(at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  modal({
+    title: 'What was recorded', subtitle: log.quiz.title, submitLabel: null,
+    body: html`<p>${log.events.length ? html`ATLAS recorded that the quiz page was not in front <strong>${log.left}</strong> time${log.left === 1 ? '' : 's'}, about <strong>${away(log.awaySeconds)}</strong> in all${log.fullScreenExits ? `, and that full screen was left ${log.fullScreenExits} time${log.fullScreenExits === 1 ? '' : 's'}` : ''}.` : 'Nothing was recorded about leaving the page during this attempt (or it has already been deleted).'}</p>
+      ${log.events.length ? html`<ul class="leave-log">${log.events.map((e) => html`<li><time>${when(e.at)}</time><span>${EVENT_TEXT[e.type] || e.type}</span></li>`)}</ul>` : ''}
+      <p class="hint" style="margin-top:10px">This is everything kept about leaving the page: times only, never your screen, camera, keys or what you opened. Your teacher sees the same list. ${log.notice?.at ? `You were told on the start page (${when(log.notice.at)}). ` : ''}It is deleted after ${log.retentionDays} days. Questions or a correction: ask the school's Data Protection Officer${log.dpoName ? ` (${log.dpoName})` : ''}.</p>`,
+  });
 }

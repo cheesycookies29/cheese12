@@ -120,7 +120,7 @@ export function emptyData() {
     assignments: [], // tasks (hand in work) and quizzes (questions, auto-graded)
     submissions: [], // work handed in for tasks
     attempts: [], // quiz attempts
-    rubrics: [], examAccess: [], examEvents: [], // Learn: teachers' rubric bank (server/rubrics.js); quiz access codes and the page-leave log (server/exam-integrity.js)
+    rubrics: [], examAccess: [], examEvents: [], examCodeTries: [], // Learn: teachers' rubric bank (server/rubrics.js); quiz access codes and the page-leave log (server/exam-integrity.js)
     activityTypes: structuredClone(DEFAULT_ACTIVITY_TYPES),
     gradingPolicy: structuredClone(DEFAULT_GRADING_POLICY), // Learn's grading policy: fixed school-wide types, or teachers set their class's within limits (server/learn-grading.js)
     gradePolicyTerms: [], // the grading policy each term keeps from its first day of classes (types, weights, limits)

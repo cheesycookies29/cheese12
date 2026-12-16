@@ -337,15 +337,15 @@ Teachers can always make a quiz harder to copy: shuffle questions and choices, d
 1. Have the school's Data Protection Officer approve it first. A privacy impact assessment and a notice to students are the usual steps under the Data Privacy Act of 2012.
 2. Choose **Settings & branding** and scroll to **Exam integrity**.
 3. Tick **Let teachers record when students leave the quiz page**.
-4. Type the **DPO approval reference** (the memo or approval number) and the **Data Protection Officer**'s name. ATLAS refuses to switch the log on without both.
-5. Set **Keep the log for (days)**: 30 to 730, 180 by default. Older entries are deleted.
+4. Type the **DPO approval reference** (the memo or approval number, at least 6 characters) and the **Data Protection Officer**'s full name. ATLAS refuses to switch the log on without both, and keeps both with your name and the time.
+5. Set **Keep the log for (days)**: 30 to 730, 180 by default. Older entries are deleted every day, whether or not anyone opens a quiz, and so are the entries of an account that was removed.
 6. Choose **Save exam integrity**, then **Switch on**.
 
 ![Settings & branding → Exam integrity: the page-leave log and its approval](admin-exam-integrity.jpg)
 
-The card then shows who switched it on, when, and under which approval; the same is in the audit log. Each teacher still chooses it quiz by quiz, and students are told on the quiz's start page before they begin. ATLAS records times only: never the screen, the camera, keys typed or what was opened.
+The card then shows who switched it on, when, and under which approval; the same is in the audit log. Each teacher still chooses it quiz by quiz, and students are told on the quiz's start page before they begin, with how long the record is kept; the attempt keeps when the student was told and under which approval. A student can open what was recorded about their own attempt, and a teacher opening a student's log leaves an entry in the audit log. ATLAS records times only: never the screen, the camera, keys typed or what was opened.
 
-To switch it off, untick the box and save: nothing more is recorded, whatever a quiz asks for. **Delete what was recorded** then removes the entries already kept.
+To switch it off, untick the box and save: nothing more is recorded, whatever a quiz asks for, and teachers can no longer open what was recorded. ATLAS asks whether to delete the recorded entries at once: **Delete now** removes them; **Cancel** switches the log off and keeps them, hidden from teachers, until they reach the end of the period above (the card says how many remain and until when). **Delete what was recorded** removes them later. A student can still see the entries of their own attempts while they are kept.
 
 > **Important:** No web page can stop a student from opening another application, a phone or a book, and ATLAS does not claim to lock a computer. The log shows only that the quiz page was not in front, which a notification or a dropped connection also causes. It is a reason to ask, not proof.
 

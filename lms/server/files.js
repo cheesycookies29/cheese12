@@ -152,6 +152,11 @@ export function registerResourceRoutes(route, ctx, { access, files }) {
     const meta = data().files.find((f) => f.id === params.id) || fail('File not found.', 404);
     if (!meta.sectionId) fail('File not found.', 404);
     access(user, meta.sectionId);
+    // A resource still in draft is the teacher's only: its file is not served to students who know its address.
+    if (user.role !== 'teacher') {
+      const uses = data().resources.filter((r) => r.fileId === meta.id);
+      if (uses.length && !uses.some((r) => r.published)) fail('File not found.', 404);
+    }
     // Students only see their own handed-in files, not classmates'.
     if (user.role === 'student' && meta.private && meta.ownerId !== user.id) fail('File not found.', 404);
     return fileResponse(files.read(meta.id), query.download === '1');

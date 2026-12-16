@@ -2,7 +2,7 @@
 // 12), their quarterly grades on the DepEd scale, and the SF10. The screens exist only while an
 // administrator has the module switched on, and only for accounts with "Basic education records".
 import { api } from '../../api.js';
-import { pageHead } from '../../shell.js';
+import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { html, mount, option, badge, modal, toast, formData, fmtDate } from '../../ui.js';
 import { GRADE_LEVELS, ELIGIBILITY, SHS_TYPES, isSeniorHigh, quartersOf, summarize, gradeLabel, semesterLabel, descriptor } from '/shared/basic-ed.js';
@@ -137,6 +137,28 @@ function gradesTable(r, editable) {
     <tfoot><tr><td colspan="${(senior ? 2 : 1) + sum.quarters}"><strong>General average${senior ? ' for the semester' : ''}</strong></td><td class="num"><strong>${sum.generalAverage ?? '—'}</strong></td><td colspan="${editable ? 3 : 2}">${sum.generalAverage != null ? html`${sum.descriptor} · ` : ''}${badge(sum.statusLabel, STATUS_KIND[sum.status])}</td></tr></tfoot>
   </table></div>`;
 }
+// A correction of a finalized record that waits for a second person: what would change, and who decides.
+function correctionNotice(r) {
+  const c = r.correction;
+  if (!c) return '';
+  const line = (x) => [(x.q || []).map((g) => g ?? '–').join(', '), ...(x.components || []).map((p) => `${p.area} ${(p.q || []).map((g) => g ?? '–').join(', ')}`), x.remedial != null ? `remedial ${x.remedial}` : ''].filter(Boolean).join(' · ');
+  const changes = [];
+  for (const [k, label] of [['section', 'Section'], ['adviser', 'Adviser'], ['school', 'School'], ['trackStrand', 'Track and strand']]) if (c.head && (c.head[k] ?? '') !== (r[k] ?? '')) changes.push(`${label}: ${r[k] || '(empty)'} → ${c.head[k] || '(empty)'}`);
+  for (const x of c.rows || []) {
+    const old = r.rows.find((y) => y.area === x.area);
+    if (!old) changes.push(`${x.area}: added (${line(x)})`);
+    else if (line(old) !== line(x)) changes.push(`${x.area}: ${line(old)} → ${line(x)}`);
+  }
+  for (const y of c.rows ? r.rows : []) if (!c.rows.some((x) => x.area === y.area)) changes.push(`${y.area}: removed`);
+  const mine = c.requestedById === ctx.user?.id;
+  const admin = ctx.user?.role === 'admin';
+  return html`<div class="notice info" data-correction="${r.id}">${icon('clock')}<div><p><strong>A correction is waiting for a second person.</strong> Asked by ${c.requestedBy}, ${new Date(c.at).toLocaleString('en-PH')}: ${c.reason}. Until it is approved the record and the SF10 stay as finalized.</p>
+    ${changes.length ? html`<ul class="hint" style="margin:6px 0 0;padding-left:18px">${changes.map((t) => html`<li>${t}</li>`)}</ul>` : ''}
+    <p class="actions" style="margin-top:8px">${mine ? html`<span class="muted small">Someone else who keeps basic education records approves it.</span><button type="button" class="btn sm" data-decide="withdraw">Withdraw</button>`
+      : admin ? html`<span class="muted small">An administrator's account holds every permission, so it cannot be the second person.</span>`
+        : html`<button type="button" class="btn sm" data-decide="reject">Reject</button><button type="button" class="btn sm primary" data-decide="approve">${icon('check', 14)} Approve the correction</button>`}</p></div></div>`;
+}
+
 // The rows of a record's table as typed.
 function readRows(form, r) {
   const v = formData(form);
@@ -171,12 +193,13 @@ export async function basicEdLearnerView(el, params) {
           <label class="field"><span>Adviser</span><input name="adviser" value="${r.adviser}" ${editable ? '' : 'disabled'} /></label>
           ${isSeniorHigh(r.gradeLevel) ? html`<label class="field"><span>Track and strand</span><input name="trackStrand" value="${r.trackStrand}" ${editable ? '' : 'disabled'} /></label>` : html`<label class="field"><span>School</span><input name="school" value="${r.school}" ${editable ? '' : 'disabled'} /></label>`}
         </div>
+        ${correctionNotice(r)}
         ${gradesTable(r, editable)}
-        ${r.status === 'final' && correcting.has(r.id) ? html`<label class="field"><span>Reason for the correction</span><input name="reason" required placeholder="e.g. The fourth quarter was encoded wrong" /><span class="hint">Kept on the record with the grades as they were.</span></label>` : ''}
+        ${r.status === 'final' && correcting.has(r.id) ? html`<label class="field"><span>Reason for the correction</span><input name="reason" required placeholder="e.g. The fourth quarter was encoded wrong" /><span class="hint">Kept on the record with the grades as they were. A second person who keeps these records approves the correction before anything changes.</span></label>` : ''}
         <div class="actions">
           ${editable ? html`<button type="button" class="btn sm" data-add-row="${r.id}">${icon('plus', 14)} Add a ${isSeniorHigh(r.gradeLevel) ? 'subject' : 'learning area'}</button>` : ''}
           <span class="spacer"></span>
-          ${r.status === 'final' && !correcting.has(r.id) ? html`<span class="muted small">Finalized by ${r.finalizedBy}${r.history.length ? ` · corrected ${r.history.length}×` : ''}</span><button type="button" class="btn sm" data-correct="${r.id}">Correct</button>` : ''}
+          ${r.status === 'final' && !correcting.has(r.id) ? html`<span class="muted small">Finalized by ${r.finalizedBy}${r.history.length ? ` · corrected ${r.history.length}×` : ''}</span>${r.correction ? '' : html`<button type="button" class="btn sm" data-correct="${r.id}">Correct</button>`}` : ''}
           ${editable ? html`<button class="btn primary" type="submit">Save</button>` : ''}
           ${r.status !== 'final' ? html`<button type="button" class="btn" data-finalize="${r.id}">Finalize</button>` : ''}
         </div></form>`;
@@ -230,7 +253,7 @@ export async function basicEdLearnerView(el, params) {
       ev.preventDefault();
       try {
         await put(readRows(form, r));
-        toast('Saved.');
+        toast(correcting.has(r.id) ? 'The correction waits for a second person. Nothing has changed yet.' : 'Saved.');
         if (correcting.has(r.id)) setCorrecting(r.id, false);
         else reload();
       } catch (err) {
@@ -250,6 +273,16 @@ export async function basicEdLearnerView(el, params) {
           reload();
         }
         if (b.dataset.correct) setCorrecting(r.id, true);
+        if (b.dataset.decide) {
+          const decision = b.dataset.decide;
+          const send = async (note = '') => {
+            await api.post(`/api/academic/basic-ed/records/${r.id}/correction/${decision}`, { note });
+            toast(decision === 'approve' ? 'Correction approved: the record is changed.' : decision === 'reject' ? 'Correction rejected: the record stays as finalized.' : 'Correction withdrawn.');
+            reload();
+          };
+          if (decision === 'reject') modal({ title: 'Reject the correction', body: html`<label class="field"><span>Why it is rejected</span><input name="note" required minlength="5" maxlength="300" /></label>`, submitLabel: 'Reject', onSubmit: (f) => send(f.querySelector('[name=note]').value) });
+          else await send();
+        }
         if (b.dataset.finalize) {
           await put(readRows(form, r));
           const done = await api.post(`/api/academic/basic-ed/records/${r.id}/finalize`);

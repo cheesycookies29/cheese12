@@ -8,7 +8,7 @@ import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { classLabel } from '../common.js';
 import { richText } from './classes.js';
-import { integrityFields, readIntegrity, wireIntegrity, integritySummary, integrityNotice, watchAttempt, fullScreenReminder, startAttempt, leaveLogCard } from './quiz-integrity.js';
+import { integrityFields, readIntegrity, wireIntegrity, integritySummary, integrityNotice, watchAttempt, fullScreenReminder, startAttempt, leaveLogCard, showOwnLeaveLog } from './quiz-integrity.js';
 import { rubricGrid, readMarks, watchMarks, rubricPreview } from './rubrics.js';
 import { rubricTotal } from '/shared/rubric.js';
 
@@ -378,12 +378,13 @@ function quizIntro(el, q, cls) {
       </div>
       <section class="card"><h2>Your attempts</h2>
         ${submitted.length ? html`<div class="list">${submitted.map((a, i) => html`<div class="list-item"><span class="item-ic ${a.score != null ? 'ok' : ''}">${icon(a.score != null ? 'checkCircle' : 'clock')}</span>
-          <span class="grow"><strong>Attempt ${i + 1}${a.autoSubmitted ? ' (time ran out)' : ''}</strong><small>${fmtDateTime(a.submittedAt)}</small></span>
+          <span class="grow"><strong>Attempt ${i + 1}${a.autoSubmitted ? ' (time ran out)' : ''}</strong><small>${fmtDateTime(a.submittedAt)}</small>${a.pageLeaveRecorded ? html`<small><button type="button" class="btn sm ghost" data-own-log="${a.id}">What was recorded</button></small>` : ''}</span>
           <strong>${a.score != null ? `${a.score}/${q.points}` : a.status === 'submitted' ? 'Waiting for teacher' : q.quiz.showResults === 'never' ? 'Hidden' : 'After it closes'}</strong></div>`)}</div>`
           : html`<p class="muted">You haven't taken this quiz yet.</p>`}
         ${q.best != null ? html`<p style="margin-top:12px">Counts toward your grade: <strong>${q.best}/${q.points}</strong></p>` : ''}
       </section>
     </div>`);
+  el.querySelectorAll('[data-own-log]').forEach((b) => b.addEventListener('click', () => showOwnLeaveLog(b.dataset.ownLog, { modal }).catch((err) => toast(err.message, 'error'))));
   el.querySelector('#start')?.addEventListener('click', async () => {
     try {
       // Full screen may only be asked for right after the person acts: this click.

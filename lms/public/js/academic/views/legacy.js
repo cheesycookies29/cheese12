@@ -12,7 +12,9 @@ import { can, clickableRows } from '../state.js';
 const KIND = { pending: 'amber', approved: 'green', rejected: 'red', reversed: 'gray' };
 const statusBadge = (s) => badge(LEGACY_STATUS[s] || s, KIND[s]);
 const gradeOf = (r) => (r.grade != null ? fmtGrade(r.grade) : { inc: 'INC', dropped: 'DRP', passed: 'P', failed: 'F' }[r.remark] || '');
-const canCheck = (makerId) => ctx.user?.role !== 'admin' && (can('grades.approve') || can('academic.records')) && makerId !== ctx.user?.id;
+// makers: the account, or every account, that prepared or changed the batch (none of them is its second person).
+const canCheck = (makers) => ctx.user?.role !== 'admin' && (can('grades.approve') || can('academic.records')) && ![makers].flat().includes(ctx.user?.id);
+const makersOf = (b) => [...(b.preparedByIds || []), b.createdById];
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 // ----- The log: every batch, whatever became of it -----
@@ -217,16 +219,16 @@ export async function legacyBatchView(el, params) {
   const pending = b.status === 'pending';
   const SHOWN = 300;
   mount(el, html`
-    ${pageHead(`Old records ${b.no}`, html`${statusBadge(b.status)} · ${b.kind === 'typed' ? 'typed from a paper record' : b.fileName || 'CSV file'} · prepared by ${b.createdBy}, ${fmtDateTime(b.createdAt)}`,
-      html`${pending && canCheck(b.createdById) ? html`<button class="btn" id="reject">Reject</button><button class="btn primary" id="approve">${icon('check', 16)} Approve</button>` : ''}${b.status === 'approved' && edit ? html`<button class="btn danger" id="reverse">Reverse the batch</button>` : ''}`, ['/old-records', 'Old records'])}
-    ${pending && !canCheck(b.createdById) ? html`<div class="notice info">${icon('clock')}<p><strong>Waiting for a second person.</strong> ${ctx.user?.role === 'admin' ? 'An administrator\'s account holds every permission, so it cannot be the second person: the dean or another registrar approves.' : b.createdById === ctx.user?.id ? 'Someone other than you approves it: the dean or another registrar. Until then these grades do not count.' : 'The dean or a registrar approves it.'}</p></div>` : ''}
+    ${pageHead(`Old records ${b.no}`, html`${statusBadge(b.status)} · ${b.kind === 'typed' ? 'typed from a paper record' : b.fileName || 'CSV file'} · prepared by ${(b.preparedBy?.length ? b.preparedBy : [b.createdBy]).join(' and ')}, ${fmtDateTime(b.createdAt)}`,
+      html`${pending && canCheck(makersOf(b)) ? html`<button class="btn" id="reject">Reject</button><button class="btn primary" id="approve">${icon('check', 16)} Approve</button>` : ''}${b.status === 'approved' && edit ? html`<button class="btn danger" id="reverse">Reverse the batch</button>` : ''}`, ['/old-records', 'Old records'])}
+    ${pending && !canCheck(makersOf(b)) ? html`<div class="notice info">${icon('clock')}<p><strong>Waiting for a second person.</strong> ${ctx.user?.role === 'admin' ? 'An administrator\'s account holds every permission, so it cannot be the second person: the dean or another registrar approves.' : makersOf(b).includes(ctx.user?.id) ? 'You prepared this batch or changed it, so someone else approves it: the dean or another registrar who has not changed it. Until then these grades do not count.' : 'The dean or a registrar approves it.'}</p></div>` : ''}
     ${b.status === 'rejected' ? html`<div class="notice bad">${icon('flag')}<p><strong>Rejected by ${b.decidedBy}:</strong> ${b.rejectReason} Nothing from this batch is on any record.</p></div>` : ''}
     ${b.status === 'reversed' ? html`<div class="notice bad">${icon('flag')}<p><strong>Reversed by ${b.reversedBy}:</strong> ${b.reverseReason} Its grades were taken off the records.</p></div>` : ''}
     ${b.checksumOk ? '' : html`<div class="notice bad">${icon('lock')}<p><strong>This batch no longer matches its checksum.</strong> Its rows were changed outside ATLAS. Reject it and prepare it again.</p></div>`}
     <div class="stats small">
       <div><small>Grades</small><strong>${b.counts.rows}</strong><span class="muted small">${b.skippedCount ? `${plural(b.skippedCount, 'row')} of ${b.total} left out` : `all ${b.total} rows`}</span></div>
       <div><small>Students</small><strong>${b.counts.students}</strong><span class="muted small">${plural(b.counts.terms, 'term')}</span></div>
-      <div><small>Checksum</small><strong title="${b.checksum}">${b.checksum.slice(0, 12)}…</strong><span class="muted small">of the rows (SHA-256)</span></div>
+      <div><small>Checksum</small><strong title="${b.checksum}">${b.checksum.slice(0, 12)}…</strong><span class="muted small">of the rows (sealed with the server's key)</span></div>
     </div>
     <p class="legacy-source"><span class="muted">Source:</span> ${b.note}</p>
     ${b.unmapped.length ? html`<section class="card" id="mapping"><div class="card-head"><h2>${icon('layers')} Subjects not in the catalog</h2></div>

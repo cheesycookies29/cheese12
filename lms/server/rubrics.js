@@ -183,15 +183,26 @@ export function registerRubricRoutes(route, ctx, { access, findAssignment }) {
     const { raw, total, complete, score } = rubricPoints(x.rubric, marks.levels, x.points, x.rubric.scale);
     if (!complete) fail('Choose a level for every criterion.');
     if (score > x.points) fail(`These levels add up to ${score}, more than the activity's ${x.points} points.`);
+    // Everything is checked before anything changes: the ordinary grading route saves the score (so the
+    // bell and the rules are the same), and only when it accepted it are the levels kept. A refused
+    // score leaves no rubric marks and no empty hand-in behind.
     let sub = data().submissions.find((s) => s.assignmentId === x.id && s.studentId === studentId);
+    const made = !sub;
     if (!sub) {
       // Work done in class or on paper: scored without a hand-in, as on the Enter scores screen.
       sub = { id: randomUUID(), assignmentId: x.id, studentId, score: null, feedback: '', gradedAt: null, attempts: 0, text: '', link: '', fileId: null, submittedAt: null, late: false, inClass: true };
       data().submissions.push(sub);
     }
+    let out;
+    try {
+      out = await ctx.invoke(user, 'POST', `/api/submissions/${sub.id}/grade`, { score, feedback: 'feedback' in body ? body.feedback : sub.feedback });
+    } catch (err) {
+      if (made) data().submissions = data().submissions.filter((s) => s !== sub);
+      throw err;
+    }
     sub.rubricMarks = { ...marks, raw, total, score, at: iso(), by: user.name };
-    // The score itself is saved by the ordinary grading route, so the bell and the rules are the same.
-    return ctx.invoke(user, 'POST', `/api/submissions/${sub.id}/grade`, { score, feedback: 'feedback' in body ? body.feedback : sub.feedback });
+    save();
+    return { ...out, rubricMarks: sub.rubricMarks };
   }, opts);
 
   // ----- The school's shared rubrics (Admin panel → Settings & branding) -----

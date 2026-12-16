@@ -107,7 +107,7 @@ The quiz's start page tells you how it runs before you begin:
 - **One question at a time.** Use **Next** and **Previous**. If the page says you cannot go back, answer each question before you choose **Next**.
 - **A different order.** Your questions and choices may be in a different order from your classmates', and you may get different questions.
 - **Full screen.** The quiz asks to fill your screen. Stay in full screen until you submit; if you leave it, choose **Return to full screen**.
-- **Leaving this page is recorded.** Some quizzes record the times you switch to another tab, window or application, and show them to your teacher. The start page always says so before you begin. ATLAS records times only: never your screen, your camera, your keys or what you opened.
+- **Leaving this page is recorded.** Some quizzes record the times you switch to another tab, window or application, and show them to your teacher. The start page always says so before you begin, and how many days the record is kept. ATLAS records times only: never your screen, your camera, your keys or what you opened. Afterwards, **What was recorded** beside your attempt (under **Your attempts**) shows you everything that was kept about it: the same list your teacher sees.
 
 The highest score of your attempts counts (**Counts toward your grade**). Depending on the quiz, the correct answers appear right after you submit, after the quiz closes, or never. While you still have attempts left you see your score only; the correct answers come once no attempts are left or the quiz closes.
 
