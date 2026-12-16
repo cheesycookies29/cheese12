@@ -1,7 +1,7 @@
 ---
 id: accountant
 title: The Chief Accountant in ATLAS Finance
-summary: Keep the books: certify vouchers (Box C), post and reverse journal entries, read the ledgers, trial balance and statements, reconcile the bank, liquidate cash advances and close the books.
+summary: Keep the books: certify vouchers (Box C), post and reverse journal entries, read the ledgers and trial balance, prepare the full set of financial statements with the notes, reconcile the bank, liquidate cash advances and close the books.
 roles: accountant
 apps: finance
 order: 60
@@ -36,18 +36,22 @@ Try this with the demo school: sign in as `accountant.demo` (password `demo1234`
 
 ![A draft journal entry ready to post](accountant-journal-draft.jpg)
 
-6. Open **Trial balance**. Pick a fund cluster (or all), the date and *Including closing entries* or *Before closing entries*, and choose **Show**. Choose any account code to open its ledger. Choose **Financial statements** for the Statement of Financial Position and the Statement of Financial Performance of the same fund.
+6. Open **Trial balance**. Pick a fund cluster (or all), the date and *Including closing entries* or *Before closing entries*, and choose **Show**. Choose any account code to open its ledger. Choose **Financial statements** for the statements of the same fund: the tabs along the top open each one.
 
 ![The trial balance for fund 01](accountant-trial-balance.jpg)
 
-7. Open **Bank reconciliation**. Pick the cash account, the fund and the month, and choose **Show**. Type the **Balance per bank statement**, tick the entries that appear on the statement, and watch the summary: when the difference is 0.00 it says *Reconciled*.
+7. In **Financial statements**, choose the **Cash flows** tab. Pick *All fund clusters* and choose **Show**. The Statement of Cash Flows lists the cash received and paid by activity. Under **Agreement with the books**, the cash at the end per the statement and per the trial balance agree: *Agrees*. Choose a line, such as **Purchase/construction of property, plant and equipment**, to see the entries behind it.
+
+![The Statement of Cash Flows, with its agreement with the books](accountant-statements-cashflows.jpg)
+
+8. Open **Bank reconciliation**. Pick the cash account, the fund and the month, and choose **Show**. Type the **Balance per bank statement**, tick the entries that appear on the statement, and watch the summary: when the difference is 0.00 it says *Reconciled*.
 
 ![A bank reconciliation](accountant-bank-recon.jpg)
-8. Open **Control panel → Periods & closing** to see how the books are closed. (In the demo you can close a past month and then choose **Reopen all**.)
+9. Open **Control panel → Periods & closing** to see how the books are closed. (In the demo you can close a past month and then choose **Reopen all**.)
 
 ![Closing the books in the Control panel](accountant-control-periods.jpg)
 
-9. Open **Fee schedules** (under **Revenue**). The schedule for first-year BSA is *Waiting for approval*: open it and read each line, its amount and its revenue item. Choose **Approve**, then **Approve** again. It is locked, and the registrar's assessments use it from now on.
+10. Open **Fee schedules** (under **Revenue**). The schedule for first-year BSA is *Waiting for approval*: open it and read each line, its amount and its revenue item. Choose **Approve**, then **Approve** again. It is locked, and the registrar's assessments use it from now on.
 
 ![A fee schedule waiting for the accountant's approval](accountant-fee-schedule.jpg)
 
@@ -88,11 +92,69 @@ For one payee's accounts payable, advances or receivables, open their card in **
 
 ### Prepare the financial statements
 
-1. Open **Financial statements**, pick the fund cluster (or all), the start date and the **As of** date, and choose **Show**.
-2. Check that the Statement of Financial Position balances. If it does not, a red notice says so: check the trial balance.
-3. Choose **Print**. The printout carries the accountant's and the head's signature lines from the Control panel.
+**Financial statements** has one tab for each statement of the full set (PPSAS 1, as the GAM applies it):
 
-Until a year is closed, the year's result shows as *Surplus/(deficit) not yet closed*.
+| Tab | What it shows |
+|---|---|
+| **Position & performance** | The Statement of Financial Position and the Statement of Financial Performance, side by side |
+| **Changes in net assets/equity** | The Statement of Changes in Net Assets/Equity (SCNA/E) |
+| **Cash flows** | The Statement of Cash Flows, by the direct method |
+| **Notes** | The Notes to the Financial Statements, which you write |
+| **Full set** | All five, one after the other, to print |
+
+1. Open **Financial statements**. Pick the fund cluster (or *All fund clusters*) and the period, and choose **Show**. The new statements take a **Year**; for the year so far, also pick **Year to date as of** a month.
+2. Check each statement. Position must balance; Changes in net assets/equity and Cash flows must agree with the books. If one does not, a red notice says so and gives the difference: it is never hidden.
+3. Choose **CSV** to download a statement, or **Print** to print it. The printout carries the Chief Accountant's line under *Certified correct* and the head of agency's under *Approved*, from **Control panel → Signatories**.
+
+Until a year is closed, the year's result shows as *Surplus/(deficit) not yet closed*. A previous year appears as a comparative column (or block) when ATLAS has its books.
+
+### Read the Statement of Changes in Net Assets/Equity
+
+1. Open **Financial statements → Changes in net assets/equity**, pick the fund and the year, and choose **Show**.
+2. The statement starts with the **Balance at January 1**, adds the changes in accounting policy and prior-period errors (**Restated balance**), then the surplus or deficit for the period (from the Statement of Financial Performance) and other changes, to the balance at the end.
+3. Under **Entries that changed net assets/equity directly**, check how each entry posted to a 3… account is shown. Pick another line in **Shown as** to move it: *Change in accounting policy*, *Prior-period error (correction)*, *Recognized directly in net assets/equity*, *Other change (transfers, contributions)*, or *Beginning balances (opening entry)*.
+
+![The Statement of Changes in Net Assets/Equity](accountant-statements-changes.jpg)
+
+The result: the statement is updated and the change is in the **Audit trail**. An entry posted to Accumulated Surplus/(Deficit) counts as a prior-period error until you tag it. Tag the entry that brought in the balances from the old books as *Beginning balances (opening entry)*: it then counts as the balance at the start of the year, in this statement and in the cash flows. The year-end closing entry is never a change: it only moves the year's revenue and expenses into equity.
+
+### Read the Statement of Cash Flows
+
+1. Open **Financial statements → Cash flows**, pick the fund and the year (or **Year to date as of** a month), and choose **Show**.
+2. Read the three activities: operating, investing and financing. Each shows the cash received (inflows) and paid (outflows) and the net.
+3. Choose a line to see the entries behind it; choose **CSV** in that window to download them.
+4. Under **Agreement with the books**, check that the cash at the end per this statement equals the cash per the trial balance. *Agrees* means they do.
+
+The result: a cash entry is put on a line by the account on the other side of it (see the cash flow map below). When an entry pays for several things, the cash is split in proportion. A payment of accounts payable on a delivery (IAR) is shown by what was delivered, so equipment bought is under investing. A reversal reduces the line of the entry it reverses. Entries with no cash (depreciation, deliveries, issues of supplies) and entries that only move cash between cash accounts (deposits of collections, Tax Remittance Advices) are not cash flows.
+
+### Change the cash flow map
+
+1. Open **Control panel → Cash flow map**.
+2. Find the account: type part of its code or title and choose **Find** (tick **Only the ones changed** to see your changes).
+3. Pick its line in **Cash received (inflow)** or **Cash paid (outflow)**. It is saved at once.
+4. To undo, choose **Back to the default**.
+
+![Control panel → Cash flow map](accountant-control-cashflow.jpg)
+
+The result: the Statement of Cash Flows uses the new line from now on, for every period. The defaults follow the Revised Chart of Accounts (revenue and receivables are operating inflows, property is investing, loans are financing). Each change is in the **Audit trail**, with the old and the new line.
+
+### Write the notes to the financial statements
+
+1. Open **Financial statements → Notes** and pick the year. The template has fourteen notes, from **General information** to **Events after the reporting date**, with text to start from.
+2. Write each note in its box. Replace the text in square brackets. The figures under the notes (cash, receivables, inventories, property, liabilities, revenue, expenses, net assets/equity) come from the books and fill in by themselves; pick a fund cluster to see its figures.
+3. To add a note of your own, choose **Add a note**, type its title and text. **Remove** takes it out again. The fourteen notes of the template stay; write *Not applicable* in one that does not apply.
+4. Choose **Save**. Each save is a new version; **Versions and history** lists them, and **Read** opens an older one.
+5. After the year is over, choose **Finalize**, then **Finalize**. The notes and their figures are locked.
+
+![The notes to the financial statements, with figures from the books](accountant-statements-notes.jpg)
+
+The result: the finalized notes print with the figures as they were when you finalized them. If an entry is posted to that year afterwards, a notice says the books have changed. To change the notes, choose **Reopen…**, give the reason and choose **Reopen**: the reason is kept in the history and the audit trail.
+
+### Print the full set
+
+1. Open **Financial statements → Full set**, pick the fund (or all) and the year, and choose **Show**.
+2. Check the notices: the notes should be final, and every statement should agree with the books.
+3. Choose **Print**. Each statement starts on a new page and ends with the signature lines.
 
 ### Reconcile a bank account
 
@@ -151,6 +213,7 @@ At year end, **Unreleased checks** lists the checks written but not yet received
 | **Signatories** | The names on every form (the BAC Chairperson and members sign the RFQ and the abstract of quotations), and document numbering |
 | **Taxes & rules** | Withholding rates, thresholds and deadlines |
 | **Periods & closing** | Close a month so nothing more is posted in it, reopen it to correct, and the year-end closing |
+| **Cash flow map** | The line of the Statement of Cash Flows for each account's cash in and cash out |
 | **Users** | Who has which Finance role (only an administrator changes it) |
 
 A fund cluster, office, PAP, bank account or ATC that documents already use cannot be removed, and the semi-expendable threshold must stay below the capitalization threshold.
@@ -226,7 +289,7 @@ To write first to an employee at your campus, choose **New**, type part of their
 | Journal entries | Every JEV by journal; new entries, posting, reversing |
 | Ledgers | The general ledger of one account, per fund and period |
 | Trial balance | Per fund or all funds, before or after closing entries |
-| Financial statements | Statements of Financial Position and Financial Performance |
+| Financial statements | The full set: Financial Position and Financial Performance, Changes in Net Assets/Equity, Cash Flows, the Notes, and the set to print |
 | Bank reconciliation | Book balance against the bank statement (Appendices 80/81) |
 | Chart of accounts | The Revised Chart of Accounts with balances; add or switch off accounts |
 | Budget & allotments | Appropriations, allotments and NCAs (the budget office records them) |
@@ -254,7 +317,7 @@ To write first to an employee at your campus, choose **New**, type part of their
 | Revenue monitoring | The school's own income by month against targets |
 | Fee schedules | Students' fees per term, program and year level, prepared by the registrar: approve or return them |
 | Student holds | Holds on students who owe the school: put, lift, and the past ones |
-| Control panel | Entity, funds and offices, banks and fees, signatories and numbering, taxes and rules, periods and closing, users |
+| Control panel | Entity, funds and offices, banks and fees, signatories and numbering, taxes and rules, periods and closing, the cash flow map, users |
 | Audit trail | Who did what in Finance, newest first |
 | My accountabilities | Property in your own custody and your own cash advances |
 
@@ -275,3 +338,12 @@ To write first to an employee at your campus, choose **New**, type part of their
 **Year-end closing says the year is not over.** Closing is allowed from January of the next year, once per fund.
 
 **Why can't I approve this fee schedule?** You submitted it yourself (someone else approves it), it is not *Waiting for approval*, a line has no revenue item, or there is already an approved schedule for the same term, program and year level: the registrar makes a **New version** of that one instead.
+
+**The Statement of Cash Flows says "Does not agree".** The cash at the end per the statement differs from the trial balance, by the amount shown. Look in the cash ledgers (choose a cash account under **Agreement with the books**) for an entry that is not in the statement, and tell your administrator: the statement is built from every posted entry that changes cash, so it should always agree.
+
+**Why is the Tax Remittance Advice not in the cash flows?** A TRA receives and pays the same cash in one entry (Cash – Tax Remittance Advice in and out), so no cash comes in or goes out: PPSAS 2 leaves such transactions out. The taxes remitted from a bank account are shown, under remittances.
+
+**Why does my opening balance show as a prior-period error?** An entry posted to Accumulated Surplus/(Deficit) counts as a prior-period error until it is tagged. In **Changes in net assets/equity**, set its **Shown as** to *Beginning balances (opening entry)*.
+
+**Can I change the notes after they are final?** Only after reopening them, with the reason. Each save is kept as a version, so the finalized text can always be read again.
+

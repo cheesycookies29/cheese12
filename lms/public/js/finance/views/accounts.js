@@ -7,6 +7,7 @@ import { html, mount, modal, toast, formData, option, fmtDate, confirmDialog, do
 import { today as localDate } from '../../ui.js';
 import { fundName } from '/shared/finance.js';
 import { fin, can, money, num, fy, thisMonth, monthName, fundOptions, officeOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, jevBadge, amt, printLink , trackChanges, busy } from '../state.js';
+import { statementTabs, changesView, cashFlowView, notesView, fullSetView, positionTable, performanceTable, positionCsv, performanceCsv, signRow } from './statements.js';
 
 const today = () => localDate(); // the browser's own date, not UTC
 const journalLabel = (k) => fin.settings.journals.find(([v]) => v === k)?.[1] || k;
@@ -143,7 +144,7 @@ export async function ledgerView(el, params, query) {
   const to = query.to || today();
   const g = code ? await api.get(`/api/finance/ledger/${code}?${new URLSearchParams({ fund, from, to })}`) : null;
   mount(el, html`
-    ${pageHead(g ? `${g.account.code} · ${g.account.title}` : 'General ledger', g ? `${fund ? `Fund ${fund}` : 'All funds'} · ${fmtDate(from)} to ${fmtDate(to)} · normal balance: ${g.account.normal}` : 'Pick an account to see its ledger.', g ? html`<button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" onclick="print()">${icon('file', 16)} Print</button>` : '', g ? ['/ledger', 'Ledgers'] : '')}
+    ${pageHead(g ? `${g.account.code} · ${g.account.title}` : 'General ledger', g ? `${fund ? `Fund ${fund}` : 'All funds'} · ${fmtDate(from)} to ${fmtDate(to)} · normal balance: ${g.account.normal}` : 'Pick an account to see its ledger.', g ? html`<button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" id="print" type="button">${icon('file', 16)} Print</button>` : '', g ? ['/ledger', 'Ledgers'] : '')}
     <form class="toolbar" id="pick">
       <select name="code" required>${accountOptions(chart, code)}</select>
       <select name="fund">${fundOptions(fund, { all: true })}</select>
@@ -159,6 +160,7 @@ export async function ledgerView(el, params, query) {
     const v = formData(e.target);
     location.hash = `#/ledger/${v.code}?${new URLSearchParams({ fund: v.fund, from: v.from, to: v.to })}`;
   };
+  el.querySelector('#print')?.addEventListener('click', () => window.print());
   el.querySelector('#csv')?.addEventListener('click', () => downloadFile(`ledger-${code}.csv`, toCsv([['Date', 'JEV', 'Particulars', 'Subsidiary', 'Debit', 'Credit', 'Balance'], ['', '', 'Balance forward', '', '', '', g.opening], ...g.rows.map((r) => [r.date, r.jevNo, r.particulars, r.cardName, r.debit, r.credit, r.balance])])));
 }
 
@@ -169,7 +171,7 @@ export async function trialBalanceView(el, _p, query) {
   const kind = query.kind || 'post-closing';
   const tb = await api.get(`/api/finance/trial-balance?${new URLSearchParams({ fund, asOf, kind })}`);
   mount(el, html`
-    ${pageHead('Trial balance', `${tb.fundName} · as of ${fmtDate(asOf)}`, html`<a class="btn" href="#/statements?fund=${fund}&asOf=${asOf}">${icon('chart', 16)} Financial statements</a><button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" onclick="print()">${icon('file', 16)} Print</button>`)}
+    ${pageHead('Trial balance', `${tb.fundName} · as of ${fmtDate(asOf)}`, html`<a class="btn" href="#/statements?fund=${fund}&asOf=${asOf}">${icon('chart', 16)} Financial statements</a><button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" id="print" type="button">${icon('file', 16)} Print</button>`)}
     <form class="toolbar" id="f"><select name="fund">${fundOptions(fund, { all: true })}</select><input type="date" name="asOf" value="${asOf}" />
       <select name="kind">${option('post-closing', 'Including closing entries', kind === 'post-closing')}${option('pre-closing', 'Before closing entries', kind === 'pre-closing')}</select><button class="btn">Show</button></form>
     <div class="card"><div class="print-head"><strong>${fin.settings.entity.name}</strong><span>Trial Balance · ${tb.fundName} · as of ${fmtDate(asOf)}</span></div>
@@ -181,11 +183,19 @@ export async function trialBalanceView(el, _p, query) {
     e.preventDefault();
     location.hash = `#/trial-balance?${new URLSearchParams(formData(e.target))}`;
   };
+  el.querySelector('#print').addEventListener('click', () => window.print());
   el.querySelector('#csv').addEventListener('click', () => downloadFile(`trial-balance-${fund || 'all'}-${asOf}.csv`, toCsv([['Account code', 'Account title', 'Debit', 'Credit'], ...tb.rows.map((r) => [r.code, r.title, r.debit, r.credit]), ['', 'Total', tb.debit, tb.credit]])));
 }
 
 // ----- Financial statements -----
+// One screen with a picker for every statement (PL-93): Position and Performance side by side here;
+// the others in statements.js.
 export async function statementsView(el, _p, query) {
+  const st = query.st || 'main';
+  if (st === 'changes') return changesView(el, query);
+  if (st === 'cashflows') return cashFlowView(el, query);
+  if (st === 'notes') return notesView(el, query);
+  if (st === 'set') return fullSetView(el, query);
   const fund = query.fund ?? fin.settings.funds[0];
   const asOf = query.asOf || today();
   const from = query.from || `${asOf.slice(0, 4)}-01-01`;
@@ -193,41 +203,28 @@ export async function statementsView(el, _p, query) {
     api.get(`/api/finance/statements/position?${new URLSearchParams({ fund, asOf })}`),
     api.get(`/api/finance/statements/performance?${new URLSearchParams({ fund, from, to: asOf })}`),
   ]);
-  const groups = (gs) => gs.map((g) => html`<tr class="term-row"><td>${g.title}</td><td class="num">${num(g.amount)}</td></tr>${g.accounts.map((a) => html`<tr><td class="indent">${a.title}</td><td class="num">${num(a.amount)}</td></tr>`)}`);
-  const sig = fin.settings.signatories;
   mount(el, html`
-    ${pageHead('Financial statements', `${pos.fundName} · per the Government Accounting Manual (PPSAS)`, html`<button class="btn" onclick="print()">${icon('file', 16)} Print</button>`)}
+    ${pageHead('Financial statements', `${pos.fundName} · per the Government Accounting Manual (PPSAS)`, html`<button class="btn" id="csv-pos" type="button">${icon('download', 16)} CSV (position)</button><button class="btn" id="csv-perf" type="button">${icon('download', 16)} CSV (performance)</button><button class="btn" id="print" type="button">${icon('file', 16)} Print</button>`)}
+    ${statementTabs('main', { fund, fy: asOf.slice(0, 4) })}
     <form class="toolbar" id="f"><select name="fund">${fundOptions(fund, { all: true })}</select><label>From <input type="date" name="from" value="${from}" /></label><label>As of <input type="date" name="asOf" value="${asOf}" /></label><button class="btn">Show</button></form>
     <div class="cols">
       <section class="card statement">
         <header class="st-head"><strong>${fin.settings.entity.name}</strong><span>Statement of Financial Position</span><span>${pos.fundName}</span><span>As of ${fmtDate(asOf)}</span></header>
-        <table class="table compact no-stack"><tbody>
-          <tr class="st-section"><td colspan="2">ASSETS</td></tr>
-          <tr class="st-sub"><td colspan="2">Current assets</td></tr>${groups(pos.current)}<tr class="st-total"><td>Total current assets</td><td class="num">${num(pos.totals.current)}</td></tr>
-          <tr class="st-sub"><td colspan="2">Non-current assets</td></tr>${groups(pos.nonCurrent)}<tr class="st-total"><td>Total non-current assets</td><td class="num">${num(pos.totals.nonCurrent)}</td></tr>
-          <tr class="st-grand"><td>TOTAL ASSETS</td><td class="num">${num(pos.totals.assets)}</td></tr>
-          <tr class="st-section"><td colspan="2">LIABILITIES</td></tr>${groups(pos.liabilities)}<tr class="st-total"><td>Total liabilities</td><td class="num">${num(pos.totals.liabilities)}</td></tr>
-          <tr class="st-section"><td colspan="2">NET ASSETS/EQUITY</td></tr>${groups(pos.equity)}
-          <tr><td class="indent">Surplus/(deficit) not yet closed</td><td class="num">${num(pos.surplusThisYear)}</td></tr>
-          <tr class="st-total"><td>Total net assets/equity</td><td class="num">${num(pos.totals.equity)}</td></tr>
-          <tr class="st-grand"><td>TOTAL LIABILITIES AND NET ASSETS/EQUITY</td><td class="num">${num(pos.totals.liabilities + pos.totals.equity)}</td></tr>
-        </tbody></table>
-        ${pos.totals.balanced ? '' : html`<p class="notice bad">Assets do not equal liabilities and equity: check the trial balance.</p>`}
+        ${positionTable(pos)}
       </section>
       <section class="card statement">
         <header class="st-head"><strong>${fin.settings.entity.name}</strong><span>Statement of Financial Performance</span><span>${perf.fundName}</span><span>${fmtDate(from)} to ${fmtDate(asOf)}</span></header>
-        <table class="table compact no-stack"><tbody>
-          <tr class="st-section"><td colspan="2">REVENUE</td></tr>${groups(perf.revenue)}<tr class="st-total"><td>Total revenue</td><td class="num">${num(perf.totals.revenue)}</td></tr>
-          <tr class="st-section"><td colspan="2">LESS: CURRENT OPERATING EXPENSES</td></tr>${groups(perf.expenses)}<tr class="st-total"><td>Total expenses</td><td class="num">${num(perf.totals.expenses)}</td></tr>
-          <tr class="st-grand"><td>SURPLUS/(DEFICIT) FOR THE PERIOD</td><td class="num">${num(perf.totals.surplus)}</td></tr>
-        </tbody></table>
+        ${performanceTable(perf)}
       </section>
     </div>
-    <div class="sign-row print-only"><div>Certified correct:<br /><br /><strong>${sig.accountant.name}</strong><br />${sig.accountant.title}</div><div>Approved:<br /><br /><strong>${sig.head.name}</strong><br />${sig.head.title}</div></div>`);
+    ${signRow('print-only')}`);
   el.querySelector('#f').onsubmit = (e) => {
     e.preventDefault();
     location.hash = `#/statements?${new URLSearchParams(formData(e.target))}`;
   };
+  el.querySelector('#print').addEventListener('click', () => window.print());
+  el.querySelector('#csv-pos').addEventListener('click', () => downloadFile(`financial-position-${fund || 'all'}-${asOf}.csv`, toCsv(positionCsv(pos))));
+  el.querySelector('#csv-perf').addEventListener('click', () => downloadFile(`financial-performance-${fund || 'all'}-${asOf}.csv`, toCsv(performanceCsv(perf))));
 }
 
 // ----- Chart of accounts -----
@@ -286,7 +283,7 @@ export async function bankReconView(el, _p, query) {
   const r = await api.get(`/api/finance/bank-recon?${new URLSearchParams({ code, fund, month })}`);
   const edit = can('finance.accounts');
   mount(el, html`
-    ${pageHead('Bank reconciliation', `${r.title} · Fund ${fund} · ${monthName(month)} (GAM Appendix ${code.startsWith('10104') ? '80' : '81'})`, html`<button class="btn" onclick="print()">${icon('file', 16)} Print</button>`)}
+    ${pageHead('Bank reconciliation', `${r.title} · Fund ${fund} · ${monthName(month)} (GAM Appendix ${code.startsWith('10104') ? '80' : '81'})`, html`<button class="btn" id="print" type="button">${icon('file', 16)} Print</button>`)}
     <form class="toolbar" id="f"><select name="code">${cashAccounts.map((a) => option(a.code, `${a.code} · ${a.title}`, a.code === code))}</select><select name="fund">${fundOptions(fund)}</select><input type="month" name="month" value="${month}" /><button class="btn">Show</button></form>
     <form class="card" id="recon">
       <div class="grid">
@@ -331,6 +328,7 @@ export async function bankReconView(el, _p, query) {
   };
   form.addEventListener('input', calc);
   calc();
+  el.querySelector('#print').addEventListener('click', () => window.print());
   el.querySelector('#f').onsubmit = (e) => {
     e.preventDefault();
     location.hash = `#/bank-recon?${new URLSearchParams(formData(e.target))}`;

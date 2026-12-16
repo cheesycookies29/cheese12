@@ -8,8 +8,9 @@ import { html, mount, modal, toast, formData, option, fmtDate, badge, timeAgo } 
 import { DOC_LABELS } from '/shared/finance.js';
 import { fin, can, money, monthName, fundOptions, accountOptions, linesTable, wireLines, readLines, infoGrid , trackChanges } from '../state.js';
 import { brandHome, brandProduct } from '../../brand.js';
+import { cashFlowMapTab } from './statements.js';
 
-const TABS = [['entity', 'Entity'], ['structure', 'Funds & offices'], ['banks', 'Banks & fees'], ['signatories', 'Signatories'], ['taxes', 'Taxes & rules'], ['periods', 'Periods & closing'], ['users', 'Users']];
+const TABS = [['entity', 'Entity'], ['structure', 'Funds & offices'], ['banks', 'Banks & fees'], ['signatories', 'Signatories'], ['taxes', 'Taxes & rules'], ['periods', 'Periods & closing'], ['cashflow', 'Cash flow map'], ['users', 'Users']];
 
 export async function controlView(el, _p, query) {
   await fin.refreshSettings();
@@ -29,6 +30,7 @@ export async function controlView(el, _p, query) {
   };
   let body = '';
   let usersData = null;
+  let cashflow = null; // Cash flow map (finance-statements.js): the accountant keeps it
   if (tab === 'entity') {
     body = html`<form class="card" id="form"><div class="grid two">
       <label class="field span-2"><span>Entity name (on every form)</span><input name="name" value="${s.entityNameSet ?? s.entity.name}" placeholder="${s.entity.name}" /><span class="hint">Blank: the school's name, as set in the Admin panel</span></label>
@@ -79,6 +81,9 @@ export async function controlView(el, _p, query) {
     <section class="card"><h2>Year-end closing</h2><p class="muted small">Closes revenue and expense accounts to Accumulated Surplus/(Deficit), one entry per fund cluster, dated December 31. Statements and the trial balance can still be shown before closing entries.</p>
       ${can('finance.accounts') ? html`<form class="toolbar" id="close"><input type="number" name="year" value="${new Date().getFullYear() - 1}" aria-label="Year to close (the last year that is over)" style="width:100px" /><select name="fund">${fundOptions(s.funds[0])}</select><button class="btn primary">Post closing entry</button></form>` : ''}
     </section>`;
+  } else if (tab === 'cashflow') {
+    cashflow = await cashFlowMapTab(query);
+    body = cashflow.body;
   } else if (tab === 'users') {
     const d = await api.get('/api/finance/users');
     usersData = d;
@@ -93,9 +98,10 @@ export async function controlView(el, _p, query) {
   }
   mount(el, html`
     ${pageHead('Control panel', `Settings that make ${brandProduct('Finance')} fit the school's accounting department.`)}
-    <nav class="tabs">${TABS.filter(([k]) => k === 'periods' || can('finance.settings')).map(([k, l]) => html`<a href="#/control?tab=${k}" class="${k === tab ? 'active' : ''}">${l}</a>`)}</nav>
+    <nav class="tabs">${TABS.filter(([k]) => k === 'periods' || k === 'cashflow' || can('finance.settings')).map(([k, l]) => html`<a href="#/control?tab=${k}" class="${k === tab ? 'active' : ''}">${l}</a>`)}</nav>
     ${body}`);
   if (usersData) controlUsers(el, usersData, reload);
+  cashflow?.wire(el, reload);
   const form = el.querySelector('#form');
   if (form) {
     trackChanges(form); // a fresh tracker after each save (the view redraws)

@@ -94,7 +94,7 @@ From a voucher you can open its payee's card (**Card file**) to see everything p
 ### Read the school's finances
 
 - **Budget reports**: the SAAODB (FAR 1) by program and class, the RAOD, the aging of unpaid obligations (FAR 3) and the SCBAA.
-- **Trial balance** and **Financial statements**: per fund cluster or all funds. The statements print with your signature line under *Approved*.
+- **Trial balance** and **Financial statements**: per fund cluster or all funds. The tabs of **Financial statements** show the full set: position and performance, changes in net assets/equity, cash flows and the notes the Chief Accountant writes; **Full set** prints them all. Each statement prints with your signature line under *Approved*.
 - **Revenue monitoring**: the school's own collections by month against the targets.
 - **Audit trail**: who did what in Finance, newest first.
 
@@ -128,7 +128,7 @@ To refuse, choose **Do not approve** and give the reason; the items stay on the 
 | Journal entries | The books (view) |
 | Ledgers | One account's ledger (view) |
 | Trial balance | Per fund or all funds (view) |
-| Financial statements | Statements of Financial Position and Financial Performance |
+| Financial statements | The full set: position, performance, changes in net assets/equity, cash flows and the notes (view and print) |
 | Bank reconciliation | The accountant's bank reconciliations (view) |
 | Chart of accounts | Account codes (view) |
 | Budget & allotments | Appropriations, allotments and NCAs (view) |

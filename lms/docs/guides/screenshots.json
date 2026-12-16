@@ -887,6 +887,31 @@
   "wait": 1000
  },
  {
+  "file": "accountant-statements-cashflows.jpg",
+  "user": "accountant.demo",
+  "url": "/finance/#/statements?st=cashflows&fund=",
+  "wait": 1000
+ },
+ {
+  "file": "accountant-statements-changes.jpg",
+  "user": "accountant.demo",
+  "url": "/finance/#/statements?st=changes&fund=",
+  "wait": 1000
+ },
+ {
+  "file": "accountant-statements-notes.jpg",
+  "user": "accountant.demo",
+  "url": "/finance/#/statements?st=notes&fund=05",
+  "wait": 1000,
+  "scroll": "text=Note 4. Cash and cash equivalents"
+ },
+ {
+  "file": "accountant-control-cashflow.jpg",
+  "user": "accountant.demo",
+  "url": "/finance/#/control?tab=cashflow&q=106",
+  "wait": 1000
+ },
+ {
   "file": "budget-officer-dashboard.jpg",
   "user": "budget.demo",
   "url": "/finance/#/dashboard",

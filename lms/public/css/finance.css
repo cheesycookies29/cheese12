@@ -187,3 +187,33 @@ td.util, th.util { width: 140px; }
   .f-landscape .table-scroll { overflow: visible; }
 }
 @page f-landscape { size: A4 landscape; margin: 10mm; }
+/* The full set of financial statements: signatures, notes, the set's pages (statements.js). */
+.fs-sign { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 24px; margin-top: 28px; font-size: 13px; }
+.fs-sign > div { display: flex; flex-direction: column; min-width: 200px; }
+.fs-sign span { margin-bottom: 28px; }
+.fs-sign strong { border-top: 1px solid var(--border-strong); padding-top: 4px; }
+.fs-sign small { color: var(--muted); }
+.fs-sign.print-only { display: none; }
+.statement .st-head .st-title { color: var(--text); font-weight: 600; font-size: 14px; }
+.table.st-cols th.num { white-space: normal; min-width: 110px; }
+.fs-set .fs-page + .fs-page { margin-top: 16px; }
+.note h2, .note h3 { margin: 0 0 8px; }
+.card .note + .note { margin-top: 18px; }
+.note textarea { width: 100%; font: inherit; line-height: 1.5; }
+.note p { line-height: 1.55; }
+.note-title { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; font-weight: 600; flex-wrap: wrap; }
+.note-title input { flex: 1 1 220px; min-width: 0; }
+.note-figures { margin-top: 6px; }
+.fs-history { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--text-2); }
+.cf-map select { max-width: 340px; width: 100%; }
+@media print {
+  .fs-sign.print-only { display: flex; }
+  .fs-set .fs-page { break-before: page; break-inside: auto; border: 0; box-shadow: none; }
+  .card.statement { break-inside: auto; }
+  .fs-set .fs-page:first-child { break-before: auto; }
+  .fs-sign { break-inside: avoid; }
+  .note { break-inside: avoid-page; }
+}
+.fs-status { margin: 0 0 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+/* A long account name in a filter's pick list must not push the page wider than a phone. */
+.finance-app .toolbar select { max-width: 100%; min-width: 0; }

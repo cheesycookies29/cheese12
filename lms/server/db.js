@@ -192,6 +192,7 @@ export function emptyData() {
     finIirusps: [], // reports of unserviceable semi-expendable property (IIRUSP), several items each
     finDvs: [], finLddaps: [], finLiquidations: [], finRemittances: [], finBankRecons: [], // disbursement
     finBooklets: [], finReceipts: [], finRcds: [], finRevenueTargets: [], // revenue
+    finCashFlowMap: [], finFsNotes: [], // financial statements: the cash flow map's changes, the Notes per year
     finAudit: [], // who did what in Finance
     pdfSignatures: [], // PDF Studio's signature records: who signed which file (its SHA-256), for Verify a signed PDF
     auditDemo: [], // the demo school's sample audit trail (the real one is in audit-log.jsonl, server/audit.js)

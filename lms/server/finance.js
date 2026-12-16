@@ -24,6 +24,7 @@ import { registerSupplyRoutes } from './finance-supply.js';
 import { registerCashRoutes } from './finance-cash.js';
 import { registerRfqRoutes } from './finance-rfq.js';
 import { registerSemiRoutes } from './finance-semi.js';
+import { registerStatementsRoutes } from './finance-statements.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -882,6 +883,7 @@ export function registerFinanceRoutes(route, ctx) {
   registerCashRoutes(route, fx);
   registerRfqRoutes(route, fx);
   registerSemiRoutes(route, fx); // IIRUSP, RegSPI, RSPI (semi-expendable property, COA Circular 2022-004)
+  registerStatementsRoutes(route, fx);
 
   return { permissionsFor: financePermissions, isStaff };
 }
