@@ -155,3 +155,4 @@ a.list-item:hover { text-decoration: none; background: var(--surface-2); }
   .no-print { display: none !important; }
 }
 .legacy-source { margin: 0 0 16px; overflow-wrap: anywhere; }
+.legacy-checksum { overflow-wrap: anywhere; } /* a 64-character hash must wrap on a phone */

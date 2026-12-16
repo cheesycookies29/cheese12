@@ -165,6 +165,8 @@ export function createExamIntegrity(ctx) {
       if (!leaveLogOn(data().settings)) fail('Leaving the page is not recorded at this school.', 403);
       if (!quiz.quiz?.logLeaving) fail('Leaving the page is not recorded for this quiz.', 403);
       if (attempt.submittedAt) return { recorded: 0 };
+      // Only attempts started while the log was on: that student was told on the start page.
+      if (!attempt.leaveLog) return { recorded: 0 };
       const list = (Array.isArray(events) ? events : []).slice(0, 20);
       const have = data().examEvents.filter((e) => e.attemptId === attempt.id).length;
       let recorded = 0;
