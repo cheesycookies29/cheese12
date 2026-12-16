@@ -16,6 +16,7 @@ import { propertyListView, propertyView, depreciationView, propertyReportsView }
 import { iiruspListView, iiruspView } from './views/semi.js';
 import { dvListView, dvFormView, dvView, lddapView, advancesView, taxesView, unreleasedChecksView } from './views/disbursement.js';
 import { receiptListView, rcdListView, rcdView, bookletsView, revenueView } from './views/revenue.js';
+import { cashReportsView } from './views/cash-reports.js';
 import { ordersView, orderView } from './views/orders.js';
 import { holdsView } from './views/holds.js';
 import { feeSchedulesView, feeScheduleView } from '../fees/schedules.js';
@@ -75,6 +76,7 @@ const routes = [
   ['/dvs/:id', dvView, staff],
   ['/lddap', lddapView, staff],
   ['/unreleased-checks', unreleasedChecksView, staff],
+  ['/cash-reports', cashReportsView, staff],
   ['/advances', advancesView, staff],
   ['/taxes', taxesView, staff],
   ['/receipts', receiptListView, staff],
@@ -141,6 +143,7 @@ function nav() {
     { href: '/dvs', label: 'Disbursement vouchers', icon: 'file', badge: 'dvs' },
     { href: '/lddap', label: 'LDDAP-ADA', icon: 'bank' },
     { href: '/unreleased-checks', label: 'Unreleased checks', icon: 'clock' },
+    { href: '/cash-reports', label: 'Cash reports', icon: 'table' },
     { href: '/advances', label: 'Cash advances', icon: 'coins', badge: 'advances' },
     { href: '/taxes', label: 'Taxes withheld', icon: 'percent' },
     { heading: 'Revenue' },

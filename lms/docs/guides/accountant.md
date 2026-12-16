@@ -190,6 +190,29 @@ The supply office's Report of Semi-expendable Property Issued (RSPI, COA Circula
 1. Open **Property reports → RSPI**, pick the fund and the month, and choose **Show**.
 2. The **Recapitulation** lists the entry by account, with the JEV numbers. A green note says the issues' credits to the semi-expendable inventory accounts in the ledger agree with it; other credits to those accounts (write-offs of property never issued) are named.
 3. Sign the printed copy under *Posted by*.
+### Prepare the Monthly Report of Disbursements (FAR No. 4)
+
+1. Open **Cash reports** (under **Disbursement**) and choose the **Disbursements (FAR 4)** tab.
+2. Pick the **Fund cluster** and the month, and choose **Show**.
+3. Read the summary: what was paid in the month by allotment class (PS, MOOE, FE, CO, and *Others* for payments without an obligation) and by mode (MDS checks, commercial checks, ADA, cash), with the taxes withheld and the gross. For fund 01 the NCA received for the month and the year to date are at the top. Below it are the taxes remitted in the month and every voucher paid.
+4. Choose **Certify**, then **Certify** again. Your name goes on it as *Certified correct*; the head of agency from **Control panel → Signatories** approves it.
+5. Choose **Print**, **Excel** or **CSV**.
+
+![The Monthly Report of Disbursements (FAR No. 4)](accountant-far4.jpg)
+
+The certified copy is kept as signed. If a payment of the month is voided later, ATLAS says the books have changed: certify a new version with the reason, and the old one stays on file, marked replaced.
+
+### Leave a field off the ACIC
+
+The Advice of Checks Issued and Cancelled (ACIC, Appendix 39), which the cashier issues for each MDS sub-account, prints every field the GAM prescribes: the ACIC no., the NCA no., the UACS object code of each check, and the bank's *Received by*, *Verified by* and *Posted by* lines. The bank matches checks against them, so a field can be left off only when both the COA auditor and the bank have agreed in writing. You record the agreement; the switch for each field stays locked until you do.
+
+1. Open **Cash reports → ACIC** and go down to **Layout of the ACIC**. Each field shows **Printed** and, while no agreement covers it, *Locked: no written agreement covers it*.
+2. Choose **Record an agreement**. Tick the **Fields the agreement allows to leave off**, type the **COA auditor's letter or memorandum no.** and **Its date**, the **Auditor (name or team)**, the **Bank's letter no.**, **Its date**, and the **Bank and branch**. Choose **Record**.
+3. On the field's row, choose **Leave off**, then **Leave it off**. The row shows **Left off** with the two letters' numbers.
+
+![The ACIC's layout, each field locked until the COA auditor and the bank agree](accountant-acic-layout.jpg)
+
+The result: new ACICs leave the field off and say under which agreement; ACICs already issued never change. **Print it again** puts the field back. If the auditor or the bank withdraws its agreement, choose **Withdraw** on the agreement and give the reason: the fields it covered are printed again. Each step is in the **Audit trail**.
 
 ### Close a month and the year
 
@@ -209,8 +232,8 @@ At year end, **Unreleased checks** lists the checks written but not yet received
 | --- | --- |
 | **Entity** | Name, UACS code, TIN and fiscal year. Leave the name blank to use the school's name, so it follows a change of name |
 | **Funds & offices** | Fund clusters, responsibility centers and PAPs |
-| **Banks & fees** | Bank accounts and the fee list |
-| **Signatories** | The names on every form (the BAC Chairperson and members sign the RFQ and the abstract of quotations), and document numbering |
+| **Banks & fees** | Bank accounts, each with its **Type** (*MDS sub-account* at the government servicing bank, which gets the ACIC, or *Commercial or other*), and the fee list |
+| **Signatories** | The names on every form (the BAC Chairperson and members sign the RFQ and the abstract of quotations), the office whose head signs **"Noted by" on the cashier's reports**, and document numbering |
 | **Taxes & rules** | Withholding rates, thresholds and deadlines |
 | **Periods & closing** | Close a month so nothing more is posted in it, reopen it to correct, and the year-end closing |
 | **Cash flow map** | The line of the Statement of Cash Flows for each account's cash in and cash out |
@@ -308,6 +331,7 @@ To write first to an employee at your campus, choose **New**, type part of their
 | Disbursement vouchers | Vouchers through Boxes A to E; certify here |
 | LDDAP-ADA | Lists of approved ADA payments |
 | Unreleased checks | Checks written but not yet received by the payee, with their age; the yearly report |
+| Cash reports | Report of Checks Issued, Report of ADA Issued, ACIC (and its layout), Monthly Report of Disbursements (FAR No. 4) and the monthly RAAF |
 | Cash advances | Outstanding advances; liquidate here |
 | Taxes withheld | Monthly summary and remittances, quarterly alphalist and BIR 2307 |
 | Orders of payment | Students' orders of payment from their assessments, by campus, and what was paid on each (the cashier receives the payments) |
@@ -347,3 +371,8 @@ To write first to an employee at your campus, choose **New**, type part of their
 
 **Can I change the notes after they are final?** Only after reopening them, with the reason. Each save is kept as a version, so the finalized text can always be read again.
 
+**Who signs "Noted by" on the cashier's reports?** The head of the office you pick under **"Noted by" on the cashier's reports** in **Control panel → Signatories** (the head's name comes from **Funds & offices**). The head notes the Report of Checks Issued, the Report of ADA Issued and the RAAF beside the cashier, never in the cashier's place. The name is kept on each report as it was when it was certified, so a later change of head does not change signed reports.
+
+**ATLAS says "Leave off" is locked on the ACIC.** No written agreement covers that field yet. Record the COA auditor's and the bank's letters with **Record an agreement** first.
+
+**Can a commercial bank account have an ACIC?** No. The ACIC is for MDS sub-accounts at the government servicing bank. Set the account's **Type** in **Control panel → Banks & fees**; an MDS sub-account must post to a Cash – MDS ledger account.

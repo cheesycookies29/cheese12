@@ -2,6 +2,7 @@
 // (14), DV (32), PR (60), PO (61), IAR (62), RIS (63), PAR (73), ICS (59), RCD (26), LDDAP-ADA
 // (42), the official receipt (AF 51) and BIR Form 2307 (certificate of creditable tax withheld); and
 // the IIRUSP of COA Circular 2022-004 (semi-expendable property, on A4 landscape).
+// the cash reports (cashrep: RCI, Report of ADA Issued, ACIC, FAR No. 4, RAAF) as certified, or as a draft.
 import { api } from '../../api.js';
 import { pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
@@ -190,6 +191,30 @@ const FORMS = {
       <p class="f-small">I hereby warrant that the above list of due and demandable accounts payable is in accordance with existing budgeting, accounting and auditing rules and regulations.</p>
       <div class="f-signs">${signBox('Certified correct:', sig('accountant'))}${signBox('Approved:', sig('head'))}</div>`;
   },
+  // A cash report (Finance → Cash reports): a certified version exactly as signed, or today's draft.
+  async cashrep(id, query) {
+    const doc = id === 'draft'
+      ? (await api.get(`/api/finance/cash-reports/${encodeURIComponent(query.tab || 'rci')}?${new URLSearchParams(Object.entries(query).filter(([k]) => k !== 'tab'))}`)).doc
+      : (await api.get(`/api/finance/cash-report-versions/${id}`)).doc;
+    const DATE = /^\d{4}-\d{2}-\d{2}$/;
+    const show = (v, c) => (c?.money && typeof v === 'number' ? num(v) : typeof v === 'string' && DATE.test(v) ? fmtDate(v) : v ?? '');
+    const pairs = doc.header.filter(([k]) => k !== 'Entity name');
+    const signs = doc.certs.filter((c) => c.role !== 'bank');
+    const bank = doc.certs.filter((c) => c.role === 'bank');
+    return html`<div class="f-appendix">${doc.appendix || ''}</div>
+      <header class="f-head"><h1>${doc.title}</h1><div class="f-entity"><span>Entity name: <strong>${doc.header.find(([k]) => k === 'Entity name')?.[1] || fin.settings.entity.name}</strong></span></div></header>
+      ${id === 'draft' ? html`<p class="f-draft">Draft – not certified</p>` : doc.status ? html`<p class="f-small">${doc.status}</p>` : ''}
+      <table class="f-table f-kv"><tbody>${Array.from({ length: Math.ceil(pairs.length / 2) }, (_, i) => pairs.slice(i * 2, i * 2 + 2)).map((row) => html`<tr>${row.map(([k, v]) => html`<th>${k}</th><td>${typeof v === 'number' ? num(v) : v}</td>`)}${row.length < 2 ? html`<th></th><td></td>` : ''}</tr>`)}</tbody></table>
+      ${doc.tables.map((t) => html`${t.title ? html`<h3 class="f-sub">${t.title}</h3>` : ''}
+        <div class="f-scroll"><table class="f-table"><thead><tr>${t.columns.map((c) => html`<th class="${c.money ? 'num' : ''}">${c.label}</th>`)}</tr></thead>
+        <tbody>${t.rows.length ? t.rows.map((r) => html`<tr class="${r.cancelled ? 'cancelled' : ''}">${r.cells.map((v, i) => html`<td class="${t.columns[i]?.money ? 'num' : ''}">${show(v, t.columns[i])}</td>`)}</tr>`) : html`<tr><td colspan="${t.columns.length}"><em>None.</em></td></tr>`}</tbody>
+        ${t.foot?.length ? html`<tfoot>${t.foot.map((r) => html`<tr>${r.cells.map((v, i) => html`<td class="${t.columns[i]?.money ? 'num' : ''}">${show(v, t.columns[i])}</td>`)}</tr>`)}</tfoot>` : ''}</table></div>`)}
+      ${(doc.notes || []).map((n) => html`<p class="f-small">${n}</p>`)}
+      ${signs.filter((c) => c.text).map((c) => html`<p class="f-small">${c.text}</p>`)}
+      <div class="f-signs">${signs.map((c) => signBox(c.label, { name: c.name, title: c.title }))}</div>
+      ${bank.length ? html`<div class="f-box"><strong>For the MDS-GSB's use</strong><div class="f-signs four">${bank.map((c) => signBox(c.label.replace(' (MDS-GSB)', ''), { name: '', title: c.title }))}</div></div>` : ''}
+      <p class="f-small">Printed ${fmtDate(new Date().toISOString().slice(0, 10))} from ATLAS Finance.</p>`;
+  },
   async 2307(id, query) {
     const d = await api.get(`/api/finance/taxes/2307?${new URLSearchParams({ payeeId: id, year: query.year, quarter: query.quarter, kind: query.kind || 'ewt' })}`);
     return html`<div class="f-appendix">BIR Form No. 2307</div>
@@ -209,7 +234,7 @@ export async function printView(el, params, query) {
   const make = FORMS[params.kind];
   if (!make) throw new Error('Unknown form.');
   const body = await make(params.id, query);
-  const back = RFQ_BACK[params.kind]?.(params.id) || { jev: ['/journals', 'Journal entries'], ors: [`/obligations/${params.id}`, 'Obligation'], dv: [`/dvs/${params.id}`, 'Voucher'], pr: [`/prs/${params.id}`, 'Purchase request'], po: [`/pos/${params.id}`, 'Purchase order'], iar: ['/pos', 'Purchase orders'], ris: [`/ris/${params.id}`, 'Requisition'], par: [`/property/${params.id}`, 'Property'], ics: [`/property/${params.id}`, 'Property'], iirusp: [`/iirusps/${params.id}`, 'IIRUSP'], or: [isStaff() ? '/receipts' : '/me', isStaff() ? 'Official receipts' : 'My payments'], rcd: [`/rcds/${params.id}`, 'Report'], lddap: ['/lddap', 'LDDAP-ADA'], 2307: ['/taxes?tab=alpha', 'Taxes'] }[params.kind];
+  const back = RFQ_BACK[params.kind]?.(params.id) || { jev: ['/journals', 'Journal entries'], ors: [`/obligations/${params.id}`, 'Obligation'], dv: [`/dvs/${params.id}`, 'Voucher'], pr: [`/prs/${params.id}`, 'Purchase request'], po: [`/pos/${params.id}`, 'Purchase order'], iar: ['/pos', 'Purchase orders'], ris: [`/ris/${params.id}`, 'Requisition'], par: [`/property/${params.id}`, 'Property'], ics: [`/property/${params.id}`, 'Property'], iirusp: [`/iirusps/${params.id}`, 'IIRUSP'], or: [isStaff() ? '/receipts' : '/me', isStaff() ? 'Official receipts' : 'My payments'], rcd: [`/rcds/${params.id}`, 'Report'], lddap: ['/lddap', 'LDDAP-ADA'], 2307: ['/taxes?tab=alpha', 'Taxes'], cashrep: ['/cash-reports', 'Cash reports'] }[params.kind];
   mount(el, html`
     <div class="no-print">${pageHead('Print', 'Prints on A4. Sign the printed copy where marked.', html`<button class="btn primary" id="print">${icon('file', 16)} Print</button>`, back)}</div>
     <article class="document gov-form ${params.kind === 'or' ? 'small-form' : ''}">${body}</article>`);

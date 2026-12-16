@@ -887,6 +887,19 @@
   "wait": 1000
  },
  {
+  "file": "accountant-far4.jpg",
+  "user": "accountant.demo",
+  "url": "/finance/#/cash-reports?tab=far4",
+  "wait": 1000
+ },
+ {
+  "file": "accountant-acic-layout.jpg",
+  "user": "accountant.demo",
+  "url": "/finance/#/cash-reports?tab=acic",
+  "scroll": "#acic-layout",
+  "wait": 1200
+ },
+ {
   "file": "accountant-statements-cashflows.jpg",
   "user": "accountant.demo",
   "url": "/finance/#/statements?st=cashflows&fund=",
@@ -1002,6 +1015,12 @@
   "file": "cashier-advances.jpg",
   "user": "cashier.demo",
   "url": "/finance/#/advances",
+  "wait": 1000
+ },
+ {
+  "file": "cashier-cash-reports.jpg",
+  "user": "cashier.demo",
+  "url": "/finance/#/cash-reports?tab=rci&period=year",
   "wait": 1000
  },
  {

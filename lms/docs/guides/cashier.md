@@ -90,6 +90,31 @@ A check is *released* once the payee signs for it in Box E. Checks written but s
 
 To release a check, open its voucher and fill in **Box E: receipt**; it then leaves the list. If the payee of a stale check still claims payment, the Chief Accountant voids it and the voucher is paid with a new check.
 
+### Report the checks and ADAs issued
+
+The Report of Checks Issued (RCI, Appendix 35) lists every check you wrote on one bank account, with the cancelled ones; the Report of ADA Issued lists the payments made through LDDAP-ADA. ATLAS makes both from the payments you recorded.
+
+1. Open **Cash reports** (under **Disbursement**). The **Checks issued (RCI)** tab opens; **ADA issued** is next to it.
+2. Pick the **Bank account** (each fund's account is listed; *MDS* marks an MDS sub-account), then the period: **A month**, **A day**, **A year** or **From – to**, and choose **Show**.
+3. Read the report: date, check number, voucher, ORS/BURS, office, payee, object code, nature of payment and amount, then the recapitulation by object code. A check voided by the Chief Accountant stays on its line marked *CANCELLED* with the reason, at 0.00.
+4. Choose **Certify**, then **Certify** again. Your name goes on the report as the officer who certifies it; the head of office set by the Chief Accountant goes beside you as *Noted by*.
+5. Choose **Print** for the copy to sign, **Excel** for the .xlsx file, or **CSV**.
+
+![The Report of Checks Issued for a year](cashier-cash-reports.jpg)
+
+The result: the certified copy is kept as it was signed, names and figures included, and **Print**, **Excel** and **CSV** give that copy. If a check is paid or cancelled later in the period, ATLAS says *The books have changed since it was certified*; choose **Certify a new version** and write the **Reason for the new version**. The earlier version stays on file, marked **Replaced**, under **All certified reports**.
+
+### Advise the bank of checks issued (ACIC)
+
+Checks on an MDS sub-account are advised to the bank on the Advice of Checks Issued and Cancelled (ACIC, Appendix 39). Only an account marked *MDS sub-account* in the Control panel has one.
+
+1. Open **Cash reports** and choose the **ACIC** tab.
+2. Pick the MDS **Bank account** and the day (**A day**), or **From – to** for several days, and choose **Show**. Checks already on an earlier ACIC are left out; a check cancelled after it was advised comes back as cancelled.
+3. Check the lines and the totals, then choose **Issue ACIC** and **Issue**. The ACIC gets the next number (*2026-08-0001*), and the NCA number, object codes and the bank's *Received by*, *Verified by* and *Posted by* lines are filled in.
+4. Choose **Print** and send the signed copies to the bank with the checks.
+
+The Chief Accountant certifies it correct and the head of the agency approves it (their names come from **Control panel → Signatories**). No field of the ACIC can be left off unless the Chief Accountant has recorded the COA auditor's and the bank's written agreement: see [Leave a field off the ACIC](accountant#leave-a-field-off-the-acic).
+
 ### Pay a payroll from ATLAS People
 
 Payroll vouchers come from the payroll office, already submitted, with mode LDDAP-ADA. Once certified and approved, they appear in **To pay** and in **LDDAP-ADA**; issue the list as above. After the payroll voucher is paid, the remittance vouchers to GSIS, PhilHealth, Pag-IBIG and BIR follow the same path.
@@ -156,6 +181,8 @@ A report not deposited by the deadline in the Control panel is marked *Undeposit
 
 The list is the Report of Accountability for Accountable Forms (RAAF): used, cancelled and remaining receipts per booklet.
 
+For the month's RAAF (Appendix 67), choose **Monthly RAAF** on the same page, or open **Cash reports → Accountable forms (RAAF)**. Pick the month and your name under the collecting officers, choose **Show**, and choose **Certify**: each booklet's beginning balance, receipts received, issued and ending balance, with the serial numbers. Only the collector the report is for certifies it.
+
 ### Get the cash office's forms
 
 The Chief Accountant (or an administrator) keeps Finance's forms in Document circulation. Yours are there too: the Request for Check Cancellation, and your office's layouts of the reports ATLAS prints (the RCD, the RAAF, the LDDAP-ADA).
@@ -204,6 +231,7 @@ To write first to a student, parent or employee at your campus, choose **New**, 
 | Disbursement vouchers | Prepare, submit, pay, Box E, cancel |
 | LDDAP-ADA | Lists of approved ADA vouchers for the bank |
 | Unreleased checks | Checks written but not yet received by the payee, with their age; the yearly report |
+| Cash reports | Report of Checks Issued, Report of ADA Issued, ACIC for the MDS account, FAR No. 4 and the monthly RAAF: certify, print, Excel and CSV |
 | Cash advances | Outstanding and settled advances; new advance |
 | Taxes withheld | Monthly summary, remittances, quarterly alphalist, BIR 2307 |
 | Orders of payment | Students' orders of payment at your campus, from assessments and document requests: receive the payment and issue the O.R.; paid, cancelled and all |
@@ -233,3 +261,11 @@ To write first to a student, parent or employee at your campus, choose **New**, 
 **A student has no order of payment number.** The registrar makes it from the student's assessment in Academic; send the student to the registrar. A document request (a transcript, a certification) comes with its own order of payment, made with the request: receive it under **Orders of payment**. Only walk-in fees with no order of payment are issued under **Official receipts → Issue O.R.**.
 
 **ATLAS says "You have no Official Receipt booklet for fund 05".** Issue yourself a booklet for that fund under **Accountable forms** first.
+
+**Why can't I change a certified Report of Checks Issued?** A certified report is kept exactly as signed. Certify a new version with the reason; the old one stays on file, marked replaced.
+
+**Who signs "Noted by"?** The head of the office the Chief Accountant picked in **Control panel → Signatories**. The head notes the report beside you; you still certify it. ATLAS refuses to certify when that office has no head, or when the head is the person certifying (*… would sign twice*): ask the Chief Accountant to fix it there.
+
+**Why is my bank account not on the ACIC tab?** Only an MDS sub-account has an ACIC. Ask the Chief Accountant to set the account's **Type** to *MDS sub-account* in **Control panel → Banks & fees**.
+
+**Can I leave the NCA number or the ACIC number off?** Not on your own. The Chief Accountant can, for each field, once the COA auditor and the bank have agreed in writing.

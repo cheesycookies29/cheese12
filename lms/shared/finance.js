@@ -520,6 +520,7 @@ export const DEFAULT_NUMBERING = {
   liq: '{YYYY}-{MM}-{N4}',
   rfq: '{YYYY}-{MM}-{N4}', // Request for Quotation (finance-rfq.js)
   aoq: '{YYYY}-{MM}-{N4}', // Abstract of Quotations
+  acic: '{YYYY}-{MM}-{N4}', // Advice of Checks Issued and Cancelled (Finance → Cash reports)
 };
 // GAM Volume II appendix of each form (shown on printouts).
 export const APPENDIX = { jev: 36, ors: 11, burs: 14, dv: 32, pr: 60, po: 61, iar: 62, ris: 63, rsmi: 64, rpci: 66, raaf: 67, pc: 70, ppelc: 72, par: 73, rpcppe: 74, iirup: 75, ptr: 77, ics: 59, sc: 58, slc: 57, rcd: 26, crrec: 29, lddap: 42, liq: 44, raod: 9, rbud: 10, saaodb: 17, far3: 22, brs: 81 };
@@ -530,6 +531,7 @@ export const DOC_LABELS = {
   iirusp: 'Inventory and Inspection Report of Unserviceable Semi-expendable Property', rrsp: 'Receipt of Returned Semi-expendable Property',
   property: 'Property number', rcd: 'Report of Collections and Deposits', lddap: 'List of Due and Demandable Accounts Payable – ADA', liq: 'Liquidation Report',
   rfq: 'Request for Quotation', aoq: 'Abstract of Quotations',
+  acic: 'Advice of Checks Issued and Cancelled',
 };
 export function formatNo(format, { fund = '', date, serial }) {
   const [y, m] = date.split('-');

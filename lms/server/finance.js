@@ -25,6 +25,7 @@ import { registerCashRoutes } from './finance-cash.js';
 import { registerRfqRoutes } from './finance-rfq.js';
 import { registerSemiRoutes } from './finance-semi.js';
 import { registerStatementsRoutes } from './finance-statements.js';
+import { registerCashReportRoutes, bankKind, MDS_CODES } from './finance-cash-reports.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -40,7 +41,8 @@ export const DEFAULT_FINANCE_SETTINGS = {
   funds: ['01', '05', '07'], // fund clusters in use (GAA, internally generated/STF, trust)
   offices: [], // responsibility centers: { code, name, head }
   paps: [], // programs/activities/projects (UACS PAP code): { code, name }
-  bankAccounts: [], // { id, name, number, fund, code (ledger account) }
+  bankAccounts: [], // { id, name, number, fund, code (ledger account), kind ('mds' or 'commercial', PL-51) }
+  notedByOffice: '', // the office whose head signs "Noted by" on the cashier's reports (PL-37, PL-41, PL-46)
   signatories: {
     head: { name: '', title: 'Head of Agency' },
     accountant: { name: '', title: 'Chief Accountant' },
@@ -251,6 +253,7 @@ export function registerFinanceRoutes(route, ctx) {
   const THRESHOLD_LABELS = { capitalization: 'The capitalization threshold', semiHighValue: 'The semi-expendable high-value threshold', residualRate: 'The residual value rate', depositDays: 'Days to deposit collections', svpLimit: 'The small value procurement limit', directAcquisitionLimit: 'The direct acquisition limit' };
   const publicSettings = () => ({
     ...S(),
+    bankAccounts: S().bankAccounts.map((b) => ({ ...b, kind: bankKind(b) })), // PL-51: MDS or commercial (from the ledger account when not set)
     entity: { ...S().entity, name: S().entity.name || data().settings.schoolName },
     entityNameSet: S().entity.name, // blank: the school's name (Admin panel → Settings), kept in step with it
     fiscalYear: fy(),
@@ -321,6 +324,7 @@ export function registerFinanceRoutes(route, ctx) {
       const next = codeList(body.offices, 'office').map((o) => ({ code: o.code, name: o.name, head: text(o.head, 120) }));
       keepUsed(s.offices.map((o) => o.code), next.map((o) => o.code), 'office', 'Office');
       s.offices = next;
+      if (s.notedByOffice && body.notedByOffice === undefined && !next.some((o) => o.code === s.notedByOffice)) fail(`Office ${s.notedByOffice} signs "Noted by" on the cashier's reports (Control panel → Signatories). Pick another office there first.`);
     }
     if (body.paps) {
       const next = codeList(body.paps, 'program/activity/project', 30).map((p) => ({ code: p.code, name: p.name }));
@@ -334,9 +338,17 @@ export function registerFinanceRoutes(route, ctx) {
         if (!/^1010[1-5]/.test(code)) fail('A bank account posts to a cash account (101…).');
         fx.account(code);
         if (!text(b.name, 120) || !text(b.number, 40)) fail('Each bank account needs a bank name and an account number.');
-        return { id: b.id || randomUUID(), name: text(b.name, 120), number: text(b.number, 40), fund: fx.fund(String(b.fund)), code };
+        // PL-51: a government servicing bank's MDS sub-account, or a commercial (or other) account. Only MDS accounts get an ACIC.
+        const kind = ['mds', 'commercial'].includes(b.kind) ? b.kind : bankKind({ code });
+        if (kind === 'mds' && !MDS_CODES.includes(code)) fail(`${text(b.name, 120)}: an MDS sub-account posts to a Cash – MDS ledger account (${MDS_CODES.join(', ')}).`);
+        return { id: b.id || randomUUID(), name: text(b.name, 120), number: text(b.number, 40), fund: fx.fund(String(b.fund)), code, kind };
       });
       keepUsed(before.map((b) => b.id), s.bankAccounts.map((b) => b.id), 'bankId', 'Bank account');
+    }
+    if (body.notedByOffice !== undefined) {
+      const code = text(body.notedByOffice, 20).toUpperCase();
+      if (code && !s.offices.some((o) => o.code === code)) fail(`Office ${code} is not in the list of offices.`);
+      s.notedByOffice = code;
     }
     if (body.signatories && typeof body.signatories === 'object') {
       for (const k of Object.keys(s.signatories)) {
@@ -884,6 +896,7 @@ export function registerFinanceRoutes(route, ctx) {
   registerRfqRoutes(route, fx);
   registerSemiRoutes(route, fx); // IIRUSP, RegSPI, RSPI (semi-expendable property, COA Circular 2022-004)
   registerStatementsRoutes(route, fx);
+  registerCashReportRoutes(route, fx); // Cash reports: RCI, ADA issued, ACIC, FAR No. 4, RAAF (finance-cash-reports.js)
 
   return { permissionsFor: financePermissions, isStaff };
 }

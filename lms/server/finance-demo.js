@@ -13,11 +13,13 @@ import { depreciation, round2 } from '../shared/finance.js';
 import { addSemiDemo } from './finance-semi.js';
 import { addRfqDemo } from './finance-rfq.js';
 import { statementsDemo } from './finance-statements.js';
+import { addCashReportsDemo } from './finance-cash-reports.js';
 
 const FIN_ARRAYS = ['finCards', 'finJournals', 'finAppropriations', 'finAllotments', 'finAllocations', 'finNcas', 'finObligations', 'finItems', 'finStock', 'finPrs', 'finPos', 'finIars', 'finRis', 'finCounts', 'finProperty', 'finDepRuns', 'finDvs', 'finLddaps', 'finLiquidations', 'finRemittances', 'finBankRecons', 'finBooklets', 'finReceipts', 'finRcds', 'finRevenueTargets', 'finAudit'];
 FIN_ARRAYS.push('finRfqs', 'finAbstracts'); // requests for quotation and abstracts (finance-rfq.js)
 FIN_ARRAYS.push('finIirusps'); // IIRUSP (finance-semi.js)
 FIN_ARRAYS.push('finCashFlowMap', 'finFsNotes'); // financial statements (finance-statements.js)
+FIN_ARRAYS.push('finCashReports', 'finAcicAgreements'); // Cash reports (server/finance-cash-reports.js)
 
 export function removeFinanceDemo(data) {
   for (const k of FIN_ARRAYS) data[k] = (data[k] || []).filter((x) => !x.demo);
@@ -402,6 +404,7 @@ export function addFinanceDemo(data, ctx) {
 
   // ----- Financial statements: the beginning balances are opening entries -----
   statementsDemo({ data, A, Y });
+  addCashReportsDemo(data, { A, C, today }); // Cash reports: the MDS account, a cancelled check, a certified RCI, an ACIC
 
   // Mark everything made here as demo data.
   for (const k of FIN_ARRAYS) for (const x of data[k]) if (!before[k].has(x.id)) x.demo = true;
