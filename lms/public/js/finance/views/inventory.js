@@ -1,6 +1,7 @@
 // Inventory: stock items and stock cards; purchase requests (PR), purchase orders (PO) with their
 // obligation request and deliveries (IAR); requisitions (RIS); the RSMI and the physical count (RPCI).
 import { api } from '../../api.js';
+import { docFolder } from './routing.js';
 import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { html, mount, modal, toast, formData, option, fmtDate, downloadFile, toCsv } from '../../ui.js';
@@ -135,6 +136,7 @@ export async function prView(el, params) {
     if (b.dataset.a === 'cancel') return modal({ title: `Cancel PR ${p.no}`, submitLabel: 'Cancel request', cancelLabel: 'Keep it', body: html`<label class="field"><span>Reason</span><input name="reason" /></label>`, onSubmit: (f) => act('cancel', formData(f)) });
     act(b.dataset.a);
   };
+  docFolder(el, 'pr', p.id); // routing and attachments (server/finance-routing.js)
 }
 
 // ----- Purchase orders -----
@@ -279,6 +281,7 @@ export async function poView(el, params) {
       reload();
     },
   }));
+  docFolder(el, 'po', o.id); // routing and attachments (server/finance-routing.js)
 }
 
 // ----- Requisitions -----

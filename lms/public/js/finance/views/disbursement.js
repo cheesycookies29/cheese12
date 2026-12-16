@@ -7,6 +7,7 @@ import { icon } from '../../icons.js';
 import { html, mount, modal, toast, formData, option, fmtDate, badge, downloadFile, toCsv } from '../../ui.js';
 import { today as localDate } from '../../ui.js';
 import { formLink } from '../../forms.js';
+import { docFolder, boxCChecklist } from './routing.js';
 import { fin, can, money, num, monthName, fundOptions, officeOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, dvBadge, amt, infoGrid, printLink , trackChanges, busy } from '../state.js';
 
 const today = () => localDate(); // the browser's own date, not UTC
@@ -171,11 +172,12 @@ export async function dvView(el, params) {
       toast(err.message, 'error');
     }
   });
-  el.querySelector('#certify')?.addEventListener('click', () => modal({
-    title: `Box C: certify DV`, submitLabel: 'Certify',
+  el.querySelector('#certify')?.addEventListener('click', async () => modal({
+    title: `Box C: certify DV`, submitLabel: 'Certify', wide: true,
     body: html`<label class="field check"><input type="checkbox" name="docsComplete" required /> <span>Cash available; subject to Authority to Debit Account (when applicable); supporting documents complete and amount claimed proper.</span></label>
+      ${await boxCChecklist(d.id)}
       ${formLink('T-21', { lead: 'The voucher\'s paper layout:', block: true })}`,
-    onSubmit: (f) => post('certify', { docsComplete: Boolean(formData(f).docsComplete) }, 'Certified (Box C).'),
+    onSubmit: (f) => post('certify', { docsComplete: Boolean(formData(f).docsComplete), missingReason: formData(f).missingReason || '' }, 'Certified (Box C).'),
   }));
   el.querySelector('#approve')?.addEventListener('click', () => modal({ title: `Box D: approve DV ${d.no}`, submitLabel: 'Approve for payment', body: html`<p>Approved for payment: <strong>${money(d.net)}</strong> to ${d.payee.name}.</p>`, onSubmit: () => post('approve', {}, 'Approved for payment.') }));
   el.querySelector('#pay')?.addEventListener('click', () => modal({
@@ -186,6 +188,7 @@ export async function dvView(el, params) {
   el.querySelector('#receipt')?.addEventListener('click', () => modal({ title: 'Box E: receipt of payment', submitLabel: 'Save', body: html`<label class="field"><span>Received by</span><input name="receivedBy" value="${d.payee.name}" /></label><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label><label class="field"><span>Payee's O.R. / invoice no.</span><input name="orNo" /></label>`, onSubmit: (f) => post('receipt', formData(f), 'Saved.') }));
   el.querySelector('#void')?.addEventListener('click', () => modal({ title: `Void the payment of DV ${d.no}`, submitLabel: 'Void payment', body: html`<p class="muted small">The payment entry is reversed and the voucher goes back to "to pay".</p><label class="field"><span>Reason</span><select name="reason">${['spoiled', 'stale (over six months)', 'cancelled', 'lost'].map((r) => option(r, r))}</select></label><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label>${formLink('T-22', { lead: 'Request and notice of check cancellation:', block: true })}`, onSubmit: (f) => post('void-payment', formData(f), 'Payment voided.') }));
   el.querySelector('#cancel')?.addEventListener('click', () => modal({ title: 'Cancel voucher', submitLabel: 'Cancel voucher', cancelLabel: 'Keep it', body: html`<p class="muted small">The voucher is kept, marked cancelled, and its charges are released back to the obligation.</p><label class="field"><span>Reason</span><input name="reason" required /></label>`, onSubmit: (f) => (formData(f).reason.trim() ? post('cancel', formData(f), 'Voucher cancelled.') : Promise.reject(new Error('Give the reason for cancelling.'))) }));
+  docFolder(el, 'dv', d.id); // routing, attachments and the required attachments (server/finance-routing.js)
 }
 
 // ----- LDDAP-ADA -----

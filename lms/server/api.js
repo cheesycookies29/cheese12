@@ -745,8 +745,10 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     removeDemo(db.data, ctx.files);
     recruitment.docs.removeDemo();
     addDemo(db.data, ctx.today(), ctx.files);
+    ctx.financeRouting.removeDemo(); // the old demo's Finance attachments (their files), before the Finance demo goes
     addFinanceDemo(db.data, ctx);
     addFeesDemo(db.data, ctx); // fee schedules, assessments and orders of payment: after Finance's (its fee list, the cashier's booklet)
+    ctx.financeRouting.addDemo(demoPdf); // files on a few Finance documents and the vouchers' routing (server/finance-routing.js)
     documents.addDemo({ pdf: demoPdf, docx: demoDocx });
     recruitment.addDocsDemo(demoPdf); // applicants' demo documents (generated PDFs), encrypted like the rest
     forms.addDemo(demoPdf); // Document circulation: a few made-up forms per module (generated PDFs)
@@ -769,6 +771,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     documents.removeDemo();
     forms.removeDemo();
     removeFeesDemo(db.data);
+    ctx.financeRouting.removeDemo();
     removeFinanceDemo(db.data);
     removeDemo(db.data, ctx.files);
     recruitment.docs.removeDemo(); // after the demo accounts and openings are gone

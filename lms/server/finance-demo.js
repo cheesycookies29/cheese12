@@ -12,6 +12,7 @@ import { DEMO_PASSWORD } from './demo.js';
 import { depreciation, round2 } from '../shared/finance.js';
 
 const FIN_ARRAYS = ['finCards', 'finJournals', 'finAppropriations', 'finAllotments', 'finAllocations', 'finNcas', 'finObligations', 'finItems', 'finStock', 'finPrs', 'finPos', 'finIars', 'finRis', 'finCounts', 'finProperty', 'finDepRuns', 'finDvs', 'finLddaps', 'finLiquidations', 'finRemittances', 'finBankRecons', 'finBooklets', 'finReceipts', 'finRcds', 'finRevenueTargets', 'finAudit'];
+FIN_ARRAYS.push('finAttachments', 'finRouting'); // server/finance-routing.js (its files are removed by its own removeDemo)
 
 export function removeFinanceDemo(data) {
   for (const k of FIN_ARRAYS) data[k] = (data[k] || []).filter((x) => !x.demo);

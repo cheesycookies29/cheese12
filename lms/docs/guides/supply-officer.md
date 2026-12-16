@@ -80,6 +80,15 @@ The ORS/BURS groups the PO's object codes. Once the budget office obligates it (
 
 Supplies go into stock, each unit of property is registered, and the payable to the supplier is booked. A partial delivery leaves the PO *Partly delivered*. If the delivery is late, liquidated damages of 1/10 of 1% a day of the late items (up to 10% of the contract) are computed and offered as a deduction on the voucher. Print the IAR with the **IAR** button.
 
+### Attach the papers to a PR, PO or IAR
+
+1. Open the purchase request or purchase order. Under **Attachments**, choose **Add file**, pick what it is (*Abstract of quotations or canvass*, *Technical specifications*…) and the file, and choose **Add file**.
+2. For an IAR, open the PO and choose the IAR under **Later documents**. Its page has the same **Routing** and **Attachments**: add the supplier's invoice and the delivery receipt there.
+
+![An IAR's routing and files, with the PO's and PR's files below](supply-officer-iar-files.jpg)
+
+The voucher that pays the delivery shows these files read-only, grouped by document, so the accounting office and the cashier see them without asking. A file added by mistake is removed while its document is a draft; afterwards it is marked superseded with the reason (an IAR is never a draft). Under **Routing**, say **Received…** when papers reach the Supply and Property Office or the Inspection Committee, and **Forward…** them to the next office; **Document tracking** shows where everything is.
+
 ### Add a stock item
 
 1. Open **Stock** and choose **New item**.
@@ -150,6 +159,7 @@ One entry is posted per fund, with lines for each PPE class (Dr depreciation exp
 |---|---|
 | Dashboard | **Waiting for you**: requisitions to issue, stock at the reorder point, depreciation not yet booked |
 | Find a document | Type a PR, PO, IAR, RIS, property or PAR/ICS number, or a supplier's name |
+| Document tracking | Where each PR, PO and IAR is now and how long each office kept it; the ones sent to your office not yet received |
 | Card file | Suppliers, employees and officers who hold property. Blacklisting a supplier, and changing a card's name or bank details, is done by the Chief Accountant |
 | Journal entries | The books (view) |
 | Ledgers | One account's ledger (view) |

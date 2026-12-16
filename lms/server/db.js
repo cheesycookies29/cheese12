@@ -190,6 +190,7 @@ export function emptyData() {
     finProperty: [], finDepRuns: [], // PPE and semi-expendable property
     finDvs: [], finLddaps: [], finLiquidations: [], finRemittances: [], finBankRecons: [], // disbursement
     finBooklets: [], finReceipts: [], finRcds: [], finRevenueTargets: [], // revenue
+    finAttachments: [], finRouting: [], // files on Finance documents (the files themselves: data/finance-files, encrypted) and their routing log (server/finance-routing.js)
     finAudit: [], // who did what in Finance
     pdfSignatures: [], // PDF Studio's signature records: who signed which file (its SHA-256), for Verify a signed PDF
     auditDemo: [], // the demo school's sample audit trail (the real one is in audit-log.jsonl, server/audit.js)

@@ -46,6 +46,11 @@ Try this with the demo school: sign in as `cashier.demo` (password `demo1234`).
 ![All disbursement vouchers](cashier-dv-list.jpg)
 
 7. Open **Taxes withheld** to see last month's summary by fund and ATC and what is still to remit.
+8. Open **Document tracking**. It lists where each purchase request, purchase order, IAR, ORS/BURS, voucher and liquidation report is now and how long each office has had it; *Too long* marks one kept more than 3 days. Choose *DV 01-2026-11-0003* (Juan Dela Cruz's travel advance) and scroll down to **Routing**: the Cashier's Office received it after Box D (*Check prepared*), sent it on to the Accounting Office once paid, and the Accounting Office filed it. **Attachments** beside it holds the travel order and itinerary.
+
+![Document tracking](cashier-tracking.jpg)
+
+![A voucher's routing log and its attachments](cashier-dv-routing.jpg)
 
 ## How to…
 
@@ -67,6 +72,24 @@ The voucher goes to the Chief Accountant's **For certification (Box C)** list. A
 2. For a check: choose **Pay**, enter the check number and date, and choose **Record payment**. The entry is posted to the Check Disbursements Journal.
 3. For LDDAP-ADA: choose **Put on an LDDAP-ADA** (see below).
 4. When the payee receives it, choose **Box E: receipt**, fill in who received it, the date and the payee's O.R. or invoice number, and choose **Save**.
+
+### Log the documents your office receives
+
+When papers reach the Cashier's Office (a claim with its supporting documents, a voucher back from Box D), record it, so everyone sees where they are:
+
+1. If they were sent to you in ATLAS, they are under **Document tracking → Waiting for your office to receive** (the number beside **Document tracking** in the sidebar counts them). Choose **Received at the Cashier's Office**. On the document itself, the same button is under **Routing**.
+2. If they came in on paper first, open the document (a voucher, an ORS/BURS, a PR or PO), and under **Routing** choose **Received…**, pick *Cashier's Office*, add a remark if you like (*From the supplier: billing and job order*) and choose **Received**.
+3. When you hand them on, choose **Forward…**, pick the office (the Accounting Office for Box C, for example) and choose **Forward**. That office is told in its notifications and says **Received** when the papers reach it.
+4. When a document stops with you, choose **File**.
+
+The date and time are the server's, never typed, and your name is recorded with each entry. **Time with each office** under the log shows how long each office kept it. The printed voucher carries the routing slip under Box E.
+
+### Attach files to a voucher
+
+1. Open the voucher and, under **Attachments**, choose **Add file**.
+2. Under **What is it?**, pick the document (the list is the required attachments for the voucher's kind of payment; **Something else** lets you type its name), choose the file and choose **Add file**.
+
+PDFs, pictures (JPG, PNG) and Word, Excel and PowerPoint files are accepted, up to 10 MB each (Control panel → Routing & attachments); programs, web pages and files with macros are refused. The voucher also shows, read-only, the files of the documents before it (the ORS/BURS, the PO, the IAR and the PR), grouped by document. While the voucher is a draft you can **Remove** a file you added; after that a wrong file is **Mark superseded** with the reason, and it stays on the voucher. After Box C, a file added says why (*Why is it added now?*). Every download is checked against who may see the document and logged in the audit trail.
 
 ### Pay by LDDAP-ADA
 
@@ -181,6 +204,7 @@ To write first to a student, parent or employee at your campus, choose **New**, 
 |---|---|
 | Dashboard | **Waiting for you**: vouchers to pay, receipts not reported, reports not deposited, overdue advances |
 | Find a document | Type a DV, O.R., RCD, LDDAP-ADA or check number, or a payee's name |
+| Document tracking | Where each PR, PO, IAR, ORS/BURS, voucher and liquidation report is now and how long each office has had it; **Waiting for your office to receive**; filter by kind, office and date; CSV |
 | Card file | Payees with their TIN, tax status, bank account and fidelity bond; add cards and edit contact and tax details (the name, bank details, status and bond of an existing card are changed by the Chief Accountant) |
 | Journal entries | The books (view) |
 | Ledgers | One account's ledger (view) |
@@ -231,3 +255,9 @@ To write first to a student, parent or employee at your campus, choose **New**, 
 **A student has no order of payment number.** The registrar makes it from the student's assessment in Academic; send the student to the registrar. A document request (a transcript, a certification) comes with its own order of payment, made with the request: receive it under **Orders of payment**. Only walk-in fees with no order of payment are issued under **Official receipts → Issue O.R.**.
 
 **ATLAS says "You have no Official Receipt booklet for fund 05".** Issue yourself a booklet for that fund under **Accountable forms** first.
+
+**Where is the voucher I sent to the accounting office?** Open **Document tracking** and type its number or the payee's name: **Where now** says which office has it, or *On its way to…* when it was sent but not yet received.
+
+**Are the attached files enough for COA?** No. They let every office see the papers at every step; the signed paper documents are still the official ones and go with the voucher.
+
+**I attached the wrong file.** On a draft, choose **Remove**. After that, choose **Mark superseded**, give the reason, and add the right file.

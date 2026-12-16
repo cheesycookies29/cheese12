@@ -21,6 +21,7 @@ import { feeSchedulesView, feeScheduleView } from '../fees/schedules.js';
 import { controlView, auditView } from './views/control.js';
 import { myView, myRequestsView } from './views/self.js';
 import { printView } from './views/print.js';
+import { trackingView, folderView } from './views/routing.js';
 import { formsView } from '../forms.js';
 import { brandHome, brandProduct } from '../brand.js';
 
@@ -84,6 +85,8 @@ const routes = [
   ['/me', myView],
   ['/me/requests', myRequestsView, employee],
   ['/print/:kind/:id', printView],
+  ['/tracking', trackingView, staff], // document routing (PL-55)
+  ['/folder/:kind/:id', folderView, employee], // an IAR's or a liquidation's routing and files (PL-117)
   ['/forms', (el) => formsView(el, 'fmis')], // Forms & downloads (Document circulation)
   ...systemRoutes(),
 ];
@@ -105,6 +108,7 @@ function nav() {
     { heading: 'Finance' },
     { href: '/dashboard', label: 'Dashboard', icon: 'chart' },
     { href: '/find', label: 'Find a document', icon: 'search' },
+    { href: '/tracking', label: 'Document tracking', icon: 'clock', badge: 'tracking' },
     { href: '/cards', label: 'Card file', icon: 'users' },
     { heading: 'Accounts' },
     { href: '/journals', label: 'Journal entries', icon: 'book', badge: 'journals' },
@@ -189,6 +193,7 @@ startApp({
     ris: async () => (can('finance.inventory') ? q('risToIssue') : 0),
     dvs: async () => (can('finance.accounts') ? await q('dvToCertify') : 0) + (can('finance.approve') ? await q('dvToApprove') : 0) + (can('finance.disburse') ? await q('dvToPay') : 0),
     advances: async () => q('advancesOverdue'),
+    tracking: async () => (can('finance.view') ? (await api.get('/api/finance/tracking')).toReceive.length : 0), // documents sent to your office, not yet received
     rcds: async () => (can('finance.collect') ? q('undeposited') : 0),
     orders: async () => (can('finance.collect') ? (await api.get('/api/finance/orders-of-payment?status=open')).rows.length : 0),
     feeSchedules: async () => (can('academic.fees.approve') ? (await api.get('/api/fees/schedules?status=submitted')).length : 0),

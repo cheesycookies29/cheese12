@@ -220,6 +220,7 @@ export function registerCashRoutes(route, fx) {
     const date = fx.date(body.date || fx.today());
     const payee = fx.byId(D().finCards, d.payeeId) || {};
     if (d.mode === 'ada' && !payee.bankAccount) fail(`${payee.name || 'The payee'} has no bank account on their card. Add it before certifying a voucher paid by LDDAP-ADA.`);
+    fx.routing?.atBoxC(d, body, user); // the required attachments: a reason when one is missing (server/finance-routing.js)
     d.payTo = { bankName: payee.bankName || '', bankAccount: payee.bankAccount || '', at: iso() };
     Object.assign(d, { status: 'certified', no: fx.nextNo('dv', { fund: d.fund, date }), certifiedBy: { id: user.id, name: user.name, title: fx.signatory('accountant').title, at: iso() }, docsComplete: true });
     fx.audit(user, `Certified DV ${d.no} (Box C)`, { kind: 'dv', ref: d.id });

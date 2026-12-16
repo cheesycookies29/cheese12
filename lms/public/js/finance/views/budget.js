@@ -9,6 +9,7 @@ import { html, mount, modal, toast, formData, option, fmtDate, downloadFile, toC
 import { today as localDate } from '../../ui.js';
 import { fundName, obligationForm, classOf } from '/shared/finance.js';
 import { fin, can, money, num, fy, fundOptions, officeOptions, papOptions, classOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, orsBadge, amt, infoGrid, printLink , trackChanges, busy } from '../state.js';
+import { docFolder } from './routing.js';
 
 const today = () => localDate(); // the browser's own date, not UTC
 // Who may prepare and change obligation requests (as the server allows).
@@ -287,6 +288,7 @@ export async function obligationView(el, params) {
     body: html`<label class="field"><span>Reason</span><input name="reason" required /></label>`,
     onSubmit: (form) => act('cancel', formData(form), 'Cancelled.'),
   }));
+  docFolder(el, 'ors', o.id); // routing and attachments (server/finance-routing.js)
 }
 
 // A draft that its office's allocation cannot cover (Box B will refuse it).
