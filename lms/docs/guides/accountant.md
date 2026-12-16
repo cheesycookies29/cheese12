@@ -200,12 +200,12 @@ The supply office's Report of Semi-expendable Property Issued (RSPI, COA Circula
 1. Open **Cash reports** (under **Disbursement**) and choose the **Disbursements (FAR 4)** tab.
 2. Pick the **Fund cluster** and the month, and choose **Show**.
 3. Read the summary: what was paid in the month by allotment class (PS, MOOE, FE, CO, and *Others* for payments without an obligation) and by mode (MDS checks, commercial checks, ADA, cash), with the taxes withheld and the gross. For fund 01 the NCA received for the month and the year to date are at the top. Below it are the taxes remitted in the month and every voucher paid.
-4. Choose **Certify**, then **Certify** again. Your name goes on it as *Certified correct*; the head of agency from **Control panel → Signatories** approves it.
+4. Choose **Certify**, then **Certify** again. Your name goes on it as *Certified correct*; the head of agency from **Control panel → Signatories** approves it. A month is certified once it is over.
 5. Choose **Print**, **Excel** or **CSV**.
 
 ![The Monthly Report of Disbursements (FAR No. 4)](accountant-far4.jpg)
 
-The certified copy is kept as signed. If a payment of the month is voided later, ATLAS says the books have changed: certify a new version with the reason, and the old one stays on file, marked replaced.
+The certified copy is kept as signed. A check cancelled in a later month stays in its own month, marked cancelled, and is taken off in the month it is cancelled. If a payment is cancelled with a date in a month already certified, ATLAS says the books have changed: certify a new version with the reason, and the old one stays on file, marked replaced.
 
 ### Leave a field off the ACIC
 

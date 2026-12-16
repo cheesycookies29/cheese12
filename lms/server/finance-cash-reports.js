@@ -272,7 +272,9 @@ export function registerCashReportRoutes(route, fx) {
     for (const c of checks().filter((x) => x.account === a.id)) {
       const k = checkKey(c);
       const issued = c.date >= per.from && c.date <= per.to && !done.issued.has(k);
-      const cancelled = Boolean(c.voidedOn && c.voidedOn >= per.from && c.voidedOn <= per.to && !done.cancelled.has(k));
+      // Cancelled in the period, or earlier but after the check was advised as issued (a cancellation dated
+      // back into a period whose ACIC already went to the bank): the bank is told on the next ACIC.
+      const cancelled = Boolean(c.voidedOn && c.voidedOn <= per.to && (c.voidedOn >= per.from || done.issued.has(k)) && !done.cancelled.has(k));
       if (!issued && !cancelled) continue;
       if (issued) issuedKeys.push(k);
       if (cancelled) cancelledKeys.push(k);
@@ -451,6 +453,7 @@ export function registerCashReportRoutes(route, fx) {
       current: cur ? { ...versionSummary(cur), doc: frozen(cur) } : null,
       changed: cur ? cur.fingerprint !== fingerprint(r.doc) : false,
       canCertify: userCan(user, KINDS[params.kind].perm),
+      notOver: r.period.to > fx.today(), // certified once the period ends
       notedBy: KINDS[params.kind].noted ? notedBy() : null,
       ...(params.kind === 'acic' ? { hidden: Object.keys(acicHidden()), empty: !r.doc.tables[0].rows.length } : {}),
     };
@@ -471,6 +474,8 @@ export function registerCashReportRoutes(route, fx) {
     if (!userCan(user, k.perm)) fail(`Your account cannot certify the ${k.short}.`, 403);
     const q = { ...body, period: String(body.period || '') };
     const probe = live(params.kind, q);
+    // A report is certified for a period that is over (or ends today): never for days still to come.
+    if (probe.period.to > fx.today()) fail(`${probe.period.label} is not over yet: certify the ${k.short} on or after ${long(probe.period.to)}.${k.periods.includes('range') ? ' For the days so far, pick From – to, ending today.' : ''}`);
     const prev = current(probe.key);
     const reason = text(body.reason, 300);
     if (prev && reason.length < 5) fail(`This ${k.short} was already certified (version ${prev.version}). To certify it again, give the reason for the new version.`);

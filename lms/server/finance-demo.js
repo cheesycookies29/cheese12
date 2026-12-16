@@ -228,8 +228,13 @@ export function addFinanceDemo(data, ctx) {
   receipt(at(0.04), 'Commission on Higher Education – UniFAST', [{ itemId: fee('Free Higher'), amount: 1850000, description: 'FHE billing, tuition and other school fees, 2nd semester' }], { payorCardId: sp.ched.id, mode: 'online' });
   rcdAndDeposit(at(0.04), at(0.05));
   const fees = [['Certification fee', 50], ['Transcript of records', 150], ['Entrance examination fee', 200], ['Dormitory fee', 1500]];
+  const fhe1st = () => {
+    receipt(at(0.62), 'Commission on Higher Education – UniFAST', [{ itemId: fee('Free Higher'), amount: 1625000, description: 'FHE billing, tuition and other school fees, 1st semester' }], { payorCardId: sp.ched.id, mode: 'online' });
+    rcdAndDeposit(at(0.62), at(0.63));
+  };
   for (let w = 0; w < 6; w++) {
     const d = at(0.1 + w * 0.14);
+    if (w === 4) fhe1st(); // receipts are issued in date order (the RAAF counts serials by date)
     students.slice(w, w + 4).forEach((st, k) => {
       const [name, amt] = fees[(w + k) % fees.length];
       receipt(d, st.name, [{ itemId: fee(name), amount: amt }], { studentId: st.id });
@@ -238,8 +243,6 @@ export function addFinanceDemo(data, ctx) {
     if (w === 3) receipt(d, 'Pili Farmers Association', [{ itemId: fee('Sale of farm produce'), amount: 38500, description: 'Palay, 55 cavans' }]);
     rcdAndDeposit(d, addDays(d, 1) > end ? null : addDays(d, 1));
   }
-  receipt(at(0.62), 'Commission on Higher Education – UniFAST', [{ itemId: fee('Free Higher'), amount: 1625000, description: 'FHE billing, tuition and other school fees, 1st semester' }], { payorCardId: sp.ched.id, mode: 'online' });
-  rcdAndDeposit(at(0.62), at(0.63));
   if (carlo) receipt(end, carlo.name, [{ itemId: fee('Certification fee'), amount: 50 }, { itemId: fee('Transcript of records'), amount: 150 }], { studentId: carlo.id });
   rcdAndDeposit(end, null); // reported, not yet deposited
   if (students[0]) receipt(end, students[0].name, [{ itemId: fee('Certification fee'), amount: 50 }], { studentId: students[0].id }); // not yet reported

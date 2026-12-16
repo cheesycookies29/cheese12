@@ -214,6 +214,13 @@ export function registerBudgetRoutes(route, fx) {
     if (date < a.date) fail(`Allotment ${a.ref || a.kind} is dated ${a.date}; allocate on or after it.`);
     const al = allocationOf(a);
     if (!from && amount > al.notAllocated.allocated) fail(`Only ${peso(al.notAllocated.allocated)} of ${alName(a)} is not yet allocated.`);
+    // What is not allocated also carries the obligations of offices with no share yet (made before the
+    // allotment was distributed): those stay covered. An office that gets its first share takes its own along.
+    if (!from) {
+      const mine = al.offices.some((x) => x.office === to) ? 0 : officeObligated(a, to);
+      const free = round2(al.notAllocated.balance + mine);
+      if (amount > free) fail(`Only ${peso(Math.max(0, free))} of ${alName(a)} is free to allocate: ${peso(al.notAllocated.allocated)} is not yet allocated, and ${peso(round2(al.notAllocated.obligated - mine))} of it is already obligated by offices with no allocation. Allocate to those offices first.`);
+    }
     if (from) {
       const share = al.offices.find((x) => x.office === from);
       if (!share) fail(`${fx.office(from).name} has no allocation from ${alName(a)}.`);
