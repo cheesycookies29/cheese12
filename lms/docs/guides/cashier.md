@@ -26,7 +26,7 @@ This guide is for the Cashier: the school's disbursing and collecting officer in
 
 Try this with the demo school: sign in as `cashier.demo` (password `demo1234`).
 
-1. Open **Finance**. Your screens are under **Your work** at the top of the sidebar. The **Waiting for you** box at the top of the **Dashboard** lists *2 official receipts not yet reported*, *1 collection report not deposited* and *1 cash advance past due for liquidation*. Approved vouchers show here as *vouchers to pay*.
+1. Open **Finance**. Your screens are under **Your work** at the top of the sidebar. The **Waiting for you** box at the top of the **Dashboard** lists *official receipts not yet reported* (6 in the demo school), *1 collection report not deposited* and *1 cash advance past due for liquidation*. Approved vouchers show here as *vouchers to pay*.
 
 ![The cashier's dashboard](cashier-dashboard.jpg)
 

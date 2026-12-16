@@ -1346,7 +1346,7 @@
   "user": "teacher.demo",
   "url": "/finance/#/ppmp",
   "click": [
-   "tr[data-href] >> nth=2"
+   "tr[data-href] >> nth=0"
   ],
   "wait": 1000
  },
