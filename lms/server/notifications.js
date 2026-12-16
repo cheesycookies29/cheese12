@@ -8,7 +8,7 @@
 // Texts are written when the event happens and say only what the linked page shows the recipient;
 // nobody is told of their own action. A link is a page in ATLAS (shared/notifications.js).
 import { randomUUID } from 'node:crypto';
-import { HttpError } from './util.js';
+import { HttpError, appendIndex } from './util.js';
 import { userCan } from '../shared/roles.js';
 import { inCampus } from './campus.js';
 import { t } from './validate.js';
@@ -244,9 +244,20 @@ export function registerNotificationRoutes(route, { db, clock = () => new Date()
   const d = () => db.data;
   const nowMs = () => clock().getTime();
   const userName = (id) => d().users.find((u) => u.id === id)?.name || null;
+  // Every open page asks for the bell's count each minute, so a person's rows are found through an
+  // index by person instead of a pass over everyone's. The index follows the list while rows are only
+  // added to its end (as notify does), and is made again when the list is replaced or shortened
+  // (pruned, an account deleted, a backup restored).
+  const byPerson = appendIndex('userId');
+  const rowsOf = (userId) => byPerson(d().notifications || [], userId);
+  // A person's rows; when some got older than 60 days, or are more than 200, the list is pruned first.
   const mine = (u) => {
-    d().notifications = pruneNotifications(d().notifications || [], nowMs(), u.id);
-    return d().notifications.filter((n) => n.userId === u.id);
+    const now = nowMs();
+    const cutoff = new Date(now - NOTIFY_DAYS * DAY_MS).toISOString();
+    const rows = rowsOf(u.id);
+    if (rows.length <= NOTIFY_KEEP && !rows.some((n) => n.at < cutoff)) return rows;
+    d().notifications = pruneNotifications(d().notifications || [], now, u.id);
+    return rowsOf(u.id);
   };
   const shape = (n) => ({ id: n.id, system: n.system, kind: n.kind, title: n.title, body: n.body, link: n.link, actorId: n.actorId, actorName: n.actorId ? userName(n.actorId) : null, at: n.at, readAt: n.readAt });
   const unreadOf = (u) => mine(u).filter((n) => !n.readAt).length;
@@ -276,7 +287,7 @@ export function registerNotificationRoutes(route, { db, clock = () => new Date()
       const wanted = new Set(ids);
       for (const n of mine(u)) if (!n.readAt && wanted.has(n.id)) (n.readAt = at), marked++;
     }
-    if (marked) db.save();
+    if (marked) db.saveSoon(); // a read mark can wait a few seconds (server/db.js saveSoon)
     return { marked, unread: unreadOf(u) };
   }, { audit: false, body: { ids: t.any(), all: t.any() } });
 }

@@ -305,16 +305,16 @@ The **RegSPI** and **RSPI** tabs on the same screen are described above.
 |---|---|
 | Dashboard | **Waiting for you**: RFQs past their deadline, requisitions to issue, stock at the reorder point, depreciation not yet booked |
 | Find a document | Type a PR, RFQ, abstract, PO, IAR, RIS, property, PAR/ICS or IIRUSP number, or a supplier's name |
-| Document tracking | Where each PR, PO and IAR is now and how long each office kept it; the ones sent to your office not yet received |
+| Document tracking | Where each PR, PO and IAR is now and how long each office kept it; the ones sent to your office not yet received; the 300 held longest, with how many match in all (the CSV has them all) |
 | Card file | Suppliers, employees and officers who hold property. Blacklisting a supplier, and changing a card's name or bank details, is done by the Chief Accountant |
-| Journal entries | The books (view) |
+| Journal entries | The books (view); the newest 300, with how many there are in all (search or filter for older ones) |
 | Ledgers | One account's ledger (view) |
 | Trial balance | Per fund (view) |
 | Financial statements | The statements (view) |
 | Bank reconciliation | The accountant's reconciliations (view) |
 | Chart of accounts | Inventory, property and expense accounts |
 | Budget & allotments | Allotments and their balances (view) |
-| Obligations | The obligation requests your POs send |
+| Obligations | The obligation requests your POs send; the newest 300, with how many there are in all (search for older ones) |
 | Budget reports | Budget office reports (view) |
 | Plan vs budget | Each office's PPMP beside its allocation, what it has requested and what is obligated (view) |
 | Realignments | Budget moved from one line to another, each on its own document (view) |
@@ -323,7 +323,7 @@ The **RegSPI** and **RSPI** tabs on the same screen are described above.
 | CSE price list | The year's prices of common-use supplies and equipment: add, edit, load from a CSV file |
 | Purchase requests | PRs from the offices; **Prepare PO** on an approved one |
 | Quotations (RFQ) | Requests for quotation, where they went, the quotations, the abstract of quotations; **Prepare PO** on an awarded abstract |
-| Purchase orders | POs, their obligation and deliveries (IAR) |
+| Purchase orders | POs, their obligation and deliveries (IAR); the newest 300, with how many there are in all (search by PO no. or supplier for older ones) |
 | Requisitions | RIS to approve and issue |
 | Stock | Stock items and stock cards |
 | Inventory reports | RSMI and the physical count (RPCI) |
@@ -331,7 +331,7 @@ The **RegSPI** and **RSPI** tabs on the same screen are described above.
 | Depreciation | Preview and book monthly depreciation |
 | Property reports | RPCPPE, the count of semi-expendable property (RPCSP), the RegSPI and the RSPI |
 | Disposals (IIRUSP) | Report unserviceable semi-expendable property, several items on one report; record the disposition |
-| Disbursement vouchers | Payments to suppliers (view) |
+| Disbursement vouchers | Payments to suppliers (view); the newest 300, with how many there are in all (search for older ones) |
 | LDDAP-ADA | ADA payments (view) |
 | Unreleased checks | Checks not yet received by the payee (view) |
 | Cash advances | Outstanding advances (view) |

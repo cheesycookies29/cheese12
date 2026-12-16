@@ -47,9 +47,9 @@ Parameters:
     ConstraintDescription: 10 to 64 letters, numbers, dots, dashes or underscores
   InstanceType:
     Type: String
-    Default: t3.small
+    Default: t3.medium
     AllowedValues: [t3.micro, t3.small, t3.medium]
-    Description: t3.micro (1 GB, ~US$10/month) for trying it out; t3.small (2 GB, ~US$19/month) for a school; t3.medium (4 GB) for heavy use.
+    Description: t3.medium (4 GB, ~US$39/month) for a school, as ATLAS keeps the school's records in memory; t3.small (2 GB, ~US$19/month) for a small school or a pilot; t3.micro (1 GB, ~US$10/month) for trying it out.
   DiskSizeGiB:
     Type: Number
     Default: 30

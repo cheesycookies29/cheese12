@@ -12,7 +12,7 @@ import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { html, mount, modal, toast, formData, option, fmtDateTime, fmtSize, badge, confirmDialog, readFile, downloadFile, toCsv } from '../../ui.js';
 import { ATTACH_ACCEPT, RECORDS, heldFor } from '/shared/finance-routing.js';
-import { can, clickableRows, linesTable, wireLines, readLines, trackChanges } from '../state.js';
+import { can, clickableRows, linesTable, wireLines, readLines, trackChanges, shownNote } from '../state.js';
 
 const ACTION = { received: 'Received', forwarded: 'Sent', filed: 'Filed' };
 const when = (iso) => fmtDateTime(iso);
@@ -233,7 +233,7 @@ export async function trackingView(el, _p, query) {
     </form>
     <section class="card">${d.rows.length ? html`<div class="table-scroll"><table class="table compact tracking-table"><thead><tr><th>Document</th><th>Where now</th><th>Since</th><th>Time there</th><th>Its route so far</th></tr></thead>
       <tbody>${d.rows.map((r) => html`<tr data-href="${r.link}" class="${r.where.overdue ? 'late' : ''}"><td><a href="#${r.link}"><strong>${r.name}</strong></a><small>${r.what}</small><small class="muted">${r.docStatus}</small></td>
-        <td>${whereCell(r.where)}</td><td class="nowrap">${fmtDateTime(r.where.since)}</td><td class="nowrap">${r.where.held}${r.where.overdue ? html` ${badge('Too long', 'red')}` : ''}</td><td><small>${path(r) || '—'}</small></td></tr>`)}</tbody></table></div>`
+        <td>${whereCell(r.where)}</td><td class="nowrap">${fmtDateTime(r.where.since)}</td><td class="nowrap">${r.where.held}${r.where.overdue ? html` ${badge('Too long', 'red')}` : ''}</td><td><small>${path(r) || '—'}</small></td></tr>`)}</tbody></table></div>${shownNote(d.rows.length, d.total ?? d.rows.length, 'documents', 'longest-held')}`
       : html`<p class="muted">No document ${params.overdue ? 'is waiting too long' : 'matches'}. Documents appear here once an office says Received or Forward on them.</p>`}</section>
     ${d.summary.length ? html`<section class="card"><h2>By office</h2><div class="table-scroll"><table class="table compact"><thead><tr><th>Office</th><th class="num">With it now</th><th class="num">On its way to it</th><th class="num">Too long</th><th>Average time it keeps one</th></tr></thead>
       <tbody>${d.summary.map((s) => html`<tr><td>${s.name}</td><td class="num">${s.holding}</td><td class="num">${s.incoming}</td><td class="num">${s.overdue ? html`<strong class="route-warn">${s.overdue}</strong>` : 0}</td><td>${s.average ? `${s.average} (${s.done} document${s.done === 1 ? '' : 's'})` : '—'}</td></tr>`)}</tbody></table></div></section>` : ''}`);
@@ -261,10 +261,14 @@ export async function trackingView(el, _p, query) {
       b.disabled = false;
     }
   }));
-  el.querySelector('#csv').addEventListener('click', () => downloadFile('document-tracking.csv', toCsv([
-    ['Document', 'For', 'Status', 'Where now', 'State', 'Since', 'Hours there', 'Too long', 'Route'],
-    ...d.rows.map((r) => [r.name, r.what, r.docStatus, r.where.officeName, r.where.state === 'transit' ? 'on its way' : r.where.state, r.where.since, Math.round(r.where.hours), r.where.overdue ? 'yes' : '', path(r)]),
-  ])));
+  // The CSV has every matching document, not only the rows on the screen.
+  el.querySelector('#csv').addEventListener('click', async () => {
+    const rows = d.total > d.rows.length ? (await api.get(`/api/finance/tracking?${new URLSearchParams({ ...params, limit: 10000 })}`)).rows : d.rows;
+    downloadFile('document-tracking.csv', toCsv([
+      ['Document', 'For', 'Status', 'Where now', 'State', 'Since', 'Hours there', 'Too long', 'Route'],
+      ...rows.map((r) => [r.name, r.what, r.docStatus, r.where.officeName, r.where.state === 'transit' ? 'on its way' : r.where.state, r.where.since, Math.round(r.where.hours), r.where.overdue ? 'yes' : '', path(r)]),
+    ]));
+  });
 }
 
 // ----- Control panel → Routing & attachments -----

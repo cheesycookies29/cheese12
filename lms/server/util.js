@@ -56,3 +56,84 @@ export function trimAcademicLog(data, max = 20000) {
   if (extra <= 0) return;
   data.auditLog = log.filter((e) => e.kept || extra-- <= 0);
 }
+
+// ----- Lookups while a page is read -----
+// A page that lists rows often looks records up by id, or picks a record's rows from a long
+// collection (a class's submissions, an obligation's vouchers), once per row. While a GET request is
+// answered (its synchronous part, during which nothing else runs, and reading changes no record),
+// such lookups build an index of the collection once and reuse it. Anywhere else, and after the
+// first await, they search the collection as before, so an index is never out of date after a change.
+// A collection is indexed only once it is looked up more than a few times in the same pass (making an
+// index costs about as much as eight searches), and again whenever its length changes.
+let pass = null; // WeakMap: collection → { n, seen: { field: lookups }, by: Map(field → Map(value → rows)) }
+const INDEX_AFTER = 8;
+export function readPass(fn) {
+  return function readingPass(...args) {
+    if (pass) return fn.apply(this, args);
+    pass = new WeakMap();
+    try {
+      return fn.apply(this, args);
+    } finally {
+      pass = null;
+    }
+  };
+}
+// A change (POST, PUT, DELETE) ends any pass it runs in: what follows it searches afresh.
+export function changePass(fn) {
+  return function changing(...args) {
+    pass = null;
+    return fn.apply(this, args);
+  };
+}
+function indexOf(list, field) {
+  let e = pass.get(list);
+  if (!e || e.n !== list.length) pass.set(list, (e = { n: list.length, seen: {}, by: new Map() }));
+  let m = e.by.get(field);
+  if (m) return m;
+  if ((e.seen[field] = (e.seen[field] || 0) + 1) <= INDEX_AFTER) return null;
+  m = new Map();
+  for (const x of list) {
+    const k = x?.[field];
+    const rows = m.get(k);
+    if (rows) rows.push(x);
+    else m.set(k, [x]);
+  }
+  e.by.set(field, m);
+  return m;
+}
+// The rows of `list` whose `field` is `value` (do not change the array returned).
+export function rowsWith(list, field, value) {
+  if (!Array.isArray(list)) return [];
+  const m = pass && indexOf(list, field);
+  return m ? m.get(value) || [] : list.filter((x) => x?.[field] === value);
+}
+// The first row of `list` whose `field` is `value`, as list.find would give.
+export function findBy(list, field, value) {
+  if (!Array.isArray(list)) return undefined;
+  const m = pass && indexOf(list, field);
+  return m ? m.get(value)?.[0] : list.find((x) => x?.[field] === value);
+}
+export const findById = (list, id) => findBy(list, 'id', id);
+
+// ----- An index kept between requests, for collections that grow at the end -----
+// Quiz attempts, submissions and notifications are added at the end of their collection and their
+// keys (the activity, the person) never change on a row. appendIndex(field) keeps an index of such a
+// collection by `field` across requests: rows added since the last lookup are added to it; when the
+// collection is replaced, shortened or has a row removed before its end, the index is made again.
+// lookup(list, value) gives the rows with that value, in the collection's order (a fresh array).
+export function appendIndex(field) {
+  const state = new WeakMap(); // collection → { n: rows indexed, last: the last of them, map }
+  return function lookup(list, value) {
+    if (!Array.isArray(list)) return [];
+    let s = state.get(list);
+    if (!s || list.length < s.n || (s.n && list[s.n - 1] !== s.last)) state.set(list, (s = { n: 0, last: undefined, map: new Map() }));
+    for (let i = s.n; i < list.length; i++) {
+      const rows = s.map.get(list[i]?.[field]);
+      if (rows) rows.push(list[i]);
+      else s.map.set(list[i]?.[field], [list[i]]);
+    }
+    s.n = list.length;
+    s.last = list[list.length - 1];
+    return (s.map.get(value) || []).filter((x) => x?.[field] === value);
+  };
+}

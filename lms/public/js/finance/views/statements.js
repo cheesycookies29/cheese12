@@ -255,8 +255,10 @@ export async function cashFlowView(el, query) {
   wirePeriod(el, 'cashflows');
   wirePrint(el);
   el.querySelector('#csv').addEventListener('click', () => downloadFile(`cash-flows-${d.fund || 'all'}-${d.to}.csv`, toCsv(cashCsv(d))));
-  el.querySelectorAll('[data-item]').forEach((b) => b.addEventListener('click', () => {
-    const list = d.current.details[b.dataset.item] || [];
+  el.querySelectorAll('[data-item]').forEach((b) => b.addEventListener('click', async () => {
+    // The entries behind the line are fetched when it is clicked (a year's entries are too many to send with the statement).
+    const one = await api.get(`/api/finance/statements/cash-flows?${new URLSearchParams({ fund: p.fund, fy: p.year, ...(p.month ? { month: p.month } : {}), item: b.dataset.item })}`);
+    const list = one.current.details[b.dataset.item] || [];
     const { form } = modal({
       title: b.textContent, subtitle: `${d.fundName} · ${fmtDate(d.from)} to ${fmtDate(d.to)} · the entries behind this line`, submitLabel: null, wide: true,
       body: list.length ? html`<div class="actions end"><button type="button" class="btn sm" id="item-csv">${icon('download', 14)} CSV</button></div><div class="table-scroll"><table class="table compact"><thead><tr><th>JEV</th><th>Date</th><th>Particulars</th><th>Account</th><th class="num">Amount</th></tr></thead>

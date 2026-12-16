@@ -23,10 +23,12 @@ export function registerBudgetRoutes(route, fx) {
   // ----- Balances -----
   const lineObligated = (l) => round2(l.amount + (l.adjusted || 0));
   const obligated = (o) => (o.status === 'obligated' ? sum(o.lines, lineObligated) : 0);
+  // An obligation's vouchers (indexed while a page is read: server/util.js).
+  const dvsOf = (o) => fx.rowsWith(D().finDvs, 'orsId', o.id);
   // Disbursements charged to each obligation line: paid vouchers' charges.
   function disbursedByLine(o) {
     const out = o.lines.map(() => 0);
-    for (const dv of D().finDvs) {
+    for (const dv of dvsOf(o)) {
       if (dv.orsId !== o.id || dv.status !== 'paid') continue;
       for (const c of dv.charges || []) if (out[c.line] !== undefined) out[c.line] = round2(out[c.line] + c.amount);
     }
@@ -36,7 +38,7 @@ export function registerBudgetRoutes(route, fx) {
   // Charges on vouchers not yet paid (so two vouchers cannot spend the same balance).
   function pendingByLine(o, exceptDvId) {
     const out = o.lines.map(() => 0);
-    for (const dv of D().finDvs) {
+    for (const dv of dvsOf(o)) {
       if (dv.orsId !== o.id || dv.id === exceptDvId || ['paid', 'cancelled'].includes(dv.status)) continue;
       for (const c of dv.charges || []) if (out[c.line] !== undefined) out[c.line] = round2(out[c.line] + c.amount);
     }
@@ -324,11 +326,11 @@ export function registerBudgetRoutes(route, fx) {
   const preparer = (u) => ['finance.budget', 'finance.procure', 'finance.disburse', 'finance.accounts', 'finance.inventory'].some((p) => userCan(u, p));
   route('GET', '/api/finance/obligations', 'finance:finance.view', ({ query }) => {
     const q = String(query.q || '').toLowerCase();
-    return D().finObligations
+    const rows = D().finObligations
       .filter((o) => (!query.fund || o.fund === query.fund) && (!query.status || (query.status === 'pending' ? o.status === 'draft' && o.submitted : query.status === 'unpaid' ? o.status === 'obligated' && obligationView(o).unpaid > 0 : o.status === query.status))
         && (!query.payeeId || o.payeeId === query.payeeId) && (!q || `${o.no} ${o.particulars} ${fx.cardName(o.payeeId)}`.toLowerCase().includes(q)))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .map((o) => obligationView(o));
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return fx.page(rows, query, obligationView); // the newest 300 unless asked (fx.page)
   });
   route('GET', '/api/finance/obligations/:id', 'finance:finance.view', ({ params }) => obligationView(fx.byId(D().finObligations, params.id) || fail('Obligation request not found.', 404), { detail: true }));
   function obligationFields(body, existing) {
@@ -443,7 +445,7 @@ export function registerBudgetRoutes(route, fx) {
 
   // ----- Reports -----
   // What happened to an obligation line up to a date (or within a year): obligated (with adjustments) and paid.
-  const paymentsOf = (o, i) => D().finDvs.filter((d) => d.orsId === o.id && d.status === 'paid').flatMap((d) => d.charges.filter((c) => c.line === i).map((c) => ({ date: d.paidDate, amount: c.amount, dv: d })));
+  const paymentsOf = (o, i) => dvsOf(o).filter((d) => d.orsId === o.id && d.status === 'paid').flatMap((d) => d.charges.filter((c) => c.line === i).map((c) => ({ date: d.paidDate, amount: c.amount, dv: d })));
   const obligatedBy = (o, i, date) => round2(o.lines[i].amount + sum(o.adjustments.filter((a) => a.line === i && a.date <= date), (a) => a.amount));
   const paidBetween = (o, i, from, to) => sum(paymentsOf(o, i).filter((p) => p.date >= from && p.date <= to), (p) => p.amount);
   const yearObligations = (year, fund) => D().finObligations.filter((o) => o.status === 'obligated' && (o.obligatedDate || o.date).startsWith(String(year)) && (!fund || o.fund === fund));

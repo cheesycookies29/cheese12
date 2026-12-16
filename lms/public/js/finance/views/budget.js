@@ -8,7 +8,7 @@ import { icon } from '../../icons.js';
 import { html, mount, modal, toast, formData, option, fmtDate, downloadFile, toCsv } from '../../ui.js';
 import { today as localDate } from '../../ui.js';
 import { fundName, obligationForm, classOf } from '/shared/finance.js';
-import { fin, can, money, num, fy, fundOptions, officeOptions, papOptions, classOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, orsBadge, amt, infoGrid, printLink , trackChanges, busy } from '../state.js';
+import { fin, can, money, num, fy, fundOptions, officeOptions, papOptions, classOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, orsBadge, amt, infoGrid, printLink , trackChanges, busy, shownNote } from '../state.js';
 import { docFolder } from './routing.js';
 
 const today = () => localDate(); // the browser's own date, not UTC
@@ -157,13 +157,13 @@ function allocateModal(d, { allotmentId = '', from = '' } = {}, done) {
 // ----- Obligations -----
 export async function obligationListView(el, _p, query) {
   const status = query.status ?? (can('finance.budget') ? 'pending' : '');
-  const list = await api.get(`/api/finance/obligations?${new URLSearchParams({ status, q: query.q || '' })}`);
+  const { items: list, total } = await api.list(`/api/finance/obligations?${new URLSearchParams({ status, q: query.q || '' })}`);
   mount(el, html`
     ${pageHead('Obligations', 'ORS for the Regular Agency Fund (GAA), BURS for internally generated, trust and other funds. Box B certifies that the allotment is available and obligated.', preparer() ? html`<a class="btn primary" href="#/obligations/new">${icon('plus', 16)} New request</a>` : '')}
     <nav class="tabs">${[['pending', 'For obligation'], ['draft', 'Drafts'], ['obligated', 'Obligated'], ['unpaid', 'Unpaid'], ['cancelled', 'Cancelled'], ['', 'All']].map(([v, l]) => html`<a href="#/obligations?status=${v}" class="${v === status ? 'active' : ''}">${l}</a>`)}</nav>
     <form class="toolbar" id="f"><input type="search" name="q" value="${query.q || ''}" placeholder="Number, payee or particulars" /><button class="btn">${icon('search', 16)} Find</button></form>
     ${list.length ? html`<div class="card"><div class="table-scroll"><table class="table"><thead><tr><th>Number</th><th>Payee</th><th>Particulars</th><th class="num">Amount</th><th class="num">Unpaid</th><th>Status</th></tr></thead>
-      <tbody>${list.map((o) => html`<tr data-href="/obligations/${o.id}"><td class="nowrap"><a href="#/obligations/${o.id}"><strong>${o.form} ${o.no || ''}</strong></a>${o.no ? '' : html` <span class="muted small">${o.status === 'cancelled' ? 'not numbered' : 'not yet numbered'}</span>`}<small>Fund ${o.fund} · ${fmtDate(o.obligatedDate || o.date)}</small></td><td>${o.payeeName}</td><td>${o.particulars}</td>${o.status === 'obligated' ? amt(o.obligatedAmount) : html`<td class="num muted" title="Requested; not yet obligated">${num(o.total)}</td>`}${o.status === 'obligated' ? amt(o.unpaid) : html`<td class="num muted">—</td>`}<td>${orsBadge(o)}</td></tr>`)}</tbody></table></div></div>`
+      <tbody>${list.map((o) => html`<tr data-href="/obligations/${o.id}"><td class="nowrap"><a href="#/obligations/${o.id}"><strong>${o.form} ${o.no || ''}</strong></a>${o.no ? '' : html` <span class="muted small">${o.status === 'cancelled' ? 'not numbered' : 'not yet numbered'}</span>`}<small>Fund ${o.fund} · ${fmtDate(o.obligatedDate || o.date)}</small></td><td>${o.payeeName}</td><td>${o.particulars}</td>${o.status === 'obligated' ? amt(o.obligatedAmount) : html`<td class="num muted" title="Requested; not yet obligated">${num(o.total)}</td>`}${o.status === 'obligated' ? amt(o.unpaid) : html`<td class="num muted">—</td>`}<td>${orsBadge(o)}</td></tr>`)}</tbody></table></div>${shownNote(list.length, total, 'obligation requests')}</div>`
       : html`<div class="card empty">${icon('clipboard', 40)}<h2>${{ pending: 'No requests waiting for Box B', draft: 'No drafts', obligated: 'Nothing obligated yet', unpaid: 'Nothing left to pay', cancelled: 'Nothing cancelled' }[status] || 'No obligation requests'}</h2><p>${query.q ? 'Nothing matches the search — clear it to see all.' : status === 'pending' ? 'Requests submitted by the offices appear here for the budget office to certify.' : ''}</p></div>`}`);
   clickableRows(el);
   el.querySelector('#f').onsubmit = (e) => {

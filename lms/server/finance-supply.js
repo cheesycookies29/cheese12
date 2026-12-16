@@ -233,7 +233,12 @@ export function registerSupplyRoutes(route, fx) {
     iars: D().finIars.filter((i) => i.poId === o.id).map((i) => ({ id: i.id, no: i.no, date: i.date, total: i.total, liquidatedDamages: i.liquidatedDamages })),
     items: o.items.map((l) => ({ ...l, stockNo: stockNo(l.itemId), accountTitle: fx.accountTitle(l.code), objectCode: objectCode(l) })),
   });
-  route('GET', '/api/finance/pos', 'finance:finance.view', ({ query }) => D().finPos.filter((o) => !query.status || o.status === query.status || (query.status === 'open' && ['approved', 'partial'].includes(o.status))).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(poView));
+  route('GET', '/api/finance/pos', 'finance:finance.view', ({ query }) => {
+    const q = String(query.q || '').toLowerCase();
+    const rows = D().finPos.filter((o) => (!query.status || o.status === query.status || (query.status === 'open' && ['approved', 'partial'].includes(o.status)))
+      && (!q || `${o.no} ${fx.cardName(o.supplierId)}`.toLowerCase().includes(q))).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return fx.page(rows, query, poView); // the newest 300 unless asked (fx.page)
+  });
   route('GET', '/api/finance/pos/:id', 'finance:finance.view', ({ params }) => poView(fx.byId(D().finPos, params.id) || fail('Purchase order not found.', 404)));
   function poItems(list) {
     const base = lineItems(list);

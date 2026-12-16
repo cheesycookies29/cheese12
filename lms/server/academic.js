@@ -1193,6 +1193,16 @@ export function registerAcademicRoutes(route, ctx) {
   });
 
   // ----- Dashboard and reports -----
+  // The work waiting at the campus, from any term: what the ATLAS home page shows on Academic's card
+  // (server/api.js figuresFor), without the rest of the dashboard.
+  function queueCounts(user, campusId, studentIds = new Set(campusStudents(user, campusId).map((s) => s.id))) {
+    const d = data();
+    return {
+      queue: Object.fromEntries(['submitted', 'approved', 'returned'].map((st) => [st, d.gradeSheets.filter((g) => g.campusId === campusId && g.status === st).length])),
+      changesPending: d.gradeChanges.filter((c) => c.status === 'pending' && studentIds.has(c.studentId)).length,
+      requestsOpen: d.documentRequests.filter((r) => r.campusId === campusId && !['released', 'cancelled'].includes(r.status)).length,
+    };
+  }
   route('GET', '/api/academic/dashboard', 'academic:academic.view', ({ user, campusId }) => {
     const d = data();
     const students = campusStudents(user, campusId);
@@ -1201,7 +1211,9 @@ export function registerAcademicRoutes(route, ctx) {
     const sheets = sections.map((s) => sheetOf(s.id)?.status || 'none');
     const count = (st) => sheets.filter((x) => x === st).length;
     const rows = students.map(studentRow);
-    const enrolled = new Set(d.enrollments.filter((e) => e.termId === termId && ['enrolled', 'completed'].includes(e.status) && sections.some((s) => s.id === e.sectionId)).map((e) => e.studentId));
+    const sectionIds = new Set(sections.map((s) => s.id));
+    const studentIds = new Set(students.map((s) => s.id));
+    const enrolled = new Set(d.enrollments.filter((e) => e.termId === termId && ['enrolled', 'completed'].includes(e.status) && sectionIds.has(e.sectionId)).map((e) => e.studentId));
     return {
       termName: termName(termId),
       students: students.length,
@@ -1211,13 +1223,11 @@ export function registerAcademicRoutes(route, ctx) {
       inc: rows.filter((r) => r.inc > 0).length,
       sheets: { none: count('none'), submitted: count('submitted'), approved: count('approved'), posted: count('posted'), returned: count('returned'), total: sheets.length },
       // Work waiting from any term.
-      queue: Object.fromEntries(['submitted', 'approved', 'returned'].map((st) => [st, d.gradeSheets.filter((g) => g.campusId === campusId && g.status === st).length])),
-      changesPending: d.gradeChanges.filter((c) => c.status === 'pending' && students.some((s) => s.id === c.studentId)).length,
-      requestsOpen: d.documentRequests.filter((r) => r.campusId === campusId && !['released', 'cancelled'].includes(r.status)).length,
+      ...queueCounts(user, campusId, studentIds), // queue, changesPending, requestsOpen
       requestsUnpaid: d.documentRequests.filter((r) => r.campusId === campusId && r.status === 'requested').length,
       curricula: { draft: d.curricula.filter((c) => c.status === 'draft').length, posted: d.curricula.filter((c) => c.status === 'posted').length },
       byProgram: d.programs.map((p) => ({ code: p.code, students: students.filter((s) => s.programId === p.id).length, enrolled: students.filter((s) => s.programId === p.id && enrolled.has(s.id)).length })).filter((p) => p.students),
-      recent: d.auditLog.filter((a) => (!a.basicEd || userCan(user, 'academic.basiced')) && (!a.studentId || students.some((s) => s.id === a.studentId))).slice(-8).reverse(), // basic education entries name minors: only for those who keep those records
+      recent: d.auditLog.filter((a) => (!a.basicEd || userCan(user, 'academic.basiced')) && (!a.studentId || studentIds.has(a.studentId))).slice(-8).reverse(), // basic education entries name minors: only for those who keep those records
       fees: termId && ctx.fees ? ctx.fees.counts(campusId, termId) : null, // registrations to assess (server/fees.js)
       graduationsPending: more?.graduationPending(campusId) || 0, legacyPending: more?.legacyPending(campusId) || 0, // waiting for a second person (server/academic-records.js)
     };
@@ -1315,5 +1325,5 @@ export function registerAcademicRoutes(route, ctx) {
   more = registerAcademicRecordRoutes(route, ctx, { data, save, S, audit, tell, deciders, reachStudent, records, evaluation, programOf, courseOf, campusOf });
   registerBasicEdRoutes(route, ctx, { data, save, audit, tell, deciders });
 
-  return { evaluation, permissionsFor: (user) => [...ACADEMIC_PERMISSION_LABELS, ...FEES_PERMISSION_LABELS].map(([p]) => p).filter((p) => userCan(user, p)) };
+  return { evaluation, queueCounts, permissionsFor: (user) => [...ACADEMIC_PERMISSION_LABELS, ...FEES_PERMISSION_LABELS].map(([p]) => p).filter((p) => userCan(user, p)) };
 }

@@ -250,9 +250,11 @@ export async function dataView(el) {
     toast(`Demo data removed.${keptText(r)}`);
     dataView(el);
   });
+  // The file comes as the server wrote it (compact JSON, read back by Restore as it is).
   el.querySelector('#backup').addEventListener('click', async () => {
-    const data = await api.get('/api/admin/backup');
-    downloadFile(`atlas-backup-${today()}.json`, JSON.stringify(data, null, 2), 'application/json');
+    const res = await fetch('/api/admin/backup');
+    if (!res.ok) return toast((await res.json().catch(() => ({}))).error || `Download failed (${res.status})`, 'error');
+    downloadFile(`atlas-backup-${today()}.json`, await res.blob(), 'application/json');
   });
   el.querySelector('#restore').addEventListener('change', async (e) => {
     const file = e.target.files[0];

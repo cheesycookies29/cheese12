@@ -8,7 +8,7 @@ import { html, mount, modal, toast, formData, option, fmtDate, badge, downloadFi
 import { today as localDate } from '../../ui.js';
 import { formLink } from '../../forms.js';
 import { docFolder, boxCChecklist } from './routing.js';
-import { fin, can, money, num, monthName, fundOptions, officeOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, dvBadge, amt, infoGrid, printLink , trackChanges, busy } from '../state.js';
+import { fin, can, money, num, monthName, fundOptions, officeOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, dvBadge, amt, infoGrid, printLink , trackChanges, busy, shownNote } from '../state.js';
 
 const today = () => localDate(); // the browser's own date, not UTC
 const lastMonth = () => {
@@ -19,13 +19,13 @@ const lastMonth = () => {
 
 export async function dvListView(el, _p, query) {
   const status = query.status ?? (can('finance.accounts') ? 'pending' : can('finance.approve') ? 'certified' : 'open');
-  const list = await api.get(`/api/finance/dvs?${new URLSearchParams({ status, q: query.q || '', kind: query.kind || '' })}`);
+  const { items: list, total } = await api.list(`/api/finance/dvs?${new URLSearchParams({ status, q: query.q || '', kind: query.kind || '' })}`);
   mount(el, html`
     ${pageHead('Disbursement vouchers', 'Box A requesting office · Box B accounting entry · Box C certified by the accountant · Box D approved by the head of agency · Box E receipt of payment.', can('finance.disburse') ? html`<a class="btn primary" href="#/dvs/new">${icon('plus', 16)} New voucher</a>` : '')}
     <nav class="tabs">${[['open', 'Open'], ['draft', 'Drafts'], ['pending', 'For certification (Box C)'], ['certified', 'For approval (Box D)'], ['approved', 'To pay'], ['paid', 'Paid'], ['cancelled', 'Cancelled'], ['', 'All']].map(([v, l]) => html`<a href="#/dvs?status=${v}" class="${v === status ? 'active' : ''}">${l}</a>`)}</nav>
     <form class="toolbar" id="f"><input type="search" name="q" value="${query.q || ''}" placeholder="DV no., payee or particulars" /><select name="kind">${option('', 'Payments and advances', !query.kind)}${option('payment', 'Payments', query.kind === 'payment')}${option('advance', 'Cash advances', query.kind === 'advance')}</select><button class="btn">${icon('search', 16)} Find</button></form>
     ${list.length ? html`<div class="card"><div class="table-scroll"><table class="table"><thead><tr><th>DV no.</th><th>Payee</th><th>Particulars</th><th>Mode</th><th class="num">Gross</th><th class="num">Taxes</th><th class="num">Net</th><th>Status</th></tr></thead>
-      <tbody>${list.map((d) => html`<tr data-href="/dvs/${d.id}"><td class="nowrap"><a href="#/dvs/${d.id}"><strong>${d.no || 'Unnumbered'}</strong></a><small>Fund ${d.fund} · ${fmtDate(d.paidDate || d.date)}</small></td><td>${d.payee.name}${d.kind === 'advance' ? html` <span class="badge blue">Advance</span>` : ''}</td><td>${d.particulars}</td><td><small>${d.modeLabel}${d.checkNo ? ` ${d.checkNo}` : ''}</small></td>${amt(d.gross)}${amt(d.taxTotal, { blankZero: true })}${amt(d.net, { strong: true })}<td>${dvBadge(d)}</td></tr>`)}</tbody></table></div></div>`
+      <tbody>${list.map((d) => html`<tr data-href="/dvs/${d.id}"><td class="nowrap"><a href="#/dvs/${d.id}"><strong>${d.no || 'Unnumbered'}</strong></a><small>Fund ${d.fund} · ${fmtDate(d.paidDate || d.date)}</small></td><td>${d.payee.name}${d.kind === 'advance' ? html` <span class="badge blue">Advance</span>` : ''}</td><td>${d.particulars}</td><td><small>${d.modeLabel}${d.checkNo ? ` ${d.checkNo}` : ''}</small></td>${amt(d.gross)}${amt(d.taxTotal, { blankZero: true })}${amt(d.net, { strong: true })}<td>${dvBadge(d)}</td></tr>`)}</tbody></table></div>${shownNote(list.length, total, 'vouchers')}</div>`
       : html`<div class="card empty">${icon('file', 40)}<h2>${{ pending: 'No vouchers waiting for certification', certified: 'No vouchers waiting for approval', approved: 'No vouchers waiting for payment', draft: 'No drafts', paid: 'No paid vouchers yet', open: 'No open vouchers' }[status] || 'No vouchers'}</h2><p>${query.q || query.kind ? 'Nothing matches the search — clear it to see all.' : ''}</p></div>`}`);
   clickableRows(el);
   el.querySelector('#f').onsubmit = (e) => {
@@ -36,7 +36,7 @@ export async function dvListView(el, _p, query) {
 
 export async function dvFormView(el, _p, query) {
   const existing = query.id ? await api.get(`/api/finance/dvs/${query.id}`) : null;
-  const [cards, chart, obligations, iar] = await Promise.all([fin.cardList(), fin.chart(), api.get('/api/finance/obligations?status=unpaid'), query.iarId ? api.get(`/api/finance/iars/${query.iarId}`) : null]);
+  const [cards, chart, obligations, iar] = await Promise.all([fin.cardList(), fin.chart(), api.get('/api/finance/obligations?status=unpaid&limit=10000'), query.iarId ? api.get(`/api/finance/iars/${query.iarId}`) : null]);
   const ors = query.orsId ? await api.get(`/api/finance/obligations/${query.orsId}`) : null;
   const s = fin.settings;
   const d = existing || {
@@ -193,7 +193,7 @@ export async function dvView(el, params) {
 
 // ----- LDDAP-ADA -----
 export async function lddapView(el) {
-  const [list, ready] = await Promise.all([api.get('/api/finance/lddaps'), api.get('/api/finance/dvs?status=approved')]);
+  const [list, ready] = await Promise.all([api.get('/api/finance/lddaps'), api.get('/api/finance/dvs?status=approved&limit=10000')]);
   const ada = ready.filter((d) => d.mode === 'ada');
   mount(el, html`
     ${pageHead('LDDAP-ADA', 'List of Due and Demandable Accounts Payable – Advice to Debit Account: approved ADA vouchers paid straight to payees\' bank accounts through the MDS.', can('finance.disburse') && ada.length ? html`<button class="btn primary" id="new">${icon('plus', 16)} New LDDAP-ADA (${ada.length} ready)</button>` : '')}

@@ -76,6 +76,12 @@ export function clickableRows(root) {
   });
 }
 
+// Under a long list that shows only its first rows (the server sends 300; server/finance.js fx.page):
+// "Showing the newest 300 of 12,000 vouchers. Search or filter to find the others."
+export const shownNote = (shown, total, what, which = 'newest') => (total > shown
+  ? html`<p class="muted small list-note">Showing the ${which} ${shown.toLocaleString('en-PH')} of ${total.toLocaleString('en-PH')} ${what}. Search or filter to find the others.</p>`
+  : '');
+
 // ----- Editable lines (journal lines, obligation lines, items…) -----
 // cols: [{ key, label, type: 'text'|'number'|'select', options: () => html, width, step }]
 export function linesTable(id, cols, rows, { min = 1, addLabel = 'Add line', total } = {}) {

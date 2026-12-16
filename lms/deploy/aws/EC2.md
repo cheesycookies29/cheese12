@@ -27,16 +27,24 @@ It takes about 20 minutes, most of it waiting.
 1. **Protect the AWS root account.** Sign in to AWS with the root email, open **IAM → Security credentials** (or your account name → *Security credentials*) and:
    - change the root password if it has ever been shared (for example in a chat or email);
    - under **Multi-factor authentication (MFA)**, click **Assign MFA device** and set up an authenticator app.
-2. **Set a budget alert.** **Billing and Cost Management → Budgets → Create budget → Monthly cost budget**, e.g. US$30, with your email.
+2. **Set a budget alert.** **Billing and Cost Management → Budgets → Create budget → Monthly cost budget**, e.g. US$50, with your email.
 3. **Expected cost** (Singapore, before credits):
 
-   | Item | t3.small (recommended) | t3.micro (to try it out) |
-   |---|---|---|
-   | Server | about US$19 | about US$10 |
-   | Public IPv4 address | US$3.65 | US$3.65 |
-   | 30 GB disk (gp3) | about US$3 | about US$3 |
-   | Daily snapshots (7 kept) | about US$1–2 | about US$1–2 |
-   | **Total per month** | **about US$27** | **about US$18** |
+   | Item | t3.medium (recommended) | t3.small (small school or pilot) | t3.micro (to try it out) |
+   |---|---|---|---|
+   | Server | about US$39 | about US$19 | about US$10 |
+   | Public IPv4 address | US$3.65 | US$3.65 | US$3.65 |
+   | 30 GB disk (gp3) | about US$3 | about US$3 | about US$3 |
+   | Daily snapshots (7 kept) | about US$1–2 | about US$1–2 | about US$1–2 |
+   | **Total per month** | **about US$47** | **about US$27** | **about US$18** |
+
+   **Why t3.medium (4 GB).** ATLAS keeps all of the school's records in memory and writes them to one data file.
+   Measured with a school year of records, about 2,500 students already take about 520 MB of memory for the
+   data alone, and more while the file is written; with 2 GB, the server has little room left for the system,
+   Caddy and the nightly backup. A t3.small is enough for a pilot or a few hundred students. You can change
+   the size later: **CloudFormation →** the `ltdc-lms` stack **→ Update → Use existing template**, change
+   **Server size**, then **Next** to the end and **Submit**. The server restarts for a few minutes; its
+   address and data stay.
 
 ## Step 1: Get a DuckDNS address
 
@@ -62,7 +70,7 @@ Open this link and save the file (right-click → **Save Link As…**, or **File
    | **DuckDNS name** | The name from Step 1, without `.duckdns.org` (e.g. `cbsua-portal`) |
    | **DuckDNS token** | The token from Step 1 |
    | **Setup code** | A code you make up, at least 10 characters (letters, numbers, dots, dashes), e.g. `river-mango-2026`. **Write it down**: you need it in Step 5 |
-   | **Server size** | `t3.small` (or `t3.micro` to try it out cheaply) |
+   | **Server size** | `t3.medium` (`t3.small` for a small school or a pilot, `t3.micro` to try it out cheaply) |
    | **Disk size** | `30` |
    | Source code fields | Leave as they are |
 

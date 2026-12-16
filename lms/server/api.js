@@ -24,7 +24,7 @@
 // has switched that module off for the caller's account type.
 import { randomUUID, createHash, timingSafeEqual } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { HttpError, localDate, localDateTime, text } from './util.js';
+import { HttpError, localDate, localDateTime, text, readPass, changePass } from './util.js';
 import {
   hashPasswordAsync, verifyPasswordAsync, needsRehash, validatePassword, publicUser as accountFields, parseCookies, createSessions, createThrottle,
   sealAllPasswords, needsSealing, sealHash, readableHash, passwordEncryption,
@@ -39,18 +39,18 @@ import { registerAdminRoutes, validateUserFields } from './admin.js';
 import { registerClassroomRoutes } from './classroom.js';
 import { registerEvaluationExport } from './evaluation-export.js';
 import { addDemo, removeDemo, demoStatus, keptFromDemo } from './demo.js';
-import { emptyData } from './db.js';
+import { emptyData, writeBackupFile, writeJsonFile } from './db.js';
 import { createFileStore } from './files.js';
 import { registerNewsRoutes } from './news.js';
 import { registerGuideRoutes } from './guides.js';
-import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, mkdirSync, writeFileSync, openSync, readSync, closeSync } from 'node:fs';
 import { join as joinPath } from 'node:path';
 import { createAudit, systemOf, describeRoute, sideLabel, isStaff, addAuditDemo, removeAuditDemo } from './audit.js';
 import { registerSystemRoutes } from './system.js';
 import { createMonitor } from './monitor.js';
 import { registerMonitorRoutes } from './monitor-panel.js';
 import { registerAccountRoutes, createAvatarStore, tidyAvatars } from './account.js';
-import { registerPdfStudio, DIRECT_UPLOAD_BYTES } from './tools-pdf.js';
+import { registerPdfStudio, DIRECT_UPLOAD_BYTES, FileReply } from './tools-pdf.js';
 import { PDF_LIMITS } from '../shared/pdf-studio.js';
 import { TOOLS, toolOpenFor } from '../shared/systems.js';
 import { createTwoFactor, hasTwoFactor, cleanBackupTwoFactor } from './two-factor.js';
@@ -278,7 +278,8 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     }
     const keys = [];
     const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => (keys.push(k), '([^/]+)')) + '$');
-    routes.push({ method, pattern, re, keys, access, handler, module, duringPasswordChange, guardians, applicants, limit, limitBy, audit: logged, body, awaits });
+    // A GET looks records up through indexes built once for the request (readPass, server/util.js).
+    routes.push({ method, pattern, re, keys, access, handler: method === 'GET' ? readPass(handler) : changePass(handler), module, duringPasswordChange, guardians, applicants, limit, limitBy, audit: logged, body, awaits, waits: handler.constructor.name === 'AsyncFunction' });
   };
 
   // Bodies of the sign-in, password and setup routes (server/validate.js): only these fields reach them.
@@ -376,7 +377,10 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     }
     throttle.reset(here);
     throttle.reset(key);
-    if (needsSealing(user.passwordHash)) user.passwordHash = sealHash(user.passwordHash); // saved below
+    if (needsSealing(user.passwordHash)) {
+      user.passwordHash = sealHash(user.passwordHash);
+      db.save(); // a sealed hash is saved at once
+    }
     // A hash made at a lower cost than today's is redone with this password, in the background. It is
     // kept only if the account still has the hash it has now (not, say, a password changed meanwhile).
     if (needsRehash(stored)) {
@@ -417,7 +421,10 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   // The session at the end of a sign-in. how: 'password', or after the code: 'app' or 'recovery'.
   function openSession(side, user, ip, agent, how = 'password', recoveryLeft = 0) {
     user.lastLoginAt = new Date().toISOString();
-    db.save();
+    // The time of a sign-in can wait a few seconds (one save for many sign-ins at 8:00); after a 2-step
+    // code it is saved at once, as the code just used (a recovery code) must not work again after a crash.
+    if (how === 'password') db.saveSoon();
+    else db.save();
     const detail = { password: 'password', app: 'password and 2-step verification code', recovery: `password and a recovery code; ${recoveryLeft} recovery code${recoveryLeft === 1 ? '' : 's'} left` }[how];
     audit.record({ kind: 'signin', system: SIDE_SYSTEM[side], action: how === 'recovery' ? 'Signed in with a recovery code' : 'Signed in', actor: user, target: user, ip, agent, detail: `${sideLabel(side)} · ${detail}` });
     return { data: { user: publicUser(user) }, headers: { 'Set-Cookie': setCookie(side, sides[side].create(user.id, { ip, agent })) } };
@@ -739,13 +746,30 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     const json = JSON.stringify(d);
     return { json, sha256: createHash('sha256').update(json).digest('hex'), records: Object.values(d || {}).reduce((n, v) => n + (Array.isArray(v) ? v.length : 0), 0) };
   };
+  // The same fingerprint for a backup already written to a file (read in pieces: it can be too large for one string).
+  const fileFingerprint = (file, d) => {
+    const hash = createHash('sha256');
+    const buf = Buffer.alloc(1 << 20);
+    const fd = openSync(file, 'r');
+    let bytes = 0;
+    try {
+      for (let n; (n = readSync(fd, buf, 0, buf.length, null)) > 0; bytes += n) hash.update(buf.subarray(0, n));
+    } finally {
+      closeSync(fd);
+    }
+    return { sha256: hash.digest('hex'), bytes, records: Object.values(d || {}).reduce((k, v) => k + (Array.isArray(v) ? v.length : 0), 0) };
+  };
   // Records whose replacement undoes another person's approval or a ledger: named in the restore's entry.
   const RESTORE_WATCHED = ['academicRecords', 'graduations', 'legacyBatches', 'basicEdRecords', 'gradeChanges', 'finJournals', 'payrollRuns', 'employees', 'auditLog', 'finAudit'];
+  // The whole store as one JSON file: written one collection at a time to a file of its own (the
+  // store as one string can be too large), then streamed from there and deleted (server/db.js). Its
+  // SHA-256 is read from that file, which holds exactly JSON.stringify(data).
   route('GET', '/api/admin/backup', 'admin:data.manage', ({ user, ip, agent }) => {
     monitor.noteBackup(user.name); // the Security monitor's Backup check
-    const f = fingerprint(db.data);
-    audit.record({ kind: 'data', system: 'admin', action: 'Downloaded a full backup of the data', actor: user, ip, agent, detail: `SHA-256 ${f.sha256} · ${f.records} records · ${f.json.length} bytes` });
-    return db.data;
+    const file = writeBackupFile(db);
+    const f = fileFingerprint(file, db.data);
+    audit.record({ kind: 'data', system: 'admin', action: 'Downloaded a full backup of the data', actor: user, ip, agent, detail: `SHA-256 ${f.sha256} · ${f.records} records · ${f.bytes} bytes` });
+    return { raw: new FileReply(file, { remove: true }), type: 'application/json', headers: { 'Content-Disposition': `attachment; filename="atlas-backup-${localDate(clock())}.json"` } };
   });
   route('POST', '/api/admin/restore', 'admin:data.manage', ({ body, user, ip, agent }) => {
     if (!Array.isArray(body.users) || !Array.isArray(body.enrollments)) fail('That file is not an ATLAS backup.');
@@ -755,22 +779,26 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     // Before anything changes: the fingerprints of the data going out and the file coming in, what differs,
     // and a copy of the outgoing data beside the nightly copies (data/backups/db-before-restore-<time>.json).
     const incoming = fingerprint(body);
-    const outgoing = fingerprint(db.data);
     const count = (d, k) => (Array.isArray(d?.[k]) ? d[k].length : 0);
     const differ = [...new Set([...Object.keys(db.data), ...Object.keys(body)])].filter((k) => JSON.stringify(db.data[k] ?? null) !== JSON.stringify(body[k] ?? null));
     const countsBefore = Object.fromEntries(RESTORE_WATCHED.map((k) => [k, count(db.data, k)]));
     incoming.json = null; // only the fingerprint is needed from here (a large file is not held twice)
     let copy = '';
+    let outgoing;
     if (db.dir) {
+      // Written one collection at a time (the store as one string can be too large); its fingerprint is read back from the file.
       copy = `db-before-restore-${clock().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 8)}.json`;
       try {
         const folder = joinPath(db.dir, 'backups');
         mkdirSync(folder, { recursive: true, mode: 0o750 });
-        writeFileSync(joinPath(folder, copy), outgoing.json, { mode: 0o640, flag: 'wx' });
-        outgoing.json = null;
+        writeJsonFile(joinPath(folder, copy), db.data, 0o640);
+        outgoing = fileFingerprint(joinPath(folder, copy), db.data);
       } catch (err) {
         fail(`The current data could not be saved first (${err.code || err.message}), so nothing was restored. Check the disk space of the data folder.`, 500);
       }
+    } else {
+      outgoing = fingerprint(db.data);
+      outgoing.json = null;
     }
     // The audit log is not part of a backup (it is its own file): an old backup's trail is left out.
     const { auditTrail, ...restored } = body;
@@ -990,6 +1018,14 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
       }
     };
     const may = (p) => userCan(user, p);
+    // Counts worked out directly (not through a whole dashboard), with the same care: none on an error.
+    const count = (fn) => {
+      try {
+        return fn();
+      } catch {
+        return null;
+      }
+    };
     const out = { uis: [], lms: [], hris: [], fmis: [], dms: [] };
     // The Today line's links to what is due (shared/home-today.js; as CORE 0.80): most pressing first, each
     // from what this person may see; the band shows at most three, only above zero.
@@ -1023,7 +1059,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     }
     // Academic
     if (ACADEMIC_ROLES.includes(user.role) && may('academic.view')) {
-      const a = await ask('/api/academic/dashboard');
+      const a = count(() => academic.queueCounts(user, activeCampusId(db.data, user))); // the dashboard's queue counts only
       if (a && may('grades.approve') && a.queue.submitted) out.uis.push(plural(a.queue.submitted, 'grade sheet') + ' to approve');
       const sheets = a ? (may('grades.approve') ? a.queue.submitted || 0 : 0) + (may('academic.records') ? a.queue.approved || 0 : 0) : 0;
       due.push({ id: 'sheets', label: 'Grade sheets', count: sheets, href: '/academic/#/grade-sheets', title: `${sheets} grade sheet${s(sheets)} waiting for you` });
@@ -1044,7 +1080,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     // Finance
     if (user.role !== 'guardian') {
       if (may('finance.view')) {
-        const q = (await ask('/api/finance/dashboard'))?.queue;
+        const q = count(() => finance.queueCounts()); // the dashboard's queue counts only
         const dv = q ? (may('finance.accounts') ? q.dvToCertify : 0) + (may('finance.approve') ? q.dvToApprove : 0) + (may('finance.disburse') ? q.dvToPay : 0) : 0;
         if (dv) out.fmis.push(plural(dv, 'voucher') + ' waiting for you');
         due.push({ id: 'vouchers', label: 'Vouchers', count: dv, href: '/finance/#/dvs', title: `${dv} disbursement voucher${s(dv)} waiting for you` });
@@ -1211,7 +1247,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   handle.dueDates = dueDates;
   handle.requestReminders = { sweep: () => hris.sweepReminders() };
   // Every route's method, address and access (tests check who can reach what).
-  handle.routes = () => routes.map(({ method, pattern, access, applicants, guardians, awaits, handler }) => ({ method, pattern, access, applicants, guardians, awaits, waits: handler.constructor.name === 'AsyncFunction' }));
+  handle.routes = () => routes.map(({ method, pattern, access, applicants, guardians, awaits, waits }) => ({ method, pattern, access, applicants, guardians, awaits, waits }));
   return handle;
   // Who sent a request, from its session cookies (no body needed). Requests a page makes by itself
   // (UNATTENDED) do not count as activity for the idle sign-out.

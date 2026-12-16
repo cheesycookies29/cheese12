@@ -206,9 +206,9 @@ The page then compares each month's collections with the targets (the basis of F
 |---|---|
 | Dashboard | Budget utilization by class, cash by fund, and **Waiting for you**: requests to obligate |
 | Find a document | Type any document number (ORS/BURS, DV, PO…), a check number or a name |
-| Document tracking | Where each ORS/BURS and the other documents are now, how long each office kept them, and the ones sent to the Budget Office not yet received |
+| Document tracking | Where each ORS/BURS and the other documents are now, how long each office kept them, and the ones sent to the Budget Office not yet received; the 300 held longest, with how many match in all (the CSV has them all) |
 | Card file | Payees and suppliers; add a card before preparing a request for a new payee |
-| Journal entries | The books, as the accountant posts them (view) |
+| Journal entries | The books, as the accountant posts them (view); the newest 300, with how many there are in all (search or filter for older ones) |
 | Ledgers | One account's ledger (view) |
 | Trial balance | Per fund (view) |
 | Financial statements | The full set: position, performance, changes in net assets/equity, cash flows and the notes (view) |
@@ -217,14 +217,14 @@ The page then compares each month's collections with the targets (the basis of F
 | Budget & allotments | Record appropriations, allotments and NCAs; see balances; distribute allotments to the offices (**By office**) |
 | Plan vs budget | Each office's PPMP beside its allocation, what it has requested and what is obligated |
 | Realignments | Move budget between appropriations or allotments on a document the approving officer approves |
-| Obligations | ORS/BURS: obligate (Box B), adjust, cancel, prepare |
+| Obligations | ORS/BURS: obligate (Box B), adjust, cancel, prepare; the newest 300, with how many there are in all (search for older ones) |
 | Budget reports | SAAODB (FAR 1), RAOD, Aging (FAR 3), SCBAA, FRA |
 | PPMP | The offices' procurement plans and their versions (view) |
 | Annual procurement plan | The APP consolidated from the PPMPs (view) |
 | CSE price list | The year's prices of common-use supplies and equipment (view) |
 | Purchase requests | Requests from the offices |
 | Quotations (RFQ) | Requests for quotation and abstracts of quotations (view) |
-| Purchase orders | Orders and the obligation requests they send you |
+| Purchase orders | Orders and the obligation requests they send you; the newest 300, with how many there are in all (search by PO no. or supplier for older ones) |
 | Requisitions | Supplies requested from stock |
 | Stock | Supplies on hand |
 | Inventory reports | RSMI and the physical count |
@@ -232,7 +232,7 @@ The page then compares each month's collections with the targets (the basis of F
 | Depreciation | Monthly depreciation |
 | Property reports | Physical count reports of property, the RegSPI and the RSPI |
 | Disposals (IIRUSP) | Reports of unserviceable semi-expendable property (view) |
-| Disbursement vouchers | Payments charged to your obligations |
+| Disbursement vouchers | Payments charged to your obligations; the newest 300, with how many there are in all (search for older ones) |
 | LDDAP-ADA | Lists of ADA payments |
 | Unreleased checks | Checks not yet received by the payee (view) |
 | Cash advances | Outstanding advances |
@@ -245,6 +245,8 @@ The page then compares each month's collections with the targets (the basis of F
 | My accountabilities | Property in your custody and your own cash advances |
 
 ## Questions
+
+**An older obligation request is not in the list.** Long lists (journal entries, obligations, purchase orders, disbursement vouchers) show the newest 300; under the list, ATLAS says how many there are in all (*Showing the newest 300 of 1,250 vouchers*). Type its number, the payee or the particulars in the search box, or pick a tab, to find the others. **Document tracking** shows the 300 documents held longest the same way; its **CSV** has every one that matches.
 
 **Why is the request not numbered yet?** ORS and BURS numbers are given when Box B is certified, so the numbers run without gaps.
 

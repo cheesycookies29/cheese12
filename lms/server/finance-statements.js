@@ -283,14 +283,16 @@ export function registerStatementsRoutes(route, fx) {
     const debits = ij ? ij.lines.filter((l) => l.debit > 0 && !l.code.startsWith('20101')) : [];
     return debits.length ? { lines: debits, iarNo: iar.no } : null;
   }
-  function cashFlows(fund, from, to) {
+  // item: the line whose entries are wanted (details); the statement alone has none, as a year's
+  // entries behind every line are too many to send with it.
+  function cashFlows(fund, from, to, item = null) {
     const map = mapOf();
     const items = {};
     const details = {};
     const add = (itemId, cents, j, code, traced) => {
       if (!cents) return;
       items[itemId] = (items[itemId] || 0) + cents;
-      (details[itemId] ||= []).push({ journalId: j.id, jevNo: j.jevNo, date: j.date, fund: j.fund, particulars: j.particulars, code, title: fx.accountTitle(code), amount: (ITEM[itemId].dir === 'in' ? cents : -cents) / 100, traced: traced || '' });
+      if (itemId === item) (details[itemId] ||= []).push({ journalId: j.id, jevNo: j.jevNo, date: j.date, fund: j.fund, particulars: j.particulars, code, title: fx.accountTitle(code), amount: (ITEM[itemId].dir === 'in' ? cents : -cents) / 100, traced: traced || '' });
     };
     let opening = 0;
     let transfers = 0;
@@ -394,11 +396,13 @@ export function registerStatementsRoutes(route, fx) {
   route('GET', '/api/finance/statements/cash-flows', 'finance:finance.view', ({ query }) => {
     const { year, from, to, month } = period(query);
     const fund = fundOf(query.fund);
-    const current = cashFlows(fund, from, to);
+    // ?item=<line>: the entries behind that line (the screen asks when a line is clicked).
+    const item = typeof query.item === 'string' ? query.item : null;
+    const current = cashFlows(fund, from, to, item);
     const prevTo = `${year - 1}-12-31`;
-    const previous = hasBooks(fund, prevTo) ? cashFlows(fund, `${year - 1}-01-01`, prevTo) : null;
+    const previous = !item && hasBooks(fund, prevTo) ? cashFlows(fund, `${year - 1}-01-01`, prevTo) : null; // one line's entries: this period only
     if (previous) delete previous.details;
-    const funds = fund ? [] : S().funds.map((f) => {
+    const funds = fund || item ? [] : S().funds.map((f) => {
       const c = cashFlows(f, from, to);
       return { fund: f, name: fundName(f), operating: c.sections[0].net, investing: c.sections[1].net, financing: c.sections[2].net, netChange: c.netChange, beginning: c.beginning.total, ending: c.ending.books, difference: c.ending.difference };
     });
