@@ -11,7 +11,7 @@ import { hashPassword } from './auth.js';
 import { DEMO_PASSWORD } from './demo.js';
 import { depreciation, round2 } from '../shared/finance.js';
 
-const FIN_ARRAYS = ['finCards', 'finJournals', 'finAppropriations', 'finAllotments', 'finNcas', 'finObligations', 'finItems', 'finStock', 'finPrs', 'finPos', 'finIars', 'finRis', 'finCounts', 'finProperty', 'finDepRuns', 'finDvs', 'finLddaps', 'finLiquidations', 'finRemittances', 'finBankRecons', 'finBooklets', 'finReceipts', 'finRcds', 'finRevenueTargets', 'finAudit'];
+const FIN_ARRAYS = ['finCards', 'finJournals', 'finAppropriations', 'finAllotments', 'finAllocations', 'finNcas', 'finObligations', 'finItems', 'finStock', 'finPrs', 'finPos', 'finIars', 'finRis', 'finCounts', 'finProperty', 'finDepRuns', 'finDvs', 'finLddaps', 'finLiquidations', 'finRemittances', 'finBankRecons', 'finBooklets', 'finReceipts', 'finRcds', 'finRevenueTargets', 'finAudit'];
 
 export function removeFinanceDemo(data) {
   for (const k of FIN_ARRAYS) data[k] = (data[k] || []).filter((x) => !x.demo);
@@ -195,6 +195,10 @@ export function addFinanceDemo(data, ctx) {
     // Personnel services: salaries and benefits, paid through ATLAS People's payroll.
     ps: allot('01', HE, 'PS', 'GARO / ABM (comprehensive release)', `GARO-${Y}-01-0142`, 48000000, apPS.id),
   };
+  // Distribute the regular MOOE to the offices (Fund/Resource Allocation); the rest stays with the budget office.
+  const allocate = (a, to, amount, ref) => B.post('/api/finance/allocations', { allotmentId: a.id, to, amount, date: start, ref });
+  for (const [to, amount] of [['CCS', 3500000], ['CA', 2000000], ['CBM', 1000000], ['LIB', 800000], ['REG', 500000], ['OP', 300000]]) allocate(al.he, to, amount, `FRA ${Y}-01`);
+  for (const [to, amount] of [['OP', 1200000], ['ADM', 2500000], ['ACCT', 300000]]) allocate(al.ga, to, amount, `FRA ${Y}-01`);
   B.post('/api/finance/ncas', { no: `NCA-BMB-${String(Y).slice(2)}-${String(Y).slice(2)}0412`, date: start, amount: 6000000, particulars: 'MOOE and capital outlay, first release' });
   B.post('/api/finance/ncas', { no: `NCA-BMB-${String(Y).slice(2)}-${String(Y).slice(2)}1188`, date: at(0.5), amount: 5000000, particulars: 'MOOE and capital outlay, second release' });
   B.post('/api/finance/ncas', { no: `NCA-BMB-${String(Y).slice(2)}-${String(Y).slice(2)}0413`, date: start, amount: 30000000, particulars: 'Personnel services (salaries and benefits)' });

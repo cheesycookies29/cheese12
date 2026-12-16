@@ -241,7 +241,7 @@ export async function payrollRunView(el, { id }) {
     el.querySelector('#fin-ors')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      finStep('ors', { allotments: { PS: fd.get('PS'), MOOE: fd.get('MOOE') } }, 'Obligation request sent to the budget office.');
+      finStep('ors', { allotments: { PS: fd.get('PS'), MOOE: fd.get('MOOE') }, office: fd.get('office') || '' }, 'Obligation request sent to the budget office.');
     });
     el.querySelector('#fin-dv')?.addEventListener('submit', (e) => {
       e.preventDefault();

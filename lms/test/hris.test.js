@@ -504,7 +504,11 @@ test('government payroll to Finance: ORS (Box A) → obligated → payroll vouch
   // HR may look but not prepare; payroll prepares the request.
   await assert.rejects(hr.post(`/api/hris/payroll-runs/${run.id}/finance/ors`, { allotments: { PS: ps.id, MOOE: mooe?.id } }), status(403));
   await assert.rejects(payroll.post(`/api/hris/payroll-runs/${run.id}/finance/dv`, {}), /obligation request first/);
-  let st = await payroll.post(`/api/hris/payroll-runs/${run.id}/finance/ors`, { allotments: { PS: ps.id, MOOE: mooe?.id } });
+  // The demo's MOOE (job orders) is distributed to the offices: the request names the office whose share pays it.
+  assert.ok(mooe?.offices && plan.offices.length, 'the offices are offered when an allotment is distributed');
+  const office = mooe.offices.find((o) => o.balance > 100000).office;
+  let st = await payroll.post(`/api/hris/payroll-runs/${run.id}/finance/ors`, { allotments: { PS: ps.id, MOOE: mooe?.id }, office });
+  assert.equal((await budget.get(`/api/finance/obligations/${st.ors.id}`)).office, office);
   assert.equal(st.ors.status, 'draft');
   assert.ok(st.ors.submitted);
   await assert.rejects(payroll.post(`/api/hris/payroll-runs/${run.id}/finance/ors`, { allotments: { PS: ps.id, MOOE: mooe?.id } }), /already has/);

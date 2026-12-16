@@ -1,7 +1,7 @@
 ---
 id: budget-officer
 title: The Budget Officer in ATLAS Finance
-summary: Record appropriations, allotments and NCAs, obligate requests (ORS/BURS Box B), adjust obligations and prepare the budget reports (SAAODB, RAOD, aging, SCBAA).
+summary: Record appropriations, allotments and NCAs, distribute allotments to the offices, obligate requests (ORS/BURS Box B), adjust obligations and prepare the budget reports (SAAODB, RAOD, aging, SCBAA, Fund/Resource Allocation).
 roles: budget
 apps: finance
 order: 61
@@ -14,6 +14,7 @@ This guide is for the Budget Officer and the budget office staff. In **ATLAS Fin
 - **Appropriations** (the GAA lines and the board-approved IGF/STF budgets) are released as **allotments** (GARO/ABM, SARO, sub-allotments, board approvals).
 - Every expense, capital outlay and cash advance is charged to an allotment on an **obligation request**: the **ORS** for fund 01 (Regular Agency Fund), the **BURS** for the other funds. You certify **Box B**: the allotment is available and obligated.
 - **NCAs** (Notices of Cash Allocation) for fund 01 are the cash the voucher's Box C checks.
+- You can **distribute an allotment to the offices** (colleges, units: the responsibility centers), so each has its own budget. Box B then also checks that the requesting office's share covers the request, and the **Fund/Resource Allocation (FRA)** shows each office's allocation, obligations and balance.
 
 **Signing in.** Sign in on the ATLAS home page with your Finance account and open **Finance**. Only an administrator creates or changes Finance accounts.
 
@@ -30,7 +31,7 @@ Try this with the demo school: sign in as `budget.demo` (password `demo1234`).
 ![The budget officer's dashboard](budget-officer-dashboard.jpg)
 
 2. Choose it. **Obligations** opens on the **For obligation** tab. Open the Library's ORS (subscription to online journals and databases).
-3. Read it. **Box A: requested by** is the Chief Librarian. The **Status of obligation** table shows each line's PAP, UACS object code, the allotment it is charged to and the amount requested.
+3. Read it. **Box A: requested by** is the Chief Librarian. The **Status of obligation** table shows each line's PAP, UACS object code, the allotment it is charged to and the amount requested. The demo's MOOE is distributed to the offices, so **The office's allocation** shows the Library's share: ₱800,000.00 allocated, nothing obligated yet, and this request's ₱185,000.00.
 
 ![An ORS waiting for Box B](budget-officer-ors.jpg)
 
@@ -39,7 +40,11 @@ Try this with the demo school: sign in as `budget.demo` (password `demo1234`).
 
 ![Allotments with what is obligated and what is left](budget-officer-allotments.jpg)
 
-6. Open **Budget reports**. The **SAAODB (FAR 1)** tab shows appropriations, allotments, obligations by quarter, disbursements and the balances by PAP and class. Try **RAOD** (pick a fund and a class), **Aging (FAR 3)** and **SCBAA**. Each has **CSV** and **Print**.
+6. Choose the **By office** tab. Each allotment lists the offices' shares (**Allocated**, **Obligated**, **Balance**) and the part **Not allocated**, which stays with the budget office. The Library's balance is now ₱615,000.00. Below are the **Allocations and moves**.
+
+![The allotments by office](budget-officer-by-office.jpg)
+
+7. Open **Budget reports**. The **SAAODB (FAR 1)** tab shows appropriations, allotments, obligations by quarter, disbursements and the balances by PAP and class. Try **RAOD** (pick a fund and a class), **Aging (FAR 3)**, **SCBAA** and **FRA**. Each has **CSV** and **Print**.
 
 ![The SAAODB (FAR No. 1)](budget-officer-saaodb.jpg)
 
@@ -69,6 +74,27 @@ An allotment cannot be more than what is unreleased on its appropriation, and mu
 
 ATLAS posts the entry (Dr Cash – MDS, Regular / Cr Subsidy from National Government). The **Cash allocations (NCA)** tab shows the NCAs received this year and the MDS balance.
 
+### Distribute an allotment to the offices
+
+1. Open **Budget & allotments** and choose the **By office** tab (set the year and fund if needed).
+2. On the allotment, choose **Allocate**.
+3. Leave **From** as *Not allocated yet*, pick the office under **To**, and enter the amount, the date, the reference (the FRA or memorandum number) and, if you like, a reason.
+4. Choose **Record**.
+
+The office's row shows its **Allocated** amount and its **Balance**. Repeat for each office. The shares together can never be more than the allotment; what you do not allocate stays under **Not allocated**.
+
+Once an allotment has any allocation, it is **Distributed**: every request charged to it must name its responsibility center, and Box B refuses a request that is more than that office's balance. An allotment you do not distribute (for example, the PS allotment that payroll is charged to) works as before: Box B checks the allotment as a whole.
+
+The offices are the responsibility centers in the Control panel (**Funds & offices**); the Chief Accountant adds them.
+
+### Move an allocation to another office, or take it back
+
+1. On the **By office** tab, choose **Move…** on the office's row.
+2. Under **To**, pick the other office, or *Back to not allocated* to take it back.
+3. Enter the amount, the date, the reference and the reason (required), and choose **Record**.
+
+Only the office's balance can be moved, never what it has already obligated. Allocations are never deleted: each allocation and move is listed under **Allocations and moves**, with who recorded it, and in the audit trail.
+
 ### Obligate a request (Box B)
 
 1. Open **Obligations**. Your list opens on **For obligation**: requests the offices have submitted.
@@ -77,6 +103,8 @@ ATLAS posts the entry (Dr Cash – MDS, Regular / Cr Subsidy from National Gover
 
 The request is numbered (ORS for fund 01, BURS for the others) and shows *Obligated*. If an allotment does not have enough left, ATLAS says *Not enough allotment…* with the balance, and nothing is obligated. The request can also be refused if the allotment is dated after it or is for another fund or year.
 
+When the allotment is distributed to the offices, the request also shows **The office's allocation**: the office's share, what it has obligated, its balance and this request's amount. The Box B window repeats it. If the share does not cover the request, a red note says by how much, and Box B is refused with *Not enough in the office's allocation…*. Allocate more to the office, or move some from another office, then obligate.
+
 If something on a submitted request is wrong, choose **Edit** and correct it, or choose **Cancel request…** and give the reason. A request made from a purchase order cannot be edited here: the supply office cancels and redoes the PO's request.
 
 ### Prepare an obligation request yourself
@@ -84,7 +112,7 @@ If something on a submitted request is wrong, choose **Edit** and correct it, or
 1. Open **Obligations** and choose **New request**.
 2. Pick the fund cluster (the form name, ORS or BURS, shows under it), date, responsibility center and payee. A payee not in the card file must be added there first (**Card file → New card**).
 3. Write the particulars and Box A (the head of the requesting office and their position).
-4. Under **Charges**, add a line for each object code: the allotment (fund, class and balance are shown), the object code and the amount.
+4. Under **Charges**, add a line for each object code: the allotment (fund, program, class and balance are shown), the object code and the amount. For an allotment distributed to the offices, the balance shown is the chosen responsibility center's (*… left for CCS*), or says the office has no share.
 5. Choose **Save draft**, or **Submit for obligation** to put it in the **For obligation** list.
 
 ### Adjust or cancel an obligation
@@ -92,7 +120,7 @@ If something on a submitted request is wrong, choose **Edit** and correct it, or
 1. Open the obligated ORS/BURS and choose **Adjust**.
 2. Pick the line, enter the amount (negative to reduce) and the reason, and choose **Adjust**.
 
-The adjustment is listed under **Adjustments** on the request and counted in the quarter it was made. An obligation can never be reduced below what is already paid. To cancel an obligated request, choose **Cancel request…**; this is only possible while no voucher is charged to it.
+The adjustment is listed under **Adjustments** on the request and counted in the quarter it was made. An obligation can never be reduced below what is already paid, and an increase must fit the allotment and, when it is distributed, the office's balance. To cancel an obligated request, choose **Cancel request…**; this is only possible while no voucher is charged to it.
 
 ### Obligate payroll from ATLAS People
 
@@ -100,6 +128,8 @@ When the payroll office sends a finalized government payroll run to Finance, its
 
 1. Open it from **For obligation** and check the PS allotment has enough left.
 2. Choose **Certify and obligate (Box B)** and **Obligate**.
+
+If the PS allotment (or the MOOE for job orders) is distributed to the offices, the payroll office names the **Responsibility center** whose share pays the run when it prepares the request; tell them which. Box B refuses a payroll request with no office, or beyond that office's balance. Simplest: keep the payroll allotments not distributed.
 
 The payroll office can then prepare the payroll voucher from its run. See [the payroll guide](payroll) for their side.
 
@@ -115,8 +145,11 @@ The tabs:
 - **RAOD**: one fund and one allotment class at a time, in date order, with running unobligated and unpaid balances and a recap by object code. Choose a reference to open the ORS or DV.
 - **Aging (FAR 3)**: unpaid obligations as of a date, in 0–30 days, 31–90 days, 91–365 days and Over 1 year.
 - **SCBAA**: original budget, adjustments, final budget and actual obligations.
+- **FRA** (Fund/Resource Allocation): each office's allocation of the year's allotments by fund, PAP and class, what it has obligated, its balance and the share used, with a total per office, the part not allocated, and a summary by class. The printed copy has *Prepared by* (the Budget Officer) and *Approved by* (the head of the agency) from the Control panel's signatories.
 
 ![Aging of due and demandable obligations](budget-officer-aging.jpg)
+
+![The Fund/Resource Allocation](budget-officer-fra.jpg)
 
 ### Set revenue targets
 
@@ -139,9 +172,9 @@ The page then compares each month's collections with the targets (the basis of F
 | Financial statements | Statements of Financial Position and Financial Performance (view) |
 | Bank reconciliation | The accountant's reconciliations (view) |
 | Chart of accounts | Account and object codes |
-| Budget & allotments | Record appropriations, allotments and NCAs; see balances |
+| Budget & allotments | Record appropriations, allotments and NCAs; see balances; distribute allotments to the offices (**By office**) |
 | Obligations | ORS/BURS: obligate (Box B), adjust, cancel, prepare |
-| Budget reports | SAAODB (FAR 1), RAOD, Aging (FAR 3), SCBAA |
+| Budget reports | SAAODB (FAR 1), RAOD, Aging (FAR 3), SCBAA, FRA |
 | Purchase requests | Requests from the offices |
 | Purchase orders | Orders and the obligation requests they send you |
 | Requisitions | Supplies requested from stock |
@@ -169,6 +202,12 @@ The page then compares each month's collections with the targets (the basis of F
 **ORS or BURS?** ATLAS picks it from the fund: ORS for fund 01, BURS for internally generated, trust and other funds (COA-DBM Joint Circular 2013-1).
 
 **Can an obligation be more than the allotment?** No. Box B is refused beyond the allotment's balance, counting everything already obligated on it.
+
+**Can an office obligate more than its allocation?** No, once the allotment is distributed: Box B checks the office's balance as well as the allotment's, and refuses the smaller. Allocate more to the office or move some to it first.
+
+**Do I have to distribute every allotment?** No. Distribute the ones the offices manage (usually the MOOE). An allotment that is not distributed is checked as a whole.
+
+**What if the office was obligating before I distributed the allotment?** Those obligations stay with the allotment and show under **Not allocated** (*obligations by offices with no allocation*). The office's share counts only what it obligates once it has an allocation, so allocate what is left for the rest of the year.
 
 **Can I charge a supply to a PS allotment?** No. Each line's object code must belong to the allotment's class (PS, MOOE, FE or CO). Capital outlays use the 506 UACS object codes.
 

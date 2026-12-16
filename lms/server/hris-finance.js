@@ -151,10 +151,12 @@ export function registerPayrollFinanceRoutes(route, ctx, { data, save, findRun }
     const entry = payrollEntry(run);
     const fund = run.finance?.fund || settingsFund();
     const classes = [...new Set(entry.lines.map((l) => l.cls))];
-    const allotments = classes.length && userCan(user, 'payroll.edit') ? call(user, 'GET', `/api/finance/allotments?fund=${fund}&fy=${run.payDate.slice(0, 4)}`).filter((a) => classes.includes(a.cls)).map((a) => ({ id: a.id, cls: a.cls, ref: a.ref || a.kind, pap: a.pap, papName: a.papName, balance: a.balance, fund: a.fund })) : [];
+    const allotments = classes.length && userCan(user, 'payroll.edit') ? call(user, 'GET', `/api/finance/allotments?fund=${fund}&fy=${run.payDate.slice(0, 4)}`).filter((a) => classes.includes(a.cls)).map((a) => ({ id: a.id, cls: a.cls, ref: a.ref || a.kind, pap: a.pap, papName: a.papName, balance: a.balance, fund: a.fund, offices: a.offices })) : [];
+    // An allotment distributed to the offices (Finance PL-12) is charged to one office's share: the request names it.
+    const offices = allotments.some((a) => a.offices) ? (data().finSettings?.offices || []).map((o) => ({ code: o.code, name: o.name })) : [];
     const title = (code) => data().finAccounts?.find((x) => x.code === code)?.title || code;
     return {
-      fund, allotments, ...status(run),
+      fund, allotments, offices, ...status(run),
       entry: { ...entry, lines: entry.lines.map((l) => ({ ...l, title: title(l.code) })), deductions: entry.deductions.map((d) => ({ ...d, title: title(d.code) })) },
     };
   });
@@ -173,7 +175,7 @@ export function registerPayrollFinanceRoutes(route, ctx, { data, save, findRun }
     const pick = body.allotments || {};
     const lines = entry.lines.map((l) => ({ allotmentId: pick[l.cls] || fail(`Pick the ${l.cls} allotment to charge.`), code: l.code, amount: l.amount }));
     const ors = atomic(() => call(user, 'POST', '/api/finance/obligations', {
-      fund, payeeId: payrollPayee(user, run), date: body.date || run.payDate, submit: true,
+      fund, payeeId: payrollPayee(user, run), date: body.date || run.payDate, submit: true, office: String(body.office || ''),
       particulars: `Payroll: ${runName(run)}, ${run.campusName || ''} (${run.payslips.filter((p) => p.grossPay).length} employees), per General Payroll ${run.id.slice(0, 8).toUpperCase()}`,
       requestedBy: { name: user.name, title: 'Payroll Officer' }, lines,
     }));

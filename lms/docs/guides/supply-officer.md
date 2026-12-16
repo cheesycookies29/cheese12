@@ -69,7 +69,7 @@ ATLAS refuses a mode whose ceiling the order exceeds (Small Value Procurement an
 1. On the draft PO, choose **Request obligation**.
 2. For each allotment class on the order, pick the allotment to charge, and choose **Send to the budget office**.
 
-The ORS/BURS groups the PO's object codes. Once the budget office obligates it (Box B), the approving officer can approve the PO. If the fund has no allotment of that class with a balance, the dialog says so: ask the budget office.
+The ORS/BURS groups the PO's object codes. Once the budget office obligates it (Box B), the approving officer can approve the PO. If the fund has no allotment of that class with a balance, the dialog says so: ask the budget office. The request carries the PO's office; when the budget office has distributed the allotment to the offices, Box B also checks that office's share, and refuses the request until the share covers it.
 
 ### Inspect and accept a delivery (IAR)
 

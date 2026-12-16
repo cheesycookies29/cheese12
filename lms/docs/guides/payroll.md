@@ -174,7 +174,7 @@ It lists everyone paid in the run, with the signature boxes A to D. Boxes B to D
 
 The **Finance** tab of a finalized government run takes the payroll through ATLAS Finance, one step at a time. You act for the payroll office (Box A); Finance's officers do the rest.
 
-1. **Obligation request.** Choose the **Personnel services allotment** (and the **MOOE (job orders) allotment** if the run pays job orders) and choose **Prepare the obligation request**. The ORS/BURS goes to the budget office, which obligates it (Box B).
+1. **Obligation request.** Choose the **Personnel services allotment** (and the **MOOE (job orders) allotment** if the run pays job orders) and choose **Prepare the obligation request**. If the budget office has distributed one of them to the offices (it says *distributed to the offices*), also pick the **Responsibility center** whose share pays it; the budget office tells you which. The ORS/BURS goes to the budget office, which obligates it (Box B).
 2. **Payroll voucher.** Once the request shows *Obligated*, choose **Paid by**: *LDDAP-ADA (credited to the employees' accounts)* or *MDS check*, and choose **Prepare the voucher**. It goes to the Chief Accountant (Box C), then the head of agency (Box D), then the cashier, who pays it. Paying it posts the journal entry.
 3. **Remittances.** Once the voucher shows *Paid*, choose **Prepare remittance vouchers (GSIS, PhilHealth, Pag-IBIG, BIR)**. They go to the accountant like any voucher.
 

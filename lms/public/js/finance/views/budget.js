@@ -1,6 +1,7 @@
-// Budget: appropriations, allotments and NCAs; obligation requests (ORS for fund 01, BURS for
-// the other funds) with Box B; and the budget reports (SAAODB / FAR No. 1, RAOD, aging of
-// obligations / FAR No. 3, SCBAA).
+// Budget: appropriations, allotments and NCAs, and the allotments' allocations to the offices;
+// obligation requests (ORS for fund 01, BURS for the other funds) with Box B; and the budget
+// reports (SAAODB / FAR No. 1, RAOD, aging of obligations / FAR No. 3, SCBAA, and the
+// Fund/Resource Allocation).
 import { api } from '../../api.js';
 import { pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
@@ -19,11 +20,12 @@ export async function budgetView(el, _p, query) {
   const tab = query.tab || 'allotments';
   const year = Number(query.fy) || fy();
   const fund = query.fund || '';
-  const [opts, aps, als, ncas] = await Promise.all([
+  const [opts, aps, als, ncas, alloc] = await Promise.all([
     api.get('/api/finance/budget/options'),
     api.get(`/api/finance/appropriations?fy=${year}${fund ? `&fund=${fund}` : ''}`),
     api.get(`/api/finance/allotments?fy=${year}${fund ? `&fund=${fund}` : ''}`),
     api.get('/api/finance/ncas'),
+    tab === 'offices' ? api.get(`/api/finance/allocations?fy=${year}${fund ? `&fund=${fund}` : ''}`) : null,
   ]);
   const edit = can('finance.budget');
   const reload = () => budgetView(el, _p, query);
@@ -36,13 +38,14 @@ export async function budgetView(el, _p, query) {
   const sumOf = (l, k) => l.reduce((s, x) => s + x[k], 0);
   mount(el, html`
     ${pageHead('Budget & allotments', `Fiscal year ${year}. The authority to spend: appropriations (GAA, board-approved budgets) are released as allotments, which obligations are charged to.`, edit ? html`<button class="btn" id="add-ap">${icon('plus', 16)} Appropriation</button><button class="btn primary" id="add-al">${icon('plus', 16)} Allotment</button>${fin.settings.funds.includes('01') ? html`<button class="btn" id="add-nca">${icon('plus', 16)} NCA</button>` : ''}` : '')}
-    <nav class="tabs">${[['allotments', 'Allotments'], ['appropriations', 'Appropriations'], ['ncas', 'Cash allocations (NCA)']].map(([k, l]) => html`<a href="#/budget?tab=${k}&fy=${year}&fund=${fund}" class="${k === tab ? 'active' : ''}">${l}</a>`)}</nav>
+    <nav class="tabs">${[['allotments', 'Allotments'], ['offices', 'By office'], ['appropriations', 'Appropriations'], ['ncas', 'Cash allocations (NCA)']].map(([k, l]) => html`<a href="#/budget?tab=${k}&fy=${year}&fund=${fund}" class="${k === tab ? 'active' : ''}">${l}</a>`)}</nav>
     ${tab !== 'ncas' ? html`<form class="toolbar" id="f"><input type="hidden" name="tab" value="${tab}" /><input type="number" name="fy" value="${year}" min="2000" max="2100" aria-label="Fiscal year" style="width:110px" /><select name="fund">${fundOptions(fund, { all: true })}</select><button class="btn">Show</button></form>` : ''}
     ${tab === 'allotments' ? (als.length ? html`<div class="card"><div class="table-scroll"><table class="table"><thead><tr><th>Reference</th><th>Fund</th><th>PAP</th><th>Class</th><th class="num">Allotment</th><th class="num">Obligated</th><th class="num">Balance</th>${edit ? html`<th></th>` : ''}</tr></thead>
       <tbody>${als.map((a) => html`<tr><td><strong>${a.ref || '—'}</strong><small>${a.kind} · ${fmtDate(a.date)}</small></td><td>${a.fund}</td><td>${a.pap}<small>${a.papName}</small></td><td>${a.cls}</td>${amt(a.amount)}${amt(a.obligated)}${amt(a.balance, { strong: true })}
         ${edit ? html`<td class="row-actions">${a.obligated ? '' : html`<button class="btn sm danger ghost" data-del="${a.id}">Remove</button>`}</td>` : ''}</tr>`)}</tbody>
       <tfoot><tr><td colspan="4">Total</td>${amt(sumOf(als, 'amount'), { strong: true })}${amt(sumOf(als, 'obligated'), { strong: true })}${amt(sumOf(als, 'balance'), { strong: true })}${edit ? html`<td></td>` : ''}</tr></tfoot></table></div></div>`
       : html`<div class="card empty">${icon('wallet', 40)}<h2>No allotments for ${year}</h2><p>Record the GARO/SARO/ABM releases and board-approved budgets.</p></div>`) : ''}
+    ${tab === 'offices' ? officesTab(alloc, edit) : ''}
     ${tab === 'appropriations' ? (aps.length ? html`<div class="card"><div class="table-scroll"><table class="table"><thead><tr><th>Reference</th><th>Fund</th><th>PAP</th><th>Class</th><th class="num">Appropriation</th><th class="num">Allotted</th><th class="num">Unreleased</th></tr></thead>
       <tbody>${aps.map((a) => html`<tr><td><strong>${a.ref || '—'}</strong><small>${a.kind}</small></td><td>${a.fund}</td><td>${a.pap}<small>${a.papName}</small></td><td>${a.cls}</td>${amt(a.amount)}${amt(a.allotted)}${amt(a.unreleased, { strong: true })}</tr>`)}</tbody>
       <tfoot><tr><td colspan="4">Total</td>${amt(sumOf(aps, 'amount'), { strong: true })}${amt(sumOf(aps, 'allotted'), { strong: true })}${amt(sumOf(aps, 'unreleased'), { strong: true })}</tr></tfoot></table></div></div>`
@@ -55,6 +58,11 @@ export async function budgetView(el, _p, query) {
     location.hash = `#/budget?${new URLSearchParams(formData(e.target))}`;
   });
   el.onclick = async (e) => {
+    const m = e.target.closest('[data-allocate]');
+    if (m) {
+      const [allotmentId, from = ''] = m.dataset.allocate.split('|');
+      return allocateModal(alloc, { allotmentId, from }, () => showTab('offices'));
+    }
     const b = e.target.closest('[data-del]');
     if (!b) return;
     try {
@@ -108,6 +116,43 @@ export async function budgetView(el, _p, query) {
   }));
 }
 
+// ----- Allocations to offices (Fund/Resource Allocation) -----
+// Each allotment with its offices' shares: allocated, obligated, balance; the rest is "not allocated".
+function officesTab(d, edit) {
+  if (!d.allotments.length) return html`<div class="card empty">${icon('wallet', 40)}<h2>No allotments for ${d.fy}</h2><p>Record the allotments first; then distribute them to the offices here.</p></div>`;
+  const offices = fin.settings.offices || [];
+  return html`<p class="notice info">Distribute an allotment to the offices (responsibility centers) to give each its own budget. Once an allotment is distributed, Box B also checks the requesting office's share: an office cannot obligate more than its balance. An allotment that is not distributed is checked as a whole, as before.</p>
+    ${offices.length ? '' : html`<p class="notice bad">Add the offices in the Control panel first (Offices / responsibility centers).</p>`}
+    ${d.allotments.map((a) => html`<section class="card alloc-card">
+      <div class="card-head"><div><h2>${a.ref || a.kind} · ${a.cls}</h2><p class="muted small">Fund ${a.fund} · ${a.pap} ${a.papName} · ${a.kind}${a.continuing && a.fy !== d.fy ? ` (continuing, ${a.fy})` : ''}</p></div>
+        <div class="row-actions">${a.distributed ? html`<span class="badge green">Distributed</span>` : html`<span class="badge">Not distributed</span>`}${edit && offices.length ? html`<button class="btn sm" data-allocate="${a.id}|">${icon('plus', 14)} Allocate</button>` : ''}</div></div>
+      <div class="table-scroll"><table class="table compact"><thead><tr><th>Office</th><th class="num">Allocated</th><th class="num">Obligated</th><th class="num">Balance</th>${edit ? html`<th></th>` : ''}</tr></thead>
+      <tbody>${a.offices.map((o) => html`<tr><td><strong>${o.office}</strong><small>${o.officeName}</small></td>${amt(o.allocated)}${amt(o.obligated)}${amt(o.balance, { strong: true })}${edit ? html`<td class="row-actions">${o.balance > 0 ? html`<button class="btn sm ghost" data-allocate="${a.id}|${o.office}">Move…</button>` : ''}</td>` : ''}</tr>`)}
+        <tr class="muted"><td><em>Not allocated</em><small>${a.distributed ? 'Kept by the budget office' : 'The whole allotment'}${a.notAllocated.obligated ? '; obligations by offices with no allocation' : ''}</small></td>${amt(a.notAllocated.allocated)}${amt(a.notAllocated.obligated)}${amt(a.notAllocated.balance, { strong: true })}${edit ? html`<td></td>` : ''}</tr></tbody>
+      <tfoot><tr><td>Allotment</td>${amt(a.amount, { strong: true })}${amt(a.obligated, { strong: true })}${amt(a.balance, { strong: true })}${edit ? html`<td></td>` : ''}</tr></tfoot></table></div></section>`)}
+    ${d.entries.length ? html`<section class="card"><h2>Allocations and moves</h2><div class="table-scroll"><table class="table compact"><thead><tr><th>Date</th><th>Allotment</th><th>Office</th><th class="num">Amount</th><th>Reference</th><th>Reason</th><th>By</th></tr></thead>
+      <tbody>${d.entries.map((x) => html`<tr><td class="nowrap">${fmtDate(x.date)}</td><td>${x.allotmentRef}</td><td>${x.office}<small>${x.officeName}</small></td>${amt(x.amount)}<td>${x.ref || '—'}</td><td>${x.reason || '—'}</td><td>${x.createdBy}</td></tr>`)}</tbody></table></div></section>` : ''}`;
+}
+function allocateModal(d, { allotmentId = '', from = '' } = {}, done) {
+  const offices = fin.settings.offices || [];
+  modal({
+    title: from ? 'Move or return an allocation' : 'Allocate to an office', submitLabel: 'Record',
+    body: html`<p class="muted small">${from ? 'Takes from the office\'s balance (what it has not obligated) and gives it to another office, or returns it to the part not allocated.' : 'Gives an office a share of the allotment. The shares cannot add up to more than the allotment.'}</p>
+      <label class="field"><span>Allotment</span><select name="allotmentId">${d.allotments.map((a) => option(a.id, `${a.fund} · ${a.ref || a.kind} · ${a.papName || a.pap} · ${a.cls} · ${num(a.notAllocated.allocated)} not allocated`, a.id === allotmentId))}</select></label>
+      <div class="grid two"><label class="field"><span>From</span><select name="from">${officeOptions(from, { blank: 'Not allocated yet' })}</select></label>
+      <label class="field"><span>To</span><select name="to">${officeOptions(from ? '' : offices[0]?.code, { blank: 'Back to not allocated' })}</select></label>
+      <label class="field"><span>Amount</span><input type="number" step="0.01" min="0.01" name="amount" required /></label>
+      <label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label></div>
+      <label class="field"><span>Reference (FRA, memorandum)</span><input name="ref" /></label>
+      <label class="field"><span>Reason${from ? '' : ' (optional)'}</span><input name="reason" ${from ? 'required' : ''} /></label>`,
+    async onSubmit(form) {
+      await api.post('/api/finance/allocations', formData(form));
+      toast(form.from.value ? 'Allocation moved.' : 'Allocated.');
+      done();
+    },
+  });
+}
+
 // ----- Obligations -----
 export async function obligationListView(el, _p, query) {
   const status = query.status ?? (can('finance.budget') ? 'pending' : '');
@@ -131,7 +176,14 @@ export async function obligationFormView(el, _p, query) {
   const [chart, cards, als] = await Promise.all([fin.chart(), fin.cardList(), api.get(`/api/finance/allotments?fy=${existing ? 'all' : fy()}`)]);
   const o = existing || { fund: query.fund || fin.settings.funds[0], payeeId: query.payeeId || '', date: today(), office: '', particulars: '', requestedBy: {}, lines: [] };
   const budgetable = (a) => ['PS', 'MOOE', 'FE', 'CO'].includes(classOf(a.code));
-  const alOptions = (v) => html`<option value="">Allotment…</option>${als.map((a) => option(a.id, `${a.fund} · ${a.ref}${a.continuing && a.fy !== fy() ? ` (continuing, ${a.fy})` : ''} · ${a.cls} · ${num(a.balance)} left`, a.id === v))}`;
+  // A distributed allotment shows the requesting office's balance (Box B checks it); others, the allotment's.
+  let office = o.office;
+  const left = (a) => {
+    if (!a.offices) return `${num(a.balance)} left`;
+    const share = a.offices.find((x) => x.office === office);
+    return share ? `${num(share.balance)} left for ${share.office}` : `distributed; ${office || 'no office'} has no share`;
+  };
+  const alOptions = (v) => html`<option value="">Allotment…</option>${als.map((a) => option(a.id, `${a.fund} · ${a.ref}${a.continuing && a.fy !== fy() ? ` (continuing, ${a.fy})` : ''} · ${a.papName || a.pap} · ${a.cls} · ${left(a)}`, a.id === v))}`;
   const cols = [
     { key: 'allotmentId', label: 'Allotment (fund · class · balance)', type: 'select', options: alOptions, width: '36%' },
     { key: 'code', label: 'Object code', type: 'select', options: (v) => accountOptions(chart, v, budgetable) },
@@ -156,6 +208,12 @@ export async function obligationFormView(el, _p, query) {
   const kind = () => (el.querySelector('#form-kind').textContent = `${obligationForm(el.querySelector('#fund').value)} — ${fundName(el.querySelector('#fund').value)}`);
   el.querySelector('#fund').addEventListener('change', kind);
   kind();
+  el.querySelector('select[name=office]').addEventListener('change', (e) => {
+    office = e.target.value;
+    for (const sel of el.querySelectorAll('#lines select[data-k=allotmentId]')) sel.innerHTML = String(alOptions(sel.value));
+    const tpl = el.querySelector('#lines template')?.content.querySelector('select[data-k=allotmentId]');
+    if (tpl) tpl.innerHTML = String(alOptions(''));
+  });
   wireLines(el, 'lines', (rows) => `Total ${money(rows.reduce((s, r) => s + (Number(r.amount) || 0), 0))}`);
   const changes = trackChanges(el.querySelector('#ors'));
   el.querySelector('#ors').onsubmit = async (e) => {
@@ -205,12 +263,17 @@ export async function obligationView(el, params) {
       <tbody>${o.lines.map((l) => html`<tr><td>${l.pap}<small>${papName(l.pap)}</small></td><td>${l.uacs}<small>${l.title}</small></td><td>${l.allotmentRef}<small>${l.cls}</small></td>${amt(l.obligated)}${amt(l.disbursed)}${amt(l.pending, { blankZero: true })}${o.status === 'cancelled' ? html`<td class="num muted">—</td>` : amt(l.available, { strong: true })}</tr>`)}</tbody>
       <tfoot><tr><td colspan="3">Total</td>${amt(o.lines.reduce((t, l) => t + l.obligated, 0), { strong: true })}${amt(o.disbursed, { strong: true })}${amt(o.lines.reduce((t, l) => t + l.pending, 0), { blankZero: true })}${o.status === 'cancelled' ? html`<td class="num muted">—</td>` : amt(o.lines.reduce((t, l) => t + l.available, 0), { strong: true })}</tr></tfoot></table></div>
       ${o.status === 'draft' ? html`<p class="muted small">Requested amounts: not obligated until the budget office certifies Box B.</p>` : o.status === 'cancelled' ? html`<p class="muted small">Cancelled: nothing is obligated or available on this request.</p>` : ''}
+      ${o.officeAllocations.length && o.status !== 'cancelled' ? html`<h3 class="sub-h">The office's allocation</h3><div class="table-scroll"><table class="table compact"><thead><tr><th>Allotment</th><th>Office</th><th class="num">Allocated</th><th class="num">Obligated</th><th class="num">Balance</th>${o.status === 'draft' ? html`<th class="num">This request</th>` : ''}</tr></thead>
+        <tbody>${o.officeAllocations.map((x) => html`<tr><td>${x.ref}<small>${x.cls}</small></td><td>${x.office || '—'}<small>${x.officeName}</small></td>${amt(x.allocated)}${amt(x.obligated)}${amt(x.balance, { strong: true })}${o.status === 'draft' ? amt(x.need) : ''}</tr>`)}</tbody></table></div>
+        ${o.status === 'draft' ? officeShort(o) : ''}` : ''}
       ${o.adjustments.length ? html`<h3 class="sub-h">Adjustments</h3><ul class="tight">${o.adjustments.map((a) => html`<li>${fmtDate(a.date)}: ${money(a.amount)} on ${o.lines[a.line].title} — ${a.reason} (${a.by})</li>`)}</ul>` : ''}
     </section>
     ${o.dvs.length ? html`<section class="card"><h2>Vouchers</h2><table class="table compact"><thead><tr><th>DV</th><th>Date</th><th class="num">Gross</th><th>Status</th></tr></thead><tbody>${o.dvs.map((d) => html`<tr><td><a href="#/dvs/${d.id}">${d.no || 'Draft'}</a></td><td class="nowrap">${fmtDate(d.paidDate || d.date)}</td>${amt(d.gross)}<td>${d.status}</td></tr>`)}</tbody></table></section>` : ''}`);
   el.querySelector('#obligate')?.addEventListener('click', () => modal({
     title: `Box B: obligate ${o.form}`, submitLabel: 'Obligate',
-    body: html`<p>Certified: allotment available and obligated for the purpose/adjustment necessary as indicated above.</p><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label>`,
+    body: html`<p>Certified: allotment available and obligated for the purpose/adjustment necessary as indicated above.</p>
+      ${o.officeAllocations.map((x) => html`<p class="muted small">${x.has ? `${x.officeName}: ${money(x.balance)} left of its ${money(x.allocated)} from ${x.ref}; this request needs ${money(x.need)}.` : `${x.ref} is distributed to the offices; ${x.officeName || 'this request\'s office'} has no share of it.`}</p>`)}
+      ${officeShort(o)}<label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label>`,
     onSubmit: (form) => act('obligate', formData(form), 'Obligated.'),
   }));
   el.querySelector('#adjust')?.addEventListener('click', () => modal({
@@ -226,6 +289,12 @@ export async function obligationView(el, params) {
   }));
 }
 
+// A draft that its office's allocation cannot cover (Box B will refuse it).
+function officeShort(o) {
+  const short = o.officeAllocations.filter((x) => !x.has || x.need > x.balance);
+  return short.length ? html`<p class="notice bad">${short.map((x) => (x.has ? `${x.officeName}'s allocation from ${x.ref} is short by ${money(x.need - x.balance)}.` : `${x.officeName || 'The request has no office, and'} ${x.officeName ? 'has no allocation from' : 'it is charged to'} ${x.ref}, which is distributed to the offices.`)).join(' ')} Box B refuses it until the budget office allocates more (Budget → By office).</p>` : '';
+}
+
 // ----- Budget reports -----
 export async function budgetReportsView(el, _p, query) {
   const tab = query.tab || 'saaodb';
@@ -233,7 +302,7 @@ export async function budgetReportsView(el, _p, query) {
   const fund = query.fund ?? (tab === 'raod' ? fin.settings.funds[0] : '');
   const cls = query.cls || 'MOOE';
   const asOf = query.asOf || today();
-  const url = { saaodb: '/api/finance/budget/saaodb', raod: '/api/finance/budget/raod', aging: '/api/finance/budget/aging', scbaa: '/api/finance/budget/scbaa' }[tab];
+  const url = { saaodb: '/api/finance/budget/saaodb', raod: '/api/finance/budget/raod', aging: '/api/finance/budget/aging', scbaa: '/api/finance/budget/scbaa', fra: '/api/finance/budget/fra' }[tab];
   const d = await api.get(`${url}?${new URLSearchParams({ fy: year, fund, cls, asOf })}`);
   const head = (title, sub) => html`<div class="print-head"><strong>${fin.settings.entity.name}</strong><span>${title}</span><span>${sub}</span></div>`;
   let body;
@@ -263,6 +332,19 @@ export async function budgetReportsView(el, _p, query) {
       <tbody>${d.rows.map((r) => html`<tr><td><a href="#/obligations/${r.id}">${r.form} ${r.no}</a></td><td class="nowrap">${fmtDate(r.date)}</td><td>${r.payee}</td><td>${r.particulars}</td><td class="num">${r.age}</td>${amt(r.unpaid)}</tr>`)}</tbody>
       <tfoot><tr><td colspan="5">Total</td>${amt(d.total, { strong: true })}</tr></tfoot></table></div>`;
     csv = [['Obligation', 'Date', 'Payee', 'Particulars', 'Days', 'Unpaid'], ...d.rows.map((r) => [`${r.form} ${r.no}`, r.date, r.payee, r.particulars, r.age, r.unpaid])];
+  } else if (tab === 'fra') {
+    const sig = fin.settings.signatories;
+    const pct = (r) => (r.allocated > 0 ? `${Math.round((r.obligated / r.allocated) * 100)}%` : '—');
+    body = html`${head('Fund/Resource Allocation', `${d.fundName} · FY ${year}`)}
+      ${d.distributed ? '' : html`<p class="notice info no-print">No allotment for ${year} is distributed to the offices yet, so everything shows as not allocated. Distribute them on Budget → By office.</p>`}
+      <div class="table-scroll"><table class="table compact report"><thead><tr><th>Office</th><th>Fund</th><th>PAP</th><th>Class</th><th class="num">Allocation</th><th class="num">Obligations</th><th class="num">Balance</th><th class="num">Used</th></tr></thead>
+      ${d.offices.map((g) => html`<tbody><tr class="group"><th colspan="8">${g.office ? `${g.office} · ${g.officeName}` : g.officeName}${g.head ? html` <small>${g.head}</small>` : ''}</th></tr>
+        ${g.rows.map((r) => html`<tr><td></td><td>${r.fund}</td><td>${r.pap}<small>${r.papName}</small></td><td>${r.cls}</td>${amt(r.allocated)}${amt(r.obligated)}${amt(r.balance)}<td class="num">${pct(r)}</td></tr>`)}
+        <tr class="subtotal"><td colspan="4">Total, ${g.office || 'not allocated'}</td>${amt(g.allocated, { strong: true })}${amt(g.obligated, { strong: true })}${amt(g.balance, { strong: true })}<td class="num">${pct(g)}</td></tr></tbody>`)}
+      <tfoot><tr><td colspan="4">Total</td>${amt(d.totals.allocated, { strong: true })}${amt(d.totals.obligated, { strong: true })}${amt(d.totals.balance, { strong: true })}<td class="num">${pct(d.totals)}</td></tr></tfoot></table></div>
+      ${d.classes.length ? html`<h3 class="sub-h">By allotment class</h3><table class="table compact report"><thead><tr><th>Class</th><th class="num">Allocation</th><th class="num">Obligations</th><th class="num">Balance</th></tr></thead><tbody>${d.classes.map((c) => html`<tr><td>${c.cls} · ${c.label}</td>${amt(c.allocated)}${amt(c.obligated)}${amt(c.balance)}</tr>`)}</tbody></table>` : ''}
+      <div class="sign-row print-only"><div>Prepared by:<br /><br /><strong>${sig.budget?.name || ''}</strong><br />${sig.budget?.title || 'Budget Officer'}</div><div>Approved by:<br /><br /><strong>${sig.head?.name || ''}</strong><br />${sig.head?.title || ''}</div></div>`;
+    csv = [['Office', 'Office name', 'Fund', 'PAP', 'Class', 'Allocation', 'Obligations', 'Balance'], ...d.offices.flatMap((g) => g.rows.map((r) => [g.office, g.officeName, r.fund, r.pap, r.cls, r.allocated, r.obligated, r.balance]))];
   } else {
     body = html`${head('Statement of Comparison of Budget and Actual Amounts', `${d.fundName} · FY ${year}`)}
       <table class="table compact report"><thead><tr><th>Particulars</th><th class="num">Original budget</th><th class="num">Adjustments</th><th class="num">Final budget</th><th class="num">Actual (obligations)</th><th class="num">Difference, final and actual</th></tr></thead>
@@ -271,8 +353,8 @@ export async function budgetReportsView(el, _p, query) {
     csv = [['Particulars', 'Original', 'Adjustments', 'Final', 'Actual', 'Difference'], ...d.rows.map((r) => [r.label, r.original, r.adjustments, r.final, r.actual, r.difference])];
   }
   mount(el, html`
-    ${pageHead('Budget reports', 'Budget and Financial Accountability Reports (COA-DBM Joint Circular 2019-1) and the registries.', html`<button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" onclick="print()">${icon('file', 16)} Print</button>`)}
-    <nav class="tabs">${[['saaodb', 'SAAODB (FAR 1)', 'Statement of Appropriations, Allotments, Obligations, Disbursements and Balances'], ['raod', 'RAOD', 'Registry of Allotments, Obligations and Disbursements'], ['aging', 'Aging (FAR 3)', 'Aging of Due and Demandable Obligations'], ['scbaa', 'SCBAA', 'Statement of Comparison of Budget and Actual Amounts']].map(([k, l, t]) => html`<a href="#/budget-reports?tab=${k}&fy=${year}" class="${k === tab ? 'active' : ''}" title="${t}">${l}</a>`)}</nav>
+    ${pageHead('Budget reports', 'Budget and Financial Accountability Reports (COA-DBM Joint Circular 2019-1) and the registries.', html`<button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" id="print">${icon('file', 16)} Print</button>`)}
+    <nav class="tabs">${[['saaodb', 'SAAODB (FAR 1)', 'Statement of Appropriations, Allotments, Obligations, Disbursements and Balances'], ['raod', 'RAOD', 'Registry of Allotments, Obligations and Disbursements'], ['aging', 'Aging (FAR 3)', 'Aging of Due and Demandable Obligations'], ['scbaa', 'SCBAA', 'Statement of Comparison of Budget and Actual Amounts'], ['fra', 'FRA', 'Fund/Resource Allocation: the budget by office']].map(([k, l, t]) => html`<a href="#/budget-reports?tab=${k}&fy=${year}" class="${k === tab ? 'active' : ''}" title="${t}">${l}</a>`)}</nav>
     <form class="toolbar" id="f"><input type="hidden" name="tab" value="${tab}" />${tab === 'aging' ? html`<label>As of <input type="date" name="asOf" value="${asOf}" /></label>` : html`<input type="number" name="fy" value="${year}" style="width:110px" aria-label="Fiscal year" />`}<select name="fund">${fundOptions(fund, { all: tab !== 'raod' })}</select>${tab === 'raod' ? html`<select name="cls">${classOptions(cls)}</select>` : ''}<button class="btn">Show</button></form>
     <div class="card">${body}</div>`);
   el.querySelector('#f').onsubmit = (e) => {
@@ -280,4 +362,5 @@ export async function budgetReportsView(el, _p, query) {
     location.hash = `#/budget-reports?${new URLSearchParams(formData(e.target))}`;
   };
   el.querySelector('#csv').addEventListener('click', () => downloadFile(`${tab}-${year}.csv`, toCsv(csv)));
+  el.querySelector('#print').addEventListener('click', () => window.print());
 }

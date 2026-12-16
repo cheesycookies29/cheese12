@@ -5,6 +5,9 @@
 // Obligations and Disbursements (RAOD), the Statement of Appropriations, Allotments, Obligations,
 // Disbursements and Balances (SAAODB, FAR No. 1), the aging of due and demandable obligations
 // (FAR No. 3) and the Statement of Comparison of Budget and Actual Amounts (SCBAA).
+// Allotments can be distributed to the offices (responsibility centers): a ledger of allocations
+// and moves under each allotment, checked at Box B as a second, stricter limit (PL-12), and printed
+// as the Fund/Resource Allocation (FRA, PL-13).
 import { randomUUID } from 'node:crypto';
 import { text } from './util.js';
 import { userCan } from '../shared/roles.js';
@@ -44,6 +47,38 @@ export function registerBudgetRoutes(route, fx) {
     const used = allotmentUsed(a);
     return { ...a, classLabel: ALLOTMENT_CLASSES.find((c) => c.id === a.cls)?.label, obligated: used, balance: round2(a.amount - used), papName: fx.S().paps.find((p) => p.code === a.pap)?.name || '' };
   };
+  // ----- Allocations to offices (PL-12) -----
+  // Each entry adds to (or, negative, takes from) one office's share of an allotment. An office "has
+  // an allocation" from an allotment once it has any entry on it; the rest of the allotment is "not
+  // allocated". Once an allotment is distributed, Box B also checks the requesting office's share.
+  const allocEntries = (a) => D().finAllocations.filter((x) => x.allotmentId === a.id);
+  const distributed = (a) => D().finAllocations.some((x) => x.allotmentId === a.id);
+  const officeObligated = (a, office, exceptOrsId) => sum(D().finObligations.filter((o) => o.status === 'obligated' && o.id !== exceptOrsId && (o.office || '') === office).flatMap((o) => o.lines.filter((l) => l.allotmentId === a.id)), lineObligated);
+  function allocationOf(a, exceptOrsId) {
+    const entries = allocEntries(a);
+    const codes = [...new Set(entries.map((x) => x.office))];
+    const offices = codes.map((office) => {
+      const allocated = sum(entries.filter((x) => x.office === office), (x) => x.amount);
+      const used = officeObligated(a, office, exceptOrsId);
+      return { office, officeName: fx.office(office)?.name || office, allocated, obligated: used, balance: round2(allocated - used) };
+    }).sort((x, y) => x.office.localeCompare(y.office));
+    const allocated = sum(offices, (o) => o.allocated);
+    // Obligations by offices with no allocation (made before the allotment was distributed, or with no office).
+    const others = round2(allotmentUsed(a, exceptOrsId) - sum(offices, (o) => o.obligated));
+    return { distributed: entries.length > 0, offices, allocated, notAllocated: { allocated: round2(a.amount - allocated), obligated: others, balance: round2(a.amount - allocated - others) } };
+  }
+  const peso = (v) => `₱${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const alName = (a) => `${a.ref || a.kind} (${a.cls}, ${a.pap})`;
+  // The second check at Box B: the office's share of a distributed allotment covers the amount.
+  function checkOffice(a, office, amount, exceptOrsId) {
+    if (!distributed(a)) return;
+    const al = allocationOf(a, exceptOrsId);
+    const share = office ? al.offices.find((x) => x.office === office) : null;
+    if (!office) fail(`Allotment ${alName(a)} is distributed to the offices: give the request its responsibility center first.`);
+    if (!share) fail(`Allotment ${alName(a)} is distributed to the offices, and ${fx.office(office)?.name || office} has no allocation from it. The budget office allocates it on Budget → By office.`);
+    if (amount > share.balance) fail(`Not enough in the office's allocation: ${share.officeName} has ${peso(share.balance)} left of its ${peso(share.allocated)} from ${alName(a)}; this request needs ${peso(amount)}.`);
+  }
+
   // Allotments under continuing appropriations stay available in later years: what is left at the start of `year`.
   const isContinuing = (a) => Boolean(fx.byId(D().finAppropriations, a.appropriationId)?.kind.includes('Continuing'));
   function carried(year, fund) {
@@ -70,6 +105,11 @@ export function registerBudgetRoutes(route, fx) {
       const accepted = po ? sum(D().finIars.filter((i) => i.poId === po.id), (i) => i.total) : 0;
       out.payable = round2(Math.min(out.status === 'obligated' ? out.obligatedAmount : out.total, Math.max(accepted, out.disbursed + sum(pending))));
       out.dvs = D().finDvs.filter((d) => d.orsId === o.id).map((d) => ({ id: d.id, no: d.no, date: d.date, gross: d.gross, net: d.net, status: d.status, paidDate: d.paidDate }));
+      // The requesting office's share of each distributed allotment on the request (before this request, while a draft).
+      out.officeAllocations = [...new Set(o.lines.map((l) => l.allotmentId))].map((id) => fx.byId(D().finAllotments, id)).filter((a) => a && distributed(a)).map((a) => {
+        const share = allocationOf(a, o.status === 'draft' ? o.id : undefined).offices.find((x) => x.office === (o.office || ''));
+        return { allotmentId: a.id, ref: a.ref || a.kind, cls: a.cls, office: o.office || '', officeName: share?.officeName || fx.office(o.office)?.name || '', allocated: share?.allocated || 0, obligated: share?.obligated || 0, balance: share?.balance || 0, has: Boolean(share), need: sum(o.lines.filter((l) => l.allotmentId === a.id), lineObligated) };
+      });
       out.po = o.source?.kind === 'po' ? (({ id, no, total: t }) => ({ id, no, total: t }))(fx.byId(D().finPos, o.source.id) || {}) : null;
     }
     return out;
@@ -116,7 +156,7 @@ export function registerBudgetRoutes(route, fx) {
     const year = query.fy === 'all' ? null : Number(query.fy) || fx.fy();
     // A year's allotments, and earlier continuing allotments that still have a balance.
     return D().finAllotments.filter((a) => (year == null || a.fy === year || (a.fy < year && isContinuing(a))) && (!query.fund || a.fund === query.fund) && (!query.cls || a.cls === query.cls))
-      .map((a) => ({ ...allotmentView(a), continuing: isContinuing(a) }))
+      .map((a) => ({ ...allotmentView(a), continuing: isContinuing(a), offices: distributed(a) ? allocationOf(a).offices.map(({ office, balance }) => ({ office, balance })) : null }))
       .filter((a) => year == null || a.fy === year || a.balance > 0);
   });
   route('POST', '/api/finance/allotments', 'finance:finance.budget', ({ user, body }) => {
@@ -136,9 +176,56 @@ export function registerBudgetRoutes(route, fx) {
     const a = fx.byId(D().finAllotments, params.id) || fail('Allotment not found.', 404);
     if (D().finObligations.some((o) => o.status !== 'cancelled' && o.lines.some((l) => l.allotmentId === a.id))) fail('Obligations are charged to this allotment.');
     D().finAllotments = D().finAllotments.filter((x) => x !== a);
+    D().finAllocations = D().finAllocations.filter((x) => x.allotmentId !== a.id);
     fx.audit(user, `Removed allotment ${a.ref || a.kind}`, { kind: 'allotment' });
     save();
     return { ok: true };
+  });
+
+  // ----- Allocations to offices -----
+  const allotmentsFor = (year, fund) => D().finAllotments.filter((a) => (a.fy === year || (a.fy < year && isContinuing(a))) && (!fund || a.fund === fund))
+    .filter((a) => a.fy === year || allotmentView(a).balance > 0);
+  route('GET', '/api/finance/allocations', 'finance:finance.view', ({ query }) => {
+    const year = Number(query.fy) || fx.fy();
+    const list = allotmentsFor(year, query.fund || '');
+    const ids = new Set(list.map((a) => a.id));
+    return {
+      fy: year,
+      allotments: list.map((a) => ({ ...allotmentView(a), continuing: isContinuing(a), ...allocationOf(a) })),
+      entries: D().finAllocations.filter((x) => ids.has(x.allotmentId)).map((x) => ({ ...x, officeName: fx.office(x.office)?.name || x.office, allotmentRef: fx.byId(D().finAllotments, x.allotmentId)?.ref || '' }))
+        .sort((x, y) => y.createdAt.localeCompare(x.createdAt) || (x.amount - y.amount)),
+    };
+  });
+  // Allocate (from the part not yet allocated), move between offices, or return an office's unused share.
+  route('POST', '/api/finance/allocations', 'finance:finance.budget', ({ user, body }) => {
+    const a = fx.byId(D().finAllotments, body.allotmentId) || fail('Pick the allotment.');
+    const from = String(body.from || '');
+    const to = String(body.to || '');
+    for (const c of [from, to]) if (c && !fx.office(c)) fail(`Office ${c} is not in the Control panel's list of offices.`);
+    if (!from && !to) fail('Pick the office to allocate to.');
+    if (from === to) fail('Pick two different offices.');
+    const amount = fx.money(body.amount, 'Amount');
+    if (!(amount > 0)) fail('The amount must be more than zero.');
+    const date = fx.date(body.date || fx.today());
+    if (date < a.date) fail(`Allotment ${a.ref || a.kind} is dated ${a.date}; allocate on or after it.`);
+    const al = allocationOf(a);
+    if (!from && amount > al.notAllocated.allocated) fail(`Only ${peso(al.notAllocated.allocated)} of ${alName(a)} is not yet allocated.`);
+    if (from) {
+      const share = al.offices.find((x) => x.office === from);
+      if (!share) fail(`${fx.office(from).name} has no allocation from ${alName(a)}.`);
+      if (amount > share.balance) fail(`${share.officeName} has only ${peso(share.balance)} of its allocation left (the rest is obligated).`);
+    }
+    const reason = text(body.reason, 300);
+    if (from && !reason) fail('Give the reason for taking it from the office.');
+    const base = { allotmentId: a.id, fy: a.fy, date, ref: text(body.ref, 60), reason, moveId: randomUUID(), createdAt: iso(), createdBy: user.name, createdById: user.id };
+    const made = [];
+    if (from) made.push({ id: randomUUID(), ...base, office: from, amount: -amount });
+    if (to) made.push({ id: randomUUID(), ...base, office: to, amount });
+    D().finAllocations.push(...made);
+    const name = (c) => (c ? fx.office(c).name : 'not allocated');
+    fx.audit(user, `${from ? `Moved ${peso(amount)} of ${a.ref || a.kind} from ${name(from)} to ${name(to)}` : `Allocated ${peso(amount)} of ${a.ref || a.kind} to ${name(to)}`}${reason ? `: ${reason}` : ''}`, { kind: 'allotment', ref: a.id });
+    save();
+    return { ...allotmentView(a), ...allocationOf(a) };
   });
 
   // ----- Notices of Cash Allocation (fund 01): cash in the MDS account -----
@@ -186,9 +273,11 @@ export function registerBudgetRoutes(route, fx) {
       return { allotmentId: a.id, pap: a.pap, cls: a.cls, code: acct.code, amount: fx.money(l.amount, `Amount for ${acct.title}`), adjusted: 0 };
     });
     if (!lines.length) fail('Add at least one object code and amount.');
+    const office = String(body.office ?? existing?.office ?? '');
+    if (office && office !== existing?.office && !fx.office(office)) fail(`Office ${office} is not in the Control panel's list of offices.`);
     return {
       fund, form: obligationForm(fund), payeeId, date: fx.date(body.date ?? existing?.date ?? fx.today()),
-      office: String(body.office ?? existing?.office ?? ''), particulars: text(body.particulars ?? existing?.particulars, 1000) || fail('Particulars are required.'),
+      office, particulars: text(body.particulars ?? existing?.particulars, 1000) || fail('Particulars are required.'),
       requestedBy: { name: text(body.requestedBy?.name ?? existing?.requestedBy?.name, 120), title: text(body.requestedBy?.title ?? existing?.requestedBy?.title, 120) },
       lines,
     };
@@ -230,6 +319,7 @@ export function registerBudgetRoutes(route, fx) {
       if (String(a.fy) !== date.slice(0, 4) && !fx.byId(D().finAppropriations, a.appropriationId)?.kind.includes('Continuing')) fail(`Allotment ${a.ref || a.kind} is for ${a.fy}.`);
       const left = round2(a.amount - allotmentUsed(a, o.id));
       if (amt > left) fail(`Not enough allotment: ${a.ref || a.kind} (${a.cls}, ${a.pap}) has ₱${left.toLocaleString(undefined, { minimumFractionDigits: 2 })} left; this request needs ₱${amt.toLocaleString(undefined, { minimumFractionDigits: 2 })}.`);
+      checkOffice(a, o.office || '', amt, o.id);
     }
     o.status = 'obligated';
     o.submitted = true;
@@ -254,6 +344,7 @@ export function registerBudgetRoutes(route, fx) {
       const a = fx.byId(D().finAllotments, l.allotmentId);
       const left = round2(a.amount - allotmentUsed(a));
       if (amount > left) fail(`The allotment has only ₱${left.toLocaleString()} left.`);
+      checkOffice(a, o.office || '', amount);
     }
     l.adjusted = round2((l.adjusted || 0) + amount);
     const date = fx.date(body.date || fx.today());
@@ -409,6 +500,34 @@ export function registerBudgetRoutes(route, fx) {
     });
     const keys = ['original', 'adjustments', 'final', 'actual', 'difference'];
     return { fy: year, fund: fund || '', fundName: fund ? fundName(fund) : 'All fund clusters', rows, totals: Object.fromEntries(keys.map((k) => [k, sum(rows, (r) => r[k])])) };
+  });
+
+  // Fund/Resource Allocation (FRA, PL-13): each office's share of the year's allotments, by class and
+  // PAP, with what it has obligated and what is left.
+  route('GET', '/api/finance/budget/fra', 'finance:finance.view', ({ query }) => {
+    const year = Number(query.fy) || fx.fy();
+    const fund = query.fund || '';
+    const rows = {};
+    const row = (office, officeName, a) => (rows[`${office}|${a.fund}|${a.pap}|${a.cls}`] ||= { office, officeName, fund: a.fund, pap: a.pap, papName: fx.S().paps.find((p) => p.code === a.pap)?.name || a.pap, cls: a.cls, allocated: 0, obligated: 0, balance: 0 });
+    const add = (r, x) => {
+      r.allocated = round2(r.allocated + x.allocated);
+      r.obligated = round2(r.obligated + x.obligated);
+      r.balance = round2(r.balance + x.balance);
+    };
+    const list = allotmentsFor(year, fund);
+    for (const a of list) {
+      const al = allocationOf(a);
+      for (const o of al.offices) add(row(o.office, o.officeName, a), o);
+      if (al.notAllocated.allocated || al.notAllocated.obligated) add(row('', 'Not allocated to an office', a), al.notAllocated);
+    }
+    const order = (c) => ALLOTMENT_CLASSES.findIndex((x) => x.id === c);
+    const out = Object.values(rows).sort((x, y) => (x.office === '') - (y.office === '') || x.office.localeCompare(y.office) || x.fund.localeCompare(y.fund) || x.pap.localeCompare(y.pap) || order(x.cls) - order(y.cls));
+    const offices = [...new Set(out.map((r) => r.office))].map((office) => {
+      const rs = out.filter((r) => r.office === office);
+      return { office, officeName: rs[0].officeName, head: fx.office(office)?.head || '', rows: rs, allocated: sum(rs, (r) => r.allocated), obligated: sum(rs, (r) => r.obligated), balance: sum(rs, (r) => r.balance) };
+    });
+    const classes = ALLOTMENT_CLASSES.map((c) => ({ cls: c.id, label: c.label, allocated: sum(out.filter((r) => r.cls === c.id), (r) => r.allocated), obligated: sum(out.filter((r) => r.cls === c.id), (r) => r.obligated), balance: sum(out.filter((r) => r.cls === c.id), (r) => r.balance) })).filter((c) => c.allocated || c.obligated);
+    return { fy: year, fund, fundName: fund ? fundName(fund) : 'All fund clusters', distributed: list.some(distributed), offices, classes, totals: { allocated: sum(out, (r) => r.allocated), obligated: sum(out, (r) => r.obligated), balance: sum(out, (r) => r.balance) } };
   });
 
   route('GET', '/api/finance/budget/options', 'finance', () => ({ appropriationKinds: APPROPRIATION_KINDS, allotmentKinds: ALLOTMENT_KINDS }));

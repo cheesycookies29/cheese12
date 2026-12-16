@@ -167,3 +167,10 @@ td.util, th.util { width: 140px; }
   .finance-app .table td a:not(.btn), .finance-app .fund-acct a, .finance-app .card-head > a { display: inline-block; padding: 3px 0; min-height: 24px; }
 }
 .finance-app dl.info { margin: 0; }
+
+/* Fund/Resource Allocation: an office heading row and its subtotal; the budget's By office cards. */
+.table.report tr.group th { background: var(--surface-2); text-align: left; font-weight: 700; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--text); }
+.table.report tr.group th small { display: inline; margin-left: 6px; font-weight: 400; }
+.table.report tr.subtotal td { font-weight: 600; border-top: 1px solid var(--border); }
+.alloc-card .card-head p { margin: 2px 0 0; }
+.alloc-card .card-head .row-actions { display: flex; gap: 8px; align-items: center; }

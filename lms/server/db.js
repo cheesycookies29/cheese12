@@ -185,7 +185,7 @@ export function emptyData() {
     finAccounts: mergeChart([]), // the chart of accounts (Revised Chart of Accounts for NGAs)
     finCards: [], // card file: suppliers, employees, accountable officers, agencies, individuals
     finJournals: [], // journal entry vouchers (posted or draft)
-    finAppropriations: [], finAllotments: [], finNcas: [], finObligations: [], // budget: ORS/BURS
+    finAppropriations: [], finAllotments: [], finAllocations: [], finNcas: [], finObligations: [], // budget: allotments, their allocations to offices, ORS/BURS
     finItems: [], finStock: [], finPrs: [], finPos: [], finIars: [], finRis: [], finCounts: [], // procurement and inventory
     finProperty: [], finDepRuns: [], // PPE and semi-expendable property
     finDvs: [], finLddaps: [], finLiquidations: [], finRemittances: [], finBankRecons: [], // disbursement

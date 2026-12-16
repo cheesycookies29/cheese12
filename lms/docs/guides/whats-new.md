@@ -9,6 +9,12 @@ order: 2
 
 ## December 2026
 
+### Finance: the budget by office, and the Fund/Resource Allocation (16 December)
+- **Distribute an allotment to the offices.** On **Budget & allotments**, the new **By office** tab lists each allotment's shares by office (allocated, obligated, balance) and the part not allocated. **Allocate** gives an office its share; **Move…** moves an office's unused balance to another office or back; every allocation and move is kept, with who recorded it. See [Budget Officer](budget-officer#distribute-an-allotment-to-the-offices).
+- **Box B checks the office's share.** Once an allotment is distributed, a request charged to it must name its responsibility center, and it cannot be obligated beyond that office's balance (nor increased beyond it by an adjustment). The request shows **The office's allocation**, and the allotment list on a new request shows the office's balance. Allotments that are not distributed are checked as before. A payroll sent to Finance names its **Responsibility center** when its allotment is distributed. See [Budget Officer](budget-officer#obligate-a-request-box-b), [Supply Officer](supply-officer#turn-a-purchase-request-into-a-purchase-order) and [Payroll](payroll#send-a-finalized-payroll-to-finance).
+- **Fund/Resource Allocation (FRA).** A new **FRA** tab under **Budget reports**: each office's allocation by fund, PAP and class, its obligations and balance, with totals, the part not allocated and a summary by class; print it with *Prepared by* and *Approved by*, or download the CSV. See [Budget Officer](budget-officer#prepare-the-budget-reports).
+- **Fixed:** **Print** on **Budget reports** works again.
+
 ### Demo data that looks like a real school (13 December)
 - **Real names in the demo.** The demo's terms are named as a school names them (*1st Semester, AY 2026–2027* and the semester before it, from today's date), students have student numbers by the year they entered (*2025-0101*), fee schedules and plantilla items have ordinary names and numbers, and an enrollment's history shows who did each step (the student, the registrar) instead of *Demo data*. Every demo record is still marked as demo and goes with **Remove demo data**. See [Administrator](admin#add-or-remove-the-demo-school) and [Registrar](registrar#4-look-at-the-terms).
 

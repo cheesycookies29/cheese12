@@ -908,6 +908,18 @@
   "wait": 1000
  },
  {
+  "file": "budget-officer-by-office.jpg",
+  "user": "budget.demo",
+  "url": "/finance/#/budget?tab=offices",
+  "wait": 1000
+ },
+ {
+  "file": "budget-officer-fra.jpg",
+  "user": "budget.demo",
+  "url": "/finance/#/budget-reports?tab=fra",
+  "wait": 1000
+ },
+ {
   "file": "budget-officer-saaodb.jpg",
   "user": "budget.demo",
   "url": "/finance/#/budget-reports",

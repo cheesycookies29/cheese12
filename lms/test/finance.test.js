@@ -584,3 +584,60 @@ test('unreleased checks (PL-52, PL-53): paid by check, not yet received, as of a
   assert.deepEqual(r.funds.map((x) => [x.fund, x.count]), [['01', 2]]);
   await assert.rejects(f.stud.get('/api/finance/unreleased-checks'), status(403));
 });
+
+test('budget by office (PL-12) and the Fund/Resource Allocation (PL-13): shares, moves, and the second check at Box B', async () => {
+  const env = setup();
+  const f = await office(env);
+  const b = await funds(f);
+  const ors = (office, amount, extra = {}) => f.budget.post('/api/finance/obligations', { fund: '01', payeeId: f.janitor.id, office, particulars: `Services for ${office || 'no office'}`, lines: [{ allotmentId: b.al.id, code: '50212020', amount }], ...extra });
+  const obligate = (o) => f.budget.post(`/api/finance/obligations/${o.id}/obligate`);
+  // Before the allotment is distributed, a request with no office is obligated as before.
+  await obligate(await ors('', 50000));
+  await assert.rejects(ors('XYZ', 100), /not in the Control panel's list of offices/);
+
+  // Allocate ₱200,000 to CCS and ₱300,000 to ADM; the shares cannot exceed the allotment (₱600,000).
+  const allocate = (body, who = f.budget) => who.post('/api/finance/allocations', { allotmentId: b.al.id, ref: 'FRA 2026-01', ...body });
+  await assert.rejects(allocate({ to: 'CCS', amount: 1000 }, f.acct), status(403));
+  await assert.rejects(allocate({ to: 'XYZ', amount: 1000 }), /not in the Control panel's list/);
+  await allocate({ to: 'CCS', amount: 200000 });
+  await allocate({ to: 'ADM', amount: 300000 });
+  await assert.rejects(allocate({ to: 'CCS', amount: 200000 }), /Only ₱100,000.00 .* is not yet allocated/);
+
+  // Box B now also checks the office's share.
+  const c1 = await ors('CCS', 150000);
+  await obligate(c1);
+  const c2 = await ors('CCS', 60000, { submit: true });
+  const draft = await f.budget.get(`/api/finance/obligations/${c2.id}`);
+  assert.deepEqual(draft.officeAllocations.map((x) => [x.office, x.allocated, x.obligated, x.balance, x.need, x.has]), [['CCS', 200000, 150000, 50000, 60000, true]]);
+  await assert.rejects(obligate(c2), /Not enough in the office's allocation: College of Computing Studies has ₱50,000.00 left/);
+  await assert.rejects(obligate(await ors('', 100)), /give the request its responsibility center/);
+
+  // Move ₱40,000 from ADM to CCS (a reason is required), then the request fits.
+  await assert.rejects(allocate({ from: 'ADM', to: 'CCS', amount: 40000 }), /Give the reason/);
+  await allocate({ from: 'ADM', to: 'CCS', amount: 40000, reason: 'Laboratory supplies ran short' });
+  await assert.rejects(allocate({ from: 'CCS', to: 'ADM', amount: 100000, reason: 'x' }), /College of Computing Studies has only ₱90,000.00/);
+  await obligate(c2);
+  // A positive adjustment is checked against the office's share too (₱30,000 left).
+  await assert.rejects(f.budget.post(`/api/finance/obligations/${c2.id}/adjust`, { line: 0, amount: 40000, reason: 'More hours' }), /Not enough in the office's allocation/);
+  // Return ₱10,000 of ADM's unused share to the part not allocated.
+  await allocate({ from: 'ADM', amount: 10000, reason: 'Savings' });
+
+  const d = await f.acct.get('/api/finance/allocations?fy=2026&fund=01');
+  const a = d.allotments.find((x) => x.id === b.al.id);
+  assert.equal(a.distributed, true);
+  assert.deepEqual(a.offices.map((o) => [o.office, o.allocated, o.obligated, o.balance]), [['ADM', 250000, 0, 250000], ['CCS', 240000, 210000, 30000]]);
+  assert.deepEqual(a.notAllocated, { allocated: 110000, obligated: 50000, balance: 60000 });
+  assert.equal(a.balance, 30000 + 250000 + 60000);
+  assert.equal(d.entries.length, 5); // two allocations, a move (two entries) and a return (one entry)
+  assert.equal(d.allotments.find((x) => x.id === b.alCo.id).distributed, false);
+
+  // The FRA: by office, then the part not allocated (fund 01: the MOOE and CO allotments).
+  const fra = await f.acct.get('/api/finance/budget/fra?fy=2026&fund=01');
+  assert.deepEqual(fra.offices.map((g) => [g.office, g.allocated, g.obligated, g.balance]), [['ADM', 250000, 0, 250000], ['CCS', 240000, 210000, 30000], ['', 610000, 50000, 560000]]);
+  assert.deepEqual(fra.totals, { allocated: 1100000, obligated: 260000, balance: 840000 });
+  assert.deepEqual(fra.classes.map((c) => c.cls), ['MOOE', 'CO']);
+  await assert.rejects(f.stud.get('/api/finance/budget/fra'), status(403));
+
+  // An office with allocations stays in the Control panel's list.
+  await assert.rejects(f.acct.put('/api/finance/settings', { offices: [{ code: 'ADM', name: 'Administrative Office' }] }), /CCS is used by documents/);
+});
