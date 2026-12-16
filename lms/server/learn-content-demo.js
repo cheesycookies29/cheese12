@@ -16,6 +16,7 @@ const rubric = (title, description, criteria) => ({
 export function removeLearnContentDemo(data, users, assignments) {
   data.rubrics = (data.rubrics || []).filter((r) => !r.demo && !users.has(r.ownerId));
   data.examAccess = (data.examAccess || []).filter((x) => !x.demo && !assignments.has(x.id));
+  data.examCodeTries = (data.examCodeTries || []).filter((t) => !t.demo && !assignments.has(t.quizId) && !users.has(t.studentId));
   data.examEvents = (data.examEvents || []).filter((e) => !e.demo && !assignments.has(e.assignmentId) && !users.has(e.studentId));
 }
 

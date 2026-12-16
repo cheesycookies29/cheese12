@@ -14,7 +14,7 @@
 //
 // The second person: someone with "approve grade sheets" or "edit student records" who did not
 // prepare it. An administrator's account holds every permission, so it is never the second person.
-import { randomUUID, createHash } from 'node:crypto';
+import { randomUUID, createHash, createHmac } from 'node:crypto';
 import { HttpError, text, DATE_RE } from './util.js';
 import { nextNumber } from './numbering.js';
 import { userCan } from '../shared/roles.js';
@@ -28,8 +28,13 @@ const fail = (msg, status = 400) => {
 };
 const iso = () => new Date().toISOString();
 const sha = (s) => createHash('sha256').update(s).digest('hex');
-// The checksum of a batch's rows (also used by the demo data).
-export const legacyChecksum = (rows) => sha(JSON.stringify(rows.map((r) => [r.studentNo, r.termName, r.code, r.title, r.units, r.grade, r.remark, r.courseId || ''])));
+// The checksum of a batch's rows: which student (the account and the number), which subject, which
+// grade. With the server's key it is an HMAC, so it cannot be worked out again by someone who changed
+// the rows in the data file; without a key (the demo data, before the server seals it) a plain hash.
+export const legacyChecksum = (rows, key = null) => {
+  const body = JSON.stringify(rows.map((r) => [r.studentId || '', r.studentNo, r.termName, r.code, r.title, r.units, r.grade, r.remark, r.courseId || '']));
+  return key ? createHmac('sha256', key).update(body).digest('hex') : sha(body);
+};
 const codeKey = (c) => String(c || '').toUpperCase().replace(/[\s\-_.]+/g, '');
 
 // Settings → Graduation, with the defaults for what a saved file does not have.
@@ -62,17 +67,22 @@ export function checkGraduationSettings(body, current) {
 }
 
 export function registerAcademicRecordRoutes(route, ctx, h) {
-  const { data, save, S, audit, tell, deciders, reachStudent, records, evaluation, programOf, courseOf, campusOf } = h;
+  const { data, save, S, tell, deciders, reachStudent, records, evaluation, programOf, courseOf, campusOf } = h;
+  // Every entry of this file (graduations and old records) also goes to the sealed audit trail and is
+  // never trimmed from Academic's log (server/academic.js audit).
+  const audit = (user, action, detail = {}) => h.audit(user, action, { seal: true, ...detail });
   const byId = (list, id) => list.find((x) => x.id === id);
   const today = () => ctx.today?.() || iso().slice(0, 10);
   const studentOf = (id) => byId(data().users, id);
   const brief = (id) => ({ id, name: studentOf(id)?.name || '(removed account)', studentNo: studentOf(id)?.studentNo || '' });
 
   // The second person of a maker-checker step (see the top of this file).
-  function secondPerson(user, makerId, what) {
+  // makers: the account, or every account, that prepared or changed what is being decided.
+  function secondPerson(user, makers, what) {
+    const makerIds = [makers].flat().filter(Boolean);
     if (user.role === 'admin') fail(`An administrator's account holds every permission, so it cannot be the second person. The dean or another registrar ${what}.`, 403);
     if (!userCan(user, 'grades.approve') && !userCan(user, 'academic.records')) fail('Your account does not have access to this.', 403);
-    if (makerId && makerId === user.id) fail(`Someone other than the person who prepared it ${what}.`, 403);
+    if (makerIds.includes(user.id)) fail(`Someone other than the ${makerIds.length > 1 ? 'people who prepared or changed it' : 'person who prepared it'} ${what}.`, 403);
   }
   const checkers = (campusId, exclude) => [...new Set([...deciders('grades.approve', campusId, exclude), ...deciders('academic.records', campusId, exclude)])].filter((id) => studentOf(id)?.role !== 'admin');
 
@@ -251,7 +261,13 @@ export function registerAcademicRecordRoutes(route, ctx, h) {
   // The students of the campus by student number (any status: an old record may be a former student's).
   const studentsByNo = (campusId) => new Map(data().users.filter((u) => u.role === 'student' && u.studentNo && (u.campusIds || []).includes(campusId)).map((u) => [String(u.studentNo).trim().toLowerCase(), u]));
   const rowKey = (studentId, termName, code) => `${studentId}|${String(termName).trim().toLowerCase()}|${codeKey(code)}`;
-  const rowsChecksum = legacyChecksum;
+  const rowsChecksum = (rows) => legacyChecksum(rows, ctx.secrets?.derive('academic.legacy-batch') || null);
+  // Everyone who prepared a batch or changed it while it waited: none of them is its second person.
+  const contributors = (b) => [...new Set([...(b.preparedByIds || []), b.createdById].filter(Boolean))];
+  // The demo school's batches are made without the server's key (server/academic-demo.js): sealed here.
+  ctx.sealDemoLegacyBatches = () => {
+    for (const b of data().legacyBatches) if (b.demo) b.checksum = rowsChecksum(b.rows);
+  };
 
   // Typed rows → rows ready for the record, and the rows refused with why. mapping: { code as given: courseId, or '' to keep the code as it is }.
   function checkRows(typed, campusId, mapping = {}, { ignoreBatch = null } = {}) {
@@ -329,7 +345,7 @@ export function registerAcademicRecordRoutes(route, ctx, h) {
     sample: checked.ok.slice(0, 50).map((r) => ({ ...r, student: studentOf(r.studentId)?.name || '', mapped: r.courseId ? courseOf(r.courseId)?.code || '' : '' })),
   });
   const batchView = (b, withRows = false) => {
-    const out = { ...b, statusLabel: { pending: 'Waiting for approval', approved: 'Approved', rejected: 'Rejected', reversed: 'Reversed' }[b.status], rows: undefined };
+    const out = { ...b, preparedBy: contributors(b).map((id) => studentOf(id)?.name || '(removed account)'), statusLabel: { pending: 'Waiting for approval', approved: 'Approved', rejected: 'Rejected', reversed: 'Reversed' }[b.status], rows: undefined };
     if (withRows) {
       out.rows = b.rows.map((r) => ({ ...r, student: studentOf(r.studentId)?.name || '(removed account)', mapped: r.courseId ? courseOf(r.courseId)?.code || '' : '' }));
       const un = new Map();
@@ -369,12 +385,12 @@ export function registerAcademicRecordRoutes(route, ctx, h) {
       id: randomUUID(), no: nextBatchNo(), campusId, kind: typed.kind, fileName: typed.fileName, fileChecksum: typed.fileChecksum, note,
       rows: checked.ok, checksum: rowsChecksum(checked.ok), counts: countsOf(checked.ok), total: typed.rows.length,
       skipped: checked.errors.slice(0, 1000).map((e) => ({ row: e.row, studentNo: e.studentNo, code: e.code, why: e.why })), skippedCount: checked.errors.length,
-      status: 'pending', createdBy: user.name, createdById: user.id, createdAt: iso(), decidedBy: '', decidedById: null, decidedAt: null, recordIds: [],
+      status: 'pending', createdBy: user.name, createdById: user.id, preparedByIds: [user.id], createdAt: iso(), decidedBy: '', decidedById: null, decidedAt: null, recordIds: [],
       log: [{ at: iso(), by: user.name, action: `Prepared: ${checked.ok.length} row${checked.ok.length === 1 ? '' : 's'}${checked.errors.length ? `, ${checked.errors.length} left out with errors` : ''}` }],
     };
     data().legacyBatches.push(b);
     const one = typed.kind === 'typed' ? { studentId: checked.ok[0].studentId } : {};
-    audit(user, `Prepared old-records batch ${b.no}: ${b.counts.rows} grades of ${b.counts.students} student${b.counts.students === 1 ? '' : 's'} (${note}), waiting for approval`, one);
+    audit(user, `Prepared old-records batch ${b.no}: ${b.counts.rows} grades of ${b.counts.students} student${b.counts.students === 1 ? '' : 's'} (${note}), waiting for approval`, { ...one, seal: `Checksum ${b.checksum}` });
     tell(checkers(campusId, [user.id]), user, { kind: 'legacy.pending', title: `${user.name} prepared old records ${b.no}`, body: `${b.counts.rows} grades · ${b.counts.students} student${b.counts.students === 1 ? '' : 's'} · Waiting for your approval`, link: `/academic/#/old-records/${b.id}` });
     save();
     return batchView(b, true);
@@ -392,10 +408,11 @@ export function registerAcademicRecordRoutes(route, ctx, h) {
       changed.push(`${rows[0].code} → ${c ? c.code : 'kept as it is'}`);
     }
     if (!changed.length) fail('Nothing to change.');
-    // The preparer is now whoever changed it: someone else approves.
-    Object.assign(b, { checksum: rowsChecksum(b.rows), createdBy: user.name, createdById: user.id });
+    // Whoever changes a waiting batch joins the people who prepared it: none of them approves it, and
+    // the first preparer stays on the record.
+    Object.assign(b, { checksum: rowsChecksum(b.rows), preparedByIds: [...new Set([...contributors(b), user.id])] });
     b.log.push({ at: iso(), by: user.name, action: `Matched subjects: ${changed.join('; ')}` });
-    audit(user, `Old-records batch ${b.no}: matched subjects (${changed.join('; ')})`);
+    audit(user, `Old-records batch ${b.no}: matched subjects (${changed.join('; ')})`, { seal: `Checksum ${b.checksum}` });
     save();
     return batchView(b, true);
   });
@@ -425,7 +442,7 @@ export function registerAcademicRecordRoutes(route, ctx, h) {
       save();
       return batchView(b, true);
     }
-    secondPerson(user, b.createdById, 'approves old records');
+    secondPerson(user, contributors(b), 'approves old records');
     if (b.status !== 'pending') fail('This batch was already decided.');
     if (params.decision === 'reject') {
       const reason = text(body.reason, 500);
@@ -433,7 +450,7 @@ export function registerAcademicRecordRoutes(route, ctx, h) {
       Object.assign(b, { status: 'rejected', rejectReason: reason, decidedBy: user.name, decidedById: user.id, decidedAt: iso() });
       b.log.push({ at: iso(), by: user.name, action: `Rejected: ${reason}` });
       audit(user, `Rejected old-records batch ${b.no}: ${reason}`);
-      tell([b.createdById], user, { kind: 'legacy.rejected', title: `${user.name} rejected old records ${b.no}`, body: `Reason: ${reason}`, link: `/academic/#/old-records/${b.id}` });
+      tell(contributors(b), user, { kind: 'legacy.rejected', title: `${user.name} rejected old records ${b.no}`, body: `Reason: ${reason}`, link: `/academic/#/old-records/${b.id}` });
       save();
       return batchView(b, true);
     }
@@ -441,10 +458,15 @@ export function registerAcademicRecordRoutes(route, ctx, h) {
     // Checked again as the record is now: a grade posted since the batch was prepared is not written twice.
     const again = checkRows(b.rows.map((r) => ({ row: r.row, studentNo: r.studentNo, termName: r.termName, code: r.code, title: r.title, units: r.units, grade: r.grade == null ? { inc: 'INC', dropped: 'DRP', passed: 'P', failed: 'F' }[r.remark] : r.grade })), campusId, Object.fromEntries(b.rows.map((r) => [r.code, r.courseId || ''])), { ignoreBatch: b.id });
     if (again.errors.length) fail(`Row ${again.errors[0].row} can no longer be imported: ${again.errors[0].why} Reject the batch and prepare it again.`, 409);
+    // The student of every row is found again from the student number, as it is now: a row never goes on
+    // the record of an account other than the one that holds that number at this campus.
+    const holder = new Map(again.ok.map((r) => [r.row, r.studentId]));
+    const moved = b.rows.find((r) => holder.get(r.row) !== r.studentId);
+    if (moved) fail(`Row ${moved.row}: student number ${moved.studentNo} no longer belongs to the student this batch was prepared for. Reject the batch and prepare it again.`, 409);
     const at = iso();
     for (const r of b.rows) {
       const rec = {
-        id: randomUUID(), studentId: r.studentId, campusId: campusOf(studentOf(r.studentId) || {}), termId: null, termName: r.termName,
+        id: randomUUID(), studentId: holder.get(r.row), campusId: campusOf(studentOf(r.studentId) || {}), termId: null, termName: r.termName,
         courseId: r.courseId || null, courseCode: r.code, courseTitle: r.title, units: r.units, percent: null, grade: r.grade, remark: r.remark, passed: r.passed,
         source: 'legacy', batchId: b.id, batchNo: b.no, originalCode: r.code, incDeadline: null, postedAt: at, postedBy: user.name, enteredBy: b.createdBy, history: [],
       };
@@ -453,8 +475,9 @@ export function registerAcademicRecordRoutes(route, ctx, h) {
     }
     Object.assign(b, { status: 'approved', decidedBy: user.name, decidedById: user.id, decidedAt: at });
     b.log.push({ at, by: user.name, action: `Approved: ${b.counts.rows} grades went on the record of ${b.counts.students} student${s}` });
-    for (const id of new Set(b.rows.map((r) => r.studentId))) audit(user, `Old records ${b.no} approved: ${b.rows.filter((r) => r.studentId === id).length} grade(s) from before ATLAS went on the record (${b.note}; prepared by ${b.createdBy})`, { studentId: id });
-    tell([b.createdById], user, { kind: 'legacy.approved', title: `${user.name} approved old records ${b.no}`, body: `${b.counts.rows} grades are on the record of ${b.counts.students} student${s}`, link: `/academic/#/old-records/${b.id}` });
+    for (const id of new Set(b.rows.map((r) => r.studentId))) audit(user, `Old records ${b.no} approved: ${b.rows.filter((r) => r.studentId === id).length} grade(s) from before ATLAS went on the record (${b.note}; prepared by ${b.createdBy})`, { studentId: id, seal: `Checksum ${b.checksum}` });
+    // The people who prepared it, and everyone else who could have approved it, hear that it was approved.
+    tell([...new Set([...contributors(b), ...checkers(campusId, [user.id])])], user, { kind: 'legacy.approved', title: `${user.name} approved old records ${b.no}`, body: `${b.counts.rows} grades are on the record of ${b.counts.students} student${s}`, link: `/academic/#/old-records/${b.id}` });
     save();
     return batchView(b, true);
   });

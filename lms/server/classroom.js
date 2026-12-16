@@ -292,6 +292,12 @@ export function registerClassroomRoutes(route, ctx) {
     const st = findById(data().users, s.studentId);
     return { ...s, file: fileInfo(data().files.find((f) => f.id === s.fileId)), student: st ? { id: st.id, name: st.name, studentNo: st.studentNo || '' } : null };
   };
+  // For the student: the rubric's levels only while they are what gave the score. After a score typed by
+  // hand (or work returned), the earlier levels no longer explain it and are not sent.
+  const ownSubmissionView = (s) => {
+    const { rubricMarks, ...rest } = submissionView(s);
+    return rubricMarks && s.score != null && rubricMarks.score === s.score ? { ...rest, rubricMarks } : rest;
+  };
 
   route('GET', '/api/classes/:id/assignments', 'portal', ({ user, params }) => {
     const a = access(user, params.id);
@@ -334,7 +340,7 @@ export function registerClassroomRoutes(route, ctx) {
       return { ...x, class: sectionView(data(), a.section), submissions: subs.filter((s) => s.submittedAt || s.score != null).map(submissionView).sort((p, q) => p.student.name.localeCompare(q.student.name)), missing, roster };
     }
     const mine = subs.find((s) => s.studentId === user.id);
-    return { ...listView(x), class: sectionView(data(), a.section), mine: mine ? submissionView(mine) : null, closed: !isOpen(x), notOpenYet: Boolean(x.opensAt && nowLocal() < x.opensAt) };
+    return { ...listView(x), class: sectionView(data(), a.section), mine: mine ? ownSubmissionView(mine) : null, closed: !isOpen(x), notOpenYet: Boolean(x.opensAt && nowLocal() < x.opensAt) };
   }, { module: 'assignments' });
 
   route('PUT', '/api/assignments/:id', 'teacher', ({ user, params, body }) => {
@@ -387,7 +393,9 @@ export function registerClassroomRoutes(route, ctx) {
     }
     Object.assign(s, { text: content, link, fileId, submittedAt: iso(), late, attempts: (s.attempts || 0) + 1 });
     save();
-    return { ...s, file: fileInfo(data().files.find((f) => f.id === s.fileId)) };
+    const own = ownSubmissionView(s);
+    delete own.student;
+    return own;
   }, { module: 'assignments' });
 
   route('POST', '/api/submissions/:id/grade', 'teacher', ({ user, params, body }) => {

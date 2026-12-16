@@ -97,7 +97,7 @@ export async function evaluationExportView(el) {
         <p class="muted small">Every export is kept here and in the audit trail: who, when, for what, and a fingerprint of the file.</p>
         <div class="scroll-x"><table class="table">
           <thead><tr><th>When</th><th>By</th><th>Term</th><th>File</th><th class="num">Rows</th><th>Purpose</th></tr></thead>
-          <tbody>${v.exports.length ? v.exports.map((x) => html`<tr><td>${fmtDateTime(x.at)}</td><td>${x.by}</td><td>${x.termName}</td><td>${x.format.toUpperCase()}${x.profile ? html` · ${x.profile}` : ''} ${x.officialOnly ? '' : badge('All enrolled', 'warn')}<br /><span class="muted small">${x.fingerprint}</span></td><td class="num">${x.rows}</td><td>${x.purpose}</td></tr>`) : html`<tr><td colspan="6" class="muted">No exports yet.</td></tr>`}</tbody>
+          <tbody>${v.exports.length ? v.exports.map((x) => html`<tr><td>${fmtDateTime(x.at)}</td><td>${x.by}</td><td>${x.termName}</td><td>${x.format.toUpperCase()}${x.profile ? html` · ${x.profile}` : ''} ${x.officialOnly ? '' : badge('All enrolled', 'warn')}<br /><span class="muted small">${x.fingerprint}</span></td><td class="num">${x.rows}</td><td>${x.purpose}${x.recipient ? html`<br /><span class="muted small">For: ${x.recipient}</span>` : ''}</td></tr>`) : html`<tr><td colspan="6" class="muted">No exports yet.</td></tr>`}</tbody>
         </table></div>
       </section>`);
 
@@ -162,10 +162,11 @@ export async function evaluationExportView(el) {
       title: 'Export the evaluation list',
       subtitle: `${pr.counts.rows} rows · ${st.format.toUpperCase()}`,
       body: html`<div class="notice">${icon('shield')}<p>The file holds students' and teachers' personal data. Keep it only as long as the evaluation needs it, and share it only with the office running the evaluation.</p></div>
-        <label class="field"><span>What is it for?</span><textarea name="purpose" rows="3" required minlength="10" maxlength="300" placeholder="e.g. Faculty evaluation, 1st semester, for the evaluation office"></textarea><span class="hint">Kept in the log of exports and the audit trail.</span></label>`,
+        <label class="field"><span>What is it for?</span><textarea name="purpose" rows="3" required minlength="10" maxlength="300" placeholder="e.g. Faculty evaluation, 1st semester, for the evaluation office"></textarea><span class="hint">Kept in the log of exports and the audit trail.</span></label>
+        <label class="field"><span>Who receives the file?</span><input name="recipient" required minlength="3" maxlength="160" placeholder="e.g. FTEES office, the evaluation coordinator" /><span class="hint">The office or system, and the person. Kept in the log with the purpose.</span></label>`,
       submitLabel: 'Export',
       onSubmit: async (form) => {
-        const r = await api.post('/api/admin/evaluation-export', { ...body(), purpose: form.purpose.value });
+        const r = await api.post('/api/admin/evaluation-export', { ...body(), purpose: form.purpose.value, recipient: form.recipient.value });
         downloadFile(r.fileName, r.content, `${r.mime};charset=utf-8`);
         toast(`Exported ${r.rows} rows.`);
         evaluationExportView(el);

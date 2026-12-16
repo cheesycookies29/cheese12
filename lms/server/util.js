@@ -46,3 +46,13 @@ export function etagMatches(header, etag) {
   const ours = core(etag);
   return String(header).split(',').some((t) => t.trim() === '*' || core(t) === ours);
 }
+
+// Academic's log (auditLog, inside the data file) keeps at most `max` everyday entries: the oldest go
+// first. Entries marked kept (graduations, old records, basic education records and their views)
+// are never trimmed; they are also in the sealed audit trail (server/audit.js).
+export function trimAcademicLog(data, max = 20000) {
+  const log = data.auditLog;
+  let extra = log.length - max;
+  if (extra <= 0) return;
+  data.auditLog = log.filter((e) => e.kept || extra-- <= 0);
+}

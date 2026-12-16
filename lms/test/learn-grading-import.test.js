@@ -289,18 +289,19 @@ test('faculty evaluation export: registrar and administrators only, logged with 
   const pre = await reg.post('/api/admin/evaluation-export/preview', { termId: term.id });
   assert.equal(pre.counts.rows, 1);
   assert.equal(pre.counts.notOfficial, 1);
-  assert.deepEqual(pre.headers, ['Term', 'Section code', 'Subject code', 'Subject title', 'Employee no.', 'Teacher', 'Student no.', 'Student']);
-  assert.deepEqual(pre.rows[0].slice(4), ['T-0001', 'teach1', students.s1.studentNo || '', 'stud1']);
+  assert.deepEqual(pre.headers, ['Term', 'Section code', 'Subject code', 'Subject title', 'Employee no.', 'Teacher', 'Evaluator token'], 'the student is a token unless the identity is asked for');
+  assert.deepEqual(pre.rows[0].slice(4, 6), ['T-0001', 'teach1']);
+  assert.match(pre.rows[0][6], /^[0-9A-F]{16}$/);
   await assert.rejects(reg.post('/api/admin/evaluation-export', { termId: term.id }), /what the export is for/);
   // Mapped and renamed columns, JSON, everyone enrolled.
   const columns = [{ key: 'subjectCode', header: 'SUBJ' }, { key: 'teacherEmployeeNo', header: 'FACULTY_ID' }, { key: 'evaluatorToken', header: 'EVALUATOR' }];
-  const out = await reg.post('/api/admin/evaluation-export', { termId: term.id, format: 'json', columns, officialOnly: false, purpose: 'Faculty evaluation, first semester (test)' });
+  const out = await reg.post('/api/admin/evaluation-export', { termId: term.id, format: 'json', columns, officialOnly: false, purpose: 'Faculty evaluation, first semester (test)', recipient: 'Evaluation office' });
   const json = JSON.parse(out.content);
   assert.equal(json.rows.length, 2);
   assert.deepEqual(Object.keys(json.rows[0]), ['SUBJ', 'FACULTY_ID', 'EVALUATOR']);
   assert.match(json.rows[0].EVALUATOR, /^[0-9A-F]{16}$/);
   assert.ok(!out.content.includes('stud1'), 'no names when not asked for');
-  const csv = await reg.post('/api/admin/evaluation-export', { termId: term.id, format: 'csv', purpose: 'Faculty evaluation, first semester (test)' });
+  const csv = await reg.post('/api/admin/evaluation-export', { termId: term.id, format: 'csv', purpose: 'Faculty evaluation, first semester (test)', recipient: 'Evaluation office' });
   assert.match(csv.content, /^﻿Term,Section code/);
   assert.equal(csv.content.trim().split('\r\n').length, 2);
   // Sections layout: one row per section with students.

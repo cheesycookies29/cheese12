@@ -316,18 +316,19 @@ export function registerClassContentRoutes(route, ctx, { access, assignmentField
     if (!s || s.status === 'cancelled' || s.campusId !== campusId) fail('Section not found at this campus.', 404);
     return s;
   };
-  // Sections of the same course, any term and campus (a course that changes hands).
+  // Sections of the same course at this campus, any term (a course that changes hands). Another campus's
+  // content is not offered or copied: it comes as an exported file from someone who has access there.
   route('GET', '/api/admin/sections/:id/content/sources', 'admin:catalog.manage', ({ params, campusId }) => {
     const target = sectionHere(params.id, campusId);
     return {
       target: { id: target.id, label: labelOf(target), term: termOf(target)?.name || '', startDate: termOf(target)?.startDate || '', ...counts(target.id) },
-      sources: data().sections.filter((s) => s.courseId === target.courseId && s.id !== target.id && s.status !== 'cancelled').map((s) => sourceView(s, target)).filter(hasContent).sort(bySource),
+      sources: data().sections.filter((s) => s.courseId === target.courseId && s.campusId === campusId && s.id !== target.id && s.status !== 'cancelled').map((s) => sourceView(s, target)).filter(hasContent).sort(bySource),
     };
   });
   route('POST', '/api/admin/sections/:id/content/copy', 'admin:catalog.manage', ({ user, params, body, campusId, ip, agent }) => {
     const target = sectionHere(params.id, campusId);
     const from = findById(data().sections, text(body.fromSectionId, 64));
-    if (!from || from.status === 'cancelled' || from.id === target.id) fail('Choose another section to copy from.');
+    if (!from || from.status === 'cancelled' || from.id === target.id || from.campusId !== campusId) fail('Choose another section to copy from.');
     if (from.courseId !== target.courseId) fail('Content is copied between sections of the same course.');
     const r = applyPackage(target, buildPackage(from, { inline: false }), { user, include: body.include, dates: datesOf(body), trusted: true });
     record(user, 'Copied class content from another section', target, `From ${labelOf(from)} (${termOf(from)?.name || 'no term'}): ${summary(r)}`, { ip, agent }, 'admin');

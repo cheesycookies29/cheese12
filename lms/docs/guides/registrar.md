@@ -186,10 +186,10 @@ A teacher cannot be given two sections that meet at the same time. Once students
 Teachers copy their own classes' content in Learn. When a section changes hands, or a new teacher should start from a colleague's section of the same course, you can copy it for them.
 
 1. Open **Admin panel → Sections**, open the section that should receive the content and choose **Copy or back up content**.
-2. Under **Copy from a class**, pick another section of the same course, this term or an earlier one.
+2. Under **Copy from a class**, pick another section of the same course at your campus, this term or an earlier one. Sections of other campuses are not listed.
 3. Untick what should not come along, choose whether the dates **move to this term** or are **cleared**, and choose **Copy into this class**.
 
-Lessons, resources, assignments and quizzes arrive as drafts for the section's teacher to check and publish. Students' work, scores, attempts and attendance are never copied. **Save as a file** and **Bring in a file** keep a section's content as a backup file or bring one in. The file holds quiz answer keys: keep it safe.
+Lessons, resources, assignments and quizzes arrive as drafts for the section's teacher to check and publish. Students' work, scores, attempts and attendance are never copied. **Save as a file** and **Bring in a file** keep a section's content as a backup file or bring one in. The file holds quiz answer keys: keep it safe. To bring content from another campus, ask someone with access there for the file and use **Bring in a file**.
 
 ### Keep the catalog
 
@@ -310,13 +310,13 @@ Old records are grades from before ATLAS (the registrar's ledgers, an earlier sy
 
 ![Old records: one batch approved and one waiting for approval](registrar-old-records.jpg)
 
-The result: the batch gets a number (*OR-2026-0001*) and waits under **Old records**. Its grades are on no record until the dean or another registrar opens it and chooses **Approve**; **Reject** needs a reason and leaves nothing on any record.
+The result: the batch gets a number (*OR-2026-0001*) and waits under **Old records**. Its grades are on no record until the dean or another registrar opens it and chooses **Approve**; **Reject** needs a reason and leaves nothing on any record. The batch page shows a **Checksum** of its rows, sealed with a key only the ATLAS server holds: a batch whose rows were changed outside ATLAS no longer matches it and cannot be approved. At approval ATLAS also finds each student again from the student number, and refuses the batch if a number now belongs to someone else.
 
 ![An approved batch: its checksum, its source, the grades and the log](registrar-old-records-batch.jpg)
 
 > **Note:** ATLAS reads CSV files only. From Excel, choose **Save As → CSV UTF-8** first. One file holds at most 5,000 rows and 1 MB; split a larger one by school year. Each student must already have an account with the same student number.
 
-> **Important:** A subject code that is not in today's catalog is kept as the old record has it: it shows on the record and the transcript but does not count for the curriculum or for prerequisites. While the batch waits, open it and pick the **Subject here** under **Subjects not in the catalog** to make it count. Whoever changes a batch cannot also approve it.
+> **Important:** A subject code that is not in today's catalog is kept as the old record has it: it shows on the record and the transcript but does not count for the curriculum or for prerequisites. While the batch waits, open it and pick the **Subject here** under **Subjects not in the catalog** to make it count. Everyone who prepared the batch or changed it while it waited is kept as one of its preparers (**prepared by** on the batch page lists them), and none of them can approve it: if you prepare a batch and the other registrar matches a subject, the dean approves.
 
 ### Type a paper record for one student
 
@@ -345,7 +345,7 @@ This part is for the laboratory high school (Grades 7 to 12). It is off until an
 3. On the learner's page choose **Add a school year**. Pick the **Grade level**, type the **School year** (`2025-2026`), the **Section** and the **Adviser** (for Grades 11 and 12 also the **Semester** and the **Track and strand**), and choose **Open the record**.
 4. Type the quarterly grades: whole numbers from 60 to 100. Choose **Save**. ATLAS works out each final rating, the general average and whether the learner is promoted.
 5. To type one quarter for a whole section, go back to **Basic education**, choose the class under **Classes**, choose the quarter, type the grades and choose **Save quarter**.
-6. When the school year is complete, choose **Finalize** on the learner's record. A finalized record changes only with **Correct** and a **Reason for the correction**.
+6. When the school year is complete, choose **Finalize** on the learner's record. A finalized record changes only by a correction that a second person approves: see [Correct a finalized school year](#correct-a-finalized-school-year).
 7. Choose **SF10 (Junior high)** or **SF10 (Senior high)**, then **Print**.
 
 ![A learner's record: eligibility and the quarterly grades of a school year](registrar-basic-ed.jpg)
@@ -354,7 +354,17 @@ This part is for the laboratory high school (Grades 7 to 12). It is off until an
 
 The result: the SF10 (Learner's Permanent Academic Record, formerly Form 137) prints in DepEd's layout with the learner's information, eligibility, one scholastic record for each school year, remedial classes and the certification.
 
-> **Important:** Learners are minors. Only accounts with **Basic education records** (the registrar, by default) see them, and every SF10 opened is kept in the audit trail with who opened it and when.
+> **Important:** Learners are minors. Only accounts with **Basic education records** (the registrar, by default) see them. Every SF10 opened, every learner's record opened and every class's grades opened is kept with who opened it and when, and so is every change, with what a learner's name, LRN or date of birth was before. These entries are also written to the sealed audit trail (a file of its own that a restore does not replace), and are never trimmed from the learner's **History**.
+
+### Correct a finalized school year
+
+A finalized school year is the learner's permanent record, so one person cannot change it alone.
+
+1. On the learner's page, choose **Correct** on the finalized record.
+2. Change the grades or the details, type the **Reason for the correction** and choose **Save**. Nothing changes yet: the record and the SF10 stay as finalized, and a notice on the record shows what would change.
+3. Another person with **Basic education records** opens the learner and chooses **Approve the correction**, or **Reject** with a reason. You cannot approve your own correction, and an administrator's account cannot be the second person. You may **Withdraw** a correction you asked for.
+
+The result: once approved, the record changes and keeps what the grades were, the reason, who asked and who approved. If only one account at your campus has **Basic education records**, ask an administrator to give the permission to a second person (**Roles & permissions**).
 
 > **Note:** Grades follow DepEd Order No. 8, s. 2015: a final rating is the average of the quarters, rounded to a whole number; MAPEH is the average of its four parts; 75 passes. In Grades 7 to 10, a learner who fails one or two learning areas takes remedial classes (type the **Remedial** mark; the recomputed final grade is the average of the two), and one who fails three or more is retained.
 
@@ -473,13 +483,13 @@ The faculty evaluation needs to know who evaluates whom: each section and subjec
 1. In the Admin panel, choose **Faculty evaluation export** (under **Enrollment**).
 2. Pick the **Term**, the **Column profile** (or *ATLAS standard columns*) and the **Format**: *CSV (spreadsheet)* or *JSON*.
 3. Pick the **Layout**: **Student and teacher pairs** (one row per student per section) or **Sections only** (one row per section, with the number of students). Leave **Only officially enrolled students** ticked unless the evaluation office asks for everyone enrolled.
-4. Under **Columns**, give each column the **Heading in the file** the evaluation system expects; use the arrows to reorder, the bin to remove and **Add a column…** to add one (for example **Employee no.**, **Evaluator token**, **Program**). **Save as a profile** keeps the layout for next time; **Update** changes the profile you picked.
+4. Under **Columns**, give each column the **Heading in the file** the evaluation system expects; use the arrows to reorder, the bin to remove and **Add a column…** to add one (for example **Employee no.**, **Program**). The student is in the file as the **Evaluator token** unless you replace it with **Student no.** and **Student**; one file never has the token together with the number or the name, because that file would match every token to a student. **Save as a profile** keeps the layout for next time; **Update** changes the profile you picked.
 5. Check the **Preview**: the numbers of sections, teachers, students and rows, and the first rows.
-6. Choose **Export CSV** (or **Export JSON**), write what it is for, and choose **Export**. The file downloads.
+6. Choose **Export CSV** (or **Export JSON**), write what it is for and **Who receives the file** (the office or system, and the person), and choose **Export**. The file downloads.
 
 ![The faculty evaluation export, with a column profile](registrar-evaluation-export.jpg)
 
-The result: the file is saved on your computer for the evaluation office; ATLAS sends it nowhere itself. **Exports made** lists each export with who made it, when, the purpose and a fingerprint of the file, and the audit log has it too. Sections without a teacher are left out (the preview says how many). The teacher's employee number comes from their account or their employee record in ATLAS People.
+The result: the file is saved on your computer for the evaluation office; ATLAS sends it nowhere itself. **Exports made** lists each export with who made it, when, the purpose, who received it and a fingerprint of the file, and the audit log has it too. Sections without a teacher are left out (the preview says how many). The teacher's employee number comes from their account or their employee record in ATLAS People.
 
 ### Change the fee and free higher education rules
 
@@ -557,7 +567,7 @@ To write first to a student, parent or teacher at your campus, choose **New**, t
 
 ## Questions
 
-**What is the evaluator token in the faculty evaluation export?** A code for each student, the same for the whole term, that the evaluation system can use instead of the student number, so the answers can be checked for duplicates without naming the student. It is worked out from a secret kept by the ATLAS server, so it cannot be turned back into the student number.
+**What is the evaluator token in the faculty evaluation export?** A code for each student, the same for the whole term, that the evaluation system can use instead of the student number, so the answers can be checked for duplicates without naming the student. It is worked out from a secret kept by the ATLAS server, so the evaluation system and anyone else without that secret cannot turn it back into the student number. The school itself still can (an export with the student number instead of the token, for the same term, gives the other half), so the token keeps students unnamed to the evaluation system, not to the registrar's office. That is why one file never holds both, and why every export is logged with its purpose and who received it.
 
 **Does ATLAS send the faculty evaluation list to the evaluation system?** No. You download the file and hand it to the evaluation office or load it yourself. Each export is kept under **Exports made** with its purpose, so the office can show who took the students' data and why.
 
@@ -620,7 +630,7 @@ A free seat gives *Pending approval* (or *Enrolled* when approval is off); no se
 
 **Can I type the graduation remark or the honors myself?** No. The remark is built from the graduation record in the wording under **Settings → Graduation**. You pick the honors from the school's list; picking something other than what the rules give needs a reason, kept on the record.
 
-**Why can't I confirm a graduation or approve old records I prepared?** A second person must: the dean or another registrar. An administrator's account holds every permission, so it cannot be the second person either.
+**Why can't I confirm a graduation or approve old records I prepared?** A second person must: the dean or another registrar. An administrator's account holds every permission, so it cannot be the second person either. For old records, matching a subject on a waiting batch makes you one of its preparers too. Graduations and old-records batches (prepared, matched, approved, rejected, reversed) are also written to the sealed audit trail, and stay in the student's **History** however many other entries follow.
 
 **Can I import old grades from an Excel file?** Save it as CSV first (in Excel: **Save As → CSV UTF-8**). ATLAS does not read .xlsx for grades, because a spreadsheet can show a grade differently from what it stores.
 

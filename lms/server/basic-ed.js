@@ -8,8 +8,10 @@
 //
 // The learners are minors. Only accounts with "Basic education records" (the registrar; an
 // administrator gives it to others) reach them; deans, teachers, students and parents do not.
-// Learners are records, not sign-in accounts. Every view of an SF10 goes in the audit trail, and so
-// does every change. A school year that is finalized changes only with a reason.
+// Learners are records, not sign-in accounts. Every view of an SF10, of a learner's record and of a
+// class's grades goes in the audit trail (the sealed one too: server/academic.js audit), and so does
+// every change. A school year that is finalized changes only by a correction with a reason that a
+// second person with the same permission approves; an administrator's account is never that person.
 import { randomUUID } from 'node:crypto';
 import { HttpError, text, DATE_RE } from './util.js';
 import {
@@ -28,10 +30,19 @@ export function mergeBasicEdSettings(s = {}) {
   return { enabled: s.enabled === true, areas: Array.isArray(s.areas) && s.areas.length ? s.areas : d.areas, school: { ...d.school, ...(s.school || {}) } };
 }
 
-export function registerBasicEdRoutes(route, ctx, { data, save, audit }) {
+export function registerBasicEdRoutes(route, ctx, { data, save, audit, tell = () => {}, deciders = () => [] }) {
   const settings = () => mergeBasicEdSettings(data().basicEdSettings);
   const byId = (list, id) => list.find((x) => x.id === id);
   const log = (user, action, learnerId = null) => audit(user, action, { basicEd: true, ...(learnerId ? { learnerId } : {}) });
+  // A view is logged once per person, record and quarter of an hour: a screen that reloads after each
+  // save does not fill the log, and every sitting still leaves its entry.
+  const logView = (user, action, learnerId = null) => {
+    const since = new Date(Date.now() - 15 * 60000).toISOString();
+    const log_ = data().auditLog;
+    for (let i = log_.length - 1; i >= 0 && log_[i].at >= since; i--) if (log_[i].action === action && log_[i].byId === user.id && (log_[i].learnerId || null) === learnerId) return;
+    log(user, action, learnerId);
+    save();
+  };
   // Every route of the module: the permission, then the switch.
   const be = (method, path, handler, opts) => route(method, `/api/academic/basic-ed${path}`, 'academic:academic.basiced', (a) => {
     if (!settings().enabled) fail(OFF, 404);
@@ -179,13 +190,20 @@ export function registerBasicEdRoutes(route, ctx, { data, save, audit }) {
     return l;
   });
   const learnerView = (l) => ({ ...l, name: nameOf(l), records: recordsOf(l.id).map(recordView), history: data().auditLog.filter((a) => a.learnerId === l.id).slice(-40).reverse() });
-  be('GET', '/learners/:id', ({ params, campusId }) => learnerView(reachLearner(params.id, campusId)));
+  be('GET', '/learners/:id', ({ user, params, campusId }) => {
+    const l = reachLearner(params.id, campusId);
+    logView(user, `Viewed the record of ${nameOf(l)} (LRN ${l.lrn})`, l.id);
+    return learnerView(l);
+  });
   be('PUT', '/learners/:id', ({ user, params, body, campusId }) => {
     const l = reachLearner(params.id, campusId);
     const next = learnerFields(body, campusId, l);
-    const changed = ['lrn', 'lastName', 'firstName', 'middleName', 'extension', 'sex', 'birthDate'].filter((k) => next[k] !== l[k]);
+    // What it was and what it is now, for every detail that identifies the learner.
+    const LABEL = { lrn: 'LRN', lastName: 'last name', firstName: 'first name', middleName: 'middle name', extension: 'name extension', sex: 'sex', birthDate: 'date of birth' };
+    const changed = Object.keys(LABEL).filter((k) => next[k] !== l[k]).map((k) => `${LABEL[k]}: ${l[k] || '(empty)'} → ${next[k] || '(empty)'}`);
+    const was = nameOf(l);
     Object.assign(l, next, { updatedAt: iso() });
-    log(user, `Changed learner ${nameOf(l)}${changed.length ? ` (${changed.join(', ')})` : ' (eligibility)'}`, l.id);
+    log(user, `Changed learner ${was}${changed.length ? ` (${changed.join('; ')})` : ' (eligibility)'}`, l.id);
     save();
     return learnerView(l);
   });
@@ -226,17 +244,60 @@ export function registerBasicEdRoutes(route, ctx, { data, save, audit }) {
     const r = reachRecord(params.id, campusId);
     const l = byId(data().basicEdLearners, r.learnerId);
     const reason = text(body.reason, 300);
-    // A finalized record: only with a reason, which is kept with what the grades were.
+    // A finalized record: only by a correction with a reason, which a second person approves.
     if (r.status === 'final' && reason.length < 5) fail('This school year is finalized. Give the reason for the correction (it is kept on the record).');
+    if (r.status === 'final' && r.correction) fail('A correction of this record is already waiting for a second person.', 409);
     const before = JSON.stringify(r.rows);
     // Everything is checked before anything changes: a refused correction leaves no trace on the record.
     const head = recordHead(body, r);
     const rows = Array.isArray(body.rows) ? gradeRows(body.rows, r.gradeLevel) : null;
-    if (r.status === 'final') r.history.push({ at: iso(), by: user.name, reason, rows: structuredClone(r.rows), generalAverage: summarize(r).generalAverage });
+    if (r.status === 'final') {
+      // Nothing changes yet: the record keeps printing as finalized until someone else approves.
+      if ((!rows || JSON.stringify(rows) === before) && Object.keys(head).every((k) => head[k] === (r[k] ?? ''))) fail('Nothing is changed. Type the corrected values.');
+      r.correction = { id: randomUUID(), reason, head, rows, requestedBy: user.name, requestedById: user.id, at: iso() };
+      log(user, `Asked to correct the finalized record (${reason}): ${gradeLabel(r.gradeLevel)}, SY ${r.schoolYear}. Waiting for a second person`, l?.id);
+      tell(deciders('academic.basiced', campusId, [user.id]).filter((id) => byId(data().users, id)?.role !== 'admin'), user, { kind: 'basiced.correction', title: `${user.name} asked to correct a finalized basic education record`, body: `${gradeLabel(r.gradeLevel)}, SY ${r.schoolYear} · Reason: ${reason} · Waiting for your decision`, link: `/academic/#/basic-ed/learners/${r.learnerId}` });
+      save();
+      return recordView(r);
+    }
     Object.assign(r, head);
     if (rows) r.rows = rows;
     r.updatedAt = iso();
-    log(user, `${r.status === 'final' ? `Corrected the finalized record (${reason})` : JSON.stringify(r.rows) === before ? 'Changed the details of the record' : 'Entered grades'}: ${gradeLabel(r.gradeLevel)}, SY ${r.schoolYear}`, l?.id);
+    log(user, `${JSON.stringify(r.rows) === before ? 'Changed the details of the record' : 'Entered grades'}: ${gradeLabel(r.gradeLevel)}, SY ${r.schoolYear}`, l?.id);
+    save();
+    return recordView(r);
+  });
+  // The correction of a finalized record is decided by a second person who keeps these records: not the
+  // one who asked, and never an administrator's account (it holds every permission). The one who asked
+  // may withdraw it.
+  be('POST', '/records/:id/correction/:decision', ({ user, params, body, campusId }) => {
+    const r = reachRecord(params.id, campusId);
+    if (!['approve', 'reject', 'withdraw'].includes(params.decision)) fail('Not found.', 404);
+    const c = r.correction || fail('No correction of this record is waiting.');
+    const what = `${gradeLabel(r.gradeLevel)}, SY ${r.schoolYear}`;
+    if (params.decision === 'withdraw') {
+      if (c.requestedById !== user.id) fail('Only the person who asked for the correction withdraws it.', 403);
+      r.correction = null;
+      log(user, `Withdrew the correction of the finalized record (${c.reason}): ${what}`, r.learnerId);
+      save();
+      return recordView(r);
+    }
+    if (user.role === 'admin') fail('An administrator\'s account holds every permission, so it cannot be the second person. Someone else who keeps basic education records decides the correction.', 403);
+    if (c.requestedById === user.id) fail('Someone other than the person who asked for the correction decides it.', 403);
+    const note = text(body.note, 300);
+    if (params.decision === 'reject') {
+      if (note.length < 5) fail('Say why the correction is rejected.');
+      r.correction = null;
+      log(user, `Rejected the correction of the finalized record asked by ${c.requestedBy} (${c.reason}): ${note}. ${what}`, r.learnerId);
+    } else {
+      r.history.push({ at: iso(), by: c.requestedBy, approvedBy: user.name, reason: c.reason, rows: structuredClone(r.rows), generalAverage: summarize(r).generalAverage });
+      Object.assign(r, c.head);
+      if (c.rows) r.rows = c.rows;
+      r.updatedAt = iso();
+      r.correction = null;
+      log(user, `Approved the correction of the finalized record asked by ${c.requestedBy} (${c.reason}): ${what}, general average now ${summarize(r).generalAverage ?? 'not complete'}`, r.learnerId);
+    }
+    tell([c.requestedById], user, { kind: `basiced.correction.${params.decision}`, title: `${user.name} ${params.decision === 'approve' ? 'approved' : 'rejected'} your correction of a finalized basic education record`, body: note || c.reason, link: `/academic/#/basic-ed/learners/${r.learnerId}` });
     save();
     return recordView(r);
   });
@@ -257,8 +318,9 @@ export function registerBasicEdRoutes(route, ctx, { data, save, audit }) {
     const semester = isSeniorHigh(gradeLevel) ? Number(query.semester) || 1 : null;
     return data().basicEdRecords.filter((r) => r.campusId === campusId && r.schoolYear === query.schoolYear && r.gradeLevel === gradeLevel && r.section === query.section && (r.semester || null) === semester);
   };
-  be('GET', '/classes', ({ query, campusId }) => {
+  be('GET', '/classes', ({ user, query, campusId }) => {
     const recs = classOf(query, campusId);
+    if (recs.length) logView(user, `Viewed the grades of ${gradeLabel(recs[0].gradeLevel)} ${recs[0].section}, SY ${recs[0].schoolYear}: ${recs.length} learner${recs.length === 1 ? '' : 's'}`);
     const areas = [];
     for (const r of recs) for (const row of r.rows) if (!areas.some((a) => a.area === row.area)) areas.push({ area: row.area, components: (row.components || []).map((c) => c.area) });
     return {

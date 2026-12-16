@@ -167,6 +167,7 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
 
   function studentAttemptView(quiz, a, showAnswers) {
     const out = { id: a.id, startedAt: a.startedAt, deadline: a.deadline, submittedAt: a.submittedAt, autoSubmitted: Boolean(a.autoSubmitted), status: a.status, answers: a.answers };
+    if (a.leaveNotice || integrity.hasEvents(a.id)) out.pageLeaveRecorded = true; // the student can open what was recorded (GET /api/attempts/:id/page-leaves)
     if (a.submittedAt && a.status === 'graded') out.score = a.score;
     if (a.submittedAt && showAnswers) {
       out.score = a.score;
@@ -259,7 +260,10 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
     const choiceOrder = drawChoiceOrder(quiz, attempt.pooled ? order : null);
     if (choiceOrder) attempt.choiceOrder = choiceOrder;
     if (quiz.quiz.oneAtATime && quiz.quiz.noBack) attempt.cursor = 0;
-    if (integrity.logging(quiz)) attempt.leaveLog = true; // the start page said so: only these attempts are logged
+    // The start page said so: only these attempts are logged, and the attempt keeps when the student
+    // was told and under which approval.
+    const notice = integrity.noticeFor(quiz);
+    if (notice) Object.assign(attempt, { leaveLog: true, leaveNotice: notice });
     scoreAttempt(quiz, attempt);
     data().attempts.push(attempt);
     db.save();
@@ -303,6 +307,14 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
     return integrity.record(quiz, attempt, body.events);
   }, { module: 'assignments' });
 
+  // The student's own record: what was recorded about leaving the page during their attempt, what they
+  // were told before starting and how long it is kept.
+  route('GET', '/api/attempts/:id/page-leaves', 'student', ({ user, params }) => {
+    const attempt = data().attempts.find((x) => x.id === params.id && x.studentId === user.id) || fail('Attempt not found.', 404);
+    const quiz = findAssignment(attempt.assignmentId);
+    return { quiz: { id: quiz.id, title: quiz.title }, startedAt: attempt.startedAt, submittedAt: attempt.submittedAt, ...integrity.ownLog(attempt) };
+  }, { module: 'assignments' });
+
   // For the quiz builder: may a quiz ask for the page-leave log (the school's switch)?
   route('GET', '/api/exam-integrity', 'teacher', () => ({ pageLeaveLog: leaveLogOn(data().settings) }), { module: 'assignments' });
 
@@ -343,12 +355,15 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
   }, { module: 'assignments' });
 
   // Teacher: one attempt with answers and the key, to score essays or adjust.
-  route('GET', '/api/attempts/:id', 'teacher', ({ user, params }) => {
+  route('GET', '/api/attempts/:id', 'teacher', ({ user, params, ip, agent }) => {
     const attempt = data().attempts.find((x) => x.id === params.id) || fail('Attempt not found.', 404);
     const quiz = findAssignment(attempt.assignmentId);
     access(user, quiz.sectionId);
     const st = data().users.find((u) => u.id === attempt.studentId);
-    return { attempt, quiz: { id: quiz.id, title: quiz.title, points: quiz.points, questions: questionsOf(quiz, attempt), pooled: Boolean(attempt.pooled) }, student: { id: st?.id, name: st?.name, studentNo: st?.studentNo }, leaveLog: integrity.logFor(quiz, attempt) };
+    const leaveLog = integrity.logFor(quiz, attempt);
+    // Reading a student's page-leave log leaves an entry in the audit trail (the school can say who looked).
+    if (leaveLog.events.length) ctx.audit?.({ kind: 'data', system: 'learn', action: 'Opened a student\'s exam page-leave log', actor: user, target: st || null, ip, agent, detail: `${quiz.title}: ${leaveLog.events.length} entr${leaveLog.events.length === 1 ? 'y' : 'ies'} of the attempt started ${attempt.startedAt}`.slice(0, 400) });
+    return { attempt, quiz: { id: quiz.id, title: quiz.title, points: quiz.points, questions: questionsOf(quiz, attempt), pooled: Boolean(attempt.pooled) }, student: { id: st?.id, name: st?.name, studentNo: st?.studentNo }, leaveLog };
   }, { module: 'assignments' });
 
   route('POST', '/api/attempts/:id/grade', 'teacher', ({ user, params, body }) => {

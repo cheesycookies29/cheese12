@@ -149,7 +149,7 @@ The rubric is copied into the assignment. Changing or deleting it later in **Rub
 
 ![Marking handed-in work with a rubric](teacher-rubric-grade.jpg)
 
-The student sees which level you chose for each criterion, your comments and the score. You may still type a different score by hand: the student then sees that score without the marked rubric.
+The student sees which level you chose for each criterion, your comments and the score. You may still type a different score by hand: the student then sees that score without the marked rubric (the levels are no longer sent to the student at all).
 
 An **Essay** question in a quiz can have a rubric too: in the quiz builder, pick it in the question's **Rubric** list. When you score the essay you choose levels the same way, and the result is scaled to the question's points.
 
@@ -196,7 +196,7 @@ Under **Exam integrity** in the quiz builder:
 - **Shuffle the choices.** Each student sees the choices of every question in a different order. (**Shuffle question order for each student**, under **Details**, does the same for the questions.)
 - **One question at a time.** Only one question is on the screen, with **Previous** and **Next**. Tick **No going back** as well and a student cannot return to a question after **Next**.
 - **Ask for full screen.** The browser is asked to fill the screen when the student starts. A student can leave full screen at any time; they are then reminded to return.
-- **Access code (optional).** Students must type it to start. Give it out in the room when the exam begins. It shows only to you, on the quiz's page.
+- **Access code (optional).** Students must type it to start. Give it out in the room when the exam begins. It shows only to you, on the quiz's page. After 8 wrong codes a student waits ten minutes before trying again.
 - **Record when a student leaves the page.** Available only when your school has switched it on with its Data Protection Officer's approval. See the note below.
 
 **Question pools** give each student different questions on the same topic:
@@ -211,7 +211,7 @@ Each student gets that many questions from the pool, picked at random when they 
 
 > **Important:** No web page can stop a student from opening another application, another device, a phone or a book. ATLAS does not lock the computer, and no browser can. These options make copying harder and less useful; they do not replace a proctor in the room. For a high-stakes exam, hold it in a laboratory with someone watching.
 
-**The page-leave log.** When it is on for a quiz, ATLAS records the times a student's quiz page stops being in front (another tab, window or application) and when full screen is left, and shows them on the student's attempt under **Leaving the page**; **Results** shows *Left the page N times*. Students are told on the quiz's start page before they begin; an attempt already started when you switch the log on is not recorded, because that student was not told. The log shows only that the page was not in front: a notification, a dropped connection or a phone call looks the same. Use it to ask a student what happened, never as proof on its own.
+**The page-leave log.** When it is on for a quiz, ATLAS records the times a student's quiz page stops being in front (another tab, window or application) and when full screen is left, and shows them on the student's attempt under **Leaving the page**; **Results** shows *Left the page N times*. Students are told on the quiz's start page before they begin; an attempt already started when you switch the log on is not recorded, because that student was not told. The student can open the same list for their own attempt, and each time you open an attempt that has entries, ATLAS notes it in the school's audit log. If the school switches the log off, what was recorded is no longer shown to you. The log shows only that the page was not in front: a notification, a dropped connection or a phone call looks the same. Use it to ask a student what happened, never as proof on its own.
 
 ### Copy or back up a class's content
 
@@ -225,7 +225,7 @@ Bring last term's lessons, resources, assignments and quizzes into a new class i
 
 ![Copy or back up content: pick the class to copy from](teacher-copy-content.jpg)
 
-Everything arrives as a **draft**, hidden from students until you publish it. An activity keeps its type (*Assignment*, *Long Quiz*, a type of your own…) when the new class has a type with that name; otherwise it gets the usual type for an assignment or a quiz, so check the types if the two classes use different weights. Only content is copied: never students' work, scores, quiz attempts, attendance, announcements or access codes. Copying twice adds everything twice; delete what you do not need.
+Everything arrives as a **draft**, hidden from students until you publish it (a draft resource's file cannot be opened by a student, even with its link). An activity keeps its type (*Assignment*, *Long Quiz*, a type of your own…) when the new class has a type with that name; otherwise it gets the usual type for an assignment or a quiz, so check the types if the two classes use different weights. Only content is copied: never students' work, scores, quiz attempts, attendance, announcements or access codes. Copying twice adds everything twice; delete what you do not need.
 
 **Save as a file** downloads the whole class as one file to keep as a backup or give to another teacher; **Bring in a file** adds such a file to this class, under the same rules. The file holds the answer keys of your quizzes: keep it where students cannot reach it. Resource files are included up to 10 MB in all; larger ones are named when you save and must be uploaded again by hand.
 

@@ -16,7 +16,7 @@
 // has; /api/academic/… the registrar's student work and students' self-service; /api/finance/… the
 // cashier's queue of orders of payment.
 import { randomUUID } from 'node:crypto';
-import { HttpError, text } from './util.js';
+import { HttpError, text, trimAcademicLog } from './util.js';
 import { userCan } from '../shared/roles.js';
 import { canReach, inCampus } from './campus.js';
 import { nextNumber } from './numbering.js';
@@ -47,7 +47,7 @@ export function registerFeeRoutes(route, ctx) {
   // Academic's log (server/academic.js): about a student (studentId) or a schedule (scheduleId).
   function audit(user, action, detail = {}) {
     data().auditLog.push({ id: randomUUID(), at: iso(), by: user?.name || 'System', byId: user?.id || null, action, kind: 'fees', ...detail });
-    if (data().auditLog.length > 20000) data().auditLog.splice(0, data().auditLog.length - 20000);
+    trimAcademicLog(data());
   }
   const tell = (to, user, entry) => ctx.notify?.(to.filter((id) => id !== user?.id), entry, { actorId: user?.id || null });
 

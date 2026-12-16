@@ -746,6 +746,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     removeDemo(db.data, ctx.files);
     recruitment.docs.removeDemo();
     addDemo(db.data, ctx.today(), ctx.files);
+    ctx.sealDemoLegacyBatches?.(); // the demo's old-records batches get their checksum under this server's key
     ctx.financeRouting.removeDemo(); // the old demo's Finance attachments (their files), before the Finance demo goes
     addFinanceDemo(db.data, ctx);
     addFeesDemo(db.data, ctx); // fee schedules, assessments and orders of payment: after Finance's (its fee list, the cashier's booklet)

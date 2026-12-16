@@ -231,17 +231,18 @@ test('old records: subjects not in the catalog are matched by the registrar; an 
   const b = await f.reg.post('/api/academic/legacy/batches', { fileName: 'old.csv', content: f.csv(rows), note: 'Transcript ledger, 2018' });
   assert.deepEqual(b.unmapped.map((u) => u.code), ['CS 11', 'HUM 1', 'PE 1']);
   await assert.rejects(f.reg.put(`/api/academic/legacy/batches/${b.id}/mapping`, { mapping: { 'CS 11': 'nothing' } }), /not found in the catalog/);
-  // The second registrar matches CS 11 to PROG1: now the first registrar may approve, not the second.
+  // The second registrar matches CS 11 to PROG1: both registrars have now prepared it, so neither approves.
   const mapped = await f.reg2.put(`/api/academic/legacy/batches/${b.id}/mapping`, { mapping: { 'CS 11': f.courses.prog1.id } });
   assert.notEqual(mapped.checksum, b.checksum);
   assert.deepEqual(mapped.unmapped.map((u) => u.code), ['HUM 1', 'PE 1']);
   await assert.rejects(f.reg2.post(`/api/academic/legacy/batches/${b.id}/approve`), status(403));
+  await assert.rejects(f.reg.post(`/api/academic/legacy/batches/${b.id}/approve`), status(403));
   // Changed outside ATLAS: the checksum catches it.
   const stored = f.env.db.data.legacyBatches[0];
   stored.rows[0].grade = 1.0;
-  await assert.rejects(f.reg.post(`/api/academic/legacy/batches/${b.id}/approve`), (e) => e.status === 409 && /no longer matches its checksum/.test(e.message));
+  await assert.rejects(f.dean.post(`/api/academic/legacy/batches/${b.id}/approve`), (e) => e.status === 409 && /no longer matches its checksum/.test(e.message));
   stored.rows[0].grade = 2.0;
-  await f.reg.post(`/api/academic/legacy/batches/${b.id}/approve`);
+  await f.dean.post(`/api/academic/legacy/batches/${b.id}/approve`);
   let rec = await f.reg.get(`/api/academic/students/${f.sid}`);
   const subj = rec.evaluation.blocks[0].subjects.find((s) => s.code === 'PROG1');
   assert.equal(subj.status, 'passed', 'CS 11 counts as PROG1');
@@ -315,7 +316,7 @@ test('DepEd grades: whole numbers, the final grade and the general average round
 
 test('basic education records: off by default, every route refuses; on, only those with the permission reach the learners', async () => {
   const f = await school(setup());
-  const ROUTES = [['get', ''], ['put', '/settings'], ['get', '/learners'], ['post', '/learners'], ['get', '/learners/x'], ['put', '/learners/x'], ['post', '/learners/x/records'], ['put', '/records/x'], ['post', '/records/x/finalize'], ['get', '/classes'], ['put', '/classes/grades'], ['get', '/learners/x/sf10']];
+  const ROUTES = [['get', ''], ['put', '/settings'], ['get', '/learners'], ['post', '/learners'], ['get', '/learners/x'], ['put', '/learners/x'], ['post', '/learners/x/records'], ['put', '/records/x'], ['post', '/records/x/correction/approve'], ['post', '/records/x/finalize'], ['get', '/classes'], ['put', '/classes/grades'], ['get', '/learners/x/sf10']];
   // Every route registered under the module is in the list above.
   assert.equal(fs.readFileSync(new URL('../server/basic-ed.js', import.meta.url), 'utf8').match(/^  be\('/gm).length, ROUTES.length);
   assert.equal(f.env.db.data.basicEdSettings.enabled, false);
@@ -357,10 +358,13 @@ test('basic education records: off by default, every route refuses; on, only tho
   assert.deepEqual(done.summary.rows.find((x) => x.area === 'MAPEH').q, [85, 86, 86, 85]); // 84.5 → 85, 85.5 → 86
   assert.equal(done.summary.generalAverage, 85);
   assert.equal(done.summary.status, 'promoted');
-  // Finalized: grades change only with a reason, and what they were is kept.
+  // Finalized: grades change only by a correction with a reason that a second person approves, and what they were is kept.
   await assert.rejects(quarter(4, 90), /finalized/);
   await assert.rejects(f.reg.put(`/api/academic/basic-ed/records/${r.id}`, { rows: done.rows }), /Give the reason/);
-  const fixed = await f.reg.put(`/api/academic/basic-ed/records/${r.id}`, { rows: done.rows.map((x) => (x.area === 'English' ? { ...x, q: [84, 85, 85, 90] } : x)), reason: 'Fourth quarter was encoded wrong.' });
+  const asked = await f.reg.put(`/api/academic/basic-ed/records/${r.id}`, { rows: done.rows.map((x) => (x.area === 'English' ? { ...x, q: [84, 85, 85, 90] } : x)), reason: 'Fourth quarter was encoded wrong.' });
+  assert.equal(asked.summary.rows.find((x) => x.area === 'English').final, 85, 'nothing changes until someone else approves');
+  await assert.rejects(f.reg.post(`/api/academic/basic-ed/records/${r.id}/correction/approve`), status(403));
+  const fixed = await f.reg2.post(`/api/academic/basic-ed/records/${r.id}/correction/approve`);
   assert.equal(fixed.summary.rows.find((x) => x.area === 'English').final, 86);
   assert.equal(fixed.history.length, 1);
   // The SF10: every view is in the audit trail, which the dean does not see.

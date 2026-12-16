@@ -87,7 +87,7 @@ The result: a confirmed record puts the graduation remark on the student's trans
 
 ### Approve old records
 
-Grades from before ATLAS come in batches the registrar prepares from a file or from a paper record. They are on no record until a second person approves the batch.
+Grades from before ATLAS come in batches the registrar prepares from a file or from a paper record. They are on no record until a second person approves the batch: someone who did not prepare it and did not change it while it waited.
 
 1. Open **Old records**. A number beside it counts the batches waiting.
 2. Open a batch marked *Waiting for approval*. It shows where the grades come from, each grade, and any **Subjects not in the catalog**.

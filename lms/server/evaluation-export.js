@@ -29,8 +29,10 @@ export const EVALUATION_COLUMNS = [
 ].map(([key, header, layout]) => ({ key, header, layout }));
 const BY_KEY = new Map(EVALUATION_COLUMNS.map((c) => [c.key, c]));
 const LAYOUTS = { pairs: 'One row per student per section (who evaluates whom)', sections: 'One row per section (the teachers to evaluate)' };
+// The student is in the file as the evaluator token unless the registrar asks for the identity instead:
+// never both in one file (that file would be the table that turns every token back into a student).
 export const DEFAULT_COLUMNS = {
-  pairs: ['termName', 'sectionCode', 'subjectCode', 'subjectTitle', 'teacherEmployeeNo', 'teacherName', 'studentNo', 'studentName'],
+  pairs: ['termName', 'sectionCode', 'subjectCode', 'subjectTitle', 'teacherEmployeeNo', 'teacherName', 'evaluatorToken'],
   sections: ['termName', 'sectionCode', 'subjectCode', 'subjectTitle', 'teacherEmployeeNo', 'teacherName', 'students'],
 };
 const REG_LABEL = { enrolled: 'Officially enrolled', assessed: 'Assessed', enlisted: 'Enlisted', none: 'Not registered' };
@@ -64,6 +66,7 @@ export function registerEvaluationExport(route, ctx) {
       return { key, header };
     });
     if (!out.length) fail('Keep at least one column.');
+    if (seen.has('evaluatorToken') && (seen.has('studentNo') || seen.has('studentName'))) fail('Choose the evaluator token or the student (number, name), not both: a file with both would let anyone who has it match every token to a student.');
     if (new Set(out.map((c) => c.header.toLowerCase())).size !== out.length) fail('Two columns have the same heading: rename one.');
     return out;
   }
@@ -145,7 +148,7 @@ export function registerEvaluationExport(route, ctx) {
   });
 
   const EXPORT_BODY = {
-    termId: t.str(100), layout: t.oneOf('pairs', 'sections'), format: t.oneOf('csv', 'json'), officialOnly: t.bool(), purpose: t.str(400), profileId: t.str(100),
+    termId: t.str(100), layout: t.oneOf('pairs', 'sections'), format: t.oneOf('csv', 'json'), officialOnly: t.bool(), purpose: t.str(400), recipient: t.str(200), profileId: t.str(100),
     columns: t.arr(t.obj({ key: t.str(40), header: t.str(80) }), 40),
   };
   route('POST', '/api/admin/evaluation-export/preview', 'admin:enrollment.manage', ({ body, campusId }) => {
@@ -157,6 +160,8 @@ export function registerEvaluationExport(route, ctx) {
   route('POST', '/api/admin/evaluation-export', 'admin:enrollment.manage', ({ user, body, campusId, ip, agent }) => {
     const purpose = text(body.purpose, 300);
     if (purpose.length < 10) fail('Say what the export is for (at least 10 characters), for example "Faculty evaluation, 1st semester, sent to the FTEES office". It is kept in the log.');
+    const recipient = text(body.recipient, 160);
+    if (recipient.length < 3) fail('Say who receives the file (the office or the system and the person, for example "FTEES office, the evaluation coordinator"). It is kept in the log.');
     const opts = options(body);
     const format = body.format === 'json' ? 'json' : 'csv';
     const out = build(campusId, body.termId, opts);
@@ -166,11 +171,11 @@ export function registerEvaluationExport(route, ctx) {
     const fileName = `faculty-evaluation-${out.term.name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase()}.${file.ext}`;
     const sha256 = createHash('sha256').update(file.content).digest('hex');
     data().evaluationExports.push({
-      id: randomUUID(), campusId, termId: out.term.id, termName: out.term.name, at: iso(), by: user.name, byId: user.id, purpose, format, layout: opts.layout,
+      id: randomUUID(), campusId, termId: out.term.id, termName: out.term.name, at: iso(), by: user.name, byId: user.id, purpose, recipient, format, layout: opts.layout,
       profile: profile?.name || '', columns: out.headers, officialOnly: opts.officialOnly, rows: out.rows.length, counts: out.counts, fileName, sha256,
     });
     if (data().evaluationExports.length > 1000) data().evaluationExports.splice(0, data().evaluationExports.length - 1000);
-    ctx.audit({ kind: 'data', system: 'admin', action: 'Exported the faculty evaluation list (personal data)', actor: user, target: { id: out.term.id, name: out.term.name }, ip, agent, detail: `${format.toUpperCase()}, ${out.rows.length} rows (${out.counts.sections} sections, ${out.counts.students} students); columns: ${out.headers.join(', ')}; purpose: ${purpose}`.slice(0, 400) });
+    ctx.audit({ kind: 'data', system: 'admin', action: 'Exported the faculty evaluation list (personal data)', actor: user, target: { id: out.term.id, name: out.term.name }, ip, agent, detail: `${format.toUpperCase()}, ${out.rows.length} rows (${out.counts.sections} sections, ${out.counts.students} students); columns: ${out.headers.join(', ')}; for: ${recipient}; purpose: ${purpose}`.slice(0, 400) });
     save();
     return { fileName, mime: file.mime, content: file.content, rows: out.rows.length, counts: out.counts };
   }, { body: EXPORT_BODY, audit: false });
