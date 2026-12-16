@@ -129,6 +129,21 @@ const fail = (msg, status = 400) => {
 // metadata, and where the server's Cloudflare helper is installed, for tests (default: fetch, /usr/local/sbin/ltdc-lms-cloudflare).
 // Addresses a page calls by itself while open (chat's waiting request and its count): not activity.
 const UNATTENDED = new Set(['/api/me/chat/wait', '/api/me/chat/count']);
+// The copy of Finance's records a Finance change is put back to when it fails (see answer()). Kept cheap,
+// as it is taken on every Finance change: lists whose entries are never changed once written (the audit
+// trail, which also drops its oldest entries past its cap, and the routing log) are copied as lists of
+// the same entries; certified cash reports change only their own top-level fields (marked replaced),
+// never the frozen document, so each is copied one level deep. Everything else is copied whole.
+const FIN_APPEND_ONLY = new Set(['finAudit', 'finRouting']);
+export function finSnapshot(data) {
+  const out = {};
+  for (const k of Object.keys(data)) {
+    if (!k.startsWith('fin')) continue;
+    const v = data[k];
+    out[k] = !Array.isArray(v) ? structuredClone(v) : FIN_APPEND_ONLY.has(k) ? v.slice() : k === 'finCashReports' ? v.map((r) => ({ ...r })) : structuredClone(v);
+  }
+  return out;
+}
 export function createApi(db, { clock = () => new Date(), setupCode = process.env.SETUP_CODE || '', ssoSecret, ssoFetch, cloudflareFetch, cloudflareHelper, ssoLookup, rateLimits = process.env.RATE_LIMITS || '', sealAtStart = true, secrets = createSecrets(db.dir), documentsDir, formsDir, applicantFilesDir, secureCookies = cookiesSecureByDefault(), chatWaitMs, chatFilesDir } = {}) {
   const sameCode = (given) => {
     const a = createHash('sha256').update(String(given ?? '')).digest();
@@ -251,10 +266,18 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   // duringPasswordChange: also answers an account that must first change its password or set up 2-step
   // verification; an open ('public') route without it sees such an account as signed out.
   // applicants: an 'hris' route job applicants may use too (People's jobs area; server/recruitment.js).
-  const route = (method, pattern, access, handler, { module = null, duringPasswordChange = false, guardians = false, applicants = false, limit = null, limitBy = null, audit: logged = true, body = null } = {}) => {
+  // awaits: a Finance change that waits (a password hash). A Finance change is all or nothing: the books
+  // are put back when it fails, and that is only safe while nothing else can run in between, so every
+  // other Finance handler that changes something runs to its end without waiting (a waiting one is refused
+  // here, at start-up). A route marked awaits gets no rollback: it makes every check before it waits,
+  // and changes nothing until its last check has passed.
+  const route = (method, pattern, access, handler, { module = null, duringPasswordChange = false, guardians = false, applicants = false, limit = null, limitBy = null, audit: logged = true, body = null, awaits = false } = {}) => {
+    if (pattern.startsWith('/api/finance/') && method !== 'GET' && !awaits && handler.constructor.name === 'AsyncFunction') {
+      throw new Error(`${method} ${pattern} waits partway, but a Finance change must run to its end without waiting (its rollback would erase other people's work). Do every check first and mark the route { awaits: true }.`);
+    }
     const keys = [];
     const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => (keys.push(k), '([^/]+)')) + '$');
-    routes.push({ method, pattern, re, keys, access, handler, module, duringPasswordChange, guardians, applicants, limit, limitBy, audit: logged, body });
+    routes.push({ method, pattern, re, keys, access, handler, module, duringPasswordChange, guardians, applicants, limit, limitBy, audit: logged, body, awaits });
   };
 
   // Bodies of the sign-in, password and setup routes (server/validate.js): only these fields reach them.
@@ -863,7 +886,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
       permissions: allowed ? [...finance.permissionsFor(user), ...FEES_PERMISSION_LABELS.map(([p]) => p).filter((p) => userCan(user, p))] : [],
     };
   }, { duringPasswordChange: true });
-  route('POST', '/api/finance/auth/change-password', 'finance', (a) => changePassword(ROLES[a.user.role].side, a), { duringPasswordChange: true, limit: 'password', audit: false, body: PASSWORD_BODY });
+  route('POST', '/api/finance/auth/change-password', 'finance', (a) => changePassword(ROLES[a.user.role].side, a), { duringPasswordChange: true, limit: 'password', audit: false, body: PASSWORD_BODY, awaits: true }); // changes no Finance record
   route('POST', '/api/finance/auth/campus', 'finance', ({ user, body }) => switchCampus(user, body), { audit: false });
   const finance = registerFinanceRoutes(route, ctx);
   // Fees and free higher education: fee schedules, assessments, orders of payment (server/fees.js).
@@ -1140,7 +1163,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   handle.dueDates = dueDates;
   handle.requestReminders = { sweep: () => hris.sweepReminders() };
   // Every route's method, address and access (tests check who can reach what).
-  handle.routes = () => routes.map(({ method, pattern, access, applicants, guardians }) => ({ method, pattern, access, applicants, guardians }));
+  handle.routes = () => routes.map(({ method, pattern, access, applicants, guardians, awaits, handler }) => ({ method, pattern, access, applicants, guardians, awaits, waits: handler.constructor.name === 'AsyncFunction' }));
   return handle;
   // Who sent a request, from its session cookies (no body needed). Requests a page makes by itself
   // (UNATTENDED) do not count as activity for the idle sign-out.
@@ -1312,17 +1335,25 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
           else limits.hit(byAddress(r.limit, ip), ip);
         }
         const campusId = user ? activeCampusId(db.data, user) : null;
-        // A Finance change is all or nothing: if any check fails partway, the books are put back as they were.
-        const finSnap = req.method !== 'GET' && url.pathname.startsWith('/api/finance/') ? Object.fromEntries(Object.keys(db.data).filter((k) => k.startsWith('fin')).map((k) => [k, structuredClone(db.data[k])])) : null;
+        // A Finance change is all or nothing: if any check fails partway, Finance's records (the fin*
+        // collections, number series included) are put back as they were. Not put back: notifications
+        // already sent, and what another system changed through Finance's hooks.
+        const finSnap = req.method !== 'GET' && !r.awaits && url.pathname.startsWith('/api/finance/') ? finSnapshot(db.data) : null;
+        const generation = db.generation;
         // A settings screen's save is recorded in the Settings center's history (server/config.js).
         const recordSettings = ctx.settingsWatch?.(req.method, url.pathname);
         let result;
         try {
           // A route that declares its body gets only those fields, checked (server/validate.js).
           const accepted = r.body ? checkBody(body, r.body) : body;
-          result = await r.handler({ params, body: accepted, query: Object.fromEntries(url.searchParams), user, token, portalUser: seen(portalUser), adminUser: seen(adminUser), hrisUser: seen(hrisUser), portalToken, adminToken, tokens, campusId, origin, cookies, ip, agent, headers: req.headers || {} });
+          result = r.handler({ params, body: accepted, query: Object.fromEntries(url.searchParams), user, token, portalUser: seen(portalUser), adminUser: seen(adminUser), hrisUser: seen(hrisUser), portalToken, adminToken, tokens, campusId, origin, cookies, ip, agent, headers: req.headers || {} });
+          if (finSnap && typeof result?.then === 'function') console.error(`ATLAS: ${req.method} ${r.pattern} waited partway; a Finance change should not (see route() in server/api.js).`);
+          result = await result;
         } catch (err) {
-          if (finSnap) Object.assign(db.data, finSnap);
+          // Put back only if nothing was saved since this request started: otherwise the copy would
+          // also erase what other people saved meanwhile (it is kept, and the error is logged).
+          if (finSnap && db.generation === generation) Object.assign(db.data, finSnap);
+          else if (finSnap) console.error(`ATLAS: ${req.method} ${r.pattern} failed after other changes were saved; Finance's records were not put back (${err.message}).`);
           throw err;
         }
         const settingsEntries = recordSettings?.(user);

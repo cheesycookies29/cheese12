@@ -475,6 +475,13 @@ export function withholding(gross, nature, payee, taxes = DEFAULT_TAXES) {
 }
 
 // ----- Money -----
+// The date of record of a moment (a timestamp kept in UTC), in Philippine time (Asia/Manila, UTC+8, no
+// daylight saving): what a signed form says it was certified, approved or recorded on. Taking the first
+// ten characters of the UTC timestamp would give the day before for anything done before 8 in the morning.
+export const manilaDate = (at) => {
+  const t = Date.parse(at || '');
+  return Number.isFinite(t) ? new Date(t + 8 * 3600000).toISOString().slice(0, 10) : '';
+};
 export const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 export const sum = (list, fn = (x) => x) => list.reduce((s, x) => s + Math.round(Number(fn(x) || 0) * 100), 0) / 100;
 export const peso = (n) => `₱${(Number(n) || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

@@ -129,7 +129,7 @@ export async function rfqView(el, params) {
       <div class="table-scroll"><table class="table compact"><thead><tr><th>#</th><th>Description</th><th class="num">Qty</th><th class="num">ABC per unit</th>${r.quotes.map((q) => html`<th class="num">${q.name}</th>`)}</tr></thead>
         <tbody>${r.lines.map((l, i) => html`<tr><td>${i + 1}</td><td>${l.description}</td><td class="num">${l.qty} ${l.unit}</td>${amt(l.abcUnit)}${r.quotes.map((q) => html`<td class="num">${q.prices[i] == null ? html`<span class="muted">—</span>` : html`${num(q.prices[i])}${q.aboveAbc[i] ? html` <span class="badge red">Above ABC</span>` : ''}`}</td>`)}</tr>`)}</tbody>
         <tfoot><tr><td colspan="3">Total</td>${amt(r.abcTotal, { strong: true })}${r.quotes.map((q) => html`<td class="num"><strong>${num(q.total)}</strong>${q.total > r.abcTotal ? html` <span class="badge red">Above ABC</span>` : ''}</td>`)}</tr>
-        ${r.quotes.length ? html`<tr><td colspan="4">Received</td>${r.quotes.map((q) => html`<td class="num"><small>${fmtDate(q.date)}${q.ref ? ` · ${q.ref}` : ''}</small>${q.late ? html` <span class="badge amber">Late</span>` : ''}${q.disqualified ? html` <span class="badge gray" title="${q.disqualified}">Not responsive</span>` : ''}</td>`)}</tr>` : ''}
+        ${r.quotes.length ? html`<tr><td colspan="4">Received</td>${r.quotes.map((q) => html`<td class="num"><small>${fmtDate(q.date)}${q.time ? ` ${q.time}` : ''}${q.ref ? ` · ${q.ref}` : ''}</small>${q.late ? html` <span class="badge amber">Late</span>` : ''}${q.disqualified ? html` <span class="badge gray" title="${q.disqualified}">Not responsive</span>` : ''}</td>`)}</tr>` : ''}
         ${open && procure && r.quotes.length ? html`<tr><td colspan="4"></td>${r.quotes.map((q) => html`<td class="num row-actions"><button class="btn sm" data-edit="${q.id}">Change</button>${q.disqualified ? html`<button class="btn sm ghost" data-reinstate="${q.id}">Reinstate</button>` : html`<button class="btn sm ghost" data-disq="${q.id}">Not responsive</button>`}</td>`)}</tr>` : ''}</tfoot></table></div>
       ${r.quotes.some((q) => q.disqualified || q.remarks) ? html`<ul class="muted small">${r.quotes.filter((q) => q.disqualified || q.remarks).map((q) => html`<li><strong>${q.name}:</strong> ${q.disqualified ? `Not responsive: ${q.disqualified}. ` : ''}${q.remarks}</li>`)}</ul>` : ''}
       ${!r.quotes.length && r.status !== 'draft' ? html`<p class="muted">No quotation recorded yet.</p>` : ''}</section>
@@ -163,7 +163,7 @@ export async function rfqView(el, params) {
     const m = modal({
       title: q ? `Change ${q.name}'s quotation` : 'Record a quotation', submitLabel: q ? 'Save' : 'Record', wide: true,
       body: html`<div class="grid">${q ? html`<div class="field"><span>Supplier</span><p>${q.name}</p></div>` : html`<label class="field span-2"><span>Supplier</span><select name="supplierId" required>${cardOptions(suppliers.filter((c) => !r.quotes.some((x) => x.supplierId === c.id)), '', ['supplier', 'agency', 'individual'])}</select></label>`}
-        <label class="field"><span>Date received</span><input type="date" name="date" value="${q?.date || today()}" required /></label><label class="field"><span>Quotation no.</span><input name="ref" value="${q?.ref || ''}" maxlength="60" /></label></div>
+        <label class="field"><span>Date received</span><input type="date" name="date" value="${q?.date || today()}" required /></label><label class="field"><span>Time received</span><input type="time" name="time" value="${q ? q.time || '' : new Date().toTimeString().slice(0, 5)}" /><span class="hint">Late after ${r.deadlineTime} on ${fmtDate(r.deadline)}.</span></label><label class="field"><span>Quotation no.</span><input name="ref" value="${q?.ref || ''}" maxlength="60" /></label></div>
         <div class="table-scroll"><table class="table compact"><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">ABC per unit</th><th class="num">Unit price quoted</th></tr></thead>
           <tbody>${r.lines.map((l, i) => html`<tr><td>${l.description}</td><td class="num">${l.qty} ${l.unit}</td>${amt(l.abcUnit)}<td class="num"><input type="number" step="0.01" min="0" inputmode="decimal" data-price="${i}" value="${q?.prices[i] ?? ''}" aria-label="Unit price for ${l.description}" /></td></tr>`)}</tbody>
           <tfoot><tr><td colspan="4" class="num" id="q-total"></td></tr></tfoot></table></div>
@@ -244,7 +244,7 @@ async function abstractForm(r, reload) {
 export async function abstractView(el, params) {
   const a = await api.get(`/api/finance/abstracts/${params.id}`);
   const reload = () => abstractView(el, params);
-  const mine = a.preparedById === ctx.user.id;
+  const mine = (a.participants || [a.preparedById]).includes(ctx.user.id); // prepared the RFQ or the abstract, or recorded a quotation
   const q = a.quotes;
   const perItem = a.basis === 'item'; // per lot, the winner's column is in bold
   mount(el, html`
@@ -253,7 +253,7 @@ export async function abstractView(el, params) {
       ${a.status === 'draft' && can('finance.approve') && !mine ? html`<button class="btn primary" id="award">${icon('check', 16)} Approve award</button>` : ''}
       ${a.status === 'awarded' && can('finance.procure') ? a.toOrder.map((t) => html`<a class="btn primary" href="#/pos/new?abstractId=${a.id}&supplierId=${t.supplierId}">${icon('truck', 16)} Prepare PO${a.toOrder.length > 1 ? `: ${t.name}` : ''}</a>`) : ''}
       ${(a.status === 'draft' && (can('finance.procure') || can('finance.approve'))) || (a.status === 'awarded' && can('finance.approve') && !a.pos.some((o) => o.status !== 'cancelled')) ? html`<button class="btn danger ghost" id="cancel">${a.status === 'awarded' ? 'Cancel award' : 'Cancel'}</button>` : ''}`, [['/rfqs', 'Quotations (RFQ)'], [`/rfqs/${a.rfqId}`, `RFQ ${a.rfq.no}`]])}
-    ${a.status === 'draft' && mine && can('finance.approve') ? html`<div class="notice info">${icon('flag')}<p>You prepared this abstract, so someone else approves the award.</p></div>` : ''}
+    ${a.status === 'draft' && mine && can('finance.approve') ? html`<div class="notice info">${icon('flag')}<p>You took part in this canvass (the RFQ, a quotation or the abstract), so someone else approves the award.</p></div>` : ''}
     <section class="card">${infoGrid([
       ['Recommended', html`<strong>${a.recommendedNames.join(', ') || '—'}</strong>`], ['Award', money(a.awardTotal)], ['ABC', money(a.abcTotal)],
       ['Purchase request', html`<a href="#/prs/${a.pr.id}">PR ${a.pr.no}</a> · ${a.pr.purpose}`], ['Sent to', `${a.sentCount} supplier${a.sentCount === 1 ? '' : 's'}${a.rfq.posting ? `, posted (${a.rfq.posting})` : ''}`],

@@ -7,7 +7,7 @@ import { api } from '../../api.js';
 import { pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { html, mount, fmtDate } from '../../ui.js';
-import { amountInWords, APPENDIX, fundName, SEMI_ANNEX } from '/shared/finance.js';
+import { amountInWords, APPENDIX, fundName, SEMI_ANNEX, manilaDate } from '/shared/finance.js';
 import { fin, num, isStaff } from '../state.js';
 import { RFQ_FORMS, RFQ_BACK } from './rfq.js';
 import { routingSlip } from './routing.js';
@@ -60,8 +60,8 @@ const FORMS = {
       <div class="f-box"><strong>A.</strong> Certified: Expenses/Cash Advance necessary, lawful and incurred under my direct supervision.${signBox('', d.boxA)}</div>
       <div class="f-box"><strong>B.</strong> Accounting Entry:
         <table class="f-table"><thead><tr><th>Account title</th><th>UACS code</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody>${d.entry.map((l) => html`<tr><td class="${l.credit ? 'indent' : ''}">${l.title}</td><td>${l.uacs}</td><td class="num">${l.debit ? num(l.debit) : ''}</td><td class="num">${l.credit ? num(l.credit) : ''}</td></tr>`)}</tbody></table></div>
-      <div class="f-signs"><div class="f-box"><strong>C.</strong> Certified: ☒ Cash available ☒ Subject to Authority to Debit Account (when applicable) ☒ Supporting documents complete and amount claimed proper.${signBox('', d.certifiedBy ? { name: d.certifiedBy.name, title: d.certifiedBy.title } : sig('accountant'), html`<span class="f-cap">Date: ${d.certifiedBy ? fmtDate(d.certifiedBy.at.slice(0, 10)) : ''}</span>`)}</div>
-        <div class="f-box"><strong>D.</strong> Approved for payment: <em>${amountInWords(d.net)}</em>${signBox('', d.approvedBy ? { name: d.approvedBy.name, title: d.approvedBy.title } : sig('head'), html`<span class="f-cap">Date: ${d.approvedBy ? fmtDate(d.approvedBy.at.slice(0, 10)) : ''}</span>`)}</div></div>
+      <div class="f-signs"><div class="f-box"><strong>C.</strong> Certified: ☒ Cash available ☒ Subject to Authority to Debit Account (when applicable) ☒ Supporting documents complete and amount claimed proper.${signBox('', d.certifiedBy ? { name: d.certifiedBy.name, title: d.certifiedBy.title } : sig('accountant'), html`<span class="f-cap">Date: ${d.certifiedBy ? fmtDate(manilaDate(d.certifiedBy.at)) : ''}</span>`)}</div>
+        <div class="f-box"><strong>D.</strong> Approved for payment: <em>${amountInWords(d.net)}</em>${signBox('', d.approvedBy ? { name: d.approvedBy.name, title: d.approvedBy.title } : sig('head'), html`<span class="f-cap">Date: ${d.approvedBy ? fmtDate(manilaDate(d.approvedBy.at)) : ''}</span>`)}</div></div>
       <div class="f-box"><strong>E.</strong> Receipt of payment
         <table class="f-table f-kv"><tbody><tr><th>Check/ADA no.</th><td>${d.checkNo || d.lddapNo || ''}</td><th>Date</th><td class="nowrap">${fmtDate(d.paidDate)}</td><th>Bank name and account no.</th><td>${d.payee.bankName || ''} ${d.payee.bankAccount || ''}</td></tr>
         <tr><th>Signature</th><td></td><th>Date</th><td>${d.receipt ? fmtDate(d.receipt.date) : ''}</td><th>Printed name</th><td>${d.receipt?.receivedBy || ''}</td></tr>

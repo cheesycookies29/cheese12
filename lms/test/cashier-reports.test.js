@@ -137,18 +137,24 @@ test('PL-36/37: the Report of Checks Issued by day, month and year; cancelled ch
   assert.equal(again.doc.certs[1].name, 'Ms. Nora Villa', 'the draft shows today\'s head');
   assert.deepEqual((await f.cash.get(`/api/finance/cash-report-versions/${v1.id}`)).doc.certs[1].name, 'Mr. Ramon Dela Paz');
 
-  // A later void changes the month: the screen says so; certifying again needs a reason and keeps version 1.
-  await f.acct.post(`/api/finance/dvs/${dv2.id}/void-payment`, { reason: 'stale', date: '2026-08-08' });
+  // The certified month is closed: a cancellation dated into it is refused; dated after it, it is recorded
+  // and the certified month stays as signed.
+  await assert.rejects(f.acct.post(`/api/finance/dvs/${dv2.id}/void-payment`, { reason: 'stale', date: '2026-08-08' }), /The RCI for DBP Naga – MDS · MDS-2001-77, August 2026, is certified, and this would change it\. A certified period is closed: date this after August 31, 2026/);
+  await f.acct.post(`/api/finance/dvs/${dv2.id}/void-payment`, { reason: 'stale', date: '2026-09-01' });
+  assert.equal((await f.cash.get(`/api/finance/cash-reports/rci?${q}`)).changed, false);
+  // What the report prints changes another way (the payee's name on its card): the screen says so; certifying
+  // again needs a reason and keeps version 1.
+  await f.acct.put(`/api/finance/cards/${f.janitor.id}`, { name: 'CleanPro Services Co.' });
   assert.equal((await f.cash.get(`/api/finance/cash-reports/rci?${q}`)).changed, true);
   await assert.rejects(f.cash.post('/api/finance/cash-reports/rci/certify', { account: f.mds.id, period: 'month', month: '2026-08' }), /give the reason/);
-  const v2 = await f.cash.post('/api/finance/cash-reports/rci/certify', { account: f.mds.id, period: 'month', month: '2026-08', reason: 'Check 000103 cancelled (stale)' });
+  const v2 = await f.cash.post('/api/finance/cash-reports/rci/certify', { account: f.mds.id, period: 'month', month: '2026-08', reason: 'Payee name corrected on the card' });
   assert.equal(v2.version, 2);
   assert.equal(v2.doc.certs[1].name, 'Ms. Nora Villa');
   const listed = (await f.cash.get(`/api/finance/cash-reports/rci?${q}`)).versions;
   assert.deepEqual(listed.map((x) => [x.version, Boolean(x.supersededBy)]), [[2, false], [1, true]]);
-  assert.equal(listed[0].reason, 'Check 000103 cancelled (stale)');
+  assert.equal(listed[0].reason, 'Payee name corrected on the card');
   assert.match((await f.cash.get(`/api/finance/cash-report-versions/${v1.id}`)).doc.status, /REPLACED/);
-  assert.ok((await f.acct.get('/api/finance/audit?q=Report of Checks Issued')).some((a) => /version 2, replaces version 1: Check 000103 cancelled/.test(a.action)));
+  assert.ok((await f.acct.get('/api/finance/audit?q=Report of Checks Issued')).some((a) => /version 2, replaces version 1: Payee name corrected/.test(a.action)));
 
   // Excel: the certified version as signed, and the draft.
   const file = await f.cash.get(`/api/finance/cash-report-versions/${v1.id}/xlsx`);

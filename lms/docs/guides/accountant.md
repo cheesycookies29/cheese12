@@ -68,7 +68,7 @@ Try this with the demo school: sign in as `accountant.demo` (password `demo1234`
 
 A missing attachment does not stop Box C: the reason is kept on the voucher (*certified with 1 required attachment missing… Reason: …*) and in the audit trail. Whether the reason is asked for is set in **Control panel → Routing & attachments** (off until you switch it on; the list is shown either way). The paper documents remain the official copies.
 
-The voucher is numbered and moves to **For approval (Box D)**. ATLAS checks again that the obligation still has the balance and that the cash is available (the cash account's balance less vouchers already approved). If not, it says *Not enough cash…* and nothing changes. If the voucher is wrong, choose **Cancel voucher…** and give the reason; its charges go back to the obligation.
+The voucher is numbered and moves to **For approval (Box D)**. ATLAS checks again that the obligation still has the balance and that the cash is available (the cash account's balance less vouchers already approved; for a voucher paid in cash, the advance of the special disbursing officer it names, less that officer's other vouchers, never another officer's cash). If not, it says *Not enough cash…* and nothing changes. If the voucher is wrong, choose **Cancel voucher…** and give the reason; its charges go back to the obligation.
 
 ### Post a journal entry
 
@@ -188,6 +188,8 @@ Once nothing is outstanding, the advance leaves the **Outstanding** tab and show
 
 The payment entry is reversed and the voucher goes back to *to pay*. The voided check's number is used up: it is never issued again, on this voucher or another, so the cashier pays with the next check. Payments on an LDDAP-ADA are corrected with the bank, not here.
 
+Date the void on or after the day you find the problem. A date inside the period of a certified cash report (the Report of Checks Issued, the ACIC, FAR No. 4) is refused (*… is certified, and this would change it. A certified period is closed*): a certified period is closed, and the cancellation goes on the next report and the next ACIC.
+
 ### Check the RSPI against the books
 
 The supply office's Report of Semi-expendable Property Issued (RSPI, COA Circular 2022-004) is the basis of the entry for semi-expendable property issued. ATLAS already posts one entry per ICS issue (Dr semi-expendable expense / Cr semi-expendable inventory).
@@ -245,7 +247,7 @@ At year end, **Unreleased checks** lists the checks written but not yet received
 | **Routing & attachments** | The routing offices and who receives for each, when a document is *Too long* with one office (3 days), the largest file (10 MB, at most 15), and the **Required attachments at Box C** per kind of payment, with **At Box C, ask for the reason when a required attachment is missing** |
 | **Users** | Who has which Finance role (only an administrator changes it) |
 
-A fund cluster, office, PAP, bank account or ATC that documents already use cannot be removed, and the semi-expendable threshold must stay below the capitalization threshold.
+A fund cluster, office, PAP, bank account or ATC that documents already use cannot be removed, and the semi-expendable threshold must stay below the capitalization threshold. A bank account already used by payments, entries or cash reports keeps its ledger account, fund and **Type** (its name and number may still be corrected): to move to another account, add a new bank account.
 
 ### Set the required attachments
 
@@ -257,6 +259,8 @@ A fund cluster, office, PAP, bank account or ATC that documents already use cann
 ![The routing and attachment settings](accountant-control-routing.jpg)
 
 A routing office that documents already went through cannot be removed. The responsibility centers (**Funds & offices**) are routing offices too, so an office can send its own request on.
+
+**Received** is said only by the office a document was sent to. For a responsibility center, **Who says Received for a responsibility center** names who records it: *The finance offices (anyone with Finance access)* unless you pick another group, never just anyone who can see the document.
 
 ### Approve a fee schedule
 

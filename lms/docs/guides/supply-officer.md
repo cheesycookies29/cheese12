@@ -85,9 +85,9 @@ An item can be on one RFQ at a time. While a PR is being canvassed, its PO is ma
 
 1. On the issued RFQ, choose **Record sent to**.
 2. Pick the date and how it went (**By hand**, **By email** and so on), tick the suppliers and choose **Record**. Blacklisted suppliers are not listed; add a new supplier in the **Card file** first.
-3. When a quotation comes in, choose **Record quotation**. Pick the supplier and the date received, and type the unit price for each item (leave blank an item they did not quote). Choose **Record**.
+3. When a quotation comes in, choose **Record quotation**. Pick the supplier, the date received and the **Time received** (it starts at the current time; change it for a quotation that came in earlier), and type the unit price for each item (leave blank an item they did not quote). Choose **Record**.
 
-A price above the item's ABC shows *Above ABC*; a quotation received after the deadline shows *Late*. Both are kept but cannot win. If the BAC finds a quotation not responsive (for example the specifications are not met), choose **Not responsive** under it and give the reason; **Reinstate** reverses it. To correct a quotation, choose **Change** and give the reason. A wrong entry in **Sent to** is struck out with a reason, never deleted.
+A price above the item's ABC shows *Above ABC*; a quotation received after the deadline (a later day, or the deadline day after the deadline's time) shows *Late*. Both are kept but cannot win. If the BAC finds a quotation not responsive (for example the specifications are not met), choose **Not responsive** under it and give the reason; **Reinstate** reverses it. To correct a quotation, choose **Change** and give the reason. A wrong entry in **Sent to** is struck out with a reason, never deleted.
 
 ### Prepare the abstract of quotations
 
@@ -96,7 +96,7 @@ A price above the item's ABC shows *Above ABC*; a quotation received after the d
 3. If two suppliers quoted the same lowest price, the BAC breaks the tie by drawing lots: pick the winner in the list.
 4. Add remarks and choose **Prepare abstract**.
 
-The abstract gets its own number and shows *Waiting for award*; the RFQ is *For award* and takes no more quotations. Choose **Print** for the abstract with the BAC members' signature lines (their names are in the Control panel under **Signatories**). The approving officer approves the award. To correct something first, choose **Cancel** on the abstract (with the reason): the RFQ opens again.
+The abstract gets its own number and shows *Waiting for award*; the RFQ is *For award* and takes no more quotations. Choose **Print** for the abstract with the BAC members' signature lines (their names are in the Control panel under **Signatories**). The approving officer approves the award: never someone who prepared the RFQ or the abstract, or recorded or changed a quotation on it. To correct something first, choose **Cancel** on the abstract (with the reason): the RFQ opens again.
 
 ### Make the PO from the award
 
@@ -146,7 +146,7 @@ The APP is made from the offices' approved PPMPs; you do not type its lines.
 1. Open **Annual procurement plan**. **The offices' PPMPs** shows which offices have an approved plan for the year.
 2. Choose **Consolidate the APP**. Pick the **Version** (*Indicative* takes in indicative PPMPs; *Final* takes in Final and later PPMPs only), optionally the **BAC resolution**, and choose **Consolidate**.
 3. Open the draft and check the lines by office, and the totals **By mode of procurement** and **By quarter**. If a PPMP is approved in the meantime, choose **Consolidate again**.
-4. The approving officer chooses **Approve**. You cannot approve an APP you consolidated.
+4. The approving officer chooses **Approve**. No one who consolidated the APP (you, or anyone who chose **Consolidate again**) can approve it.
 
 ![The Annual Procurement Plan and its versions](supply-officer-app.jpg)
 
@@ -257,7 +257,7 @@ The report gets its number and shows *Waiting for approval*; the approving offic
 
 Once it is approved, the items come off the books. Items already issued were expensed when issued and post nothing; an item never issued is written off as a loss. Then:
 
-1. After the disposal is carried out, open the report and choose **Record the disposition**: the date, who witnessed it, and for each item sold the official receipt number and amount.
+1. After the disposal is carried out, open the report and choose **Record the disposition**: the date, who witnessed it, and for each item sold the official receipt number and amount. To correct a disposition already recorded, choose it again and give the **Reason for the change**: the earlier one is kept under **Earlier dispositions** and in the audit trail.
 2. Choose **Print IIRUSP**. It prints on A4 landscape with the request, the inspection certificate and the witness's certificate. A report not yet approved prints *Waiting for approval: not yet approved* at the top.
 
 ### Print the RegSPI and the RSPI
@@ -312,7 +312,7 @@ The **RegSPI** and **RSPI** tabs on the same screen are described above.
 | Budget reports | Budget office reports (view) |
 | Plan vs budget | Each office's PPMP beside its allocation, what it has requested and what is obligated (view) |
 | Realignments | Budget moved from one line to another, each on its own document (view) |
-| PPMP | The offices' procurement plans and their versions; you can prepare or correct a draft for an office |
+| PPMP | The offices' procurement plans and their versions; you can prepare or correct a draft for an office (then you do not approve that version, nor would anyone else who changed it) |
 | Annual procurement plan | Consolidate the APP from the approved PPMPs, and its amendments; print it |
 | CSE price list | The year's prices of common-use supplies and equipment: add, edit, load from a CSV file |
 | Purchase requests | PRs from the offices; **Prepare PO** on an approved one |

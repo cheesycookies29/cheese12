@@ -215,12 +215,12 @@ export function registerCashRoutes(route, fx) {
     if (!d.submitted) fail('The voucher has not been submitted by the disbursing office.');
     if (!body.docsComplete) fail('Confirm that the supporting documents are complete and proper.');
     Object.assign(d, dvFields({}, d, user)); // re-check the obligation and the taxes as they are now
-    const cash = fx.cashAvailable(d.fund, d.mode, d.bankId, d.id);
+    const cash = fx.cashAvailable(d.fund, d.mode, d.bankId, d.id, d.officerId);
     if (d.net > cash.available) fail(`Not enough cash: ${cash.title} has ₱${cash.available.toLocaleString(undefined, { minimumFractionDigits: 2 })} available (after vouchers already approved); this voucher needs ₱${d.net.toLocaleString(undefined, { minimumFractionDigits: 2 })}.`);
     const date = fx.date(body.date || fx.today());
     const payee = fx.byId(D().finCards, d.payeeId) || {};
     if (d.mode === 'ada' && !payee.bankAccount) fail(`${payee.name || 'The payee'} has no bank account on their card. Add it before certifying a voucher paid by LDDAP-ADA.`);
-    fx.routing?.atBoxC(d, body, user); // the required attachments: a reason when one is missing (server/finance-routing.js)
+    fx.routing.atBoxC(d, body, user); // the required attachments: a reason when one is missing (server/finance-routing.js)
     d.payTo = { bankName: payee.bankName || '', bankAccount: payee.bankAccount || '', at: iso() };
     Object.assign(d, { status: 'certified', no: fx.nextNo('dv', { fund: d.fund, date }), certifiedBy: { id: user.id, name: user.name, title: fx.signatory('accountant').title, at: iso() }, docsComplete: true });
     fx.audit(user, `Certified DV ${d.no} (Box C)`, { kind: 'dv', ref: d.id });
@@ -245,7 +245,7 @@ export function registerCashRoutes(route, fx) {
     fx.assertOpen(date);
     if (d.kind === 'advance' && unsettled(d.payeeId).some((a) => a.id !== d.id && a.outstanding > 0 && a.no !== '(not yet paid)')) fail(`${fx.cardName(d.payeeId)} has an unsettled cash advance; liquidate it first.`);
     if (date < d.date) fail('Payment is dated before the voucher.');
-    const cash = fx.cashAvailable(d.fund, d.mode, d.bankId, d.id);
+    const cash = fx.cashAvailable(d.fund, d.mode, d.bankId, d.id, d.officerId);
     if (d.net > cash.balance) fail(`Not enough cash in ${cash.title} (₱${cash.balance.toLocaleString(undefined, { minimumFractionDigits: 2 })}).`);
     const j = fx.postJournal({
       date, fund: d.fund, journal: d.mode === 'check' || d.mode === 'bank' ? 'CKDJ' : 'CDJ', user,
@@ -266,7 +266,10 @@ export function registerCashRoutes(route, fx) {
       if (same.some((x) => x.id !== d.id && x.status === 'paid' && x.checkNo === checkNo)) fail(`Check ${checkNo} was already issued.`);
       if (same.some((x) => (x.voided || []).some((v) => v.checkNo === checkNo))) fail(`Check ${checkNo} was voided; a voided check number is not issued again. Use the next check.`);
     }
-    payDv(d, user, { date: fx.date(body.date || fx.today()), checkNo });
+    const date = fx.date(body.date || fx.today());
+    const certified = fx.cashReports.watch(date); // a certified cash report's period is closed (server/finance-cash-reports.js)
+    payDv(d, user, { date, checkNo });
+    certified();
     fx.audit(user, `Paid DV ${d.no}${checkNo ? ` by check ${checkNo}` : ''}`, { kind: 'dv', ref: d.id });
     save();
     return dvView(d);
@@ -279,10 +282,13 @@ export function registerCashRoutes(route, fx) {
     if (D().finLiquidations.some((l) => l.dvId === d.id)) fail('This advance is already partly liquidated.');
     const reason = text(body.reason, 300) || fail('Give the reason (spoiled, stale, cancelled).');
     if (d.taxTotal && D().finRemittances.some((r) => r.fund === d.fund && r.month === d.paidDate.slice(0, 7))) fail(`The taxes withheld in ${fx.monthLabel(d.paidDate.slice(0, 7))} were already remitted and certified (2307); correct this payment with a journal entry instead.`);
-    const rev = fx.reverseJournal(fx.byId(D().finJournals, d.journalId), user, `Check ${d.checkNo} ${reason}`, fx.date(body.date || fx.today()));
+    const date = fx.date(body.date || fx.today());
+    const certified = fx.cashReports.watch(date);
+    const rev = fx.reverseJournal(fx.byId(D().finJournals, d.journalId), user, `Check ${d.checkNo} ${reason}`, date);
     // on: the day it was cancelled; amount and bankId: what the Report of Checks Issued and the ACIC show for it.
     d.voided = [...(d.voided || []), { checkNo: d.checkNo, date: d.paidDate, reason, by: user.name, on: rev.date, amount: d.net, bankId: d.bankId || null }];
     Object.assign(d, { status: 'approved', paidDate: null, checkNo: '', journalId: null, receipt: null });
+    certified();
     fx.audit(user, `Voided payment of DV ${d.no}: ${reason}`, { kind: 'dv', ref: d.id });
     save();
     return dvView(d);
@@ -338,9 +344,11 @@ export function registerCashRoutes(route, fx) {
     }
     const date = fx.date(body.date || fx.today());
     if (body.bankId && S().bankAccounts.find((b) => b.id === body.bankId)?.fund !== fund) fail(`Pick a fund ${fund} account for this list.`);
+    const certified = fx.cashReports.watch(date);
     const l = { id: randomUUID(), no: fx.nextNo('lddap', { fund, date }), date, fund, dvIds: dvs.map((d) => d.id), total: sum(dvs, (d) => d.net), bankId: body.bankId || null, createdBy: user.name, createdAt: iso() };
     D().finLddaps.push(l);
     for (const d of dvs) payDv(d, user, { date, lddapId: l.id });
+    certified();
     fx.audit(user, `Issued LDDAP-ADA ${l.no}: ${dvs.length} voucher${dvs.length === 1 ? '' : 's'}, ₱${l.total.toLocaleString()}`, { kind: 'lddap', ref: l.id });
     save();
     return lddapView(l);
@@ -469,6 +477,7 @@ export function registerCashRoutes(route, fx) {
     const month = /^\d{4}-\d{2}$/.test(body.month || '') ? body.month : fail('Pick the month.');
     const fund = fx.fund(String(body.fund || ''));
     const date = fx.date(body.date || fx.today());
+    const certified = fx.cashReports.watch(date);
     const withheld = sum(paidIn(`${month}-01`, fx.monthEnd(month)).filter((d) => d.fund === fund), (d) => d.taxTotal);
     const already = sum(D().finRemittances.filter((r) => r.month === month && r.fund === fund), (r) => r.amount);
     // Never more than is owed to BIR on the books (a voided and re-paid voucher must not be remitted twice).
@@ -484,6 +493,7 @@ export function registerCashRoutes(route, fx) {
     const r = { id: randomUUID(), month, fund, date, amount, mode, ref, journalId: j.id, by: user.name, at: iso() };
     j.source.id = r.id;
     D().finRemittances.push(r);
+    certified();
     save();
     return r;
   });
@@ -504,7 +514,9 @@ export function registerCashRoutes(route, fx) {
     const collector = fx.byId(D().users, body.collectorId) || fail('Pick the collecting officer.');
     if (!userCan(collector, 'finance.collect')) fail(`${collector.name} is not a collecting officer (needs the Revenue permission).`);
     const b = { id: randomUUID(), form, from, to, next: from, fund: fx.fund(String(body.fund || '05')), collectorId: collector.id, issuedDate: fx.date(body.date || fx.today()), status: 'active', createdBy: user.name };
+    const certified = fx.cashReports.watch(b.issuedDate);
     D().finBooklets.push(b);
+    certified();
     fx.audit(user, `Issued AF ${form} booklet ${from}–${to} to ${collector.name}`, { kind: 'booklet', ref: b.id });
     save();
     return bookletView(b);
@@ -561,9 +573,11 @@ export function registerCashRoutes(route, fx) {
       lines, total: sum(lines, (l) => l.amount), mode, checkNo: mode === 'check' ? text(body.checkNo, 30) || fail('Check number is required.') : '', bank: text(body.bank, 80),
       collectorId: user.id, collectorName: user.name, status: 'issued', rcdId: null, createdAt: iso(),
     };
+    const certified = fx.cashReports.watch(date);
     b.next += 1;
     if (b.next > b.to) b.status = 'used';
     D().finReceipts.push(r);
+    certified();
     fx.audit(user, `Issued O.R. ${r.no} to ${payorName}: ₱${r.total.toLocaleString()}`, { kind: 'receipt', ref: r.id });
     save();
     return receiptView(r);

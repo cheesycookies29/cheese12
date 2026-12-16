@@ -105,7 +105,7 @@ ATLAS posts the entry (Dr Cash – MDS, Regular / Cr Subsidy from National Gover
 
 1. Open **Budget & allotments** and choose the **By office** tab (set the year and fund if needed).
 2. On the allotment, choose **Allocate**.
-3. Leave **From** as *Not allocated yet*, pick the office under **To**, and enter the amount, the date, the reference (the FRA or memorandum number) and, if you like, a reason.
+3. Leave **From** as *Not allocated yet*, pick the office under **To**, and enter the amount, the date, the reference (the FRA or memorandum number) and, if you like, a reason. The date is today or earlier: an allocation is recorded on the day it is made, never ahead.
 4. Choose **Record**.
 
 The office's row shows its **Allocated** amount and its **Balance**. Repeat for each office. The shares together can never be more than the allotment; what you do not allocate stays under **Not allocated**. If an office with no share yet has already obligated part of the allotment (before you distributed it), that part is not free to allocate to another office: allocate to that office first, and its share takes its obligations along.

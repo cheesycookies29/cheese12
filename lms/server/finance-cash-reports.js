@@ -18,7 +18,7 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { text, DATE_RE } from './util.js';
 import { userCan } from '../shared/roles.js';
-import { round2, sum, classOf, coObject, fundName, amountInWords, ALLOTMENT_CLASSES } from '../shared/finance.js';
+import { round2, sum, classOf, coObject, fundName, amountInWords, ALLOTMENT_CLASSES, manilaDate } from '../shared/finance.js';
 import { docRows, docFileName } from '../shared/report-doc.js';
 import { xlsx, XLSX_TYPE } from './xlsx.js';
 
@@ -179,7 +179,7 @@ export function registerCashReportRoutes(route, fx) {
     }
     return out;
   }
-  const agreementLine = (a) => `COA auditor: ${a.coaRef}, ${long(a.coaDate)}${a.coaAuditor ? ` (${a.coaAuditor})` : ''}; bank: ${a.bankRef}, ${long(a.bankDate)}${a.bankName ? ` (${a.bankName})` : ''}; recorded by ${a.recordedBy} on ${long(a.at.slice(0, 10))}`;
+  const agreementLine = (a) => `COA auditor: ${a.coaRef}, ${long(a.coaDate)}${a.coaAuditor ? ` (${a.coaAuditor})` : ''}; bank: ${a.bankRef}, ${long(a.bankDate)}${a.bankName ? ` (${a.bankName})` : ''}; recorded by ${a.recordedBy} on ${long(manilaDate(a.at))}`;
 
   // Checks already advised on an ACIC that stands (not replaced), for an account: issued and cancelled.
   function advised(accountId, exceptKey) {
@@ -288,12 +288,14 @@ export function registerCashReportRoutes(route, fx) {
     const totalCancelled = round2(sum(rows.filter((r) => r.cancelled), (r) => r.cells[4]));
     let columns = [{ label: 'Check no.' }, { label: 'Date of issue' }, { label: 'Payee', wrap: true }, { label: 'UACS object code', field: 'objectCode' }, { label: 'Amount', money: true }, { label: 'Remarks', wrap: true }];
     let tableRows = rows;
-    let foot = [{ cells: ['Total, checks issued', `${valid.length}`, '', '', total, ''] }, { cells: ['Total, checks cancelled', `${rows.length - valid.length}`, '', '', totalCancelled, ''] }];
+    // The counts are numbers (Excel adds them up); counts: their cells, which the fingerprint reads as
+    // before, when they were text, so an ACIC certified then does not show as changed.
+    let foot = [{ cells: ['Total, checks issued', valid.length, '', '', total, ''], counts: [1] }, { cells: ['Total, checks cancelled', rows.length - valid.length, '', '', totalCancelled, ''], counts: [1] }];
     if (hidden.objectCode) {
       const keep = (cells) => cells.filter((_, i) => i !== 3);
       columns = keep(columns);
       tableRows = rows.map((r) => ({ ...r, cells: keep(r.cells) }));
-      foot = foot.map((r) => ({ cells: keep(r.cells) }));
+      foot = foot.map((r) => ({ cells: keep(r.cells), counts: r.counts }));
     }
     const header = [['Entity name', entityName()], ['Fund cluster', `${a.fund} · ${fundName(a.fund)}`]];
     if (!hidden.acicNo) header.push(['ACIC no.', no || '(given when issued)']);
@@ -435,10 +437,10 @@ export function registerCashReportRoutes(route, fx) {
     if (n) certs.splice(1, 0, { role: 'noted', ...n });
     return certs;
   }
-  const fingerprint = (doc) => createHash('sha256').update(JSON.stringify((doc.tables || []).map((t) => [t.rows.map((r) => r.cells), (t.foot || []).map((r) => r.cells)]))).digest('hex').slice(0, 20);
+  const fingerprint = (doc) => createHash('sha256').update(JSON.stringify((doc.tables || []).map((t) => [t.rows.map((r) => r.cells), (t.foot || []).map((r) => (r.counts ? r.cells.map((c, i) => (r.counts.includes(i) ? String(c) : c)) : r.cells))]))).digest('hex').slice(0, 20);
   const versionSummary = (r) => ({ id: r.id, kind: r.kind, title: KINDS[r.kind].title, no: r.no || '', version: r.version, label: r.periodLabel, from: r.params.from, to: r.params.to, account: r.params.account || '', fund: r.params.fund || '', collectorId: r.params.collectorId || '', accountLabel: r.accountLabel || '', certifiedBy: r.certifiedBy, reason: r.reason || '', supersededBy: r.supersededBy || null, supersededAt: r.supersededAt || null, total: r.doc.total ?? null });
   const current = (key) => D().finCashReports.filter((r) => r.key === key && !r.supersededBy).at(-1) || null;
-  const statusLine = (r) => `Certified${r.version > 1 ? ` (version ${r.version})` : ''} by ${r.certifiedBy.name} on ${long(r.certifiedBy.at.slice(0, 10))}${r.supersededBy ? ' · REPLACED by a later version' : ''}`;
+  const statusLine = (r) => `Certified${r.version > 1 ? ` (version ${r.version})` : ''} by ${r.certifiedBy.name} on ${long(r.certifiedBy.date || manilaDate(r.certifiedBy.at))}${r.supersededBy ? ' · REPLACED by a later version' : ''}`;
   const frozen = (r) => ({ ...r.doc, status: statusLine(r) });
 
   // GET: the report as it stands now, with its certified versions (if any).
@@ -504,7 +506,7 @@ export function registerCashReportRoutes(route, fx) {
       id: randomUUID(), kind: params.kind, key: r.key, params: r.params, version: (prev?.version || 0) + 1, no: finalNo,
       periodLabel: r.period.label, accountLabel: acct ? accountLabel(acct) : r.collector ? r.collector.name : r.params.fund ? `Fund ${r.params.fund}` : 'All collecting officers',
       doc: { ...r.doc, certs }, fingerprint: fingerprint(r.doc), ...(r.checkKeys ? { checkKeys: r.checkKeys } : {}),
-      certifiedBy: { id: user.id, name: user.name, at: iso() }, reason: prev ? reason : '', supersedes: prev?.id || null, supersededBy: null, createdAt: iso(),
+      certifiedBy: { id: user.id, name: user.name, at: iso(), date: manilaDate(iso()) }, reason: prev ? reason : '', supersedes: prev?.id || null, supersededBy: null, createdAt: iso(),
     };
     if (prev) Object.assign(prev, { supersededBy: rec.id, supersededAt: iso() });
     D().finCashReports.push(rec);
@@ -587,8 +589,31 @@ export function registerCashReportRoutes(route, fx) {
     return { hidden: Object.keys(acicHidden()) };
   });
 
-  // For the settings and the demo.
-  fx.cashReports = { accountChoices, bankKind, live };
+  // A certified report stands as it was signed: a payment, a voided check, an LDDAP-ADA, a tax remittance,
+  // a receipt or a booklet dated into the period of a certified report, that would change it, is refused
+  // (owner decision 2026-12-16: refuse, never re-certify on the fly). It is dated in a period not yet
+  // certified instead; a correction of a certified period goes on the next one (a cancelled check is on the
+  // next ACIC). watch(date) is called before the change, and what it returns after it (the request then
+  // fails and Finance's records are put back, server/api.js).
+  function watch(date) {
+    const list = D().finCashReports.filter((r) => !r.supersededBy && r.params.to >= date);
+    const now = (r) => {
+      try {
+        return fingerprint(live(r.kind, r.params).doc);
+      } catch {
+        return null; // a report that cannot be built now (e.g. its account is gone) is not compared
+      }
+    };
+    const before = list.map(now);
+    return () => list.forEach((r, i) => {
+      if (before[i] === null || now(r) === before[i]) return;
+      const k = KINDS[r.kind];
+      fail(`The ${r.kind === 'acic' ? `ACIC ${r.no}` : k.short} for ${r.accountLabel}, ${r.periodLabel}, is certified${r.version > 1 ? ` (version ${r.version})` : ''}, and this would change it. A certified period is closed: date this after ${long(r.params.to)}, in a period not yet certified.`);
+    });
+  }
+
+  // For the settings, the demo, and the payments (watch).
+  fx.cashReports = { accountChoices, bankKind, live, watch };
 }
 
 // ----- Demo (server/finance-demo.js calls this last): the MDS sub-account, the head who notes, one

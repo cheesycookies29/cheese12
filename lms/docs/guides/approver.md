@@ -74,7 +74,7 @@ To turn a request down, choose **Cancel**, give the reason and choose **Cancel r
 2. Check the **Comparison**: each supplier's prices, the ABC, and why a quotation cannot win (*Above ABC*, *Late*, *Not responsive*). The recommended supplier has the lowest calculated responsive quotation.
 3. Choose **Approve award**, check the date and choose **Approve award**.
 
-The supply office then makes the PO from the award. You cannot approve an award on a canvass you prepared. To refuse, choose **Cancel** and give the reason; the RFQ opens again for the supply office. An award can be cancelled only while no PO is made from it.
+The supply office then makes the PO from the award. You cannot approve an award on a canvass you took part in: you prepared the RFQ or the abstract, or recorded or changed a quotation on it (*You took part in this canvass…*); another approving officer approves it. To refuse, choose **Cancel** and give the reason; the RFQ opens again for the supply office. An award can be cancelled only while no PO is made from it.
 ### Approve or return a PPMP
 
 1. On the **Dashboard**, **Waiting for you** lists the PPMPs to approve; or open **PPMP**, then the **For approval** tab.
@@ -83,7 +83,7 @@ The supply office then makes the PO from the award. You cannot approve an award 
 
 ![A PPMP waiting for approval](approver-ppmp.jpg)
 
-To send it back, choose **Return**, say what is to be corrected and choose **Return to the preparer**. You cannot approve a PPMP you prepared or submitted.
+To send it back, choose **Return**, say what is to be corrected and choose **Return to the preparer**. You cannot approve a PPMP you prepared, changed or submitted (*You cannot approve a PPMP you prepared, changed or submitted*); another approving officer approves it.
 
 ### Approve the Annual Procurement Plan
 
@@ -91,7 +91,7 @@ To send it back, choose **Return**, say what is to be corrected and choose **Ret
 2. Check the lines by office, the totals by mode of procurement and by quarter, and, for an amendment, **What changed**.
 3. Choose **Approve**. It becomes the current APP; the version before it is kept.
 
-If a PPMP was approved after the draft was made, ATLAS asks the supply office to choose **Consolidate again** first.
+If a PPMP was approved after the draft was made, ATLAS asks the supply office to choose **Consolidate again** first. You cannot approve an APP you consolidated, even once someone else consolidated it again.
 
 ### Approve a realignment
 

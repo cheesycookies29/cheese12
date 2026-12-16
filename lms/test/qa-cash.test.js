@@ -71,16 +71,17 @@ test('QA cash: a cash report is certified only once its period is over (never a 
   assert.equal(v.total, 9500);
 });
 
-test('QA cash: a check cancelled with a date inside a period already advised still goes on the next ACIC', async () => {
+test('QA cash: a check cancelled after it was advised goes on the next ACIC; the cancellation is never dated inside the period already advised', async () => {
   const env = setup();
   const f = await office(env);
   const dv = await f.check(10000, '2026-08-03', '000501');
   const a1 = await f.cash.post('/api/finance/cash-reports/acic/certify', { account: f.mds.id, period: 'range', from: '2026-08-01', to: '2026-08-05' });
   assert.deepEqual(a1.doc.tables[0].rows.map((r) => r.cells[0]), ['000501']);
-  // The Chief Accountant voids it on the 10th but dates the cancellation the 4th (inside the ACIC sent).
-  await f.acct.post(`/api/finance/dvs/${dv.id}/void-payment`, { reason: 'Spoiled, found on the 10th', date: '2026-08-04' });
+  // The Chief Accountant voids it on the 10th: dating the cancellation the 4th (inside the ACIC sent) is refused.
+  await assert.rejects(f.acct.post(`/api/finance/dvs/${dv.id}/void-payment`, { reason: 'Spoiled, found on the 10th', date: '2026-08-04' }), new RegExp(`The ACIC ${a1.no} for DBP Naga – MDS · MDS-2001-77, August 1, 2026 to August 5, 2026, is certified, and this would change it`));
+  await f.acct.post(`/api/finance/dvs/${dv.id}/void-payment`, { reason: 'Spoiled, found on the 10th', date: '2026-08-10' });
   const d = await f.cash.get(`/api/finance/cash-reports/acic?account=${f.mds.id}&period=day&date=2026-08-10`);
-  assert.deepEqual(d.doc.tables[0].rows.map((r) => [r.cells[0], r.cancelled, r.cells[5]]), [['000501', true, 'Cancelled August 4, 2026']]);
+  assert.deepEqual(d.doc.tables[0].rows.map((r) => [r.cells[0], r.cancelled, r.cells[5]]), [['000501', true, 'Cancelled August 10, 2026']]);
   const a2 = await f.cash.post('/api/finance/cash-reports/acic/certify', { account: f.mds.id, period: 'day', date: '2026-08-10' });
   assert.equal(a2.no, '2026-08-0002');
   // Advised once: not again on a later ACIC.

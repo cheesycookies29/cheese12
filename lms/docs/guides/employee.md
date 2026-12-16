@@ -319,6 +319,8 @@ The PPMP (Project Procurement Management Plan) lists what your office plans to b
 
 A returned plan is a draft again, with what is to be corrected at the top: correct it and submit it again. The approved plan shows, for each line, what has been requested and what is left.
 
+Under **PPMP** you see the plans you prepared, changed or submitted. Other offices' plans, the school's Annual Procurement Plan and **Plan vs budget** are for the finance offices. To request a purchase, you do not need to open the plan: the purchase request lists the lines of your office's approved PPMP and what is left of each. The **CSE price list** stays open to every employee. Whoever prepared, changed or submitted a version does not approve it.
+
 ![An approved PPMP: what is requested and what is left on each line](employee-ppmp.jpg)
 
 ### Change an approved PPMP
@@ -370,7 +372,7 @@ Groups are for employees only. See [Chat with someone](getting-started#chat-with
 | Ratings to do | Only when HR names you on a job opening's selection board: the applicants you rate (see [the assessor's guide](assessor)) |
 | My accountabilities | In Finance: property in your custody, cash advances, receipts issued to you |
 | Supply & purchase requests | In Finance: request supplies (RIS) or a purchase (PR), and follow them |
-| PPMP | In Finance: your office's procurement plan for the year (prepare, submit, amend), the school's **Annual procurement plan** and the **CSE price list** |
+| PPMP | In Finance: the procurement plans you prepared for your office (prepare, submit, amend) and the **CSE price list** |
 
 ## Questions
 

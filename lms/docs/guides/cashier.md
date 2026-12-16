@@ -66,6 +66,8 @@ Try this with the demo school: sign in as `cashier.demo` (password `demo1234`).
 
 The voucher goes to the Chief Accountant's **For certification (Box C)** list. A late delivery's liquidated damages are already under **Other deductions**.
 
+Paid in cash, the voucher names the officer under **Paid by (special disbursing officer)**, and it comes out of that officer's own cash advance: at Box C, ATLAS checks the cash that officer still holds (less their vouchers already certified), never the other officers' advances.
+
 ### Pay a voucher
 
 1. Open **Disbursement vouchers → To pay** and open the voucher.
@@ -82,7 +84,7 @@ When papers reach the Cashier's Office (a claim with its supporting documents, a
 3. When you hand them on, choose **Forward…**, pick the office (the Accounting Office for Box C, for example) and choose **Forward**. That office is told in its notifications and says **Received** when the papers reach it.
 4. When a document stops with you, choose **File**.
 
-The date and time are the server's, never typed, and your name is recorded with each entry. **Time with each office** under the log shows how long each office kept it. The printed voucher carries the routing slip under Box E.
+**Received** is said only by the office the papers were sent to (or, for papers with no routing yet, by the first office that logs them): papers sent to another office are received there. The date and time are the server's, never typed, and your name is recorded with each entry. **Time with each office** under the log shows how long each office kept it. The printed voucher carries the routing slip under Box E.
 
 ### Attach files to a voucher
 
@@ -125,16 +127,20 @@ The Report of Checks Issued (RCI, Appendix 35) lists every check you wrote on on
 
 ![The Report of Checks Issued for a year](cashier-cash-reports.jpg)
 
-The result: the certified copy is kept as it was signed, names and figures included, and **Print**, **Excel** and **CSV** give that copy. If a check is paid or cancelled later in the period, ATLAS says *The books have changed since it was certified*; choose **Certify a new version** and write the **Reason for the new version**. The earlier version stays on file, marked **Replaced**, under **All certified reports**.
+The result: the certified copy is kept as it was signed, names and figures included, and **Print**, **Excel** and **CSV** give that copy. Its period is then closed: a payment, a cancelled check, an LDDAP-ADA, a tax remittance, an official receipt or a booklet dated inside it, that would change the report, is refused (*The RCI for … is certified, and this would change it. A certified period is closed: date this after …*). Date it after the period instead; a check cancelled later goes on the next report. If the report still changes another way (a payee's name corrected on their card), ATLAS says *The books have changed since it was certified*; choose **Certify a new version** and write the **Reason for the new version**. The earlier version stays on file, marked **Replaced**, under **All certified reports**.
+
+The date beside *Certified by* is the date in the Philippines, also for a report certified early in the morning.
 
 ### Advise the bank of checks issued (ACIC)
 
 Checks on an MDS sub-account are advised to the bank on the Advice of Checks Issued and Cancelled (ACIC, Appendix 39). Only an account marked *MDS sub-account* in the Control panel has one.
 
 1. Open **Cash reports** and choose the **ACIC** tab.
-2. Pick the MDS **Bank account** and the day (**A day**), or **From – to** for several days, and choose **Show**. Checks already on an earlier ACIC are left out; a check cancelled after it was advised comes back as cancelled, on the next ACIC, even when the cancellation is dated back into a period already advised.
+2. Pick the MDS **Bank account** and the day (**A day**), or **From – to** for several days, and choose **Show**. Checks already on an earlier ACIC are left out; a check cancelled after it was advised comes back as cancelled, on the next ACIC (the cancellation is dated after the period already advised: ATLAS refuses a date inside it).
 3. Check the lines and the totals, then choose **Issue ACIC** and **Issue**. The ACIC gets the next number (*2026-08-0001*), and the NCA number, object codes and the bank's *Received by*, *Verified by* and *Posted by* lines are filled in.
 4. Choose **Print** and send the signed copies to the bank with the checks.
+
+Issue the day's ACIC after the day's last check: once it is issued, a check dated that day would change it and is refused (date it the next day, on the next ACIC). In the Excel file the counts of checks issued and cancelled are numbers.
 
 The Chief Accountant certifies it correct and the head of the agency approves it (their names come from **Control panel → Signatories**). No field of the ACIC can be left off unless the Chief Accountant has recorded the COA auditor's and the bank's written agreement: see [Leave a field off the ACIC](accountant#leave-a-field-off-the-acic).
 
@@ -294,6 +300,10 @@ To write first to a student, parent or employee at your campus, choose **New**, 
 **ATLAS says "You have no Official Receipt booklet for fund 05".** Issue yourself a booklet for that fund under **Accountable forms** first.
 
 **Why can't I change a certified Report of Checks Issued?** A certified report is kept exactly as signed. Certify a new version with the reason; the old one stays on file, marked replaced.
+
+**ATLAS says "… is certified, and this would change it."** The payment, cancellation, remittance or receipt is dated inside the period of a certified cash report (RCI, ADA issued, ACIC, FAR No. 4 or RAAF), which is closed. Date it after that period, as the message says.
+
+**ATLAS says "Not enough cash" on a cash voucher.** A cash payment comes out of the advance of the officer named on the voucher. Pick the officer who holds the cash, or grant that officer an advance first.
 
 **Who signs "Noted by"?** The head of the office the Chief Accountant picked in **Control panel → Signatories**. The head notes the report beside you; you still certify it. ATLAS refuses to certify when that office has no head, or when the head is the person certifying (*… would sign twice*): ask the Chief Accountant to fix it there.
 

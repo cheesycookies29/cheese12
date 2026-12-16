@@ -74,7 +74,7 @@ function checklistHtml(c, boxC) {
 }
 
 function folderHtml(f) {
-  const mineTransit = f.where?.state === 'transit' && f.offices.find((o) => o.code === f.where.office && o.mine);
+  const mineTransit = f.where?.state === 'transit' && f.offices.find((o) => o.code === f.where.office && o.receive);
   return html`
     ${f.checklist ? html`<section class="card req-card"><div class="card-head"><h2>${icon('clipboard', 18)} Required attachments</h2><small class="muted">${f.checklist.typeLabel}</small></div>
       ${checklistHtml(f.checklist, f.boxCCheck)}
@@ -131,7 +131,7 @@ function wireFolder(box, f, draw) {
         b.disabled = false;
       }
     } else if (act === 'receive') {
-      const mine = f.offices.filter((o) => o.mine && o.code !== holder);
+      const mine = f.offices.filter((o) => o.receive && o.code !== holder);
       modal({
         title: `Received: ${f.name}`, submitLabel: 'Received',
         body: html`<label class="field"><span>Received at</span><select name="office" required>${officeOptions(mine, f.where?.state === 'transit' ? f.where.office : mine[0]?.code)}</select><span class="hint">The date and time are the server's, and your name is recorded.</span></label>${remarks}`,
@@ -277,8 +277,9 @@ export async function routingSettingsTab(el, tabs, tab) {
     <nav class="tabs">${tabs.filter(([k]) => k === 'periods' || can('finance.settings')).map(([k, l]) => html`<a href="#/control?tab=${k}" class="${k === tab ? 'active' : ''}">${l}</a>`)}</nav>
     <form class="card" id="routing-form">
       <h2>Routing offices</h2>
-      <p class="muted small">The offices a document passes through. Only the people who do that office's work (the permission) say a document was <strong>Received</strong> there. The responsibility centers (Funds &amp; offices) are routing offices too, for anyone who can see the document.</p>
+      <p class="muted small">The offices a document passes through. Only the people who do that office's work (the permission) say a document was <strong>Received</strong> there, and only once it was sent to that office (or as its first entry). The responsibility centers (Funds &amp; offices) are routing offices too: anyone who can see the document sends it on from them, and the receipt there is recorded by the people chosen below.</p>
       ${linesTable('roffices', [{ key: 'code', label: 'Code', type: 'text', width: '130px' }, { key: 'name', label: 'Office', type: 'text' }, { key: 'permission', label: 'Who receives for it', type: 'select', options: (v) => html`${s.permissions.map(([p, l]) => option(p, l, p === v))}` }], s.offices, { min: 1, addLabel: 'Add office' })}
+      <label class="field"><span>Who says Received for a responsibility center</span><select name="requestingPermission">${option('', 'The finance offices (anyone with Finance access)', !s.requestingPermission)}${s.permissions.map(([p, l]) => option(p, l, p === s.requestingPermission))}</select><span class="hint">The requesting offices have no list of their people in ATLAS yet, so their receipt is recorded by these.</span></label>
       <div class="grid two">
         <label class="field"><span>A document is waiting too long after (days with one office)</span><input type="number" name="overdueDays" min="1" max="60" value="${s.overdueDays}" /><span class="hint">Shown on Document tracking. Calendar days.</span></label>
         <label class="field"><span>Largest file (MB)</span><input type="number" name="maxUploadMb" min="1" max="${s.maxAllowedMb}" value="${s.maxUploadMb}" /><span class="hint">At most ${s.maxAllowedMb} MB. PDFs, pictures and office documents only.</span></label>
@@ -307,7 +308,7 @@ export async function routingSettingsTab(el, tabs, tab) {
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const v = formData(form);
-    save({ offices: readLines(el, 'roffices').filter((o) => o.code || o.name), overdueDays: Number(v.overdueDays), maxUploadMb: Number(v.maxUploadMb), checkAtBoxC: Boolean(v.checkAtBoxC), checklists: lists() });
+    save({ offices: readLines(el, 'roffices').filter((o) => o.code || o.name), overdueDays: Number(v.overdueDays), maxUploadMb: Number(v.maxUploadMb), checkAtBoxC: Boolean(v.checkAtBoxC), requestingPermission: v.requestingPermission || '', checklists: lists() });
   });
   el.querySelector('#defaults')?.addEventListener('click', async () => {
     if (await confirmDialog('Put back the built-in lists of required attachments (COA Circular 2012-001) for every transaction type? Your changes to the lists are replaced.', { confirmLabel: 'Put back', danger: false })) save({ checklists: s.defaults });
