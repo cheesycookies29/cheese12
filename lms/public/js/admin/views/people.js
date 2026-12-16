@@ -121,7 +121,7 @@ export async function peopleView(el, { kind }) {
     ${pageHead(k.title, k.sub, mayManage && kind !== 'applicant' ? html`<button class="btn primary" id="add">+ Add ${kind === 'staff' ? 'account' : roleLabel(k.role).toLowerCase()}</button>` : '')}
     ${kind === 'applicant' ? html`<p class="hint" style="margin-bottom:12px">Turn the <strong>Register account</strong> button on the ${brandHome()} page on or off, and set the Terms of Use and Privacy Policy students agree to, under <a href="#/settings?section=registration">Settings & branding → Registration</a>.</p>` : ''}
     ${rows.length ? html`
-      <div class="toolbar"><input type="search" placeholder="Search" /><span class="spacer"></span><span class="muted" id="shown">${rows.length} shown</span></div>
+      <div class="toolbar"><input type="search" aria-label="Search" placeholder="Search" /><span class="spacer"></span><span class="muted" id="shown">${rows.length} shown</span></div>
       <div class="card scroll-x"><table class="table ${kind === 'student' || kind === 'teacher' ? 'clickable' : ''}">${columns[kind]()}</table></div>`
       : empty(kind === 'applicant' ? 'No registrations waiting' : `No ${k.title.toLowerCase()} yet`, kind === 'applicant' ? 'New students who register from the sign-in page appear here.' : '')}`);
 

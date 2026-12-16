@@ -192,7 +192,7 @@ export async function assessmentsView(el, _params, query) {
       <label class="inline">Term <select id="f-term">${terms.map((t) => option(t.id, t.name, t.id === state.termId))}</select></label>
       <select id="f-status" aria-label="Show">${VIEWS.map(([v, l]) => option(v, l, v === state.status))}</select>
       <select id="f-program" aria-label="Program">${option('', 'All programs')}${programs.map((p) => option(p.id, p.code, p.id === state.programId))}</select>
-      <input type="search" id="f-q" placeholder="Name or student no." value="${state.q}" />
+      <input type="search" id="f-q" aria-label="Search name or student no." placeholder="Name or student no." value="${state.q}" />
     </div>
     <div class="card" id="list">${d.rows.length ? html`<div class="table-scroll"><table class="table clickable compact">
       <thead><tr><th>Student</th><th>Program</th><th>Registration</th><th>Free higher education</th><th class="num">Total</th><th class="num">Net payable</th><th class="num">Paid</th><th>Order of payment</th></tr></thead>

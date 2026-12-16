@@ -1,7 +1,7 @@
 // The Lancaster ATLAS app frame, shared by ATLAS Learn (portal and admin panel) and ATLAS People: branding, sign-in
 // screens, top bar with the user menu, icon sidebar (a drawer on phones), hash router.
 import { api } from './api.js';
-import { html, mount, modal, toast, initials, formData, raw } from './ui.js';
+import { html, mount, modal, toast, initials, formData, raw, unsaved, showFormError } from './ui.js';
 import { icon, iconSvg } from './icons.js';
 import { setRoleOverrides } from '/shared/roles.js';
 import { accountRoutes } from './account/profile.js';
@@ -14,6 +14,9 @@ import { inkOn, readableOn, buttonColours, BUTTON_VARS } from '/shared/themes.js
 
 // App-wide state for the current page set (one per app, since each is its own page).
 export const ctx = { user: null, info: null };
+// ctx.dirty: the page's "is there unsaved work?" check, kept in ui.js (trackChanges sets it).
+// A view sets its own test (ctx.dirty = () => …); ctx.dirty = null forgets it and every watched form.
+Object.defineProperty(ctx, 'dirty', { get: () => () => unsaved.any(), set: (fn) => (fn ? (unsaved.check = fn) : unsaved.clear()) });
 
 // ----- Branding and dark mode -----
 // b: the branding the server sends (server/api.js branding()): colours, logo, school name, and
@@ -43,6 +46,8 @@ export function applyBranding(b = {}) {
   if (logo) drawTopLogo(logo);
   const systems = document.getElementById('sys-btn'); // the Systems menu, made before the branding came
   if (systems) for (const a of ['title', 'aria-label']) systems.setAttribute(a, `${brand()} systems`);
+  // The top-left link's name: on phones its words are hidden and the picture alone says nothing.
+  document.querySelector('.topbar .brand')?.setAttribute('aria-label', `${document.title}: home`);
 }
 
 // Primary buttons, by contrast (shared/themes.js): the text on the school colour (white, or dark on a
@@ -280,8 +285,8 @@ export function showSsoError(form) {
   const msg = params.get('ssoError');
   if (!msg || !form) return;
   const box = form.querySelector('.form-error');
-  box.textContent = msg;
   box.hidden = false;
+  box.textContent = msg;
   params.delete('ssoError');
   history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}${location.hash}`);
 }
@@ -302,9 +307,10 @@ export function onFormSubmit(form, handler) {
     try {
       await handler(formData(form));
     } catch (err) {
-      errorEl.textContent = err.message;
-      errorEl.hidden = false;
       btn.disabled = false;
+      // A refused sign-in: both fields are marked, and the username takes the focus to try again.
+      const signIn = err.status === 401 ? [form.querySelector('[name=username]'), form.querySelector('[name=password]')].filter(Boolean) : [];
+      showFormError(form, errorEl, err.message, { mark: signIn });
     }
   });
 }
@@ -317,7 +323,7 @@ export function forcePasswordView(el, { admin, authBase, onDone, onSignOut }) {
       ${passwordField('Current (temporary) password', 'currentPassword', 'current-password')}
       ${passwordField('New password (at least 8 characters)', 'newPassword', 'new-password')}
       ${passwordField('Confirm new password', 'confirm', 'new-password')}
-      <p class="form-error" hidden></p>
+      <p role="alert" class="form-error" hidden></p>
       <button class="btn primary block" type="submit">Save and continue</button>
       <p class="auth-foot"><button type="button" class="link" id="sign-out-link">Sign out</button></p>
     </form>`);
@@ -445,7 +451,8 @@ export function startApp(config) {
       const v = await Promise.resolve(config.badges?.[el.dataset.badge]?.()).catch(() => 0);
       // A badge is a count: anything else (a bug upstream) shows nothing rather than garbage.
       const n = Number.isFinite(v) && v > 0 ? v : 0;
-      el.textContent = n || '';
+      // Read aloud as "Orders of payment, 6 waiting", not "Orders of payment6".
+      el.innerHTML = n ? `<span class="sr-only">, </span>${n}<span class="sr-only"> waiting</span>` : '';
       el.hidden = !n;
     }
   }
@@ -453,10 +460,22 @@ export function startApp(config) {
   // Menu button: folds the sidebar to icons on wide screens, opens it as a drawer on phones.
   const scrim = document.getElementById('nav-scrim');
   const phone = () => matchMedia('(max-width: 960px)').matches;
+  // Open (phones): the focus goes into the menu and the page behind cannot be reached; closed: back to the button.
   function setDrawer(open) {
+    const was = document.body.classList.contains('nav-open');
     document.body.classList.toggle('nav-open', open);
     menuBtn.setAttribute('aria-expanded', String(open));
     scrim.hidden = !open;
+    if (open === was) return;
+    const behind = [document.getElementById('app'), ...document.querySelectorAll('.topbar > :not(#menu-btn)')];
+    for (const x of behind) if (x) x.inert = open;
+    if (open) {
+      const first = document.querySelector('#nav a.active') || document.querySelector('#nav a');
+      const go = () => document.body.classList.contains('nav-open') && first?.focus();
+      go();
+      if (document.activeElement !== first) setTimeout(go, 120); // the drawer is still sliding in (not focusable until it shows)
+    }
+    else if (document.getElementById('sidebar').contains(document.activeElement) || document.activeElement === document.body) menuBtn.focus();
   }
   try {
     if (localStorage.getItem('lms-nav') === 'mini') document.body.classList.add('nav-mini');
@@ -485,7 +504,9 @@ export function startApp(config) {
   // A view with unsaved work sets ctx.dirty = () => true; leaving it asks first (and the address goes back).
   let lastHash = location.hash;
   let skipNext = false;
-  const leaveOk = () => !ctx.dirty?.() || window.confirm('You have unsaved changes on this page. Leave without saving?');
+  let shownPath = null; // the page on screen (without its ?query), to tell a new page from a redraw
+  // A dialog that has been typed in counts too (ui.js modal marks its form).
+  const leaveOk = () => !(ctx.dirty?.() || document.querySelector('.modal-backdrop form[data-typed]')) || window.confirm('You have unsaved changes on this page. Leave without saving?');
   window.addEventListener('beforeunload', (e) => {
     if (ctx.dirty?.()) e.preventDefault();
   });
@@ -503,6 +524,7 @@ export function startApp(config) {
     ctx.dirty = null;
     lastHash = location.hash;
     setDrawer(false);
+    const pathBefore = shownPath;
     document.querySelectorAll('.modal-backdrop').forEach((m) => m.remove()); // a dialog belongs to the page it was opened on
     const path = location.hash.replace(/^#/, '').split('?')[0] || config.home();
     const query = Object.fromEntries(new URLSearchParams(location.hash.split('?')[1] || ''));
@@ -516,13 +538,22 @@ export function startApp(config) {
     refreshBadges();
     const old = document.getElementById('app');
     const el = old.cloneNode(false);
+    el.inert = false;
     old.replaceWith(el);
     window.scrollTo(0, 0);
+    shownPath = path;
     // A page that takes a moment says so, instead of staying blank.
     const loading = setTimeout(() => !el.childElementCount && mount(el, html`<p class="page-loading" role="status">Loading…</p>`), 250);
     try {
       cleanup = await match.view(el, params, query);
       recordVisit(ctx.user, currentPage()); // Quick access → Recent
+      // Another page (not the first one, not the same page with another filter): the focus moves to its
+      // heading, so a screen reader says where the person now is. A view that focused a field keeps it.
+      if (pathBefore !== null && pathBefore !== path && document.body.contains(el) && !el.contains(document.activeElement)) {
+        const head = el.querySelector('h1') || el;
+        head.setAttribute('tabindex', '-1');
+        head.focus({ preventScroll: true });
+      }
     } catch (err) {
       mount(el, failureNotice(err, { page: true }));
     } finally {

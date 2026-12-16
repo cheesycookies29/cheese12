@@ -78,10 +78,10 @@ export async function employeeListView(el, _params, query) {
       ? html`<div class="card empty">${icon('users', 40)}<h2>No employees at this campus yet</h2><p>Add the first employee record. Teachers and registrars can be linked to their Learn account, so they use the same sign-in.</p></div>`
       : html`<div class="card">
           <div class="toolbar">
-            <input type="search" id="q" placeholder="Search name, number, position…" value="${state.q}" />
-            <select id="category"><option value="">Teaching and non-teaching</option><option value="teaching">Teaching</option><option value="non-teaching">Non-teaching</option></select>
-            <select id="dept"><option value="">All departments</option>${departments.map((d) => html`<option>${d}</option>`)}</select>
-            <select id="status"><option value="Active">Active</option><option value="Inactive">Inactive</option><option value="">All</option></select>
+            <input type="search" id="q" aria-label="Search name, number, position" placeholder="Search name, number, position…" value="${state.q}" />
+            <select id="category" aria-label="Category"><option value="">Teaching and non-teaching</option><option value="teaching">Teaching</option><option value="non-teaching">Non-teaching</option></select>
+            <select id="dept" aria-label="Department"><option value="">All departments</option>${departments.map((d) => html`<option>${d}</option>`)}</select>
+            <select id="status" aria-label="Status"><option value="Active">Active</option><option value="Inactive">Inactive</option><option value="">All</option></select>
           </div>
           <div id="emp-table" class="scroll-x"></div>
         </div>`}`);
@@ -234,7 +234,7 @@ export async function employeeFormView(el, { id }) {
           ${field('Account no.', 'bankAccount', emp.bankAccount)}
         </div>
       </section>
-      <p class="form-error" hidden></p>
+      <p role="alert" class="form-error" hidden></p>
       <div class="actions end">
         <a class="btn" href="${isNew ? '#/employees' : `#/employees/${id}`}">Cancel</a>
         <button class="btn primary" type="submit">${isNew ? 'Create employee' : 'Save changes'}</button>

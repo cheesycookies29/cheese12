@@ -3,7 +3,7 @@
 import { api } from '../../api.js';
 import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
-import { html, mount, badge, toast, modal, option, initials, fmtDate, timeAgo, downloadFile, toCsv, formData } from '../../ui.js';
+import { html, mount, badge, toast, modal, option, initials, fmtDate, timeAgo, downloadFile, toCsv, formData, trackForms } from '../../ui.js';
 import { STUDENT_TYPES, studentTypeLabel, yearLabel, DOCUMENT_TYPES, docType, fmtGrade } from '/shared/academic.js';
 import { ac, can, clickableRows, gwaText, requestBadge } from '../state.js';
 import { evaluationSummary, evaluationTable, recordTerms, currentTerm } from './parts.js';
@@ -20,7 +20,7 @@ export async function studentListView(el, _params, query) {
   mount(el, html`
     ${pageHead('Students', html`<span id="count"></span>`, html`<button class="btn" id="export">${icon('download', 16)} Export CSV</button>`)}
     <div class="toolbar">
-      <input type="search" id="q" placeholder="Search name, student no. or email" value="${state.q}" />
+      <input type="search" id="q" aria-label="Search name, student no. or email" placeholder="Search name, student no. or email" value="${state.q}" />
       <select id="program" aria-label="Program">${option('', 'All programs')}${programs.map((p) => option(p.id, p.code, p.id === state.programId))}</select>
       <select id="year" aria-label="Year level">${option('', 'All year levels')}${[1, 2, 3, 4, 5].map((y) => option(String(y), yearLabel(y), String(y) === state.yearLevel))}</select>
       <select id="filter" aria-label="Show">${FILTERS.map(([v, l]) => option(v, l, v === state.filter))}</select>
@@ -229,6 +229,7 @@ export async function studentRecordView(el, params, query) {
         <tbody>${edu.map((e, i) => html`<tr><td><input name="edu-level-${i}" value="${e.level}" ${dis} aria-label="Level" /></td><td><input name="edu-school-${i}" value="${e.school}" ${dis} aria-label="School" /></td><td><input name="edu-year-${i}" value="${e.year}" ${dis} aria-label="Year" /></td></tr>`)}</tbody></table>
       ${edit ? html`<div class="actions end"><button class="btn primary" type="submit">Save</button></div>` : ''}
     </form>`);
+    trackForms(el); // the profile form: leaving with typed changes asks first
     el.querySelector('#profile').addEventListener('submit', async (e) => {
       e.preventDefault();
       const v = formData(e.target);

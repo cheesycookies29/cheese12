@@ -106,7 +106,8 @@ Use the demo school to try the whole job once. Sign in as `registrar.demo` (pass
 
 1. Open **Admin panel → Enrollment requests**.
 2. On **Pending approval**, choose **Approve** to enroll the student, or **Reject** and add a note for the record (for example, *Missing requirements*).
-3. To drop an enrolled student, open the **Enrolled** tab (or the section, or the student) and choose **Drop**. Add a note if you like.
+3. To approve several at once, tick their boxes (or **Select all shown**, which follows the search box), choose **Approve selected**, check the list of students and choose **Approve**. A request that can no longer be approved is skipped, and ATLAS says why.
+4. To drop an enrolled student, open the **Enrolled** tab (or the section, or the student) and choose **Drop**. Add a note if you like.
 
 The result: the request moves to its new status, and every step is kept under **History** with who did it, when, and the note. When a seat frees up (a drop, a rejection or a withdrawn request), the first student on that section's waitlist moves up on their own. If requests need approval, the student moves up to *Pending approval* and waits for you again.
 
@@ -396,6 +397,8 @@ Open **Academic → Settings**:
 - **Enrollment workflow**: **Grades post only for officially enrolled students** (on), **Record payments made outside ATLAS** (off), the **Offices that put holds** and the **Reasons for printing without a request**. Choose **Save**.
 - **Admission requirements**: tick the student types that must submit each one; **Add** a new one. Choose **Save requirements**.
 - **Colleges**: **Add college** with its code, name, dean and programs.
+
+The buttons under **On this page** jump to each card. Each card has its own **Save**; if you leave with changes you did not save, ATLAS asks first.
 
 An administrator decides who may change these settings (Admin panel → **Roles & permissions**), and sees every change you make in the Settings center's history.
 

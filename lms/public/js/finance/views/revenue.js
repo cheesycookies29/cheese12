@@ -56,7 +56,7 @@ export async function issueReceipt(done) {
       <label class="field"><span>Fund cluster</span><select name="fund">${fundOptions(fin.settings.funds.includes('05') ? '05' : fin.settings.funds[0])}</select></label>
       <label class="field"><span>Date</span><input type="date" name="date" value="${today()}" max="${today()}" /></label>
       <label class="field"><span>Mode</span><select name="mode">${option('cash', 'Cash')}${option('check', 'Check')}${option('online', 'Online / bank transfer')}</select></label>
-      <label class="field"><span>Student (search name or number)</span><input id="stud-q" placeholder="Type 2 letters…" autocomplete="off" /><select name="studentId" id="stud"><option value="">Not a student</option></select></label>
+      <label class="field"><span>Student (search name or number)</span><input id="stud-q" placeholder="Type 2 letters…" autocomplete="off" /><select name="studentId" id="stud" aria-label="Matching students"><option value="">Not a student</option></select><span class="hint" id="stud-found" role="status" aria-live="polite"></span></label>
       <label class="field"><span>Or a card (supplier, employee, officer…)</span><select name="payorCardId">${html`<option value="">None</option>`}${cardOptions(cards, '')}</select></label>
       <label class="field"><span>Payor name (as printed)</span><input name="payorName" /></label>
       <label class="field check-only" hidden><span>Check no.</span><input name="checkNo" /></label><label class="field check-only" hidden><span>Bank</span><input name="bank" /></label>
@@ -94,6 +94,8 @@ export async function issueReceipt(done) {
       const list = await api.get(`/api/finance/students?q=${encodeURIComponent(e.target.value)}`).catch(() => []);
       const sel = m.form.querySelector('#stud');
       sel.innerHTML = String(html`${option('', 'Not a student')}${list.map((s) => option(s.id, `${s.name}${s.studentNo ? ` · ${s.studentNo}` : ''}`))}`); // names are escaped
+      // Said aloud too: how many students match, and that a single match is already picked.
+      m.form.querySelector('#stud-found').textContent = e.target.value.trim().length < 2 ? '' : list.length === 1 ? `1 student found and picked: ${list[0].name}.` : list.length ? `${list.length} students found. Pick one from the list.` : 'No student matches.';
       if (list.length === 1) {
         sel.value = list[0].id;
         m.form.payorName.value ||= list[0].name;

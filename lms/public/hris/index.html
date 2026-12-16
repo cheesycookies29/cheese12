@@ -15,11 +15,12 @@
   </script>
 </head>
 <body class="booting hris-app" data-app="ATLAS People">
+  <a class="skip-link" href="#app">Skip to content</a>
   <div id="auth"></div>
   <div class="app">
     <header class="topbar">
       <button type="button" class="icon-btn" id="menu-btn" aria-label="Menu" aria-controls="sidebar" aria-expanded="false"></button>
-      <a class="brand" href="#/"><img id="brand-logo" src="/img/brand/atlas-mark-dark.svg" alt="" /><span><strong id="school-name"></strong><small id="brand-sub"></small></span></a>
+      <a class="brand" href="#/" aria-label="ATLAS home"><img id="brand-logo" src="/img/brand/atlas-mark-dark.svg" alt="" /><span><strong id="school-name"></strong><small id="brand-sub"></small></span></a>
       <span class="topbar-spacer"></span>
       <button type="button" class="top-act" id="theme-btn" aria-label="Dark mode"></button>
       <div class="user-menu" id="user-box"></div>
@@ -27,7 +28,7 @@
     <div class="layout">
       <aside class="sidebar" id="sidebar"><nav id="nav"></nav><div class="side-foot" id="side-foot"></div></aside>
       <div class="nav-scrim" id="nav-scrim" hidden></div>
-      <main id="app"></main>
+      <main id="app" tabindex="-1"></main>
     </div>
   </div>
   <div id="toast"></div>

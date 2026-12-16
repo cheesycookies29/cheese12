@@ -6,7 +6,7 @@ import { api } from '../../api.js';
 import { pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { html, mount, modal, toast, formData, option, fmtDate, downloadFile, toCsv } from '../../ui.js';
-import { today as localDate } from '../../ui.js';
+import { today as localDate, confirmDialog } from '../../ui.js';
 import { fundName, obligationForm, classOf } from '/shared/finance.js';
 import { fin, can, money, num, fy, fundOptions, officeOptions, papOptions, classOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, orsBadge, amt, infoGrid, printLink , trackChanges, busy } from '../state.js';
 import { docFolder } from './routing.js';
@@ -43,7 +43,7 @@ export async function budgetView(el, _p, query) {
     ${tab !== 'ncas' ? html`<form class="toolbar" id="f"><input type="hidden" name="tab" value="${tab}" /><input type="number" name="fy" value="${year}" min="2000" max="2100" aria-label="Fiscal year" style="width:110px" /><select name="fund">${fundOptions(fund, { all: true })}</select><button class="btn">Show</button></form>` : ''}
     ${tab === 'allotments' ? (als.length ? html`<div class="card"><div class="table-scroll"><table class="table"><thead><tr><th>Reference</th><th>Fund</th><th>PAP</th><th>Class</th><th class="num">Allotment</th><th class="num">Obligated</th><th class="num">Balance</th>${edit ? html`<th></th>` : ''}</tr></thead>
       <tbody>${als.map((a) => html`<tr><td><strong>${a.ref || '—'}</strong><small>${a.kind} · ${fmtDate(a.date)}</small></td><td>${a.fund}</td><td>${a.pap}<small>${a.papName}</small></td><td>${a.cls}</td>${amt(a.amount)}${amt(a.obligated)}${amt(a.balance, { strong: true })}
-        ${edit ? html`<td class="row-actions">${a.obligated ? '' : html`<button class="btn sm danger ghost" data-del="${a.id}">Remove</button>`}</td>` : ''}</tr>`)}</tbody>
+        ${edit ? html`<td class="row-actions">${a.obligated ? '' : html`<button class="btn sm danger ghost" data-del="${a.id}" aria-label="Remove allotment ${a.ref || `${a.pap} ${a.cls}`}">Remove</button>`}</td>` : ''}</tr>`)}</tbody>
       <tfoot><tr><td colspan="4">Total</td>${amt(sumOf(als, 'amount'), { strong: true })}${amt(sumOf(als, 'obligated'), { strong: true })}${amt(sumOf(als, 'balance'), { strong: true })}${edit ? html`<td></td>` : ''}</tr></tfoot></table></div></div>`
       : html`<div class="card empty">${icon('wallet', 40)}<h2>No allotments for ${year}</h2><p>Record the GARO/SARO/ABM releases and board-approved budgets.</p></div>`) : ''}
     ${tab === 'offices' ? officesTab(alloc, edit) : ''}
@@ -66,6 +66,9 @@ export async function budgetView(el, _p, query) {
     }
     const b = e.target.closest('[data-del]');
     if (!b) return;
+    // An allotment is the authority to spend: removing one asks first, by its reference and amount.
+    const a = als.find((x) => x.id === b.dataset.del);
+    if (!(await confirmDialog(`Remove allotment ${a?.ref || `${a?.pap} ${a?.cls}`} (${money(a?.amount)})? Obligations can no longer be charged to it.`, { confirmLabel: 'Remove', title: 'Remove this allotment?' }))) return;
     try {
       await api.del(`/api/finance/allotments/${b.dataset.del}`);
       toast('Allotment removed.');

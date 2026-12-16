@@ -161,16 +161,152 @@ export function toast(message, type = 'ok') {
   toastTimer = setTimeout(() => (el.className = ''), type === 'error' ? Math.max(6000, message.length * 70) : 3500);
 }
 
+// "Skip to content" (the first link of every page): the focus goes to the page's heading, past the top
+// bar and the sidebar. Handled here because the address after # is the app's page, not an anchor.
+export function focusContent() {
+  const main = (document.body.classList.contains('auth-mode') && document.querySelector('#auth main')) || document.getElementById('app');
+  if (!main) return;
+  const target = main.querySelector('h1') || main;
+  target.setAttribute('tabindex', '-1');
+  target.focus();
+  target.scrollIntoView?.({ block: 'start' });
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest?.('.skip-link')) return;
+    e.preventDefault();
+    focusContent();
+  });
+}
+
+// ----- Unsaved work -----
+// Forms on the page can hold unsaved work. The app frame (shell.js) asks unsaved.any() before it leaves
+// the page (another page, reload, closing the tab) and asks the person first. check: a view's own test
+// (ctx.dirty = () => …); trackers: the forms watched with trackChanges. Both are cleared on a new page.
+export const unsaved = {
+  check: null,
+  trackers: [],
+  any() {
+    return Boolean(this.check?.()) || this.trackers.some((t) => t());
+  },
+  clear() {
+    this.check = null;
+    this.trackers = [];
+  },
+};
+// Typing or picking in `root` (a form, or any element that holds the fields) marks the page as changed.
+// Call saved() once stored; touch() marks a change made without typing (a row removed, a file picked).
+// Search boxes, toolbars of filters and anything inside [data-no-track] do not count.
+// onChange(changed): told when the form becomes changed or saved (to show a "not saved yet" note).
+export function trackChanges(root, { onChange = null } = {}) {
+  let changed = false;
+  const set = (on) => {
+    if (changed === on) return;
+    changed = on;
+    onChange?.(on);
+  };
+  const mark = (e) => {
+    if (e.target.closest?.('[data-no-track], .toolbar, [type=search]')) return;
+    set(true);
+  };
+  root.addEventListener('input', mark);
+  root.addEventListener('change', mark);
+  unsaved.trackers = unsaved.trackers.filter((t) => t.root !== root && document.body.contains(t.root)); // forms redrawn since
+  const isChanged = () => changed && document.body.contains(root);
+  isChanged.root = root;
+  unsaved.trackers.push(isChanged);
+  return {
+    saved: () => set(false),
+    touch: () => set(true),
+    get changed() {
+      return changed;
+    },
+  };
+}
+
+// Every page form in `root` (the cards with a Save button; not toolbars of filters) is watched. For views
+// that draw themselves again after a save, nothing more is needed: a redrawn form starts unchanged.
+// Returns saved(form) for a view that keeps the form on screen after saving.
+export function trackForms(root, selector = 'form.card') {
+  const map = new Map([...root.querySelectorAll(selector)].map((f) => [f, trackChanges(f)]));
+  return { saved: (form) => map.get(form)?.saved(), touch: (form) => map.get(form)?.touch() };
+}
+
+// A card that redraws itself after its own Save (its box stays, its content is replaced): changes in it
+// count as unsaved until that redraw.
+export function trackRedrawn(box) {
+  const t = trackChanges(box);
+  new MutationObserver(() => t.saved()).observe(box, { childList: true });
+  return t;
+}
+
+// "On this page": a row of buttons, one per card heading in `root`, that scroll to the card (a long
+// settings page). The address does not change, so nothing typed is lost. Returns the element to place.
+export function pageIndex(root, { label = 'On this page' } = {}) {
+  // A heading's words, without a badge beside them ("To confirm").
+  const words = (h) => {
+    const c = h.cloneNode(true);
+    c.querySelectorAll('.badge, svg').forEach((x) => x.remove());
+    return c.textContent.trim();
+  };
+  const heads = [...root.querySelectorAll('.card > h2, .card > .card-head > h2, .card > header > h2')].filter(words);
+  const nav = document.createElement('nav');
+  nav.className = 'page-index';
+  nav.setAttribute('aria-label', label);
+  nav.innerHTML = `<span class="page-index-label">${escape(label)}</span>` + heads.map((h) => `<button type="button" class="btn sm" data-goto="${escape(words(h))}">${escape(words(h))}</button>`).join('');
+  nav.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-goto]');
+    if (!b) return;
+    // Found again by its words: a card may have been redrawn since the index was made.
+    const h = [...root.querySelectorAll('.card h2')].find((x) => words(x) === b.dataset.goto);
+    if (!h) return;
+    h.setAttribute('tabindex', '-1');
+    h.closest('.card').scrollIntoView({ block: 'start' });
+    h.focus({ preventScroll: true });
+  });
+  nav.hidden = heads.length < 3;
+  return nav;
+}
+
+// A form's message: shown, announced (role="alert") and, when the browser knows which fields are
+// wrong (required, pattern, type), those are marked and the first one takes the focus.
+// mark: fields the server refused (a wrong username or password), marked and focused the same way.
+export function showFormError(form, errorEl, message, { mark = [] } = {}) {
+  if (!errorEl) return;
+  errorEl.setAttribute('role', 'alert');
+  errorEl.hidden = false;
+  errorEl.textContent = message;
+  const fields = [...form.querySelectorAll('input:not([type=hidden]), select, textarea')].filter((f) => !f.disabled && f.offsetParent !== null);
+  let wrong = fields.filter((f) => !f.validity.valid);
+  if (!wrong.length) wrong = mark.filter((f) => fields.includes(f));
+  for (const f of fields) {
+    if (wrong.includes(f)) f.setAttribute('aria-invalid', 'true');
+    else f.removeAttribute('aria-invalid');
+  }
+  if (!form.dataset.invalidWatch) {
+    form.dataset.invalidWatch = '1';
+    form.addEventListener('input', (e) => e.target.removeAttribute?.('aria-invalid'));
+  }
+  if (wrong[0]) wrong[0].focus();
+  else {
+    errorEl.scrollIntoView?.({ block: 'nearest' });
+    // The focus is not left on nothing (a disabled button drops it): back to the form's button.
+    if (!form.contains(document.activeElement)) form.querySelector('[type=submit]:not([disabled])')?.focus();
+  }
+}
+
 // Opens a modal containing a form. `onSubmit(formData)` may throw to keep it open.
 // subtitle: a line under the title; submitLabel null = a read-only window with only a close button.
-export function modal({ title, subtitle = '', body, submitLabel = 'Save', cancelLabel = 'Cancel', onSubmit, wide = false, className = '' }) {
+// Closing a form that has been typed in (Escape, ×, Cancel) asks first; guard: false
+// switches the question off (a search or filter window, where nothing is lost).
+export function modal({ title, subtitle = '', body, submitLabel = 'Save', cancelLabel = 'Cancel', onSubmit, wide = false, className = '', guard = true }) {
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
   backdrop.innerHTML = render(html`
     <form class="modal ${wide ? 'wide' : ''} ${className}" novalidate role="dialog" aria-modal="true" aria-label="${title}">
       <header><div class="modal-title"><h2>${title}</h2>${subtitle ? html`<p>${subtitle}</p>` : ''}</div><button type="button" class="icon-btn" data-close aria-label="Close">×</button></header>
       <div class="modal-body">${body}</div>
-      <p class="form-error" hidden></p>
+      <p role="alert" class="form-error" hidden></p>
       <footer>
         <button type="button" class="btn" data-close>${submitLabel === null && cancelLabel === 'Cancel' ? 'Close' : cancelLabel}</button>
         ${submitLabel === null ? '' : html`<button type="submit" class="btn primary">${submitLabel}</button>`}
@@ -182,6 +318,19 @@ export function modal({ title, subtitle = '', body, submitLabel = 'Save', cancel
   watchScrollers(backdrop);
   const form = backdrop.querySelector('form');
   const errorEl = backdrop.querySelector('.form-error');
+  // Typed input (not a tick box or a pick that the person can redo in one click) is work to lose.
+  // form.dataset.typed tells the app frame too, which asks before another page replaces the dialog.
+  let typed = false;
+  const setTyped = (on) => {
+    typed = on;
+    if (on) form.dataset.typed = '1';
+    else delete form.dataset.typed;
+  };
+  if (guard && submitLabel !== null) {
+    form.addEventListener('input', (e) => {
+      if (e.isTrusted && e.target.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=search]), textarea, [contenteditable]') && !e.target.closest('[data-no-track]')) setTyped(true);
+    });
+  }
   // Keyboard: Escape closes; Tab and Shift+Tab stay inside the dialog (the topmost one).
   const focusables = () => [...form.querySelectorAll('button, [href], input:not([type=hidden]), select, textarea, [tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled && x.offsetParent !== null);
   const onKey = (e) => {
@@ -189,7 +338,7 @@ export function modal({ title, subtitle = '', body, submitLabel = 'Save', cancel
     if (backdrop !== [...document.querySelectorAll('.modal-backdrop')].at(-1)) return;
     if (e.key === 'Escape') {
       e.preventDefault();
-      close();
+      dismiss();
     } else if (e.key === 'Tab') {
       const f = focusables();
       if (!f.length) return;
@@ -209,33 +358,47 @@ export function modal({ title, subtitle = '', body, submitLabel = 'Save', cancel
     document.removeEventListener('keydown', onKey);
     if (opener && document.body.contains(opener)) opener.focus();
   };
-  backdrop.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', close));
+  // The person closes the dialog (Escape, ×, Cancel): typed input is not thrown away unasked.
+  let asking = false;
+  const dismiss = async () => {
+    if (!typed) return close();
+    if (asking) return;
+    asking = true;
+    const discard = await confirmDialog('What you typed here has not been saved.', { title: 'Discard your changes?', confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: false });
+    asking = false;
+    if (discard) close();
+  };
+  backdrop.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', dismiss));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = form.querySelector('[type=submit]');
     if (!btn) return;
     btn.disabled = true;
+    const wasTyped = typed;
+    setTyped(false); // being saved: a page change made by onSubmit is not "leaving without saving"
     try {
       await onSubmit(form);
       close();
     } catch (err) {
-      errorEl.textContent = err.message;
-      errorEl.hidden = false;
+      setTyped(wasTyped);
+      showFormError(form, errorEl, err.message);
     } finally {
       btn.disabled = false;
     }
   });
-  form.querySelector('input:not([type=hidden]), select, textarea')?.focus();
+  // The focus goes into the dialog: its first field, or (a question with no field) its Cancel button.
+  (form.querySelector('.modal-body input:not([type=hidden]), .modal-body select, .modal-body textarea') || form.querySelector('footer .btn'))?.focus();
   return { form, close };
 }
 
-export function confirmDialog(message, { confirmLabel = 'Delete', danger = true, title = 'Please confirm' } = {}) {
+export function confirmDialog(message, { confirmLabel = 'Delete', cancelLabel = 'Cancel', danger = true, title = 'Please confirm' } = {}) {
   return new Promise((resolve) => {
     let confirmed = false;
     const { form } = modal({
       title,
       body: html`<p>${message}</p>`,
       submitLabel: confirmLabel,
+      cancelLabel,
       onSubmit: () => {
         confirmed = true;
         resolve(true);

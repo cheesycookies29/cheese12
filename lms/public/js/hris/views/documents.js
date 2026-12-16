@@ -127,7 +127,7 @@ export async function documentsReviewView(el, { id, appId }, _query = {}, { boar
   const v = await api.get(`/api/hris/recruitment/applications/${appId}/documents`);
   const a = v.application;
   const base = board ? `/assess/${id}` : `/recruitment/${id}`;
-  const crumbs = board ? [['/assess', 'Ratings to do'], [base, v.opening.title]] : [['/recruitment', 'Job openings'], [base, v.opening.title]];
+  const crumbs = board ? [['/assess', 'Ratings to do'], [base, v.opening.title]] : [['/recruitment', 'Manage job openings'], [base, v.opening.title]];
   mount(el, html`
     ${pageHead(`Documents of ${a.name}`, html`${v.opening.title} · ${a.internal ? badge('Internal', 'brand') : badge('External', 'blue')} · ${a.stageLabel}`, v.summary ? badge(completenessText(v.summary), v.summary.complete ? 'green' : 'amber') : '', crumbs)}
     ${v.readOnly ? html`<div class="notice info">${icon('lock', 16)}<p>As an assessor you can open and download the documents. HR checks them and tells the applicant.</p></div>` : html`<div class="notice info">${icon('help', 16)}<p>Open each file, then mark the document <strong>Accepted</strong>, or <strong>Needs a new file</strong> with a note: the applicant is told on the bell and can upload a new one${v.opening.open ? '' : ', even though the opening has closed'}. ${v.opening.open ? 'Until the opening closes, the applicant can also replace or remove files.' : ''}</p></div>`}
@@ -246,7 +246,7 @@ export async function applicantDocsCard(el) {
       <h3>Default checklists</h3>
       <p class="muted small">Per position category: a new opening copies its category's list, and HR can change it on the opening.</p>
       ${v.categories.map((c) => html`<section class="as-tpl docs-cat" data-cat="${c.id}"><div class="card-head"><h4>${c.label}</h4>${v.examples.includes(c.id) ? badge('Example', 'amber') : ''}</div>${v.examples.includes(c.id) ? html`<p class="small as-example">${icon('alert', 14)} ${CHECKLIST_NOTE}</p>` : ''}<div data-editor></div></section>`)}
-      <p class="form-error" hidden></p>
+      <p role="alert" class="form-error" hidden></p>
       <div class="actions end"><button class="btn primary" type="submit">Save applicant documents</button></div>
     </form>
   </section>`);

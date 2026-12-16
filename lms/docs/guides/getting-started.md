@@ -100,7 +100,7 @@ ATLAS remembers your choice in this browser.
 
 ### See your profile
 
-1. Choose your name at the top right, then **My profile**. It opens in the system you sign in to (Learn for teachers, students and parents; the Admin panel for administrators and registrars; People for other staff).
+1. Choose your name at the top right, then **My profile**. It opens in the system you are in, so you stay where you were working. From the ATLAS home page it opens in the system you sign in to (Learn for teachers, students and parents; the Admin panel for administrators and registrars; People for other staff).
 2. The top shows your picture, name, title and campus. **Account** lists your username, email, account type, campuses, whether you are linked to Keycloak, and when you joined and last signed in. **Studies**, **Work** or **Children** shows your student number and program, your position and department, or your linked children, with a link to your academic record or your HR record. **What you can open** lists your ATLAS systems, each with **Open**.
 
 ![My profile](getting-started-profile.jpg)
@@ -357,6 +357,10 @@ Fill the form in and hand it in where it says. A form you cannot find may not be
 | Menu button | The three lines at the top left of each system: folds the side menu to icons on a computer, or opens it on a phone |
 
 ## Questions
+
+**ATLAS asks "Leave without saving?" or "Discard your changes?"** You typed something that is not saved yet: a form on the page (a quiz, a settings page, a voucher) or a window you are closing. Choose **Cancel** or **Keep editing** to go back and save, or **OK** or **Discard** to leave what you typed behind. A window you only looked at closes without asking.
+
+**How do I use ATLAS with the keyboard or a screen reader?** Press `Tab` once on any page and choose **Skip to content** to jump past the top bar and the side menu. When you open another page, the focus moves to its heading. A form that cannot be saved says why, marks the boxes to correct and puts you in the first one. On a phone, opening the menu puts you in the menu, and `Esc` closes it.
 
 **Who can I chat with?** The people your school links you to: your teachers and the students you teach (while the class is on), a parent and their children and the children's teachers, and employees with each other. Students write to other students only in their class chat. Everyone can write to the offices listed under **Write to an office**. An administrator can switch any of these off.
 

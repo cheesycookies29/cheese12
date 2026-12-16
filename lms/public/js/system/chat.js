@@ -70,7 +70,7 @@ export async function chatAdminView(el) {
           ${CHAT_FILE_CHOICES.map(([id, label]) => html`<label class="check-inline"><input type="checkbox" name="kind:${id}" ${s.fileFamilies.includes(id) ? 'checked' : ''} /><span>${label}</span></label>`)}
         </fieldset>
         <label class="field chat-minutes"><span>Minutes a sender may change or remove their own message</span><input type="number" name="editMinutes" min="0" max="1440" value="${s.editMinutes}" /><span class="hint">0: messages cannot be changed. A class's teacher can always remove messages in its chat.</span></label>
-        <p class="form-error" hidden></p>
+        <p role="alert" class="form-error" hidden></p>
         <div class="form-actions"><button type="submit" class="btn primary">Save</button></div>
       </form>`);
   };

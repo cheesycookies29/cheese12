@@ -4,7 +4,7 @@
 import { api } from '../../api.js';
 import { pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
-import { html, mount, fmtDate, badge, toast, modal, option, formData } from '../../ui.js';
+import { html, mount, fmtDate, badge, toast, modal, option, formData, confirmDialog } from '../../ui.js';
 import { can } from '../state.js';
 import { prepareUpload, viewAttachment, ACCEPT } from '../attachments.js';
 
@@ -101,7 +101,7 @@ export async function clearanceCard(box, emp) {
       <h3>Files</h3>
       ${c.files.length ? html`<ul class="link-list">${c.files.map((f) => html`<li><button type="button" class="link" data-file="${f.id}">${f.label}: ${f.name}</button>
           <small class="muted"> · ${f.uploadedByName || ''} · ${fmtDate(String(f.uploadedAt || '').slice(0, 10))}</small>
-          ${editable && open ? html` <button type="button" class="link danger" data-unfile="${f.id}">Remove</button>` : ''}</li>`)}</ul>`
+          ${editable && open ? html` <button type="button" class="link danger" data-unfile="${f.id}" aria-label="Remove ${f.label}: ${f.name}">Remove</button>` : ''}</li>`)}</ul>`
         : html`<p class="muted">None attached yet.</p>`}
       ${editable && open ? html`<div class="actions"><button class="btn sm" id="cl-attach">${icon('upload', 14)} Attach a file</button><button class="btn sm danger ghost" id="cl-cancel">Cancel the clearance</button></div>` : ''}`}
     ${past.length ? html`<details><summary class="muted small">Earlier clearances (${past.length})</summary><ul class="link-list">${past.map((x) => html`<li>${statusBadge(x)} ${x.reason} · ${fmtDate(x.separationDate)}${x.closeNote ? html`<small class="block muted">${x.closeNote}</small>` : ''}</li>`)}</ul></details>` : ''}`);
@@ -150,6 +150,8 @@ export async function clearanceCard(box, emp) {
     if (file) return viewAttachment(`/api/hris/clearances/${c.id}/files/${file.dataset.file}`, 'Clearance file');
     const un = e.target.closest('[data-unfile]');
     if (un) {
+      const f = c.files.find((x) => x.id === un.dataset.unfile);
+      if (!(await confirmDialog(`Remove the file “${f ? `${f.label}: ${f.name}` : 'this file'}” from this clearance? It cannot be brought back.`, { confirmLabel: 'Remove', title: 'Remove this file?' }))) return;
       await api.del(`/api/hris/clearances/${c.id}/files/${un.dataset.unfile}`);
       toast('File removed.');
       return reload();

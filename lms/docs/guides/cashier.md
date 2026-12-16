@@ -28,7 +28,7 @@ Try this with the demo school: sign in as `cashier.demo` (password `demo1234`).
 
 ![The cashier's dashboard](cashier-dashboard.jpg)
 
-2. Open **Official receipts** and choose **Issue O.R.**. Leave the fund at *05 · Internally Generated Funds*. In **Student (search name or number)**, type `Carlo` and pick Carlo Reyes. Under **Nature of collection**, pick a fee that has a set amount, such as *Certification fee* (the amount fills in), and choose **Issue O.R.**. The receipt takes the next number in your booklet and opens ready to print.
+2. Open **Official receipts** and choose **Issue O.R.**. Leave the fund at *05 · Internally Generated Funds*. In **Student (search name or number)**, type `Carlo`: the list under it shows the matching students and says how many were found. One match is picked for you; otherwise pick Carlo Reyes. Under **Nature of collection**, pick a fee that has a set amount, such as *Certification fee* (the amount fills in), and choose **Issue O.R.**. The receipt takes the next number in your booklet and opens ready to print.
 
 ![Issuing an official receipt](cashier-issue-or.jpg)
 

@@ -4,7 +4,7 @@
 import { api } from '../../api.js';
 import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
-import { html, mount, option, badge, modal, toast, formData, fmtDate } from '../../ui.js';
+import { html, mount, option, badge, modal, toast, formData, fmtDate, trackForms } from '../../ui.js';
 import { GRADE_LEVELS, ELIGIBILITY, SHS_TYPES, isSeniorHigh, quartersOf, summarize, gradeLabel, semesterLabel, descriptor } from '/shared/basic-ed.js';
 import { longDate } from '/shared/academic-records.js';
 import { clickableRows } from '../state.js';
@@ -54,7 +54,7 @@ export async function basicEdView(el, _params, query) {
         <p class="hint">Choose a class to type one quarter's grades for all its learners.</p>`
       : html`<p class="muted">A class appears here once a learner has a record in its section and school year.</p>`}</section>
     <section class="card"><div class="card-head"><h2>${icon('users')} Learners</h2><span class="muted">${home.learners}</span></div>
-      <div class="toolbar"><input type="search" id="q" placeholder="Search name or LRN" value="${q}" /></div><div id="learners"></div></section>`);
+      <div class="toolbar"><input type="search" id="q" aria-label="Search name or LRN" placeholder="Search name or LRN" value="${q}" /></div><div id="learners"></div></section>`);
   clickableRows(el);
   async function load(term) {
     const rows = await api.get(`/api/academic/basic-ed/learners?q=${encodeURIComponent(term)}`);
@@ -95,21 +95,23 @@ export async function basicEdSetupView(el) {
     <section class="card"><h2>${icon('chart')} How grades are computed</h2>
       <p class="muted small">DepEd Order No. 8, s. 2015. A quarterly grade is a whole number from 60 to 100. The final grade of a learning area is the average of its quarterly grades, and the general average is the average of the final grades; both are rounded to whole numbers. 75 passes. Grades 7 to 10: one or two learning areas below 75 mean remedial classes in them; three or more, the learner is retained. Grades 11 and 12 are by semester, with two quarters each.</p>
       <table class="table compact"><thead><tr><th>Descriptor</th><th>Grade</th></tr></thead><tbody>${[['Outstanding', '90–100'], ['Very Satisfactory', '85–89'], ['Satisfactory', '80–84'], ['Fairly Satisfactory', '75–79'], ['Did Not Meet Expectations', 'Below 75']].map(([d, g]) => html`<tr><td>${d}</td><td>${g}</td></tr>`)}</tbody></table></section>`);
-  const save = async (body) => {
+  const forms = trackForms(el); // unsaved work: leaving the page asks first
+  const save = async (body, form) => {
     try {
       await api.put('/api/academic/basic-ed/settings', body);
+      forms.saved(form);
       toast('Saved.');
     } catch (err) {
       toast(err.message, 'error');
     }
   };
-  el.querySelector('#school').addEventListener('submit', (e) => { e.preventDefault(); save({ school: formData(e.target) }); });
+  el.querySelector('#school').addEventListener('submit', (e) => { e.preventDefault(); save({ school: formData(e.target) }, e.target); });
   el.querySelector('#areas').addEventListener('submit', (e) => {
     e.preventDefault();
     save({ areas: formData(e.target).areas.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
       const [area, parts] = line.split(':');
       return { area: area.trim(), components: (parts || '').split(',').map((x) => x.trim()).filter(Boolean) };
-    }) });
+    }) }, e.target);
   });
 }
 
@@ -246,6 +248,7 @@ export async function basicEdLearnerView(el, params) {
     form.gradeLevel.addEventListener('change', show);
     show();
   });
+  trackForms(el); // typed grades are not lost by a stray click on the sidebar (the page redraws after a save)
   el.querySelectorAll('form.be-record').forEach((form) => {
     const r = l.records.find((x) => x.id === form.dataset.id);
     const put = (rows, extra = {}) => api.put(`/api/academic/basic-ed/records/${r.id}`, { ...Object.fromEntries(['section', 'adviser', 'school', 'trackStrand'].filter((k) => form[k]).map((k) => [k, form[k].value])), rows, reason: form.reason?.value || '', ...extra });
@@ -326,6 +329,7 @@ export async function basicEdClassView(el, _params, query) {
           <td class="num"><strong>${r.summary.generalAverage ?? '—'}</strong></td></tr>`)}</tbody></table></div>
       <div class="actions end"><button class="btn primary" type="submit">Save quarter ${qName(quarter)}</button></div></form>`
     : html`<div class="card empty"><h2>No learners in this class</h2><p>Add a school year with this section on a learner's record.</p></div>`}`);
+  trackForms(el);
   el.querySelector('#grid')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = formData(e.target);

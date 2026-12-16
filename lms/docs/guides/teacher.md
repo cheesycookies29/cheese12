@@ -72,6 +72,8 @@ Students see it in the class and on their **Home**. To remove it, choose the bin
 3. Untick **Students can see it** to keep it as a draft.
 4. Choose **Save**.
 
+If you close the window after typing (**Cancel**, **×** or `Esc`), ATLAS asks **Discard your changes?**: choose **Keep editing** to go back.
+
 Use the arrows to change the order, the pencil to edit and the bin to delete. Drafts are marked *Draft: students cannot see this yet*.
 
 ### Import lessons, files and quizzes from Moodle or a CSV
@@ -174,6 +176,8 @@ For an activity marked **Done in class**, nobody hands anything in, so nobody sh
 4. Tick **Shuffle question order for each student** if you want.
 5. Write the questions. Change a question's kind with its drop-down, and add more with the buttons under **Add a question**: *One answer*, *Several answers*, *True or false*, *Short answer* and *Essay*. Tick the correct choices; for a short answer, list the accepted answers one per line.
 6. Tick **Published (students can see it)** when it is ready, and choose **Create quiz**.
+
+Until you choose **Create quiz** (or **Save quiz**), nothing is stored. If you leave the page with changes, ATLAS asks *You have unsaved changes on this page. Leave without saving?*: choose **Cancel** to stay and save.
 
 ![The quiz builder](teacher-quiz-builder.jpg)
 
@@ -324,7 +328,7 @@ You can also write one to one to your students and to their parents and guardian
 | App | Screen | What it is for |
 |---|---|---|
 | Learn | Home | What is waiting to be graded, the sections you teach, today's classes, events and news |
-| Learn | My sections | Your sections this term (**Show past terms** for earlier ones); each opens its announcements, lessons, resources, activities, attendance, grades (with **How the grade is weighted**) and class list; **Import content** on Lessons and Activities brings in a Moodle backup, Moodle XML questions or a CSV |
+| Learn | My classes | Your sections this term (**Show past terms** for earlier ones); each opens its announcements, lessons, resources, activities, attendance, grades (with **How the grade is weighted**) and class list; **Import content** on Lessons and Activities brings in a Moodle backup, Moodle XML questions or a CSV |
 | Learn | Rubrics | Your rubric bank: build marking guides, copy the ones the school shares, and attach them to assignments and essay questions |
 | Learn | Calendar | Your sections' meetings and due dates, exams, holidays, school events and term dates; subscribe from your phone |
 | Learn | Schedule | Your weekly teaching timetable |
@@ -370,7 +374,7 @@ Final grades in Learn are percentages. Academic shows each one's equivalent on t
 
 **What do "Assessed" and "Enlisted" beside a student mean?** The student's registration for the term is not complete: their fees are worked out but not paid as the school requires (*Assessed*), or not worked out yet (*Enlisted*). Keep teaching and grading them. Their final grades reach their record once they are officially enrolled; the registrar's office handles it.
 
-**Why is a section missing from My sections?**
+**Why is a section missing from My classes?**
 The registrar assigns sections. If you teach at another campus, switch campus from the menu under your name.
 
 **Where are my payslips and leave?**

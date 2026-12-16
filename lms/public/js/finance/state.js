@@ -134,15 +134,8 @@ export const amt = (n, { strong = false, blankZero = false } = {}) => html`<td c
 export const printLink = (kind, id, label = 'Print') => html`<a class="btn" href="#/print/${kind}/${id}">${icon('file', 16)} ${label}</a>`;
 
 // ----- Page forms -----
-// Unsaved work: leaving the page (another page, reload, closing the tab) asks first. Call saved() once stored.
-export function trackChanges(form) {
-  let changed = false;
-  const mark = () => (changed = true);
-  form.addEventListener('input', mark);
-  form.addEventListener('change', mark);
-  ctx.dirty = () => changed;
-  return { saved: () => (changed = false) };
-}
+// Unsaved work: leaving the page (another page, reload, closing the tab) asks first. Now shared by every app (ui.js).
+export { trackChanges } from '../ui.js';
 // One submission at a time: the form's buttons are disabled until the request finishes (no double saves).
 export async function busy(form, fn) {
   if (form.dataset.busy) return undefined;

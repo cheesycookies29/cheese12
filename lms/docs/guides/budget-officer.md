@@ -69,7 +69,7 @@ You can correct an appropriation's amount only while nothing is released against
 3. Under **Against appropriation (optional)**, pick the appropriation it releases. Leave *None* for a sub-allotment received from another office.
 4. Choose **Record**.
 
-An allotment cannot be more than what is unreleased on its appropriation, and must match its fund, year, PAP and class. You can **Remove** an allotment only while nothing is obligated on it.
+An allotment cannot be more than what is unreleased on its appropriation, and must match its fund, year, PAP and class. You can **Remove** an allotment only while nothing is obligated on it; ATLAS asks first, with the reference and the amount.
 
 ### Compare the offices' plans with their budget
 

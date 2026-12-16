@@ -118,8 +118,9 @@
 
 /* Menu paths: **Admin panel → Terms** shown as steps of a path */
 .ui-path { font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); font-size: 0.94em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-.ui-path span { white-space: nowrap; }
-.ui-path i { font-style: normal; color: var(--muted); margin: 0 5px; }
+/* A long step may wrap on a phone (the page must not scroll sideways); the arrow stays with the step before it. */
+.ui-path span { overflow-wrap: anywhere; }
+.ui-path i { font-style: normal; color: var(--muted); margin: 0 5px; white-space: nowrap; }
 
 /* Screenshots in a browser-like frame */
 .guide-shot { margin: 22px 0 26px; }

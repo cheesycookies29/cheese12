@@ -27,7 +27,7 @@ export async function classImportView(el, { id }) {
     const pr = st.preview;
     const groups = pr ? GROUPS.filter(([g]) => pr.items.some((x) => x.group === g)) : [];
     mount(el, html`
-      ${pageHead('Import content', html`${c.course.title} · everything comes in as a draft, for you to check and publish`, '', [['/classes', 'My sections'], [`/classes/${c.id}/lessons`, classLabel(c)]])}
+      ${pageHead('Import content', html`${c.course.title} · everything comes in as a draft, for you to check and publish`, '', [['/classes', 'My classes'], [`/classes/${c.id}/lessons`, classLabel(c)]])}
       <section class="card" id="pick">
         <h2>1. Choose the file</h2>
         <fieldset class="brand-modes"><legend>What are you importing?</legend>

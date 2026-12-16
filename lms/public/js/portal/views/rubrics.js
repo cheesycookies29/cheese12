@@ -152,7 +152,7 @@ export function rubricDialog(existing, onDone) {
 // A read-only look at a rubric.
 export const rubricPreview = (r) => modal({ title: r.title, subtitle: `${r.total ?? rubricTotal(r)} points${r.ownerName && !r.mine ? ` · by ${r.ownerName}` : ''}`, wide: true, submitLabel: null, body: html`${r.description ? html`<p class="muted">${r.description}</p>` : ''}${rubricGrid(r)}` });
 
-// ----- The bank (My sections → Rubrics) -----
+// ----- The bank (My classes → Rubrics) -----
 export async function rubricsView(el) {
   const list = await api.get('/api/rubrics');
   const mine = list.filter((r) => r.mine);

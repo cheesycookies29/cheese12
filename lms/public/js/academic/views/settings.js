@@ -3,7 +3,7 @@
 import { api } from '../../api.js';
 import { pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
-import { html, mount, toast, modal, option, formData, confirmDialog } from '../../ui.js';
+import { html, mount, toast, modal, option, formData, confirmDialog, trackForms, pageIndex } from '../../ui.js';
 import { STUDENT_TYPES, DOCUMENT_TYPES, fmtGrade, DEFAULT_SCALE, DEFAULT_ACADEMIC_SETTINGS } from '/shared/academic.js';
 import { ac, can } from '../state.js';
 import { GRADUATION_FIELDS, DEFAULT_GRADUATION, renderRemark } from '/shared/academic-records.js';
@@ -104,6 +104,9 @@ export async function settingsView(el) {
         : html`<p class="muted">No colleges yet. Colleges group programs (e.g. College of Engineering and Food Science: BSABE).</p>`}
     </section>`);
 
+  // Unsaved work: each card has its own Save; leaving with typed changes asks first (a save redraws the page).
+  const forms = trackForms(el);
+  el.querySelector('.page-head')?.after(pageIndex(el));
   const scaleForm = el.querySelector('#scale');
   const readScale = () => {
     const v = formData(scaleForm);
@@ -115,7 +118,10 @@ export async function settingsView(el) {
   });
   scaleForm.addEventListener('click', async (e) => {
     const i = e.target.closest('[data-del-band]')?.dataset.delBand;
-    if (i != null) e.target.closest('tr').remove();
+    if (i != null) {
+      e.target.closest('tr').remove();
+      forms.touch(scaleForm);
+    }
     if (e.target.closest('#add-band')) {
       const tbody = scaleForm.querySelector('tbody');
       const n = Date.now();
@@ -141,6 +147,7 @@ export async function settingsView(el) {
   gradExample();
   gradForm.querySelector('#default-remark')?.addEventListener('click', () => {
     gradForm.remark.value = DEFAULT_GRADUATION.remark;
+    forms.touch(gradForm);
     gradExample();
   });
   gradForm.addEventListener('submit', (e) => {

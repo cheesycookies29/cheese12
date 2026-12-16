@@ -105,7 +105,7 @@ function weightsDialog(c, g, onDone) {
         <tfoot><tr><td></td><td><strong>Total</strong></td><td><strong class="${check.total === 100 ? '' : 'warn'}">${check.total}%</strong></td><td></td></tr></tfoot>
       </table></div>
       ${pol.allowFree ? html`<button type="button" class="btn sm" id="add-own" style="margin-top:8px">${icon('plus', 15)} Add a type of your own</button>` : ''}
-      ${check.problems.length ? html`<ul class="form-error" style="display:block;margin-top:10px">${check.problems.map((p) => html`<li>${p}</li>`)}</ul>` : html`<p class="notice ok" style="margin-top:10px">${icon('check', 15)} Within the school's limits.</p>`}
+      ${check.problems.length ? html`<ul role="alert" class="form-error" style="display:block;margin-top:10px">${check.problems.map((p) => html`<li>${p}</li>`)}</ul>` : html`<p class="notice ok" style="margin-top:10px">${icon('check', 15)} Within the school's limits.</p>`}
       ${g.scores ? html`<label class="field" style="margin-top:10px"><span>Why the weights change (${g.scores} scores are already recorded)</span><textarea name="reason" rows="2" required minlength="10" maxlength="500" placeholder="Your students are told, and the dean sees it on the grade sheet.">${reason}</textarea></label>` : ''}`);
     bodyEl.querySelector('[name=reason]')?.addEventListener('input', (e) => (reason = e.target.value));
     bodyEl.querySelectorAll('[data-on]').forEach((b) => b.addEventListener('change', () => { rows[Number(b.closest('[data-i]').dataset.i)].on = b.checked; draw(); }));
