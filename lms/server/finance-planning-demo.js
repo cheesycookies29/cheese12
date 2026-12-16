@@ -72,6 +72,8 @@ export function addPlanningDemo({ Y, S, H, as, users, sup, it, data, start, amen
     for (const k of ['createdAt', 'submittedAt', 'consolidatedAt']) if (x[k]) x[k] = at;
     if (x.approvedBy) x.approvedBy.at = at;
     if (x.supersededAt) x.supersededAt = `${amended}T09:30:00.000Z`;
+    // Its history, kept on the plan, follows the same days.
+    for (const h of x.history || []) h.at = h.action.startsWith('Superseded') ? new Date(`${amended}T09:30:00`).toISOString() : at;
   };
   const late = (x) => x.id === c3.id || (x.type === 'amended' && x.lines) || ['LIB', 'CBM'].includes(x.office);
   for (const x of [...data.finPpmps, ...data.finApps].filter((d) => !had.has(d.id))) stamp(x, late(x) ? amended : start);
@@ -89,8 +91,10 @@ export function addPlanningDemo({ Y, S, H, as, users, sup, it, data, start, amen
 export function addRealignmentDemo({ Y, B, H, from, to, date }) {
   const give = B.get(`/api/finance/realignments?fy=${Y}`).allotments.find((a) => a.id === from.id)?.available || 0;
   if (give < 300000) return;
+  // Two fund 01 allotments of different programs (PAPs): a modification the DBM approves first.
   const body = { level: 'allotment', fromId: from.id, toId: to.id, date };
-  const r = B.post('/api/finance/realignments', { ...body, amount: 200000, reason: 'Internet subscription of the campus network moved to General Administration', authority: `Board of Regents Resolution No. 21, s. ${Y}` });
+  const dbm = (no) => ({ dbmApproval: { ref: `DBM Regional Office V, Modification Approval No. ${no}, s. ${Y}`, date } });
+  const r = B.post('/api/finance/realignments', { ...body, ...dbm('21'), amount: 200000, reason: 'Internet subscription of the campus network moved to General Administration' });
   H.post(`/api/finance/realignments/${r.id}/approve`);
-  B.post('/api/finance/realignments', { ...body, amount: 80000, reason: 'Higher electricity cost of the administration building', authority: `Board of Regents Resolution No. 34, s. ${Y}` });
+  B.post('/api/finance/realignments', { ...body, ...dbm('34'), amount: 80000, reason: 'Higher electricity cost of the administration building' });
 }

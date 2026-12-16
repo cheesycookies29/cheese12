@@ -221,6 +221,12 @@ export function registerBudgetRoutes(route, fx) {
       const free = round2(al.notAllocated.balance + mine);
       if (amount > free) fail(`Only ${peso(Math.max(0, free))} of ${alName(a)} is free to allocate: ${peso(al.notAllocated.allocated)} is not yet allocated, and ${peso(round2(al.notAllocated.obligated - mine))} of it is already obligated by offices with no allocation. Allocate to those offices first.`);
     }
+    // An office's first share takes along what it obligated before it had one, so the share must cover it:
+    // otherwise its balance is below zero, and what is "free to allocate" counts money that is already spent.
+    if (to && !al.offices.some((x) => x.office === to)) {
+      const own = officeObligated(a, to);
+      if (amount < own) fail(`${fx.office(to).name} already obligated ${peso(own)} from ${alName(a)} before it had an allocation. Its first allocation must be at least that.`);
+    }
     if (from) {
       const share = al.offices.find((x) => x.office === from);
       if (!share) fail(`${fx.office(from).name} has no allocation from ${alName(a)}.`);
@@ -260,6 +266,58 @@ export function registerBudgetRoutes(route, fx) {
     save();
     return n;
   });
+
+  // ----- NCA validity (fund 01) -----
+  // An NCA can be used until its validity date; what is unused by then lapses and is not paid out. The MDS
+  // cash of fund 01 is one balance in the ledger, so ATLAS works out what lapsed by assuming each payment
+  // used the NCA that expires first among those received by then (the way an agency spends to avoid a lapse).
+  // Other money into the MDS account (a cancelled check, an opening balance) is used after the NCAs and never
+  // lapses. A reversion of unused NCA (Dr Subsidy from National Government, Cr Cash – MDS) counts against what
+  // lapsed. Checked when a fund 01 voucher is paid from the MDS account (finance-cash.js, payDv); to be
+  // confirmed with the DBM's rules on NCA validity and the auditor.
+  function ncaLapse(onDate) {
+    const until = (n) => (/^\d{4}-\d{2}-\d{2}$/.test(n.validUntil || '') ? n.validUntil : `${n.date.slice(0, 4)}-12-31`);
+    const ncas = D().finNcas.filter((n) => n.date <= onDate).map((n) => ({ no: n.no, date: n.date, until: until(n), left: n.amount }));
+    if (!ncas.some((n) => n.until < onDate)) return { lapsed: 0, expired: [] };
+    const flows = [];
+    let reverted = 0;
+    for (const j of D().finJournals) {
+      if (j.status !== 'posted' || j.fund !== '01' || j.date > onDate || j.source?.kind === 'nca') continue;
+      const cash = round2(sum(j.lines.filter((l) => l.code === ACCT.cashMds), (l) => (l.debit || 0) - (l.credit || 0)));
+      if (!cash) continue;
+      if (cash < 0 && j.lines.some((l) => l.code === ACCT.subsidyNg && l.debit > 0)) reverted = round2(reverted - cash);
+      else flows.push({ date: j.date, amount: cash });
+    }
+    flows.sort((a, b) => a.date.localeCompare(b.date));
+    let other = 0; // money in the MDS account that is not from an NCA
+    for (const f of flows) {
+      if (f.amount > 0) {
+        other = round2(other + f.amount);
+        continue;
+      }
+      let out = -f.amount;
+      for (const n of ncas.filter((x) => x.date <= f.date && x.until >= f.date && x.left > 0).sort((a, b) => a.until.localeCompare(b.until) || a.date.localeCompare(b.date))) {
+        const take = Math.min(n.left, out);
+        n.left = round2(n.left - take);
+        out = round2(out - take);
+        if (!out) break;
+      }
+      other = round2(other - out);
+    }
+    const expired = ncas.filter((n) => n.until < onDate && n.left > 0);
+    return { lapsed: Math.max(0, round2(sum(expired, (n) => n.left) - reverted)), expired };
+  }
+  // Refuses a fund 01 payment from the MDS account dated after an NCA expired, when it would pay out what lapsed.
+  fx.checkNcaValidity = (d, date, cash) => {
+    if (d.fund !== '01' || cash.code !== ACCT.cashMds) return;
+    const { lapsed, expired } = ncaLapse(date);
+    if (!lapsed) return;
+    const usable = round2(cash.balance - lapsed);
+    if (d.net > usable) {
+      const which = expired.map((n) => `NCA ${n.no} (valid until ${n.until}, ₱${n.left.toLocaleString(undefined, { minimumFractionDigits: 2 })} unused)`).join('; ');
+      fail(`Not enough valid cash allocation on ${date}: ${which} expired, and its unused cash lapsed and cannot be paid out. ${peso(Math.max(0, usable))} of the MDS balance is still covered by a valid NCA; this voucher needs ${peso(d.net)}.`);
+    }
+  };
 
   // ----- Obligations (ORS / BURS) -----
   const preparer = (u) => ['finance.budget', 'finance.procure', 'finance.disburse', 'finance.accounts', 'finance.inventory'].some((p) => userCan(u, p));

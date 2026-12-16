@@ -138,8 +138,8 @@ function allocateModal(d, { allotmentId = '', from = '' } = {}, done) {
   const offices = fin.settings.offices || [];
   modal({
     title: from ? 'Move or return an allocation' : 'Allocate to an office', submitLabel: 'Record',
-    body: html`<p class="muted small">${from ? 'Takes from the office\'s balance (what it has not obligated) and gives it to another office, or returns it to the part not allocated.' : 'Gives an office a share of the allotment. The shares cannot add up to more than the allotment.'}</p>
-      <label class="field"><span>Allotment</span><select name="allotmentId">${d.allotments.map((a) => option(a.id, `${a.fund} · ${a.ref || a.kind} · ${a.papName || a.pap} · ${a.cls} · ${num(a.notAllocated.allocated)} not allocated`, a.id === allotmentId))}</select></label>
+    body: html`<p class="muted small">${from ? 'Takes from the office\'s balance (what it has not obligated) and gives it to another office, or returns it to the part not allocated.' : 'Gives an office a share of the allotment. The shares cannot add up to more than the allotment, less what offices with no share have already obligated from it.'}</p>
+      <label class="field"><span>Allotment</span><select name="allotmentId">${d.allotments.map((a) => option(a.id, `${a.fund} · ${a.ref || a.kind} · ${a.papName || a.pap} · ${a.cls} · ${num(Math.max(0, a.notAllocated.balance))} free to allocate`, a.id === allotmentId))}</select></label>
       <div class="grid two"><label class="field"><span>From</span><select name="from">${officeOptions(from, { blank: 'Not allocated yet' })}</select></label>
       <label class="field"><span>To</span><select name="to">${officeOptions(from ? '' : offices[0]?.code, { blank: 'Back to not allocated' })}</select></label>
       <label class="field"><span>Amount</span><input type="number" step="0.01" min="0.01" name="amount" required /></label>

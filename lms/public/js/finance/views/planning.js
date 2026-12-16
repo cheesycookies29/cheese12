@@ -347,6 +347,18 @@ export async function appView(el, params) {
 }
 
 // ===== The plan beside the budget =====
+// One table per fund cluster: each office's rows in that fund (a line paid from STF is never set against fund 01).
+function fundTable(f, offices) {
+  const rows = offices.map((o) => ({ o, classes: o.classes.filter((c) => c.fund === f.fund), codes: o.codes.filter((c) => c.fund === f.fund) })).filter((x) => x.classes.length);
+  const t = (list, k) => list.reduce((s, c) => s + c[k], 0);
+  return html`<div class="card">${printHead(`Fund ${f.fund} · ${f.fundName}`, 'PPMP, allocation and obligations by office')}<h2 class="no-print">Fund ${f.fund} · ${f.fundName}</h2>
+    <div class="table-scroll"><table class="table compact report"><thead><tr><th>Office</th><th>Class</th><th class="num">Planned (PPMP)</th><th class="num">Allocation</th><th class="num">Plan over allocation</th><th class="num">Requested (PR)</th><th class="num">Obligated</th><th class="num">Allocation left</th></tr></thead>
+    ${rows.map(({ o, classes, codes }) => html`<tbody><tr class="group"><th colspan="8">${o.office} · ${o.officeName} ${o.ppmp ? html`<small><a href="#/ppmp/${o.ppmp.id}">${o.ppmp.no}</a> (${o.ppmp.typeLabel})</small>` : html`<small>No approved PPMP</small>`}</th></tr>
+      ${classes.map((c) => html`<tr><td></td><td>${c.cls}<small>${c.label}</small></td>${amt(c.planned)}${amt(c.allocated)}<td class="num">${c.planOverAllocation > 0 ? html`<strong class="over">${num(c.planOverAllocation)}</strong>` : '—'}</td>${amt(c.requested, { blankZero: true })}${amt(c.obligated, { blankZero: true })}${amt(c.balance)}</tr>`)}
+      ${codes.length ? html`<tr class="no-print"><td></td><td colspan="7"><details class="plan-codes"><summary>By object code</summary><table class="table compact"><thead><tr><th>Object code</th><th>Class</th><th class="num">Planned</th><th class="num">Requested</th><th class="num">Obligated</th></tr></thead><tbody>${codes.map((c) => html`<tr><td>${c.code} · ${c.title}</td><td>${c.cls}</td>${amt(c.planned, { blankZero: true })}${amt(c.requested, { blankZero: true })}${amt(c.obligated, { blankZero: true })}</tr>`)}</tbody></table></details></td></tr>` : ''}
+      <tr class="subtotal"><td colspan="2">Total, ${o.office}</td>${amt(t(classes, 'planned'), { strong: true })}${amt(t(classes, 'allocated'), { strong: true })}<td></td>${amt(t(classes, 'requested'), { strong: true })}${amt(t(classes, 'obligated'), { strong: true })}${amt(t(classes, 'allocated') - t(classes, 'obligated'), { strong: true })}</tr></tbody>`)}
+    <tfoot><tr><td colspan="2">Total, fund ${f.fund}</td>${amt(f.totals.planned, { strong: true })}${amt(f.totals.allocated, { strong: true })}<td></td>${amt(f.totals.requested, { strong: true })}${amt(f.totals.obligated, { strong: true })}${amt(f.totals.allocated - f.totals.obligated, { strong: true })}</tr></tfoot></table></div></div>`;
+}
 export async function planBudgetView(el, _p, query) {
   const year = Number(query.fy) || fy();
   const d = await api.get(`/api/finance/planning/budget?${new URLSearchParams({ fy: year, office: query.office || '' })}`);
@@ -357,15 +369,10 @@ export async function planBudgetView(el, _p, query) {
     <form class="toolbar" id="f">${yearField(year)}<select name="office">${officeOptions(query.office || '', { blank: 'All offices' })}</select><button class="btn">Show</button></form>
     ${d.distributed ? '' : html`<p class="notice info no-print">No allotment for ${year} is distributed to the offices yet, so the allocations show as zero. Distribute them on Budget → Budget &amp; allotments → By office.</p>`}
     <div class="stats"><div class="card"><small>Planned (approved PPMPs)</small><strong>${money(d.totals.planned)}</strong></div><div class="card"><small>Allocated to the offices</small><strong>${money(d.totals.allocated)}</strong></div><div class="card"><small>Requested (purchase requests)</small><strong>${money(d.totals.requested)}</strong></div><div class="card accent"><small>Obligated</small><strong>${money(d.totals.obligated)}</strong></div></div>
-    <div class="card">${printHead('PPMP, allocation and obligations by office', `Fiscal year ${year}`)}
-      ${shown.length ? html`<div class="table-scroll"><table class="table compact report"><thead><tr><th>Office</th><th>Class</th><th class="num">Planned (PPMP)</th><th class="num">Allocation</th><th class="num">Plan over allocation</th><th class="num">Requested (PR)</th><th class="num">Obligated</th><th class="num">Allocation left</th></tr></thead>
-      ${shown.map((o) => html`<tbody><tr class="group"><th colspan="8">${o.office} · ${o.officeName} ${o.ppmp ? html`<small><a href="#/ppmp/${o.ppmp.id}">${o.ppmp.no}</a> (${o.ppmp.typeLabel})</small>` : html`<small>No approved PPMP</small>`}</th></tr>
-        ${o.classes.map((c) => html`<tr><td></td><td>${c.cls}<small>${c.label}</small></td>${amt(c.planned)}${amt(c.allocated)}<td class="num">${c.planOverAllocation > 0 ? html`<strong class="over">${num(c.planOverAllocation)}</strong>` : '—'}</td>${amt(c.requested, { blankZero: true })}${amt(c.obligated, { blankZero: true })}${amt(c.balance)}</tr>`)}
-        ${o.codes.length ? html`<tr class="no-print"><td></td><td colspan="7"><details class="plan-codes"><summary>By object code</summary><table class="table compact"><thead><tr><th>Object code</th><th>Class</th><th class="num">Planned</th><th class="num">Requested</th><th class="num">Obligated</th></tr></thead><tbody>${o.codes.map((c) => html`<tr><td>${c.code} · ${c.title}</td><td>${c.cls}</td>${amt(c.planned, { blankZero: true })}${amt(c.requested, { blankZero: true })}${amt(c.obligated, { blankZero: true })}</tr>`)}</tbody></table></details></td></tr>` : ''}
-        <tr class="subtotal"><td colspan="2">Total, ${o.office}</td>${amt(o.planned, { strong: true })}${amt(o.allocated, { strong: true })}<td></td>${amt(o.requested, { strong: true })}${amt(o.obligated, { strong: true })}${amt(o.allocated - o.obligated, { strong: true })}</tr></tbody>`)}
-      <tfoot><tr><td colspan="2">Total</td>${amt(d.totals.planned, { strong: true })}${amt(d.totals.allocated, { strong: true })}<td></td>${amt(d.totals.requested, { strong: true })}${amt(d.totals.obligated, { strong: true })}${amt(d.totals.allocated - d.totals.obligated, { strong: true })}</tr></tfoot></table></div>`
-      : html`<p class="muted">No office has an approved PPMP, an allocation or an obligation for ${year}.</p>`}
+    ${d.funds.length ? d.funds.map((f) => fundTable(f, shown)) : html`<div class="card"><p class="muted">No office has an approved PPMP, an allocation or an obligation for ${year}.</p></div>`}
+    <div class="card">
       ${quiet > 0 ? html`<p class="muted small no-print">${quiet} office${quiet === 1 ? '' : 's'} with no approved PPMP, allocation or obligation ${quiet === 1 ? 'is' : 'are'} not shown.</p>` : ''}
+      <p class="muted small">Each fund cluster has its own table: a PPMP line is compared only with the allocations and obligations of the fund it is paid from.</p>
       <p class="muted small"><strong>Plan over allocation</strong>: the office plans to buy more in that class than the budget office has allocated to it. The office amends its PPMP, or the budget office allocates more (Budget &amp; allotments → By office) or realigns the budget (Realignments).</p>
       ${signRow(['Prepared by:', fin.settings.signatories.budget?.name, fin.settings.signatories.budget?.title || 'Budget Officer'], ['Noted by:', fin.settings.signatories.head?.name, fin.settings.signatories.head?.title])}</div>`);
   el.querySelector('#f').onsubmit = (e) => {
@@ -373,8 +380,8 @@ export async function planBudgetView(el, _p, query) {
     location.hash = `#/plan-budget?${new URLSearchParams(formData(e.target))}`;
   };
   el.querySelector('#print').addEventListener('click', () => window.print());
-  el.querySelector('#csv').addEventListener('click', () => downloadFile(`plan-vs-budget-${year}.csv`, toCsv([['Office', 'Office name', 'PPMP', 'Class', 'Object code', 'Planned', 'Allocation', 'Requested', 'Obligated'],
-    ...d.offices.flatMap((o) => [...o.classes.map((c) => [o.office, o.officeName, o.ppmp?.no || '', c.cls, '', c.planned, c.allocated, c.requested, c.obligated]), ...o.codes.map((c) => [o.office, o.officeName, o.ppmp?.no || '', c.cls, c.code, c.planned, '', c.requested, c.obligated])])])));
+  el.querySelector('#csv').addEventListener('click', () => downloadFile(`plan-vs-budget-${year}.csv`, toCsv([['Fund', 'Office', 'Office name', 'PPMP', 'Class', 'Object code', 'Planned', 'Allocation', 'Requested', 'Obligated'],
+    ...d.offices.flatMap((o) => [...o.classes.map((c) => [c.fund, o.office, o.officeName, o.ppmp?.no || '', c.cls, '', c.planned, c.allocated, c.requested, c.obligated]), ...o.codes.map((c) => [c.fund, o.office, o.officeName, o.ppmp?.no || '', c.cls, c.code, c.planned, '', c.requested, c.obligated])])])));
 }
 
 // ===== Realignments =====
@@ -390,7 +397,7 @@ export async function realignmentsView(el, _p, query) {
     ${pageHead('Realignments', `Fiscal year ${year}. A realignment moves an amount from one appropriation or allotment to another. It is a document with its reason, its authority and an approval; the amounts change only when the approving officer approves it.`, html`<a class="btn" href="#/plan-budget?fy=${year}">${icon('chart', 16)} Plan vs budget</a>${edit ? html`<button class="btn primary" id="add">${icon('plus', 16)} New realignment</button>` : ''}`)}
     <form class="toolbar" id="f">${yearField(year)}<button class="btn">Show</button></form>
     ${d.list.length ? html`<div class="card"><div class="table-scroll"><table class="table"><thead><tr><th>No.</th><th>From</th><th>To</th><th class="num">Amount</th><th>Reason and authority</th><th>Status</th></tr></thead>
-      <tbody>${d.list.map((r) => html`<tr data-href="/realignments/${r.id}"><td><a href="#/realignments/${r.id}"><strong>${r.no}</strong></a><small>${fmtDate(r.date)} · ${r.levelLabel}</small></td><td>${r.from.ref}<small>${r.from.cls} · ${r.from.pap}</small></td><td>${r.to.ref}<small>${r.to.cls} · ${r.to.pap}</small></td>${amt(r.amount)}<td>${r.reason}<small>${r.authority}</small></td><td>${rBadge(r.status)}</td></tr>`)}</tbody></table></div></div>`
+      <tbody>${d.list.map((r) => html`<tr data-href="/realignments/${r.id}"><td><a href="#/realignments/${r.id}"><strong>${r.no}</strong></a><small>${fmtDate(r.date)} · ${r.levelLabel}</small></td><td>${r.from.ref}<small>${r.from.cls} · ${r.from.pap}</small></td><td>${r.to.ref}<small>${r.to.cls} · ${r.to.pap}</small></td>${amt(r.amount)}<td>${r.reason}<small>${r.basisLabel ? `${r.basisLabel} · ` : ''}${r.authority}</small></td><td>${rBadge(r.status)}</td></tr>`)}</tbody></table></div></div>`
       : html`<div class="card empty">${icon('wallet', 40)}<h2>No realignments for ${year}</h2><p>When the budget must move from one line to another, record it here. The amounts of appropriations and allotments are not edited.</p></div>`}`);
   clickableRows(el);
   el.querySelector('#f').onsubmit = (e) => {
@@ -401,14 +408,15 @@ export async function realignmentsView(el, _p, query) {
     const opts = (level, pick) => (level === 'appropriation' ? d.appropriations : d.allotments).map((l) => option(l.id, `${lineLabel(l)} · fund ${l.fund} · ${num(l.amount)}${pick === 'from' ? ` (can give ${num(Math.max(0, l.available))})` : ''}`));
     const m = modal({
       title: 'New realignment', wide: true, submitLabel: 'Send for approval',
-      body: html`<p class="muted small">Within one fund cluster and fiscal year. A line can give what is not yet used: an appropriation, what is not released as allotments; an allotment, what is neither obligated nor allocated to an office (take it back from the office first, on By office).</p>
+      body: html`<p class="muted small">Within one fund cluster and fiscal year. An appropriation of fund 01 (GAA) is not realigned. A line can give what is not yet used: an appropriation, what is not released as allotments; an allotment, what is neither obligated nor allocated to an office (take it back from the office first, on By office).</p>
         <div class="grid two"><label class="field"><span>Realign</span><select name="level">${option('allotment', 'Allotments')}${option('appropriation', 'Appropriations')}</select></label>
         <label class="field"><span>Date</span><input type="date" name="date" value="${today()}" required /></label>
         <label class="field span-2"><span>From</span><select name="fromId" required>${opts('allotment', 'from')}</select></label>
         <label class="field span-2"><span>To</span><select name="toId" required>${opts('allotment', 'to')}</select></label>
         <label class="field"><span>Amount</span><input type="number" step="0.01" min="0" name="amount" required /></label>
-        <label class="field"><span>Authority</span><input name="authority" required maxlength="200" placeholder="e.g. BOR Resolution No. 21, s. ${year}" /><span class="hint">The board resolution or DBM approval that allows it, with its number and date.</span></label>
-        <label class="field span-2"><span>Reason</span><input name="reason" required maxlength="500" /></label></div>`,
+        <div class="span-2" id="basis"></div>
+        <label class="field span-2"><span>Reason</span><input name="reason" required maxlength="500" /></label></div>
+        <details class="muted small"><summary>Who approves which realignment</summary><ul>${d.rules.map((x) => html`<li><strong>${x.when}</strong>: ${x.label}</li>`)}</ul><p>To be confirmed each year against the DBM's budget execution circular.</p></details>`,
       async onSubmit(f) {
         const r = await api.post('/api/finance/realignments', formData(f));
         toast(`Realignment ${r.no} sent for approval.`);
@@ -416,9 +424,23 @@ export async function realignmentsView(el, _p, query) {
         location.hash = `#/realignments/${r.id}`;
       },
     });
+    // The approval the two lines need (the server's rule table), asked for before the document is sent.
+    const basis = async () => {
+      const v = formData(m.form);
+      const box = m.form.querySelector('#basis');
+      const { rule, problem } = await api.get(`/api/finance/realignments/basis?${new URLSearchParams({ level: v.level, fromId: v.fromId, toId: v.toId })}`);
+      if (!rule) return mount(box, problem ? html`<p class="notice bad">${problem}</p>` : html``);
+      if (rule.refused) return mount(box, html`<p class="notice bad">${rule.refused}</p>`);
+      if (!rule.needs) return mount(box, html`<p class="muted small">${rule.label}.</p><label class="field"><span>Authority</span><input name="authority" required maxlength="200" placeholder="e.g. Memorandum No. 14, s. ${year}" /><span class="hint">The memorandum or order that allows it, with its number and date.</span></label>`);
+      const dbm = rule.needs === 'dbm';
+      return mount(box, html`<p class="notice info">${rule.why}</p><div class="grid two"><label class="field"><span>${dbm ? 'DBM approval: reference' : 'Board of Regents resolution no.'}</span><input name="approvalRef" required maxlength="80" placeholder="${dbm ? 'e.g. the DBM letter or approval number' : `e.g. BOR Resolution No. 21, s. ${year}`}" /></label><label class="field"><span>Date of the ${dbm ? 'approval' : 'resolution'}</span><input type="date" name="approvalDate" required /></label></div>`);
+    };
     m.form.querySelector('[name=level]').addEventListener('change', (e) => {
       for (const k of ['from', 'to']) mount(m.form.querySelector(`[name=${k}Id]`), html`${opts(e.target.value, k)}`);
+      basis();
     });
+    for (const k of ['fromId', 'toId']) m.form.querySelector(`[name=${k}]`).addEventListener('change', basis);
+    basis();
   });
   return reload;
 }
@@ -435,7 +457,8 @@ export async function realignmentView(el, params) {
       ${r.status === 'submitted' && (can('finance.budget') || can('finance.approve')) ? html`<button class="btn danger ghost" data-a="cancel">Cancel</button>` : ''}`, ['/realignments', 'Realignments'])}
     ${r.status === 'submitted' ? html`<p class="notice info no-print">Waiting for the approving officer. Nothing has moved yet: the amounts change when it is approved.</p>` : ''}
     <section class="card">${printHead(`Budget Realignment (${r.levelLabel.toLowerCase()} modification)`, `No. ${r.no} · ${fmtDate(r.date)} · Fiscal year ${r.fy}`)}
-      ${infoGrid([['Amount', money(r.amount)], ['Reason', r.reason], ['Authority', r.authority], ['Prepared by', `${r.preparedBy?.name || ''}${r.preparedBy?.title ? `, ${r.preparedBy.title}` : ''}`], ['Approved by', r.approvedBy ? `${r.approvedBy.name}, ${fmtDate(r.approvedBy.at.slice(0, 10))}` : '—'], r.cancelReason && ['Cancelled', r.cancelReason]])}
+      ${infoGrid([['Amount', money(r.amount)], ['Reason', r.reason], r.basisLabel && ['Type', r.basisLabel], ['Authority', r.authority],
+        r.dbmApproval && ['DBM approval', `${r.dbmApproval.ref}, ${fmtDate(r.dbmApproval.date)}`], r.borResolution && ['Board of Regents resolution', `${r.borResolution.ref}, ${fmtDate(r.borResolution.date)}`], ['Prepared by', `${r.preparedBy?.name || ''}${r.preparedBy?.title ? `, ${r.preparedBy.title}` : ''}`], ['Approved by', r.approvedBy ? `${r.approvedBy.name}, ${fmtDate(r.approvedBy.at.slice(0, 10))}` : '—'], r.cancelReason && ['Cancelled', r.cancelReason]])}
       <div class="table-scroll"><table class="table compact report"><thead><tr><th></th><th>${r.levelLabel}</th><th>Fund</th><th>PAP</th><th>Class</th><th class="num">Before</th><th class="num">After</th></tr></thead>
         <tbody>${row('From', r.from, r.before?.from, r.after?.from)}${row('To', r.to, r.before?.to, r.after?.to)}
         ${r.appropriations ? html`<tr class="group"><th colspan="7">Their appropriations moved with them</th></tr>${row('From', r.appropriations.from, r.appropriations.before.from, r.appropriations.after.from)}${row('To', r.appropriations.to, r.appropriations.before.to, r.appropriations.after.to)}` : ''}</tbody></table></div>
@@ -445,7 +468,7 @@ export async function realignmentView(el, params) {
   el.onclick = (e) => {
     const b = e.target.closest('[data-a]');
     if (!b) return undefined;
-    if (b.dataset.a === 'approve') return modal({ title: `Approve realignment ${r.no}`, submitLabel: 'Approve', body: html`<p>Moves ${money(r.amount)} from <strong>${lineLabel(r.from)}</strong> to <strong>${lineLabel(r.to)}</strong>.</p><p class="muted small">${r.authority}. Once approved it is not cancelled; it is reversed only by another realignment.</p>`, async onSubmit() { await api.post(`/api/finance/realignments/${r.id}/approve`); toast('Approved. The amounts have moved.'); ctx.refreshBadges?.(); reload(); } });
+    if (b.dataset.a === 'approve') return modal({ title: `Approve realignment ${r.no}`, submitLabel: 'Approve', body: html`<p>Moves ${money(r.amount)} from <strong>${lineLabel(r.from)}</strong> to <strong>${lineLabel(r.to)}</strong>.</p><p class="muted small">${r.basisLabel ? `${r.basisLabel}: ` : ''}${r.authority}. Check the approval it cites before you approve. Once approved it is not cancelled; it is reversed only by another realignment.</p>`, async onSubmit() { await api.post(`/api/finance/realignments/${r.id}/approve`); toast('Approved. The amounts have moved.'); ctx.refreshBadges?.(); reload(); } });
     if (b.dataset.a === 'cancel') return modal({ title: `Cancel realignment ${r.no}`, submitLabel: 'Cancel it', cancelLabel: 'Keep it', body: html`<label class="field"><span>Reason</span><input name="reason" required maxlength="300" /></label>`, async onSubmit(f) { await api.post(`/api/finance/realignments/${r.id}/cancel`, formData(f)); toast('Cancelled.'); ctx.refreshBadges?.(); reload(); } });
     return undefined;
   };

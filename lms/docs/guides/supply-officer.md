@@ -81,6 +81,12 @@ Canvass the suppliers before you order: small value procurement and the other ne
 
 An item can be on one RFQ at a time. While a PR is being canvassed, its PO is made from the abstract of quotations, not from the PR.
 
+The RFQ keeps to the procurement plan:
+
+- **The mode is the plan's.** The mode of procurement must be the one the APP gives the items (the PPMP's, until the year has an approved APP). If the BAC changed the mode, fill in **Change of mode** with the BAC resolution approved by the head, and its date (on or before the RFQ date); it is kept on the RFQ and shown with it. Otherwise amend the APP first.
+- **No splitting.** What one APP line buys by Small Value Procurement (or Direct Acquisition) in a year, on all its RFQs and on POs made without an RFQ, cannot go above that mode's ceiling. Procure the whole requirement by the mode it calls for. A cancelled RFQ no longer counts.
+- **PhilGEPS posting.** An RFQ by Small Value Procurement whose ABC is above the posting threshold (₱50,000 unless the Chief Accountant changed it under **Control panel → Taxes & rules**) is posted on PhilGEPS first: give its posting reference before you choose **Issue**.
+
 ### Record where the RFQ went and the quotations
 
 1. On the issued RFQ, choose **Record sent to**.
@@ -115,7 +121,7 @@ The PO links back to the abstract, the RFQ and the PR. Remove a line to order it
 5. Optionally, enter the quotations under **Abstract of quotations (optional)**.
 6. Choose **Save PO**.
 
-The PO orders the PR's lines: a line can order less than the request, at a lower or higher unit price, but ATLAS refuses a line that is not on the PR, more than the quantity requested, or more than the line's estimated cost. It also refuses a mode whose ceiling the order exceeds (Small Value Procurement and Direct Acquisition), and a blacklisted supplier. You can also choose **New PO** on **Purchase orders** to order without a PR; then type the **APP reference** yourself. Once the year has an approved APP in ATLAS, it must be the reference number of one of its lines (for example *APP-2026-0014*), and the order cannot be more than what is left of that line; it counts against the office's PPMP line like a purchase request.
+The PO orders the PR's lines: a line can order less than the request, at a lower or higher unit price, but ATLAS refuses a line that is not on the PR, more than the quantity requested, or more than the line's estimated cost. It also refuses a mode whose ceiling the order exceeds (Small Value Procurement and Direct Acquisition), a mode other than the one the plan gives the items (unless you fill in **Change of mode** with the approved BAC resolution and its date), an order that would take the line's purchases by that mode above its ceiling for the year, and a blacklisted supplier. You can also choose **New PO** on **Purchase orders** to order without a PR; then type the **APP reference** yourself. Once the year has an approved APP in ATLAS, it must be the reference number of one of its lines (for example *APP-2026-0014*), and the order cannot be more than what is left of that line; it counts against the office's PPMP line like a purchase request.
 
 > **Note:** Nothing is bought outside the approved Annual Procurement Plan (RA 12009). A PR is made from the lines of the office's approved PPMP and cannot go over what is left of a line; its APP reference is filled in from the APP. It prints on the PR and the PO. There is no switch to turn this off; an urgent purchase outside the plan needs an approved amendment of the PPMP and the APP first.
 
@@ -373,6 +379,12 @@ The **RegSPI** and **RSPI** tabs on the same screen are described above.
 **ATLAS says "The RFQ is not recorded as sent to …".** Record where the RFQ went (**Record sent to**) before you record that supplier's quotation. If the RFQ was posted on PhilGEPS, give the posting reference on the RFQ: a supplier who answered the posting may then quote.
 
 **Why can't this quotation win?** It is above the ABC (for the item, or in total for a lot), it came after the deadline, or the BAC marked it not responsive. Per lot, the supplier must also quote every item.
+
+**ATLAS says the plan "gives … as its mode of procurement".** The RFQ or PO uses another mode than the APP line (or the PPMP line). Use the planned mode; or, if the BAC changed the mode and the head approved it, record the **Change of mode** (the resolution and its date); or have the APP amended.
+
+**ATLAS says "A requirement is not split into smaller purchases".** Earlier RFQs and POs by the same mode already bought part of the same APP line this year, and this one takes the total above the mode's ceiling. Procure the rest by the mode the whole requirement calls for (for example competitive bidding).
+
+**ATLAS says "post it on PhilGEPS first".** The RFQ is by Small Value Procurement and its ABC is above the posting threshold. Post it on PhilGEPS, choose **Edit**, give the **PhilGEPS posting reference**, and issue it.
 
 **ATLAS says "Small value procurement asks for at least 3".** The RFQ is recorded as sent to fewer than three suppliers. Record the others, or the PhilGEPS posting. It is a warning: the abstract notes it.
 

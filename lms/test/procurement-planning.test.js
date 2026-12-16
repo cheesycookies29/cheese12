@@ -102,7 +102,10 @@ test('PPMP: draft, submit, approve by someone else; versions supersede and an ap
   await assert.rejects(f.teach.put(`/api/finance/ppmps/${p.id}`, { items: [line('Paper', 10, 250, { code: '10101010' })] }), /object code/);
   await assert.rejects(f.teach.put(`/api/finance/ppmps/${p.id}`, { items: [line('Paper', 10, 250, { quarter: 7 })] }), /quarter/);
   await assert.rejects(f.teach.put(`/api/finance/ppmps/${p.id}`, { items: [line('Paper', 0, 250)] }), /quantity/);
-  p = await f.teach.put(`/api/finance/ppmps/${p.id}`, { items: [{ cseCode: 'cse-paper', description: 'Paper, multicopy, A4', qty: 100, unitCost: '', quarter: 1, code: '50203010' }, line('Laptop computer', 2, 60000, { unit: 'unit', quarter: 2, code: '10605030' })] });
+  // A line names a mode of procurement from the list; one without (or with another) is refused, never taken as Small Value Procurement.
+  await assert.rejects(f.teach.put(`/api/finance/ppmps/${p.id}`, { items: [{ description: 'Paper', qty: 10, unitCost: 250, quarter: 1, code: '50203010' }] }), /pick the mode of procurement/);
+  await assert.rejects(f.teach.put(`/api/finance/ppmps/${p.id}`, { items: [line('Paper', 10, 250, { mode: 'Shopping' })] }), /"Shopping" is not one of the modes/);
+  p = await f.teach.put(`/api/finance/ppmps/${p.id}`, { items: [{ cseCode: 'cse-paper', description: 'Paper, multicopy, A4', qty: 100, unitCost: '', mode: 'Small Value Procurement', quarter: 1, code: '50203010' }, line('Laptop computer', 2, 60000, { unit: 'unit', quarter: 2, code: '10605030' })] });
   assert.deepEqual(p.items.map((i) => [i.unit, i.unitCost, i.amount, i.cls]), [['ream', 250, 25000, 'MOOE'], ['unit', 60000, 120000, 'CO']]);
   assert.equal(p.total, 145000);
   // Another employee does not see or change someone's draft; the supply office and the head see it.
@@ -231,7 +234,7 @@ test('a purchase request comes from the office\'s PPMP and is blocked when it go
   await assert.rejects(pr(f.teach, [{ description: 'Paper', unit: 'ream', qty: 10, unitCost: 250 }], { office: 'XX' }), /not in the Finance offices list/);
   // An Indicative PPMP is a forecast: purchases start from the Final PPMP.
   await f.supply.post('/api/finance/price-list', { fy: 2026, code: 'CSE-INK', description: 'Ink, black', unit: 'bottle', price: 410 });
-  const v1 = await ppmp(f, { type: 'indicative', items: [line('Paper', 100, 250), { cseCode: 'CSE-INK', description: 'Ink, black', qty: 20, unitCost: 400, quarter: 1, code: '50203010' }] });
+  const v1 = await ppmp(f, { type: 'indicative', items: [line('Paper', 100, 250), { cseCode: 'CSE-INK', description: 'Ink, black', qty: 20, unitCost: 400, mode: 'Small Value Procurement', quarter: 1, code: '50203010' }] });
   const [paper, ink] = v1.items.map((i) => i.key);
   await assert.rejects(pr(f.teach, [{ ppmpKey: paper, qty: 10 }]), /still Indicative/);
   await ppmp(f, { type: 'final', reason: 'Budget approved', items: v1.items });
@@ -358,15 +361,17 @@ test('the plan beside the budget (PL-04), and realignments as documents, never e
   assert.deepEqual(view.totals, { planned: 220000, requested: 25000, allocated: 100000, obligated: 20000 });
   // A plan above the office's allocation is flagged.
   await ppmp(f, { type: 'amended', reason: 'More paper', items: [{ ...v1.items[0], qty: 500 }, v1.items[1]] });
-  assert.deepEqual((await f.budget.get('/api/finance/planning/budget?fy=2026&office=CCS')).offices[0].over, [{ cls: 'MOOE', amount: 25000 }]);
+  assert.deepEqual((await f.budget.get('/api/finance/planning/budget?fy=2026&office=CCS')).offices[0].over, [{ fund: '01', cls: 'MOOE', amount: 25000 }]);
 
   // ----- Realignment -----
   // An appropriation in use is no longer edited in place.
   await assert.rejects(f.budget.put(`/api/finance/appropriations/${ap.id}`, { amount: 1200000 }), /its amount is not edited\. Record a realignment/);
   assert.equal((await f.budget.put(`/api/finance/appropriations/${ap.id}`, { particulars: 'SUC item' })).amount, 1000000); // its text can be corrected
-  const r = (body) => f.budget.post('/api/finance/realignments', { level: 'allotment', date: '2026-08-10', reason: 'Internet subscription moved to General Administration', authority: 'BOR Resolution No. 21, s. 2026', ...body });
-  await assert.rejects(f.supply.post('/api/finance/realignments', { level: 'allotment', fromId: al.id, toId: alGa.id, amount: 1000, reason: 'x', authority: 'y' }), status(403));
-  await assert.rejects(r({ fromId: al.id, toId: alGa.id, amount: 50000, authority: '' }), /Cite the authority/);
+  // Two fund 01 allotments of different PAPs: a modification the DBM approves, recorded with its reference and date.
+  const dbmApproval = { ref: 'DBM-RO5 Modification Approval No. 21, s. 2026', date: '2026-08-05' };
+  const r = (body) => f.budget.post('/api/finance/realignments', { level: 'allotment', date: '2026-08-10', reason: 'Internet subscription moved to General Administration', dbmApproval, ...body });
+  await assert.rejects(f.supply.post('/api/finance/realignments', { level: 'allotment', fromId: al.id, toId: alGa.id, amount: 1000, reason: 'x', dbmApproval }), status(403));
+  await assert.rejects(r({ fromId: al.id, toId: alGa.id, amount: 50000, dbmApproval: undefined, authority: 'BOR Resolution No. 21, s. 2026' }), /needs the DBM's approval/);
   await assert.rejects(r({ fromId: al.id, toId: alGa.id, amount: 50000, reason: '' }), /reason/);
   await assert.rejects(r({ fromId: al.id, toId: al.id, amount: 50000 }), /two different/);
   await assert.rejects(r({ fromId: al.id, toId: stf.id, amount: 50000 }), /one fund cluster/);
@@ -375,17 +380,19 @@ test('the plan beside the budget (PL-04), and realignments as documents, never e
   let doc = await r({ fromId: al.id, toId: alGa.id, amount: 50000 });
   assert.equal(doc.status, 'submitted');
   assert.match(doc.no, /^2026-0001$/);
+  assert.deepEqual([doc.basisLabel, doc.dbmApproval, doc.authority], ['Modification approved by the DBM', dbmApproval, 'DBM-RO5 Modification Approval No. 21, s. 2026, 2026-08-05']);
   // Nothing moves until it is approved, by the approving officer and not by the preparer.
   assert.equal((await f.budget.get('/api/finance/allotments?fy=2026')).find((a) => a.id === al.id).amount, 600000);
   await assert.rejects(f.budget.post(`/api/finance/realignments/${doc.id}/approve`), status(403));
   doc = await f.head.post(`/api/finance/realignments/${doc.id}/approve`);
   assert.deepEqual([doc.status, doc.before, doc.after], ['approved', { from: 600000, to: 300000 }, { from: 550000, to: 350000 }]);
-  // Allotments under different appropriations: the appropriations moved with them, and the document says so.
-  assert.deepEqual([doc.appropriations.before, doc.appropriations.after], [{ from: 1000000, to: 400000 }, { from: 950000, to: 450000 }]);
+  // The GAA appropriations do not move with them: the receiving allotment fits in what is unreleased on its own.
+  assert.equal(doc.appropriations, undefined);
   const als = await f.budget.get('/api/finance/allotments?fy=2026');
   assert.deepEqual([als.find((a) => a.id === al.id).amount, als.find((a) => a.id === alGa.id).amount], [550000, 350000]);
   const aps = await f.budget.get('/api/finance/appropriations?fy=2026');
-  assert.deepEqual([aps.find((a) => a.id === ap.id).amount, aps.find((a) => a.id === apGa.id).amount], [950000, 450000]);
+  assert.deepEqual([aps.find((a) => a.id === ap.id).amount, aps.find((a) => a.id === apGa.id).amount], [1000000, 400000]);
+  await assert.rejects(r({ fromId: al.id, toId: alGa.id, amount: 60000 }), /appropriation made by law with only ₱50,000.00 unreleased/);
   // The lines keep their original amounts; the budget statement shows the move as an adjustment, not as the original budget.
   const list = await f.budget.get('/api/finance/realignments?fy=2026');
   assert.deepEqual(list.allotments.find((a) => a.id === al.id), { ...list.allotments.find((a) => a.id === al.id), amount: 550000, original: 600000, available: 450000 });
@@ -395,19 +402,19 @@ test('the plan beside the budget (PL-04), and realignments as documents, never e
   await assert.rejects(f.budget.post(`/api/finance/realignments/${doc.id}/cancel`, { reason: 'x' }), /reversed by another realignment/);
   const doc2 = await r({ fromId: alGa.id, toId: al.id, amount: 10000, reason: 'Part returned' });
   assert.equal((await f.budget.post(`/api/finance/realignments/${doc2.id}/cancel`, { reason: 'Entered twice' })).status, 'cancelled');
-  // Appropriations are realigned the same way, up to what is not yet released.
-  await assert.rejects(f.budget.post('/api/finance/realignments', { level: 'appropriation', fromId: ap.id, toId: apGa.id, amount: 400001, reason: 'x', authority: 'DBM' }), /can give ₱400,000.00 at most/);
-  let doc3 = await f.budget.post('/api/finance/realignments', { level: 'appropriation', fromId: ap.id, toId: apGa.id, amount: 100000, reason: 'Utilities', authority: 'DBM approval dated 2026-08-01' });
-  doc3 = await f.head.post(`/api/finance/realignments/${doc3.id}/approve`);
-  assert.deepEqual(doc3.after, { from: 850000, to: 550000 });
-  // A line named by a realignment stays on record.
+  // A GAA appropriation is not realigned by the school.
+  await assert.rejects(f.budget.post('/api/finance/realignments', { level: 'appropriation', fromId: ap.id, toId: apGa.id, amount: 100000, reason: 'Utilities', authority: 'DBM approval dated 2026-08-01' }), /made by Congress and is not realigned/);
+  // Within one class and PAP of fund 01: the school's own authority, cited.
   const spare = await f.budget.post('/api/finance/allotments', { fund: '01', pap: GA, cls: 'MOOE', ref: 'SARO-2026-009', amount: 1000, date: '2026-01-05' });
-  const doc4 = await r({ fromId: alGa.id, toId: spare.id, amount: 500 });
+  const own = (body) => f.budget.post('/api/finance/realignments', { level: 'allotment', date: '2026-08-10', reason: 'Utilities', fromId: alGa.id, toId: spare.id, amount: 500, ...body });
+  await assert.rejects(own({ authority: '' }), /Cite the authority/);
+  const doc4 = await own({ authority: 'Memorandum No. 14, s. 2026' });
+  assert.equal(doc4.basisLabel, 'Within one class and PAP: the school\'s own authority');
+  // A line named by a realignment stays on record.
   await assert.rejects(f.budget.del(`/api/finance/allotments/${spare.id}`), /realignment names this allotment/);
   await f.head.post(`/api/finance/realignments/${doc4.id}/approve`);
   const audit = JSON.stringify(await f.acct.get('/api/finance/audit'));
-  assert.match(audit, /Approved realignment 2026-0001/);
-  assert.match(audit, /their appropriations moved with them/);
+  assert.match(audit, /Approved realignment 2026-0001 \(Modification approved by the DBM\)/);
 });
 
 test('the demo school has approved PPMPs, an APP consolidated from them, a CSE price list, and its purchases flow', async () => {

@@ -311,7 +311,7 @@ The PPMP (Project Procurement Management Plan) lists what your office plans to b
 
 1. In Finance, open **PPMP** and choose **New PPMP**.
 2. Pick the **Office**, the **Fiscal year** and the **Version**: *Indicative* (a forecast made with the budget proposal) or *Final* (after the budget is approved; purchases are made from it). Choose **Start the draft**.
-3. Under **Lines**, add one line for each thing the office plans to buy. Pick a **CSE item** to take its description, unit and this year's price from the supply office's price list, or describe the item yourself. Give the quantity, the estimated unit cost, the mode of procurement, the quarter it is to be bought in, the fund and the object code.
+3. Under **Lines**, add one line for each thing the office plans to buy. Pick a **CSE item** to take its description, unit and this year's price from the supply office's price list, or describe the item yourself. Give the quantity (up to 4 decimals, e.g. 0.0625 kg), the estimated unit cost, the mode of procurement (every line needs one from the list; the supply office will buy it by that mode), the quarter it is to be bought in, the fund and the object code.
 4. Choose **Save the lines**. You can come back to a draft as often as you need.
 5. Choose **Submit for approval**. The plan goes to the approving officer, and you are told on the bell when it is approved or returned.
 

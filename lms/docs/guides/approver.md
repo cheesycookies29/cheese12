@@ -96,7 +96,7 @@ If a PPMP was approved after the draft was made, ATLAS asks the supply office to
 ### Approve a realignment
 
 1. On the **Dashboard**, choose the realignment to approve under **Waiting for you**; or open **Realignments** and the one marked *For approval*.
-2. Check the line it takes from, the line it adds to, the amount, the reason and the **Authority** (the board resolution or DBM approval).
+2. Check the line it takes from, the line it adds to, the amount, the reason, its **Type** and the approval it cites: the **DBM approval** (for fund 01 allotments moved to another class or PAP, or involving Personnel Services), the **Board of Regents resolution** (income and trust funds), or the school's own authority (fund 01, same class and PAP). Check the approval itself before you approve. ATLAS refuses a realignment of a GAA appropriation, and one without the approval its type needs.
 3. Choose **Approve**. The two lines change by the amount, and the document shows them before and after.
 
 To refuse, choose **Cancel** and give the reason. You cannot approve a realignment you prepared.
