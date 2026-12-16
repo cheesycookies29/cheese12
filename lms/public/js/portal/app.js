@@ -14,6 +14,7 @@ import { quizView, quizResultsView, attemptGradeView, quizEditView } from './vie
 import { newsView } from './views/news.js';
 import { guardianHomeView, childView, myGuardiansView } from './views/guardian.js';
 import { formsView } from '../forms.js';
+import { classImportView } from './views/class-import.js';
 
 const student = (u) => u.role === 'student';
 const guardian = (u) => u.role === 'guardian';
@@ -29,6 +30,7 @@ const routes = [
   ['/enroll/mine', myEnrollmentView, mod('enrollment', student)],
   ['/classes', classesView, learner],
   ['/classes/:id', classView, learner],
+  ['/classes/:id/import', classImportView, (u) => u.role === 'teacher'], // before /classes/:id/:tab (LMS-PL-06)
   ['/classes/:id/:tab', classView, learner],
   ['/assignments/:id', assignmentView, mod('assignments', learner)],
   ['/quizzes/new', (el, p, q) => quizEditView(el, { classId: q.class }), mod('assignments', (u) => u.role === 'teacher')],

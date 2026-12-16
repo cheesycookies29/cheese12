@@ -27,6 +27,7 @@ import { mergeChatSettings } from '../shared/chat.js';
 import { mergeLdSettings } from '../shared/ld.js';
 import { mergePerfSettings } from '../shared/perf.js';
 import { mergeClearanceSettings } from '../shared/clearance.js';
+import { DEFAULT_GRADING_POLICY } from '../shared/grading-policy.js';
 
 export const DEFAULT_SETTINGS = {
   schoolName: 'Lancaster Academy',
@@ -119,6 +120,12 @@ export function emptyData() {
     submissions: [], // work handed in for tasks
     attempts: [], // quiz attempts
     activityTypes: structuredClone(DEFAULT_ACTIVITY_TYPES),
+    gradingPolicy: structuredClone(DEFAULT_GRADING_POLICY), // Learn's grading policy: fixed school-wide types, or teachers set their class's within limits (server/learn-grading.js)
+    gradePolicyTerms: [], // the grading policy each term keeps from its first day of classes (types, weights, limits)
+    classGrading: [], // a class's own activity types and weights (when the policy lets teachers set them), with every change
+    courseImports: [], // Learn: content imported into a class (Moodle XML, Moodle backup, CSV): what was made and skipped (server/learn-import.js)
+    evaluationProfiles: [], // the faculty evaluation export's column profiles (server/evaluation-export.js)
+    evaluationExports: [], // the faculty evaluation export's log: who exported which term, for what purpose
     attendance: [], // one record per section per date: { records: { studentId: present|late|absent|excused } }
     files: [], // uploaded files' details; the bytes are in data/files/<id>
     resources: [], // class resources: a file or a link

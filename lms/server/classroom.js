@@ -10,6 +10,8 @@ import { moduleOn } from '../shared/modules.js';
 import { validateQuestions, quizPoints, scoreAttempt, bestAttempt, registerQuizRoutes } from './quiz.js';
 import { registerResourceRoutes, fileInfo } from './files.js';
 import { registerAttendanceRoutes } from './attendance.js';
+import { effectiveTypes, registerLearnGradingRoutes } from './learn-grading.js';
+import { registerLearnImportRoutes } from './learn-import.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -23,6 +25,8 @@ export function registerClassroomRoutes(route, ctx) {
   const data = () => db.data;
   const save = () => db.save();
   const iso = () => new Date().toISOString();
+  // A class's activity types and weights: the school's, or its own under the grading policy (LMS-PL-10).
+  const typesOf = (sectionId) => effectiveTypes(data(), sectionId, ctx.today());
 
   // The section, if this user teaches it or is (or was) enrolled in it.
   function access(user, sectionId) {
@@ -225,9 +229,9 @@ export function registerClassroomRoutes(route, ctx) {
 
   // ----- Assignments and submissions -----
   // Tasks (hand in work) and quizzes (questions answered in the portal, graded automatically).
-  const assignmentFields = (b) => {
+  const assignmentFields = (b, sectionId) => {
     const kind = b.kind === 'quiz' ? 'quiz' : 'task';
-    const types = data().activityTypes.filter((t) => t.active !== false);
+    const types = typesOf(sectionId).filter((t) => t.active !== false);
     const x = {
       kind,
       typeId: types.some((t) => t.id === b.typeId) ? b.typeId : (types.find((t) => t.id === (kind === 'quiz' ? 'short-quiz' : 'task')) || types[0])?.id || '',
@@ -303,7 +307,7 @@ export function registerClassroomRoutes(route, ctx) {
 
   route('POST', '/api/classes/:id/assignments', 'teacher', ({ user, params, body }) => {
     const a = teacherOnly(access(user, params.id));
-    const x = { id: randomUUID(), sectionId: a.section.id, ...assignmentFields(body), createdAt: iso() };
+    const x = { id: randomUUID(), sectionId: a.section.id, ...assignmentFields(body, a.section.id), createdAt: iso() };
     data().assignments.push(x);
     save();
     return x;
@@ -331,7 +335,7 @@ export function registerClassroomRoutes(route, ctx) {
   route('PUT', '/api/assignments/:id', 'teacher', ({ user, params, body }) => {
     const x = findAssignment(params.id);
     teacherOnly(access(user, x.sectionId));
-    const next = assignmentFields({ ...body, kind: x.kind || 'task' }); // a task stays a task, a quiz a quiz
+    const next = assignmentFields({ ...body, kind: x.kind || 'task' }, x.sectionId); // a task stays a task, a quiz a quiz
     if (next.kind === 'task' && next.points < x.points && data().submissions.some((s) => s.assignmentId === x.id && s.score > next.points)) fail('Some scores are higher than the new points. Change those scores first.');
     Object.assign(x, next, { updatedAt: iso() });
     // Questions may have changed: rescore every attempt (answers to removed questions are ignored).
@@ -467,7 +471,7 @@ export function registerClassroomRoutes(route, ctx) {
   // (spread over the types that have scored work so far); otherwise every point counts the same.
   function standing(sectionId, studentId) {
     const items = data().assignments.filter((x) => x.sectionId === sectionId && x.published);
-    const types = data().activityTypes;
+    const types = typesOf(sectionId);
     const weighted = types.some((t) => Number(t.weight) > 0);
     let earned = 0;
     let possible = 0;
@@ -507,7 +511,7 @@ export function registerClassroomRoutes(route, ctx) {
       const st = findById(data().users, e.studentId);
       return { enrollmentId: e.id, status: e.status, finalGrade: e.finalGrade, passed: e.passed, student: { id: st?.id, name: st?.name || '?', studentNo: st?.studentNo || '' }, registration: registrationOf(e.studentId, a.section.termId), ...standing(a.section.id, e.studentId) };
     }).sort((x, y) => x.student.name.localeCompare(y.student.name));
-    return { class: sectionView(data(), a.section), assignments, rows, passingGrade: data().settings.passingGrade, types: data().activityTypes, sheetStatus: (data().gradeSheets || []).find((g) => g.sectionId === a.section.id)?.status || 'none' };
+    return { class: sectionView(data(), a.section), assignments, rows, passingGrade: data().settings.passingGrade, types: typesOf(a.section.id), sheetStatus: (data().gradeSheets || []).find((g) => g.sectionId === a.section.id)?.status || 'none' };
   }, { module: 'grades' });
 
   route('PUT', '/api/classes/:id/final-grades', 'teacher', ({ user, params, body }) => {
@@ -563,7 +567,15 @@ export function registerClassroomRoutes(route, ctx) {
   registerResourceRoutes(route, ctx, { access, files: ctx.files });
   registerAttendanceRoutes(route, ctx, { access, studentsOf });
 
-  route('GET', '/api/activity-types', 'portal', () => data().activityTypes);
+  // ?class=<id>: that class's types (they may be its own under the grading policy).
+  // ?class= (or ?activity= for one of its activities): the types of that class, its own included (LMS-PL-10).
+  route('GET', '/api/activity-types', 'portal', ({ user, query }) => {
+    const sectionId = query.class || (query.activity && data().assignments.find((x) => x.id === query.activity)?.sectionId);
+    if (query.activity && !sectionId) fail('Activity not found.', 404);
+    return sectionId ? typesOf(access(user, sectionId).section.id) : data().activityTypes;
+  });
+  registerLearnGradingRoutes(route, ctx, { resultFor });
+  registerLearnImportRoutes(route, ctx, { access, studentsOf });
 
   // ----- Schedule -----
   route('GET', '/api/schedule', 'portal', ({ user, query, campusId }) => {

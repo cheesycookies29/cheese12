@@ -12,6 +12,7 @@ import { icon, CATEGORY_ICON } from '../../icons.js';
 import { has, isTeacher, classLabel, gradeText } from '../common.js';
 import { classTiles, activityHref } from './home.js';
 import { REGISTRATION_STATUS, REGISTRATION_KIND } from '/shared/fees.js';
+import { classWeights } from './class-grading.js';
 
 // A student's registration for the term (Academic): a quiet badge beside the name. Grade them as
 // usual; only the officially enrolled have their grades posted to the record.
@@ -140,7 +141,7 @@ async function lessons(el, c) {
   const list = await api.get(`/api/classes/${c.id}/lessons`);
   const teacher = c.role === 'teacher';
   mount(el, html`
-    ${teacher ? html`<div class="actions" style="margin-bottom:12px"><button class="btn primary" id="add">${icon('plus', 16)} New lesson</button></div>` : ''}
+    ${teacher ? html`<div class="actions" style="margin-bottom:12px"><button class="btn primary" id="add">${icon('plus', 16)} New lesson</button><a class="btn" href="#/classes/${c.id}/import">${icon('upload', 16)} Import content</a></div>` : ''}
     <div class="posts">${list.length ? list.map((l, i) => html`<article class="post ${l.published ? '' : 'draft'}">
       <header><div><h3><span class="badge brand">${i + 1}</span> ${l.title}</h3>${!l.published ? html`<span class="by">Draft: students cannot see this yet</span>` : html`<span class="by">${fmtDate((l.updatedAt || l.createdAt).slice(0, 10))}</span>`}</div>
         ${teacher ? html`<div class="actions">
@@ -288,7 +289,7 @@ export function taskDialog(c, a, onDone, types) {
 }
 
 async function activities(el, c) {
-  const [list, types] = await Promise.all([api.get(`/api/classes/${c.id}/assignments`), api.get('/api/activity-types')]);
+  const [list, types] = await Promise.all([api.get(`/api/classes/${c.id}/assignments`), api.get(`/api/activity-types?class=${c.id}`)]);
   const teacher = c.role === 'teacher';
   const typeName = (id) => types.find((t) => t.id === id)?.name || 'Activity';
   const status = (a) => {
@@ -304,7 +305,7 @@ async function activities(el, c) {
     return html`<span class="badge green">Handed in</span>${m.late ? html` <span class="badge amber">Late</span>` : ''}`;
   };
   mount(el, html`
-    ${teacher ? html`<div class="actions" style="margin-bottom:12px"><button class="btn primary" id="new-quiz">${icon('quiz', 16)} New quiz or exam</button><button class="btn" id="new-task">${icon('task', 16)} New assignment</button></div>` : ''}
+    ${teacher ? html`<div class="actions" style="margin-bottom:12px"><button class="btn primary" id="new-quiz">${icon('quiz', 16)} New quiz or exam</button><button class="btn" id="new-task">${icon('task', 16)} New assignment</button><a class="btn" href="#/classes/${c.id}/import">${icon('upload', 16)} Import content</a></div>` : ''}
     ${list.length ? html`<div class="card scroll-x"><table class="table clickable">
       <thead><tr><th>Activity</th><th>Type</th><th>Window</th><th>Points</th><th>${teacher ? 'Progress' : 'Status'}</th></tr></thead>
       <tbody>${list.map((a) => html`<tr data-href="${activityHref(a)}">
@@ -408,8 +409,9 @@ async function grades(el, c) {
         <thead><tr><th>Activity</th><th>Score</th></tr></thead>
         <tbody>${list.map((a) => html`<tr data-href="${activityHref(a)}"><td><strong>${a.title}</strong><small>${a.kind === 'quiz' ? 'Quiz' : 'Assignment'}</small></td><td>${a.mine?.score != null ? `${a.mine.score}/${a.points}` : a.mine?.toGrade ? 'Waiting for score' : a.mine?.submitted ? 'Handed in' : '—'}</td></tr>`)}</tbody>
       </table></div>` : ''}
-      <p class="hint">${mine?.weighted ? 'Each activity type counts by its weight, as set by the school. ' : ''}The running grade counts scored work only. Your teacher posts the final grade.</p>`);
+      <p class="hint">${mine?.weighted ? 'Each activity type counts by its weight (above). ' : ''}The running grade counts scored work only. Your teacher posts the final grade.</p>`);
     el.querySelectorAll('tr[data-href]').forEach((tr) => tr.addEventListener('click', () => (location.hash = tr.dataset.href)));
+    await classWeights(el, c);
     return;
   }
   const book = await api.get(`/api/classes/${c.id}/gradebook`);
@@ -437,6 +439,7 @@ async function grades(el, c) {
     </table></div>
     <div class="actions end" style="margin-top:12px"><button type="button" class="btn" id="csv">${icon('download', 15)} Export CSV</button>${locked ? '' : html`<button type="button" class="btn" id="fill">Fill empty finals from running %</button><button type="submit" class="btn primary">Save final grades</button>`}</div></form>`
       : empty('No students yet')}`);
+  await classWeights(el, c, () => grades(el, c)); // how the grade is weighted; the teacher's own weights (LMS-PL-10)
   el.querySelector('#fill')?.addEventListener('click', () => el.querySelectorAll('.grade-input').forEach((i) => {
     if (i.value === '' && i.dataset.running !== '') i.value = i.dataset.running;
   }));
