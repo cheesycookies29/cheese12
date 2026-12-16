@@ -11,6 +11,9 @@
 // The highest-scoring submitted attempt counts.
 import { randomUUID } from 'node:crypto';
 import { HttpError, text } from './util.js';
+import { snapshotOf, cleanMarks } from './rubrics.js';
+import { rubricPoints } from '../shared/rubric.js';
+import { createExamIntegrity, registerExamIntegrityAdmin, drawOrder, drawChoiceOrder, drawCount, leaveLogOn } from './exam-integrity.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -43,16 +46,43 @@ export function validateQuestions(list) {
       out.answers = [...new Set((Array.isArray(q.answers) ? q.answers : String(q.answers || '').split('\n')).map((a) => text(a, 200)).filter(Boolean))];
       if (!out.answers.length) fail(`Question ${n}: list at least one accepted answer.`);
     }
+    // An essay may carry a rubric (its own copy; LMS-PL-16): the teacher marks a level per criterion.
+    if (type === 'essay' && q.rubric) out.rubric = snapshotOf(q.rubric);
+    // A question may belong to a pool, from which each attempt draws some (LMS-PL-14; server/exam-integrity.js).
+    if (typeof q.pool === 'string' && /^[\w-]{1,64}$/.test(q.pool)) out.pool = q.pool;
     return out;
   });
 }
 
-export const quizPoints = (questions = []) => round2(questions.reduce((s, q) => s + q.points, 0));
+// What one attempt is worth: every question outside a pool, and for each pool what it draws
+// (a pool's questions are all worth the same).
+export function quizPoints(questions = [], pools = []) {
+  const byId = new Map((pools || []).map((p) => [p.id, p]));
+  let sum = questions.filter((q) => !byId.has(q.pool)).reduce((s, q) => s + q.points, 0);
+  for (const p of byId.values()) sum += p.draw * (questions.find((q) => q.pool === p.id)?.points || 0);
+  return round2(sum);
+}
+
+// The questions of one attempt, in its order: all of them, or the ones drawn for it.
+export function questionsOf(quiz, attempt) {
+  if (!attempt?.order) return quiz.questions;
+  const byId = new Map(quiz.questions.map((q) => [q.id, q]));
+  const drawn = attempt.order.map((id) => byId.get(id)).filter(Boolean);
+  // Without pools the order is only a shuffle: questions added since still belong to the attempt.
+  if (!attempt.pooled) for (const q of quiz.questions) if (!attempt.order.includes(q.id)) drawn.push(q);
+  return drawn;
+}
 
 // What a student may see of a question while answering: no answer key.
-export function questionForStudent(q) {
+// choiceOrder: this attempt's order of the choices (shuffled choices), as option ids.
+export function questionForStudent(q, choiceOrder = null) {
   const out = { id: q.id, type: q.type, prompt: q.prompt, points: q.points };
-  if (q.options) out.options = q.options.map((o) => ({ id: o.id, text: o.text }));
+  if (q.options) {
+    const at = (o) => { const i = choiceOrder ? choiceOrder.indexOf(o.id) : -1; return i < 0 ? Infinity : i; };
+    out.options = q.options.map((o) => ({ id: o.id, text: o.text }));
+    if (choiceOrder) out.options = out.options.map((o, i) => [o, i]).sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1]).map(([o]) => o);
+  }
+  if (q.rubric) out.rubric = q.rubric; // students see how an essay will be marked
   return out;
 }
 
@@ -85,7 +115,7 @@ export function scoreAttempt(quiz, attempt) {
   let score = 0;
   let pending = 0;
   attempt.itemScores = {};
-  for (const q of quiz.questions) {
+  for (const q of attempt.pooled ? questionsOf(quiz, attempt) : quiz.questions) {
     const manual = attempt.manualScores?.[q.id];
     const s = manual ?? autoScore(q, attempt.answers?.[q.id]);
     if (s == null) pending += 1;
@@ -116,6 +146,8 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
   const data = () => db.data;
   // Answers sent just after the deadline still count (network delay); Settings → Learn & uploads.
   const graceMs = () => Math.min(300, Math.max(0, Number(data().settings.learn?.quizGraceSeconds ?? 30))) * 1000;
+  const integrity = createExamIntegrity(ctx);
+  registerExamIntegrityAdmin(route, ctx);
   const attemptsOf = (quizId, studentId) => data().attempts.filter((a) => a.assignmentId === quizId && (!studentId || a.studentId === studentId)).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
 
   // Submit attempts whose time has run out (called before reading attempts).
@@ -139,6 +171,7 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
       out.score = a.score;
       out.itemScores = a.itemScores;
       out.feedback = a.feedback || {};
+      out.rubricMarks = a.rubricMarks || {};
     }
     return out;
   }
@@ -161,8 +194,8 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
     if (quiz.kind !== 'quiz') fail('Not a quiz.', 404);
     if (!a.teacher && !quiz.published) fail('Quiz not found.', 404);
     closeExpired(quiz);
-    const base = { ...quiz, questions: undefined, questionCount: quiz.questions.length, open: isOpen(quiz) };
-    if (a.teacher) return { ...base, questions: quiz.questions };
+    const base = { ...quiz, questions: undefined, questionCount: drawCount(quiz.questions, quiz.quiz), open: isOpen(quiz) };
+    if (a.teacher) return { ...base, questions: quiz.questions, accessCode: integrity.codeOf(quiz.id), leaveLogAllowed: leaveLogOn(data().settings) };
     const mine = attemptsOf(quiz.id, user.id);
     const show = resultsVisible(quiz, nowLocal());
     const current = mine.find((x) => !x.submittedAt);
@@ -171,26 +204,31 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
     // quiz has closed. Before that they see their score and which answers were right, not the key
     // (otherwise a blank first attempt would give away the second).
     const finished = !isOpen(quiz) || (quiz.quiz.attempts > 0 && submitted >= quiz.quiz.attempts);
+    const best = bestAttempt(mine);
+    // One question at a time with no going back: only the question the student is on is sent.
+    const locked = Boolean(current && quiz.quiz.oneAtATime && quiz.quiz.noBack);
+    const currentQs = current ? questionsOf(quiz, current) : [];
+    const cursor = locked ? Math.min(current.cursor || 0, Math.max(0, currentQs.length - 1)) : 0;
     return {
       ...base,
+      integrity: integrity.forStudent(quiz),
       resultsVisible: show,
       attempts: mine.map((x) => studentAttemptView(quiz, x, show)),
-      best: (() => { const b = bestAttempt(mine); return b && (show || b.status === 'graded') ? b.score : null; })(),
+      best: best && (show || best.status === 'graded') ? best.score : null,
       attemptsLeft: quiz.quiz.attempts ? Math.max(0, quiz.quiz.attempts - mine.filter((x) => x.submittedAt).length) : null,
-      current: current ? { ...studentAttemptView(quiz, current, false), questions: orderFor(quiz, current).map(questionForStudent) } : null,
-      // After results are released, the questions with the right answers, for review.
-      review: show && submitted && finished ? quiz.questions : null,
+      current: current ? {
+        ...studentAttemptView(quiz, current, false),
+        questions: (locked ? currentQs.slice(cursor, cursor + 1) : currentQs).map((x) => questionForStudent(x, current.choiceOrder?.[x.id])),
+        position: locked ? { index: cursor, total: currentQs.length } : null,
+      } : null,
+      // After results are released, the questions (of the attempt that counts) with the right answers, for review.
+      review: show && submitted && finished ? questionsOf(quiz, best) : null,
+      reviewAttemptId: best?.id || null,
       reviewLater: Boolean(show && submitted && !finished), // the key comes when attempts run out or the quiz closes
     };
   }, { module: 'assignments' });
 
-  function orderFor(quiz, attempt) {
-    if (!attempt.order) return quiz.questions;
-    const byId = new Map(quiz.questions.map((q) => [q.id, q]));
-    return attempt.order.map((id) => byId.get(id)).filter(Boolean);
-  }
-
-  route('POST', '/api/quizzes/:id/start', 'student', ({ user, params }) => {
+  route('POST', '/api/quizzes/:id/start', 'student', ({ user, params, body }) => {
     const quiz = findAssignment(params.id);
     const a = access(user, quiz.sectionId);
     if (quiz.kind !== 'quiz' || !quiz.published) fail('Quiz not found.', 404);
@@ -202,6 +240,8 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
     if (!isOpen(quiz)) fail(quiz.opensAt && nowLocal() < quiz.opensAt ? 'This quiz has not opened yet.' : 'This quiz is closed.');
     const done = mine.filter((x) => x.submittedAt).length;
     if (quiz.quiz.attempts && done >= quiz.quiz.attempts) fail('You have used all your attempts.');
+    integrity.checkCode(quiz, user.id, body?.code);
+    const order = drawOrder(quiz);
     const now = ctx.now();
     let deadline = quiz.quiz.timeLimit ? new Date(now.getTime() + quiz.quiz.timeLimit * 60000) : null;
     if (quiz.dueAt) {
@@ -212,8 +252,12 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
       id: randomUUID(), assignmentId: quiz.id, studentId: user.id, startedAt: now.toISOString(),
       deadline: (deadline || new Date(now.getTime() + 24 * 3600000)).toISOString(),
       submittedAt: null, answers: {}, manualScores: {}, feedback: {},
-      order: quiz.quiz.shuffle ? quiz.questions.map((q) => q.id).sort(() => Math.random() - 0.5) : null,
+      order,
     };
+    if (quiz.quiz.pools?.length) attempt.pooled = true; // only the drawn questions are asked and scored
+    const choiceOrder = drawChoiceOrder(quiz, attempt.pooled ? order : null);
+    if (choiceOrder) attempt.choiceOrder = choiceOrder;
+    if (quiz.quiz.oneAtATime && quiz.quiz.noBack) attempt.cursor = 0;
     scoreAttempt(quiz, attempt);
     data().attempts.push(attempt);
     db.save();
@@ -227,8 +271,13 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
     access(user, quiz.sectionId);
     if (attempt.submittedAt) fail('This attempt has already been submitted.');
     const late = nowMs() > new Date(attempt.deadline).getTime() + graceMs();
+    const qs = questionsOf(quiz, attempt);
+    // No going back: only the question the student is on can be answered; "next" moves on for good.
+    const locked = Boolean(quiz.quiz.oneAtATime && quiz.quiz.noBack);
+    const cursor = locked ? Math.min(attempt.cursor || 0, Math.max(0, qs.length - 1)) : 0;
     if (!late) {
-      for (const q of quiz.questions) if (body.answers && q.id in body.answers) attempt.answers[q.id] = cleanAnswer(q, body.answers[q.id]);
+      for (const q of locked ? qs.slice(cursor, cursor + 1) : qs) if (body.answers && q.id in body.answers) attempt.answers[q.id] = cleanAnswer(q, body.answers[q.id]);
+      if (locked && body.next && cursor < qs.length - 1) attempt.cursor = cursor + 1;
     }
     if (body.submit || late) {
       attempt.submittedAt = late ? attempt.deadline : ctx.now().toISOString();
@@ -237,7 +286,26 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
     scoreAttempt(quiz, attempt);
     db.save();
     if (late) fail('Time is up. Your answers saved before the deadline were submitted.', 409);
-    return { saved: true, submittedAt: attempt.submittedAt };
+    return { saved: true, submittedAt: attempt.submittedAt, ...(locked ? { cursor: attempt.cursor || 0 } : {}) };
+  }, { module: 'assignments' });
+
+  // The student's browser reports leaving and returning to the quiz page (LMS-PL-14). Refused unless
+  // the school has the log on and the teacher chose it for this quiz; the student was told on the start page.
+  route('POST', '/api/attempts/:id/events', 'student', ({ user, params, body }) => {
+    const attempt = data().attempts.find((x) => x.id === params.id && x.studentId === user.id) || fail('Attempt not found.', 404);
+    const quiz = findAssignment(attempt.assignmentId);
+    access(user, quiz.sectionId);
+    return integrity.record(quiz, attempt, body.events);
+  }, { module: 'assignments' });
+
+  // The access code students type to start (the teacher gives it out in the room). Blank: no code.
+  route('PUT', '/api/quizzes/:id/access-code', 'teacher', ({ user, params, body }) => {
+    const quiz = findAssignment(params.id);
+    access(user, quiz.sectionId);
+    if (quiz.kind !== 'quiz') fail('Not a quiz.', 404);
+    const code = integrity.setCode(quiz, body.code, user);
+    db.save();
+    return { accessCode: code };
   }, { module: 'assignments' });
 
   // Teacher: every student's best attempt, how each question went.
@@ -246,10 +314,11 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
     const a = access(user, quiz.sectionId);
     closeExpired(quiz);
     const students = data().enrollments.filter((e) => e.sectionId === a.section.id && ['enrolled', 'completed'].includes(e.status)).map((e) => data().users.find((u) => u.id === e.studentId)).filter(Boolean);
+    const logged = integrity.logging(quiz);
     const rows = students.map((s) => {
       const list = attemptsOf(quiz.id, s.id);
       const best = bestAttempt(list);
-      return { student: { id: s.id, name: s.name, studentNo: s.studentNo || '' }, attempts: list.length, inProgress: list.some((x) => !x.submittedAt), best: best ? { id: best.id, score: best.score, needsGrading: best.needsGrading, submittedAt: best.submittedAt, autoSubmitted: best.autoSubmitted } : null };
+      return { student: { id: s.id, name: s.name, studentNo: s.studentNo || '' }, attempts: list.length, inProgress: list.some((x) => !x.submittedAt), best: best ? { id: best.id, score: best.score, needsGrading: best.needsGrading, submittedAt: best.submittedAt, autoSubmitted: best.autoSubmitted, ...(logged ? { left: integrity.leftCount(best.id) } : {}) } : null };
     }).sort((x, y) => x.student.name.localeCompare(y.student.name));
     const bests = rows.map((r) => r.best && data().attempts.find((x) => x.id === r.best.id)).filter(Boolean);
     const items = quiz.questions.map((q) => {
@@ -258,7 +327,7 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
     });
     const scores = bests.map((b) => b.score);
     return {
-      quiz: { id: quiz.id, title: quiz.title, points: quiz.points, sectionId: quiz.sectionId },
+      quiz: { id: quiz.id, title: quiz.title, points: quiz.points, sectionId: quiz.sectionId, logLeaving: logged },
       rows,
       items,
       summary: { submitted: scores.length, average: scores.length ? round2(scores.reduce((s, v) => s + v, 0) / scores.length) : null, highest: scores.length ? Math.max(...scores) : null, lowest: scores.length ? Math.min(...scores) : null, toGrade: bests.filter((b) => b.needsGrading).length },
@@ -271,7 +340,7 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
     const quiz = findAssignment(attempt.assignmentId);
     access(user, quiz.sectionId);
     const st = data().users.find((u) => u.id === attempt.studentId);
-    return { attempt, quiz: { id: quiz.id, title: quiz.title, points: quiz.points, questions: quiz.questions }, student: { id: st?.id, name: st?.name, studentNo: st?.studentNo } };
+    return { attempt, quiz: { id: quiz.id, title: quiz.title, points: quiz.points, questions: questionsOf(quiz, attempt), pooled: Boolean(attempt.pooled) }, student: { id: st?.id, name: st?.name, studentNo: st?.studentNo }, leaveLog: integrity.logFor(quiz, attempt) };
   }, { module: 'assignments' });
 
   route('POST', '/api/attempts/:id/grade', 'teacher', ({ user, params, body }) => {
@@ -279,9 +348,21 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
     const quiz = findAssignment(attempt.assignmentId);
     access(user, quiz.sectionId);
     if (!attempt.submittedAt) fail('The student has not submitted this attempt yet.');
-    for (const q of quiz.questions) {
+    for (const q of questionsOf(quiz, attempt)) {
+      // An essay with a rubric: the levels chosen give the score (stretched to the question's points).
+      const marked = q.rubric ? body.rubric?.[q.id] : undefined;
+      if (marked !== undefined) {
+        const marks = cleanMarks(q.rubric, marked);
+        const { raw, total, complete, score } = rubricPoints(q.rubric, marks.levels, q.points, true);
+        if (!complete) fail(`Choose a level for every criterion of "${q.prompt.slice(0, 40)}".`);
+        attempt.manualScores[q.id] = score;
+        attempt.rubricMarks = { ...(attempt.rubricMarks || {}), [q.id]: { ...marks, raw, total, score } };
+        if (body.feedback?.[q.id] !== undefined) attempt.feedback[q.id] = text(body.feedback[q.id], 2000);
+        continue;
+      }
       const v = body.scores?.[q.id];
       if (v === undefined) continue;
+      if (attempt.rubricMarks?.[q.id] && Number(v) !== attempt.rubricMarks[q.id].score) delete attempt.rubricMarks[q.id]; // scored by hand instead
       if (v === '' || v === null) delete attempt.manualScores[q.id];
       else {
         const n = Number(v);
@@ -296,5 +377,5 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
     return { score: attempt.score, needsGrading: attempt.needsGrading };
   }, { module: 'assignments' });
 
-  return { attemptsOf, closeExpired };
+  return { attemptsOf, closeExpired, integrity };
 }

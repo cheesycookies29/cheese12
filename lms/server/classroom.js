@@ -10,6 +10,9 @@ import { moduleOn } from '../shared/modules.js';
 import { validateQuestions, quizPoints, scoreAttempt, bestAttempt, registerQuizRoutes } from './quiz.js';
 import { registerResourceRoutes, fileInfo } from './files.js';
 import { registerAttendanceRoutes } from './attendance.js';
+import { registerRubricRoutes } from './rubrics.js';
+import { integrityOptions, drawCount } from './exam-integrity.js';
+import { registerClassContentRoutes } from './class-content.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -255,7 +258,8 @@ export function registerClassroomRoutes(route, ctx) {
         showResults: SHOW_RESULTS.includes(q.showResults) ? q.showResults : 'after_close',
       };
       x.questions = validateQuestions(b.questions);
-      x.points = quizPoints(x.questions);
+      Object.assign(x.quiz, integrityOptions(q, x.questions, data().settings)); // shuffled choices, pools… (LMS-PL-14)
+      x.points = quizPoints(x.questions, x.quiz.pools);
     } else if (!(x.points > 0 && x.points <= 1000)) fail('Points must be between 1 and 1000.');
     return x;
   };
@@ -265,7 +269,7 @@ export function registerClassroomRoutes(route, ctx) {
     return !x.dueAt || now <= x.dueAt || (x.kind !== 'quiz' && x.allowLate);
   };
   // Without the questions (and their answer key), for lists.
-  const listView = ({ questions, ...x }) => ({ ...x, kind: x.kind || 'task', questionCount: questions?.length || 0 });
+  const listView = ({ questions, ...x }) => ({ ...x, kind: x.kind || 'task', questionCount: drawCount(questions, x.quiz) });
 
   // One student's result on one activity: the scored submission, or the best quiz attempt.
   function resultFor(x, studentId) {
@@ -562,6 +566,8 @@ export function registerClassroomRoutes(route, ctx) {
   registerQuizRoutes(route, ctx, { access, findAssignment, isOpen });
   registerResourceRoutes(route, ctx, { access, files: ctx.files });
   registerAttendanceRoutes(route, ctx, { access, studentsOf });
+  registerRubricRoutes(route, ctx, { access, findAssignment }); // LMS-PL-16
+  registerClassContentRoutes(route, ctx, { access, assignmentFields, lessonFields }); // LMS-PL-11
 
   route('GET', '/api/activity-types', 'portal', () => data().activityTypes);
 

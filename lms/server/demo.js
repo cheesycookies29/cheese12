@@ -15,6 +15,7 @@ import { addDueDatesDemo } from './due-dates.js';
 import { addLdDemo, removeLdDemo } from './hris-ld.js';
 import { addPerfDemo, removePerfDemo } from './hris-perf.js';
 import { addClearanceDemo, removeClearanceDemo } from './hris-clearance.js';
+import { addLearnContentDemo, removeLearnContentDemo } from './learn-content-demo.js';
 
 export const DEMO_PASSWORD = 'demo1234';
 const REGISTRAR = 'Rosa Villanueva'; // the demo registrar: enrollments, holidays and events are hers
@@ -63,6 +64,7 @@ export function removeDemo(data, files = null) {
   const courses = ids('courses');
   const programs = ids('programs');
   const terms = ids('terms');
+  removeLearnContentDemo(data, users, assignments); // rubrics, quiz access codes and page-leave logs
   data.enrollments = data.enrollments.filter((e) => !e.demo && !users.has(e.studentId) && !sections.has(e.sectionId));
   data.guardianLinks = data.guardianLinks.filter((l) => !l.demo && !users.has(l.guardianId) && !users.has(l.studentId));
   data.submissions = data.submissions.filter((s) => !s.demo && !users.has(s.studentId) && !assignments.has(s.assignmentId));
@@ -509,6 +511,9 @@ export function addDemo(data, today, files = null) {
   }
   add('resources', { sectionId: sec.id, kind: 'link', url: 'https://www.youtube.com/watch?v=pTB0EiLXUC8', category: 'video', title: 'Video: object-oriented programming in 7 minutes', description: '', published: true, order: ++order, createdBy: T.maria.name });
   add('resources', { sectionId: sec.id, kind: 'link', url: 'https://developer.mozilla.org/en-US/docs/Learn/JavaScript/Objects', category: 'link', title: 'MDN: JavaScript objects', description: 'Reading for week 1.', published: true, order: ++order, createdBy: T.maria.name });
+
+  // Rubrics, a rubric-graded assignment, a quiz with shuffled choices and a pool, last term's content to copy (server/learn-content-demo.js)
+  addLearnContentDemo(data, { add, today, now, sec, lastTerm: old.IT102, teacher: T.maria, colleague: T.ana, students: S, typeId });
 
   // Every other class: three weeks of lessons, a welcome, a reading (scored), a task due
   // next week, a quiz most students have taken, notes as a PDF, and a link.
