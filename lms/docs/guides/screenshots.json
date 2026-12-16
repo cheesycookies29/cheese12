@@ -226,6 +226,16 @@
   "wait": 1000
  },
  {
+  "file": "admin-grading-policy.jpg",
+  "user": "admin",
+  "url": "/admin/#/grading",
+  "click": [
+   "text=Each teacher, within limits"
+  ],
+  "scroll": "#policy",
+  "wait": 1000
+ },
+ {
   "file": "admin-settings.jpg",
   "user": "admin",
   "url": "/admin#/settings",
@@ -340,6 +350,17 @@
   "wait": 900
  },
  {
+  "file": "student-grade-weights.jpg",
+  "user": "student.demo",
+  "url": "/lms/#/classes",
+  "click": [
+   "text=IT201 A",
+   ".tabs >> text=Grades"
+  ],
+  "viewport": "phone",
+  "wait": 1000
+ },
+ {
   "file": "student-quiz.jpg",
   "user": "student.demo",
   "url": "/lms/#/classes",
@@ -446,6 +467,19 @@
   "wait": 900
  },
  {
+  "file": "teacher-import.jpg",
+  "user": "teacher.demo",
+  "url": "/lms/#/classes",
+  "click": [
+   "text=IT201 A",
+   ".tabs >> text=Lessons",
+   "text=Import content",
+   "file:#file|it201-old-lms.mbz"
+  ],
+  "scroll": "#preview",
+  "wait": 1000
+ },
+ {
   "file": "teacher-quiz-builder.jpg",
   "user": "teacher.demo",
   "url": "/lms/#/classes",
@@ -514,6 +548,17 @@
   "wait": 1000
  },
  {
+  "file": "teacher-class-weights.jpg",
+  "user": "teacher.demo",
+  "url": "/lms/#/classes",
+  "click": [
+   "text=IT201 A",
+   ".tabs >> text=Grades",
+   "#set-weights"
+  ],
+  "wait": 1000
+ },
+ {
   "file": "teacher-class-list.jpg",
   "user": "teacher.demo",
   "url": "/lms/#/classes",
@@ -556,6 +601,13 @@
   "click": [
    "text=+ Add term"
   ]
+ },
+ {
+  "file": "registrar-evaluation-export.jpg",
+  "user": "registrar.demo",
+  "url": "/admin/#/evaluation-export",
+  "scroll": "#columns",
+  "wait": 1200
  },
  {
   "file": "registrar-academic-dashboard.jpg",

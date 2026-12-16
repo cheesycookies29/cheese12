@@ -278,6 +278,33 @@ A module that is off disappears from those people's menu, and ATLAS refuses it. 
 
 Teachers pick a type for each assignment, quiz or exam. A type that is in use cannot be removed; switch it off instead. A type that is off is no longer offered for new work, but work already given that type still counts by its weight; set its weight to 0 to stop that.
 
+These types and weights apply to terms whose classes have not started: a running term keeps the ones it had on its first day of classes (see below).
+
+### Choose who sets the grade weights
+
+1. Choose **Activity types & grading** and go to **Who sets the weights**.
+2. Pick **The school (default)**: every class uses the types and weights above. Or pick **Each teacher, within limits**: teachers set their class's types and weights.
+3. For **Each teacher, within limits**, under **Limits for each type**, type each type's **Lowest %** and **Highest %**, and switch on **Required** for a type every class must have (for example *Examination*, at least 30%). The school's own weights must be within the ranges: they are what a class gets until its teacher sets its own.
+4. Tick **Teachers may add types of their own** to let them add, say, *Laboratory* (each within **Their lowest share %** and **Their highest share %**), and set **Most types in one class**.
+5. Choose **Save policy**.
+
+![Who sets the weights, and the policy each term keeps](admin-grading-policy.jpg)
+
+The result: terms that have not started use the new policy from their first day of classes. A running term keeps the policy, types and weights it started with, as **The policy each term keeps** shows. ATLAS checks every class's weights against the limits; a teacher's weights lock at their first final grade or when the grade sheet is submitted, and a change after scores needs a reason that students and the dean see. While teachers set weights, a type the policy requires cannot be switched off, and the school's weights must stay within the ranges.
+
+### Re-apply the grading policy to a running term
+
+For a term that started before the policy was set up, or when the school decides to change it mid-term:
+
+1. Under **The policy each term keeps**, choose **Re-apply current policy** on the term.
+2. Write **Why** (at least 10 characters) and choose **Re-apply**.
+
+The term then uses the school's current policy, types and weights. A class whose own weights no longer fit goes back to the school's weights, and its teacher is told. The reason is shown on the term and kept in the audit log. It cannot be done once a grade sheet of the term is submitted, approved or posted.
+
+### Export the list for the faculty evaluation
+
+Choose **Faculty evaluation export** under **Enrollment**: a term's sections, subjects and teachers with their officially enrolled students, as CSV or JSON for the faculty evaluation system. It is the registrar's office's work; see [Export the faculty evaluation list](registrar#export-the-faculty-evaluation-list). Administrators and registrars can use it; each export is kept with who made it and why.
+
 ### Change school settings and branding
 
 1. Choose **Settings & branding**.
@@ -761,6 +788,7 @@ When someone reports a message, you are told on the bell and it waits under **Re
 | Enrollment | Students | Student accounts at this campus; each row opens the student's record |
 | Enrollment | Parents & guardians | Parent and guardian accounts, their students and what each may see |
 | Enrollment | Teachers | Teacher accounts at this campus and their sections |
+| Enrollment | Faculty evaluation export | A term's sections, subjects, teachers and officially enrolled students, as CSV or JSON for the faculty evaluation system, with saved column profiles and a log of every export |
 | Catalog | Sections | Courses offered this term: teacher, schedule, seats, waitlist, enrollment key |
 | Catalog | Courses | The school's subjects, with units and prerequisites |
 | Catalog | Terms | Semesters, their enrollment windows, drop deadlines and class dates |
@@ -770,7 +798,7 @@ When someone reports a message, you are told on the bell and it waits under **Re
 | Configuration | Settings center | Every setting in ATLAS, compared with its default; change history and undo; export and import |
 | Configuration | Campuses | Add, rename, remove and switch between campuses |
 | Configuration | Modules | What students, teachers and parents & guardians get in Learn |
-| Configuration | Activity types & grading | Activity types and how much each counts in the running grade |
+| Configuration | Activity types & grading | Activity types and how much each counts in the running grade; who sets the weights (the school, or each teacher within limits) and the policy each term keeps |
 | Configuration | Settings & branding | School name, current term, passing grade, enrollment rules, brand (ATLAS or your school), short name, colours, logo, applications, uploads and quizzes, numbering |
 | Configuration | Home page & systems | The tiles on the ATLAS home page, the address of systems not built in, and who may use the **Tools** (PDF Studio) |
 
@@ -804,6 +832,10 @@ When someone reports a message, you are told on the bell and it waits under **Re
 | HR Manager, Payroll Officer, Staff | ATLAS People, on the employee's record, or System → Users & Access → + Add user |
 | Chief Accountant, Budget Officer, Cashier, Supply & Property Officer, Approving Officer | ATLAS Finance → Control panel, or System → Users & Access → + Add user |
 | Job applicant | Nobody: people outside the school sign up themselves from **Job openings** on the ATLAS home page, while an opening is Open to all. HR extends or removes them in People → Recruitment → Applicant accounts |
+
+**Can teachers set their own grade weights?** Yes, if you choose **Each teacher, within limits** under **Activity types & grading → Who sets the weights**, with a range for each type, the required types and whether they may add their own. It applies from the next term to start; see [Choose who sets the grade weights](#choose-who-sets-the-grade-weights).
+
+**I changed the weights, but the running term did not change.** A term keeps the grading policy, types and weights it had on its first day of classes, so no class is re-weighted midway. To change a running term anyway, use **Re-apply current policy** with a reason; see [Re-apply the grading policy to a running term](#re-apply-the-grading-policy-to-a-running-term).
 
 **Why can't I delete an account?** Students, teachers and parents are disabled, not deleted, so their records stay. Under **System → Users & Access**, an account with no records can be deleted; you cannot delete your own account or the last active administrator. Disabling works the same way: you cannot disable yourself or the last active administrator.
 

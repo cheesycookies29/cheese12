@@ -82,14 +82,17 @@ export function registerEvaluationExport(route, ctx) {
     const sections = d.sections.filter((s) => s.termId === termId && s.campusId === campusId && s.status !== 'cancelled')
       .map((s) => ({ s, c: d.courses.find((x) => x.id === s.courseId) })).sort((a, b) => (a.c?.code || '').localeCompare(b.c?.code || '') || a.s.name.localeCompare(b.s.name));
     const rows = [];
-    let students = new Set();
-    let notOfficial = 0;
+    const students = new Set();
+    const notOfficial = new Set(); // students enrolled in a section but not officially enrolled for the term
     let noTeacher = 0;
     const teachers = new Set();
+    const inFile = new Set(); // sections with a row in the file
     for (const { s, c } of sections) {
       const teacher = s.teacherId ? user(s.teacherId) : null;
-      if (!teacher) noTeacher += 1;
-      else teachers.add(teacher.id);
+      if (!teacher) {
+        noTeacher += 1; // no one to evaluate: left out (the screen says so)
+        continue;
+      }
       const emp = teacher?.employeeId ? d.employees.find((e) => e.id === teacher.employeeId) : null;
       const base = {
         termName: term.name, campus, sectionCode: `${c?.code || '?'} ${s.name}`, subjectCode: c?.code || '', subjectTitle: c?.title || '', section: s.name, units: c?.units ?? '',
@@ -99,11 +102,13 @@ export function registerEvaluationExport(route, ctx) {
       const roster = d.enrollments.filter((e) => e.sectionId === s.id && ['enrolled', 'completed'].includes(e.status)).map((e) => user(e.studentId)).filter((u) => u && u.role === 'student');
       const listed = roster.filter((u) => {
         const official = (reg.get(u.id) || 'none') === 'enrolled';
-        if (!official) notOfficial += 1;
+        if (!official) notOfficial.add(u.id);
         return official || !officialOnly;
       });
+      if (!listed.length) continue;
+      inFile.add(s.id);
+      teachers.add(teacher.id);
       if (layout === 'sections') {
-        if (!listed.length) continue;
         listed.forEach((u) => students.add(u.id));
         rows.push({ ...base, students: listed.length });
         continue;
@@ -117,8 +122,7 @@ export function registerEvaluationExport(route, ctx) {
         });
       }
     }
-    const counts = { sections: sections.length, teachers: teachers.size, students: students.size, rows: rows.length, noTeacher, notOfficial };
-    students = null;
+    const counts = { sections: inFile.size, teachers: teachers.size, students: students.size, rows: rows.length, noTeacher, notOfficial: notOfficial.size };
     return { term, campus, rows, counts, headers: columns.map((c) => c.header), keys: columns.map((c) => c.key) };
   }
   const fileOf = (out, format) => {

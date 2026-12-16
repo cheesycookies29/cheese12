@@ -11,6 +11,7 @@ import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { sampleFiles } from '../server/learn-import-samples.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MANIFEST = process.argv.find((a) => a.startsWith('--manifest='))?.slice(11) || path.join(ROOT, 'docs', 'guides', 'screenshots.json');
@@ -99,11 +100,17 @@ try {
       await page.goto(`${server.url}${s.url}`);
       await page.waitForTimeout(wait);
       // "click": selectors to click in order; "fill:<selector>|<text>" types into a field instead
-      // (e.g. a password before Continue), and "select:<selector>|<value>" chooses in a list.
+      // (e.g. a password before Continue), and "select:<selector>|<value>" chooses in a list;
+      // "file:<selector>|<sample>" picks one of the demo files of server/learn-import-samples.js.
       for (const sel of s.click || []) {
         const fill = /^fill:([^|]+)\|([\s\S]*)$/.exec(sel);
         const choose = /^select:(.+)\|(.*)$/.exec(sel);
-        if (fill) await page.fill(fill[1], fill[2], { timeout: 8000 });
+        const pick = /^file:(.+)\|(.+)$/.exec(sel);
+        if (pick) {
+          const f = sampleFiles()[pick[2]];
+          if (!f) throw new Error(`No sample file called ${pick[2]}.`);
+          await page.setInputFiles(pick[1], { name: pick[2], mimeType: f.mimeType, buffer: f.buffer }, { timeout: 8000 });
+        } else if (fill) await page.fill(fill[1], fill[2], { timeout: 8000 });
         else if (choose) await page.selectOption(choose[1], choose[2], { timeout: 8000 });
         else await page.click(sel, { timeout: 8000 });
         await page.waitForTimeout(fill ? 100 : wait);

@@ -45,6 +45,9 @@ test('grading policy: the school\'s limits are enforced on the server', async ()
   })();
   await assert.rejects(registrar.put('/api/admin/grading-policy', CLASS_POLICY), (err) => err.status === 403);
   await admin.put('/api/admin/grading-policy', CLASS_POLICY);
+  // While teachers set weights, the school's own weights stay within the ranges, and a required type stays on.
+  await assert.rejects(admin.put('/api/admin/activity-types', { types: [{ id: 'task', name: 'Assignment', weight: 10 }, { id: 'short-quiz', name: 'Short Quiz', weight: 10 }, { id: 'long-quiz', name: 'Long Quiz', weight: 20 }, { id: 'exam', name: 'Examination', weight: 60 }] }), /outside the range the grading policy allows/);
+  await assert.rejects(admin.put('/api/admin/activity-types', { types: [{ id: 'task', name: 'Assignment', weight: 40 }, { id: 'short-quiz', name: 'Short Quiz', weight: 30 }, { id: 'long-quiz', name: 'Long Quiz', weight: 30 }, { id: 'exam', name: 'Examination', weight: 0, active: false }] }), /requires cannot be switched off/);
   // Teachers set weights within the limits; every rule is checked by the server.
   const bad = async (types, re) => assert.rejects(t1.put(`/api/classes/${sec.id}/grading`, { types }), re);
   await bad(MINE.map((x) => (x.id === 'task' ? { ...x, weight: 10 } : x)), /add up to 90%/);
@@ -228,7 +231,7 @@ test('Moodle backup (.mbz): a backup built in the test round-trips; people\'s da
   assert.equal(log.fileName, 'it201.mbz');
   assert.equal(log.sha256.length, 64);
   assert.equal(log.counts.files, 1);
-  await assert.rejects(t1.post(`/api/classes/${sec.id}/import`, { kind: 'mbz', file: file('big.mbz', Buffer.alloc(12 * 1024 * 1024 + 4096)) }), /at most 12 MB/);
+  await assert.rejects(t1.post(`/api/classes/${sec.id}/import`, { kind: 'mbz', file: file('big.mbz', Buffer.alloc(12 * 1024 * 1024 + 4096)) }), /at most 12\.0 MB/);
   await t1.del(`/api/imports/${log.id}`);
   assert.equal(d.lessons.filter((x) => x.sectionId === sec.id).length, 0);
   assert.equal(d.files.length, 0, 'the imported file is deleted too');

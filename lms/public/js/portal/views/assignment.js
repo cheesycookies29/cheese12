@@ -24,7 +24,7 @@ export async function assignmentView(el, { id }) {
   if (teacher) {
     teacherPart(work, a, redraw);
     el.querySelector('#scores').addEventListener('click', () => scoresDialog(a, redraw));
-    el.querySelector('#edit').addEventListener('click', async () => taskDialog(a.class, a, redraw, await api.get('/api/activity-types')));
+    el.querySelector('#edit').addEventListener('click', async () => taskDialog(a.class, a, redraw, await api.get(`/api/activity-types?class=${a.class.id}`)));
     el.querySelector('#delete').addEventListener('click', async () => {
       const n = a.inClass ? a.roster.filter((r) => r.score != null).length : a.submissions.length;
       if (!(await confirmDialog(`Delete “${a.title}”${n ? ` and its ${n} ${a.inClass ? `score${n === 1 ? '' : 's'}` : `submission${n === 1 ? '' : 's'}`}` : ''}?`))) return;

@@ -63,6 +63,8 @@ Sign in as `dean.demo` (password `demo1234`). You are Elena Cruz, Dean of the Co
 
 Under each student's name is their registration for the term (**Officially enrolled**, **Assessed**, **Enlisted** or **Not registered**), and the sheet says how many are *not officially enrolled*. Approve it as usual: the grades are the teacher's to give.
 
+Above the list, **Weights used** shows how the class's grade was weighted: the school's weights, or the teacher's own within the school's limits. If the teacher changed them after scores were recorded, the sheet says when, from what to what, and the teacher's reason.
+
 The result: an approved sheet goes to the registrar, who posts it to the students' permanent records. Posting skips the students who are not officially enrolled (the rule **Grades post only for officially enrolled students**, on by default); whoever posts can include them with a reason, kept in the audit. Their grades post later, once they are officially enrolled, and only posted grades reach the transcript. A returned sheet goes back to the teacher with your reason; it shows as *Returned to the teacher* until they submit it again. The **Trail** at the bottom of each sheet lists who submitted, approved, returned and posted it, and when.
 
 ### Decide a grade change or an INC completion

@@ -25,6 +25,8 @@ import { configView } from './views/config.js';
 import { schoolCalendarView } from './views/calendar.js';
 import { documentControlView } from './views/documents.js';
 import { brandHome, brandProduct } from '../brand.js';
+import { gradingPolicyView } from './views/grading-policy.js';
+import { evaluationExportView } from './views/evaluation.js';
 
 const p = (permission) => (user) => userCan(user, permission);
 
@@ -45,7 +47,9 @@ const routes = [
   ['/programs', programsView, p('dashboard')],
   ['/modules', modulesView, p('dashboard')],
   ['/settings', settingsView, p('dashboard')],
+  ['/grading', gradingPolicyView, p('dashboard')], // types and weights (gradingView) with the grading policy; matches first
   ['/grading', gradingView, p('dashboard')],
+  ['/evaluation-export', evaluationExportView, p('enrollment.manage')],
   ['/news', newsAdminView, p('news.manage')],
   ['/calendar', schoolCalendarView, p('dashboard')],
   ['/systems', systemsView, p('dashboard')],
@@ -79,6 +83,7 @@ function nav() {
     c('students.manage') && { href: '/students', label: 'Students', icon: 'cap', also: ['/people'] },
     c('guardians.manage') && { href: '/guardians', label: 'Parents & guardians', icon: 'user' },
     c('teachers.view') && { href: '/teachers', label: 'Teachers', icon: 'users' },
+    c('enrollment.manage') && { href: '/evaluation-export', label: 'Faculty evaluation export', icon: 'download' },
     { heading: 'Catalog' },
     { href: '/sections', label: 'Sections', icon: 'layers' },
     { href: '/courses', label: 'Courses', icon: 'book' },

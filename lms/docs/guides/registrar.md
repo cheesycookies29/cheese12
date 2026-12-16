@@ -362,6 +362,21 @@ The status shows on the record, in the **Students** list (filter *Officially enr
 
 The result: each student's grant (or free higher education) shows the UniFAST result; **Report** lists them. Each grant added from the file is kept in the audit, with the file's name. Nothing is saved before **Import**, and only who was matched and the result are kept, not the file. A file is at most 2 MB and 5,000 rows.
 
+### Export the faculty evaluation list
+
+The faculty evaluation needs to know who evaluates whom: each section and subject, its teacher, and the students officially enrolled in it.
+
+1. In the Admin panel, choose **Faculty evaluation export** (under **Enrollment**).
+2. Pick the **Term**, the **Column profile** (or *ATLAS standard columns*) and the **Format**: *CSV (spreadsheet)* or *JSON*.
+3. Pick the **Layout**: **Student and teacher pairs** (one row per student per section) or **Sections only** (one row per section, with the number of students). Leave **Only officially enrolled students** ticked unless the evaluation office asks for everyone enrolled.
+4. Under **Columns**, give each column the **Heading in the file** the evaluation system expects; use the arrows to reorder, the bin to remove and **Add a column…** to add one (for example **Employee no.**, **Evaluator token**, **Program**). **Save as a profile** keeps the layout for next time; **Update** changes the profile you picked.
+5. Check the **Preview**: the numbers of sections, teachers, students and rows, and the first rows.
+6. Choose **Export CSV** (or **Export JSON**), write what it is for, and choose **Export**. The file downloads.
+
+![The faculty evaluation export, with a column profile](registrar-evaluation-export.jpg)
+
+The result: the file is saved on your computer for the evaluation office; ATLAS sends it nowhere itself. **Exports made** lists each export with who made it, when, the purpose and a fingerprint of the file, and the audit log has it too. Sections without a teacher are left out (the preview says how many). The teacher's employee number comes from their account or their employee record in ATLAS People.
+
 ### Change the fee and free higher education rules
 
 Open **Academic → Fee schedules → Rules**: the **Laboratory fee** basis, **Officially enrolled when** (paid in full, or a down payment and its percentage), **Order of payment only after the FHE decision** (on), the values UniFAST's file uses for "validated", the free higher education rules (each can be switched off), the years allowed beyond the program length, the reasons for disqualification, and the scholarship and grant types. Each is a default, marked *To confirm*: to confirm against RA 10931 and the school's policy. Choose **Save the rules**. The accountant can change them too; the Settings center keeps the history.
@@ -402,6 +417,7 @@ To write first to a student, parent or teacher at your campus, choose **New**, t
 | **Students** | Student accounts, each with their enrollment record, final grades and linked parents |
 | **Parents & guardians** | Parent and guardian accounts, the students each follows, and what each may see |
 | **Teachers** | Teacher accounts and their sections (view only) |
+| **Faculty evaluation export** | A term's sections, subjects, teachers and officially enrolled students as CSV or JSON for the faculty evaluation system; column profiles and the log of exports (see [Export the faculty evaluation list](#export-the-faculty-evaluation-list)) |
 | **Sections** | Courses offered in a term: teacher, schedule, room, seats, waitlist, enrollment key, status |
 | **Courses** | The catalog: codes, titles, units, prerequisites, programs |
 | **Terms** | Each term's enrollment window, drop deadline, class dates, and which term is current |
@@ -410,7 +426,7 @@ To write first to a student, parent or teacher at your campus, choose **New**, t
 | **News & events** | School news posts and events on everyone's home page |
 | **Campuses** | The school's campuses (view only) |
 | **Modules** | What students, teachers and parents get in Learn (view only; administrators change it) |
-| **Activity types & grading** | Activity types and grade weights (view only) |
+| **Activity types & grading** | Activity types and grade weights, who sets the weights and the policy each term keeps (view only) |
 | **Settings & branding** | School details, passing grade, enrollment rules, student applications (view only) |
 | **Home page & systems** | The tiles on the ATLAS home page (view only) |
 | **System → Document circulation** | Academic's and Learn's forms: upload, new versions, **Versions**, restore, retire (also under **Tools** on the ATLAS home page) |
@@ -434,6 +450,10 @@ To write first to a student, parent or teacher at your campus, choose **New**, t
 | **Forms & downloads** | The published forms of Academic for your account type, to download |
 
 ## Questions
+
+**What is the evaluator token in the faculty evaluation export?** A code for each student, the same for the whole term, that the evaluation system can use instead of the student number, so the answers can be checked for duplicates without naming the student. It is worked out from a secret kept by the ATLAS server, so it cannot be turned back into the student number.
+
+**Does ATLAS send the faculty evaluation list to the evaluation system?** No. You download the file and hand it to the evaluation office or load it yourself. Each export is kept under **Exports made** with its purpose, so the office can show who took the students' data and why.
 
 **What does ATLAS check when a student asks for a seat?** These, in order:
 

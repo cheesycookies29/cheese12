@@ -26,7 +26,7 @@ export const IMPORT_LIMITS = { mbzBytes: 12 * 1024 * 1024, xmlBytes: 5 * 1024 * 
 const KINDS = { questions: 'Moodle XML questions', mbz: 'Moodle course backup', csv: 'CSV of lessons and links' };
 const KIND_LABEL = { lesson: 'Lesson', link: 'Link', file: 'File', task: 'Assignment', quiz: 'Quiz' };
 const GROUP = { lesson: 'lessons', link: 'resources', file: 'resources', task: 'activities', quiz: 'activities' };
-const mb = (n) => `${Math.round((n / 1024 / 1024) * 10) / 10} MB`;
+const mb = (n) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
 // The CSV's columns, found by their headings.
 const CSV_COLUMNS = [
@@ -146,7 +146,7 @@ export function registerLearnImportRoutes(route, ctx, { access }) {
     kind, kindLabel: KINDS[kind], fileName, size, title: plan.title, release: plan.release || '', include: inc, counts: counts(plan.items),
     items: plan.items.slice(0, 400).map((x) => ({
       kind: x.kind, kindLabel: KIND_LABEL[x.kind], group: GROUP[x.kind], title: x.title, section: x.section || '', included: inc[GROUP[x.kind]],
-      detail: x.kind === 'quiz' ? `${x.questions.length} question${x.questions.length === 1 ? '' : 's'} · ${quizPoints(x.questions)} points` : x.kind === 'task' ? `${x.points} points` : x.kind === 'file' ? `${x.file.name} · ${mb(x.file.size)}` : x.kind === 'link' ? x.url : (x.body || '').slice(0, 140),
+      detail: x.kind === 'quiz' ? `${x.questions.length} question${x.questions.length === 1 ? '' : 's'} · ${quizPoints(x.questions)} points` : x.kind === 'task' ? `${x.points} points` : x.kind === 'file' ? `${x.file.name} · ${mb(x.file.size)}` : x.kind === 'link' ? x.url : (x.body || '').length > 140 ? `${x.body.slice(0, 139).trimEnd()}…` : x.body || '',
     })),
     skipped: plan.skipped.slice(0, 300), notes: [...new Set(plan.notes)].slice(0, 100), studentData: plan.studentData,
   });

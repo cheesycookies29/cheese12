@@ -22,7 +22,7 @@ const blankQuestion = (type) => ({
 });
 
 export async function quizEditView(el, { id, classId }) {
-  const types = await api.get('/api/activity-types');
+  const types = await api.get(id ? `/api/activity-types?activity=${id}` : `/api/activity-types?class=${classId}`); // the class's own types too
   const existing = id ? await api.get(`/api/quizzes/${id}`) : null;
   const cls = existing ? { id: existing.sectionId } : { id: classId };
   const info = await api.get(`/api/classes/${cls.id}`);

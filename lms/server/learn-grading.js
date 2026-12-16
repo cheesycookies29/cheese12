@@ -41,10 +41,26 @@ export function termPolicy(data, termId, today) {
   if (kept) return kept;
   const term = data.terms.find((x) => x.id === termId);
   if (!started(term, today)) return { termId, frozenAt: null, frozenOn: null, ...policyCopy(data) };
-  const snap = { id: randomUUID(), termId, frozenAt: new Date().toISOString(), frozenOn: today, by: 'ATLAS (first day of classes)', ...policyCopy(data), history: [] };
+  const snap = { id: randomUUID(), termId, frozenAt: new Date().toISOString(), frozenOn: term.startDate && term.startDate <= today ? term.startDate : today, by: 'ATLAS (first day of classes)', ...policyCopy(data), history: [] };
   if (term.demo) snap.demo = true;
   (data.gradePolicyTerms ||= []).push(snap);
   return snap;
+}
+
+// Activity types saved under Activity types & grading must keep fitting a policy that lets teachers
+// set weights: the school's weights are every class's weights until its teacher sets its own.
+export function schoolTypesFit(policy, types) {
+  const p = mergePolicy(policy);
+  if (p.mode !== 'class') return;
+  const active = types.filter((x) => x.active !== false);
+  for (const x of active) {
+    const l = limitOf(p, x.id);
+    if (x.weight < l.min || x.weight > l.max) fail(`${x.name}: ${x.weight}% is outside the range the grading policy allows (${l.min}–${l.max}%). Change the range below first.`);
+  }
+  for (const [id, l] of Object.entries(p.limits)) {
+    if (l.required && !active.some((x) => x.id === id)) fail('A type the grading policy requires cannot be switched off or removed. Change the policy below first.');
+  }
+  if (active.length > p.maxTypes) fail(`The grading policy allows at most ${p.maxTypes} types in a class: allow more below first.`);
 }
 
 // Before the policy or the school's types change: every started term keeps the policy it has.

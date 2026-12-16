@@ -117,9 +117,11 @@ Late counts as attended; excused days are left out of the rate. For an absence, 
 ### Check your grades
 
 1. In the sidebar, open **Grades**. It lists every class by term, with your **Running score** and **Final grade** (*Passed* or *Failed*).
-2. Choose a class to see its **Grades** tab: your running grade, points scored, activities done, and the score of each activity.
+2. Choose a class to see its **Grades** tab: **How your grade is weighted**, your running grade, points scored, activities done, and the score of each activity.
 
-The running grade counts scored work only. Your teacher gives the final grade.
+![How your grade is weighted, on a phone](student-grade-weights.jpg)
+
+**How your grade is weighted** lists each activity type (assignments, quizzes, examinations…), how much it counts, and your score in it so far. The weights are the school's, or your teacher's within the school's limits (*Set by your teacher, within the school's limits*). The running grade counts scored work only. Your teacher gives the final grade.
 
 ### Request a seat in a section
 
@@ -239,6 +241,8 @@ Open **Finance → My payments** and choose **View** next to the O.R. number to 
 | Finance | Forms & downloads | Finance's forms for students, to download |
 
 ## Questions
+
+**How is my grade weighted?** Open the class's **Grades** tab: **How your grade is weighted** shows each activity type's weight and your percentage in it. Each type's percentage comes from its scored work, and the types are combined by weight; a type with nothing scored yet is left out until it has a score. If your teacher changes the weights after work was scored, you get a notification with the new weights.
 
 **Why can't I take a section?**
 Tick **Show sections I can't take, and why** under **Enrollment**: the reason is on the row. A request is checked in this order:

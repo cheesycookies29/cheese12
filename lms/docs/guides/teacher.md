@@ -74,6 +74,21 @@ Students see it in the class and on their **Home**. To remove it, choose the bin
 
 Use the arrows to change the order, the pencil to edit and the bin to delete. Drafts are marked *Draft: students cannot see this yet*.
 
+### Import lessons, files and quizzes from Moodle or a CSV
+
+1. Open the class, choose **Lessons** (or **Activities**) and choose **Import content**.
+2. Under **What are you importing?**, pick **Questions (Moodle XML)**, **A Moodle course backup (.mbz)** or **A CSV of lessons and links**. For a CSV, **Download the CSV template** shows the columns: *type* (lesson or link), *title*, *text* and *link*.
+3. Choose the **File**. ATLAS reads it and shows **Check what comes in**: what becomes a lesson, a link or file, an assignment or a quiz, what is **Left out** and why, and **Good to know** notes. Nothing is saved yet.
+4. Untick what you do not want under **Bring in** (lessons, links and files, assignments and quizzes), then choose **Import as drafts**.
+
+![Checking a Moodle backup before importing it](teacher-import.jpg)
+
+The result: everything arrives as a **draft** students cannot see. Check each lesson, resource and activity, set the due dates, and publish it. **Imports into this class** lists every import; **Undo** deletes what it made, except activities students have already worked on (they are kept and named).
+
+From a Moodle backup, each topic becomes a lesson (its summary and labels, and a list of what was in it); pages and books become lessons; URLs become links and files become resources; assignments keep their points; quizzes keep their questions, time limit and attempts. Moodle XML questions (multiple choice, true/false, short answer, numerical, matching and essay) become one quiz, with their feedback as the explanation students see in their review; a matching question becomes one question per pair. A backup is at most 12 MB, a question file 5 MB and a CSV 2 MB (500 rows).
+
+> **Important:** Students' data is never imported. If the backup was made with users included, ATLAS says what it found (accounts, submissions, grades, forum posts, logs) and leaves all of it out. In Moodle, make the backup without users when you can.
+
 ### Share files and links
 
 1. Open the class and choose **Resources**.
@@ -168,6 +183,22 @@ A final grade at or above the passing grade (75 by default) completes the class 
 
 Grade every student the same, whatever their registration badge says. Students who are not officially enrolled yet (still paying, for example) attend and are graded as usual; the registrar posts their grades to the record once they are officially enrolled.
 
+### Set your class's weights
+
+When the school lets teachers set their class's weights (**Admin panel → Activity types & grading**), the top of the class's **Grades** tab says so and shows **Set this class's weights**. Otherwise it shows the school's weights, which you cannot change.
+
+1. Open the class and choose **Grades**.
+2. Under **How the grade is weighted**, choose **Set this class's weights**.
+3. Tick the types the class uses and type each **Weight %**. The **Allowed** column shows the school's range for each type; a **Required** type stays ticked. If the school allows it, **Add a type of your own** adds one, such as *Laboratory*.
+4. Make the weights add up to 100%. The window shows *Within the school's limits.* when they are right, or what to fix.
+5. If scores are already recorded, write why the weights change. Choose **Save weights**.
+
+![Setting a class's weights within the school's limits](teacher-class-weights.jpg)
+
+The result: the running grade uses your weights at once, and your students see them on their **Grades** tab. A type of your own is offered when you create an assignment or quiz in this class. **Use the school's weights** goes back to the school's. A type that activities use cannot be taken away; give them another type first.
+
+A change after scores are recorded is told to your students, listed under **Changes**, and shown to the dean on the grade sheet. Once you give the first final grade (or submit the grade sheet), the weights are locked.
+
 ### Submit a grade sheet
 
 1. Give every student a final grade in Learn first (see above).
@@ -216,7 +247,7 @@ You can also write one to one to your students and to their parents and guardian
 | App | Screen | What it is for |
 |---|---|---|
 | Learn | Home | What is waiting to be graded, the sections you teach, today's classes, events and news |
-| Learn | My sections | Your sections this term (**Show past terms** for earlier ones); each opens its announcements, lessons, resources, activities, attendance, grades and class list |
+| Learn | My sections | Your sections this term (**Show past terms** for earlier ones); each opens its announcements, lessons, resources, activities, attendance, grades (with **How the grade is weighted**) and class list; **Import content** on Lessons and Activities brings in a Moodle backup, Moodle XML questions or a CSV |
 | Learn | Calendar | Your sections' meetings and due dates, exams, holidays, school events and term dates; subscribe from your phone |
 | Learn | Schedule | Your weekly teaching timetable |
 | Learn | News & events | School news (react and comment) and upcoming events |
@@ -227,7 +258,13 @@ You can also write one to one to your students and to their parents and guardian
 ## Questions
 
 **What are activity types, and how is the running grade worked out?**
-Every assignment, quiz and exam has a type: by default *Assignment* (30%), *Short Quiz* (20%), *Long Quiz* (20%) and *Examination* (30%). The school sets the types and their weights (**Admin panel → Activity types & grading**). The running grade combines each type's percentage by its weight and leaves out types with nothing scored yet. For example, with 80% on assignments and 90% on short quizzes and nothing else scored: (80×30 + 90×20) ÷ 50 = 84%. The weights are listed at the top of the class's **Grades** tab.
+Every assignment, quiz and exam has a type: by default *Assignment* (30%), *Short Quiz* (20%), *Long Quiz* (20%) and *Examination* (30%). The school sets the types and their weights (**Admin panel → Activity types & grading**), or lets each teacher set their class's within its limits (see [Set your class's weights](#set-your-class-s-weights)). The running grade combines each type's percentage by its weight and leaves out types with nothing scored yet. For example, with 80% on assignments and 90% on short quizzes and nothing else scored: (80×30 + 90×20) ÷ 50 = 84%. The weights are listed at the top of the class's **Grades** tab.
+
+**Why can't I change my class's weights?** Either the school sets the weights for this term (the Grades tab says *The school sets the activity types and weights for this term.*), or they are locked because you gave a final grade or submitted the grade sheet. A term keeps the grading policy it had on its first day of classes, so a change by the school applies from the next term.
+
+**Does an import from Moodle bring my students' work or grades?** No. ATLAS imports only the teacher's content: lessons, pages, links, files, assignments and quizzes. Accounts, enrolments, submissions, quiz attempts, forum posts, grades and logs are left out, and the preview says what was found. Forums, glossaries, wikis and similar activities are left out too, with the reason.
+
+**Some questions were left out of my Moodle import.** Calculated, drag-and-drop, cloze (embedded answers) and random questions cannot be read by ATLAS: the preview names each with the reason. Add them in the quiz builder, or with **Paste questions**.
 
 **How do timed quizzes stay fair?**
 The server starts the clock when the student chooses **Start quiz** and refuses answers after the time limit (or the closing time, if sooner). Answers save as students go, and an attempt is submitted automatically when time runs out, even if the page was closed. Attempts still open at the closing time are submitted then.

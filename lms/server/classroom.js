@@ -568,7 +568,12 @@ export function registerClassroomRoutes(route, ctx) {
   registerAttendanceRoutes(route, ctx, { access, studentsOf });
 
   // ?class=<id>: that class's types (they may be its own under the grading policy).
-  route('GET', '/api/activity-types', 'portal', ({ user, query }) => (query.class ? typesOf(access(user, query.class).section.id) : data().activityTypes));
+  // ?class= (or ?activity= for one of its activities): the types of that class, its own included (LMS-PL-10).
+  route('GET', '/api/activity-types', 'portal', ({ user, query }) => {
+    const sectionId = query.class || (query.activity && data().assignments.find((x) => x.id === query.activity)?.sectionId);
+    if (query.activity && !sectionId) fail('Activity not found.', 404);
+    return sectionId ? typesOf(access(user, sectionId).section.id) : data().activityTypes;
+  });
   registerLearnGradingRoutes(route, ctx, { resultFor });
   registerLearnImportRoutes(route, ctx, { access, studentsOf });
 
