@@ -12,6 +12,19 @@ order: 2
 ### Fixes from the code review (16 December)
 A review of the code by six specialists, and a security test, led to these changes.
 
+**Finance: easier to find your way**
+- **Your own screens first.** The Finance sidebar opens with **Your work**: the screens your office uses. The other groups are folded below; choose a group's name to unfold it. ATLAS remembers the groups you keep open, and a folded group shows how many items wait inside it. Nothing was removed. See [Cashier](cashier#before-you-start) and each guide's [Screens at a glance](accountant#screens-at-a-glance).
+- **Waiting for you comes first** on the Finance dashboard, above the figures, on phones and computers. See [the approving officer's walkthrough](approver#walkthrough).
+- **New names.** **Control panel** is now **Finance settings** and **Audit trail** is now **Finance audit log**, both under **Setup**. For employees, the Finance sidebar has **Your work** and **Me**. See [the employee guide](employee#before-you-start).
+- **Issue O.R. picks the student for you** when one matches, under **Matching students**. See [the cashier's walkthrough](cashier#walkthrough).
+- **Removing an allotment asks first**, naming it and its amount ([Budget officer](budget-officer#record-an-allotment)); a draft voucher shows its payee (*Draft · payee*) instead of *Unnumbered*.
+
+**Faster with a year of records**
+- **Long Finance lists open quickly.** Journal entries, Obligations, Purchase orders and Disbursement vouchers show the newest 300 and say how many there are in all; search or filter to find older ones. Purchase orders have a search box. Document tracking shows the 300 held longest; its CSV has every one. See [Accountant](accountant#questions), [Cashier](cashier#questions) and [Budget officer](budget-officer#questions).
+- **The Statement of Cash Flows opens faster**: the entries behind a line are fetched when you choose it. See [Accountant](accountant#read-the-statement-of-cash-flows).
+- **Backups of large schools download reliably**, sent straight from the server; restore reads new and older backups. See [Make a backup or restore one](admin#make-a-backup-or-restore-one).
+- **The home page, bell, gradebook and sign-in** take milliseconds where they took seconds with a year of records.
+
 **Finance: controls**
 - **A certified cash report's period is closed.** A payment, cancelled check, LDDAP-ADA, tax remittance or receipt dated inside it is refused; date it after the period. Issue the day's ACIC after the day's last check. See [Cashier](cashier#report-the-checks-and-adas-issued) and [Void a check payment](accountant#void-a-check-payment).
 - **A voucher paid in cash comes out of the named disbursing officer's own advance**, and Box C checks only that officer's cash. See [Cashier](cashier#prepare-a-voucher-for-an-obligation).
@@ -30,7 +43,7 @@ A review of the code by six specialists, and a security test, led to these chang
 **Finance: budget and procurement**
 - **Realignments need the right approval.** A GAA appropriation is not realigned; moving a fund 01 allotment to another class or PAP needs the DBM approval's reference and date, and income and trust funds need a Board of Regents resolution. See [Realign the budget](budget-officer#realign-the-budget) and [Approve a realignment](approver#approve-a-realignment).
 - **Plan vs budget by fund.** Each fund cluster has its own table. See [Budget officer](budget-officer#compare-the-offices-plans-with-their-budget).
-- **Purchases keep to the plan's mode**, unless a change of mode is recorded; one APP line cannot be split to stay under a mode's ceiling; an SVP RFQ above the PhilGEPS posting threshold (₱50,000, in **Control panel → Taxes & rules**) needs its posting reference. See [Issue an RFQ](supply-officer#issue-a-request-for-quotation-rfq).
+- **Purchases keep to the plan's mode**, unless a change of mode is recorded; one APP line cannot be split to stay under a mode's ceiling; an SVP RFQ above the PhilGEPS posting threshold (₱50,000, in **Finance settings → Taxes & rules**) needs its posting reference. See [Issue an RFQ](supply-officer#issue-a-request-for-quotation-rfq).
 - **PPMP lines** need a mode of procurement, and quantities take up to 4 decimals. An office's first allocation must cover what it already obligated.
 - **NCA validity.** After an NCA's *Valid until* date, its unused cash is not paid out on a fund 01 voucher. See [Record an NCA](budget-officer#record-an-nca).
 
