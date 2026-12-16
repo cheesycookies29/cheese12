@@ -275,6 +275,7 @@ export function registerSupplyRoutes(route, fx) {
     viaRfq?.check(o, body.items);
     if (pr && !viaRfq) matchPrLines(o, pr, body.items);
     if (!pr) fx.plan.checkPo(o);
+    if (!viaRfq) o.modeChange = fx.plan.checkOrder(o, pr, body); // the plan's mode of procurement, and no splitting (finance-planning.js)
     D().finPos.push(o);
     if (pr) pr.status = 'ordered';
     fx.audit(user, `Prepared PO ${o.no} to ${supplier.name}: ₱${o.total.toLocaleString()}`, { kind: 'po', ref: o.id });

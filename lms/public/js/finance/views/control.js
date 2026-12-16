@@ -73,6 +73,7 @@ export async function controlView(el, _p, query) {
         <label class="field"><span>Residual value (% of cost)</span><input type="number" name="residualRate" value="${s.residualRate}" /><span class="hint">GAM: at least 5%.</span></label>
         <label class="field"><span>Small Value Procurement ceiling</span><input type="number" name="svpLimit" value="${s.svpLimit}" /><span class="hint">RA 12009 IRR: ₱2,000,000 for SUCs.</span></label>
         <label class="field"><span>Direct Acquisition ceiling</span><input type="number" name="directAcquisitionLimit" value="${s.directAcquisitionLimit}" /></label>
+        <label class="field"><span>PhilGEPS posting threshold</span><input type="number" name="svpPostingThreshold" value="${s.svpPostingThreshold}" /><span class="hint">A Small Value Procurement RFQ above this ABC is posted on PhilGEPS before it is issued. ₱50,000 under the RA 9184 rules; confirm the RA 12009 IRR amount.</span></label>
         <label class="field"><span>Deposit collections within (banking days)</span><input type="number" name="depositDays" value="${s.depositDays}" /></label>
         ${Object.entries(s.liquidationDays).map(([k, v]) => html`<label class="field"><span>Liquidate ${s.advanceTypes.find(([x]) => x === k)?.[1].toLowerCase() || k} within (days)</span><input type="number" name="ld_${k}" value="${v}" /></label>`)}
       </div>${edit ? html`<div class="actions end"><button class="btn primary">Save</button></div>` : ''}</form>`;
@@ -127,7 +128,7 @@ export async function controlView(el, _p, query) {
       if (tab === 'taxes') {
         return save({
           taxes: readLines(el, 'taxes').filter((t) => t.atc).map((t) => ({ ...t, rate: Number(t.rate) })),
-          capitalization: Number(v.capitalization), semiHighValue: Number(v.semiHighValue), residualRate: Number(v.residualRate), svpLimit: Number(v.svpLimit), directAcquisitionLimit: Number(v.directAcquisitionLimit), depositDays: Number(v.depositDays),
+          capitalization: Number(v.capitalization), semiHighValue: Number(v.semiHighValue), residualRate: Number(v.residualRate), svpLimit: Number(v.svpLimit), directAcquisitionLimit: Number(v.directAcquisitionLimit), svpPostingThreshold: Number(v.svpPostingThreshold), depositDays: Number(v.depositDays),
           liquidationDays: Object.fromEntries(Object.keys(s.liquidationDays).map((k) => [k, Number(v[`ld_${k}`])])),
         });
       }

@@ -71,7 +71,7 @@ const ACADEMIC_KEYS = ['passingGrade', 'scale', 'incDays', 'honors', 'registrar'
 const HR_KEYS = ['employerAddress', 'employerTin', 'schedule', 'recordLunch', 'merfPeriodsBack', 'requestReminders', 'facultyDeductions'];
 const PAYROLL_KEYS = ['payrollSystem', 'payFrequency', 'workDaysPerYear', 'gracePeriodMinutes', 'minimumOvertimeMinutes', 'overtimeMultiplier', 'restDayMultiplier', 'contributions', 'rates', 'gov'];
 const FINANCE_KEYS = ['entity', 'fiscalYear', 'funds', 'offices', 'paps', 'bankAccounts', 'revenueItems', 'signatories'];
-const FIN_RULE_KEYS = ['numbering', 'taxes', 'capitalization', 'semiHighValue', 'residualRate', 'svpLimit', 'directAcquisitionLimit', 'depositDays', 'liquidationDays'];
+const FIN_RULE_KEYS = ['numbering', 'taxes', 'capitalization', 'semiHighValue', 'residualRate', 'svpLimit', 'directAcquisitionLimit', 'svpPostingThreshold', 'depositDays', 'liquidationDays'];
 
 // How each area is read, what its defaults are, and which route saves it.
 //   get(data): its current value; defaults(): the built-in value (none: no "restore defaults");

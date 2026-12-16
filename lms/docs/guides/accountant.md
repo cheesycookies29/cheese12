@@ -239,7 +239,7 @@ At year end, **Unreleased checks** lists the checks written but not yet received
 | **Funds & offices** | Fund clusters, responsibility centers and PAPs |
 | **Banks & fees** | Bank accounts, each with its **Type** (*MDS sub-account* at the government servicing bank, which gets the ACIC, or *Commercial or other*), and the fee list |
 | **Signatories** | The names on every form (the BAC Chairperson and members sign the RFQ and the abstract of quotations), the office whose head signs **"Noted by" on the cashier's reports**, and document numbering |
-| **Taxes & rules** | Withholding rates, thresholds and deadlines |
+| **Taxes & rules** | Withholding rates, thresholds and deadlines, including the procurement ceilings and the **PhilGEPS posting threshold** (₱50,000 by default, the amount under the old RA 9184 rules: confirm it against the RA 12009 IRR), above which a Small Value Procurement RFQ is posted on PhilGEPS before it is issued |
 | **Periods & closing** | Close a month so nothing more is posted in it, reopen it to correct, and the year-end closing |
 | **Cash flow map** | The line of the Statement of Cash Flows for each account's cash in and cash out |
 | **Routing & attachments** | The routing offices and who receives for each, when a document is *Too long* with one office (3 days), the largest file (10 MB, at most 15), and the **Required attachments at Box C** per kind of payment, with **At Box C, ask for the reason when a required attachment is missing** |

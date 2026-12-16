@@ -66,6 +66,7 @@ export const DEFAULT_FINANCE_SETTINGS = {
   liquidationDays: { opex: 20, travel: 30, foreign: 60, payroll: 5, sdo: 20 }, // days to liquidate (COA Circular 97-002 / 2012-004)
   svpLimit: 2000000, // Small Value Procurement ceiling for SUCs (RA 12009 IRR)
   directAcquisitionLimit: 200000, // Direct Acquisition ceiling (RA 12009 Sec. 32)
+  svpPostingThreshold: 50000, // an SVP RFQ above this ABC is posted on PhilGEPS first (RA 9184 IRR value; to be confirmed against the RA 12009 IRR)
   depositDays: 1, // collections deposited intact within this many banking days
   revenueItems: [], // fees collected on official receipts: { id, name, code, amount, fund }
   lockedThrough: '', // 'YYYY-MM': months up to this one are closed to posting
@@ -252,7 +253,7 @@ export function registerFinanceRoutes(route, ctx) {
   };
 
   // ----- Settings and the Control panel -----
-  const THRESHOLD_LABELS = { capitalization: 'The capitalization threshold', semiHighValue: 'The semi-expendable high-value threshold', residualRate: 'The residual value rate', depositDays: 'Days to deposit collections', svpLimit: 'The small value procurement limit', directAcquisitionLimit: 'The direct acquisition limit' };
+  const THRESHOLD_LABELS = { capitalization: 'The capitalization threshold', semiHighValue: 'The semi-expendable high-value threshold', residualRate: 'The residual value rate', depositDays: 'Days to deposit collections', svpLimit: 'The small value procurement limit', directAcquisitionLimit: 'The direct acquisition limit', svpPostingThreshold: 'The PhilGEPS posting threshold' };
   const publicSettings = () => ({
     ...S(),
     bankAccounts: S().bankAccounts.map((b) => ({ ...b, kind: bankKind(b) })), // PL-51: MDS or commercial (from the ledger account when not set)
@@ -379,7 +380,7 @@ export function registerFinanceRoutes(route, ctx) {
       if (dup) fail(`ATC ${dup} is listed twice.`);
       keepUsed(before.map((t) => t.atc), atcs, 'atc', 'ATC');
     }
-    for (const [k, min, max] of [['capitalization', 1, 1e7], ['semiHighValue', 0, 1e7], ['residualRate', 0, 50], ['depositDays', 0, 10], ['svpLimit', 0, 1e9], ['directAcquisitionLimit', 0, 1e9]]) {
+    for (const [k, min, max] of [['capitalization', 1, 1e7], ['semiHighValue', 0, 1e7], ['residualRate', 0, 50], ['depositDays', 0, 10], ['svpLimit', 0, 1e9], ['directAcquisitionLimit', 0, 1e9], ['svpPostingThreshold', 0, 1e9]]) {
       if (body[k] !== undefined) {
         const n = Number(body[k]);
         if (body[k] === '' || !(n >= min && n <= max)) fail(`${THRESHOLD_LABELS[k] || k} must be between ${min.toLocaleString('en-PH')} and ${max.toLocaleString('en-PH')}.`);

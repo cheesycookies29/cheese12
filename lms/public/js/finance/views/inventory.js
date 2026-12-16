@@ -215,7 +215,8 @@ export async function poFormView(el, _p, query) {
       <div class="grid">
         ${award ? html`<div class="field span-2"><span>Supplier</span><p><strong>${award.name}</strong> (awarded on abstract <a href="#/abstracts/${aoq.id}">${aoq.no}</a>, RFQ ${aoq.rfq.no})</p><input type="hidden" name="supplierId" value="${award.supplierId}" /><input type="hidden" name="abstractId" value="${aoq.id}" /></div>
         <div class="field"><span>Mode of procurement</span><p>${aoq.rfq.mode}</p></div>` : html`<label class="field span-2"><span>Supplier</span><select name="supplierId" required>${cardOptions(cards.filter((c) => c.status === 'active'), '', ['supplier', 'agency', 'individual'])}</select></label>
-        <label class="field"><span>Mode of procurement</span><select name="mode">${s.procurementModes.map((m) => option(m, m))}</select></label>`}
+        <label class="field"><span>Mode of procurement</span><select name="mode">${s.procurementModes.map((m) => option(m, m))}</select></label>
+        <label class="field"><span>Change of mode (if any)</span><input name="modeChangeRef" maxlength="120" placeholder="BAC resolution no." /><span class="hint">Only when the mode is not the one the APP gives: the approved BAC resolution.</span></label><label class="field"><span>Date of the change</span><input type="date" name="modeChangeDate" /></label>`}
         <label class="field"><span>PO date</span><input type="date" name="date" value="${today()}" /></label>
         <label class="field"><span>Deliver by</span><input type="date" name="deliveryDate" required /></label>
         <label class="field"><span>Fund cluster</span><select name="fund">${fundOptions(pr?.fund || s.funds[0])}</select></label>

@@ -74,7 +74,7 @@ An allotment cannot be more than what is unreleased on its appropriation, and mu
 ### Compare the offices' plans with their budget
 
 1. Open **Plan vs budget** and pick the **Fiscal year** (and an **Office**, for one office only). Choose **Show**.
-2. For each office and allotment class, read **Planned (PPMP)**, the **Allocation** you gave the office, **Plan over allocation**, **Requested (PR)**, **Obligated** and **Allocation left**.
+2. Each fund cluster has its own table: a PPMP line is compared only with the allocations and obligations of the fund it is paid from (a line paid from STF is never set against fund 01 money). For each office and allotment class, read **Planned (PPMP)**, the **Allocation** you gave the office, **Plan over allocation**, **Requested (PR)**, **Obligated** and **Allocation left**.
 3. Open **By object code** under an office to see its plan, requests and obligations per object code.
 
 ![Plan vs budget: each office's PPMP beside its allocation and obligations](budget-officer-plan-budget.jpg)
@@ -87,12 +87,22 @@ A realignment moves budget from one appropriation or allotment to another. The a
 
 1. Open **Realignments** and choose **New realignment**.
 2. Under **Realign**, pick *Allotments* or *Appropriations*. Pick the line to take **From** (the list shows how much each can give) and the line to add **To**.
-3. Type the **Amount**, the **Authority** (the board resolution or DBM approval, with its number and date) and the **Reason**, and choose **Send for approval**.
-4. The approving officer opens it and chooses **Approve**. Only then do the two lines change.
+3. ATLAS shows which approval the move needs (see the table below) and asks for it: the **DBM approval** reference and date, the **Board of Regents resolution** number and date, or, within one class and PAP, the **Authority** (the memorandum or order). The approval must be dated on or before the realignment.
+4. Type the **Amount** and the **Reason**, and choose **Send for approval**.
+5. The approving officer opens it and chooses **Approve**. Only then do the two lines change.
+
+| The realignment | What it needs |
+|---|---|
+| Appropriations of fund 01 (GAA, automatic, supplemental) | Not allowed: Congress makes them (1987 Constitution, Art. VI, Sec. 25). Realign the allotments instead. |
+| Fund 01 allotments of another class or PAP, or into or out of Personnel Services | A DBM approval, with its reference and date |
+| Fund 01 allotments of the same class and PAP (not Personnel Services) | The school's own authority (memorandum or order) |
+| Income and trust funds (every fund but 01), appropriations or allotments | A Board of Regents resolution, with its number and date |
+
+> **Note:** These cases follow the DBM's rules on budget execution, which change from year to year. Check them against the current National Budget Circular on budget execution (including whether a Modification Advice Form goes to the DBM) before you rely on them.
 
 ![A realignment, with the two lines before and after](budget-officer-realignment.jpg)
 
-A realignment stays within one fund cluster and one fiscal year. A line can give only what is not yet used: an appropriation, what is not released as allotments; an allotment, what is neither obligated nor allocated to an office (take it back from the office first, on **By office**). When the two allotments are released against different appropriations, the appropriations move with them. An approved realignment is not cancelled: reverse it with another one, the other way.
+A realignment stays within one fund cluster and one fiscal year. A line can give only what is not yet used: an appropriation, what is not released as allotments; an allotment, what is neither obligated nor allocated to an office (take it back from the office first, on **By office**). For income and trust funds, when the two allotments are released against different Board-approved appropriations, the appropriations move with them. A fund 01 appropriation never moves: the allotment that receives the amount must fit in what is still unreleased on its own appropriation. The document prints its type (for example *Modification approved by the DBM*) and the approval it cites. An approved realignment is not cancelled: reverse it with another one, the other way.
 
 ### Record an NCA
 
@@ -100,6 +110,8 @@ A realignment stays within one fund cluster and one fiscal year. A line can give
 2. Enter the NCA number, date received, amount, valid until date and particulars, and choose **Record**.
 
 ATLAS posts the entry (Dr Cash – MDS, Regular / Cr Subsidy from National Government). The **Cash allocations (NCA)** tab shows the NCAs received this year and the MDS balance.
+
+Give the **Valid until** date printed on the NCA (left blank, it is December 31 of its year). After that date, what was not used of the NCA lapses: the cashier cannot pay a fund 01 voucher from the MDS account with it, even though the ledger still shows the cash. ATLAS counts payments against the NCA that expires first.
 
 ### Distribute an allotment to the offices
 
@@ -244,7 +256,7 @@ The page then compares each month's collections with the targets (the basis of F
 
 **Do I have to distribute every allotment?** No. Distribute the ones the offices manage (usually the MOOE). An allotment that is not distributed is checked as a whole.
 
-**What if the office was obligating before I distributed the allotment?** Those obligations stay with the allotment and show under **Not allocated** (*obligations by offices with no allocation*). The office's share counts only what it obligates once it has an allocation, so allocate what is left for the rest of the year.
+**What if the office was obligating before I distributed the allotment?** Those obligations stay with the allotment and show under **Not allocated** (*obligations by offices with no allocation*), and they are not free to allocate to anyone else. When you give that office its first allocation, its earlier obligations move into its share, so the first allocation must be at least what it has already obligated. The allotment list in the form shows what is still free to allocate.
 
 **Can I charge a supply to a PS allotment?** No. Each line's object code must belong to the allotment's class (PS, MOOE, FE or CO). Capital outlays use the 506 UACS object codes.
 
@@ -255,6 +267,10 @@ The page then compares each month's collections with the targets (the basis of F
 **Why can't I remove this allotment?** Something is obligated on it, or a realignment names it. Reverse the realignment with another one first.
 
 **Who approves a realignment?** The approving officer, never the person who prepared it. Until then nothing changes.
+
+**ATLAS says a realignment "needs the DBM's approval".** The two allotments are of different classes or PAPs, or one is Personnel Services. Get the DBM's approval first, then record its reference and date on the realignment. A realignment sent before ATLAS asked for this cannot be approved: cancel it and prepare it again with the approval.
+
+**Why can't I realign a GAA appropriation?** Appropriations of fund 01 are made by Congress. The school realigns allotments, with the approval the table under [Realign the budget](#realign-the-budget) gives.
 
 **Why can't I record a budget?** The PAP is missing. The Chief Accountant adds it under **Control panel → Funds & offices**.
 

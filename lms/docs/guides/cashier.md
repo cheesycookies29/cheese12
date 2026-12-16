@@ -275,6 +275,8 @@ To write first to a student, parent or employee at your campus, choose **New**, 
 
 ## Questions
 
+**ATLAS says "Not enough valid cash allocation".** The voucher is fund 01, paid from the MDS account, and an NCA it would use has expired: what was not used of it by its **Valid until** date lapsed and is not paid out, even though the ledger still shows the cash. ATLAS assumes payments used the NCA that expires first. Pay it when a new NCA is received (the budget office records it), or ask the budget office to check the NCA's validity date.
+
 **Why is the voucher not numbered?** It is numbered when the Chief Accountant certifies Box C.
 
 **Why can't I pay an approved ADA voucher with "Pay"?** ADA vouchers are paid on an LDDAP-ADA list.

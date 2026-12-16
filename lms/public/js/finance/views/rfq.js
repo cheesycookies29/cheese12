@@ -73,7 +73,9 @@ export async function rfqFormView(el, _p, query) {
         <label class="field"><span>Delivery term</span><input name="deliveryTerm" value="${r?.deliveryTerm ?? 'Within 15 calendar days from receipt of the PO'}" maxlength="160" /></label>
         <label class="field"><span>Payment term</span><input name="paymentTerm" value="${r?.paymentTerm ?? 'Upon complete delivery and acceptance'}" maxlength="160" /></label>
         <label class="field"><span>Price validity</span><input name="validity" value="${r?.validity ?? '30 calendar days from the deadline'}" maxlength="120" /></label>
-        <label class="field span-2"><span>PhilGEPS posting reference</span><input name="posting" value="${r?.posting || ''}" maxlength="120" placeholder="If the RFQ is posted" /><span class="hint">With a posting, a supplier who answers it may quote without being on your list.</span></label>
+        <label class="field span-2"><span>PhilGEPS posting reference</span><input name="posting" value="${r?.posting || ''}" maxlength="120" placeholder="If the RFQ is posted" /><span class="hint">Required before the RFQ is issued when it is by Small Value Procurement and the ABC is above ${money(s.svpPostingThreshold ?? 50000)}. With a posting, a supplier who answers it may quote without being on your list.</span></label>
+        <label class="field span-2"><span>Change of mode (if any)</span><input name="modeChangeRef" value="${r?.modeChange?.ref || ''}" maxlength="120" placeholder="e.g. BAC Resolution No. 12, s. ${d0.slice(0, 4)}" /><span class="hint">Only when the mode above is not the one the APP gives these items: the BAC resolution approved by the head that changed it.</span></label>
+        <label class="field"><span>Date of the change</span><input type="date" name="modeChangeDate" value="${r?.modeChange?.date || ''}" /></label>
         <label class="field span-3"><span>Other terms and conditions</span><textarea name="terms" rows="3" maxlength="2000">${r?.terms || ''}</textarea></label>
       </div>
       <div class="actions end"><button class="btn primary">${r ? 'Save' : 'Save RFQ'}</button></div>
@@ -115,7 +117,7 @@ export async function rfqView(el, params) {
     <section class="card">${infoGrid([
       ['Purchase request', html`<a href="#/prs/${r.prId}">PR ${r.pr.no}</a> · ${r.pr.purpose}`], ['Office', r.pr.officeName || '—'], ['Fund', r.fund], ['APP reference', r.pr.appRef || '—'],
       ['Place of delivery', r.place], ['Delivery term', r.deliveryTerm || '—'], ['Payment term', r.paymentTerm || '—'], ['Price validity', r.validity || '—'],
-      ['PhilGEPS posting', r.posting || '—'], ['Signed by', r.signedBy ? `${r.signedBy.name}, ${r.signedBy.title}` : 'When issued: the BAC Chairperson (Control panel → Signatories)'],
+      ['PhilGEPS posting', r.posting || (r.postingRequired ? html`<strong class="over">Required before it is issued</strong>` : '—')], r.modeChange && ['Change of mode', `${r.modeChange.from.join(', ')} to ${r.modeChange.to}: ${r.modeChange.ref}, ${fmtDate(r.modeChange.date)}`], ['Signed by', r.signedBy ? `${r.signedBy.name}, ${r.signedBy.title}` : 'When issued: the BAC Chairperson (Control panel → Signatories)'],
       ['Prepared by', `${r.createdBy} · ${fmtDate(r.createdAt.slice(0, 10))}`], r.cancelReason && ['Cancelled', `${r.cancelReason} (${r.cancelledBy})`],
     ])}${r.terms ? html`<p class="muted small">${r.terms}</p>` : ''}</section>
     ${r.status === 'draft' ? html`<div class="notice info">${icon('flag')}<p>Print the RFQ (it has no supplier's name: one form for every supplier), then choose <strong>Issue</strong>. After that, record who it was sent to and the quotations as they come in.</p></div>` : ''}

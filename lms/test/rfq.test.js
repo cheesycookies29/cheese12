@@ -29,6 +29,9 @@ async function office(env) {
     fiscalYear: 2026,
     offices: [{ code: 'CCS', name: 'College of Computing Studies' }],
     signatories: { bacChair: { name: 'Engr. Bea Chua', title: 'BAC Chairperson' }, bacMember1: { name: 'Mr. Dan Uy', title: 'BAC Member' } },
+    // These canvasses (ABC ₱62,500) stay under the PhilGEPS posting threshold, so a posting is optional here
+    // (the posting rule itself is tested in fix-finance-planning.test.js).
+    svpPostingThreshold: 100000,
   });
   const card = (body) => acct.post('/api/finance/cards', { vat: 'vat', taxType: 'corporation', nature: 'goods', ...body });
   const sp = {

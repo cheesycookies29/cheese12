@@ -122,6 +122,7 @@ export function registerRfqRoutes(route, fx) {
     sentTo: r.sentTo.map((s) => ({ ...s, name: name(s.supplierId) })),
     sentCount: sentTo(r).length,
     minSuppliers: MIN_SUPPLIERS,
+    postingRequired: needsPosting(r), postingThreshold: S().svpPostingThreshold ?? 50000,
     quotes: r.quotes.map((q) => ({
       ...q, name: name(q.supplierId), total: quoteTotal(r, q), late: late(r, q),
       aboveAbc: r.lines.map((l, i) => q.prices[i] != null && q.prices[i] > l.abcUnit + EPS),
@@ -151,6 +152,13 @@ export function registerRfqRoutes(route, fx) {
   };
 
   // ----- Fields -----
+  // A change of mode from the plan, as sent: { ref, date } or the form's modeChangeRef and modeChangeDate.
+  const modeChangeOf = (body, existing) => body.modeChange ?? (body.modeChangeRef !== undefined ? { ref: body.modeChangeRef, date: body.modeChangeDate } : existing?.modeChange?.ref ? existing.modeChange : null);
+  fx.modeChangeOf = modeChangeOf; // for a PO made without an RFQ (finance-supply.js)
+  // RA 12009 IRR: an RFQ by small value procurement above the posting threshold is posted on PhilGEPS before it goes
+  // out, and its posting reference is kept. The threshold is a setting (Control panel → Taxes & rules), to be confirmed
+  // against the current IRR.
+  const needsPosting = (r) => r.mode === 'Small Value Procurement' && abcTotal(r) > (S().svpPostingThreshold ?? 50000);
   function rfqFields(body, pr, existing) {
     const date = fx.date(body.date ?? existing?.date ?? fx.today(), 'RFQ date');
     const deadline = fx.date(body.deadline ?? existing?.deadline, 'Deadline for quotations');
@@ -177,8 +185,14 @@ export function registerRfqRoutes(route, fx) {
     const total = sum(lines, (l) => l.abcAmount);
     if (mode === 'Small Value Procurement' && total > S().svpLimit) fail(`Small Value Procurement is for contracts up to ₱${S().svpLimit.toLocaleString()} (RA 12009 IRR); the ABC here is ₱${total.toLocaleString()}.`);
     if (mode === 'Direct Acquisition' && total > S().directAcquisitionLimit) fail(`Direct Acquisition is for contracts up to ₱${S().directAcquisitionLimit.toLocaleString()}; the ABC here is ₱${total.toLocaleString()}.`);
+    // The mode the APP (or PPMP) gives these lines, or a recorded change of mode; and no splitting under a ceiling.
+    const modeChange = fx.plan.checkPurchase({
+      mode, fy: Number(String(pr.date).slice(0, 4)), date, what: 'This RFQ', except: { rfqId: existing?.id },
+      lines: lines.map((l) => ({ office: pr.office, key: pr.items[l.prLine].ppmpKey || '', amount: l.abcAmount, description: l.description })),
+      change: modeChangeOf(body, existing),
+    });
     return {
-      date, deadline, deadlineTime, mode, lines,
+      date, deadline, deadlineTime, mode, lines, modeChange,
       place: text(body.place ?? existing?.place, 200) || 'Supply Office',
       deliveryTerm: text(body.deliveryTerm ?? existing?.deliveryTerm, 160),
       paymentTerm: text(body.paymentTerm ?? existing?.paymentTerm, 160),
@@ -232,6 +246,7 @@ export function registerRfqRoutes(route, fx) {
     const r = rfqOf(params.id);
     if (r.status !== 'draft') fail('This RFQ is not a draft.');
     prReady(prOf(r));
+    if (needsPosting(r) && !r.posting) fail(`The ABC of this RFQ (₱${abcTotal(r).toLocaleString()}) is above ₱${(S().svpPostingThreshold ?? 50000).toLocaleString()}: post it on PhilGEPS first, and give the posting reference on the RFQ (Edit) before issuing it.`);
     // The signatory's name is kept as it was when the RFQ went out.
     const sig = fx.signatory('bacChair')?.name ? fx.signatory('bacChair') : fx.signatory('supply');
     Object.assign(r, { status: 'issued', issuedAt: iso(), issuedBy: user.name, signedBy: { name: sig.name, title: sig.title } });
@@ -466,7 +481,7 @@ export function addRfqDemo({ accountant, supply, head, requester, card, sp, date
   });
   head.post(`/api/finance/prs/${pr.id}/approve`);
   const d = (n) => addDays(date, n);
-  const r = supply.post('/api/finance/rfqs', { prId: pr.id, date: d(2), deadline: d(9), deadlineTime: '17:00', mode: 'Small Value Procurement', place: 'Supply Office, Administration Building', deliveryTerm: 'Within 15 calendar days from receipt of the PO', paymentTerm: 'Upon complete delivery and acceptance', validity: '30 calendar days from the deadline' });
+  const r = supply.post('/api/finance/rfqs', { prId: pr.id, date: d(2), deadline: d(9), deadlineTime: '17:00', mode: 'Small Value Procurement', place: 'Supply Office, Administration Building', deliveryTerm: 'Within 15 calendar days from receipt of the PO', paymentTerm: 'Upon complete delivery and acceptance', validity: '30 calendar days from the deadline', posting: `PhilGEPS ref. ${String(year).slice(2)}0715-4421` });
   supply.post(`/api/finance/rfqs/${r.id}/issue`);
   supply.post(`/api/finance/rfqs/${r.id}/sent`, { supplierIds: [sp.depot.id, sp.tech.id, trade.id], date: d(2), how: 'By email' });
   supply.post(`/api/finance/rfqs/${r.id}/sent`, { supplierIds: [sp.agri.id], date: d(3), how: 'By hand' });

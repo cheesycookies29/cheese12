@@ -462,6 +462,8 @@ test('QA pass 3: reports by the year things happened, aging as of a date, own-so
   const dv = await f.cash.post('/api/finance/dvs', { fund: '01', payeeId: f.janitor.id, orsId: ors.id, gross: 8000, nature: 'services', mode: 'check', particulars: 'Janitorial', date: '2027-01-10', submit: true });
   await f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, date: '2027-01-12' });
   await f.head.post(`/api/finance/dvs/${dv.id}/approve`);
+  // The 2026 NCA lapsed on December 31: a 2027 payment uses the new year's cash allocation.
+  await f.budget.post('/api/finance/ncas', { no: 'NCA-BMB-27-0001', date: '2027-01-05', amount: 50000 });
   await f.cash.post(`/api/finance/dvs/${dv.id}/pay`, { checkNo: '5001', date: '2027-01-15' });
   const s26 = await f.budget.get('/api/finance/budget/saaodb?fy=2026&fund=01');
   const row = s26.rows.find((r) => r.cls === 'MOOE');
@@ -485,7 +487,7 @@ test('QA pass 3: reports by the year things happened, aging as of a date, own-so
   // Closing 2026; the pre-closing trial balance of 2027 does not reopen 2026.
   await f.acct.post('/api/finance/closing', { year: 2026, fund: '01' });
   const tb = await f.acct.get('/api/finance/trial-balance?fund=01&asOf=2027-01-31&kind=pre-closing');
-  assert.equal(tb.rows.find((r) => r.code === '40301010'), undefined, '2026 subsidy stays closed');
+  assert.equal(tb.rows.find((r) => r.code === '40301010')?.credit, 50000, '2026 subsidy stays closed: only the 2027 NCA');
   assert.equal(tb.debit, tb.credit);
   // Own-source revenue: subsidies and trust deposits are not collections.
   await f.acct.put('/api/finance/settings', { fiscalYear: 2027 });
@@ -577,6 +579,7 @@ test('unreleased checks (PL-52, PL-53): paid by check, not yet received, as of a
   };
   const old = await pay(1000, '2026-08-03', '9001');
   const late26 = await pay(2000, '2026-12-01', '9002');
+  await f.budget.post('/api/finance/ncas', { no: 'NCA-BMB-27-0001', date: '2027-01-02', amount: 50000 }); // the 2026 NCA lapsed at year end
   await pay(3000, '2027-01-05', '9003');
   // 9002 is released (Box E) in December.
   await f.cash.post(`/api/finance/dvs/${late26.id}/receipt`, { receivedBy: 'CleanPro rep', date: '2026-12-20' });

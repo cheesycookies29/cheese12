@@ -247,6 +247,7 @@ export function registerCashRoutes(route, fx) {
     if (date < d.date) fail('Payment is dated before the voucher.');
     const cash = fx.cashAvailable(d.fund, d.mode, d.bankId, d.id);
     if (d.net > cash.balance) fail(`Not enough cash in ${cash.title} (₱${cash.balance.toLocaleString(undefined, { minimumFractionDigits: 2 })}).`);
+    fx.checkNcaValidity?.(d, date, cash); // fund 01: not out of an NCA that has expired (finance-budget.js)
     const j = fx.postJournal({
       date, fund: d.fund, journal: d.mode === 'check' || d.mode === 'bank' ? 'CKDJ' : 'CDJ', user,
       particulars: `DV ${d.no}${checkNo ? `, check ${checkNo}` : ''}${lddapId ? `, LDDAP-ADA ${fx.byId(D().finLddaps, lddapId).no}` : ''} – ${fx.cardName(d.payeeId)}: ${d.particulars}`,

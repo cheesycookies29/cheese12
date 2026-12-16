@@ -252,6 +252,7 @@ export const SETTINGS = [
   ['financeRules', 'residualRate', 'Residual value (%)', 'Of cost, for depreciation.'],
   ['financeRules', 'svpLimit', 'Small value procurement limit', '', 'money'],
   ['financeRules', 'directAcquisitionLimit', 'Direct acquisition limit', '', 'money'],
+  ['financeRules', 'svpPostingThreshold', 'PhilGEPS posting threshold (small value procurement)', 'An RFQ above this ABC is posted on PhilGEPS before it is issued.', 'money'],
   ['financeRules', 'depositDays', 'Days to deposit collections', ''],
   ['financeRules', 'liquidationDays', 'Days to liquidate cash advances', 'By kind of advance.', 'json'],
   // ----- Documents -----

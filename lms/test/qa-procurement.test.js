@@ -118,7 +118,7 @@ test('plan vs budget: a class planned with no allocation is over by the whole pl
   assert.deepEqual((await view()).over, []);
   await f.budget.post('/api/finance/allocations', { allotmentId: co.id, to: 'ADM', amount: 40000, date: '2026-01-10' });
   // CO is now distributed, and CCS has none of it for a 60,000 plan.
-  assert.deepEqual((await view()).over, [{ cls: 'CO', amount: 60000 }]);
+  assert.deepEqual((await view()).over, [{ fund: '01', cls: 'CO', amount: 60000 }]);
 });
 
 test('a purchase request line needs an estimated unit cost above zero; a cancelled request is not "already submitted"', async () => {
