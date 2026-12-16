@@ -214,14 +214,14 @@ export function registerCashReportRoutes(route, fx) {
       };
     });
     const total = round2(sum(out, (r) => r.cells[8]));
-    const nos = rows.map((c) => c.checkNo);
+    const nos = rows.map((c) => String(c.checkNo)).sort((x, y) => x.localeCompare(y, 'en', { numeric: true }));
     return {
       key: `rci|${a.id}|${per.from}|${per.to}`, params: { account: a.id, fund: a.fund },
       doc: {
         title: KINDS.rci.title, appendix: KINDS.rci.appendix,
         header: [['Entity name', entityName()], ['Fund cluster', `${a.fund} · ${fundName(a.fund)}`], ['Bank name / account', accountLabel(a)], ['Period', per.label]],
         tables: [
-          { columns: [{ label: 'Date' }, { label: 'Check no.' }, { label: 'DV/payroll no.' }, { label: 'ORS/BURS no.' }, { label: 'Responsibility center' }, { label: 'Payee' }, { label: 'UACS object code' }, { label: 'Nature of payment' }, { label: 'Amount', money: true }], rows: out, foot: [{ cells: ['Total', '', '', '', '', `${rows.length} check${rows.length === 1 ? '' : 's'}${out.some((r) => r.cancelled) ? `, ${out.filter((r) => r.cancelled).length} cancelled` : ''}`, '', '', total] }] },
+          { columns: [{ label: 'Date' }, { label: 'Check no.' }, { label: 'DV/payroll no.' }, { label: 'ORS/BURS no.' }, { label: 'Responsibility center' }, { label: 'Payee', wrap: true }, { label: 'UACS object code' }, { label: 'Nature of payment', wrap: true }, { label: 'Amount', money: true }], rows: out, foot: [{ cells: ['Total', '', '', '', '', `${rows.length} check${rows.length === 1 ? '' : 's'}${out.some((r) => r.cancelled) ? `, ${out.filter((r) => r.cancelled).length} cancelled` : ''}`, '', '', total] }] },
           { title: 'Recapitulation', columns: [{ label: 'UACS object code' }, { label: 'Account title' }, { label: 'Amount', money: true }], rows: Object.entries(recap).sort().map(([u, v]) => ({ cells: [u, fx.accountTitle(u.slice(0, 8)), v] })), foot: [{ cells: ['Total', '', total] }] },
         ],
         certs: [{ role: 'certified', label: 'Certified correct:', text: certText.rci(nos[0], nos.at(-1)) }, { role: 'accounting', label: 'Received by (Accounting):', name: '', title: 'Signature over printed name, date and JEV no.' }],
@@ -250,7 +250,7 @@ export function registerCashReportRoutes(route, fx) {
         title: KINDS.radai.title, appendix: KINDS.radai.appendix,
         header: [['Entity name', entityName()], ['Fund cluster', `${a.fund} · ${fundName(a.fund)}`], ['Bank name / account', accountLabel(a)], ['Period', per.label]],
         tables: [
-          { columns: [{ label: 'Date' }, { label: 'LDDAP-ADA no.' }, { label: 'DV/payroll no.' }, { label: 'ORS/BURS no.' }, { label: 'Responsibility center' }, { label: 'Payee' }, { label: 'UACS object code' }, { label: 'Nature of payment' }, { label: 'Amount', money: true }], rows: out, foot: [{ cells: ['Total', '', '', '', '', `${out.length} payment${out.length === 1 ? '' : 's'}`, '', '', total] }] },
+          { columns: [{ label: 'Date' }, { label: 'LDDAP-ADA no.' }, { label: 'DV/payroll no.' }, { label: 'ORS/BURS no.' }, { label: 'Responsibility center' }, { label: 'Payee', wrap: true }, { label: 'UACS object code' }, { label: 'Nature of payment', wrap: true }, { label: 'Amount', money: true }], rows: out, foot: [{ cells: ['Total', '', '', '', '', `${out.length} payment${out.length === 1 ? '' : 's'}`, '', '', total] }] },
           { title: 'Recapitulation', columns: [{ label: 'UACS object code' }, { label: 'Account title' }, { label: 'Amount', money: true }], rows: Object.entries(recap).sort().map(([u, v]) => ({ cells: [u, fx.accountTitle(u.slice(0, 8)), v] })), foot: [{ cells: ['Total', '', total] }] },
         ],
         certs: [{ role: 'certified', label: 'Certified correct:', text: certText.radai() }, { role: 'accounting', label: 'Received by (Accounting):', name: '', title: 'Signature over printed name, date and JEV no.' }],
@@ -282,7 +282,7 @@ export function registerCashReportRoutes(route, fx) {
     const valid = rows.filter((r) => !r.cancelled);
     const total = round2(sum(valid, (r) => r.cells[4]));
     const totalCancelled = round2(sum(rows.filter((r) => r.cancelled), (r) => r.cells[4]));
-    let columns = [{ label: 'Check no.' }, { label: 'Date of issue' }, { label: 'Payee' }, { label: 'UACS object code', field: 'objectCode' }, { label: 'Amount', money: true }, { label: 'Remarks' }];
+    let columns = [{ label: 'Check no.' }, { label: 'Date of issue' }, { label: 'Payee', wrap: true }, { label: 'UACS object code', field: 'objectCode' }, { label: 'Amount', money: true }, { label: 'Remarks', wrap: true }];
     let tableRows = rows;
     let foot = [{ cells: ['Total, checks issued', `${valid.length}`, '', '', total, ''] }, { cells: ['Total, checks cancelled', `${rows.length - valid.length}`, '', '', totalCancelled, ''] }];
     if (hidden.objectCode) {
@@ -362,9 +362,9 @@ export function registerCashReportRoutes(route, fx) {
           ...(ncaMonth !== null ? [['NCA received this month', ncaMonth], ['NCA received, year to date', ncaYear]] : []),
           ['Disbursements this month (checks, ADA and cash paid, and taxes remitted)', cashOut]],
         tables: [
-          { title: 'Disbursements by allotment class and mode of payment', columns: [{ label: 'Allotment class' }, { label: 'MDS checks', money: true }, { label: 'Commercial checks', money: true }, { label: 'ADA', money: true }, { label: 'Cash', money: true }, { label: 'Taxes and deductions withheld', money: true }, { label: 'Total (gross)', money: true }], rows: summary, foot: [{ cells: ['Total', totals.check, totals.bank, totals.ada, totals.cash, totals.withheld, gross] }] },
+          { title: 'Disbursements by allotment class and mode of payment', columns: [{ label: 'Allotment class', wrap: true }, { label: 'MDS checks', money: true }, { label: 'Commercial checks', money: true }, { label: 'ADA', money: true }, { label: 'Cash', money: true }, { label: 'Taxes and deductions withheld', money: true }, { label: 'Total (gross)', money: true }], rows: summary, foot: [{ cells: ['Total', totals.check, totals.bank, totals.ada, totals.cash, totals.withheld, gross] }] },
           { title: 'Taxes withheld remitted this month (Tax Remittance Advice or bank)', columns: [{ label: 'Date' }, { label: 'Mode' }, { label: 'Reference' }, { label: 'Taxes of the month' }, { label: 'Amount', money: true }], rows: remits.map((r) => ({ cells: [r.date, r.mode === 'tra' ? 'Tax Remittance Advice' : 'Bank / eFPS', r.ref || '', fx.monthLabel(r.month), r.amount] })), foot: [{ cells: ['Total', '', '', '', tra] }] },
-          { title: 'Vouchers paid', columns: [{ label: 'Date' }, { label: 'DV no.' }, { label: 'Check / LDDAP-ADA no.' }, { label: 'Payee' }, { label: 'Class' }, { label: 'Mode' }, { label: 'Gross', money: true }, { label: 'Net paid', money: true }, { label: 'Remarks' }], rows: detail, foot: [{ cells: ['Total', '', '', '', '', '', gross, round2(sum(detail, (r) => r.cells[7])), ''] }] },
+          { title: 'Vouchers paid', columns: [{ label: 'Date' }, { label: 'DV no.' }, { label: 'Check / LDDAP-ADA no.' }, { label: 'Payee', wrap: true }, { label: 'Class' }, { label: 'Mode' }, { label: 'Gross', money: true }, { label: 'Net paid', money: true }, { label: 'Remarks', wrap: true }], rows: detail, foot: [{ cells: ['Total', '', '', '', '', '', gross, round2(sum(detail, (r) => r.cells[7])), ''] }] },
         ],
         notes: ['Laid out after FAR No. 4 (COA-DBM Joint Circular 2019-1). Amounts by class follow each voucher\'s obligation lines; the net paid is shared across them in proportion.'],
         certs: [{ role: 'certified', label: 'Certified correct:' }, { role: 'approved', label: 'Approved:', name: sig('head').name, title: sig('head').title || 'Head of Agency' }],
@@ -403,7 +403,7 @@ export function registerCashReportRoutes(route, fx) {
       doc: {
         title: KINDS.raaf.title, appendix: KINDS.raaf.appendix,
         header: [['Entity name', entityName()], ['Accountable officer', collector ? collector.name : 'All collecting officers'], ['For the month of', per.label]],
-        tables: [{ columns: [{ label: 'Name of form and no.' }, { label: 'Beginning qty' }, { label: 'From' }, { label: 'To' }, { label: 'Received qty' }, { label: 'From' }, { label: 'To' }, { label: 'Issued qty' }, { label: 'From' }, { label: 'To' }, { label: 'Ending qty' }, { label: 'From' }, { label: 'To' }], rows, foot: [{ cells: ['Total', t.begin, '', '', t.received, '', '', t.issued, '', '', t.end, '', ''] }] }],
+        tables: [{ columns: [{ label: 'Name of form and no.', wrap: true }, { label: 'Beginning qty' }, { label: 'From' }, { label: 'To' }, { label: 'Received qty' }, { label: 'From' }, { label: 'To' }, { label: 'Issued qty' }, { label: 'From' }, { label: 'To' }, { label: 'Ending qty' }, { label: 'From' }, { label: 'To' }], rows, foot: [{ cells: ['Total', t.begin, '', '', t.received, '', '', t.issued, '', '', t.end, '', ''] }] }],
         notes: ['Official receipt booklets (Accountable Form 51). Checks are not yet kept as accountable forms in ATLAS.'],
         certs: [{ role: 'certified', label: 'Certified correct:', text: certText.raaf() }],
         total: t.end,
@@ -417,7 +417,7 @@ export function registerCashReportRoutes(route, fx) {
     const k = kindOf(kind);
     const per = periodOf(q, k.periods);
     const p = { account: String(q.account || ''), fund: String(q.fund || ''), collectorId: String(q.collectorId || '') };
-    if (['rci', 'radai', 'acic'].includes(kind) && !p.account) p.account = (accountChoices(kind).find((a) => a.used) || accountChoices(kind)[0])?.id || fail(kind === 'acic' ? 'No bank account is marked as an MDS sub-account yet (Control panel → Banks & fees).' : 'Add the bank accounts in Control panel → Banks & fees.');
+    if (['rci', 'radai', 'acic'].includes(kind) && !p.account) p.account = (accountChoices(kind).find((a) => a.used && a.kind === 'mds') || accountChoices(kind).find((a) => a.used) || accountChoices(kind)[0])?.id || fail(kind === 'acic' ? 'No bank account is marked as an MDS sub-account yet (Control panel → Banks & fees).' : 'Add the bank accounts in Control panel → Banks & fees.');
     if (kind === 'far4' && !p.fund) p.fund = S().funds[0];
     const r = BUILD[kind](p, per, extra);
     r.doc.fileName = `${KINDS[kind].short} ${r.params.fund ? `fund ${r.params.fund} ` : ''}${per.from === per.to ? per.from : `${per.from} to ${per.to}`}`;

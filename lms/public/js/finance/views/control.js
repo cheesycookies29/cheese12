@@ -46,14 +46,15 @@ export async function controlView(el, _p, query) {
   } else if (tab === 'banks') {
     const chart = await fin.chart();
     body = html`<form class="card" id="form">
-      <h2>Bank accounts</h2><p class="muted small">Collections are deposited to these; vouchers of funds other than 01 are paid from them. Fund 01 pays through the MDS (Cash – MDS, Regular).</p>
-      ${linesTable('banks', [{ key: 'id', label: 'id', type: 'hidden' }, { key: 'name', label: 'Bank', type: 'text' }, { key: 'number', label: 'Account no.', type: 'text' }, { key: 'fund', label: 'Fund', type: 'select', options: (v) => fundOptions(v) }, { key: 'code', label: 'Ledger account', type: 'select', options: (v) => accountOptions(chart, v || '10102020', (a) => a.code.startsWith('1010')) }], s.bankAccounts, { min: 1, addLabel: 'Add bank account' })}
+      <h2>Bank accounts</h2><p class="muted small">Collections are deposited to these; vouchers of funds other than 01 are paid from them. Fund 01 pays through the MDS (Cash – MDS, Regular). <strong>Type:</strong> an MDS sub-account at the government servicing bank (posting to a Cash – MDS account) gets the ACIC; a commercial or other account does not (Cash reports).</p>
+      ${linesTable('banks', [{ key: 'id', label: 'id', type: 'hidden' }, { key: 'name', label: 'Bank', type: 'text' }, { key: 'number', label: 'Account no.', type: 'text' }, { key: 'fund', label: 'Fund', type: 'select', options: (v) => fundOptions(v) }, { key: 'code', label: 'Ledger account', type: 'select', options: (v) => accountOptions(chart, v || '10102020', (a) => a.code.startsWith('1010')) }, { key: 'kind', label: 'Type', type: 'select', options: (v) => html`${option('commercial', 'Commercial or other', v !== 'mds')}${option('mds', 'MDS sub-account (government servicing bank)', v === 'mds')}` }], s.bankAccounts, { min: 1, addLabel: 'Add bank account' })}
       <h2>Fees collected on official receipts</h2>
       ${linesTable('fees', [{ key: 'id', label: 'id', type: 'hidden' }, { key: 'name', label: 'Fee', type: 'text' }, { key: 'code', label: 'Credit to', type: 'select', options: (v) => accountOptions(chart, v, (a) => a.group === 4 || /^(103|199|202|204)/.test(a.code)) }, { key: 'amount', label: 'Default amount', type: 'number' }, { key: 'fund', label: 'Fund', type: 'select', options: (v) => fundOptions(v || '05') }], s.revenueItems, { min: 1, addLabel: 'Add fee' })}
       ${edit ? html`<div class="actions end"><button class="btn primary">Save</button></div>` : ''}</form>`;
   } else if (tab === 'signatories') {
     body = html`<form class="card" id="form"><h2>Signatories (printed on forms)</h2><div class="grid two">
       ${Object.entries(s.signatories).map(([k, v]) => html`<label class="field"><span>${v.title} — name</span><input name="sn_${k}" value="${v.name}" /></label><label class="field"><span>Title</span><input name="st_${k}" value="${v.title}" /></label>`)}</div>
+      <h2>"Noted by" on the cashier's reports</h2><div class="grid two"><label class="field"><span>Head of office who notes</span><select name="notedByOffice">${option('', 'No "Noted by" line', !s.notedByOffice)}${s.offices.map((o) => option(o.code, `${o.name}${o.head ? ` · ${o.head}` : ' · no head set'}`, o.code === s.notedByOffice))}</select><span class="hint">The head of this office (Funds & offices) signs "Noted by" on the Report of Checks Issued, the Report of ADA Issued and the RAAF, beside the cashier who certifies them, never in the cashier's place. The name is kept as it was when a report is certified.</span></label></div>
       <h2>Document numbering</h2><p class="muted small">Tokens: {F} fund cluster, {YYYY} year, {MM} month, {N4} serial with 4 digits. Serials restart for each year and month in the format, and run per fund when {F} is used.</p>
       <div class="grid two">${Object.entries(s.numbering).map(([k, v]) => html`<label class="field"><span>${DOC_LABELS[k] || k}</span><input name="nb_${k}" value="${v}" /></label>`)}</div>
       ${edit ? html`<div class="actions end"><button class="btn primary">Save</button></div>` : ''}</form>`;
@@ -111,6 +112,7 @@ export async function controlView(el, _p, query) {
         return save({
           signatories: Object.fromEntries(Object.keys(s.signatories).map((k) => [k, { name: v[`sn_${k}`], title: v[`st_${k}`] }])),
           numbering: Object.fromEntries(Object.keys(s.numbering).map((k) => [k, v[`nb_${k}`]])),
+          notedByOffice: v.notedByOffice,
         });
       }
       if (tab === 'taxes') {

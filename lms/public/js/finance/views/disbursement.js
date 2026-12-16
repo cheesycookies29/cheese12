@@ -274,7 +274,7 @@ export async function taxesView(el, _p, query) {
   const reload = () => taxesView(el, _p, query);
   const KIND = { ewt: 'Expanded withholding (1601-EQ / 0619-E)', vat: 'VAT withheld (1600-VT)', pt: 'Percentage tax withheld (1600-PT)' };
   mount(el, html`
-    ${pageHead('Taxes withheld', 'Withholding on government money payments: creditable expanded withholding tax, creditable VAT (5%) and percentage tax (3%), with BIR Form 2307 for each payee.', html`<button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" onclick="print()">${icon('file', 16)} Print</button>`)}
+    ${pageHead('Taxes withheld', 'Withholding on government money payments: creditable expanded withholding tax, creditable VAT (5%) and percentage tax (3%), with BIR Form 2307 for each payee.', html`<button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" id="print">${icon('file', 16)} Print</button>`)}
     <nav class="tabs">${[['month', 'Monthly summary and remittance'], ['alpha', 'Quarterly alphalist and 2307']].map(([k, l]) => html`<a href="#/taxes?tab=${k}" class="${k === tab ? 'active' : ''}">${l}</a>`)}</nav>
     ${tab === 'month' ? html`
       <form class="toolbar" id="f"><input type="hidden" name="tab" value="month" /><input type="month" name="month" value="${month}" /><button class="btn">Show</button>
@@ -298,6 +298,7 @@ export async function taxesView(el, _p, query) {
     e.preventDefault();
     location.hash = `#/taxes?${new URLSearchParams(formData(e.target))}`;
   };
+  el.querySelector('#print').addEventListener('click', () => window.print());
   el.querySelector('#csv').addEventListener('click', () => downloadFile(tab === 'month' ? `taxes-${month}.csv` : `alphalist-${year}-Q${quarter}.csv`, toCsv(tab === 'month'
     ? [['Fund', 'ATC', 'Nature', 'Payees', 'Base', 'Rate', 'Tax'], ...d.rows.map((r) => [r.fund, r.atc, r.label, r.payees, r.base, r.rate, r.amount])]
     : [['TIN', 'Payee', 'ATC', 'Income payment', 'Rate', 'Tax withheld'], ...d.rows.map((r) => [r.tin, r.name, r.atc, r.base, r.rate, r.amount])])));
@@ -321,7 +322,7 @@ export async function unreleasedChecksView(el, _p, query) {
   const asOf = query.asOf || today();
   const d = await api.get(`/api/finance/unreleased-checks?${new URLSearchParams({ year, asOf, fund: query.fund || '' })}`);
   mount(el, html`
-    ${pageHead('Unreleased checks', 'Checks issued (vouchers paid by check) that the payee has not received yet: no receipt of payment (Box E) on the voucher. Record the receipt on the voucher when the check is released.', html`<button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" onclick="print()">${icon('file', 16)} Print</button>`)}
+    ${pageHead('Unreleased checks', 'Checks issued (vouchers paid by check) that the payee has not received yet: no receipt of payment (Box E) on the voucher. Record the receipt on the voucher when the check is released.', html`<button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" id="print">${icon('file', 16)} Print</button>`)}
     <form class="toolbar" id="f"><label>Checks issued in <select name="year"><option value="">All years</option>${[0, 1, 2, 3, 4].map((k) => String(new Date().getFullYear() - k)).map((y) => option(y, y, y === year))}</select></label>
       <label>As of <input type="date" name="asOf" value="${asOf}" /></label><select name="fund" aria-label="Fund">${fundOptions(query.fund || '', { all: true })}</select><button class="btn">Show</button></form>
     <div class="card"><div class="print-head"><strong>${fin.settings.entity.name}</strong><span>Unreleased checks${year ? ` issued in ${year}` : ''} · as of ${fmtDate(d.asOf)}</span></div>
@@ -335,6 +336,7 @@ export async function unreleasedChecksView(el, _p, query) {
     e.preventDefault();
     location.hash = `#/unreleased-checks?${new URLSearchParams(formData(e.target))}`;
   };
+  el.querySelector('#print').addEventListener('click', () => window.print());
   el.querySelector('#csv').addEventListener('click', () => downloadFile(`unreleased-checks-${year || 'all'}-as-of-${d.asOf}.csv`, toCsv([
     ['Check no.', 'Date issued', 'DV no.', 'Payee', 'Particulars', 'Fund', 'Account', 'Days outstanding', 'Stale', 'Amount'],
     ...d.rows.map((r) => [r.checkNo, r.date, r.dvNo, r.payee, r.particulars, r.fund, r.account, r.age, r.stale ? 'yes' : '', r.amount]),

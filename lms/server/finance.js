@@ -245,6 +245,7 @@ export function registerFinanceRoutes(route, ctx) {
   const THRESHOLD_LABELS = { capitalization: 'The capitalization threshold', semiHighValue: 'The semi-expendable high-value threshold', residualRate: 'The residual value rate', depositDays: 'Days to deposit collections', svpLimit: 'The small value procurement limit', directAcquisitionLimit: 'The direct acquisition limit' };
   const publicSettings = () => ({
     ...S(),
+    bankAccounts: S().bankAccounts.map((b) => ({ ...b, kind: bankKind(b) })), // PL-51: MDS or commercial (from the ledger account when not set)
     entity: { ...S().entity, name: S().entity.name || data().settings.schoolName },
     entityNameSet: S().entity.name, // blank: the school's name (Admin panel → Settings), kept in step with it
     fiscalYear: fy(),

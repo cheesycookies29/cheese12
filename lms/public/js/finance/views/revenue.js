@@ -153,7 +153,7 @@ export async function bookletsView(el) {
   const list = await api.get('/api/finance/booklets');
   const users = can('finance.collect') ? await api.get('/api/finance/collectors') : [];
   mount(el, html`
-    ${pageHead('Accountable forms', 'Official receipt booklets (Accountable Form 51) issued to collecting officers, and what is left of each — the basis of the Report of Accountability for Accountable Forms (RAAF).', can('finance.collect') ? html`<button class="btn primary" id="add">${icon('plus', 16)} Issue a booklet</button>` : '')}
+    ${pageHead('Accountable forms', 'Official receipt booklets (Accountable Form 51) issued to collecting officers, and what is left of each — the basis of the Report of Accountability for Accountable Forms (RAAF).', html`<a class="btn" href="#/cash-reports?tab=raaf">${icon('file', 16)} Monthly RAAF</a>${can('finance.collect') ? html`<button class="btn primary" id="add">${icon('plus', 16)} Issue a booklet</button>` : ''}`)}
     ${list.length ? html`<div class="card"><div class="print-head"><strong>${fin.settings.entity.name}</strong><span>Report of Accountability for Accountable Forms · ${fmtDate(today())}</span></div>
       <table class="table"><thead><tr><th>Form</th><th>Serial numbers</th><th>Collector</th><th>Fund</th><th>Issued</th><th class="num">Qty</th><th class="num">Used</th><th class="num">Cancelled</th><th class="num">Remaining</th><th>Status</th></tr></thead>
       <tbody>${list.map((b) => html`<tr><td>AF ${b.form}</td><td>${String(b.from).padStart(7, '0')}–${String(b.to).padStart(7, '0')}${b.status === 'active' ? html`<small>next ${String(b.next).padStart(7, '0')}</small>` : ''}</td><td>${b.collectorName}</td><td>${b.fund}</td><td class="nowrap">${fmtDate(b.issuedDate)}</td><td class="num">${b.quantity}</td><td class="num">${b.issued}</td><td class="num">${b.cancelled}</td><td class="num">${b.remaining}</td><td>${b.status === 'active' ? badge('In use', 'green') : badge('Used up', 'gray')}</td></tr>`)}</tbody></table></div>`
@@ -177,7 +177,7 @@ export async function revenueView(el, _p, query) {
   const [d, chart] = await Promise.all([api.get(`/api/finance/revenue?${new URLSearchParams({ fy: year, fund })}`), fin.chart()]);
   const editTargets = (can('finance.collect') || can('finance.budget'));
   mount(el, html`
-    ${pageHead('Revenue monitoring', `Fiscal year ${year}: the school's own income (not subsidies from the national government) by account and month, against the targets (the basis of FAR No. 5).`, html`${editTargets ? html`<button class="btn" id="targets">${icon('edit', 16)} Targets</button>` : ''}<button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" onclick="print()">${icon('file', 16)} Print</button>`)}
+    ${pageHead('Revenue monitoring', `Fiscal year ${year}: the school's own income (not subsidies from the national government) by account and month, against the targets (the basis of FAR No. 5).`, html`${editTargets ? html`<button class="btn" id="targets">${icon('edit', 16)} Targets</button>` : ''}<button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" id="print">${icon('file', 16)} Print</button>`)}
     <form class="toolbar" id="f"><input type="number" name="fy" value="${year}" style="width:100px" aria-label="Fiscal year" /><select name="fund">${fundOptions(fund, { all: true })}</select><button class="btn">Show</button></form>
     <div class="stats"><div class="card"><small>Target</small><strong>${money(d.totals.target)}</strong></div><div class="card accent"><small>Actual</small><strong>${money(d.totals.actual)}</strong></div><div class="card"><small>Achieved</small><strong>${d.totals.target ? `${Math.round((d.totals.actual / d.totals.target) * 1000) / 10}%` : '—'}</strong></div></div>
     <div class="card"><div class="table-scroll"><table class="table compact report"><thead><tr><th>Account</th>${MONTHS.map((m) => html`<th class="num">${m}</th>`)}<th class="num">Total</th><th class="num">Target</th><th class="num">%</th></tr></thead>
@@ -187,6 +187,7 @@ export async function revenueView(el, _p, query) {
     e.preventDefault();
     location.hash = `#/revenue?${new URLSearchParams(formData(e.target))}`;
   };
+  el.querySelector('#print').addEventListener('click', () => window.print());
   el.querySelector('#csv').addEventListener('click', () => downloadFile(`revenue-${year}.csv`, toCsv([['Account', 'Title', ...MONTHS, 'Total', 'Target'], ...d.rows.map((r) => [r.code, r.title, ...r.months, r.total, r.target])])));
   el.querySelector('#targets')?.addEventListener('click', async () => {
     // Targets are set per fund: the dialog shows the picked fund's own targets (never the all-funds sum).
