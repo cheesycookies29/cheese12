@@ -66,11 +66,15 @@ test('cash flows by the direct method: a hand-checked case reconciles; non-cash 
   assert.deepEqual(sf.current.beginning, { books: 0, opening: 500000, total: 500000 });
   assert.deepEqual(sf.current.ending, { computed: 445500, books: 445500, difference: 0 });
   assert.equal(sf.current.transfers, 1); // the deposit
+  // The entries behind a line come when that line is asked for (?item=), not with the statement.
+  assert.deepEqual(sf.current.details, {});
+  const details = {};
+  for (const { id } of sf.current.sections.flatMap((s) => [...s.inflows, ...s.outflows])) Object.assign(details, (await f.acct.get(`/api/finance/statements/cash-flows?fy=2026&fund=05&item=${id}`)).current.details);
   // The non-cash entries and the deposit are nowhere in the statement; the reversal nets to nothing.
-  const jevs = Object.values(sf.current.details).flat();
+  const jevs = Object.values(details).flat();
   assert.ok(!jevs.some((d) => d.journalId === dep.id || d.code === '50501050' || d.code === '50204020'), 'a non-cash entry appears');
   assert.ok(!jevs.some((d) => d.journalId === deposit.id), 'a transfer between cash accounts appears');
-  assert.deepEqual(sf.current.details.expenses.map((d) => d.amount).sort((a, b) => a - b), [-3000, 3000, 4950]);
+  assert.deepEqual(details.expenses.map((d) => d.amount).sort((a, b) => a - b), [-3000, 3000, 4950]);
   assert.equal(sf.previous, null); // no books before 2026
 
   // Consolidated: fund 01's NCA too; each fund reconciles.

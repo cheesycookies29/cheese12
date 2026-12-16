@@ -78,7 +78,16 @@ export function registerEvaluationExport(route, ctx) {
     const term = d.terms.find((x) => x.id === termId) || fail('Pick a term.');
     const campus = d.campuses.find((c) => c.id === campusId)?.name || '';
     const reg = ctx.fees?.statusMap ? ctx.fees.statusMap(termId) : new Map();
-    const user = (id) => d.users.find((u) => u.id === id);
+    // The accounts by id and the enrolments by section, made once (a campus has thousands of each).
+    const usersById = new Map();
+    for (const u of d.users) if (!usersById.has(u.id)) usersById.set(u.id, u);
+    const user = (id) => usersById.get(id);
+    const bySection = new Map();
+    for (const en of d.enrollments) {
+      const list = bySection.get(en.sectionId);
+      if (list) list.push(en);
+      else bySection.set(en.sectionId, [en]);
+    }
     const sections = d.sections.filter((s) => s.termId === termId && s.campusId === campusId && s.status !== 'cancelled')
       .map((s) => ({ s, c: d.courses.find((x) => x.id === s.courseId) })).sort((a, b) => (a.c?.code || '').localeCompare(b.c?.code || '') || a.s.name.localeCompare(b.s.name));
     const rows = [];
@@ -99,7 +108,7 @@ export function registerEvaluationExport(route, ctx) {
         schedule: (s.meetings || []).map((m) => `${DAY_FMT[m.day]} ${m.start}–${m.end}`).join(', '), room: s.room || '',
         teacherEmployeeNo: teacher?.employeeNo || emp?.employeeNo || '', teacherName: teacher?.name || '', teacherDepartment: teacher?.department || '', teacherEmail: teacher?.email || '',
       };
-      const roster = d.enrollments.filter((e) => e.sectionId === s.id && ['enrolled', 'completed'].includes(e.status)).map((e) => user(e.studentId)).filter((u) => u && u.role === 'student');
+      const roster = (bySection.get(s.id) || []).filter((e) => ['enrolled', 'completed'].includes(e.status)).map((e) => user(e.studentId)).filter((u) => u && u.role === 'student');
       const listed = roster.filter((u) => {
         const official = (reg.get(u.id) || 'none') === 'enrolled';
         if (!official) notOfficial.add(u.id);

@@ -10,7 +10,7 @@
 // Access ('finance' routes, see server/api.js): any signed-in employee (finance staff by their
 // finance.* permissions; others use self-service) and students (their own payments).
 import { randomUUID } from 'node:crypto';
-import { HttpError, text, DATE_RE } from './util.js';
+import { HttpError, text, DATE_RE, findById, findBy, rowsWith } from './util.js';
 import { can, userCan, ROLES } from '../shared/roles.js';
 import { newPasswordHash, publicUser } from './auth.js';
 import { validateUserFields } from './admin.js';
@@ -95,6 +95,9 @@ export function mergeChart(list) {
   return out.sort((a, b) => a.code.localeCompare(b.code));
 }
 
+const LIST_LIMIT = 300;
+const LIST_MAX = 10000;
+
 export function registerFinanceRoutes(route, ctx) {
   const data = () => ctx.db.data;
   const save = () => ctx.db.save();
@@ -103,11 +106,19 @@ export function registerFinanceRoutes(route, ctx) {
   const fy = () => Number(S().fiscalYear) || Number(today().slice(0, 4));
   const isStaff = (u) => userCan(u, 'finance.view');
   const staff = (u) => (isStaff(u) ? u : fail('This part of Finance is for the finance offices.', 403));
-  const byId = (list, id) => list.find((x) => x.id === id);
+  const byId = (list, id) => findById(list, id); // indexed while a page is read (server/util.js)
 
   // ----- Shared helpers for every Finance module -----
   const fx = {
     ctx, data, save, S, today, fy, isStaff, staff, byId, fail, iso,
+    rowsWith, // rowsWith(list, field, value): e.g. an obligation's vouchers, indexed while a page is read
+    // A long list (journal entries, vouchers, obligations, purchase orders): the first
+    // `limit` rows as sorted (300 unless the screen asks for more, at most 10,000), and in the
+    // X-Total-Count header how many match in all, so the screen can say "Showing 300 of 12,000".
+    page(rows, query, view = (x) => x) {
+      const limit = Math.min(Math.max(Number.parseInt(query.limit, 10) || LIST_LIMIT, 1), LIST_MAX);
+      return { data: rows.slice(0, limit).map((x) => view(x)), headers: { 'X-Total-Count': String(rows.length) } };
+    },
     monthLabel: (m) => monthLabel(m), monthEnd: (m) => monthEnd(m), prevDay: (d) => prevDay(d),
     audit(user, action, ref = {}) {
       data().finAudit.push({ id: randomUUID(), at: iso(), by: user?.name || 'System', byId: user?.id || null, action, ...ref });
@@ -128,7 +139,7 @@ export function registerFinanceRoutes(route, ctx) {
       if (postable && !a.active) fail(`Account ${a.code} ${a.title} is switched off.`);
       return a;
     },
-    accountTitle: (code) => data().finAccounts.find((x) => x.code === code)?.title || code,
+    accountTitle: (code) => findBy(data().finAccounts, 'code', code)?.title || code,
     card(id, { optional = false } = {}) {
       if (!id && optional) return null;
       return byId(data().finCards, id) || fail('Card not found (payee, supplier or officer).', 404);
@@ -651,12 +662,11 @@ export function registerFinanceRoutes(route, ctx) {
   fx.journalView = journalView;
   route('GET', '/api/finance/journals', 'finance:finance.view', ({ query }) => {
     const q = String(query.q || '').toLowerCase();
-    return data().finJournals
+    const rows = data().finJournals
       .filter((j) => (!query.fund || j.fund === query.fund) && (!query.journal || j.journal === query.journal) && (!query.status || j.status === query.status)
         && (!query.from || j.date >= query.from) && (!query.to || j.date <= query.to) && (!q || `${j.jevNo} ${j.particulars}`.toLowerCase().includes(q)))
-      .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
-      .slice(0, Number(query.limit) || 300)
-      .map((j) => ({ id: j.id, jevNo: j.jevNo, date: j.date, fund: j.fund, journal: j.journal, particulars: j.particulars, total: j.total, status: j.status, source: j.source, reversedBy: j.reversedBy || null }));
+      .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+    return fx.page(rows, query, (j) => ({ id: j.id, jevNo: j.jevNo, date: j.date, fund: j.fund, journal: j.journal, particulars: j.particulars, total: j.total, status: j.status, source: j.source, reversedBy: j.reversedBy || null }));
   });
   route('GET', '/api/finance/journals/:id', 'finance:finance.view', ({ params }) => journalView(byId(data().finJournals, params.id) || fail('Entry not found.', 404)));
   // A manual entry: saved as a draft, posted by an accountant.
@@ -856,6 +866,24 @@ export function registerFinanceRoutes(route, ctx) {
   });
 
   // ----- Dashboard -----
+  // The counts the ATLAS home page shows on Finance's card (server/api.js figuresFor), without the
+  // rest of the dashboard (balances, budget use, revenue), which a home page load does not need.
+  function queueCounts() {
+    const d = data();
+    let dvToCertify = 0;
+    let dvToApprove = 0;
+    let dvToPay = 0;
+    for (const x of d.finDvs) {
+      if (x.status === 'draft' && x.submitted) dvToCertify++;
+      else if (x.status === 'certified') dvToApprove++;
+      else if (x.status === 'approved') dvToPay++;
+    }
+    return {
+      dvToCertify, dvToApprove, dvToPay,
+      prToApprove: d.finPrs.filter((x) => x.status === 'submitted').length,
+      undeposited: d.finRcds.filter((r) => !r.deposit).length,
+    };
+  }
   route('GET', '/api/finance/dashboard', 'finance:finance.view', ({ user }) => {
     const d = data();
     const t = today();
@@ -867,10 +895,7 @@ export function registerFinanceRoutes(route, ctx) {
     const budget = ctx.financeBudget.utilization(year);
     const queue = {
       orsToObligate: d.finObligations.filter((o) => o.status === 'draft' && o.submitted).length,
-      dvToCertify: d.finDvs.filter((x) => x.status === 'draft' && x.submitted).length,
-      dvToApprove: d.finDvs.filter((x) => x.status === 'certified').length,
-      dvToPay: d.finDvs.filter((x) => x.status === 'approved').length,
-      prToApprove: d.finPrs.filter((x) => x.status === 'submitted').length,
+      ...queueCounts(),
       ppmpToApprove: d.finPpmps.filter((x) => x.status === 'submitted' && x.preparedBy?.userId !== user.id).length,
       appToApprove: d.finApps.filter((x) => x.status === 'draft' && x.preparedBy?.userId !== user.id).length,
       realignmentsToApprove: d.finRealignments.filter((x) => x.status === 'submitted' && x.preparedBy?.userId !== user.id).length,
@@ -881,7 +906,6 @@ export function registerFinanceRoutes(route, ctx) {
       poToApprove: d.finPos.filter((x) => x.status === 'draft' && x.orsId && byId(d.finObligations, x.orsId)?.status === 'obligated').length,
       risToIssue: d.finRis.filter((x) => ['requested', 'approved'].includes(x.status)).length,
       draftJournals: d.finJournals.filter((j) => j.status === 'draft').length,
-      undeposited: d.finRcds.filter((r) => !r.deposit).length,
       unreported: d.finReceipts.filter((r) => r.status === 'issued' && !r.rcdId).length,
       advancesOverdue: ctx.financeCash.advances().filter((a) => a.overdue).length,
       lowStock: d.finItems.filter((i) => i.active !== false && i.reorderPoint > 0 && ctx.financeSupply.onHand(i.id) <= i.reorderPoint).length,
@@ -905,7 +929,7 @@ export function registerFinanceRoutes(route, ctx) {
   registerPlanningRoutes(route, fx); // procurement planning: CSE price list, PPMP, APP, plan vs budget, realignments
   ctx.financeRouting = registerRoutingRoutes(route, fx); // routing log and attachments (PL-55, PL-117)
 
-  return { permissionsFor: financePermissions, isStaff };
+  return { permissionsFor: financePermissions, isStaff, queueCounts };
 }
 
 export const monthLabel = (ym) => (ym ? new Date(`${ym}-01T00:00:00`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' }) : '');

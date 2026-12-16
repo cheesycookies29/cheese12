@@ -127,7 +127,7 @@ The result: the statement is updated and the change is in the **Audit trail**. A
 
 1. Open **Financial statements → Cash flows**, pick the fund and the year (or **Year to date as of** a month), and choose **Show**.
 2. Read the three activities: operating, investing and financing. Each shows the cash received (inflows) and paid (outflows) and the net.
-3. Choose a line to see the entries behind it; choose **CSV** in that window to download them.
+3. Choose a line to see the entries behind it (ATLAS fetches them when you choose the line); choose **CSV** in that window to download them.
 4. Under **Agreement with the books**, check that the cash at the end per this statement equals the cash per the trial balance. *Agrees* means they do.
 
 The result: a cash entry is put on a line by the account on the other side of it (see the cash flow map below). When an entry pays for several things, the cash is split in proportion. A payment of accounts payable on a delivery (IAR) is shown by what was delivered, so equipment bought is under investing. A reversal reduces the line of the entry it reverses. Entries with no cash (depreciation, deliveries, issues of supplies) and entries that only move cash between cash accounts (deposits of collections, Tax Remittance Advices) are not cash flows.
@@ -325,16 +325,16 @@ To write first to an employee at your campus, choose **New**, type part of their
 | Forms & downloads | Finance's published forms for your account type, to download |
 | System → Document circulation | Finance's forms: upload, new versions with who and when, **Versions**, restore, retire (also under **Tools** on the ATLAS home page) |
 | Find a document | Type any document number (DV, JEV, ORS/BURS, PR, PO, IAR, RIS, O.R., RCD, LDDAP-ADA, property, PAR/ICS), a check number or a name |
-| Document tracking | Where each document is now, how long each office kept it, the ones waiting too long, and the ones sent to the Accounting Office not yet received |
+| Document tracking | Where each document is now, how long each office kept it, the ones waiting too long, and the ones sent to the Accounting Office not yet received; the 300 held longest, with how many match in all (the CSV has them all) |
 | Card file | Suppliers, employees, accountable officers, agencies and individuals; each card's subsidiary ledgers, documents, taxes withheld and property. Only you (or an administrator) change an existing card's name, bank details, status or fidelity bond; **History** keeps the old and new value |
-| Journal entries | Every JEV by journal; new entries, posting, reversing |
+| Journal entries | Every JEV by journal; new entries, posting, reversing; the newest 300, with how many there are in all (search or filter for older ones) |
 | Ledgers | The general ledger of one account, per fund and period |
 | Trial balance | Per fund or all funds, before or after closing entries |
 | Financial statements | The full set: Financial Position and Financial Performance, Changes in Net Assets/Equity, Cash Flows, the Notes, and the set to print |
 | Bank reconciliation | Book balance against the bank statement (Appendices 80/81) |
 | Chart of accounts | The Revised Chart of Accounts with balances; add or switch off accounts |
 | Budget & allotments | Appropriations, allotments and NCAs (the budget office records them) |
-| Obligations | ORS/BURS and their status of obligation |
+| Obligations | ORS/BURS and their status of obligation; the newest 300, with how many there are in all (search for older ones) |
 | Budget reports | SAAODB (FAR 1), RAOD, aging (FAR 3), SCBAA |
 | Plan vs budget | Each office's PPMP beside its allocation, what it has requested and what is obligated (view) |
 | Realignments | Budget moved from one line to another, each on its own document (view) |
@@ -343,7 +343,7 @@ To write first to an employee at your campus, choose **New**, type part of their
 | CSE price list | The year's prices of common-use supplies and equipment (view) |
 | Purchase requests | Requests from the offices |
 | Quotations (RFQ) | Requests for quotation and abstracts of quotations (view) |
-| Purchase orders | Orders to suppliers and their deliveries (IAR) |
+| Purchase orders | Orders to suppliers and their deliveries (IAR); the newest 300, with how many there are in all (search by PO no. or supplier for older ones) |
 | Requisitions | Supplies requested from stock (RIS) |
 | Stock | Stock cards with FIFO cost |
 | Inventory reports | RSMI and the physical count of inventories (RPCI) |
@@ -351,7 +351,7 @@ To write first to an employee at your campus, choose **New**, type part of their
 | Depreciation | Monthly depreciation, booked by the supply office |
 | Property reports | RPCPPE, the count of semi-expendable property, the RegSPI and the RSPI (the basis of the entry for semi-expendable property issued) |
 | Disposals (IIRUSP) | Reports of unserviceable semi-expendable property and their approval (view) |
-| Disbursement vouchers | Vouchers through Boxes A to E; certify here |
+| Disbursement vouchers | Vouchers through Boxes A to E; certify here; the newest 300, with how many there are in all (search for older ones) |
 | LDDAP-ADA | Lists of approved ADA payments |
 | Unreleased checks | Checks written but not yet received by the payee, with their age; the yearly report |
 | Cash reports | Report of Checks Issued, Report of ADA Issued, ACIC (and its layout), Monthly Report of Disbursements (FAR No. 4) and the monthly RAAF |
@@ -369,6 +369,8 @@ To write first to an employee at your campus, choose **New**, type part of their
 | My accountabilities | Property in your own custody and your own cash advances |
 
 ## Questions
+
+**An older voucher or entry is not in the list.** Long lists (journal entries, obligations, purchase orders, disbursement vouchers) show the newest 300; under the list, ATLAS says how many there are in all (*Showing the newest 300 of 1,250 vouchers*). Type its number, the payee or the particulars in the search box, or pick a tab, to find the others. **Document tracking** shows the 300 documents held longest the same way; its **CSV** has every one that matches.
 
 **Why can't I change a posted entry?** The GAM keeps posted entries as they are. Reverse it (if you made it) or undo it in its module, then post the correct one.
 

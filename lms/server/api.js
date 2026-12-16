@@ -24,7 +24,7 @@
 // has switched that module off for the caller's account type.
 import { randomUUID, createHash, timingSafeEqual } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { HttpError, localDate, localDateTime, text } from './util.js';
+import { HttpError, localDate, localDateTime, text, readPass, changePass } from './util.js';
 import {
   hashPasswordAsync, verifyPasswordAsync, needsRehash, validatePassword, publicUser as accountFields, parseCookies, createSessions, createThrottle,
   sealAllPasswords, needsSealing, sealHash, readableHash, passwordEncryption,
@@ -39,7 +39,7 @@ import { registerAdminRoutes, validateUserFields } from './admin.js';
 import { registerClassroomRoutes } from './classroom.js';
 import { registerEvaluationExport } from './evaluation-export.js';
 import { addDemo, removeDemo, demoStatus, keptFromDemo } from './demo.js';
-import { emptyData } from './db.js';
+import { emptyData, writeBackupFile } from './db.js';
 import { createFileStore } from './files.js';
 import { registerNewsRoutes } from './news.js';
 import { registerGuideRoutes } from './guides.js';
@@ -49,7 +49,7 @@ import { registerSystemRoutes } from './system.js';
 import { createMonitor } from './monitor.js';
 import { registerMonitorRoutes } from './monitor-panel.js';
 import { registerAccountRoutes, createAvatarStore, tidyAvatars } from './account.js';
-import { registerPdfStudio, DIRECT_UPLOAD_BYTES } from './tools-pdf.js';
+import { registerPdfStudio, DIRECT_UPLOAD_BYTES, FileReply } from './tools-pdf.js';
 import { PDF_LIMITS } from '../shared/pdf-studio.js';
 import { TOOLS, toolOpenFor } from '../shared/systems.js';
 import { createTwoFactor, hasTwoFactor, cleanBackupTwoFactor } from './two-factor.js';
@@ -254,7 +254,8 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   const route = (method, pattern, access, handler, { module = null, duringPasswordChange = false, guardians = false, applicants = false, limit = null, limitBy = null, audit: logged = true, body = null } = {}) => {
     const keys = [];
     const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => (keys.push(k), '([^/]+)')) + '$');
-    routes.push({ method, pattern, re, keys, access, handler, module, duringPasswordChange, guardians, applicants, limit, limitBy, audit: logged, body });
+    // A GET looks records up through indexes built once for the request (readPass, server/util.js).
+    routes.push({ method, pattern, re, keys, access, handler: method === 'GET' ? readPass(handler) : changePass(handler), module, duringPasswordChange, guardians, applicants, limit, limitBy, audit: logged, body });
   };
 
   // Bodies of the sign-in, password and setup routes (server/validate.js): only these fields reach them.
@@ -352,7 +353,10 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     }
     throttle.reset(here);
     throttle.reset(key);
-    if (needsSealing(user.passwordHash)) user.passwordHash = sealHash(user.passwordHash); // saved below
+    if (needsSealing(user.passwordHash)) {
+      user.passwordHash = sealHash(user.passwordHash);
+      db.save(); // a sealed hash is saved at once
+    }
     // A hash made at a lower cost than today's is redone with this password, in the background. It is
     // kept only if the account still has the hash it has now (not, say, a password changed meanwhile).
     if (needsRehash(stored)) {
@@ -393,7 +397,10 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   // The session at the end of a sign-in. how: 'password', or after the code: 'app' or 'recovery'.
   function openSession(side, user, ip, agent, how = 'password', recoveryLeft = 0) {
     user.lastLoginAt = new Date().toISOString();
-    db.save();
+    // The time of a sign-in can wait a few seconds (one save for many sign-ins at 8:00); after a 2-step
+    // code it is saved at once, as the code just used (a recovery code) must not work again after a crash.
+    if (how === 'password') db.saveSoon();
+    else db.save();
     const detail = { password: 'password', app: 'password and 2-step verification code', recovery: `password and a recovery code; ${recoveryLeft} recovery code${recoveryLeft === 1 ? '' : 's'} left` }[how];
     audit.record({ kind: 'signin', system: SIDE_SYSTEM[side], action: how === 'recovery' ? 'Signed in with a recovery code' : 'Signed in', actor: user, target: user, ip, agent, detail: `${sideLabel(side)} · ${detail}` });
     return { data: { user: publicUser(user) }, headers: { 'Set-Cookie': setCookie(side, sides[side].create(user.id, { ip, agent })) } };
@@ -708,9 +715,12 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   route('POST', '/api/admin/auth/change-password', 'admin', (a) => changePassword('admin', a), { duringPasswordChange: true, limit: 'password', audit: false, body: PASSWORD_BODY });
 
   // ----- Data: backups and demo data -----
+  // The whole store as one JSON file: written one collection at a time to a file of its own (the
+  // store as one string can be too large), then streamed from there and deleted (server/db.js).
   route('GET', '/api/admin/backup', 'admin:data.manage', ({ user }) => {
     monitor.noteBackup(user.name); // the Security monitor's Backup check
-    return db.data;
+    const file = writeBackupFile(db);
+    return { raw: new FileReply(file, { remove: true }), type: 'application/json', headers: { 'Content-Disposition': `attachment; filename="atlas-backup-${localDate(clock())}.json"` } };
   });
   route('POST', '/api/admin/restore', 'admin:data.manage', ({ body }) => {
     if (!Array.isArray(body.users) || !Array.isArray(body.enrollments)) fail('That file is not an ATLAS backup.');
@@ -919,6 +929,14 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
       }
     };
     const may = (p) => userCan(user, p);
+    // Counts worked out directly (not through a whole dashboard), with the same care: none on an error.
+    const count = (fn) => {
+      try {
+        return fn();
+      } catch {
+        return null;
+      }
+    };
     const out = { uis: [], lms: [], hris: [], fmis: [], dms: [] };
     // The Today line's links to what is due (shared/home-today.js; as CORE 0.80): most pressing first, each
     // from what this person may see; the band shows at most three, only above zero.
@@ -952,7 +970,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     }
     // Academic
     if (ACADEMIC_ROLES.includes(user.role) && may('academic.view')) {
-      const a = await ask('/api/academic/dashboard');
+      const a = count(() => academic.queueCounts(user, activeCampusId(db.data, user))); // the dashboard's queue counts only
       if (a && may('grades.approve') && a.queue.submitted) out.uis.push(plural(a.queue.submitted, 'grade sheet') + ' to approve');
       const sheets = a ? (may('grades.approve') ? a.queue.submitted || 0 : 0) + (may('academic.records') ? a.queue.approved || 0 : 0) : 0;
       due.push({ id: 'sheets', label: 'Grade sheets', count: sheets, href: '/academic/#/grade-sheets', title: `${sheets} grade sheet${s(sheets)} waiting for you` });
@@ -973,7 +991,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     // Finance
     if (user.role !== 'guardian') {
       if (may('finance.view')) {
-        const q = (await ask('/api/finance/dashboard'))?.queue;
+        const q = count(() => finance.queueCounts()); // the dashboard's queue counts only
         const dv = q ? (may('finance.accounts') ? q.dvToCertify : 0) + (may('finance.approve') ? q.dvToApprove : 0) + (may('finance.disburse') ? q.dvToPay : 0) : 0;
         if (dv) out.fmis.push(plural(dv, 'voucher') + ' waiting for you');
         due.push({ id: 'vouchers', label: 'Vouchers', count: dv, href: '/finance/#/dvs', title: `${dv} disbursement voucher${s(dv)} waiting for you` });

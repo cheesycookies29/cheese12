@@ -154,16 +154,16 @@ To refuse, choose **Do not approve** and give the reason; the items stay on the 
 |---|---|
 | Dashboard | **Waiting for you**: vouchers to approve (Box D), PPMPs, the APP, realignments, purchase requests, abstracts of quotations to award, purchase orders and disposals (IIRUP, IIRUSP) to approve; cash, budget and collections at a glance |
 | Find a document | Look up any document by its number, a check number or a name |
-| Document tracking | Where each document is now and how long each office has had it; the ones sent to your office not yet received |
+| Document tracking | Where each document is now and how long each office has had it; the ones sent to your office not yet received; the 300 held longest, with how many match in all (the CSV has them all) |
 | Card file | Suppliers, employees and officers, with what was paid to them (view) |
-| Journal entries | The books (view) |
+| Journal entries | The books (view); the newest 300, with how many there are in all (search or filter for older ones) |
 | Ledgers | One account's ledger (view) |
 | Trial balance | Per fund or all funds (view) |
 | Financial statements | The full set: position, performance, changes in net assets/equity, cash flows and the notes (view and print) |
 | Bank reconciliation | The accountant's bank reconciliations (view) |
 | Chart of accounts | Account codes (view) |
 | Budget & allotments | Appropriations, allotments and NCAs (view) |
-| Obligations | ORS/BURS and what is left on them (view) |
+| Obligations | ORS/BURS and what is left on them (view); the newest 300, with how many there are in all (search for older ones) |
 | Budget reports | SAAODB (FAR 1), RAOD, aging (FAR 3), SCBAA |
 | Plan vs budget | Each office's PPMP beside its allocation, what it has requested and what is obligated |
 | Realignments | Approve the budget office's realignments |
@@ -172,7 +172,7 @@ To refuse, choose **Do not approve** and give the reason; the items stay on the 
 | CSE price list | The year's prices of common-use supplies and equipment (view) |
 | Purchase requests | Approve or cancel requests from the offices |
 | Quotations (RFQ) | Requests for quotation and abstracts of quotations; approve the award |
-| Purchase orders | Approve orders once obligated |
+| Purchase orders | Approve orders once obligated; the newest 300, with how many there are in all (search by PO no. or supplier for older ones) |
 | Requisitions | Supplies requested from stock (view) |
 | Stock | Supplies on hand (view) |
 | Inventory reports | RSMI and physical count (view) |
@@ -180,7 +180,7 @@ To refuse, choose **Do not approve** and give the reason; the items stay on the 
 | Depreciation | Monthly depreciation (view) |
 | Property reports | Physical count reports of property, the RegSPI and the RSPI |
 | Disposals (IIRUSP) | Approve reports of unserviceable semi-expendable property |
-| Disbursement vouchers | Approve vouchers (Box D) |
+| Disbursement vouchers | Approve vouchers (Box D); the newest 300, with how many there are in all (search for older ones) |
 | LDDAP-ADA | ADA lists sent to the bank (view) |
 | Unreleased checks | Checks not yet received by the payee (view) |
 | Cash advances | Outstanding advances, with the overdue ones marked (view) |

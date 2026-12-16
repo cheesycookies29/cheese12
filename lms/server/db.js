@@ -2,6 +2,7 @@
 // Every collection is a plain array of records with an `id`, so moving to a real
 // database later (e.g. Amazon RDS for PostgreSQL) is one table per collection.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { defaultModuleConfig } from '../shared/modules.js';
@@ -298,9 +299,155 @@ export function ensureCampuses(data) {
   return data;
 }
 
-export function openDb(file) {
+// ----- Writing the data file -----
+// The store is written as compact JSON, one collection at a time: the file is exactly
+// JSON.stringify(data), which every ATLAS reads, but no one string holds the whole store (V8 stops a
+// string at about 512 million characters, which a school's year of records can pass). Small
+// collections are written together, in pieces of about a megabyte.
+const PIECE = 1 << 20;
+function writeAll(fd, text) {
+  const bytes = Buffer.from(text, 'utf8');
+  for (let at = 0; at < bytes.length;) at += fs.writeSync(fd, bytes, at, bytes.length - at);
+}
+export function writeJsonFile(file, data, mode = 0o640) {
+  const fd = fs.openSync(file, 'w', mode);
+  try {
+    let piece = '{';
+    let first = true;
+    for (const key of Object.keys(data)) {
+      const value = JSON.stringify(data[key]);
+      if (value === undefined) continue; // left out, as JSON.stringify leaves out undefined and functions
+      piece += `${first ? '' : ','}${JSON.stringify(key)}:`;
+      first = false;
+      if (value.length < PIECE) {
+        piece += value;
+        if (piece.length < PIECE) continue;
+      } else {
+        writeAll(fd, piece);
+        piece = value;
+      }
+      writeAll(fd, piece);
+      piece = '';
+    }
+    writeAll(fd, `${piece}}`);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+// A backup to download: the store written the same way to a file of its own, readable by ATLAS only,
+// beside the data (or in the system's temporary folder), which the download then sends and deletes.
+export function writeBackupFile(db) {
+  const dir = db.dir || os.tmpdir();
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `backup-${randomUUID()}.json.tmp`);
+  try {
+    writeJsonFile(file, db.data, 0o600);
+  } catch (err) {
+    fs.rmSync(file, { force: true });
+    throw err;
+  }
+  return file;
+}
+
+// ----- Reading the data file -----
+// As one string when it fits, as always. A file too large for one string (V8 stops at about 512
+// million characters) is the same JSON object read one collection at a time: the bytes of each value
+// are found and parsed on their own. Older files, indented or not, read either way.
+const WHOLE_MAX = 256 * 1024 * 1024;
+export function readJsonFile(file, { wholeMax = WHOLE_MAX } = {}) {
+  if (fs.statSync(file).size <= wholeMax) return JSON.parse(fs.readFileSync(file, 'utf8'));
+  return parseObjectByValue(fs.readFileSync(file));
+}
+const isSpace = (c) => c === 0x20 || c === 0x0a || c === 0x0d || c === 0x09;
+const notJson = () => {
+  throw new SyntaxError('The data file is not a JSON object.');
+};
+function skipSpace(buf, i) {
+  while (i < buf.length && isSpace(buf[i])) i++;
+  return i;
+}
+function stringEnd(buf, i) { // buf[i] is the opening quote; the index after the closing one
+  for (let j = i + 1; j < buf.length; j++) {
+    if (buf[j] === 0x5c) j++; // \ escapes the next character
+    else if (buf[j] === 0x22) return j + 1;
+  }
+  return notJson();
+}
+function valueEnd(buf, i) {
+  const c = buf[i];
+  if (c === 0x22) return stringEnd(buf, i);
+  if (c === 0x7b || c === 0x5b) {
+    let depth = 0;
+    for (let j = i; j < buf.length; j++) {
+      const x = buf[j];
+      if (x === 0x22) j = stringEnd(buf, j) - 1;
+      else if (x === 0x7b || x === 0x5b) depth++;
+      else if ((x === 0x7d || x === 0x5d) && --depth === 0) return j + 1;
+    }
+    return notJson();
+  }
+  let j = i; // a number, true, false or null
+  while (j < buf.length && !isSpace(buf[j]) && buf[j] !== 0x2c && buf[j] !== 0x7d && buf[j] !== 0x5d) j++;
+  return j;
+}
+function parseObjectByValue(buf) {
+  const out = {};
+  let i = skipSpace(buf, 0);
+  if (buf[i] !== 0x7b) notJson();
+  i = skipSpace(buf, i + 1);
+  if (buf[i] === 0x7d) return out;
+  for (;;) {
+    if (buf[i] !== 0x22) notJson();
+    const keyEnd = stringEnd(buf, i);
+    const key = JSON.parse(buf.toString('utf8', i, keyEnd));
+    i = skipSpace(buf, keyEnd);
+    if (buf[i] !== 0x3a) notJson();
+    i = skipSpace(buf, i + 1);
+    const end = valueEnd(buf, i);
+    // As JSON.parse: an own property, whatever its name (even "__proto__").
+    Object.defineProperty(out, key, { value: JSON.parse(buf.toString('utf8', i, end)), enumerable: true, writable: true, configurable: true });
+    i = skipSpace(buf, end);
+    if (buf[i] === 0x2c) i = skipSpace(buf, i + 1);
+    else if (buf[i] === 0x7d && skipSpace(buf, i + 1) === buf.length) return out;
+    else notJson();
+  }
+}
+
+// saveSoon(): for changes that may wait a few seconds and that losing in a crash costs little (the
+// time of a sign-in, a notification marked read). Calls within SAVE_SOON_MS make one save; a full
+// save() meanwhile covers them. flush() saves now if one is waiting (ATLAS calls it when it stops).
+export const SAVE_SOON_MS = 5000;
+function soonSaver(db, ms) {
+  let timer = null;
+  const cancel = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+  };
+  return {
+    cancel,
+    saveSoon() {
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        try {
+          db.save();
+        } catch (err) {
+          console.error('  Could not save the data file:', err.message);
+        }
+      }, ms);
+      timer.unref?.();
+    },
+    flush() {
+      if (!timer) return;
+      cancel();
+      db.save();
+    },
+  };
+}
+
+export function openDb(file, { soonMs = SAVE_SOON_MS } = {}) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  let data = normalize(fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : emptyData());
+  let data = normalize(fs.existsSync(file) ? readJsonFile(file) : emptyData());
 
   const db = {
     dir: path.dirname(file),
@@ -312,17 +459,23 @@ export function openDb(file) {
       data = normalize(next);
       db.save();
     },
+    // Written to a temporary file, then renamed over the data file: a crash mid-save leaves the last
+    // complete file in place.
     save() {
+      soon.cancel(); // this save covers a waiting saveSoon
       const tmp = `${file}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o640 }); // not readable by other accounts on the computer
+      writeJsonFile(tmp, data, 0o640); // not readable by other accounts on the computer
       fs.renameSync(tmp, file);
     },
+    saveSoon: () => soon.saveSoon(),
+    flush: () => soon.flush(),
   };
+  const soon = soonSaver(db, soonMs);
   if (!fs.existsSync(file)) db.save();
   return db;
 }
 
-// In-memory database for tests.
+// In-memory database for tests: nothing is written.
 export function memoryDb(initial = emptyData()) {
   let data = normalize(initial);
   return {
@@ -334,5 +487,7 @@ export function memoryDb(initial = emptyData()) {
       data = normalize(next);
     },
     save() {},
+    saveSoon() {},
+    flush() {},
   };
 }

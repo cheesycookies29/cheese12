@@ -181,9 +181,10 @@ export function registerCashRoutes(route, fx) {
   }
   route('GET', '/api/finance/dvs', 'finance:finance.view', ({ query }) => {
     const q = String(query.q || '').toLowerCase();
-    return D().finDvs.filter((d) => (!query.status || d.status === query.status || (query.status === 'pending' && d.status === 'draft' && d.submitted) || (query.status === 'open' && ['draft', 'certified', 'approved'].includes(d.status)))
+    const rows = D().finDvs.filter((d) => (!query.status || d.status === query.status || (query.status === 'pending' && d.status === 'draft' && d.submitted) || (query.status === 'open' && ['draft', 'certified', 'approved'].includes(d.status)))
       && (!query.fund || d.fund === query.fund) && (!query.kind || d.kind === query.kind) && (!query.mode || d.mode === query.mode) && (!q || `${d.no} ${d.particulars} ${fx.cardName(d.payeeId)}`.toLowerCase().includes(q)))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(dvView);
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return fx.page(rows, query, dvView); // the newest 300 unless asked (fx.page)
   });
   route('GET', '/api/finance/dvs/:id', 'finance:finance.view', ({ params }) => dvView(fx.byId(D().finDvs, params.id) || fail('Voucher not found.', 404)));
   route('POST', '/api/finance/dvs/preview', 'finance:finance.view', ({ user, body }) => {

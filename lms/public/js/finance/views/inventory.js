@@ -8,7 +8,7 @@ import { html, mount, modal, toast, formData, option, fmtDate, downloadFile, toC
 import { today as localDate } from '../../ui.js';
 import { formLink } from '../../forms.js';
 import { classOf } from '/shared/finance.js';
-import { fin, can, money, num, thisMonth, monthName, fundOptions, officeOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, prBadge, poBadge, risBadge, amt, infoGrid, printLink , trackChanges, busy } from '../state.js';
+import { fin, can, money, num, thisMonth, monthName, fundOptions, officeOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, prBadge, poBadge, risBadge, amt, infoGrid, printLink , trackChanges, busy, shownNote } from '../state.js';
 
 const today = () => localDate(); // the browser's own date, not UTC
 const supplyAccounts = () => fin.settings.supplyClasses.map((c) => c.code);
@@ -177,14 +177,19 @@ export async function prView(el, params) {
 // ----- Purchase orders -----
 export async function poListView(el, _p, query) {
   const status = query.status || '';
-  const list = await api.get(`/api/finance/pos${status ? `?status=${status}` : ''}`);
+  const { items: list, total } = await api.list(`/api/finance/pos?${new URLSearchParams({ status, q: query.q || '' })}`);
   mount(el, html`
     ${pageHead('Purchase orders', 'Orders to suppliers (GAM Appendix 61) under the New Government Procurement Act (RA 12009), each obligated before it is approved.', can('finance.procure') ? html`<a class="btn primary" href="#/pos/new">${icon('plus', 16)} New PO</a>` : '')}
     <nav class="tabs">${[['', 'All'], ['draft', 'Drafts'], ['open', 'Waiting for delivery'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled']].map(([v, l]) => html`<a href="#/pos?status=${v}" class="${v === status ? 'active' : ''}">${l}</a>`)}</nav>
+    <form class="toolbar" id="f"><input type="search" name="q" value="${query.q || ''}" placeholder="PO no. or supplier" aria-label="Search" /><button class="btn">${icon('search', 16)} Find</button></form>
     ${list.length ? html`<div class="card"><div class="table-scroll"><table class="table"><thead><tr><th>PO no.</th><th>Supplier</th><th>Mode</th><th>Deliver by</th><th class="num">Total</th><th>ORS</th><th>Status</th></tr></thead>
-      <tbody>${list.map((o) => html`<tr data-href="/pos/${o.id}"><td><a href="#/pos/${o.id}"><strong>${o.no}</strong></a><small>${fmtDate(o.date)}${o.prNo ? ` · PR ${o.prNo}` : ''}</small></td><td>${o.supplierName}</td><td><small>${o.mode}</small></td><td class="nowrap">${fmtDate(o.deliveryDate)}</td>${amt(o.total)}<td>${o.ors ? `${o.ors.no || 'draft'}` : '—'}</td><td>${poBadge(o.status)}</td></tr>`)}</tbody></table></div></div>`
-      : html`<div class="card empty">${icon('truck', 40)}<h2>No purchase orders</h2></div>`}`);
+      <tbody>${list.map((o) => html`<tr data-href="/pos/${o.id}"><td><a href="#/pos/${o.id}"><strong>${o.no}</strong></a><small>${fmtDate(o.date)}${o.prNo ? ` · PR ${o.prNo}` : ''}</small></td><td>${o.supplierName}</td><td><small>${o.mode}</small></td><td class="nowrap">${fmtDate(o.deliveryDate)}</td>${amt(o.total)}<td>${o.ors ? `${o.ors.no || 'draft'}` : '—'}</td><td>${poBadge(o.status)}</td></tr>`)}</tbody></table></div>${shownNote(list.length, total, 'purchase orders')}</div>`
+      : html`<div class="card empty">${icon('truck', 40)}<h2>No purchase orders</h2>${query.q ? html`<p>Nothing matches the search — clear it to see all.</p>` : ''}</div>`}`);
   clickableRows(el);
+  el.querySelector('#f').onsubmit = (e) => {
+    e.preventDefault();
+    location.hash = `#/pos?${new URLSearchParams({ status, q: formData(e.target).q })}`;
+  };
 }
 
 export async function poFormView(el, _p, query) {

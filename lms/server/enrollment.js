@@ -13,7 +13,7 @@
 // When a seat frees up (drop / reject / capacity raised), the oldest waitlisted
 // request moves up automatically.
 import { randomUUID } from 'node:crypto';
-import { HttpError } from './util.js';
+import { HttpError, findById as findByIdIndexed } from './util.js';
 import { meetingsClash, formatMeetings } from '../shared/schedule.js';
 import { sectionCampus, campusName } from './campus.js';
 
@@ -33,7 +33,7 @@ const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
 };
 
-export const findById = (list, id) => list.find((x) => x.id === id);
+export const findById = (list, id) => findByIdIndexed(list, id); // list.find by id; indexed while a page is read (server/util.js)
 export const sectionLabel = (data, section) => `${findById(data.courses, section.courseId)?.code || '?'} ${section.name}`;
 
 export function seatsTaken(data, sectionId) {

@@ -259,10 +259,16 @@ server.headersTimeout = 20 * 1000;
 server.requestTimeout = 5 * 60 * 1000;
 // Anything that still slips through is logged, and the server keeps serving everyone else.
 process.on('uncaughtException', (err) => console.error('Unexpected error (ATLAS keeps running):', err));
-// On Ctrl+C or a service stop, the Security monitor's last minute is saved before ATLAS exits.
+// On Ctrl+C or a service stop, the Security monitor's last minute is saved before ATLAS exits, and so
+// is a change that was waiting a few seconds to be saved (sign-in times, notifications read: db.saveSoon).
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.once(sig, () => {
     api.monitor.stop();
+    try {
+      db.flush();
+    } catch (err) {
+      console.error('  Could not save the data file:', err.message);
+    }
     process.exit(0);
   });
 }

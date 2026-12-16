@@ -6,7 +6,7 @@ import { icon } from '../../icons.js';
 import { html, mount, modal, toast, formData, option, fmtDate, confirmDialog, downloadFile, toCsv } from '../../ui.js';
 import { today as localDate } from '../../ui.js';
 import { fundName } from '/shared/finance.js';
-import { fin, can, money, num, fy, thisMonth, monthName, fundOptions, officeOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, jevBadge, amt, printLink , trackChanges, busy } from '../state.js';
+import { fin, can, money, num, fy, thisMonth, monthName, fundOptions, officeOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, jevBadge, amt, printLink , trackChanges, busy, shownNote } from '../state.js';
 import { statementTabs, changesView, cashFlowView, notesView, fullSetView, positionTable, performanceTable, positionCsv, performanceCsv, signRow } from './statements.js';
 
 const today = () => localDate(); // the browser's own date, not UTC
@@ -15,7 +15,7 @@ const journalLabel = (k) => fin.settings.journals.find(([v]) => v === k)?.[1] ||
 // ----- Journal entries -----
 export async function journalListView(el, _p, query) {
   const params = new URLSearchParams(Object.fromEntries(Object.entries({ fund: query.fund || '', journal: query.journal || '', status: query.status || '', q: query.q || '', from: query.from || '', to: query.to || '' }).filter(([, v]) => v)));
-  const list = await api.get(`/api/finance/journals?${params}`);
+  const { items: list, total } = await api.list(`/api/finance/journals?${params}`);
   mount(el, html`
     ${pageHead('Journal entries', 'Every entry in the books, by journal: general, cash receipts, cash disbursements, check disbursements. Modules post theirs; adjustments are entered here.', can('finance.accounts') ? html`<a class="btn primary" href="#/journals/new">${icon('plus', 16)} New entry</a>` : '')}
     <form class="toolbar" id="filter">
@@ -26,7 +26,7 @@ export async function journalListView(el, _p, query) {
       <input type="search" name="q" value="${query.q || ''}" placeholder="JEV no. or particulars" /><button class="btn">Show</button>
     </form>
     ${list.length ? html`<div class="card"><div class="table-scroll"><table class="table" id="rows"><thead><tr><th>JEV no.</th><th>Date</th><th>Journal</th><th>Particulars</th><th class="num">Amount</th><th>Status</th></tr></thead>
-      <tbody>${list.map((j) => html`<tr data-href="/journals/${j.id}"><td class="nowrap"><a href="#/journals/${j.id}"><strong>${j.jevNo || 'Draft'}</strong></a><small>Fund ${j.fund}</small></td><td class="nowrap">${fmtDate(j.date)}</td><td><abbr title="${journalLabel(j.journal)}">${j.journal}</abbr></td><td>${j.particulars}</td>${amt(j.total)}<td>${jevBadge(j)}</td></tr>`)}</tbody></table></div></div>`
+      <tbody>${list.map((j) => html`<tr data-href="/journals/${j.id}"><td class="nowrap"><a href="#/journals/${j.id}"><strong>${j.jevNo || 'Draft'}</strong></a><small>Fund ${j.fund}</small></td><td class="nowrap">${fmtDate(j.date)}</td><td><abbr title="${journalLabel(j.journal)}">${j.journal}</abbr></td><td>${j.particulars}</td>${amt(j.total)}<td>${jevBadge(j)}</td></tr>`)}</tbody></table></div>${shownNote(list.length, total, 'entries')}</div>`
       : html`<div class="card empty">${icon('book', 40)}<h2>No entries</h2><p>${Object.keys(query).length ? 'Nothing matches these filters — clear them to see every entry.' : 'Entries appear here as the modules post them.'}</p></div>`}`);
   clickableRows(el);
   el.querySelector('#filter').onsubmit = (e) => {

@@ -233,16 +233,16 @@ To write first to a student, parent or employee at your campus, choose **New**, 
 |---|---|
 | Dashboard | **Waiting for you**: vouchers to pay, receipts not reported, reports not deposited, overdue advances |
 | Find a document | Type a DV, O.R., RCD, LDDAP-ADA or check number, or a payee's name |
-| Document tracking | Where each PR, PO, IAR, ORS/BURS, voucher and liquidation report is now and how long each office has had it; **Waiting for your office to receive**; filter by kind, office and date; CSV |
+| Document tracking | Where each PR, PO, IAR, ORS/BURS, voucher and liquidation report is now and how long each office has had it; **Waiting for your office to receive**; filter by kind, office and date; CSV; the 300 held longest, with how many match in all (the CSV has them all) |
 | Card file | Payees with their TIN, tax status, bank account and fidelity bond; add cards and edit contact and tax details (the name, bank details, status and bond of an existing card are changed by the Chief Accountant) |
-| Journal entries | The books (view) |
+| Journal entries | The books (view); the newest 300, with how many there are in all (search or filter for older ones) |
 | Ledgers | One account's ledger (view) |
 | Trial balance | Per fund (view) |
 | Financial statements | The statements (view) |
 | Bank reconciliation | The accountant's reconciliations (view) |
 | Chart of accounts | Account codes |
 | Budget & allotments | Allotments and NCAs (view) |
-| Obligations | ORS/BURS; **Prepare voucher** on an obligated one |
+| Obligations | ORS/BURS; **Prepare voucher** on an obligated one; the newest 300, with how many there are in all (search for older ones) |
 | Budget reports | Budget office reports (view) |
 | Plan vs budget | Each office's PPMP beside its allocation, what it has requested and what is obligated (view) |
 | Realignments | Budget moved from one line to another, each on its own document (view) |
@@ -251,7 +251,7 @@ To write first to a student, parent or employee at your campus, choose **New**, 
 | CSE price list | The year's prices of common-use supplies and equipment (view) |
 | Purchase requests | Requests from the offices |
 | Quotations (RFQ) | Requests for quotation and abstracts of quotations (view) |
-| Purchase orders | Orders and deliveries; **Voucher** on an accepted delivery |
+| Purchase orders | Orders and deliveries; **Voucher** on an accepted delivery; the newest 300, with how many there are in all (search by PO no. or supplier for older ones) |
 | Requisitions | Supplies requested from stock |
 | Stock | Supplies on hand |
 | Inventory reports | RSMI and physical count |
@@ -259,7 +259,7 @@ To write first to a student, parent or employee at your campus, choose **New**, 
 | Depreciation | Monthly depreciation |
 | Property reports | Physical count reports of property, the RegSPI and the RSPI |
 | Disposals (IIRUSP) | Reports of unserviceable semi-expendable property (view) |
-| Disbursement vouchers | Prepare, submit, pay, Box E, cancel |
+| Disbursement vouchers | Prepare, submit, pay, Box E, cancel; the newest 300, with how many there are in all (search for older ones) |
 | LDDAP-ADA | Lists of approved ADA vouchers for the bank |
 | Unreleased checks | Checks written but not yet received by the payee, with their age; the yearly report |
 | Cash reports | Report of Checks Issued, Report of ADA Issued, ACIC for the MDS account, FAR No. 4 and the monthly RAAF: certify, print, Excel and CSV |
@@ -300,6 +300,8 @@ To write first to a student, parent or employee at your campus, choose **New**, 
 **Why is my bank account not on the ACIC tab?** Only an MDS sub-account has an ACIC. Ask the Chief Accountant to set the account's **Type** to *MDS sub-account* in **Control panel → Banks & fees**.
 
 **Can I leave the NCA number or the ACIC number off?** Not on your own. The Chief Accountant can, for each field, once the COA auditor and the bank have agreed in writing.
+**An older voucher or entry is not in the list.** Long lists (journal entries, obligations, purchase orders, disbursement vouchers) show the newest 300; under the list, ATLAS says how many there are in all (*Showing the newest 300 of 1,250 vouchers*). Type its number, the payee or the particulars in the search box, or pick a tab, to find the others. **Document tracking** shows the 300 documents held longest the same way; its **CSV** has every one that matches.
+
 **Where is the voucher I sent to the accounting office?** Open **Document tracking** and type its number or the payee's name: **Where now** says which office has it, or *On its way to…* when it was sent but not yet received.
 
 **Are the attached files enough for COA?** No. They let every office see the papers at every step; the signed paper documents are still the official ones and go with the voucher.

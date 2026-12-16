@@ -57,12 +57,15 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
   const db = ctx.db;
   const filesDir = dir || (db.dir ? path.join(db.dir, 'finance-files') : path.join(os.tmpdir(), `atlas-finance-files-${randomUUID()}`));
   const blobs = createBlobStore(filesDir, ctx.secrets.derive('finance.attachments'));
-  const R = () => mergeRouting(fx.S().routing);
+  // While the tracking report is worked out (one synchronous pass), the settings and the offices are
+  // read once (`scope`); everywhere else, each time.
+  let scope = null;
+  const R = () => scope?.R || mergeRouting(fx.S().routing);
   const now = () => ctx.now();
   const stamp = () => now().toISOString();
   const atts = () => (Array.isArray(D().finAttachments) ? D().finAttachments : (D().finAttachments = []));
   const routing = () => (Array.isArray(D().finRouting) ? D().finRouting : (D().finRouting = []));
-  const byId = (list, id) => (id ? (list || []).find((x) => x.id === id) : null);
+  const byId = (list, id) => (id ? fx.byId(list || [], id) || null : null); // indexed while a page is read
 
   // ----- The documents -----
   const KINDS = {
@@ -136,7 +139,7 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
     const names = new Set(own.map((o) => o.name.toLowerCase()));
     return [...own, ...fx.S().offices.filter((o) => !codes.has(o.code) && !names.has(String(o.name).toLowerCase())).map((o) => ({ code: o.code, name: o.name, permission: '', kind: 'office' }))];
   }
-  const officeOf = (code) => offices().find((o) => o.code === code) || null;
+  const officeOf = (code) => (scope ? scope.offices.get(code) : offices().find((o) => o.code === code)) || null;
   const officeName = (code) => officeOf(code)?.name || code || '—';
   // A routing office's people have its permission; a requesting office is anyone (not a student or
   // parent) who can see the document (ATLAS has no list of who works in which office yet).
@@ -424,7 +427,18 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
 
   // ----- Tracking report -----
   // Where each document is now, how long it has been there, and how long each office had it.
-  route('GET', '/api/finance/tracking', 'finance:finance.view', ({ user, query }) => {
+  route('GET', '/api/finance/tracking', 'finance:finance.view', (a) => {
+    const r = R();
+    const byCode = new Map();
+    for (const o of offices()) if (!byCode.has(o.code)) byCode.set(o.code, o); // the first, as find gives
+    scope = { R: r, offices: byCode };
+    try {
+      return tracking(a);
+    } finally {
+      scope = null;
+    }
+  });
+  function tracking({ user, query }) {
     const days = R().overdueDays;
     const groups = new Map();
     for (const e of routing()) {
@@ -472,8 +486,10 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
     // On its way to an office this person receives for (the cashier's inbox, and every office's).
     const mine = offices().filter((o) => o.permission && userCan(user, o.permission)).map((o) => o.code);
     const toReceive = all.filter((r) => !r.closed && r.where.state === 'transit' && mine.includes(r.where.office)).sort((a, b) => a.where.since.localeCompare(b.where.since));
-    return { overdueDays: days, rows, summary, toReceive, offices: offices().map((o) => ({ code: o.code, name: o.name })), kinds: DOC_KIND_IDS.map((id) => ({ id, label: DOC_KINDS[id].label })) };
-  });
+    // The longest-held 300 rows unless the screen asks for more (total: how many match in all).
+    const limit = Math.min(Math.max(Number.parseInt(query.limit, 10) || 300, 1), 10000);
+    return { overdueDays: days, rows: rows.slice(0, limit), total: rows.length, summary, toReceive, offices: offices().map((o) => ({ code: o.code, name: o.name })), kinds: DOC_KIND_IDS.map((id) => ({ id, label: DOC_KINDS[id].label })) };
+  }
 
   // ----- Settings (Control panel → Routing & attachments) -----
   const settingsOut = () => ({ ...R(), types: TRANSACTION_TYPES, records: RECORDS, permissions: ROUTING_PERMISSIONS, defaults: DEFAULT_CHECKLISTS, responsibilityCenters: fx.S().offices.map((o) => ({ code: o.code, name: o.name })), maxAllowedMb: MAX_ATTACH_MB });

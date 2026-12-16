@@ -2,6 +2,8 @@
 import { createApi } from '../server/api.js';
 import { memoryDb } from '../server/db.js';
 import { setPasswordCost } from '../server/auth.js';
+import { FileReply } from '../server/tools-pdf.js';
+import fs from 'node:fs';
 
 // Tests make many accounts: hash passwords at a low cost (the server itself uses 2^17).
 setPasswordCost(10);
@@ -26,6 +28,12 @@ export function setup({ today = TODAY, clock = null, options = {}, db = memoryDb
         const [k, v] = pair.split('=');
         if (v) jar[k] = v;
         else delete jar[k];
+      }
+      // A JSON file sent from disk (the backup download): read, as the browser would, and the file deleted.
+      if (res.raw instanceof FileReply && res.type === 'application/json') {
+        const parsed = JSON.parse(res.raw.read());
+        if (res.raw.remove) fs.rmSync(res.raw.path, { force: true });
+        return parsed;
       }
       return res.raw != null ? res : data; // a page or redirect: the whole response (status, headers, raw)
     };

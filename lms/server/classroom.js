@@ -3,7 +3,7 @@
 // Each route names its module; the router refuses it when the administrator has
 // switched that module off for the caller's account type (shared/modules.js).
 import { randomUUID } from 'node:crypto';
-import { HttpError, DATETIME_RE, text, localDateTime } from './util.js';
+import { HttpError, DATETIME_RE, text, localDateTime, appendIndex } from './util.js';
 import { quote } from './notifications.js';
 import { findById, sectionView, enrollmentView, STATUS_LABELS } from './enrollment.js';
 import { moduleOn } from '../shared/modules.js';
@@ -275,14 +275,17 @@ export function registerClassroomRoutes(route, ctx) {
   // Without the questions (and their answer key), for lists.
   const listView = ({ questions, ...x }) => ({ ...x, kind: x.kind || 'task', questionCount: drawCount(questions, x.quiz) });
 
-  // One student's result on one activity: the scored submission, or the best quiz attempt.
+  // One student's result on one activity: the scored submission, or the best quiz attempt. An
+  // activity's attempts and submissions are found through an index by activity (server/util.js).
+  const attemptsOf = appendIndex('assignmentId');
+  const submissionsOf = appendIndex('assignmentId');
   function resultFor(x, studentId) {
     if (x.kind === 'quiz') {
-      const list = data().attempts.filter((t) => t.assignmentId === x.id && t.studentId === studentId);
+      const list = attemptsOf(data().attempts, x.id).filter((t) => t.studentId === studentId);
       const best = bestAttempt(list);
       return { submitted: Boolean(best), attempts: list.filter((t) => t.submittedAt).length, inProgress: list.some((t) => !t.submittedAt), score: best && !best.needsGrading ? best.score : null, toGrade: Boolean(best?.needsGrading), late: false };
     }
-    const sub = data().submissions.find((y) => y.assignmentId === x.id && y.studentId === studentId);
+    const sub = submissionsOf(data().submissions, x.id).find((y) => y.studentId === studentId);
     return { submitted: Boolean(sub), score: sub?.score ?? null, toGrade: Boolean(sub && sub.score == null), late: Boolean(sub?.late), submittedAt: sub?.submittedAt };
   }
 
