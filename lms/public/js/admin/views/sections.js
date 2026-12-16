@@ -6,6 +6,7 @@ import { userCan } from '/shared/roles.js';
 import { DAYS } from '/shared/schedule.js';
 import { lookups, termSelect, currentTermId, setQuery, seatBar, sectionTitle, filterRows } from '../common.js';
 import { enrollmentActions, wireEnrollmentActions, showHistory, addEnrollmentDialog } from './enrollment.js';
+import { classContentDialog } from '../../class-content.js';
 
 const mayEdit = () => userCan(ctx.user, 'catalog.manage');
 
@@ -86,6 +87,7 @@ export async function sectionView(el, { id }) {
   mount(el, html`
     ${pageHead(html`${s.course.code} ${s.name} ${statusBadge(s.status)}`, html`${s.course.title} · ${s.term.name} · ${s.course.units} units`, html`
       ${enrollManage && s.status !== 'cancelled' ? html`<button class="btn primary" id="enroll">+ Add a student</button>` : ''}
+      ${mayEdit() && s.status !== 'cancelled' ? html`<button class="btn" id="content">Copy or back up content</button>` : ''}
       ${mayEdit() ? html`<button class="btn" id="edit">Edit section</button><button class="btn danger ghost" id="delete">Delete</button>` : ''}`, ['/sections', 'Sections'])}
     <div class="stats">
       <div class="card"><small>Seats</small><strong>${s.taken}/${s.capacity}</strong></div>
@@ -110,6 +112,7 @@ export async function sectionView(el, { id }) {
   const redraw = () => sectionView(el, { id });
   wireEnrollmentActions(el, s.roster, redraw);
   el.querySelectorAll('[data-history]').forEach((b) => b.addEventListener('click', () => showHistory(s.roster.find((e) => e.id === b.dataset.history))));
+  el.querySelector('#content')?.addEventListener('click', () => classContentDialog('/api/admin/sections', s.id).catch((err) => toast(err.message, 'error')));
   el.querySelector('#edit')?.addEventListener('click', async () => {
     const { terms, courses, teachers } = await lookups('terms', 'courses', 'teachers');
     sectionDialog({ section: s, terms, courses, teachers }, redraw);

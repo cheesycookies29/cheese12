@@ -298,6 +298,9 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
     return integrity.record(quiz, attempt, body.events);
   }, { module: 'assignments' });
 
+  // For the quiz builder: may a quiz ask for the page-leave log (the school's switch)?
+  route('GET', '/api/exam-integrity', 'teacher', () => ({ pageLeaveLog: leaveLogOn(data().settings) }), { module: 'assignments' });
+
   // The access code students type to start (the teacher gives it out in the room). Blank: no code.
   route('PUT', '/api/quizzes/:id/access-code', 'teacher', ({ user, params, body }) => {
     const quiz = findAssignment(params.id);

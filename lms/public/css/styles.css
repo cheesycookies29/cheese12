@@ -2266,3 +2266,47 @@ form#sec .grid + h2 { margin-top: 24px; padding-top: 18px; border-top: 1px solid
 .ps-ed-range output, .ps-ed-side .field output { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
 .ps-ed-side input[type=range] { width: 100%; accent-color: var(--brand); }
 @media (pointer: coarse) { .ps-ed-fine { display: none; } }
+
+/* Rubrics (Learn): criteria down, levels across; on a phone the levels stack */
+.rubric { display: grid; gap: 12px; }
+.rubric-crit { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; background: var(--surface); }
+.rubric-what { margin-bottom: 8px; }
+.rubric-what small { display: block; color: var(--muted); }
+.rubric-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.rubric-level { display: block; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; background: var(--surface-2); min-width: 0; }
+.rubric-level .rl-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.rubric-level .rl-head em { font-style: normal; font-weight: 600; color: var(--brand-text); white-space: nowrap; font-size: 13px; }
+.rubric-level small { display: block; color: var(--text-2); font-size: 12.5px; margin-top: 4px; overflow-wrap: anywhere; }
+.rubric-level.pick { cursor: pointer; background: var(--surface); position: relative; }
+.rubric-level.pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.rubric-level.pick:hover { border-color: var(--brand-line); }
+.rubric-level.pick:has(input:checked), .rubric-level.on { border-color: var(--brand); background: var(--brand-softer); box-shadow: inset 0 0 0 1px var(--brand); }
+.rubric-level.pick:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
+.rubric-level .badge { margin-top: 6px; }
+.rubric-note { margin-top: 8px; }
+.rubric-said { margin: 8px 0 0; font-size: 13px; color: var(--text-2); display: flex; gap: 6px; align-items: flex-start; }
+.rubric-edit { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 10px; display: grid; gap: 8px; }
+.rubric-edit header { display: flex; gap: 8px; align-items: center; }
+.rubric-edit header input { flex: 1; min-width: 0; font-weight: 600; }
+.rubric-edit .qn { font-weight: 700; color: var(--brand-text); }
+.rubric-edit-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.rubric-edit-level { display: grid; gap: 6px; min-width: 0; }
+.rubric-edit-level .rel-top { display: grid; grid-template-columns: minmax(0, 1fr) 72px auto; gap: 6px; align-items: center; }
+.rubric-edit-level textarea { min-height: 64px; font-size: 13px; }
+/* Quizzes: one question at a time, pools, the page-leave log */
+.q-card[hidden] { display: none; }
+.q-step { display: flex; gap: 8px; justify-content: space-between; align-items: center; margin: 4px 0 14px; }
+.pool-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.pool-row .draw { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; font-size: 13px; }
+.pool-row .draw input { width: 70px; }
+.exam-warn { position: sticky; top: calc(var(--topbar) + 8px); z-index: 5; }
+.leave-log { margin: 0; padding: 0; list-style: none; max-height: 260px; overflow: auto; font-size: 13px; }
+.leave-log li { display: flex; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+.leave-log li:last-child { border-bottom: 0; }
+.leave-log time { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+@media (max-width: 640px) { .pool-row { grid-template-columns: minmax(0, 1fr) auto; } }
+.q-nav a.cur { outline: 2px solid var(--brand); outline-offset: 1px; }
+.rubric-fold > summary { cursor: pointer; font-weight: 600; color: var(--brand-text); margin: 8px 0; }
+.copy-source { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 8px; cursor: pointer; }
+.copy-source:has(input:checked) { border-color: var(--brand); background: var(--brand-softer); }
+.copy-source small { display: block; color: var(--muted); }

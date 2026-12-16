@@ -12,6 +12,7 @@ import { calendarView } from './views/calendar.js';
 import { gradesView } from './views/grades.js';
 import { quizView, quizResultsView, attemptGradeView, quizEditView } from './views/quiz.js';
 import { newsView } from './views/news.js';
+import { rubricsView } from './views/rubrics.js';
 import { guardianHomeView, childView, myGuardiansView } from './views/guardian.js';
 import { formsView } from '../forms.js';
 
@@ -36,6 +37,7 @@ const routes = [
   ['/quizzes/:id', quizView, mod('assignments', learner)],
   ['/quizzes/:id/results', quizResultsView, mod('assignments', (u) => u.role === 'teacher')],
   ['/attempts/:id', attemptGradeView, mod('assignments', (u) => u.role === 'teacher')],
+  ['/rubrics', rubricsView, mod('assignments', (u) => u.role === 'teacher')],
   ['/news', newsView, mod('news')],
   ['/schedule', scheduleView, mod('schedule', learner)],
   ['/calendar', calendarView, mod('calendar')],
@@ -60,6 +62,7 @@ function nav() {
   return [
     { href: '/home', label: 'Home', icon: 'home' },
     { href: '/classes', label: isStudent ? 'My classes' : 'My sections', icon: 'book', also: ['/assignments', '/quizzes', '/attempts'] },
+    !isStudent && has('assignments') && { href: '/rubrics', label: 'Rubrics', icon: 'table' },
     isStudent && has('enrollment') && { href: '/enroll', label: 'Enrollment', icon: 'clipboard', also: ['/enroll/mine'] },
     has('calendar') && { href: '/calendar', label: 'Calendar', icon: 'calendar' },
     has('schedule') && { href: '/schedule', label: 'Schedule', icon: 'clock' },

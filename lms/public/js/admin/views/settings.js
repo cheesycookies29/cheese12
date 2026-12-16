@@ -8,6 +8,7 @@ import { icon } from '../../icons.js';
 import { NUMBERING_LABELS } from '/shared/numbering.js';
 import { brandHome, schoolBrand } from '../../brand.js';
 import { isSchoolBrand, brandName } from '/shared/brand.js';
+import { examIntegrityCards } from './exam-integrity.js';
 import { defaultPrivacyText, TERMS_PLACEHOLDER, POLICY_TEXT_MAX, POLICY_URL_MAX, REGISTRATION_FIELDS, FIELD_RULES } from '/shared/registration.js';
 
 // Resizes a picked logo to at most 400 px wide, as PNG, so it stays small.
@@ -183,6 +184,7 @@ export async function settingsView(el, params, q = {}) {
     if (!box.value.trim()) box.value = defaultPrivacyText(s.schoolName, s.registration.fields);
     box.focus();
   });
+  if (editable) examIntegrityCards(el, q).catch((err) => toast(err.message, 'error')); // Exam integrity; rubrics shared with every teacher (LMS-PL-14, LMS-PL-16)
   // Opened from elsewhere at one part (#/settings?section=registration).
   if (q.section) el.querySelector(`#${CSS.escape(q.section)}`)?.scrollIntoView({ block: 'start' });
   el.querySelector('#logo-reset')?.addEventListener('click', () => {

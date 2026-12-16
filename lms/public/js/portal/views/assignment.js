@@ -6,6 +6,7 @@ import { ctx, pageHead } from '../../shell.js';
 import { icon, CATEGORY_ICON } from '../../icons.js';
 import { richText, taskDialog } from './classes.js';
 import { classLabel } from '../common.js';
+import { rubricCard, rubricGrid, readMarks, watchMarks, attachRubricDialog } from './rubrics.js';
 
 const fileLink = (f) => html`<a class="attach" href="/api/files/${f.id}" target="_blank" rel="noopener">${icon(CATEGORY_ICON[f.category] || 'file', 16)} ${f.name} <span class="muted small">${fmtSize(f.size)}</span></a>`;
 
@@ -16,14 +17,16 @@ export async function assignmentView(el, { id }) {
   const back = [['/classes', ctx.user?.role === 'student' ? 'My classes' : 'My sections'], [`/classes/${a.class.id}/activities`, classLabel(a.class)]];
   mount(el, html`
     ${pageHead(html`${a.title} ${a.published ? '' : statusBadge('pending', 'Draft')}`, html`${a.class.course.title} · ${a.inClass ? `Done in class${a.dueAt ? `, ${fmtDateTime(a.dueAt)}` : ''}` : dueText(a.dueAt)}${a.allowLate ? ' · late work accepted' : ''} · ${a.points} points`,
-      teacher ? html`<button class="btn primary" id="scores">${icon('edit', 16)} Enter scores</button><button class="btn" id="edit">${icon('edit', 16)} Edit</button><button class="btn danger ghost" id="delete">${icon('trash', 16)} Delete</button>` : '', back)}
+      teacher ? html`<button class="btn primary" id="scores">${icon('edit', 16)} Enter scores</button><button class="btn" id="rubric">${icon('table', 16)} ${a.rubric ? 'Rubric' : 'Attach a rubric'}</button><button class="btn" id="edit">${icon('edit', 16)} Edit</button><button class="btn danger ghost" id="delete">${icon('trash', 16)} Delete</button>` : '', back)}
     ${a.instructions ? html`<section class="card"><h2>Instructions</h2><p class="pre">${richText(a.instructions)}</p></section>` : ''}
+    ${a.rubric ? rubricCard(a.rubric, { points: a.points, marks: !teacher && a.mine?.score != null && a.mine.rubricMarks?.score === a.mine.score ? a.mine.rubricMarks : null, heading: !teacher && a.mine?.score != null && a.mine.rubricMarks?.score === a.mine.score ? 'How your work was marked' : 'Rubric' }) : ''}
     <div id="work" style="margin-top:16px"></div>`);
   const work = el.querySelector('#work');
   const redraw = () => assignmentView(el, { id });
   if (teacher) {
     teacherPart(work, a, redraw);
     el.querySelector('#scores').addEventListener('click', () => scoresDialog(a, redraw));
+    el.querySelector('#rubric').addEventListener('click', () => attachRubricDialog(a, redraw).catch((err) => toast(err.message, 'error')));
     el.querySelector('#edit').addEventListener('click', async () => taskDialog(a.class, a, redraw, await api.get('/api/activity-types')));
     el.querySelector('#delete').addEventListener('click', async () => {
       const n = a.inClass ? a.roster.filter((r) => r.score != null).length : a.submissions.length;
@@ -104,10 +107,14 @@ function teacherPart(el, a, redraw) {
     const scored = a.roster.filter((r) => r.score != null);
     mount(el, html`
       <div class="stats small"><div><small>Scored</small><strong>${scored.length}/${a.roster.length}</strong></div></div>
-      ${a.roster.length ? html`<div class="card scroll-x"><table class="table"><thead><tr><th>Student</th><th>Score</th></tr></thead>
+      ${a.roster.length ? html`<div class="card scroll-x"><table class="table"><thead><tr><th>Student</th><th>Score</th>${a.rubric ? html`<th></th>` : ''}</tr></thead>
         <tbody>${a.roster.map((r) => html`<tr><td><span class="author"><span class="avatar">${initials(r.name)}</span><span><strong>${r.name}</strong><small>${r.studentNo}</small></span></span></td>
-          <td>${r.score != null ? html`<strong>${r.score}/${a.points}</strong>` : html`<span class="muted">—</span>`}</td></tr>`)}</tbody></table></div>
-        <p class="hint">Done in class: choose <strong>Enter scores</strong> to type everyone's score at once.</p>` : empty('No students yet')}`);
+          <td>${r.score != null ? html`<strong>${r.score}/${a.points}</strong>` : html`<span class="muted">—</span>`}</td>${a.rubric ? html`<td class="row-actions"><button class="btn sm ${r.score == null ? 'primary' : ''}" data-rubric-for="${r.id}">${r.score == null ? 'Mark with rubric' : 'Change'}</button></td>` : ''}</tr>`)}</tbody></table></div>
+        <p class="hint">Done in class: choose <strong>Enter scores</strong> to type everyone's score at once${a.rubric ? ', or mark one student at a time with the rubric' : ''}.</p>` : empty('No students yet')}`);
+    el.querySelectorAll('[data-rubric-for]').forEach((b) => b.addEventListener('click', () => {
+      const r = a.roster.find((x) => x.id === b.dataset.rubricFor);
+      rubricOnlyDialog(a, r, subs.find((x) => x.student?.id === r.id), redraw);
+    }));
     return;
   }
   mount(el, html`
@@ -131,7 +138,7 @@ function teacherPart(el, a, redraw) {
   // Grade one submission; "Save and next" moves to the next one still to grade (like Canvas's SpeedGrader).
   const grade = (s) => {
     const next = () => subs.find((x) => x.id !== s.id && x.score == null);
-    modal({
+    const { form: dlg } = modal({
       title: `${s.student.name}: ${a.title}`,
       subtitle: s.submittedAt ? `Handed in ${fmtDateTime(s.submittedAt)}${s.late ? ' (late)' : ''}` : 'Scored without a hand-in',
       wide: true,
@@ -141,8 +148,9 @@ function teacherPart(el, a, redraw) {
         ${s.file?.category === 'pdf' ? html`<iframe src="/api/files/${s.file.id}" style="width:100%;height:50vh;border:1px solid var(--border);border-radius:8px" title="${s.file.name}"></iframe>` : ''}
         ${s.file?.category === 'image' ? html`<img src="/api/files/${s.file.id}" alt="" style="max-width:100%;border-radius:8px" />` : ''}
         ${s.link ? html`<p><a href="${s.link}" target="_blank" rel="noopener">${s.link}</a></p>` : ''}
+        ${a.rubric ? html`<div><strong>${a.rubric.title}</strong> <span class="muted small" id="rubric-sum"></span></div>${rubricGrid(a.rubric, { name: 'rb', marks: s.rubricMarks?.score === s.score ? s.rubricMarks : null })}` : ''}
         <div class="grid two">
-          <label class="field"><span>Score (out of ${a.points})</span><input type="number" name="score" min="0" max="${a.points}" step="0.5" value="${s.score ?? ''}" /></label>
+          <label class="field"><span>Score (out of ${a.points})</span><input type="number" name="score" min="0" max="${a.points}" step="0.5" value="${s.score ?? ''}" />${a.rubric ? html`<span class="hint">Filled in from the levels you choose.</span>` : ''}</label>
           <label class="field check" style="align-self:end"><input type="checkbox" name="andNext" ${next() ? 'checked' : 'disabled'} /> <span>Then open the next one to grade</span></label>
         </div>
         <span class="hint">Leave the score blank to return the work so the student can hand it in again.</span>
@@ -151,14 +159,25 @@ function teacherPart(el, a, redraw) {
       submitLabel: 'Save',
       async onSubmit(form) {
         const v = formData(form);
-        await api.post(`/api/submissions/${s.id}/grade`, v);
-        s.score = v.score === '' ? null : Number(v.score);
+        const marks = a.rubric ? readMarks(form, a.rubric, 'rb') : null;
+        // Levels chosen: the rubric gives the score. None chosen (or the score cleared to return the work): scored as typed.
+        if (marks && Object.keys(marks.levels).length && v.score !== '') {
+          const saved = await api.post(`/api/assignments/${a.id}/rubric-grade`, { studentId: s.student.id, ...marks, feedback: v.feedback });
+          Object.assign(s, { score: saved.score, rubricMarks: saved.rubricMarks, feedback: saved.feedback });
+        } else {
+          await api.post(`/api/submissions/${s.id}/grade`, v);
+          s.score = v.score === '' ? null : Number(v.score);
+        }
         toast('Saved.');
         const n = v.andNext && next();
         if (n) setTimeout(() => grade(n), 50);
         else redraw();
       },
     });
+    if (a.rubric) {
+      const score = dlg.querySelector('[name=score]');
+      watchMarks(dlg, a.rubric, 'rb', { points: a.points, scale: a.rubric.scale !== false, out: dlg.querySelector('#rubric-sum'), onChange: (r, picked) => { if (picked) score.value = r.score; } });
+    }
   };
   el.querySelectorAll('[data-grade]').forEach((b) => b.addEventListener('click', () => grade(subs.find((x) => x.id === b.dataset.grade))));
 }
@@ -181,4 +200,25 @@ function scoresDialog(a, redraw) {
       redraw();
     },
   });
+}
+
+// Mark one student with the rubric where nothing was handed in (work done in class or on paper).
+function rubricOnlyDialog(a, student, sub, redraw) {
+  const { form } = modal({
+    title: `${student.name}: ${a.title}`,
+    subtitle: `${a.rubric.title} · out of ${a.points}`,
+    wide: true,
+    body: html`<div class="stack tight">
+      ${rubricGrid(a.rubric, { name: 'rb', marks: sub?.rubricMarks?.score === sub?.score ? sub?.rubricMarks : null })}
+      <p><strong id="rubric-sum"></strong></p>
+      <label class="field"><span>Feedback</span><textarea name="feedback">${sub?.feedback || ''}</textarea></label>
+    </div>`,
+    submitLabel: 'Save',
+    async onSubmit(f) {
+      await api.post(`/api/assignments/${a.id}/rubric-grade`, { studentId: student.id, ...readMarks(f, a.rubric, 'rb'), feedback: f.querySelector('[name=feedback]').value });
+      toast('Saved.');
+      redraw();
+    },
+  });
+  watchMarks(form, a.rubric, 'rb', { points: a.points, scale: a.rubric.scale !== false, out: form.querySelector('#rubric-sum') });
 }
