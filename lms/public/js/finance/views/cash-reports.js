@@ -81,7 +81,7 @@ export async function cashReportsView(el, _p, query) {
       <span data-for="day"><input type="date" name="date" value="${p.date || today()}" aria-label="Day" /></span>
       <span data-for="month"><input type="month" name="month" value="${p.month || today().slice(0, 7)}" aria-label="Month" /></span>
       <span data-for="year"><input type="number" name="year" value="${p.year || today().slice(0, 4)}" min="2000" max="2100" style="width:100px" aria-label="Year" /></span>
-      <span data-for="range"><label>From <input type="date" name="from" value="${p.from}" /></label> <label>to <input type="date" name="to" value="${p.to}" /></label></span>
+      <span data-for="range" class="range"><label>From <input type="date" name="from" value="${p.from}" /></label> <label>to <input type="date" name="to" value="${p.to}" /></label></span>
       <button class="btn">Show</button></form>`;
   const status = cur
     ? html`<div class="notice ok">${icon('checkCircle')}<p><strong>${tab === 'acic' ? `ACIC ${cur.no} issued` : 'Certified'}${cur.version > 1 ? ` (version ${cur.version})` : ''}</strong> by ${cur.certifiedBy.name} on ${fmtDate(cur.certifiedBy.date || manilaDate(cur.certifiedBy.at))}.${cur.doc.certs.find((c) => c.role === 'noted') ? ` Noted by ${cur.doc.certs.find((c) => c.role === 'noted').name}.` : ''} Print, CSV and Excel give this copy, with the names as signed.</p></div>
@@ -93,7 +93,7 @@ export async function cashReportsView(el, _p, query) {
     ${tabs}
     ${picker}
     ${status}
-    <div class="card"><div class="card-head"><h2>${r.title}</h2><span class="muted">${r.period.label}</span></div>
+    <div class="card ${(r.doc.tables || []).some((t) => t.columns.length > 7) ? 'f-landscape' : ''}"><div class="card-head"><h2>${r.title}</h2><span class="muted">${r.period.label}</span></div>
       ${infoGrid(r.doc.header.filter(([k]) => k !== 'Entity name').map(([k, v]) => [k, typeof v === 'number' ? num(v) : v]))}
       ${r.doc.ledger ? html`<div class="notice ${r.doc.ledger.agrees ? 'ok' : 'bad'}">${icon(r.doc.ledger.agrees ? 'checkCircle' : 'alert')}<p>${r.doc.notes[0]}</p></div>` : ''}
       ${docTables(r.doc)}

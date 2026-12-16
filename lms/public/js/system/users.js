@@ -26,7 +26,7 @@ export async function usersView(el, params, q) {
   mount(el, html`
     <header class="page-head">
       <div><h1>Users &amp; Access</h1><p class="muted">Who can sign in to ATLAS, and what each account type can do.</p></div>
-      <div class="actions"><button class="btn primary" id="add-user">+ Add user</button></div>
+      <div class="actions"><button class="btn primary" id="add-user">${icon('plus', 16)} Add user</button></div>
     </header>
     <section class="card scroll-x">
       <form class="toolbar" id="filter">

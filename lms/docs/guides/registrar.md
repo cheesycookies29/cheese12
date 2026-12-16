@@ -121,7 +121,7 @@ You can also open the section under **Sections**: it lists *Enrolled*, *Pending 
 
 ### Add a student to a section yourself
 
-1. Open **Admin panel → Enrollment requests** and choose **+ Add a student to a section** (or open the student and choose **+ Add to a section**, or open the section and choose **+ Add a student**).
+1. Open **Admin panel → Enrollment requests** and choose **Add a student to a section** (or open the student and choose **Add to a section**, or open the section and choose **Add a student**).
 2. Choose the **Student** and the **Section**. Fill in **Note (optional)** if useful, for example *Cross-enrollee*.
 3. Tick **Override the rules: prerequisites, unit limit, schedule conflicts and a full section** only when you mean to.
 4. Choose **Add**.
@@ -142,7 +142,7 @@ The result: an admitted student gets a student number, is told on the bell at th
 
 ### Add a student account
 
-1. Open **Admin panel → Students** and choose **+ Add student**.
+1. Open **Admin panel → Students** and choose **Add student**.
 2. Fill in **Full name** and **Username**. Leave **Student number** blank to number the student automatically. Choose the **Program** and **Year level**, and the **Campus** if your school has several.
 3. Type a **Temporary password** of at least 8 characters, and leave **Ask them to choose their own password when they first sign in** ticked.
 4. Choose **Save** and give the username and password to the student.
@@ -153,7 +153,7 @@ On the student's page you can **Edit** the account (or set it to *Disabled (cann
 
 There is no "copy last term's sections" yet: each section of the new term is added by hand.
 
-1. Open **Admin panel → Terms** and choose **+ Add term**.
+1. Open **Admin panel → Terms** and choose **Add term**.
 2. Fill in the **Name** (for example *1st Semester 2026–2027*), **Enrollment opens** and **Enrollment closes**, **Classes start** and **Classes end**. Add a **Drop deadline** if students may drop classes themselves only until a date.
 3. Leave **Status** on *Active*. Tick **Current term** now, or later when you are ready to switch everyone over (open the term with **Edit** and tick it then).
 4. Choose **Save**.
@@ -163,7 +163,7 @@ There is no "copy last term's sections" yet: each section of the new term is add
 Then open its sections:
 
 1. Open **Sections** and choose the new term in the term list at the top.
-2. Choose **+ Add section**. Choose the **Course**, type the **Section** name (for example *A*), check the **Term**, and set the **Capacity**.
+2. Choose **Add section**. Choose the **Course**, type the **Section** name (for example *A*), check the **Term**, and set the **Capacity**.
 3. Choose the **Teacher**, the **Room**, the days under **Meets on**, and the times **From** and **To**.
 4. Leave **Status** on *Open for enrollment*. Type an **Enrollment key** only if students must enter one to request the section.
 5. Choose **Save**. Repeat steps 2–5 for every section of the term.
@@ -194,8 +194,8 @@ Lessons, resources, assignments and quizzes arrive as drafts for the section's t
 
 ### Keep the catalog
 
-- **Courses**: choose **+ Add course**. Give the **Code**, **Title**, **Units**, the **Prerequisites (must be passed first)** and the **Programs that take this course**. A course with sections cannot be deleted; set its **Status** to *Retired (no new sections)* instead.
-- **Programs**: choose **+ Add program** with its **Code** and **Name**. A program with students in it cannot be deleted.
+- **Courses**: choose **Add course**. Give the **Code**, **Title**, **Units**, the **Prerequisites (must be passed first)** and the **Programs that take this course**. A course with sections cannot be deleted; set its **Status** to *Retired (no new sections)* instead.
+- **Programs**: choose **Add program** with its **Code** and **Name**. A program with students in it cannot be deleted.
 
 ### Post a term's grades
 
@@ -587,13 +587,13 @@ To write first to a student, parent or teacher at your campus, choose **New**, t
 
 A free seat gives *Pending approval* (or *Enrolled* when approval is off); no seat puts the student on the waitlist if waitlists are on and not full. The rules and limits are set by an administrator under **Settings & branding → Enrollment rules**.
 
-**A student says enrollment is closed. Can I still enroll them?** Yes. Add them yourself with **+ Add a student to a section**: the window, the key and *Closed* sections do not stop you.
+**A student says enrollment is closed. Can I still enroll them?** Yes. Add them yourself with **Add a student to a section**: the window, the key and *Closed* sections do not stop you.
 
 **Why did a student move from the waitlist to *Pending approval*?** A seat freed up and they were first in line. Because requests need approval, they wait for you to approve them.
 
 **Can students drop classes themselves?** They can withdraw a pending or waitlisted request at any time, and drop an enrolled class until the term's drop deadline. After that, you drop it for them.
 
-**Can I copy last term's sections into the new term?** Not yet. Add each section with **+ Add section**.
+**Can I copy last term's sections into the new term?** Not yet. Add each section with **Add section**.
 
 **Why can't I delete a term, course or program?** A term with sections or with any record of it (grades on students' records, fee schedules, assessments), a course with sections or listed as another course's prerequisite, and a program with students or still named by a curriculum, a course or a fee schedule cannot be deleted: ATLAS says what still uses it. Archive the term or retire the course instead.
 

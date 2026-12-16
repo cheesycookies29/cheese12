@@ -55,7 +55,7 @@ export async function homeView(el) {
                 <span class="item-ic ${a.overdue ? 'danger' : a.kind === 'quiz' ? 'info' : ''}">${icon(kindIcon(a))}</span>
                 <span class="grow"><strong>${a.title}</strong><small>${a.class?.course.code} · ${a.kind === 'quiz' ? `Quiz${a.quiz?.timeLimit ? `, ${a.quiz.timeLimit} min` : ''}` : 'Assignment'} · ${a.points} pts</small></span>
                 <span class="badge ${a.overdue ? 'red' : 'gray'}">${dueText(a.dueAt, a.kind === 'quiz' ? 'Closes' : 'Due')}</span></a>`)}</div>`
-                : html`<p class="muted">You're all caught up. 🎉</p>`}
+                : html`<p class="muted">You're all caught up.</p>`}
               ${d.upcoming?.length ? html`<h3>Opening soon</h3><div class="list">${d.upcoming.map((a) => html`<a class="list-item" href="${activityHref(a)}"><span class="item-ic">${icon('clock')}</span><span class="grow"><strong>${a.title}</strong><small>${a.class?.course.code} · opens ${dueText(a.opensAt, '').trim()}</small></span></a>`)}</div>` : ''}
             </section>`) : ''}
         <section>

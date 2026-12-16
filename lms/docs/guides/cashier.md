@@ -193,7 +193,7 @@ To cancel a receipt you issued that is not yet on an RCD, choose **Cancel** on i
 
 A student's order of payment comes from Academic, with a number (*OP2026-00001*): from their assessment (the registrar makes it once free higher education is decided, with the fees still to pay after it and scholarships), or from a document request with a fee (a transcript, a certificate: made with the request). The **For** column says which (*Assessment* and the term, or *Document request* and its reference). The student brings the number.
 
-1. Open **Orders of payment**. The **To be paid** tab lists the unpaid and partly paid ones at your campus, oldest first; type the number or the student's name and choose **Find**.
+1. Open **Orders of payment**. The **To be paid** tab lists the unpaid and partly paid ones at your campus, oldest first; type the number or the student's name and choose **Show**.
 2. Choose **Receive payment** on the row (or open it and choose **Receive payment**).
 3. Check the **Amount received** (the balance; a smaller amount pays the fees in order), the **Date** and the **Mode** (with the check number and bank for a check). If the fees are in more than one fund, pick the **Fund cluster**: one receipt per fund.
 4. Choose **Issue O.R.**. The receipt comes from your booklet for that fund and opens ready to print.

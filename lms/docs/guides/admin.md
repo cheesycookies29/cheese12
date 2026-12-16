@@ -64,7 +64,7 @@ The Dashboard opens with a *Getting started* note. Add a term, courses and secti
 
 ### Add an administrator, registrar, dean or other staff account
 
-1. Under **System**, choose **Users & Access → + Add user**.
+1. Under **System**, choose **Users & Access → Add user**.
 2. Type the **Full name** and **Username** (3 to 40 lowercase letters, numbers, dots, dashes or underscores), and choose the **Account type**: the line under it says what that type can do. Any staff type can be made here: Administrator, Registrar, Dean / Program chair, Teacher, HR Manager, Payroll Officer, the Finance offices or Staff.
 3. Type the **Email** (needed to link a teacher, registrar, dean, administrator or officer to Keycloak), and tick the campuses under **Works at**. Administrators always reach every campus.
 4. Keep the **Temporary password** ATLAS suggests (**New** makes another) and give it to the person privately. They choose a new password at first sign-in.
@@ -74,7 +74,7 @@ Students and parents are added from **Students** and **Parents & guardians**. HR
 
 ### Add a teacher or a student
 
-1. Choose **Teachers → + Add teacher**, or **Students → + Add student**.
+1. Choose **Teachers → Add teacher**, or **Students → Add student**.
 2. Fill in the name, username and email. For a teacher, add the **Department** and **Employee number**. For a student, choose the **Program** and **Year level**; leave **Student number** blank to number them automatically.
 3. Choose the campus (students belong to one campus; teachers can work at several).
 4. Type a **Temporary password** and choose **Save**.
@@ -255,12 +255,12 @@ The result: the form asks exactly those fields, and the built-in privacy notice 
 
 ### Set up programs, courses, terms and sections
 
-Programs, courses and terms have an **+ Add** button, and **Edit** and **Delete** on every row. A section is edited or deleted from its own page (choose its row, then **Edit section** or **Delete**).
+Programs, courses and terms have an **Add** button (**Add program**, **Add course**, **Add term**), and **Edit** and **Delete** on every row. A section is edited or deleted from its own page (choose its row, then **Edit section** or **Delete**).
 
-1. **Programs → + Add program**: a **Code** (e.g. BSIT) and **Name**, and, with more than one campus, the campuses it is **Offered at** (none ticked: every campus; Create Student Account lists a campus's programs).
-2. **Courses → + Add course**: the **Code**, **Title**, **Units**, **Prerequisites (must be passed first)** and the programs that take it.
-3. **Terms → + Add term**: the name, the enrollment window, the **Drop deadline**, the class dates, and **Current term**.
-4. **Sections → + Add section**: the course, section name, term, **Capacity**, **Teacher**, room, days and times, and optionally an **Enrollment key**.
+1. **Programs → Add program**: a **Code** (e.g. BSIT) and **Name**, and, with more than one campus, the campuses it is **Offered at** (none ticked: every campus; Create Student Account lists a campus's programs).
+2. **Courses → Add course**: the **Code**, **Title**, **Units**, **Prerequisites (must be passed first)** and the programs that take it.
+3. **Terms → Add term**: the name, the enrollment window, the **Drop deadline**, the class dates, and **Current term**.
+4. **Sections → Add section**: the course, section name, term, **Capacity**, **Teacher**, room, days and times, and optionally an **Enrollment key**.
 
 A course or term that has sections cannot be deleted: set the course to **Retired (no new sections)** or the term to **Archived (hidden from students)**. A section with enrollment records cannot be deleted; set it to **Cancelled (drops everyone)**. See [the registrar's guide](registrar) for the rest.
 
@@ -874,11 +874,11 @@ No, and no web page can: a browser cannot stop someone opening another applicati
 
 | Account type | Made in |
 |---|---|
-| Administrator, Registrar, Dean / Program chair | System → Users & Access → + Add user |
+| Administrator, Registrar, Dean / Program chair | System → Users & Access → Add user |
 | Teacher, Student | Admin panel → Teachers, Students (or Applicants) |
 | Parent / Guardian | Admin panel → Parents & guardians |
-| HR Manager, Payroll Officer, Staff | ATLAS People, on the employee's record, or System → Users & Access → + Add user |
-| Chief Accountant, Budget Officer, Cashier, Supply & Property Officer, Approving Officer | ATLAS Finance → Finance settings, or System → Users & Access → + Add user |
+| HR Manager, Payroll Officer, Staff | ATLAS People, on the employee's record, or System → Users & Access → Add user |
+| Chief Accountant, Budget Officer, Cashier, Supply & Property Officer, Approving Officer | ATLAS Finance → Finance settings, or System → Users & Access → Add user |
 | Job applicant | Nobody: people outside the school sign up themselves from **Job openings** on the ATLAS home page, while an opening is Open to all. HR extends or removes them in People → Recruitment → Applicant accounts |
 
 **Can teachers set their own grade weights?** Yes, if you choose **Each teacher, within limits** under **Activity types & grading → Who sets the weights**, with a range for each type, the required types and whether they may add their own. It applies from the next term to start; see [Choose who sets the grade weights](#choose-who-sets-the-grade-weights).

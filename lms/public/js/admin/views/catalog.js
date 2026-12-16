@@ -1,6 +1,7 @@
 // Courses, terms and programs.
 import { api } from '../../api.js';
 import { html, mount, modal, toast, statusBadge, fmtDate, option, formData, confirmDialog, empty } from '../../ui.js';
+import { icon } from '../../icons.js';
 import { pageHead, ctx } from '../../shell.js';
 import { userCan } from '/shared/roles.js';
 import { lookups, filterRows } from '../common.js';
@@ -30,7 +31,7 @@ export async function coursesView(el) {
   const { courses, programs } = await lookups('courses', 'programs');
   const redraw = () => coursesView(el);
   mount(el, html`
-    ${pageHead('Courses', 'The catalog. A course is offered in a term through one or more sections.', mayEdit() ? html`<button class="btn primary" id="add">+ Add course</button>` : '')}
+    ${pageHead('Courses', 'The catalog. A course is offered in a term through one or more sections.', mayEdit() ? html`<button class="btn primary" id="add">${icon('plus', 16)} Add course</button>` : '')}
     ${courses.length ? html`
       <div class="toolbar"><input type="search" aria-label="Search code or title" placeholder="Search code or title" /><span class="spacer"></span><span class="muted" id="shown">${courses.length} shown</span></div>
       <div class="card scroll-x"><table class="table">
@@ -75,7 +76,7 @@ export async function termsView(el) {
   const terms = await api.get('/api/admin/terms');
   const redraw = () => termsView(el);
   mount(el, html`
-    ${pageHead('Terms', 'Semesters or quarters. Students can request sections only while a term’s enrollment window is open.', mayEdit() ? html`<button class="btn primary" id="add">+ Add term</button>` : '')}
+    ${pageHead('Terms', 'Semesters or quarters. Students can request sections only while a term’s enrollment window is open.', mayEdit() ? html`<button class="btn primary" id="add">${icon('plus', 16)} Add term</button>` : '')}
     ${terms.length ? html`<div class="card scroll-x"><table class="table">
       <thead><tr><th>Term</th><th>Enrollment window</th><th>Drop deadline</th><th>Classes</th><th>Sections</th><th></th></tr></thead>
       <tbody>${terms.map((t) => html`<tr><td><strong>${t.name}</strong> ${t.current ? statusBadge('enrolled', 'Current') : ''} ${t.status === 'archived' ? statusBadge('archived') : ''}</td>
@@ -116,7 +117,7 @@ export async function programsView(el) {
   const campusNames = (ids) => (ids?.length ? ids.map((id) => campuses.find((c) => c.id === id)?.name).filter(Boolean).join(', ') || 'Other campuses' : 'Every campus');
   const redraw = () => programsView(el);
   mount(el, html`
-    ${pageHead('Programs', 'Degree or strand a student belongs to, e.g. BS Information Technology.', mayEdit() ? html`<button class="btn primary" id="add">+ Add program</button>` : '')}
+    ${pageHead('Programs', 'Degree or strand a student belongs to, e.g. BS Information Technology.', mayEdit() ? html`<button class="btn primary" id="add">${icon('plus', 16)} Add program</button>` : '')}
     ${programs.length ? html`<div class="card scroll-x"><table class="table">
       <thead><tr><th>Program</th><th>Offered at</th><th>Active students</th><th></th></tr></thead>
       <tbody>${programs.map((p) => html`<tr><td><strong class="mono">${p.code}</strong> ${p.name}<small>${p.description}</small></td><td>${campusNames(p.campusIds)}</td><td>${p.students}</td>${rowActions(p)}</tr>`)}</tbody>

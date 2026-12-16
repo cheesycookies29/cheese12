@@ -58,7 +58,7 @@ export async function plantillaListView(el, _params, query) {
           <tbody>${list.map(rowHtml)}</tbody>
           <tfoot><tr><td><strong>Total, all items</strong> · ${t.items} item${t.items === 1 ? '' : 's'}${t.unfunded ? html`<small class="block muted">Unfunded included</small>` : ''}</td><td></td><td></td><td></td><td class="num" data-label="Authorized a year, all items"><strong>${money(t.authorized + t.authorizedUnfunded)}</strong></td><td class="num" data-label="Actual a year"><strong>${money(t.actual)}</strong></td></tr></tfoot>
         </table>`
-      : html`<p class="muted" style="margin:12px 0">No items match.${f.status === '' && all.some((r) => r.status === 'abolished') ? ' Abolished items are hidden: pick Abolished or All under status to see them.' : ''}</p>`);
+      : html`<p class="muted" style="margin:16px 20px">No items match.${f.status === '' && all.some((r) => r.status === 'abolished') ? ' Abolished items are hidden: pick Abolished or All under status to see them.' : ''}</p>`);
     el.querySelector('#pl-count').textContent = `${list.length} of ${all.filter((r) => r.status !== 'abolished').length} items${all.some((r) => r.status === 'abolished') ? ` (and ${all.filter((r) => r.status === 'abolished').length} abolished)` : ''}`;
     const qs = queryOf(f);
     el.querySelector('#export').href = `/api/hris/plantilla/export${qs ? `?${qs}` : ''}`;
@@ -73,7 +73,7 @@ export async function plantillaListView(el, _params, query) {
       ${res.canEdit ? html`<button class="btn" id="signatories">${icon('edit', 16)} Signatories</button><a class="btn primary" href="#/plantilla/new">${icon('plus', 16)} Record an item</a>` : ''}`)}
     ${review ? html`<div class="notice"><p><strong>${review}</strong> item${review === 1 ? '' : 's'} to review: recorded from item numbers typed on employee records before the register, or named by more than one record. <a href="#/plantilla?status=review" id="show-review">Show them</a>.</p></div>` : ''}
     <div class="stats" id="pl-stats"></div>
-    ${all.length ? html`<section class="card">
+    ${all.length ? html`
       <div class="toolbar pl-filters">
         <input type="search" id="q" placeholder="Search item no., position, incumbent…" value="${f.q}" aria-label="Search" />
         ${ch.campuses.length > 1 ? html`<select id="campusId" aria-label="Campus"><option value="">All my campuses</option>${ch.campuses.map((c) => option(c.id, c.name, f.campusId === c.id))}</select>` : ''}
@@ -82,8 +82,7 @@ export async function plantillaListView(el, _params, query) {
         <select id="status" aria-label="Status"><option value="">Filled, vacant and unfunded</option>${ITEM_STATUSES.map(([k, l]) => option(k, l, f.status === k))}<option value="review" ${f.status === 'review' ? 'selected' : ''}>To review</option><option value="all" ${f.status === 'all' ? 'selected' : ''}>All, with abolished</option></select>
         <select id="salaryGrade" aria-label="Salary grade"><option value="">All salary grades</option>${grades.map((g) => option(g, `SG ${g}`, Number(f.salaryGrade) === g))}</select>
       </div>
-      <div id="pl-table" class="scroll-x"></div>
-    </section>` : html`<div class="card empty">${icon('layers', 40)}<h2>No plantilla items yet</h2><p>Record each position as DBM approved it: its item number, title, salary grade, office and fund source. Then link each incumbent to their item.</p>${res.canEdit ? html`<p><a class="btn primary" href="#/plantilla/new">${icon('plus', 16)} Record an item</a></p>` : ''}</div>`}`);
+      <section id="pl-table" class="card scroll-x"></section>` : html`<div class="card empty">${icon('layers', 40)}<h2>No plantilla items yet</h2><p>Record each position as DBM approved it: its item number, title, salary grade, office and fund source. Then link each incumbent to their item.</p>${res.canEdit ? html`<p><a class="btn primary" href="#/plantilla/new">${icon('plus', 16)} Record an item</a></p>` : ''}</div>`}`);
   el.querySelector('#signatories')?.addEventListener('click', () => signatoriesModal());
   if (!all.length) {
     mount(el.querySelector('#pl-stats'), '');

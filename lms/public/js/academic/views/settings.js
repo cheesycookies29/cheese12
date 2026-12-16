@@ -125,7 +125,7 @@ export async function settingsView(el) {
     if (e.target.closest('#add-band')) {
       const tbody = scaleForm.querySelector('tbody');
       const n = Date.now();
-      tbody.insertAdjacentHTML('beforeend', `<tr data-i="${n}"><td><input type="number" name="min-${n}" min="0" max="100" step="0.01" aria-label="From (%)" required /></td><td><input type="number" name="grade-${n}" min="1" max="5" step="0.25" aria-label="Grade" required /></td><td><input name="remark-${n}" aria-label="Description" /></td><td><button type="button" class="icon-btn danger" data-del-band="${n}" aria-label="Remove this band">×</button></td></tr>`);
+      tbody.insertAdjacentHTML('beforeend', `<tr data-i="${n}"><td><input type="number" name="min-${n}" min="0" max="100" step="0.01" aria-label="From (%)" required /></td><td><input type="number" name="grade-${n}" min="1" max="5" step="0.25" aria-label="Grade" required /></td><td><input name="remark-${n}" aria-label="Description" /></td><td><button type="button" class="icon-btn danger" data-del-band="${n}" aria-label="Remove this band">${icon('x', 16)}</button></td></tr>`);
       tbody.querySelector(`[name=min-${n}]`).focus();
     }
     if (e.target.closest('#default-scale') && (await confirmDialog('Put back the default scale (1.00 from 97% down to 5.00 below 75%, passing at 3.00)? Posted grades keep their equivalent.', { confirmLabel: 'Restore' }))) {

@@ -1,6 +1,7 @@
 // Sections: a course offered in a term, with a teacher, meeting times and seats.
 import { api } from '../../api.js';
 import { html, mount, modal, toast, statusBadge, option, formData, confirmDialog, empty } from '../../ui.js';
+import { icon } from '../../icons.js';
 import { pageHead, ctx, badgesChanged } from '../../shell.js';
 import { userCan } from '/shared/roles.js';
 import { DAYS } from '/shared/schedule.js';
@@ -64,7 +65,7 @@ export async function sectionsView(el, params, query) {
   const termId = query.termId || currentTermId(terms);
   const sections = termId ? await api.get(`/api/admin/sections?termId=${termId}`) : [];
   mount(el, html`
-    ${pageHead('Sections', `Courses offered at ${ctx.info.campusName || 'this campus'}: teacher, schedule, seats and waitlist.`, mayEdit() && terms.length && courses.length ? html`<button class="btn primary" id="add">+ Add section</button>` : '')}
+    ${pageHead('Sections', `Courses offered at ${ctx.info.campusName || 'this campus'}: teacher, schedule, seats and waitlist.`, mayEdit() && terms.length && courses.length ? html`<button class="btn primary" id="add">${icon('plus', 16)} Add section</button>` : '')}
     ${!terms.length || !courses.length ? html`<div class="notice"><p>Add a <a href="#/terms">term</a> and some <a href="#/courses">courses</a> first.</p></div>` : ''}
     <div class="toolbar">${terms.length ? termSelect(terms, termId, { label: 'Term' }) : ''}<input type="search" aria-label="Search course, teacher or room" placeholder="Search course, teacher or room" /><span class="spacer"></span><span class="muted" id="shown">${sections.length} shown</span></div>
     ${sections.length ? html`<div class="card scroll-x"><table class="table clickable">
@@ -86,7 +87,7 @@ export async function sectionView(el, { id }) {
   const inGroup = (key) => s.roster.filter((e) => (key === 'dropped' ? ['dropped', 'rejected'].includes(e.status) : e.status === key)).sort((a, b) => (key === 'waitlisted' ? a.position - b.position : a.student.name.localeCompare(b.student.name)));
   mount(el, html`
     ${pageHead(html`${s.course.code} ${s.name} ${statusBadge(s.status)}`, html`${s.course.title} · ${s.term.name} · ${s.course.units} units`, html`
-      ${enrollManage && s.status !== 'cancelled' ? html`<button class="btn primary" id="enroll">+ Add a student</button>` : ''}
+      ${enrollManage && s.status !== 'cancelled' ? html`<button class="btn primary" id="enroll">${icon('plus', 16)} Add a student</button>` : ''}
       ${mayEdit() && s.status !== 'cancelled' ? html`<button class="btn" id="content">Copy or back up content</button>` : ''}
       ${mayEdit() ? html`<button class="btn" id="edit">Edit section</button><button class="btn danger ghost" id="delete">Delete</button>` : ''}`, ['/sections', 'Sections'])}
     <div class="stats">

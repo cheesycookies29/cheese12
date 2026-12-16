@@ -1,6 +1,7 @@
 // Students, applicants, teachers and admin-panel staff.
 import { api } from '../../api.js';
 import { html, mount, modal, toast, statusBadge, timeAgo, fmtDate, option, formData, confirmDialog, empty } from '../../ui.js';
+import { icon } from '../../icons.js';
 import { pageHead, badgesChanged, ctx } from '../../shell.js';
 import { userCan, ROLES, roleLabel } from '/shared/roles.js';
 import { lookups, filterRows, sectionTitle } from '../common.js';
@@ -118,7 +119,7 @@ export async function peopleView(el, { kind }) {
   };
 
   mount(el, html`
-    ${pageHead(k.title, k.sub, mayManage && kind !== 'applicant' ? html`<button class="btn primary" id="add">+ Add ${kind === 'staff' ? 'account' : roleLabel(k.role).toLowerCase()}</button>` : '')}
+    ${pageHead(k.title, k.sub, mayManage && kind !== 'applicant' ? html`<button class="btn primary" id="add">${icon('plus', 16)} Add ${kind === 'staff' ? 'account' : roleLabel(k.role).toLowerCase()}</button>` : '')}
     ${kind === 'applicant' ? html`<p class="hint" style="margin-bottom:12px">Turn the <strong>Register account</strong> button on the ${brandHome()} page on or off, and set the Terms of Use and Privacy Policy students agree to, under <a href="#/settings?section=registration">Settings & branding → Registration</a>.</p>` : ''}
     ${rows.length ? html`
       <div class="toolbar"><input type="search" aria-label="Search" placeholder="Search" /><span class="spacer"></span><span class="muted" id="shown">${rows.length} shown</span></div>
@@ -176,7 +177,7 @@ export async function personView(el, { id }) {
   const enrollments = u.enrollments || [];
   mount(el, html`
     ${pageHead(html`${u.name} ${statusBadge(u.status)}`, `${roleLabel(u.role)} · ${u.username}`, manage ? html`
-      ${u.role === 'student' && u.status === 'active' && userCan(ctx.user, 'enrollment.manage') ? html`<button class="btn primary" id="enroll">+ Add to a section</button>` : ''}
+      ${u.role === 'student' && u.status === 'active' && userCan(ctx.user, 'enrollment.manage') ? html`<button class="btn primary" id="enroll">${icon('plus', 16)} Add to a section</button>` : ''}
       <button class="btn" id="edit">Edit</button><button class="btn" id="reset">Reset password</button>` : '', back)}
     <section class="card"><dl class="info-grid">
       ${u.role === 'student' ? html`${info('Student number', html`<span class="mono">${u.studentNo}</span>`)}${info('Program', u.program ? `${u.program.code} · ${u.program.name}` : '')}${info('Year level', `Year ${u.yearLevel || 1}`)}` : ''}

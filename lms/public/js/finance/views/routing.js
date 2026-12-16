@@ -226,7 +226,7 @@ export async function trackingView(el, _p, query) {
     <form class="toolbar" id="f">
       <select name="kind" aria-label="Document">${option('', 'Every document', !params.kind)}${d.kinds.map((k) => option(k.id, k.label, k.id === params.kind))}</select>
       <select name="office" aria-label="Office">${option('', 'Every office', !params.office)}${d.offices.map((o) => option(o.code, o.name, o.code === params.office))}</select>
-      <label>Reached it from <input type="date" name="from" value="${params.from}" /></label><label>to <input type="date" name="to" value="${params.to}" /></label>
+      <span class="range"><label>Reached it from <input type="date" name="from" value="${params.from}" /></label><label>to <input type="date" name="to" value="${params.to}" /></label></span>
       <label><input type="checkbox" name="overdue" value="1" ${params.overdue ? 'checked' : ''} /> Waiting too long</label>
       <label><input type="checkbox" name="all" value="1" ${params.all ? 'checked' : ''} /> Filed and cancelled too</label>
       <input type="search" name="q" value="${params.q}" placeholder="Number, payee, purpose" aria-label="Search" />
