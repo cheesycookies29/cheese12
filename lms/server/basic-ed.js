@@ -229,9 +229,12 @@ export function registerBasicEdRoutes(route, ctx, { data, save, audit }) {
     // A finalized record: only with a reason, which is kept with what the grades were.
     if (r.status === 'final' && reason.length < 5) fail('This school year is finalized. Give the reason for the correction (it is kept on the record).');
     const before = JSON.stringify(r.rows);
+    // Everything is checked before anything changes: a refused correction leaves no trace on the record.
+    const head = recordHead(body, r);
+    const rows = Array.isArray(body.rows) ? gradeRows(body.rows, r.gradeLevel) : null;
     if (r.status === 'final') r.history.push({ at: iso(), by: user.name, reason, rows: structuredClone(r.rows), generalAverage: summarize(r).generalAverage });
-    Object.assign(r, recordHead(body, r));
-    if (Array.isArray(body.rows)) r.rows = gradeRows(body.rows, r.gradeLevel);
+    Object.assign(r, head);
+    if (rows) r.rows = rows;
     r.updatedAt = iso();
     log(user, `${r.status === 'final' ? `Corrected the finalized record (${reason})` : JSON.stringify(r.rows) === before ? 'Changed the details of the record' : 'Entered grades'}: ${gradeLabel(r.gradeLevel)}, SY ${r.schoolYear}`, l?.id);
     save();
@@ -269,11 +272,13 @@ export function registerBasicEdRoutes(route, ctx, { data, save, audit }) {
     if (!entries.length) fail('Nothing to save.');
     let cells = 0;
     const touched = [];
+    // Every entry is checked before any grade changes, so a refused batch leaves nothing half-saved.
+    const plan = [];
     for (const e of entries) {
       const r = reachRecord(e.recordId, campusId);
       if (r.status === 'final') fail(`${nameOf(byId(data().basicEdLearners, r.learnerId) || { lastName: '?', firstName: '' })}: this school year is finalized. Correct it on the learner's record, with a reason.`);
       const qi = Number(body.quarter) - 1;
-      if (!(qi >= 0 && qi < quartersOf(r.gradeLevel))) fail('Choose the quarter.');
+      if (!(Number.isInteger(qi) && qi >= 0 && qi < quartersOf(r.gradeLevel))) fail('Choose the quarter.');
       for (const [key, val] of Object.entries(e.grades || {})) {
         const [area, part] = String(key).split(' / ');
         const row = r.rows.find((x) => x.area === area);
@@ -281,12 +286,15 @@ export function registerBasicEdRoutes(route, ctx, { data, save, audit }) {
         if (!target || (!part && row.components?.length)) continue;
         const v = checkQuarterGrade(val);
         if (v.error) fail(`${area}${part ? ` (${part})` : ''}: ${v.error}`);
-        if (target.q[qi] !== v.value) cells++;
-        target.q[qi] = v.value;
+        plan.push([target, qi, v.value]);
       }
-      r.updatedAt = iso();
-      touched.push(r);
+      if (!touched.includes(r)) touched.push(r);
     }
+    for (const [target, qi, value] of plan) {
+      if (target.q[qi] !== value) cells++;
+      target.q[qi] = value;
+    }
+    for (const r of touched) r.updatedAt = iso();
     const first = touched[0];
     log(user, `Entered quarter ${body.quarter} grades for ${gradeLabel(first.gradeLevel)} ${first.section}, SY ${first.schoolYear}: ${cells} grade${cells === 1 ? '' : 's'} of ${touched.length} learner${touched.length === 1 ? '' : 's'}`);
     save();

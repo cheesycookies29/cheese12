@@ -293,6 +293,8 @@ The result: the record is listed under **Waiting for a second person**, and you 
 
 ![Correcting a confirmed graduation record: correct a value or cancel the record](registrar-graduation-record.jpg)
 
+A correction keeps to what a confirmation checks: the date of graduation cannot be a day still to come, and the number of the resolution or special order cannot be left empty when the school's wording cites it.
+
 The result: the correction waits for a second person, who chooses **Approve** or **Reject**. Until then the transcript prints the record as it was. **History** on a graduate's row lists every step with who did it, when and why; nothing is deleted, and a cancelled record is kept, marked cancelled.
 
 ### Import old records from a file

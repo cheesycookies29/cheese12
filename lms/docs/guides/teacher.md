@@ -211,7 +211,7 @@ Each student gets that many questions from the pool, picked at random when they 
 
 > **Important:** No web page can stop a student from opening another application, another device, a phone or a book. ATLAS does not lock the computer, and no browser can. These options make copying harder and less useful; they do not replace a proctor in the room. For a high-stakes exam, hold it in a laboratory with someone watching.
 
-**The page-leave log.** When it is on for a quiz, ATLAS records the times a student's quiz page stops being in front (another tab, window or application) and when full screen is left, and shows them on the student's attempt under **Leaving the page**; **Results** shows *Left the page N times*. Students are told on the quiz's start page before they begin. The log shows only that the page was not in front: a notification, a dropped connection or a phone call looks the same. Use it to ask a student what happened, never as proof on its own.
+**The page-leave log.** When it is on for a quiz, ATLAS records the times a student's quiz page stops being in front (another tab, window or application) and when full screen is left, and shows them on the student's attempt under **Leaving the page**; **Results** shows *Left the page N times*. Students are told on the quiz's start page before they begin; an attempt already started when you switch the log on is not recorded, because that student was not told. The log shows only that the page was not in front: a notification, a dropped connection or a phone call looks the same. Use it to ask a student what happened, never as proof on its own.
 
 ### Copy or back up a class's content
 
@@ -225,7 +225,7 @@ Bring last term's lessons, resources, assignments and quizzes into a new class i
 
 ![Copy or back up content: pick the class to copy from](teacher-copy-content.jpg)
 
-Everything arrives as a **draft**, hidden from students until you publish it. Only content is copied: never students' work, scores, quiz attempts, attendance, announcements or access codes. Copying twice adds everything twice; delete what you do not need.
+Everything arrives as a **draft**, hidden from students until you publish it. An activity keeps its type (*Assignment*, *Long Quiz*, a type of your own…) when the new class has a type with that name; otherwise it gets the usual type for an assignment or a quiz, so check the types if the two classes use different weights. Only content is copied: never students' work, scores, quiz attempts, attendance, announcements or access codes. Copying twice adds everything twice; delete what you do not need.
 
 **Save as a file** downloads the whole class as one file to keep as a backup or give to another teacher; **Bring in a file** adds such a file to this class, under the same rules. The file holds the answer keys of your quizzes: keep it where students cannot reach it. Resource files are included up to 10 MB in all; larger ones are named when you save and must be uploaded again by hand.
 

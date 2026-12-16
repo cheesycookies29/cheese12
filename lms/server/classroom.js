@@ -571,7 +571,7 @@ export function registerClassroomRoutes(route, ctx) {
   registerResourceRoutes(route, ctx, { access, files: ctx.files });
   registerAttendanceRoutes(route, ctx, { access, studentsOf });
   registerRubricRoutes(route, ctx, { access, findAssignment }); // LMS-PL-16
-  registerClassContentRoutes(route, ctx, { access, assignmentFields, lessonFields }); // LMS-PL-11
+  registerClassContentRoutes(route, ctx, { access, assignmentFields, lessonFields, typesOf }); // LMS-PL-11
 
   // ?class=<id>: that class's types (they may be its own under the grading policy).
   // ?class= (or ?activity= for one of its activities): the types of that class, its own included (LMS-PL-10).

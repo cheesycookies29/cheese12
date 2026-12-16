@@ -240,7 +240,7 @@ export async function legacyBatchView(el, params) {
       <tbody>${b.skipped.map((e) => html`<tr><td class="num">${e.row}</td><td>${e.studentNo}</td><td>${e.code}</td><td>${e.why}</td></tr>`)}</tbody></table></div></details></section>` : ''}
     <section class="card"><div class="card-head"><h2>${icon('clock')} Log</h2></div>
       <div class="list">${[...b.log].reverse().map((l) => html`<div class="list-item"><span class="item-ic">${icon('edit', 16)}</span><span class="grow"><strong>${l.action}</strong><small>${l.by} · ${fmtDateTime(l.at)}</small></span></div>`)}</div>
-      ${b.fileChecksum ? html`<p class="muted small">File checksum (SHA-256): ${b.fileChecksum}</p>` : ''}</section>`);
+      ${b.fileChecksum ? html`<p class="muted small legacy-checksum">File checksum (SHA-256): ${b.fileChecksum}</p>` : ''}</section>`);
 
   el.querySelectorAll('[data-map]').forEach((sel) => sel.addEventListener('change', async () => {
     if (!sel.value) return;
@@ -254,7 +254,7 @@ export async function legacyBatchView(el, params) {
   }));
   el.querySelector('#approve')?.addEventListener('click', () => modal({
     title: `Approve old records ${b.no}`, submitLabel: 'Approve',
-    body: html`<p><strong>${plural(b.counts.rows, 'grade')}</strong> of ${plural(b.counts.students, 'student')} go on the permanent record, prepared by ${b.createdBy} from: ${b.note}.</p>
+    body: html`<p><strong>${plural(b.counts.rows, 'grade')}</strong> of ${plural(b.counts.students, 'student')} ${b.counts.rows === 1 ? 'goes' : 'go'} on the permanent record, prepared by ${b.createdBy} from: ${b.note}.</p>
       <p class="muted small">Check the rows against that source first. Once approved, the grades count for the evaluation, prerequisites and the transcript. The batch can be reversed only whole, and only until a transcript is issued from it.</p>`,
     async onSubmit() {
       await api.post(`/api/academic/legacy/batches/${b.id}/approve`);

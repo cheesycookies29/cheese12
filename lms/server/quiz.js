@@ -259,6 +259,7 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
     const choiceOrder = drawChoiceOrder(quiz, attempt.pooled ? order : null);
     if (choiceOrder) attempt.choiceOrder = choiceOrder;
     if (quiz.quiz.oneAtATime && quiz.quiz.noBack) attempt.cursor = 0;
+    if (integrity.logging(quiz)) attempt.leaveLog = true; // the start page said so: only these attempts are logged
     scoreAttempt(quiz, attempt);
     data().attempts.push(attempt);
     db.save();

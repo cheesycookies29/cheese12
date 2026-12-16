@@ -45,7 +45,7 @@ export function daysBetween(from, to) {
   return Math.round((day(to) - day(from)) / 86400000);
 }
 
-export function registerClassContentRoutes(route, ctx, { access, assignmentFields, lessonFields }) {
+export function registerClassContentRoutes(route, ctx, { access, assignmentFields, lessonFields, typesOf = () => ctx.db.data.activityTypes }) {
   const { db, files } = ctx;
   const data = () => db.data;
   const iso = () => ctx.now().toISOString();
@@ -83,7 +83,8 @@ export function registerClassContentRoutes(route, ctx, { access, assignmentField
       return { ...out, file: { name: meta.name, type: meta.mime, data: bytes.toString('base64') } };
     });
     const activities = data().assignments.filter((x) => x.sectionId === section.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((x) => {
-      const type = data().activityTypes.find((t) => t.id === x.typeId);
+      // The class's own types (a teacher's weights under the grading policy), else the school's.
+      const type = typesOf(section.id).find((t) => t.id === x.typeId);
       const out = { kind: x.kind === 'quiz' ? 'quiz' : 'task', typeId: x.typeId || '', typeName: type?.name || '', title: x.title, instructions: x.instructions || '', opensAt: x.opensAt || '', dueAt: x.dueAt || '', points: x.points };
       if (out.kind === 'task') Object.assign(out, { allowLate: Boolean(x.allowLate), inClass: Boolean(x.inClass) }, x.rubric ? { rubric: rubricOut(x.rubric), rubricScale: x.rubric.scale !== false } : {});
       else {
@@ -95,6 +96,7 @@ export function registerClassContentRoutes(route, ctx, { access, assignmentField
           if (q.type === 'truefalse') o.answer = q.answer;
           if (q.type === 'short') o.answers = q.answers;
           if (q.rubric) o.rubric = rubricOut(q.rubric);
+          if (q.explanation) o.explanation = q.explanation;
           if (q.pool) o.pool = q.pool;
           return o;
         });
@@ -186,7 +188,7 @@ export function registerClassContentRoutes(route, ctx, { access, assignmentField
       }
     }
     if (want.activities) {
-      const types = data().activityTypes.filter((t) => t.active !== false);
+      const types = typesOf(section.id).filter((t) => t.active !== false); // the types of the class it goes into
       for (const [i, raw] of (pkg.activities || []).entries()) {
         const a = obj(raw, `Activity ${i + 1}`);
         const kind = a.kind === 'quiz' ? 'quiz' : a.kind === 'task' ? 'task' : fail(`Activity ${i + 1}: it is neither an assignment nor a quiz.`);
@@ -202,7 +204,7 @@ export function registerClassContentRoutes(route, ctx, { access, assignmentField
           body.questions = a.questions.map((raw2, j) => {
             const x = obj(raw2, `Question ${j + 1} of activity ${i + 1}`);
             return {
-              type: x.type, prompt: x.prompt, points: x.points, answer: x.answer, answers: x.answers,
+              type: x.type, prompt: x.prompt, points: x.points, answer: x.answer, answers: x.answers, explanation: typeof x.explanation === 'string' ? x.explanation : '',
               options: Array.isArray(x.options) ? x.options.map((o) => ({ text: o?.text, correct: Boolean(o?.correct) })) : undefined,
               ...(x.rubric ? { rubric: { ...cleanRubric(x.rubric, { freshIds: true, label: `The rubric of question ${j + 1}` }), rubricId: x.rubric.rubricId } } : {}),
               ...(poolIds.has(x.pool) ? { pool: poolIds.get(x.pool) } : {}),
@@ -211,7 +213,7 @@ export function registerClassContentRoutes(route, ctx, { access, assignmentField
         }
         let fields;
         try {
-          fields = assignmentFields(body);
+          fields = assignmentFields(body, section.id);
         } catch (err) {
           if (err instanceof HttpError) fail(`Activity ${i + 1} (${text(a.title, 60) || 'no title'}): ${err.message}`);
           throw err;

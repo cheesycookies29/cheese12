@@ -161,13 +161,19 @@ export function registerAcademicRecordRoutes(route, ctx, h) {
     save();
     return gradView(g);
   });
+  // A confirmed record prints on the TOR: what confirmation checks, a correction must keep to as well.
+  const needsNumber = (g) => G().remark.includes('{number}') && !g.authorityNo;
+  function printable(to) {
+    if (to.date > today()) fail(`The date of graduation (${longDate(to.date)}) has not come yet. A confirmed record cannot carry a date in the future.`);
+    if (needsNumber(to)) fail(`A confirmed record needs the number for "${G().authority}". Type it with the correction.`);
+  }
   route('POST', '/api/academic/graduations/:id/confirm', 'academic:academic.view', ({ user, params }) => {
     const [g, st] = reachGraduation(user, params.id);
     secondPerson(user, g.recordedById, 'confirms a graduation');
     if (g.status !== 'recorded') fail(g.status === 'confirmed' ? 'This graduation is already confirmed.' : 'This graduation record is not waiting for confirmation.');
     mustBeComplete(st);
     if (g.date > today()) fail(`The date of graduation (${longDate(g.date)}) has not come yet. Confirm it on or after that day.`);
-    if (G().remark.includes('{number}') && !g.authorityNo) fail(`The record has no number for "${G().authority}". The registrar adds it before you confirm (you check it against the resolution or order).`);
+    if (needsNumber(g)) fail(`The record has no number for "${G().authority}". The registrar adds it before you confirm (you check it against the resolution or order).`);
     Object.assign(g, { status: 'confirmed', confirmedBy: user.name, confirmedById: user.id, confirmedAt: iso(), authority: G().authority });
     g.remark = remarkOf(g); // the wording is kept as confirmed, whatever Settings say later
     audit(user, `Confirmed the graduation record: "${g.remark}"`, { studentId: st.id });
@@ -209,6 +215,7 @@ export function registerAcademicRecordRoutes(route, ctx, h) {
     const cancel = body.cancel === true || body.cancel === 'true';
     const to = cancel ? null : graduationFields(st, body, g);
     if (to && ['date', 'honors', 'authorityNo', 'authorityDate'].every((k) => to[k] === g[k])) fail('Nothing is changed. Type the corrected values.');
+    if (to) printable(to);
     g.correction = { id: randomUUID(), cancel, to, reason, requestedBy: user.name, requestedById: user.id, at: iso() };
     audit(user, `Asked to ${cancel ? 'cancel' : 'correct'} the confirmed graduation record: ${reason}`, { studentId: st.id });
     tell(checkers(g.campusId, [user.id]), user, { kind: 'graduation.correction', title: `${user.name} asked to ${cancel ? 'cancel' : 'correct'} the graduation record of ${st.name}`, body: `Reason: ${reason} · Waiting for your decision`, link: '/academic/#/reports?r=graduation' });
@@ -225,6 +232,7 @@ export function registerAcademicRecordRoutes(route, ctx, h) {
     if (params.decision === 'approve') {
       if (c.cancel) Object.assign(g, { status: 'cancelled', cancelReason: c.reason, cancelledBy: user.name, cancelledAt: iso() });
       else {
+        printable(c.to); // checked again as Settings are now
         Object.assign(g, c.to, { authority: G().authority });
         g.remark = remarkOf(g);
         entry.to = { date: g.date, honors: g.honors, authorityNo: g.authorityNo, authorityDate: g.authorityDate, remark: g.remark };
