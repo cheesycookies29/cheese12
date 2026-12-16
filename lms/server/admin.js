@@ -23,6 +23,7 @@ import {
   findById, sectionView, enrollmentView, seatsTaken, promoteWaitlist, changeStatus, HOLDS_PLACE, termOpen,
 } from './enrollment.js';
 import { freezeStartedTerms, schoolTypesFit } from './learn-grading.js';
+import { referrers, describeReferrers, removeSection } from './references.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -279,6 +280,8 @@ export function registerAdminRoutes(route, ctx) {
     data().studentProfiles = data().studentProfiles.filter((p) => p.studentId !== u.id);
     data().documentRequests = data().documentRequests.filter((r) => r.studentId !== u.id);
     data().studentHolds = (data().studentHolds || []).filter((h) => h.studentId !== u.id);
+    // Rubrics only this account could reach go with it; those the school shares stay for everyone (an administrator manages the sharing).
+    data().rubrics = (data().rubrics || []).filter((r) => r.ownerId !== u.id || r.share === 'school');
     forgetUser(data(), u.id); // its notifications, and its name on others'
     ctx.signOutEverywhere(u.id);
     save();
@@ -361,6 +364,9 @@ export function registerAdminRoutes(route, ctx) {
   route('DELETE', '/api/admin/programs/:id', 'admin:catalog.manage', ({ params }) => {
     const p = found(data().programs, params.id, 'Program');
     if (data().users.some((u) => u.programId === p.id)) fail('Students are in this program. Move them first.');
+    // Anything else that names the program (curricula, courses offered to it, fee schedules, graduations…) would be left pointing at nothing.
+    const held = referrers(data(), 'programId', p.id, { ignore: ['programs'] });
+    if (held.length) fail(`This program is still used by ${describeReferrers(held)}. Change or remove those first.`);
     data().programs.splice(data().programs.indexOf(p), 1);
     save();
     return { ok: true };
@@ -411,6 +417,10 @@ export function registerAdminRoutes(route, ctx) {
   route('DELETE', '/api/admin/terms/:id', 'admin:catalog.manage', ({ params }) => {
     const t = found(data().terms, params.id, 'Term');
     if (data().sections.some((s) => s.termId === t.id)) fail('This term has sections. Archive it instead.');
+    // Grades, fees and other records of the term would be left pointing at nothing. The policy kept for it goes with it.
+    const held = referrers(data(), 'termId', t.id, { ignore: ['terms', 'gradePolicyTerms'] });
+    if (held.length) fail(`This term still has ${describeReferrers(held)}. Archive it instead.`);
+    data().gradePolicyTerms = (data().gradePolicyTerms || []).filter((x) => x.termId !== t.id);
     data().terms.splice(data().terms.indexOf(t), 1);
     if (data().settings.currentTermId === t.id) data().settings.currentTermId = data().terms.at(-1)?.id || null;
     save();
@@ -545,12 +555,7 @@ export function registerAdminRoutes(route, ctx) {
   route('DELETE', '/api/admin/sections/:id', 'admin:catalog.manage', ({ params, campusId }) => {
     const s = sectionHere(params.id, campusId);
     if (data().enrollments.some((e) => e.sectionId === s.id)) fail('This section has enrollment records. Cancel it instead.');
-    data().sections.splice(data().sections.indexOf(s), 1);
-    const gone = new Set(data().assignments.filter((x) => x.sectionId === s.id).map((x) => x.id));
-    for (const key of ['lessons', 'announcements', 'assignments', 'resources', 'attendance']) data()[key] = data()[key].filter((x) => x.sectionId !== s.id);
-    data().attempts = data().attempts.filter((x) => !gone.has(x.assignmentId));
-    data().submissions = data().submissions.filter((x) => !gone.has(x.assignmentId));
-    for (const f of data().files.filter((x) => x.sectionId === s.id)) ctx.files.remove(f.id);
+    removeSection(data(), s.id, ctx.files); // with its activities, access codes, page-leave logs, own weights, import log and files
     save();
     return { ok: true };
   });
@@ -585,6 +590,9 @@ export function registerAdminRoutes(route, ctx) {
     const c = found(data().campuses, params.id, 'Campus');
     if (data().campuses.length === 1) fail('The school needs at least one campus.');
     if (data().sections.some((s) => s.campusId === c.id) || data().users.some((u) => (u.campusIds || []).includes(c.id))) fail('This campus has people or sections. Move them first.');
+    // Every record kept by campus (grade sheets, graduations, old-records batches, Basic education learners, payroll…) would become unreachable.
+    const held = referrers(data(), 'campusId', c.id, { ignore: ['campuses', 'news', 'events'] });
+    if (held.length) fail(`This campus still has ${describeReferrers(held)}. A campus with records is kept: rename it instead.`);
     data().campuses.splice(data().campuses.indexOf(c), 1);
     for (const k of ['news', 'events']) data()[k] = data()[k].filter((x) => x.campusId !== c.id);
     save();

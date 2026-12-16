@@ -46,10 +46,18 @@ export function waitlistOf(data, sectionId) {
     .sort((a, b) => (a.queuedAt || a.createdAt).localeCompare(b.queuedAt || b.createdAt));
 }
 
+// The posted grade of a class seat, once its grade sheet is posted (null until then). From then on the
+// permanent record decides, with its latest approved correction: Learn's own final grade no longer counts.
+export function postedFor(data, studentId, sectionId) {
+  return (data.academicRecords || []).find((r) => r.studentId === studentId && r.sectionId && r.sectionId === sectionId && r.source === 'grade-sheet') || null;
+}
+
+// Passed, on one source of truth: the permanent record (a posted grade with its latest approved
+// correction, a credited subject, an approved old record: UIS-PL-35). Learn's final grade counts only
+// while it is not posted yet.
 export function hasPassed(data, studentId, courseId) {
-  return data.enrollments.some((e) => e.studentId === studentId && e.courseId === courseId && e.status === 'completed' && e.passed)
-    // …or on the permanent record: a posted grade, a credited subject, or an approved old record (UIS-PL-35).
-    || (data.academicRecords || []).some((r) => r.studentId === studentId && r.courseId === courseId && r.passed);
+  if ((data.academicRecords || []).some((r) => r.studentId === studentId && r.courseId === courseId && r.passed)) return true;
+  return data.enrollments.some((e) => e.studentId === studentId && e.courseId === courseId && e.status === 'completed' && e.passed && !postedFor(data, studentId, e.sectionId));
 }
 
 export function termOpen(term, today) {

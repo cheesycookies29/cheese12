@@ -144,6 +144,8 @@ export function registerAcademicRoutes(route, ctx) {
     for (const e of d.enrollments.filter((x) => x.studentId === student.id && ['enrolled', 'pending', 'completed'].includes(x.status))) {
       const s = byId(d.sections, e.sectionId);
       if (!s) continue;
+      // Once the seat's grade is posted, the record decides (with its corrections, or its INC): Learn's grade is superseded.
+      if (recs.some((r) => r.sectionId === s.id && r.source === 'grade-sheet')) continue;
       const prev = learn.get(s.courseId);
       if (!prev || (e.status === 'completed' && e.passed) || prev.status !== 'completed') learn.set(s.courseId, { ...e, termId: s.termId });
     }

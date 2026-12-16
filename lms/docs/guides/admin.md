@@ -226,7 +226,7 @@ On the parent's page, **Link a student** adds another student (for example, a si
 2. Type the **Name**, a **Short code** and the **Address**, then choose **Save**.
 3. Choose **Switch to it** on the new campus, then add its people and sections.
 
-Every campus shares the catalog, terms and settings; each has its own students, teachers, registrars, sections, news and events. Only an empty campus can be removed (**Remove**), and the school always keeps at least one.
+Every campus shares the catalog, terms and settings; each has its own students, teachers, registrars, sections, news and events. Only an empty campus can be removed (**Remove**), and the school always keeps at least one. A campus is empty when no record is kept under it: people, sections, grade sheets, graduations, old-records batches, Basic education learners, payroll and the like. ATLAS says what it still has; rename a campus with records instead.
 
 ### Choose what Create Student Account asks
 
@@ -310,7 +310,7 @@ For a term that started before the policy was set up, or when the school decides
 1. Under **The policy each term keeps**, choose **Re-apply current policy** on the term.
 2. Write **Why** (at least 10 characters) and choose **Re-apply**.
 
-The term then uses the school's current policy, types and weights. A class whose own weights no longer fit goes back to the school's weights, and its teacher is told. The reason is shown on the term and kept in the audit log. It cannot be done once a grade sheet of the term is submitted, approved or posted.
+The term then uses the school's current policy, types and weights. A class whose own weights no longer fit goes back to the school's weights, and its teacher is told. A teacher whose own activity types are still in use keeps their weights and is told to set them again. Students of every class that already has scores are told when its weights changed. The reason is shown on the term and kept in the audit log. It cannot be done once a grade sheet of the term is submitted, approved or posted, or once final grades are given in any of its classes (remove those final grades first).
 
 ### Export the list for the faculty evaluation
 

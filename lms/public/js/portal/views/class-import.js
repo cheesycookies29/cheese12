@@ -52,6 +52,7 @@ export async function classImportView(el, { id }) {
           <div class="card"><small>Assignments</small><strong>${pr.counts.tasks}</strong></div>
           <div class="card"><small>Quizzes</small><strong>${pr.counts.quizzes}</strong>${pr.counts.questions ? html`<small>${pr.counts.questions} questions</small>` : ''}</div>
         </div>
+        ${pr.already?.length ? html`<div class="notice">${icon('alert')}<p><strong>This same file was already imported into this class</strong> (${fmtDateTime(pr.already[0].at)}, by ${pr.already[0].by}). Importing it again makes a second copy of everything. Undo the earlier import below first, unless you want it twice.</p></div>` : ''}
         ${pr.studentData.found ? html`<div class="notice">${icon('shield')}<p><strong>This file holds students' data, which is left out.</strong> ${pr.studentData.notes.join(' ')}</p></div>` : ''}
         ${groups.length > 1 ? html`<fieldset class="field" style="margin-bottom:12px"><legend>Bring in</legend>${groups.map(([g, label]) => html`<label class="field check"><input type="checkbox" data-inc="${g}" ${st.include[g] ? 'checked' : ''} /> <span>${label}</span></label>`)}</fieldset>` : ''}
         <div class="scroll-x"><table class="table">
@@ -94,9 +95,11 @@ export async function classImportView(el, { id }) {
     ])));
     el.querySelectorAll('[data-inc]').forEach((b) => b.addEventListener('change', () => { st.include[b.dataset.inc] = b.checked; render(); }));
     el.querySelector('#go')?.addEventListener('click', async (e) => {
+      const again = Boolean(st.preview?.already?.length);
+      if (again && !(await confirmDialog('This same file was already imported into this class. Import it again? Everything in it comes in a second time.', { confirmLabel: 'Import again' }))) return;
       e.target.disabled = true;
       try {
-        st.done = await api.post(`/api/classes/${c.id}/import`, { ...(await payload()), include: st.include });
+        st.done = await api.post(`/api/classes/${c.id}/import`, { ...(await payload()), include: st.include, ...(again ? { again: true } : {}) });
         st.preview = null;
         toast('Imported as drafts.');
         Object.assign(log, await api.get(`/api/classes/${id}/imports`));
@@ -131,6 +134,7 @@ export async function classImportView(el, { id }) {
     render();
     try {
       st.preview = await api.post(`/api/classes/${c.id}/import/preview`, { ...(await payload()), include: st.include });
+      Object.assign(st.include, st.preview.include); // what a switched-off module leaves out shows as left out
     } catch (err) {
       toast(err.message, 'error');
     }

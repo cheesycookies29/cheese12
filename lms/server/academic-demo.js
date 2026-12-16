@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { equivalent } from '../shared/academic.js';
 import { nameParts } from './academic.js';
 import { legacyChecksum } from './academic-records.js';
+import { nextNumber } from './numbering.js';
 import { honorsSuggestion, renderRemark, longDate } from '../shared/academic-records.js';
 
 const FEMALE = new Set(['Andrea', 'Camille', 'Patricia', 'Kristine', 'Nicole', 'Danica', 'Shaira', 'Aileen', 'Erika', 'Hannah', 'Mae', 'Princess', 'Joanna', 'Clarisse', 'Faith', 'Lovely', 'Rica', 'Joy', 'Bea', 'Jasmine', 'Angela', 'Trisha', 'Lea', 'Aira', 'Celine']);
@@ -196,7 +197,7 @@ export function addAcademicDemo(data, { P, C, past, S, crowd, person, main, rand
       .map(({ termName, c }, k) => ({ row: k + 2, studentId: lorna.id, studentNo: lorna.studentNo, termName, code: c.code, title: c.title, units: Number(c.units), grade: GRADES[Object.keys(C).find((key) => C[key].id === c.id)] ?? 1.5, remark: 'passed', passed: true, courseId: c.id }));
     const counts = (list) => ({ rows: list.length, students: 1, terms: new Set(list.map((r) => r.termName)).size, byCampus: { [main.id]: list.length } });
     const batch = add('legacyBatches', {
-      no: `OR-${year}-0001`, campusId: main.id, kind: 'file', fileName: `registrar-ledger-${sy}.csv`, fileChecksum: legacyChecksum(rows).split('').reverse().join(''), note: `Registrar's ledger, school year ${sy}, book 3`,
+      no: nextNumber(data, 'legacyBatch', { date: `${year}-01-01` }), campusId: main.id, kind: 'file', fileName: `registrar-ledger-${sy}.csv`, fileChecksum: legacyChecksum(rows).split('').reverse().join(''), note: `Registrar's ledger, school year ${sy}, book 3`,
       rows, checksum: legacyChecksum(rows), counts: counts(rows), total: rows.length, skipped: [], skippedCount: 0, status: 'approved',
       createdBy: REG, createdById: reg?.id || null, createdAt: daysAgo(150), decidedBy: 'Elena Cruz', decidedById: dean.id, decidedAt: daysAgo(149), recordIds: [],
       log: [{ at: daysAgo(150), by: REG, action: `Prepared: ${rows.length} rows` }, { at: daysAgo(149), by: 'Elena Cruz', action: `Approved: ${rows.length} grades went on the record of 1 student` }],
@@ -211,7 +212,7 @@ export function addAcademicDemo(data, { P, C, past, S, crowd, person, main, rand
     // Typed from her paper record, waiting for a second person: a subject today's catalog does not have.
     const extra = [{ row: 1, studentId: lorna.id, studentNo: lorna.studentNo, termName: `Summer ${year - 2}`, code: 'AGRI 199', title: 'Farm Practicum', units: 3, grade: 1.5, remark: 'passed', passed: true, courseId: null }];
     add('legacyBatches', {
-      no: `OR-${year}-0002`, campusId: main.id, kind: 'typed', fileName: '', fileChecksum: '', note: `Paper transcript on file, summer ${year - 2}`, rows: extra, checksum: legacyChecksum(extra), counts: counts(extra), total: 1, skipped: [], skippedCount: 0,
+      no: nextNumber(data, 'legacyBatch', { date: `${year}-01-01` }), campusId: main.id, kind: 'typed', fileName: '', fileChecksum: '', note: `Paper transcript on file, summer ${year - 2}`, rows: extra, checksum: legacyChecksum(extra), counts: counts(extra), total: 1, skipped: [], skippedCount: 0,
       status: 'pending', createdBy: REG, createdById: reg?.id || null, createdAt: daysAgo(1), decidedBy: '', decidedById: null, decidedAt: null, recordIds: [], log: [{ at: daysAgo(1), by: REG, action: 'Prepared: 1 row' }],
     });
     // Her graduation: recorded by the registrar, confirmed by the dean.
