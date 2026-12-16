@@ -588,28 +588,43 @@ export function registerSupplyRoutes(route, fx) {
         p.expensed = true;
       }
       const from = fx.cardName(p.custodianId);
+      // An issue after a return is a re-issue (a column of its own on the RegSPI, COA Circular 2022-004).
+      const event = params.action === 'transfer' ? 'transfer' : p.status === 'returned' ? 'reissue' : 'issue';
       Object.assign(p, { status: 'issued', custodianId: to.id, docNo, office: String(body.office || p.office || to.office || ''), location: text(body.location, 120) || p.location });
-      p.history.push({ date, action: params.action === 'issue' ? `Issued (${doc.toUpperCase()})` : `Transferred from ${from} (${p.type === 'ppe' ? 'PTR' : 'ITR'} ${ptrNo}), new ${doc.toUpperCase()}`, docNo, to: to.name, by: user.name, note: text(body.reason, 300) });
+      p.history.push({ date, action: params.action === 'issue' ? `${event === 'reissue' ? 'Re-issued' : 'Issued'} (${doc.toUpperCase()})` : `Transferred from ${from} (${p.type === 'ppe' ? 'PTR' : 'ITR'} ${ptrNo}), new ${doc.toUpperCase()}`, docNo, docKind: doc.toUpperCase(), event, ...(ptrNo ? { transferNo: ptrNo, from } : {}), office: p.office, to: to.name, by: user.name, note: text(body.reason, 300) });
     } else if (params.action === 'return') {
       if (p.status !== 'issued') fail('Only issued property is returned.');
-      p.history.push({ date, action: 'Returned to the supply office', docNo: '', to: '', by: user.name, note: text(body.reason, 300) || `From ${fx.cardName(p.custodianId)}`, condition: text(body.condition, 60) });
+      // Semi-expendable property comes back on a Receipt of Returned Semi-expendable Property (RRSP), numbered.
+      const rrsp = p.type === 'semi' ? fx.nextNo('rrsp', { date }) : '';
+      p.history.push({ date, action: 'Returned to the supply office', docNo: rrsp, ...(rrsp ? { docKind: 'RRSP' } : {}), event: 'return', from: fx.cardName(p.custodianId), office: p.office, to: '', by: user.name, note: text(body.reason, 300) || `From ${fx.cardName(p.custodianId)}`, condition: text(body.condition, 60) });
       Object.assign(p, { status: 'returned', custodianId: null, docNo: '' });
     } else if (params.action === 'dispose') {
       // Step 1 of 2 (COA Circular 2022-004): the property officer reports the property as unserviceable on an
       // IIRUP, with the inspection. It comes off the books only when someone else approves it (step 2).
-      if (p.disposalProposal) fail(`A disposal is already waiting for approval (IIRUP ${p.disposalProposal.docNo}).`);
+      if (p.disposalProposal) fail(`A disposal is already waiting for approval (${p.disposalProposal.iiruspId ? 'IIRUSP' : 'IIRUP'} ${p.disposalProposal.docNo}).`);
       if (p.status === 'issued') fail('Return the property to the supply office before reporting it for disposal.');
+      if (p.type === 'semi' && fx.semi) {
+        // Semi-expendable property is reported on an IIRUSP (several items, one number): here, a report of one.
+        fx.semi.report({ ...body, items: [{ propertyId: p.id, mode: body.mode, appraised: body.appraised, remarks: body.reason }] }, user);
+        save();
+        return propertyView(p, true);
+      }
       fx.assertOpen(date);
       const mode = text(body.mode, 60) || fail('How is it to be disposed of (destruction, sale, transfer…)?');
       const inspectedBy = text(body.inspectedBy, 120) || fail('Who inspected it (the inspection officer or committee)?');
       if (p.type === 'ppe') checkDepreciationBooked(p, date);
       const docNo = fx.nextNo('iirup', { date });
       p.disposalProposal = { date, mode, docNo, inspectedBy, appraised: round2(body.appraised || 0), reason: text(body.reason, 300), by: user.name, byId: user.id, at: iso() };
-      p.history.push({ date, action: `Reported for disposal: ${mode} (waiting for approval)`, docNo, to: '', by: user.name, note: [text(body.reason, 300), `Inspected by ${inspectedBy}`].filter(Boolean).join(' · ') });
+      p.history.push({ date, action: `Reported for disposal: ${mode} (waiting for approval)`, docNo, docKind: 'IIRUP', event: 'report', to: '', by: user.name, note: [text(body.reason, 300), `Inspected by ${inspectedBy}`].filter(Boolean).join(' · ') });
       tell(officers('finance.approve', [user.id]), user, { kind: 'property.disposal', title: `${user.name} reported ${p.propertyNo} for disposal`, body: `${p.description} · ${mode} · IIRUP ${docNo} · Waiting for your approval`, link: `/finance/#/property/${p.id}` });
     } else if (params.action === 'cancel-disposal') {
       const d = p.disposalProposal || fail('No disposal is waiting for approval.');
-      p.history.push({ date, action: 'Disposal withdrawn', docNo: d.docNo, to: '', by: user.name, note: text(body.reason, 300) });
+      if (d.iiruspId && fx.semi) {
+        fx.semi.withdraw(d.iiruspId, { propertyId: p.id, reason: body.reason, date }, user);
+        save();
+        return propertyView(p, true);
+      }
+      p.history.push({ date, action: 'Disposal withdrawn', docNo: d.docNo, docKind: 'IIRUP', event: 'withdrawn', to: '', by: user.name, note: text(body.reason, 300) });
       delete p.disposalProposal;
     } else fail('Unknown action.', 404);
     fx.audit(user, `${p.history.at(-1).action}: ${p.propertyNo} ${p.description}`, { kind: 'property', ref: p.id });
@@ -630,36 +645,49 @@ export function registerSupplyRoutes(route, fx) {
     const d = p.disposalProposal || fail('No disposal is waiting for approval.');
     if (d.byId === user.id) fail('The disposal is approved by someone other than the one who reported it.', 403);
     const date = fx.date(body.date || fx.today());
+    if (d.iiruspId && fx.semi && ['approve', 'reject'].includes(params.decision)) {
+      // On an IIRUSP the report is decided as a whole (a report of one item can be decided from the item).
+      fx.semi.decide(d.iiruspId, params.decision, { ...body, single: p.id }, user);
+      save();
+      return propertyView(p, true);
+    }
     if (params.decision === 'reject') {
-      p.history.push({ date, action: 'Disposal not approved', docNo: d.docNo, to: '', by: user.name, note: text(body.reason, 300) || fail('Give the reason.') });
+      p.history.push({ date, action: 'Disposal not approved', docNo: d.docNo, docKind: 'IIRUP', event: 'not-approved', to: '', by: user.name, note: text(body.reason, 300) || fail('Give the reason.') });
       delete p.disposalProposal;
     } else if (params.decision === 'approve') {
       if (date < d.date) fail('The approval is dated before the report.');
       fx.assertOpen(date);
-      const { mode, docNo } = d;
-      if (p.type === 'ppe') {
-        checkDepreciationBooked(p, date);
-        const pc = ppeClass(p.code);
-        const book = round2(p.cost - p.depBooked);
-        fx.postJournal({
-          date, fund: p.fund, journal: 'GJ', user, particulars: `Derecognition of ${p.propertyNo} ${p.description} (${mode}), IIRUP ${docNo}`,
-          lines: [{ code: pc.accum, debit: p.depBooked }, { code: mode.toLowerCase().includes('sale') ? ACCT.lossOnSale : ACCT.lossOfAssets, debit: book }, { code: p.code, credit: p.cost }],
-          source: { kind: 'iirup', id: p.id },
-        });
-      }
-      if (p.type === 'semi' && !p.expensed) {
-        // Never issued, so still in inventory: its cost is taken out as a loss.
-        fx.postJournal({ date, fund: p.fund, journal: 'GJ', user, particulars: `Derecognition of ${p.propertyNo} ${p.description} (${mode}), IIRUP ${docNo}`, lines: [{ code: ACCT.lossOfAssets, debit: p.cost }, { code: p.code, credit: p.cost }], source: { kind: 'iirup', id: p.id } });
-        p.expensed = true;
-      }
-      p.history.push({ date, action: `Disposed of: ${mode}`, docNo, to: '', by: user.name, note: [d.reason, `Reported by ${d.by}, approved by ${user.name}`].filter(Boolean).join(' · ') });
-      Object.assign(p, { status: 'disposed', custodianId: null, disposal: { date, mode, docNo, appraised: d.appraised, inspectedBy: d.inspectedBy, reportedBy: d.by, reportedOn: d.date, approvedBy: user.name } });
-      delete p.disposalProposal;
+      finishDisposal(p, d, user, date);
     } else fail('Unknown decision.', 404);
     fx.audit(user, `${p.history.at(-1).action}: ${p.propertyNo} ${p.description}`, { kind: 'property', ref: p.id });
     save();
     return propertyView(p, true);
   });
+  // Take approved property off the books: PPE with its accumulated depreciation (the book value is a
+  // loss); semi-expendable property never issued is still in inventory, so its cost is a loss. Issued
+  // semi-expendable property was expensed on issue and posts nothing.
+  function finishDisposal(p, d, user, date) {
+    const { mode, docNo } = d;
+    const kind = d.iiruspId ? 'IIRUSP' : 'IIRUP';
+    if (p.type === 'ppe') {
+      checkDepreciationBooked(p, date);
+      const pc = ppeClass(p.code);
+      const book = round2(p.cost - p.depBooked);
+      fx.postJournal({
+        date, fund: p.fund, journal: 'GJ', user, particulars: `Derecognition of ${p.propertyNo} ${p.description} (${mode}), IIRUP ${docNo}`,
+        lines: [{ code: pc.accum, debit: p.depBooked }, { code: mode.toLowerCase().includes('sale') ? ACCT.lossOnSale : ACCT.lossOfAssets, debit: book }, { code: p.code, credit: p.cost }],
+        source: { kind: 'iirup', id: p.id },
+      });
+    }
+    if (p.type === 'semi' && !p.expensed) {
+      // Never issued, so still in inventory: its cost is taken out as a loss.
+      fx.postJournal({ date, fund: p.fund, journal: 'GJ', user, particulars: `Derecognition of ${p.propertyNo} ${p.description} (${mode}), ${kind} ${docNo}`, lines: [{ code: ACCT.lossOfAssets, debit: p.cost }, { code: p.code, credit: p.cost }], source: { kind: kind.toLowerCase(), id: p.id } });
+      p.expensed = true;
+    }
+    p.history.push({ date, action: `Disposed of: ${mode}`, docNo, docKind: kind, event: 'dispose', to: '', by: user.name, note: [d.reason, `Reported by ${d.by}, approved by ${user.name}`].filter(Boolean).join(' · ') });
+    Object.assign(p, { status: 'disposed', custodianId: null, disposal: { date, mode, docNo, appraised: d.appraised, inspectedBy: d.inspectedBy, reportedBy: d.by, reportedOn: d.date, approvedBy: user.name, ...(d.iiruspId ? { iiruspId: d.iiruspId } : {}) } });
+    delete p.disposalProposal;
+  }
 
   // ----- Depreciation -----
   function depreciationPlan(month) {
@@ -726,7 +754,7 @@ export function registerSupplyRoutes(route, fx) {
     onHand,
     depreciationDue: () => depreciationPlan(prevMonth()).length,
   };
-  fx.supply = { onHand, registerProperty };
+  fx.supply = { onHand, registerProperty, propertyView, finishDisposal };
 }
 
 function prevMonthOf(ym) {

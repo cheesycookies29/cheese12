@@ -387,6 +387,16 @@ export const SEMI_CLASSES = [
   ['10405100', '50203210'], ['10405120', '50203210'], ['10405130', '50203210'], ['10405190', '50203210'],
   ['10406010', '50203220'], ['10406020', '50203220'],
 ].map(([code, expense]) => ({ code, expense }));
+// Semi-expendable property reports (COA Circular 2022-004): annex of each form, and the IIRUSP's
+// modes of disposal (its columns: sale, transfer, destruction, others).
+export const SEMI_ANNEX = { regspi: 'A.4', rspi: 'A.7', iirusp: 'A.10' };
+export const IIRUSP_MODES = [
+  { code: 'destruction', label: 'Destruction', column: 'destruction' },
+  { code: 'sale-auction', label: 'Sale at public auction', column: 'sale' },
+  { code: 'sale-negotiated', label: 'Sale through negotiation (private sale)', column: 'sale' },
+  { code: 'transfer', label: 'Transfer without cost to another agency', column: 'transfer' },
+  { code: 'other', label: 'Others', column: 'other' },
+];
 // Supplies inventory account → expense account when issued (RSMI).
 export const SUPPLY_CLASSES = [
   ['10404010', '50203010'], ['10404020', '50203020'], ['10404030', '50203030'], ['10404050', '50203050'],
@@ -502,6 +512,8 @@ export const DEFAULT_NUMBERING = {
   ics: '{YYYY}-{MM}-{N4}',
   ptr: '{YYYY}-{MM}-{N4}',
   iirup: '{YYYY}-{MM}-{N4}',
+  iirusp: '{YYYY}-{MM}-{N4}',
+  rrsp: '{YYYY}-{MM}-{N4}',
   property: '{YYYY}-{N4}',
   rcd: '{F}-{YYYY}-{MM}-{N4}',
   lddap: '{F}-{YYYY}-{MM}-{N4}',
@@ -513,6 +525,7 @@ export const DOC_LABELS = {
   jev: 'Journal Entry Voucher', ors: 'Obligation Request and Status', burs: 'Budget Utilization Request and Status', dv: 'Disbursement Voucher',
   pr: 'Purchase Request', po: 'Purchase Order', iar: 'Inspection and Acceptance Report', ris: 'Requisition and Issue Slip',
   par: 'Property Acknowledgment Receipt', ics: 'Inventory Custodian Slip', ptr: 'Property Transfer Report', iirup: 'Inventory and Inspection Report of Unserviceable Property',
+  iirusp: 'Inventory and Inspection Report of Unserviceable Semi-expendable Property', rrsp: 'Receipt of Returned Semi-expendable Property',
   property: 'Property number', rcd: 'Report of Collections and Deposits', lddap: 'List of Due and Demandable Accounts Payable – ADA', liq: 'Liquidation Report',
 };
 export function formatNo(format, { fund = '', date, serial }) {

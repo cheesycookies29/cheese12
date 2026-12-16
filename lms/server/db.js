@@ -188,6 +188,7 @@ export function emptyData() {
     finAppropriations: [], finAllotments: [], finAllocations: [], finNcas: [], finObligations: [], // budget: allotments, their allocations to offices, ORS/BURS
     finItems: [], finStock: [], finPrs: [], finPos: [], finIars: [], finRis: [], finCounts: [], // procurement and inventory
     finProperty: [], finDepRuns: [], // PPE and semi-expendable property
+    finIirusps: [], // reports of unserviceable semi-expendable property (IIRUSP), several items each
     finDvs: [], finLddaps: [], finLiquidations: [], finRemittances: [], finBankRecons: [], // disbursement
     finBooklets: [], finReceipts: [], finRcds: [], finRevenueTargets: [], // revenue
     finAudit: [], // who did what in Finance

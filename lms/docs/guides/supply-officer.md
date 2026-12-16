@@ -1,7 +1,7 @@
 ---
 id: supply-officer
 title: The Supply and Property Officer in ATLAS Finance
-summary: Turn purchase requests into purchase orders, inspect and accept deliveries (IAR), keep stock and issue requisitions (RIS), book the RSMI and the physical count, and keep the school's property, PAR/ICS and depreciation.
+summary: Turn purchase requests into purchase orders, inspect and accept deliveries (IAR), keep stock and issue requisitions (RIS), book the RSMI and the physical count, and keep the school's property, PAR/ICS, disposals (IIRUP, IIRUSP), the RegSPI and RSPI, and depreciation.
 roles: supply
 apps: finance
 order: 63
@@ -14,7 +14,8 @@ This guide is for the Supply & Property Officer and the supply office staff. In 
 - **Purchase requests** (PR, Appendix 60) from the offices, approved by the head of agency.
 - **Purchase orders** (PO, Appendix 61), each with its obligation request (ORS/BURS) and **deliveries** on an Inspection and Acceptance Report (IAR, Appendix 62).
 - **Stock** on stock cards with FIFO cost, issued on **requisitions** (RIS, Appendix 63) and booked monthly on the **RSMI** (Appendix 64); the **physical count** (RPCI, Appendix 66).
-- **Property**: PPE (unit cost of ₱50,000 or more) on a Property Acknowledgment Receipt (PAR), semi-expendable property on an Inventory Custodian Slip (ICS); transfers, returns, disposal (IIRUP) and monthly depreciation.
+- **Property**: PPE (unit cost of ₱50,000 or more) on a Property Acknowledgment Receipt (PAR), semi-expendable property on an Inventory Custodian Slip (ICS); transfers, returns, disposal (IIRUP for PPE) and monthly depreciation.
+- **Semi-expendable property** (COA Circular 2022-004): returns on a Receipt of Returned Semi-expendable Property (RRSP), unserviceable items on an **IIRUSP** (several items on one report), the **RegSPI** (Registry of Semi-expendable Property Issued) and the monthly **RSPI** (Report of Semi-expendable Property Issued).
 
 **Signing in.** Sign in on the ATLAS home page with your Finance account and open **Finance**. Only an administrator creates or changes Finance accounts.
 
@@ -48,6 +49,11 @@ Try this with the demo school: sign in as `supply.demo` (password `demo1234`).
 ![A property item with its PAR and property card](supply-officer-property.jpg)
 
 8. Open **Inventory reports** to see this month's RSMI.
+9. Open **Disposals (IIRUSP)**. A steel filing cabinet and an LCD projector are on one report, *Waiting for approval* by the approving officer. Open it to see each item's mode of disposal and the inspection.
+
+![A report of unserviceable semi-expendable property waiting for approval](supply-officer-iirusp.jpg)
+
+10. Open **Property reports → RegSPI**. Every ICS issue, return (RRSP), re-issue and disposal of semi-expendable property this year, with each item's balance. **RSPI** shows this month's issues and the entry they made.
 
 ## How to…
 
@@ -119,11 +125,11 @@ Shortages are booked as a loss of assets and overages as miscellaneous income. R
 3. **Transfer**: pick the new custodian and give the reason (PTR/ITR).
 4. **Return**: pick the condition (*Serviceable*, *Unserviceable*, *For repair*).
 
-Issuing semi-expendable property charges it to expense (COA Circular 2022-004). The employee sees what is in their custody under **My accountabilities**. Use **Register existing property** only for property already in the books; new purchases are registered when their delivery is accepted.
+Issuing semi-expendable property charges it to expense (COA Circular 2022-004). A return of semi-expendable property gets a Receipt of Returned Semi-expendable Property (**RRSP**) number, shown on the property card. Issuing it again later is a **re-issue** on a new ICS; it is not charged to expense again. The employee sees what is in their custody under **My accountabilities**. Use **Register existing property** only for property already in the books; new purchases are registered when their delivery is accepted.
 
 ### Dispose of property (IIRUP)
 
-Disposal takes two people (COA Circular 2022-004): you report the property as unserviceable, and the approving officer approves the disposal.
+Disposal takes two people (COA Circular 2022-004): you report the property as unserviceable, and the approving officer approves the disposal. This is for property, plant and equipment; semi-expendable property goes on an IIRUSP (next section).
 
 1. Book depreciation through the previous month first. Issued property is returned to the supply office first (**Return**).
 2. Open the item and choose **Report for disposal (IIRUP)**.
@@ -131,6 +137,44 @@ Disposal takes two people (COA Circular 2022-004): you report the property as un
 4. The item shows *Reported for disposal, waiting for approval*, and the approving officer is told. **Withdraw** takes the report back.
 
 Nothing comes off the books until the disposal is approved. Then the asset and its accumulated depreciation come off the books, and the book value is a loss. If the approver does not approve it, the reason shows on the property card.
+
+### Report unserviceable semi-expendable property (IIRUSP)
+
+Several unserviceable items go on one Inventory and Inspection Report of Unserviceable Semi-expendable Property, with one number. As for PPE, it takes two people: you report, and the approving officer approves.
+
+1. Return each item to the supply office first (**Return**, condition *Unserviceable*).
+2. Open **Disposals (IIRUSP)** and choose **New IIRUSP**. (From an item's page, **Report unserviceable (IIRUSP)** opens the same form with that item ticked.)
+3. Tick the items. One report is for one fund cluster.
+4. For each item, pick the **Mode of disposal**: *Destruction*, *Sale at public auction*, *Sale through negotiation (private sale)*, *Transfer without cost to another agency*, or *Others* (type it, for example a donation). Add the appraised value and remarks if you have them.
+5. Fill in **Inspected by** and **Date inspected** (the inspection officer or committee), check the accountable officer, designation and station, and choose **Report for disposal**.
+
+The report gets its number and shows *Waiting for approval*; the approving officer is told. Nothing comes off the books until it is approved. While it waits, **Take off** removes one item (with the reason) and **Withdraw report** takes back the whole report. The report and its number are kept, marked withdrawn.
+
+![A new IIRUSP: tick the items and pick each one's mode of disposal](supply-officer-iirusp-new.jpg)
+
+Once it is approved, the items come off the books. Items already issued were expensed when issued and post nothing; an item never issued is written off as a loss. Then:
+
+1. After the disposal is carried out, open the report and choose **Record the disposition**: the date, who witnessed it, and for each item sold the official receipt number and amount.
+2. Choose **Print IIRUSP**. It prints on A4 landscape with the request, the inspection certificate and the witness's certificate. A report not yet approved prints *Waiting for approval: not yet approved* at the top.
+
+### Print the RegSPI and the RSPI
+
+The **RegSPI** (Registry of Semi-expendable Property Issued) is kept per fund cluster and, if you want, per value class (high value from ₱5,000) and account.
+
+1. Open **Property reports → RegSPI**. Pick the fund, the value class, the account and the period, and choose **Show**.
+2. Each row is one unit: the ICS issue, the return (RRSP), the re-issue or the disposal (IIRUSP), with the office and officer and the item's balance. A transfer (ITR) is a return and a re-issue on one row. The last row gives the totals and what is still with end users at the end of the period.
+3. Choose **Print** or **CSV**.
+
+![The RegSPI with issues, returns and re-issues](supply-officer-regspi.jpg)
+
+The **RSPI** (Report of Semi-expendable Property Issued) is the month's list for the accounting office:
+
+1. Open **Property reports → RSPI**, pick the fund and the month, and choose **Show**.
+2. The first part lists each ICS issued that month. The **Recapitulation** shows the entry the issues made (Dr semi-expendable expense / Cr semi-expendable inventory) with the JEV numbers. Re-issues and property expensed before ATLAS are listed with no entry.
+3. A green note says the report agrees with the ledger. If it does not, check the issues' journal entries with the accountant.
+4. Choose **Print** (you certify it; the accounting staff sign *Posted by*) or **CSV**.
+
+![The RSPI for the month, with its recapitulation](supply-officer-rspi.jpg)
 
 ### Book depreciation
 
@@ -144,12 +188,14 @@ One entry is posted per fund, with lines for each PPE class (Dr depreciation exp
 1. Open **Property reports**, pick **PPE** (RPCPPE) or **Semi-expendable**, the fund and the date, and choose **Show**.
 2. Choose **Print**. The report lists property by account with blank **Per count** and **Shortage / overage** columns and the inventory committee's signature lines.
 
+The **RegSPI** and **RSPI** tabs on the same screen are described above.
+
 ## Screens at a glance
 
 | Screen | What it is for |
 |---|---|
 | Dashboard | **Waiting for you**: requisitions to issue, stock at the reorder point, depreciation not yet booked |
-| Find a document | Type a PR, PO, IAR, RIS, property or PAR/ICS number, or a supplier's name |
+| Find a document | Type a PR, PO, IAR, RIS, property, PAR/ICS or IIRUSP number, or a supplier's name |
 | Card file | Suppliers, employees and officers who hold property. Blacklisting a supplier, and changing a card's name or bank details, is done by the Chief Accountant |
 | Journal entries | The books (view) |
 | Ledgers | One account's ledger (view) |
@@ -167,7 +213,8 @@ One entry is posted per fund, with lines for each PPE class (Dr depreciation exp
 | Inventory reports | RSMI and the physical count (RPCI) |
 | Property | The register of PPE and semi-expendable property; issue, transfer, return, dispose |
 | Depreciation | Preview and book monthly depreciation |
-| Property reports | RPCPPE and the count of semi-expendable property |
+| Property reports | RPCPPE, the count of semi-expendable property (RPCSP), the RegSPI and the RSPI |
+| Disposals (IIRUSP) | Report unserviceable semi-expendable property, several items on one report; record the disposition |
 | Disbursement vouchers | Payments to suppliers (view) |
 | LDDAP-ADA | ADA payments (view) |
 | Unreleased checks | Checks not yet received by the payee (view) |
@@ -189,6 +236,14 @@ One entry is posted per fund, with lines for each PPE class (Dr depreciation exp
 **PPE or semi-expendable?** It depends on the unit cost: ₱50,000 or more is PPE (COA Circular 2022-004); below that is semi-expendable, classed high- or low-value at ₱5,000. The thresholds are in the Control panel.
 
 **Why can't I dispose of this item?** Depreciation must be booked through the month before the disposal, and issued property is returned first. You report the disposal; someone else approves it.
+
+**PPE on an IIRUP, semi-expendable property on an IIRUSP?** Yes. COA Circular 2022-004 has its own report for semi-expendable property, with several items on one report. PPE stays one item per IIRUP.
+
+**Why can't I approve the IIRUSP from one item's page?** An IIRUSP is approved as a whole, on the report. A report of a single item can be approved from the item.
+
+**Why does the RegSPI show one row per chair?** ATLAS keeps property one record per unit, each with its own property number, so each unit has its own row and balance (0 or 1).
+
+**Why is an issue on the RSPI with no JEV?** It was already charged to expense: a re-issue after a return, or property registered as already expensed before ATLAS.
 
 **Why can't I make the PO for more than the PR?** The approved purchase request is the approved budget for the purchase. Have the office amend the request first.
 

@@ -10,8 +10,9 @@ import { randomUUID } from 'node:crypto';
 import { hashPassword } from './auth.js';
 import { DEMO_PASSWORD } from './demo.js';
 import { depreciation, round2 } from '../shared/finance.js';
+import { addSemiDemo } from './finance-semi.js';
 
-const FIN_ARRAYS = ['finCards', 'finJournals', 'finAppropriations', 'finAllotments', 'finAllocations', 'finNcas', 'finObligations', 'finItems', 'finStock', 'finPrs', 'finPos', 'finIars', 'finRis', 'finCounts', 'finProperty', 'finDepRuns', 'finDvs', 'finLddaps', 'finLiquidations', 'finRemittances', 'finBankRecons', 'finBooklets', 'finReceipts', 'finRcds', 'finRevenueTargets', 'finAudit'];
+const FIN_ARRAYS = ['finCards', 'finJournals', 'finAppropriations', 'finAllotments', 'finAllocations', 'finNcas', 'finObligations', 'finItems', 'finStock', 'finPrs', 'finPos', 'finIars', 'finRis', 'finCounts', 'finProperty', 'finDepRuns', 'finDvs', 'finLddaps', 'finLiquidations', 'finRemittances', 'finBankRecons', 'finBooklets', 'finReceipts', 'finRcds', 'finRevenueTargets', 'finIirusps', 'finAudit'];
 
 export function removeFinanceDemo(data) {
   for (const k of FIN_ARRAYS) data[k] = (data[k] || []).filter((x) => !x.demo);
@@ -378,6 +379,8 @@ export function addFinanceDemo(data, ctx) {
     S.post(`/api/finance/property/${copier.rec.id}/dispose`, { mode: 'Destruction (beyond repair)', appraised: 0, inspectedBy: 'Inspection and Acceptance Committee', reason: 'Unserviceable; parts no longer available', date: when });
     H.post(`/api/finance/property/${copier.rec.id}/disposal/approve`, { date: when });
   }
+
+  addSemiDemo({ S, data, people, at }); // semi-expendable: returns, a re-issue, an IIRUSP waiting for approval
 
   // ----- Taxes withheld: remitted for every month before last -----
   const taxMonths = [...new Set(data.finDvs.filter((d) => d.status === 'paid' && d.taxTotal).map((d) => `${d.fund}|${month(d.paidDate)}`))];

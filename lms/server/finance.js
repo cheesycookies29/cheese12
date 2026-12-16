@@ -22,6 +22,7 @@ import {
 import { registerBudgetRoutes } from './finance-budget.js';
 import { registerSupplyRoutes } from './finance-supply.js';
 import { registerCashRoutes } from './finance-cash.js';
+import { registerSemiRoutes } from './finance-semi.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -826,6 +827,7 @@ export function registerFinanceRoutes(route, ctx) {
     for (const x of d.finRcds) if (has(x.no)) push('Report of collections and deposits', x.no, x.date, `O.R. ${x.from}–${x.to}`, `/rcds/${x.id}`);
     for (const x of d.finLddaps) if (has(x.no)) push('LDDAP-ADA', x.no, x.date, `${x.dvIds.length} voucher(s)`, `/print/lddap/${x.id}`);
     for (const x of d.finProperty) if (has(x.propertyNo, x.docNo, x.serialNo)) push(x.type === 'ppe' ? 'Property (PAR)' : 'Property (ICS)', x.propertyNo, x.acquired, `${x.description}${x.docNo ? ` · ${x.type === 'ppe' ? 'PAR' : 'ICS'} ${x.docNo}` : ''}`, `/property/${x.id}`);
+    for (const x of d.finIirusps || []) if (has(x.no)) push('IIRUSP (unserviceable semi-expendable property)', x.no, x.date, `${x.items.filter((i) => i.status !== 'withdrawn').length} item(s) · ${x.status === 'reported' ? 'waiting for approval' : x.status.replace('-', ' ')}`, `/iirusps/${x.id}`);
     for (const x of d.finCards) if (has(x.name, x.tin)) push('Card', x.name, '', x.tin ? `TIN ${x.tin}` : x.kind, `/cards/${x.id}`);
     return out.sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 60);
   });
@@ -846,7 +848,8 @@ export function registerFinanceRoutes(route, ctx) {
       dvToApprove: d.finDvs.filter((x) => x.status === 'certified').length,
       dvToPay: d.finDvs.filter((x) => x.status === 'approved').length,
       prToApprove: d.finPrs.filter((x) => x.status === 'submitted').length,
-      disposalsToApprove: d.finProperty.filter((p) => p.disposalProposal && p.disposalProposal.byId !== user.id).length,
+      disposalsToApprove: d.finProperty.filter((p) => p.disposalProposal && !p.disposalProposal.iiruspId && p.disposalProposal.byId !== user.id).length,
+      iiruspsToApprove: ctx.financeSemi?.iiruspsToApprove(user) || 0,
       poToApprove: d.finPos.filter((x) => x.status === 'draft' && x.orsId && byId(d.finObligations, x.orsId)?.status === 'obligated').length,
       risToIssue: d.finRis.filter((x) => ['requested', 'approved'].includes(x.status)).length,
       draftJournals: d.finJournals.filter((j) => j.status === 'draft').length,
@@ -867,6 +870,7 @@ export function registerFinanceRoutes(route, ctx) {
   registerBudgetRoutes(route, fx);
   registerSupplyRoutes(route, fx);
   registerCashRoutes(route, fx);
+  registerSemiRoutes(route, fx); // IIRUSP, RegSPI, RSPI (semi-expendable property, COA Circular 2022-004)
 
   return { permissionsFor: financePermissions, isStaff };
 }

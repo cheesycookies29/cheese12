@@ -121,6 +121,14 @@ Once nothing is outstanding, the advance leaves the **Outstanding** tab and show
 
 The payment entry is reversed and the voucher goes back to *to pay*. The voided check's number is used up: it is never issued again, on this voucher or another, so the cashier pays with the next check. Payments on an LDDAP-ADA are corrected with the bank, not here.
 
+### Check the RSPI against the books
+
+The supply office's Report of Semi-expendable Property Issued (RSPI, COA Circular 2022-004) is the basis of the entry for semi-expendable property issued. ATLAS already posts one entry per ICS issue (Dr semi-expendable expense / Cr semi-expendable inventory).
+
+1. Open **Property reports → RSPI**, pick the fund and the month, and choose **Show**.
+2. The **Recapitulation** lists the entry by account, with the JEV numbers. A green note says the issues' credits to the semi-expendable inventory accounts in the ledger agree with it; other credits to those accounts (write-offs of property never issued) are named.
+3. Sign the printed copy under *Posted by*.
+
 ### Close a month and the year
 
 1. When the month's reports are done, post or delete every draft entry dated in it.
@@ -231,7 +239,8 @@ To write first to an employee at your campus, choose **New**, type part of their
 | Inventory reports | RSMI and the physical count of inventories (RPCI) |
 | Property | PPE and semi-expendable property, each with its property card |
 | Depreciation | Monthly depreciation, booked by the supply office |
-| Property reports | RPCPPE and the count of semi-expendable property |
+| Property reports | RPCPPE, the count of semi-expendable property, the RegSPI and the RSPI (the basis of the entry for semi-expendable property issued) |
+| Disposals (IIRUSP) | Reports of unserviceable semi-expendable property and their approval (view) |
 | Disbursement vouchers | Vouchers through Boxes A to E; certify here |
 | LDDAP-ADA | Lists of approved ADA payments |
 | Unreleased checks | Checks written but not yet received by the payee, with their age; the yearly report |
