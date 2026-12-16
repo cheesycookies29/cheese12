@@ -9,6 +9,47 @@ order: 2
 
 ## December 2026
 
+### Fixes from the code review (16 December)
+A review of the code by six specialists, and a security test, led to these changes.
+
+**Finance: controls**
+- **A certified cash report's period is closed.** A payment, cancelled check, LDDAP-ADA, tax remittance or receipt dated inside it is refused; date it after the period. Issue the day's ACIC after the day's last check. See [Cashier](cashier#report-the-checks-and-adas-issued) and [Void a check payment](accountant#void-a-check-payment).
+- **A voucher paid in cash comes out of the named disbursing officer's own advance**, and Box C checks only that officer's cash. See [Cashier](cashier#prepare-a-voucher-for-an-obligation).
+- **A bank account already used keeps its ledger account, fund and type**; add a new account instead. See [Accountant](accountant#keep-the-chart-of-accounts-and-the-settings).
+- **No one approves what they helped prepare.** Whoever prepared, changed or submitted a PPMP, consolidated an APP, or took part in a canvass cannot approve it. See [Approve or return a PPMP](approver#approve-or-return-a-ppmp) and [Approve the award](approver#approve-the-award-on-an-abstract-of-quotations).
+- **Employees see only the PPMPs they prepared, changed or submitted.** The APP and other offices' plans are for the finance offices; the CSE price list stays open. See [Employee](employee#prepare-your-office-s-ppmp).
+- **Routing: Received is said only by the office a document was sent to.** At a responsibility center, the finance offices record it unless the routing settings name another group. See [Log the documents your office receives](cashier#log-the-documents-your-office-receives).
+- **Smaller rules.** Quotations have a **Time received**, and one received on the deadline day after the deadline's time is *Late* ([Supply officer](supply-officer#record-where-the-rfq-went-and-the-quotations)); changing an IIRUSP disposition needs a reason and keeps the earlier one ([Supply officer](supply-officer#report-unserviceable-semi-expendable-property-iirusp)); allocations cannot be dated in the future ([Budget officer](budget-officer#distribute-an-allotment-to-the-offices)); dates on certificates and approvals are the date in the Philippines; asking again for a payroll run's voucher no longer makes a second one.
+
+**Finance: accounting**
+- **At Box C, ATLAS asks for the reason when a required attachment is missing**, and the printed voucher lists what is lacking instead of ticking *supporting documents complete*. The list of required attachments is ATLAS's default from COA Circular 2012-001, for the Chief Accountant to confirm. See [Certify a voucher (Box C)](accountant#certify-a-voucher-box-c) and [Set the required attachments](accountant#set-the-required-attachments).
+- **FAR No. 4 counts each payment once**: cash advances instead of the cashier's vouchers, taxes when remitted, a row for prior years' payables, and whether it agrees with the cash ledgers. See [Accountant](accountant#prepare-the-monthly-report-of-disbursements-far-no-4).
+- **The statements.** The Statement of Cash Flows shows Tax Remittance Advices and checks the subsidy and operating cash flows against the books ([Accountant](accountant#read-the-statement-of-cash-flows)); entries to Accumulated Surplus must be tagged before the statements are finalized; the property note includes Land and the year's depreciation ([Accountant](accountant#write-the-notes-to-the-financial-statements)).
+- **Disposals use the right accounts** (impairment loss for unserviceable property, Accumulated Surplus for transfers), and a sale must quote an ATLAS official receipt. See [Dispose of property](supply-officer#dispose-of-property-iirup).
+
+**Finance: budget and procurement**
+- **Realignments need the right approval.** A GAA appropriation is not realigned; moving a fund 01 allotment to another class or PAP needs the DBM approval's reference and date, and income and trust funds need a Board of Regents resolution. See [Realign the budget](budget-officer#realign-the-budget) and [Approve a realignment](approver#approve-a-realignment).
+- **Plan vs budget by fund.** Each fund cluster has its own table. See [Budget officer](budget-officer#compare-the-offices-plans-with-their-budget).
+- **Purchases keep to the plan's mode**, unless a change of mode is recorded; one APP line cannot be split to stay under a mode's ceiling; an SVP RFQ above the PhilGEPS posting threshold (₱50,000, in **Control panel → Taxes & rules**) needs its posting reference. See [Issue an RFQ](supply-officer#issue-a-request-for-quotation-rfq).
+- **PPMP lines** need a mode of procurement, and quantities take up to 4 decimals. An office's first allocation must cover what it already obligated.
+- **NCA validity.** After an NCA's *Valid until* date, its unused cash is not paid out on a fund 01 voucher. See [Record an NCA](budget-officer#record-an-nca).
+
+**People**
+- **Holidays are no longer absences.** HR keeps the holiday list under **HR settings → Holidays**; payroll does not dock them and leave does not count them. See [Keep the holiday list](hr#keep-the-holiday-list).
+- **A payroll run is one whole pay period**, so a split period cannot be paid twice. See [Payroll](payroll#run-payroll-for-a-pay-period).
+- **Employees who leave are separated and archived, not deleted**; their records are kept and their sign-in disabled. See [Separate and archive an employee](hr#separate-and-archive-an-employee).
+- **Nobody links or changes their own sign-in account in People.** A parent with children at several campuses is edited only by an administrator or a registrar of all those campuses. See [HR](hr#give-an-employee-a-sign-in-account) and [Add a parent or guardian](admin#add-a-parent-or-guardian).
+- **Backup downloads and restores are in the audit trail**, and a restore first saves the current data. See [Make a backup or restore one](admin#make-a-backup-or-restore-one).
+
+**Learn and Academic**
+- **Once a grade is posted, the permanent record decides.** A posted grade corrected to a failure no longer counts as passed, and a posted INC shows as *INC*. See [Registrar](registrar#complete-an-inc-or-correct-a-posted-grade).
+- **Grading policy.** Re-applying it to a running term is refused once final grades are given. See [Administrator](admin#re-apply-the-grading-policy-to-a-running-term).
+- **Imports and quizzes.** ATLAS asks before importing the same file twice, and an import comes in whole or not at all ([Teacher](teacher#import-lessons-files-and-quizzes-from-moodle-or-a-csv)); in a quiz with no going back, pressing **Next** twice no longer skips a question; if one final grade is refused, none is saved.
+- **The page-leave log, tightened.** Switching it off hides what was recorded and offers to delete it; old entries are deleted daily; students see what was recorded about them. See [Administrator](admin#decide-whether-quizzes-may-record-students-leaving-the-page), [Student](student#take-a-quiz-or-exam) and [Teacher](teacher#make-an-exam-harder-to-copy).
+- **Class content stays in its campus.** Registrars copy between sections of their own campus. See [Registrar](registrar#copy-class-content-from-one-section-to-another).
+- **Faculty evaluation export: token or identity, never both.** See [Registrar](registrar#export-the-faculty-evaluation-list).
+- **Old records and basic education.** Whoever prepares a batch cannot approve it ([Dean](dean#approve-old-records)); a finalized school year is corrected by two people ([Registrar](registrar#correct-a-finalized-school-year)); a campus, term or program still in use cannot be deleted; graduations, old records and basic education entries are in the sealed audit trail.
+
 ### The missing pieces of the procurement, cash and Learn requests (16 December)
 - **Procurement planning: the CSE price list, the PPMP and the Annual Procurement Plan.** Each office prepares its **PPMP** for the year under **Finance → PPMP** (Indicative, Final, Amended, Supplemental; an approved plan is never edited, a change is a new version the approving officer approves). The supply office keeps the yearly **CSE price list** (load it from a CSV file) and consolidates the **Annual procurement plan** from the approved PPMPs. A **purchase request is now made from the lines of the office's PPMP** and is refused when it asks for more than is left of a line, or when the office has no approved plan; this cannot be switched off. See [Employee](employee#request-supplies-or-a-purchase), [Supply Officer](supply-officer#consolidate-the-annual-procurement-plan-app) and [Approving Officer](approver#approve-or-return-a-ppmp).
 - **Plan vs budget, and realignments.** **Plan vs budget** shows each office's PPMP beside its allocation, purchase requests and obligations. Budget is moved between appropriations or allotments on a **realignment** with its reference, date, reason, authority and approval; an appropriation's amount is no longer edited once it is in use. See [Budget Officer](budget-officer#realign-the-budget).
