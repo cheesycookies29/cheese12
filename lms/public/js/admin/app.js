@@ -125,7 +125,7 @@ function signedOutView(el, { status, boot }) {
         <label class="field"><span>Username</span><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. admin" required /></label>
         ${passwordField('Password (at least 8 characters)', 'password', 'new-password')}
         ${passwordField('Confirm password', 'confirm', 'new-password')}
-        <p class="form-error" hidden></p>
+        <p role="alert" class="form-error" hidden></p>
         <button class="btn primary block" type="submit">Create account and sign in</button>
       </form>`);
     return onFormSubmit(form, async (v) => {
@@ -143,7 +143,7 @@ function signedOutView(el, { status, boot }) {
       ${passwordFields(status.sso, html`<label class="field"><span>Username</span><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required /></label>
       ${passwordField('Password', 'password', 'current-password')}
       <button class="btn ${status.sso?.enabled ? '' : 'primary'} block" type="submit">Sign in</button>`)}
-      <p class="form-error" hidden></p>
+      <p role="alert" class="form-error" hidden></p>
       <p class="auth-switch">Teacher, student or parent? <a href="/">Sign in on the ${brandHome()} page</a></p>
     </form>`);
   showSsoError(form);

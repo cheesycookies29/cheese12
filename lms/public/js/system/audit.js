@@ -29,7 +29,7 @@ export async function auditView(el, params, query) {
         <select name="kind" aria-label="Area"></select>
         <select name="system" aria-label="System"></select>
         <select name="outcome" aria-label="Outcome">${[['', 'Any outcome'], ['ok', 'Done'], ['failed', 'Failed'], ['refused', 'Refused']].map(([k, l]) => option(k, l, state.outcome === k))}</select>
-        <input type="search" name="q" placeholder="Search name, record, change, address…" value="${state.q}" />
+        <input type="search" name="q" aria-label="Search name, record, change, address" placeholder="Search name, record, change, address…" value="${state.q}" />
       </form>
       <div id="audit-list" class="scroll-x"></div>
     </section>`);

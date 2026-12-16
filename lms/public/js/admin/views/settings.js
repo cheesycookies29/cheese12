@@ -1,6 +1,6 @@
 // School details, enrollment rules, student applications; demo data and backups.
 import { api } from '../../api.js';
-import { html, mount, toast, option, formData, confirmDialog, downloadFile, today } from '../../ui.js';
+import { html, mount, toast, option, formData, confirmDialog, downloadFile, today, trackChanges, pageIndex } from '../../ui.js';
 import { pageHead, ctx, applyBranding, logoSrc, markSrc, isDark } from '../../shell.js';
 import { userCan } from '/shared/roles.js';
 import { THEMES, themeColors, inkOn, contrast, darkButton } from '/shared/themes.js';
@@ -132,7 +132,7 @@ export async function settingsView(el, params, q = {}) {
         <p class="muted" style="margin-top:-6px">How new numbers look. <code>{YYYY}</code> or <code>{YY}</code> is the year, <code>{MM}</code> the month, <code>{N}</code> the serial (<code>{N4}</code>: at least 4 digits). A series starts again at 1 each year when it has the year. Numbers already given never change, and none is given twice.</p>
         <div class="grid">${Object.entries(NUMBERING_LABELS).map(([k, label]) => html`<label class="field"><span>${label}</span><input name="num-${k}" data-series="${k}" value="${s.numbering[k]}" maxlength="40" spellcheck="false" ${dis} /><span class="hint" id="next-${k}">Next: <strong>${s.numberingNext?.[k] || ''}</strong></span></label>`)}</div>
       </section>
-      ${editable ? html`<div class="actions end"><a class="btn ghost" href="#/config?module=admin">Compare with the defaults</a><button class="btn primary" type="submit">Save settings</button></div>` : ''}
+      ${editable ? html`<div class="actions end" id="settings-save-bar"><a class="btn ghost" href="#/config?module=admin">Compare with the defaults</a><button class="btn primary" type="submit">Save settings</button></div>` : ''}
     </form>`);
   // The next number each format would give, as the administrator types.
   let timer;
@@ -158,6 +158,9 @@ export async function settingsView(el, params, q = {}) {
     mount(el.querySelector('#brand-preview'), brandPreview(b));
   };
   preview();
+  // Unsaved work: leaving the page asks first, and the Save bar stays in view once something changed.
+  const changes = trackChanges(form, { onChange: (on) => el.querySelector('#settings-save-bar')?.classList.toggle('sticky-actions', on) });
+  el.querySelector('.page-head').after(pageIndex(el));
   form.addEventListener('input', preview);
   form.addEventListener('change', (e) => {
     if (['theme', 'color', 'accent'].includes(e.target.name)) {
@@ -171,6 +174,7 @@ export async function settingsView(el, params, q = {}) {
   el.querySelector('#logo')?.addEventListener('change', async (e) => {
     try {
       logo = await shrinkLogo(e.target.files[0]);
+      changes.touch();
       el.querySelector('#logo-preview').src = logo;
       preview();
       toast('Logo ready. Save settings to use it.');
@@ -189,6 +193,7 @@ export async function settingsView(el, params, q = {}) {
   if (q.section) el.querySelector(`#${CSS.escape(q.section)}`)?.scrollIntoView({ block: 'start' });
   el.querySelector('#logo-reset')?.addEventListener('click', () => {
     logo = '';
+    changes.touch();
     el.querySelector('#logo-preview').src = logoSrc({});
     preview();
   });
@@ -209,6 +214,7 @@ export async function settingsView(el, params, q = {}) {
       // The top bar, the sidebar and the tab in the new branding, then this page ("Remove the school logo" after an upload).
       ctx.redrawFrame((await api.get(`${ctx.authBase}/status`)).branding);
       toast('Settings saved.');
+      changes.saved();
       settingsView(el);
     } catch (err) {
       toast(err.message, 'error');
@@ -276,6 +282,7 @@ export async function gradingView(el) {
   const [types, settings] = await Promise.all([api.get('/api/admin/activity-types'), api.get('/api/admin/settings')]);
   const editable = userCan(ctx.user, 'settings.edit');
   const rows = types.map((t) => ({ ...t }));
+  const changes = trackChanges(el); // the page redraws as it is edited: the page element itself is watched
   const render = () => {
     const total = rows.reduce((n, t) => n + (Number(t.weight) || 0), 0);
     mount(el, html`
@@ -303,10 +310,12 @@ export async function gradingView(el) {
     }));
     el.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
       rows.splice(Number(b.dataset.del), 1);
+      changes.touch();
       render();
     }));
     el.querySelector('#add')?.addEventListener('click', () => {
       rows.push({ name: 'New type', weight: 0, active: true });
+      changes.touch();
       render();
     });
     el.querySelector('#save')?.addEventListener('click', async () => {
@@ -314,6 +323,7 @@ export async function gradingView(el) {
         const saved = await api.put('/api/admin/activity-types', { types: rows });
         rows.splice(0, rows.length, ...saved);
         toast('Activity types saved.');
+        changes.saved();
         gradingView(el);
       } catch (err) {
         toast(err.message, 'error');

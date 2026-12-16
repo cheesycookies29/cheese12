@@ -4,7 +4,7 @@ import { api } from '../../api.js';
 import { pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { DEFAULT_RATES, sssContribution, philhealthContribution, pagibigContribution, withholdingTax, round2 } from '/shared/calc.js';
-import { html, mount, toast, amount, money, confirmDialog, today } from '../../ui.js';
+import { html, mount, toast, amount, money, confirmDialog, today, trackChanges, pageIndex, showFormError } from '../../ui.js';
 import { SALARY_SCHEDULES, scheduleOn, salaryFor, DEFAULT_GOV } from '/shared/gov-pay.js';
 import { hr } from '../state.js';
 import { brandProduct } from '../../brand.js';
@@ -99,8 +99,9 @@ export async function payrollSetupView(el) {
         <div id="try-result"></div>
       </section>
 
-      <p class="form-error" hidden></p>
-      <div class="actions end">
+      <p role="alert" class="form-error" hidden></p>
+      <div class="actions end" id="setup-save-bar">
+        <span class="muted small" id="setup-unsaved" role="status"></span>
         <button type="button" class="btn" id="restore">Restore default rates</button>
         <button class="btn primary" type="submit">Save payroll setup</button>
       </div>
@@ -316,11 +317,21 @@ export async function payrollSetupView(el) {
   });
   form.addEventListener('input', renderTry);
   form.addEventListener('change', renderTry);
+  // Unsaved work: the Save bar stays in view once something changed, and leaving the page asks first.
+  // ("Try it" is a calculator: its boxes do not count.)
+  const changes = trackChanges(form, {
+    onChange(changed) {
+      el.querySelector('#setup-save-bar').classList.toggle('sticky-actions', changed);
+      el.querySelector('#setup-unsaved').textContent = changed ? 'Unsaved changes' : '';
+    },
+  });
+  el.querySelector('.page-head')?.after(pageIndex(el));
 
   form.addEventListener('click', (e) => {
     const add = e.target.closest('[data-add-row]')?.dataset.addRow;
     const remove = e.target.closest('[data-remove-row]')?.dataset.removeRow;
     if (!add && !remove) return;
+    changes.touch();
     collect();
     if (add) {
       const last = tax[add].at(-1);
@@ -335,6 +346,7 @@ export async function payrollSetupView(el) {
 
   el.querySelector('#restore').addEventListener('click', async () => {
     if (!(await confirmDialog('Fill in the current GSIS, SSS, PhilHealth and Pag-IBIG rates, PERA and bonus amounts, and the TRAIN tax tables? Nothing is saved until you click Save.', { confirmLabel: 'Fill in', danger: false }))) return;
+    changes.touch();
     Object.assign(rates, structuredClone(DEFAULT_RATES));
     Object.assign(g, structuredClone(DEFAULT_GOV));
     renderGovSetup();
@@ -355,10 +367,10 @@ export async function payrollSetupView(el) {
       await hr.refreshSettings();
       errEl.hidden = true;
       toast('Payroll setup saved. Recompute draft payroll runs to apply it.');
+      changes.saved();
       payrollSetupView(el);
     } catch (err) {
-      errEl.textContent = err.message;
-      errEl.hidden = false;
+      showFormError(form, errEl, err.message);
       errEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   });

@@ -15,7 +15,7 @@ import { brandProduct } from '../../brand.js';
 import { NATURES, natureLabel, paperLabel, CONFIRM_NOTE, NEEDS_ACCOUNTS_NOTE, SIGNATORIES, signingNotes } from '/shared/appointment.js';
 import { ROLES } from '/shared/roles.js';
 
-const BACK = ['/recruitment', 'Job openings'];
+const BACK = ['/recruitment', 'Manage job openings'];
 const localDay = (iso) => today(new Date(iso));
 const longDate = (ymd) => (ymd ? fmtDate(ymd, { month: 'long', day: 'numeric', year: 'numeric' }) : '—');
 const nameOf = (f) => [f.firstName, f.middleName, f.lastName].filter(Boolean).join(' ') + (f.suffix ? ` ${f.suffix}` : '');
@@ -106,7 +106,7 @@ export async function appointView(el, { id, appId }) {
         <label class="field"><span>${s.label}</span><input name="sig-${s.key}-name" ${s.key === 'appointingOfficer' || s.key === 'hrmo' ? 'required' : ''} value="${f.signatories?.[s.key]?.name || ''}" ${locked ? 'disabled' : ''} placeholder="Name" /></label>
         <label class="field"><span>Title</span><input name="sig-${s.key}-title" value="${f.signatories?.[s.key]?.title || ''}" ${locked ? 'disabled' : ''} placeholder="${s.defaultTitle}" /></label>`)}</div>
       <p class="muted small">From HR settings → Appointment papers; a change here is for this appointment only.</p>
-      <p class="form-error" hidden></p>
+      <p role="alert" class="form-error" hidden></p>
       ${locked ? '' : html`<div class="actions end">${appt && !appt.papers.length ? html`<button type="button" class="btn ghost danger" id="ap-discard">Discard the draft</button>` : ''}<button class="btn primary" type="submit">${appt ? 'Save the details' : 'Save and continue'}</button></div>`}
     </form>
     ${appt ? html`
@@ -427,7 +427,7 @@ export async function appointmentPapersCard(box) {
       <div class="grid"><label class="field"><span>Form number to print</span><input name="form-${p.id}" value="${s.formNumbers[p.id]}" maxlength="60" placeholder="Blank: none printed" ${dis} /><span class="hint">Only as on your office's copy of the CSC form.</span></label></div>
       ${editable ? html`<button type="button" class="btn sm ghost" data-restore="${p.id}">${icon('undo', 14)} Put back the built-in wording</button>` : ''}
     </details>`)}
-    <p class="form-error" hidden></p>
+    <p role="alert" class="form-error" hidden></p>
     ${editable ? html`<div class="actions end"><button class="btn primary" type="submit">Save appointment papers</button></div>` : ''}
   </form>`);
   const form = box.querySelector('form');

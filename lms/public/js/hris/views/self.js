@@ -138,7 +138,7 @@ export async function meHomeView(el) {
           </section>
           <section class="card">
             <div class="card-head"><h2>${icon('inbox')} Leave &amp; requests</h2></div>
-            <div class="balance-chips">${balances.filter((b) => b.credits != null).slice(0, 4).map((b) => html`<div><strong>${b.remaining}</strong><span>${b.name}</span></div>`)}</div>
+            <div class="balance-chips">${balances.filter((b) => b.credits != null).slice(0, 4).map((b) => html`<div><strong>${b.remaining}<small class="unit"> ${Number(b.remaining) === 1 ? 'day' : 'days'}</small></strong><span>${b.name}</span></div>`)}</div>
             ${pending.length ? html`<p>${badge(`${pending.length} pending`, 'amber')} waiting for approval</p>` : ''}
             ${upcoming.length ? html`<ul class="link-list">${upcoming.map((r) => html`<li>${kindBadge(r)} ${dateRange(r)}</li>`)}</ul>` : ''}
             <div class="actions" style="margin-top:12px"><a class="btn primary" href="#/me/requests?new=1">${icon('plus', 16)} File a request</a><a class="btn" href="#/me/requests">My requests</a></div>
@@ -246,7 +246,7 @@ export async function meProfileView(el) {
       <div class="person big"><span class="avatar">${initials(`${emp.firstName} ${emp.lastName}`)}</span>
         <div><h1>${emp.firstName} ${emp.middleName ? emp.middleName + ' ' : ''}${emp.lastName}</h1>
         <p class="muted">${emp.position || 'Employee'} · ${emp.department || '—'} · ${emp.employeeNo}</p></div></div>
-      <div class="actions"><button class="btn" id="change-pw">${icon('key', 16)} Change password</button></div>
+      <div class="actions"><button class="btn" id="hr-change-pw">${icon('key', 16)} Change password</button></div>
     </div>
     <div class="cols">
       <section class="card"><h2>Personal</h2><dl class="info-grid">
@@ -271,7 +271,7 @@ export async function meProfileView(el) {
     <section class="card" id="my-awards"></section>`);
   // Coming up (PL-053): only when HR set a rule to tell the employee; shown first.
   el.querySelector('.cols').insertAdjacentHTML('beforebegin', '<section class="card due-coming" id="my-due" hidden></section>');
-  el.querySelector('#change-pw').addEventListener('click', () => openChangePassword('/api/hris/auth'));
+  el.querySelector('#hr-change-pw').addEventListener('click', () => openChangePassword('/api/hris/auth'));
   await Promise.all([
     workExperienceCard(el.querySelector('#wx'), { base: '/api/hris/me/work-experience', own: true, sheetHref: '/me/profile/sheet' }),
     myAppointmentPapersCard(el.querySelector('#my-papers')),

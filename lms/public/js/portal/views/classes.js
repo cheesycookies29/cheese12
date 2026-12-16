@@ -29,7 +29,7 @@ export async function classesView(el, params, query) {
   const byTerm = new Map();
   for (const c of classes) byTerm.set(c.term.name, [...(byTerm.get(c.term.name) || []), c]);
   mount(el, html`
-    ${pageHead(isTeacher() ? 'My sections' : 'My classes', all ? 'All terms' : 'This term', html`<a class="btn" href="#/classes${all ? '' : '?all=1'}">${all ? 'This term only' : 'Show past terms'}</a>`)}
+    ${pageHead('My classes', all ? 'All terms' : 'This term', html`<a class="btn" href="#/classes${all ? '' : '?all=1'}">${all ? 'This term only' : 'Show past terms'}</a>`)}
     ${classes.length ? [...byTerm].map(([term, list]) => html`${all ? html`<h3>${term}</h3>` : ''}${classTiles(list)}`)
       : empty(isTeacher() ? 'No sections assigned' : 'No classes yet', isTeacher() ? 'The registrar assigns sections to teachers.' : has('enrollment') ? raw('Find sections under <a href="#/enroll">Enrollment</a>.') : 'The registrar enrolls you in classes.')}`);
 }
@@ -73,7 +73,7 @@ export async function classView(el, { id, tab }) {
   const tabs = TABS.filter(([, , , on]) => on());
   const active = tabs.find(([k]) => k === tab || (tab === 'assignments' && k === 'activities'))?.[0] || tabs[0]?.[0];
   mount(el, html`
-    <nav class="crumbs"><a href="#/classes">${isTeacher() ? 'My sections' : 'My classes'}</a>${icon('chevronRight', 14)}<span class="cur">${classLabel(c)}</span></nav>
+    <nav class="crumbs"><a href="#/classes">My classes</a>${icon('chevronRight', 14)}<span class="cur">${classLabel(c)}</span></nav>
     ${classHeader(c)}
     ${c.enrollment?.status === 'completed' ? html`<div class="notice ok">${icon('checkCircle')}<p>This class is finished. Final grade: ${gradeText(c.enrollment.finalGrade, c.enrollment.passed)}</p></div>` : ''}
     ${isTeacher() ? html`<div class="actions end" style="margin:-4px 0 10px"><button class="btn sm" id="class-content">${icon('layers', 15)} Copy or back up content</button></div>` : ''}
@@ -93,7 +93,7 @@ async function announcements(el, c) {
   mount(el, html`
     ${teacher ? html`<form class="card stack tight" id="post">
       <label class="field"><span>New announcement</span><input name="title" placeholder="Title" required /></label>
-      <textarea name="body" placeholder="Write to the class…"></textarea>
+      <textarea name="body" aria-label="Write to the class" placeholder="Write to the class…"></textarea>
       <div class="actions end"><button class="btn primary" type="submit">${icon('megaphone', 16)} Post</button></div>
     </form>` : ''}
     <div class="posts" style="margin-top:12px">${list.length ? list.map((a) => html`<article class="post">
@@ -354,7 +354,7 @@ async function attendance(el, c, state = {}) {
   mount(el, html`
     <section class="card">
       <div class="card-head"><h2>${icon('check')} Take attendance</h2>
-        <div class="actions"><input type="date" id="date" value="${date}" max="${sheet.today}" style="width:auto" /><button class="btn sm" id="all-present">Mark everyone present</button></div></div>
+        <div class="actions"><input type="date" id="date" aria-label="Attendance date" value="${date}" max="${sheet.today}" style="width:auto" /><button class="btn sm" id="all-present">Mark everyone present</button></div></div>
       ${sheet.students.length ? html`<form id="take"><div class="scroll-x"><table class="table no-stack att-take">
         <thead><tr><th>Student</th><th>Status</th><th>Overall</th></tr></thead>
         <tbody>${sheet.students.map((s) => html`<tr><td><strong>${s.name}</strong><small>${s.studentNo}</small></td>
@@ -437,7 +437,7 @@ async function grades(el, c) {
           return html`<td class="score-cell">${s.score != null ? s.score : s.toGrade ? html`<span class="badge amber">to grade</span>` : s.submitted ? html`<span class="badge gray">handed in</span>` : html`<span class="muted">—</span>`}</td>`;
         })}
         <td class="score-cell"><strong>${r.percent != null ? `${r.percent}%` : '—'}</strong></td>
-        <td class="score-cell"><input class="grade-input" type="number" min="0" max="100" step="0.1" name="${r.enrollmentId}" value="${r.finalGrade ?? ''}" data-running="${r.percent ?? ''}" ${locked ? 'disabled' : ''} /></td>
+        <td class="score-cell"><input class="grade-input" type="number" min="0" max="100" step="0.1" aria-label="Final grade for ${r.student.name}" name="${r.enrollmentId}" value="${r.finalGrade ?? ''}" data-running="${r.percent ?? ''}" ${locked ? 'disabled' : ''} /></td>
       </tr>`)}</tbody>
     </table></div>
     <div class="actions end" style="margin-top:12px"><button type="button" class="btn" id="csv">${icon('download', 15)} Export CSV</button>${locked ? '' : html`<button type="button" class="btn" id="fill">Fill empty finals from running %</button><button type="submit" class="btn primary">Save final grades</button>`}</div></form>`

@@ -32,7 +32,7 @@ export async function coursesView(el) {
   mount(el, html`
     ${pageHead('Courses', 'The catalog. A course is offered in a term through one or more sections.', mayEdit() ? html`<button class="btn primary" id="add">+ Add course</button>` : '')}
     ${courses.length ? html`
-      <div class="toolbar"><input type="search" placeholder="Search code or title" /><span class="spacer"></span><span class="muted" id="shown">${courses.length} shown</span></div>
+      <div class="toolbar"><input type="search" aria-label="Search code or title" placeholder="Search code or title" /><span class="spacer"></span><span class="muted" id="shown">${courses.length} shown</span></div>
       <div class="card scroll-x"><table class="table">
         <thead><tr><th>Course</th><th>Units</th><th>Prerequisites</th><th>Sections this term</th><th>Status</th><th></th></tr></thead>
         <tbody>${courses.map((c) => html`<tr><td><strong class="mono">${c.code}</strong> ${c.title}<small>${c.description}</small></td><td>${c.units}</td>

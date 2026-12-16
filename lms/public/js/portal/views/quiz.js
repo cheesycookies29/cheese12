@@ -2,7 +2,7 @@
 // (answers save as they go; it submits itself when time runs out), results with
 // per-question analysis, and scoring essays.
 import { api } from '../../api.js';
-import { html, mount, modal, toast, fmtDateTime, confirmDialog, empty, raw, escape, dueText, downloadFile, toCsv, initials } from '../../ui.js';
+import { html, mount, modal, toast, fmtDateTime, confirmDialog, empty, raw, escape, dueText, downloadFile, toCsv, initials, trackChanges } from '../../ui.js';
 import { parseQuestions, formatQuestions, textProblem } from '/shared/quiz-text.js';
 import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
@@ -14,7 +14,7 @@ import { rubricTotal } from '/shared/rubric.js';
 
 const TYPE_LABELS = { single: 'One answer', multiple: 'Several answers', truefalse: 'True or false', short: 'Short answer', essay: 'Essay (you score it)' };
 const SHOW_LABELS = { immediately: 'Right after they submit', after_close: 'After the quiz closes', never: 'Never (score only)' };
-const crumbs = (cls, extra = []) => [['/classes', ctx.user?.role === 'student' ? 'My classes' : 'My sections'], [`/classes/${cls.id}/activities`, classLabel(cls)], ...extra];
+const crumbs = (cls, extra = []) => [['/classes', 'My classes'], [`/classes/${cls.id}/activities`, classLabel(cls)], ...extra];
 
 // ----- Builder -----
 const blankQuestion = (type) => ({
@@ -103,21 +103,21 @@ export async function quizEditView(el, { id, classId }) {
     showTotal();
     mount(box, html`${state.map((x, i) => html`<section class="q-card q-edit" data-i="${i}">
       <header><span class="qn">Q${i + 1}</span>
-        <select data-f="type" style="width:auto">${Object.entries(TYPE_LABELS).map(([t, l]) => html`<option value="${t}" ${t === x.type ? 'selected' : ''}>${l}</option>`)}</select>
+        <select data-f="type" aria-label="Type of question ${i + 1}" style="width:auto">${Object.entries(TYPE_LABELS).map(([t, l]) => html`<option value="${t}" ${t === x.type ? 'selected' : ''}>${l}</option>`)}</select>
         <label class="inline">Points <input type="number" data-f="points" min="0.5" max="100" step="0.5" value="${x.points}" style="width:80px" /></label>
         ${pools.length ? html`<label class="inline">Pool <select data-f="pool" style="width:auto"><option value="">None (everyone gets it)</option>${pools.map((p) => html`<option value="${p.id}" ${p.id === x.pool ? 'selected' : ''}>${p.name || 'Pool'}</option>`)}</select></label>` : ''}
         <span class="spacer"></span>
         <button type="button" class="icon-btn" data-act="up" ${i === 0 ? 'disabled' : ''} aria-label="Move up">${icon('up', 16)}</button>
         <button type="button" class="icon-btn" data-act="down" ${i === state.length - 1 ? 'disabled' : ''} aria-label="Move down">${icon('down', 16)}</button>
-        <button type="button" class="icon-btn" data-act="copy" title="Duplicate">${icon('layers', 16)}</button>
+        <button type="button" class="icon-btn" data-act="copy" title="Duplicate" aria-label="Duplicate">${icon('layers', 16)}</button>
         <button type="button" class="icon-btn danger" data-act="del" aria-label="Delete">${icon('trash', 16)}</button>
       </header>
-      <textarea data-f="prompt" placeholder="Question" style="min-height:64px">${x.prompt}</textarea>
+      <textarea data-f="prompt" aria-label="Question ${i + 1}" placeholder="Question" style="min-height:64px">${x.prompt}</textarea>
       <div style="margin-top:10px">${
         x.type === 'single' || x.type === 'multiple'
           ? html`${x.options.map((o, j) => html`<div class="opt-row">
-              <input type="${x.type === 'single' ? 'radio' : 'checkbox'}" name="correct-${i}" data-opt="${j}" data-f="correct" ${o.correct ? 'checked' : ''} title="Correct answer" />
-              <input data-opt="${j}" data-f="text" value="${o.text}" placeholder="Choice ${j + 1}" />
+              <input type="${x.type === 'single' ? 'radio' : 'checkbox'}" name="correct-${i}" data-opt="${j}" data-f="correct" ${o.correct ? 'checked' : ''} title="Correct answer" aria-label="Choice ${j + 1} is correct" />
+              <input data-opt="${j}" data-f="text" value="${o.text}" aria-label="Choice ${j + 1}" placeholder="Choice ${j + 1}" />
               <button type="button" class="icon-btn danger" data-act="del-opt" data-opt="${j}" ${x.options.length <= 2 ? 'disabled' : ''} aria-label="Remove choice">${icon('x', 15)}</button></div>`)}
             <button type="button" class="link" data-act="add-opt">${icon('plus', 14)} Add a choice</button>
             <p class="hint">Tick the correct ${x.type === 'single' ? 'answer' : 'answers'}.${x.type === 'multiple' ? ' Partial credit: each right pick adds, each wrong pick takes away.' : ''}</p>`
@@ -280,6 +280,10 @@ POINTS: 10</pre><p class="hint">One letter: one answer. Several letters: several
     if (odd.length) toast(`Saved. Check question${odd.length === 1 ? '' : 's'} ${odd.join(', ')} before pasting the text back: a line reads like a choice or an ANSWER line, or a short answer contains "|".`, 'error');
   });
 
+  // Unsaved work: a quiz takes a while to write, so leaving the page (the sidebar, Back, closing the tab)
+  // asks first. Typing counts, and so do the buttons that add, move or remove questions and pools.
+  const changes = trackChanges(el);
+  el.addEventListener('click', (e) => e.target.closest('button:not([type=submit]):not(#export-q), [data-act], [data-pact]') && changes.touch());
   el.querySelector('#quiz').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
@@ -295,6 +299,7 @@ POINTS: 10</pre><p class="hint">One letter: one answer. Several letters: several
       const saved = existing ? await api.put(`/api/assignments/${existing.id}`, body) : await api.post(`/api/classes/${cls.id}/assignments`, body);
       if (code !== (existing?.accessCode || '')) await api.put(`/api/quizzes/${saved.id}/access-code`, { code });
       toast(existing ? 'Quiz saved.' : 'Quiz created.');
+      changes.saved();
       location.hash = `#/quizzes/${saved.id}`;
     } catch (err) {
       toast(err.message, 'error');
@@ -422,8 +427,8 @@ function takeQuiz(el, q, cls) {
         <p class="q-prompt">${x.prompt}</p>
         ${x.type === 'single' || x.type === 'multiple' ? x.options.map((o) => html`<label class="opt"><input type="${x.type === 'single' ? 'radio' : 'checkbox'}" name="${x.id}" value="${o.id}" ${x.type === 'single' ? (answers[x.id] === o.id ? 'checked' : '') : (answers[x.id] || []).includes(o.id) ? 'checked' : ''} /> ${o.text}</label>`) : ''}
         ${x.type === 'truefalse' ? html`<label class="opt"><input type="radio" name="${x.id}" value="true" ${answers[x.id] === true ? 'checked' : ''} /> True</label><label class="opt"><input type="radio" name="${x.id}" value="false" ${answers[x.id] === false ? 'checked' : ''} /> False</label>` : ''}
-        ${x.type === 'short' ? html`<input name="${x.id}" value="${answers[x.id] || ''}" placeholder="Your answer" autocomplete="off" />` : ''}
-        ${x.type === 'essay' ? html`<textarea name="${x.id}" style="min-height:180px" placeholder="Write your answer">${answers[x.id] || ''}</textarea>` : ''}
+        ${x.type === 'short' ? html`<input name="${x.id}" value="${answers[x.id] || ''}" aria-label="Your answer to question ${first + i + 1}" placeholder="Your answer" autocomplete="off" />` : ''}
+        ${x.type === 'essay' ? html`<textarea name="${x.id}" style="min-height:180px" aria-label="Your answer to question ${first + i + 1}" placeholder="Write your answer">${answers[x.id] || ''}</textarea>` : ''}
         ${x.rubric ? html`<details class="rubric-fold" style="margin-top:10px"><summary>How this answer is marked: ${x.rubric.title}</summary>${rubricGrid(x.rubric)}</details>` : ''}
       </section>`)}
         ${paged ? html`<div class="q-step">${locked ? html`<span class="hint">You cannot go back to a question after Next.</span>` : html`<button type="button" class="btn" id="prev">${icon('chevronLeft', 15)} Previous</button>`}<button type="button" class="btn primary" id="next">Next ${icon('chevronRight', 15)}</button></div>` : ''}

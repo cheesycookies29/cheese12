@@ -76,14 +76,14 @@ A first tour with the demo school. It takes about ten minutes.
 
 ### Job openings and applications
 
-1. Open **Recruitment → Job openings**. Main Campus has three open openings: *Instructor I* and *Laboratory Technician I* are **Open to all**, *Administrative Officer II* is **Internal only**. *Administrative Assistant III* is closed: it was decided weeks ago.
+1. Open **Recruitment → Manage job openings**. Main Campus has three open openings: *Instructor I* and *Laboratory Technician I* are **Open to all**, *Administrative Officer II* is **Internal only**. *Administrative Assistant III* is closed: it was decided weeks ago.
 2. Choose **Instructor I**. **Applications by stage** shows how many applications are at each stage, and the list is grouped by stage: Hazel Ordonez at *Application received*, Paolo Quimbo at *Initial screening*, Carla Mendiola at *Assessment (examination or interview)*, Diego Lumbres and Teresa Malabanan at *Deliberation*, and Bianca Yap *Not qualified*. The **Rating** column shows each applicant's weighted total and rank, how many assessors have rated (*Rated by 2 of 3*), and whether their documents are complete (*Complete* or *Missing 2 required*).
 3. On Paolo Quimbo's row, choose **Move**. Pick **Assessment (examination or interview)**, type a **Note to the applicant** such as *Your examination and interview are on Monday, 9:00, at the HR office.*, and choose **Save and tell the applicant**. Paolo is told on the bell, and the move is in his history and the audit log.
 4. Tick Carla Mendiola and Paolo Quimbo, choose **Move chosen…**, pick **Deliberation** and choose **Move and tell the applicants**: both move with one note.
 5. Choose **History** on Carla's row to see every move, with who made it, the notes to her and HR's internal remarks.
 6. Go back and choose **Administrative Officer II**. Nestor Abello applied from his own account: the application is **Internal**, with his current position, salary grade and campus from his record.
 
-![Recruitment → Job openings at Main Campus](hr-job-openings.jpg)
+![Recruitment → Manage job openings at Main Campus](hr-job-openings.jpg)
 
 ![An opening: applications by stage](hr-job-opening.jpg)
 
@@ -114,7 +114,7 @@ A first tour with the demo school. It takes about ten minutes.
 1. Open **Employees** and choose **Nestor Abello**. Go down to **Work experience**: his position as *College Librarian* is **Verified**; his earlier work as *Librarian I* is *Not verified*.
 2. On *Librarian I*, choose **Verify**. It shows *Verified*, with your name, and the change is in the audit log.
 3. Choose **Work Experience Sheet** to see the sheet as it prints on A4, newest first.
-4. Open **Recruitment → Job openings** and choose **Administrative Assistant III**. Ramon Esguerra was **Selected** and is **Appointed**.
+4. Open **Recruitment → Manage job openings** and choose **Administrative Assistant III**. Ramon Esguerra was **Selected** and is **Appointed**.
 5. On his row, choose **Appointment**. The four steps are at the top: *Details*, *Papers*, *Confirm* and *Assumption*. The appointment form and the Panunumpa sa Katungkulan were issued, and he was made an employee; his assumption is still to be recorded.
 6. Under **2. Papers**, choose **View and print** on the **Appointment form**. It shows as it prints, from the copy kept when it was issued, marked as a reprint.
 
@@ -393,7 +393,7 @@ Employees download the published forms under **People → Forms & downloads**, a
 
 ### Post a job opening
 
-1. Open **Recruitment → Job openings** and choose **New opening**.
+1. Open **Recruitment → Manage job openings** and choose **New opening**.
 2. Type the **Position title** and the **Plantilla item no.** as DBM issued it.
 3. Pick the **Salary grade**. The monthly salary (step 1, from the salary schedule in Payroll setup) shows under it, and applicants see it.
 4. Fill in the place of assignment: the **Campus** (when you work at more than one) and the **Office**. Set the **Number of vacancies** and, if you like, a **Description**.
@@ -412,7 +412,7 @@ An open opening shows on the ATLAS home page (when it is Open to all) and under 
 
 Every application goes through the school's **recruitment stages** (see [Set the recruitment stages](#set-the-recruitment-stages)). A new one starts at the first stage, *Application received*.
 
-1. Open **Recruitment → Job openings** and choose the opening.
+1. Open **Recruitment → Manage job openings** and choose the opening.
 2. On the applicant's row, choose **Move**. The window says which stage the application is at.
 3. Under **Move to**, pick a stage under **Next stages** (any later stage; you can skip one), or an outcome under **Final outcome**: **Selected**, **Not qualified** or **Not selected**.
 4. Type a **Note to the applicant** if you like, for example the date and place of an examination.
@@ -932,7 +932,7 @@ When an employee resigns, retires or leaves, their clearance records which offic
 2. Pick the **Date of separation** (the last day of service) and the **Reason**.
 3. Untick the offices that do not need to clear this person, or type **Another office**, and choose **Start**. The employee is told on the bell and can follow it on **My HR record**.
 4. As each office signs the clearance form, choose **Mark cleared** on its row, type who **Signed by** and the **Date signed**, and choose **Save**. For an office that is holding it, keep **Pending** and type the **Remarks** (for example, an unliquidated cash advance).
-5. Choose **Attach a file** and attach the signed clearance (CS Form No. 7), and any supporting documents (PDFs or photos).
+5. Choose **Attach a file** and attach the signed clearance (CS Form No. 7), and any supporting documents (PDFs or photos). **Remove** beside a file takes it off; ATLAS asks first, because a removed file cannot be brought back.
 6. When every office has cleared and a file is attached, choose **Complete**.
 
 ![Separation & clearance on the employee record](hr-clearance.jpg)
@@ -1049,7 +1049,9 @@ Every entry can be removed and added again with another date. A change applies t
 4. Under **Attendance and requests**, set the lunch break, the MERF window and the reminder days (see [Record the lunch break and set the MERF rules](#record-the-lunch-break-and-set-the-merf-rules)).
 5. Under **Job applicants**, set how many days applicant accounts last (30 to 1095; 365 by default), how many days before closing the applicant is warned (30 by default), how many days after closing a closed account is removed (30 by default; 0 keeps it until you remove it), and how many months people stay in the pool of applicants (**Keep in the pool of applicants (months)**: 1 to 36; 12 by default).
 6. Under **Applicant sign-up fields**, choose what the sign-up asks (see [Choose what the applicant sign-up asks](#choose-what-the-applicant-sign-up-asks)).
-7. Choose **Save HR settings**.
+7. Choose **Save HR settings**. Once you change something, the button stays at the bottom of the screen with *Unsaved changes in the sections above*.
+
+The page is long: the buttons under **On this page** jump to each section. If you leave with changes you did not save, ATLAS asks *Leave without saving?*.
 
 The **Recruitment stages**, **Assessment templates**, **Applicant documents**, **Appointment papers**, **Alerts and due dates** and **Holidays** below have their own Save buttons (holidays: see [Keep the holiday list](#keep-the-holiday-list)) (see [Set the recruitment stages](#set-the-recruitment-stages), [Set up the assessment templates](#set-up-the-assessment-templates), [Set the applicant upload policy and the default checklists](#set-the-applicant-upload-policy-and-the-default-checklists) and [Set the alerts and due dates](#set-the-alerts-and-due-dates)).
 
@@ -1092,7 +1094,7 @@ To write first to an employee at your campus, choose **New**, type part of their
 | Clearances | The clearances of separating employees at your campus: the offices still to clear, the files, open, completed or cancelled. **Settings**: the offices that clear and the reasons for separation |
 | Payroll | Payroll runs and payslips (view only; the payroll officer prepares them) |
 | Payroll setup | Pay rules, contributions, tax tables and the salary schedule, shared with the payroll officer |
-| Job openings (Recruitment) | Post job openings at the campus with their documents checklist, open and close them, name each one's **Selection board**, and follow the applications to each by stage: **Move** one or several, **Rate** and the board consensus, each applicant's documents, **History**, the **Comparative list**, each applicant's profile and Work Experience Sheet, **Appoint** a selected applicant (the appointment papers, confirming, the assumption), export them as CSV |
+| Manage job openings (Recruitment) | Post job openings at the campus with their documents checklist, open and close them, name each one's **Selection board**, and follow the applications to each by stage: **Move** one or several, **Rate** and the board consensus, each applicant's documents, **History**, the **Comparative list**, each applicant's profile and Work Experience Sheet, **Appoint** a selected applicant (the appointment papers, confirming, the assumption), export them as CSV |
 | Applicant accounts | The temporary accounts of job applicants: until when each is open, their **Profile**, **Extend** and **Remove** |
 | Pool of applicants | People who asked to be kept for other vacancies: search and filter them, **Invite to apply**, **Remove** |
 | HR settings | Employer details on payslips, the default work schedule, attendance and requests (the lunch break, the MERF window, reminder and escalation days), how long applicant accounts last and people stay in the pool, what the applicant sign-up asks, the recruitment stages, the assessment templates, the applicant documents (upload policy and default checklists), the appointment papers (signatories and wording), the alerts and due dates (rules, lead days and who is told), the holidays (not absences, not counted as leave), and who can do what |

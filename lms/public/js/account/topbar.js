@@ -21,7 +21,9 @@ const RECENT_SHOW = 6;
 const HOME_APP = { portal: '/lms/', admin: '/admin', hris: '/hris/' };
 export const accountHref = (user, page, here = null) => {
   const app = HOME_APP[ROLES[user?.role]?.side] || HOME_APP.portal;
-  return here && here === app ? `#/${page}` : `${app}#/${page}`;
+  // In a system (Learn, People, Academic, Finance…): its own #/profile, so the person stays where they are.
+  // From the home page (here '/' or not given): the system the account signs in to.
+  return here && here !== '/' ? `#/${page}` : `${app}#/${page}`;
 };
 
 // ----- Popovers: one open at a time; Escape, a click outside or another page closes -----

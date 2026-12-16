@@ -7,7 +7,7 @@
 // and the school's holidays (not absences, not charged as leave).
 import { api } from '../../api.js';
 import { ctx, pageHead } from '../../shell.js';
-import { html, mount, toast, WEEKDAYS, fmtDate, confirmDialog, today } from '../../ui.js';
+import { html, mount, toast, WEEKDAYS, fmtDate, confirmDialog, today, trackChanges, trackRedrawn, pageIndex, showFormError } from '../../ui.js';
 import { icon } from '../../icons.js';
 import { hr } from '../state.js';
 import { mergeReminders, MERF_PERIODS_BACK_MAX, REMINDER_LIMITS } from '/shared/merf.js';
@@ -46,7 +46,7 @@ async function holidaysCard(box) {
       <label class="field"><span>Kind</span><select name="type">${Object.entries(HOLIDAY_TYPES).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select></label>
       <label class="field"><span>Where</span><select name="campusId"><option value="">All campuses</option>${campuses.map((c) => html`<option value="${c.id}">${c.name} only</option>`)}</select></label>
       <div class="field"><span>&nbsp;</span><button class="btn primary" type="submit">Add holiday</button></div>
-      <p class="form-error span-3" hidden></p>
+      <p role="alert" class="form-error span-3" hidden></p>
     </form>
   </section>`);
   box.querySelectorAll('[data-load]').forEach((b) => b.addEventListener('click', async () => {
@@ -130,8 +130,8 @@ export async function hrSettingsView(el, _params = {}, query = {}) {
       ${recruitmentSettingsCard(people)}
       ${signupFieldsCard(people)}
       ${s.updatedAt ? html`<p class="muted small">Last changed by ${s.updatedBy} on ${new Date(s.updatedAt).toLocaleString('en-PH')}.</p>` : ''}
-      <p class="form-error" hidden></p>
-      <div class="actions end"><button class="btn primary" type="submit">Save HR settings</button></div>
+      <p role="alert" class="form-error" hidden></p>
+      <div class="actions end" id="hr-save-bar"><span class="muted small" id="hr-unsaved" role="status"></span><button class="btn primary" type="submit">Save HR settings</button></div>
     </form>
     <div id="stages-card"></div>
     <div id="assessment-card"></div>
@@ -144,7 +144,18 @@ export async function hrSettingsView(el, _params = {}, query = {}) {
   await Promise.all([recruitmentStagesCard(el.querySelector('#stages-card')), assessmentTemplatesCard(el.querySelector('#assessment-card')), applicantDocsCard(el.querySelector('#applicant-docs-card')), appointmentPapersCard(el.querySelector('#appointment-papers-card')), dueSettingsCard(el.querySelector('#due-dates-card')), holidaysCard(el.querySelector('#holidays-card'))]);
   const section = { stages: '#recruitment-stages', 'signup-fields': '#signup-fields', assessment: '#assessment-templates', pool: '#job-applicants', documents: '#applicant-documents', 'appointment-papers': '#appointment-papers', 'due-dates': '#due-dates', requests: '#attendance-requests', holidays: '#holidays' }[query.section];
   if (section) el.querySelector(section)?.scrollIntoView({ block: 'start' });
+  // A long page: what is on it, as buttons under the heading (they scroll, the address stays).
+  el.querySelector('.page-head').after(pageIndex(el));
   const form = el.querySelector('#hr-form');
+  // Unsaved work: the Save bar stays in view while the first sections have changes, and leaving asks first.
+  // The cards below have their own Save and redraw themselves once saved.
+  trackChanges(form, {
+    onChange(changed) {
+      el.querySelector('#hr-save-bar').classList.toggle('sticky-actions', changed);
+      el.querySelector('#hr-unsaved').textContent = changed ? 'Unsaved changes in the sections above' : '';
+    },
+  });
+  for (const id of ['stages-card', 'assessment-card', 'applicant-docs-card', 'appointment-papers-card', 'due-dates-card', 'holidays-card']) trackRedrawn(el.querySelector(`#${id}`));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(form);
@@ -163,10 +174,11 @@ export async function hrSettingsView(el, _params = {}, query = {}) {
       });
       errEl.hidden = true;
       toast('HR settings saved.');
-      hrSettingsView(el, _params, query);
+      const y = window.scrollY;
+      await hrSettingsView(el, _params, {}); // drawn again from what was stored, at the same place
+      window.scrollTo(0, y);
     } catch (err) {
-      errEl.textContent = err.message;
-      errEl.hidden = false;
+      showFormError(form, errEl, err.message);
     }
   });
 }

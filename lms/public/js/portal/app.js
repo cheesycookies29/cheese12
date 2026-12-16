@@ -63,7 +63,7 @@ function nav() {
   }
   return [
     { href: '/home', label: 'Home', icon: 'home' },
-    { href: '/classes', label: isStudent ? 'My classes' : 'My sections', icon: 'book', also: ['/assignments', '/quizzes', '/attempts'] },
+    { href: '/classes', label: 'My classes', icon: 'book', also: ['/assignments', '/quizzes', '/attempts'] },
     !isStudent && has('assignments') && { href: '/rubrics', label: 'Rubrics', icon: 'table' },
     isStudent && has('enrollment') && { href: '/enroll', label: 'Enrollment', icon: 'clipboard', also: ['/enroll/mine'] },
     has('calendar') && { href: '/calendar', label: 'Calendar', icon: 'calendar' },

@@ -23,7 +23,7 @@ export function postCard(n, { admin = false } = {}) {
     ${n.comments.length ? html`<div class="comments">${n.comments.map((c) => html`<div class="comment"><span class="avatar">${initials(c.name)}</span>
       <div class="bubble"><b>${c.name}</b> <span class="muted small">${roleLabel(c.role)} · ${timeAgo(c.createdAt)}</span><div class="pre">${c.body}</div></div>
       ${c.own || admin ? html`<button class="icon-btn danger" data-del-comment="${c.id}" aria-label="Delete comment">${icon('trash', 14)}</button>` : ''}</div>`)}</div>` : ''}
-    ${!admin && !n.commentsOff ? html`<form class="comment-form" data-comment="${n.id}"><input name="body" placeholder="Write a comment…" maxlength="2000" /><button class="btn" type="submit">Post</button></form>` : ''}
+    ${!admin && !n.commentsOff ? html`<form class="comment-form" data-comment="${n.id}"><input name="body" aria-label="Write a comment" placeholder="Write a comment…" maxlength="2000" /><button class="btn" type="submit">Post</button></form>` : ''}
     ${n.commentsOff ? html`<p class="hint" style="margin-top:8px">Comments are off for this post.</p>` : ''}
   </article>`;
 }

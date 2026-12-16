@@ -1,6 +1,6 @@
 // Admin: post school news and manage events.
 import { api } from '../../api.js';
-import { html, mount, modal, toast, formData, confirmDialog, empty } from '../../ui.js';
+import { html, mount, modal, toast, formData, confirmDialog, empty, badge } from '../../ui.js';
 import { pageHead, ctx } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { postCard } from '../../portal/views/news.js';
@@ -83,9 +83,9 @@ export async function newsAdminView(el) {
     <div class="cols wide-left">
       <div class="posts">${posts.length ? posts.map((n) => postCard(n, { admin: true })) : empty('No posts yet', 'Share announcements with the whole school.')}</div>
       <section class="card"><h2>${icon('calendar')} Events</h2>
-        ${events.length ? html`<div class="list">${events.map((e) => html`<div class="list-item" style="${(e.endDate || e.startDate) < todayStr ? 'opacity:.6' : ''}">${dateBox(e.startDate)}
-          <span class="grow"><strong>${e.title}</strong><small>${categoryLabel(e.category)} · ${eventWhen(e)}${e.location ? ` · ${e.location}` : ''}${e.noClasses ? ' · No classes' : ''}</small></span>
-          <span class="actions"><button class="icon-btn" data-edit-event="${e.id}" aria-label="Edit">${icon('edit', 16)}</button><button class="icon-btn danger" data-del-event="${e.id}" aria-label="Delete">${icon('trash', 16)}</button></span></div>`)}</div>` : html`<p class="muted">No events yet.</p>`}
+        ${events.length ? html`<div class="list">${events.map((e) => html`<div class="list-item">${dateBox(e.startDate)}
+          <span class="grow"><strong>${e.title}${(e.endDate || e.startDate) < todayStr ? html` ${badge('Past', 'gray')}` : ''}</strong><small>${categoryLabel(e.category)} · ${eventWhen(e)}${e.location ? ` · ${e.location}` : ''}${e.noClasses ? ' · No classes' : ''}</small></span>
+          <span class="actions"><button class="icon-btn" data-edit-event="${e.id}" aria-label="Edit ${e.title}">${icon('edit', 16)}</button><button class="icon-btn danger" data-del-event="${e.id}" aria-label="Delete ${e.title}">${icon('trash', 16)}</button></span></div>`)}</div>` : html`<p class="muted">No events yet.</p>`}
       </section>
     </div>`);
   el.querySelector('#new-post').addEventListener('click', () => postDialog(null, redraw));

@@ -1,6 +1,6 @@
 // Helpers shared by admin panel views.
 import { api } from '../api.js';
-import { html, option } from '../ui.js';
+import { html, option, raw } from '../ui.js';
 
 export const seatBar = (s) => {
   const ratio = s.capacity ? s.taken / s.capacity : 0;
@@ -23,8 +23,9 @@ export async function lookups(...names) {
 }
 
 // <select> of terms, current term first by default.
-export function termSelect(terms, selected, { name = 'termId', all = false } = {}) {
-  return html`<select name="${name}">
+// label: the control's name where no <label> wraps it (a toolbar).
+export function termSelect(terms, selected, { name = 'termId', all = false, label = '' } = {}) {
+  return html`<select name="${name}" ${label ? raw(`aria-label="${label}"`) : ''}>
     ${all ? option('', 'All terms', !selected) : ''}
     ${terms.map((t) => option(t.id, `${t.name}${t.current ? ' (current)' : ''}${t.status === 'archived' ? ' (archived)' : ''}`, t.id === selected))}
   </select>`;

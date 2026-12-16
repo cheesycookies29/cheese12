@@ -45,7 +45,7 @@ export async function scheduleView(el, params, query) {
   const d = await api.get(`/api/schedule${query.termId ? `?termId=${query.termId}` : ''}`);
   mount(el, html`
     ${pageHead('Schedule', isTeacher() ? 'Sections you teach.' : 'Your enrolled classes; pending requests are dashed.',
-      d.terms.length > 1 ? html`<select id="term">${d.terms.filter((t) => t.status !== 'archived').map((t) => option(t.id, t.name, t.id === d.termId))}</select>` : '')}
+      d.terms.length > 1 ? html`<select id="term" aria-label="Term">${d.terms.filter((t) => t.status !== 'archived').map((t) => option(t.id, t.name, t.id === d.termId))}</select>` : '')}
     ${timetable(d.classes)}`);
   el.querySelector('#term')?.addEventListener('change', (e) => (location.hash = `#/schedule?termId=${e.target.value}`));
 }

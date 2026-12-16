@@ -376,6 +376,32 @@ export function registerEnrollmentRoutes(route, ctx) {
     return enrollmentView(data(), e);
   });
 
+  // Approve many pending requests at once (Enrollment requests → Approve selected). Each is approved as
+  // one by one would be, and its student told; one that cannot be (already decided, another campus, on
+  // the waitlist) is skipped with the reason, and the rest still go through.
+  route('POST', '/api/admin/enrollments/approve', 'admin:enrollment.manage', ({ user, body, campusId }) => {
+    const ids = Array.isArray(body.ids) ? [...new Set(body.ids.map(String))] : [];
+    if (!ids.length) fail('Tick at least one request to approve.');
+    if (ids.length > 200) fail('Approve at most 200 requests at a time.');
+    const approved = [];
+    const skipped = [];
+    for (const id of ids) {
+      const e = data().enrollments.find((x) => x.id === id);
+      const reason = !e || !atCampus(campusId)(e) ? 'Not found at this campus.'
+        : e.status === 'waitlisted' ? 'On the waitlist (the section is full): enroll it over capacity by itself.'
+          : e.status !== 'pending' ? `Already ${STATUS_LABELS[e.status].toLowerCase()}.` : '';
+      if (reason) {
+        skipped.push({ id, reason });
+        continue;
+      }
+      changeStatus(data(), e, 'enrolled', user, 'Approved.');
+      tellStudent(e, user, true, '');
+      approved.push(e);
+    }
+    if (approved.length) db.save();
+    return { approved: approved.map((e) => enrollmentView(data(), e)), skipped };
+  });
+
   route('POST', '/api/admin/enrollments/:id/reject', 'admin:enrollment.manage', ({ user, params, body, campusId }) => {
     const e = findHere(params.id, campusId);
     if (!['pending', 'waitlisted'].includes(e.status)) fail('Only pending or waitlisted requests can be rejected. Drop an enrolled student instead.');

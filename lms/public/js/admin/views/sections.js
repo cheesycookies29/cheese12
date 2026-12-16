@@ -66,7 +66,7 @@ export async function sectionsView(el, params, query) {
   mount(el, html`
     ${pageHead('Sections', `Courses offered at ${ctx.info.campusName || 'this campus'}: teacher, schedule, seats and waitlist.`, mayEdit() && terms.length && courses.length ? html`<button class="btn primary" id="add">+ Add section</button>` : '')}
     ${!terms.length || !courses.length ? html`<div class="notice"><p>Add a <a href="#/terms">term</a> and some <a href="#/courses">courses</a> first.</p></div>` : ''}
-    <div class="toolbar">${terms.length ? termSelect(terms, termId) : ''}<input type="search" placeholder="Search course, teacher or room" /><span class="spacer"></span><span class="muted" id="shown">${sections.length} shown</span></div>
+    <div class="toolbar">${terms.length ? termSelect(terms, termId, { label: 'Term' }) : ''}<input type="search" aria-label="Search course, teacher or room" placeholder="Search course, teacher or room" /><span class="spacer"></span><span class="muted" id="shown">${sections.length} shown</span></div>
     ${sections.length ? html`<div class="card scroll-x"><table class="table clickable">
       <thead><tr><th>Section</th><th>Teacher</th><th>Schedule</th><th>Seats</th><th>Waitlist</th><th>Status</th></tr></thead>
       <tbody>${sections.map((s) => html`<tr data-id="${s.id}"><td>${sectionTitle(s)}</td><td>${s.teacher?.name || html`<span class="warn">Not assigned</span>`}</td>

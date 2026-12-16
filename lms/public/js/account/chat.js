@@ -264,7 +264,7 @@ async function newChatDialog(onOpen) {
     try {
       [r] = await Promise.all([api.get(`/api/me/chat/people${q ? `?q=${encodeURIComponent(q)}` : ''}`), loadAvatars()]);
     } catch (err) {
-      return mount(peopleEl, html`<li class="form-error">${err.message}</li>`);
+      return mount(peopleEl, html`<li role="alert" class="form-error">${err.message}</li>`);
     }
     if (mine !== seq) return;
     mount(peopleEl, r.people.length

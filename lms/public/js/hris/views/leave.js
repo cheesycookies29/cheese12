@@ -85,9 +85,9 @@ async function requestsTab(el, query) {
                 <td class="row-actions">${can('leave.approve')
                   ? r.status === 'pending'
                     ? r.kind === 'merf'
-                      ? html`<button class="btn primary sm" data-approve="${r.id}">Approve</button> <button class="btn sm" data-return="${r.id}">Return</button> <button class="btn sm" data-reject="${r.id}">Disapprove</button>`
-                      : html`<button class="btn primary sm" data-approve="${r.id}">Approve</button> <button class="btn sm" data-reject="${r.id}">Reject</button>`
-                    : r.status === 'approved' && r.kind !== 'merf' ? html`<button class="link danger" data-cancel="${r.id}">Cancel</button>` : ''
+                      ? html`<button class="btn primary sm" data-approve="${r.id}" aria-label="Approve the request of ${r.employeeName}, ${dateRange(r)}">Approve</button> <button class="btn sm" data-return="${r.id}" aria-label="Return the request of ${r.employeeName}, ${dateRange(r)}">Return</button> <button class="btn sm" data-reject="${r.id}" aria-label="Disapprove the request of ${r.employeeName}, ${dateRange(r)}">Disapprove</button>`
+                      : html`<button class="btn primary sm" data-approve="${r.id}" aria-label="Approve the request of ${r.employeeName}, ${dateRange(r)}">Approve</button> <button class="btn sm" data-reject="${r.id}" aria-label="Reject the request of ${r.employeeName}, ${dateRange(r)}">Reject</button>`
+                    : r.status === 'approved' && r.kind !== 'merf' ? html`<button class="link danger" data-cancel="${r.id}" aria-label="Cancel the request of ${r.employeeName}, ${dateRange(r)}">Cancel</button>` : ''
                   : ''}</td>
               </tr>`)}</tbody>
             </table>`

@@ -41,7 +41,7 @@ function hubScreen(card, systems, line, { wide = false } = {}) {
     line,
     card,
     wide,
-    links: html`${jobsOpen ? html`<a href="#jobs" id="jobs-link">${icon('briefcase', 16)} <span>Job openings</span></a>` : ''}${publicForms ? html`<a href="#forms" id="forms-link">${icon('download', 16)} <span>Forms</span></a>` : ''}`,
+    links: html`${jobsOpen ? html`<a href="#jobs" id="jobs-link" aria-label="Job openings">${icon('briefcase', 16)} <span>Job openings</span></a>` : ''}${publicForms ? html`<a href="#forms" id="forms-link" aria-label="Forms">${icon('download', 16)} <span>Forms</span></a>` : ''}`,
     ledger: [...systems.filter((s) => s.status === 'live'), ...systems.filter((s) => s.status !== 'live')].map((s) => [s.product, s.status !== 'live']),
   });
   return form;
@@ -58,7 +58,7 @@ function signInView(status) {
       ${passwordFields(status.sso, html`<label class="field"><span>Username or email</span><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required /></label>
       ${passwordField('Password', 'password', 'current-password')}
       <button class="btn ${status.sso?.enabled ? '' : 'primary'} block" type="submit">Sign in</button>`)}
-      <p class="form-error" hidden></p>
+      <p role="alert" class="form-error" hidden></p>
       ${status.registrationOpen ? html`<div class="auth-or"><span>New student?</span></div>
       <button type="button" class="btn block register-btn" id="register">${icon('userPlus', 18)} Register account</button>` : ''}
       ${status.jobs ? html`<p class="auth-switch">Looking for a job? <a href="#jobs" id="see-jobs">See job openings</a></p>` : ''}
@@ -184,7 +184,7 @@ function signUpView(status, jobs) {
       </div>
       <label class="check-row"><input type="checkbox" name="pool" value="yes" id="pool-tick" /> <span>${poolTickText(jobs.poolMonths)} <span class="muted">(optional)</span></span></label>
       <label class="check-row"><input type="checkbox" name="consent" value="yes" /> <span>I have read this notice and agree to it.</span></label>
-      <p class="form-error" hidden></p>
+      <p role="alert" class="form-error" hidden></p>
       <button class="btn primary block" type="submit">Create my applicant account</button>
       <p class="auth-switch"><button type="button" class="link" id="back">← Back to job openings</button></p>
     </form>`, status.systems, brandText('ATLAS · Job openings'));
@@ -275,7 +275,7 @@ async function registerView(status) {
         ${eyeField('Password', 'password', rule)}
         ${eyeField('Confirm Password', 'confirmPassword')}
       </div>
-      <p class="form-error" hidden></p>
+      <p role="alert" class="form-error" hidden></p>
       <button class="btn primary block" type="submit">Register student account</button>
       <p class="auth-switch">Already have an account? <button type="button" class="link" id="to-sign-in">Click here</button> to sign in</p>
       <p class="auth-foot reg-agree">By using this service, you understand and agree to the ${schoolCalled(b)} online services ${f.terms ? html`${policyLink(f.terms, 'Terms of Use', 'terms-link')} and ` : ''}${policyLink(f.privacy, 'Privacy Policy', 'privacy-link')}.</p>

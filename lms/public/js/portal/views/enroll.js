@@ -11,7 +11,7 @@ const tabs = (active, termId) => html`<nav class="tabs">
 </nav>`;
 
 function termPicker(terms, selected) {
-  return html`<select id="term">${terms.map((t) => option(t.id, `${t.name}${t.current ? ' (current)' : ''}${t.open ? ' · enrollment open' : ''}`, t.id === selected))}</select>`;
+  return html`<select id="term" aria-label="Term">${terms.map((t) => option(t.id, `${t.name}${t.current ? ' (current)' : ''}${t.open ? ' · enrollment open' : ''}`, t.id === selected))}</select>`;
 }
 
 const OUTCOME = { pending: 'Request a seat', enrolled: 'Enroll', waitlisted: 'Join waitlist' };
@@ -37,7 +37,7 @@ export async function catalogView(el, params, query) {
     </p></div>` : ''}
     ${sections.some((s) => /^Your program is not set yet/.test(s.eligibility.reason)) ? html`<div class="notice bad">${icon('flag')}<p><strong>Your program is not set yet</strong>, so ATLAS cannot tell which subjects are yours. Ask the registrar to set your program; then you can ask for seats here.</p></div>` : ''}
     <div class="toolbar">
-      <input type="search" id="q" placeholder="Search course, teacher or day" />
+      <input type="search" id="q" aria-label="Search course, teacher or day" placeholder="Search course, teacher or day" />
       <label class="inline"><input type="checkbox" id="all" ${onlyAvailable ? '' : 'checked'} /> Show sections I can't take, and why</label>
     </div>
     ${shown.length ? html`<div class="card scroll-x"><table class="table">

@@ -310,7 +310,7 @@ async function editView(id) {
         </div>
         <div class="editor-preview"><p class="side-label">Preview</p><div class="guide-body" id="preview"></div></div>
       </div>
-      <p class="form-error" hidden></p>
+      <p role="alert" class="form-error" hidden></p>
     </section>`, { wide: true });
   const md = appEl.querySelector('#md');
   const preview = () => mount(appEl.querySelector('#preview'), raw(renderMarkdown(parseGuide(md.value).body, { guideId: id })));

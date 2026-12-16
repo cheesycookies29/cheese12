@@ -328,7 +328,9 @@ Choose **Faculty evaluation export** under **Enrollment**: a term's sections, su
 6. **Sign-in and passwords** are under **System** (see [Set the rules for passwords and sign-in](#set-the-rules-for-passwords-and-sign-in)).
 7. Under **Uploads, quizzes and parent alerts**: the **Largest upload (MB)** (1 to 15), the **Quiz grace period (seconds)** that answers sent just after a deadline still count, and from how many absences a parent sees them in red.
 8. Under **Numbering**: how new student numbers, employee numbers and document request numbers look. `{YYYY}` or `{YY}` is the year, `{MM}` the month and `{N4}` the serial with at least 4 digits; **Next:** shows the number the next record will get as you type.
-9. Choose **Save settings**.
+9. Choose **Save settings**. Once you change something, the button stays at the bottom of the screen, and leaving the page asks first.
+
+The buttons under **On this page** jump to each section.
 
 The colour changes on screen as you choose it, so you can try themes before saving. A new numbering format applies to new records only, and never gives a number that is already in use.
 
@@ -567,7 +569,7 @@ Administrators always have it. Each person's files are their own (administrators
 2. Choose **Post**.
 3. For an event, choose **New event**, fill in the dates, times and location, and choose **Save**.
 
-Posts and events appear on the home pages of the campus, when the **News & events** module is on. Events also go on the school calendar (see below).
+Posts and events appear on the home pages of the campus, when the **News & events** module is on. An event whose date has passed is marked *Past* in your list. Events also go on the school calendar (see below).
 
 ### Plan the school calendar
 

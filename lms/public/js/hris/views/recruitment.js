@@ -23,12 +23,12 @@ const OPENING_KIND = { draft: 'gray', open: 'green', closed: 'gray' };
 const openingBadge = (s) => badge(openingStatusLabel(s), OPENING_KIND[s]);
 const audienceBadge = (a) => (a === 'internal' ? badge('Internal only', 'brand') : badge('Open to all', 'blue'));
 const localDay = (iso) => today(new Date(iso));
-const BACK = ['/recruitment', 'Job openings'];
+const BACK = ['/recruitment', 'Manage job openings'];
 
 export async function openingsView(el) {
   const list = await api.get('/api/hris/recruitment/openings');
   mount(el, html`
-    ${pageHead('Job openings', `At ${ctx.info.campusName || 'this campus'}. Post an opening, open it for applications, then follow the applications to it.`, html`
+    ${pageHead('Manage job openings', `At ${ctx.info.campusName || 'this campus'}. Post an opening, open it for applications, then follow the applications to it.`, html`
       <a class="btn" href="#/recruitment/applicants">${icon('users', 16)} Applicant accounts</a>
       <a class="btn primary" href="#/recruitment/new">${icon('plus', 16)} New opening</a>`)}
     ${list.length
@@ -124,7 +124,7 @@ export async function openingFormView(el, { id } = {}, query = {}) {
           <label class="field"><span>Status</span><select name="status">${OPENING_STATUSES.map(([k, l]) => option(k, l, k === o.status))}</select><span class="hint">Applicants see it only while Open, until the closing date.</span></label>
         </div>
       </section>
-      <p class="form-error" hidden></p>
+      <p role="alert" class="form-error" hidden></p>
       <div class="actions end">
         ${!isNew && !o.counts.total ? html`<button type="button" class="btn danger ghost" id="delete">${icon('trash', 16)} Delete</button>` : ''}
         <a class="btn" href="#${isNew ? '/recruitment' : `/recruitment/${id}`}">Cancel</a>
@@ -494,7 +494,7 @@ export async function recruitmentStagesCard(el) {
         </div>
         <div class="stage-tools">${x.optional ? html`<label class="check-inline"><input type="checkbox" name="retired" ${x.retired ? 'checked' : ''} /> Not offered</label>` : html`<span class="badge gray">Fixed</span>`}</div>
       </li>`)}</ul>
-      <p class="form-error" hidden></p>
+      <p role="alert" class="form-error" hidden></p>
       <div class="actions end"><button class="btn primary" type="submit">Save recruitment stages</button></div>
     </form>
   </section>`);

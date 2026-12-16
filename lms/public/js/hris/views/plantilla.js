@@ -276,7 +276,7 @@ export async function plantillaFormView(el, { id } = {}) {
           ${field('Reason', 'overrideReason', it.authorized?.override?.reason ?? '', { span: 2, attrs: 'maxlength="300"' })}
         </div>
       </section>
-      <p class="form-error" hidden></p>
+      <p role="alert" class="form-error" hidden></p>
       <div class="actions end">
         ${!isNew && it.draft && !it.incumbent ? html`<button type="button" class="btn danger ghost" id="delete">${icon('trash', 16)} Remove draft</button>` : ''}
         <a class="btn" href="#${isNew ? '/plantilla' : `/plantilla/${id}`}">Cancel</a>

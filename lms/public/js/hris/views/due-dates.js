@@ -219,7 +219,7 @@ export async function dueSettingsCard(box) {
       </fieldset>`;
     })}
     <p class="muted small">${icon('alert', 12)} ATLAS does not link an employee to a head of office or supervisor, so it cannot tell them. Step increments are reminders only: they never change a step or a salary.</p>
-    <p class="form-error" hidden></p>
+    <p role="alert" class="form-error" hidden></p>
     <div class="actions end"><button class="btn primary" type="submit">Save alert settings</button></div>
   </form>`);
   const form = box.querySelector('form');

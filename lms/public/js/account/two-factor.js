@@ -76,7 +76,7 @@ export function twoFactorSetup(box, { onDone, onCancel } = {}) {
     }));
     box.querySelector('input')?.focus();
   };
-  const buttons = (label) => html`<p class="form-error" hidden></p>
+  const buttons = (label) => html`<p role="alert" class="form-error" hidden></p>
     <div class="actions">${onCancel ? html`<button type="button" class="btn" data-cancel>Cancel</button>` : ''}<button type="button" class="btn primary" data-go>${label}</button></div>`;
 
   function passwordStep() {
@@ -205,7 +205,7 @@ export function codeStep({ render, verifyUrl, challenge, onSignedIn, onBack }) {
       <h2>Enter your code</h2>
       <p class="muted code-hint">Open your authenticator app and enter the 6&#8209;digit code for <strong>ATLAS</strong>. Lost your phone? Enter one of your recovery codes instead.</p>
       <label class="field"><span>Code from the app, or a recovery code</span><input name="code" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="20" required /></label>
-      <p class="form-error" hidden></p>
+      <p role="alert" class="form-error" hidden></p>
       <button class="btn primary block" type="submit">Verify and sign in</button>
       <p class="auth-foot">The code changes every 30 seconds; each one works once. A recovery code, such as K7QPM-2XW4D, also works once.</p>
       <p class="auth-switch"><button type="button" class="link" id="tfa-back">${icon('chevronLeft', 14)} Back to sign in</button></p>

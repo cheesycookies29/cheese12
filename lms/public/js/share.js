@@ -81,7 +81,7 @@ function passwordView() {
     <h2>${icon('lock')} This link has a password</h2>
     <p class="muted">The person who sent you the link should have given you its password separately.</p>
     <label class="field"><span>Password</span><div class="pw-wrap"><input type="password" name="password" autocomplete="off" required /><button type="button" class="link" id="show-pw">Show</button></div></label>
-    <p class="form-error" hidden></p>
+    <p role="alert" class="form-error" hidden></p>
     <button class="btn primary block" type="submit">Open</button>
   </form>`);
   const form = el.querySelector('#unlock');

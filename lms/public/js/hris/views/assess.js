@@ -22,7 +22,7 @@ import { sizeText, docStatusKind } from '/shared/recruitment-docs.js';
 import { applicationBadge } from './jobs.js';
 import { workExperienceCard } from '../work-experience.js';
 
-const BACK = ['/recruitment', 'Job openings'];
+const BACK = ['/recruitment', 'Manage job openings'];
 const localDay = (iso) => today(new Date(iso));
 const longDate = (ymd) => fmtDate(ymd, { month: 'long', day: 'numeric', year: 'numeric' });
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -141,7 +141,7 @@ export async function ratingView(el, { id, appId }, _query = {}, { board = false
       <p class="muted small">One agreed score per criterion: this is the result. The assessors' own scores stay above for reference.${v.consensus ? ` Last entered by ${v.consensus.by}, ${fmtDateTime(v.consensus.at)}.` : breakdown.length ? ' The boxes start with the average of the assessors who have submitted.' : ''}</p>
       ${scoreRows(tpl, v.consensus || (breakdown.length ? { scores: Object.fromEntries(tpl.criteria.filter((c) => !skip.has(c.id) && fmtAvg(breakdown, c.id) !== '—').map((c) => [c.id, { score: Number(fmtAvg(breakdown, c.id)) }])) } : null), { skip, disabled: false, internal: a.internal, prefix: 'k-' })}
       <div class="stats as-stats"><div class="card"><small>Consensus total</small><strong id="k-total">—</strong><small class="muted">out of 100</small></div></div>
-      <p class="form-error" hidden></p>
+      <p role="alert" class="form-error" hidden></p>
       <div class="actions end"><button class="btn primary" type="submit">${icon('check', 16)} Save the consensus</button></div>
     </form>` : ''}
     <form class="card" id="rate-form" novalidate>
@@ -150,7 +150,7 @@ export async function ratingView(el, { id, appId }, _query = {}, { board = false
       ${office && !blocked ? html`<p class="muted small">The selection board rates under <strong>Ratings to do</strong>. A rating saved here counts as one more assessor's: the HR office's. Leave it empty unless the school's process has HR rate too.</p>` : ''}
       ${scoreRows(tpl, r, { skip, disabled: Boolean(blocked), internal: a.internal })}
       <p class="muted small">${icon('lock', 12)} The applicant does not see scores, comments or the rank. A criterion left blank is not rated yet: the total counts only what has a score.${skip.size ? ' The performance rating does not apply to an external applicant: its weight is spread over the other criteria.' : ''}</p>
-      <p class="form-error" hidden></p>
+      <p role="alert" class="form-error" hidden></p>
       <div class="actions end">
         <a class="btn" href="#${base}">Cancel</a>
         ${v.hr ? html`<a class="btn" href="#/recruitment/${o.id}/comparative">${icon('table', 16)} Comparative list</a>` : ''}
@@ -499,7 +499,7 @@ export async function assessmentTemplatesCard(el) {
       <h3>Selection board</h3>
       <label class="check-row"><input type="checkbox" name="b-assessorsSeeResult" ${board.assessorsSeeResult ? 'checked' : ''} /> <span>Assessors see the combined result (total and rank) after submitting their own rating<small class="block muted">Off by default: only HR sees it. Only HR ever sees each assessor's scores.</small></span></label>
       <p class="muted small">How each template combines its assessors' ratings: <strong>${COMBINE_RULES[0][1]}</strong> (the default) — ${COMBINE_RULES[0][2]} <strong>${COMBINE_RULES[1][1]}</strong> — ${COMBINE_RULES[1][2]} <strong>${COMBINE_RULES[2][1]}</strong> — ${COMBINE_RULES[2][2]}</p>
-      <p class="form-error" hidden></p>
+      <p role="alert" class="form-error" hidden></p>
       <div class="actions end"><button class="btn primary" type="submit">Save assessment templates</button></div>
     </form>
   </section>`);

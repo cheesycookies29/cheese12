@@ -14,7 +14,7 @@ export async function assignmentView(el, { id }) {
   const a = await api.get(`/api/assignments/${id}`);
   if (a.kind === 'quiz') return (location.hash = `#/quizzes/${id}`);
   const teacher = 'submissions' in a;
-  const back = [['/classes', ctx.user?.role === 'student' ? 'My classes' : 'My sections'], [`/classes/${a.class.id}/activities`, classLabel(a.class)]];
+  const back = [['/classes', 'My classes'], [`/classes/${a.class.id}/activities`, classLabel(a.class)]];
   mount(el, html`
     ${pageHead(html`${a.title} ${a.published ? '' : statusBadge('pending', 'Draft')}`, html`${a.class.course.title} · ${a.inClass ? `Done in class${a.dueAt ? `, ${fmtDateTime(a.dueAt)}` : ''}` : dueText(a.dueAt)}${a.allowLate ? ' · late work accepted' : ''} · ${a.points} points`,
       teacher ? html`<button class="btn primary" id="scores">${icon('edit', 16)} Enter scores</button><button class="btn" id="rubric">${icon('table', 16)} ${a.rubric ? 'Rubric' : 'Attach a rubric'}</button><button class="btn" id="edit">${icon('edit', 16)} Edit</button><button class="btn danger ghost" id="delete">${icon('trash', 16)} Delete</button>` : '', back)}
