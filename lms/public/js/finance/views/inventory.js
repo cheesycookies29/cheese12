@@ -207,7 +207,8 @@ export async function poFormView(el, _p, query) {
     { key: 'unitCost', label: 'Unit cost', type: 'number' },
   ];
   if (award) cols.push({ key: 'rfqLine', type: 'hidden' });
-  const rows = (award ? award.lines.map((l) => ({ ...l, unitCost: l.unitPrice })) : pr?.items || []).map((i) => ({ ...i, category: guessCat(i), code: i.itemId ? items.find((x) => x.id === i.itemId)?.code : '' }));
+  else if (pr) cols.push({ key: 'prLine', type: 'hidden' }); // each line of a PO made from a PR is one of the PR's lines
+  const rows = (award ? award.lines.map((l) => ({ ...l, unitCost: l.unitPrice })) : (pr?.items || []).map((i, n) => ({ ...i, prLine: n }))).map((i) => ({ ...i, category: guessCat(i), code: i.itemId ? items.find((x) => x.id === i.itemId)?.code : '' }));
   mount(el, html`
     ${pageHead(award ? `Purchase order from abstract ${aoq.no}` : pr ? `Purchase order for PR ${pr.no}` : 'New purchase order', `Small Value Procurement up to ${money(s.svpLimit)}; Direct Acquisition up to ${money(s.directAcquisitionLimit)}. PPE: unit cost of ${money(s.capitalization)} or more.`, '', ['/pos', 'Purchase orders'])}
     <form class="card" id="po">
@@ -225,7 +226,7 @@ export async function poFormView(el, _p, query) {
       </div>
       <h3 class="sub-h">Items</h3>
       ${linesTable('po-lines', cols, rows, { total: true })}
-      ${award ? html`<p class="muted small">The quantities and unit prices are the award's. Remove a line to order it later.</p>` : html`<details class="quotes"><summary>Abstract of quotations (optional)</summary>
+      ${award ? html`<p class="muted small">The quantities and unit prices are the award's. Remove a line to order it later.</p>` : html`${pr ? html`<p class="muted small">The lines are the purchase request's: a line can order less, never more than the request asks for, in quantity or in amount.</p>` : ''}<details class="quotes"><summary>Abstract of quotations (optional)</summary>
         ${linesTable('quotes', [{ key: 'supplierId', label: 'Supplier', type: 'select', options: (v) => cardOptions(cards, v, ['supplier']) }, { key: 'amount', label: 'Quoted total', type: 'number' }], [], { min: 1, addLabel: 'Add quotation' })}
       </details>`}
       <input type="hidden" name="prId" value="${pr?.id || ''}" />

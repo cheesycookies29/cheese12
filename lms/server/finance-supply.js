@@ -131,8 +131,39 @@ export function registerSupplyRoutes(route, fx) {
   // then it is typed, as before.
   const prLines = (body, office, date) => {
     const src = fx.plan.fillPrLines(body.items, office, date);
-    return lineItems(src).map((l, i) => ({ ...l, ppmpKey: src[i].ppmpKey }));
+    return lineItems(src).map((l, i) => {
+      // The estimated unit cost is the request's budget for the line (and the ABC of an RFQ): never zero.
+      if (!(l.unitCost > 0)) fail(`${l.description}: give the estimated unit cost (more than zero).`);
+      return { ...l, ppmpKey: src[i].ppmpKey };
+    });
   };
+  // A PO made from a PR (not through an RFQ) orders the PR's lines: each PO line is a line of the request
+  // (prLine, or the same place on the list when not given), the same stock item or the same thing described,
+  // and no more than the request asks for that line, in quantity or in amount. Otherwise the request, checked
+  // against the PPMP line by line, would not bind what is ordered (PL-119).
+  const sameThing = (a, b) => {
+    const n = (v) => String(v || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    return n(a).startsWith(n(b)) || n(b).startsWith(n(a));
+  };
+  function matchPrLines(o, pr, src) {
+    const used = new Map();
+    o.items.forEach((item, i) => {
+      const raw = src[i]?.prLine;
+      const n = raw === undefined || raw === null ? i : raw === '' ? -1 : Number(raw);
+      const l = Number.isInteger(n) ? pr.items[n] : null;
+      if (!l) fail(`${item.description}: not a line of purchase request ${pr.no}. A PO made from a PR orders the request's lines; anything else needs a request of its own.`);
+      if (l.itemId && item.itemId ? l.itemId !== item.itemId : !l.itemId && !item.itemId && !sameThing(item.description, l.description)) {
+        fail(`${item.description}: line ${n + 1} of purchase request ${pr.no} is ${l.description}. A PO made from a PR orders what the request asks for.`);
+      }
+      const u = used.get(n) || { qty: 0, amount: 0 };
+      u.qty = round2(u.qty + item.qty);
+      u.amount = round2(u.amount + item.amount);
+      used.set(n, u);
+      if (u.qty > l.qty + 1e-9) fail(`${l.description}: purchase request ${pr.no} asks for ${l.qty} ${l.unit}; the PO cannot order more.`);
+      if (u.amount > l.amount + 0.001) fail(`${l.description}: ₱${u.amount.toLocaleString()} is more than the request's estimate for this line (₱${l.amount.toLocaleString()}). Amend the request first.`);
+      item.prLine = n;
+    });
+  }
   const withinPlan = (p) => {
     const ref = fx.plan.checkPr(p);
     if (ref) p.appRef = ref;
@@ -171,7 +202,7 @@ export function registerSupplyRoutes(route, fx) {
     const own = p.requestedBy?.userId === user.id;
     if (params.action === 'submit') {
       if (!own && !userCan(user, 'finance.procure')) fail('Not your request.', 403);
-      if (p.status !== 'draft') fail('Already submitted.');
+      if (p.status !== 'draft') fail(p.status === 'cancelled' ? 'This request was cancelled. Make a new request from the PPMP.' : 'Already submitted.');
       if (body.appRef !== undefined && text(body.appRef, 120)) p.appRef = text(body.appRef, 120);
       withinPlan(p);
       p.status = 'submitted';
@@ -242,6 +273,8 @@ export function registerSupplyRoutes(route, fx) {
     // The approved PR is the approved budget for the purchase: the order cannot be for more (RA 12009).
     if (pr && o.total > pr.total + 0.001) fail(`The order (₱${o.total.toLocaleString()}) is more than the approved purchase request ${pr.no} (₱${pr.total.toLocaleString()}). Amend the request first.`);
     viaRfq?.check(o, body.items);
+    if (pr && !viaRfq) matchPrLines(o, pr, body.items);
+    if (!pr) fx.plan.checkPo(o);
     D().finPos.push(o);
     if (pr) pr.status = 'ordered';
     fx.audit(user, `Prepared PO ${o.no} to ${supplier.name}: ₱${o.total.toLocaleString()}`, { kind: 'po', ref: o.id });
@@ -593,6 +626,14 @@ export function registerSupplyRoutes(route, fx) {
     const date = fx.date(body.date || fx.today());
     if (p.status === 'disposed') fail('This property was disposed of.');
     const doc = p.type === 'ppe' ? 'par' : 'ics';
+    // The property card runs in date order (the RegSPI's balances are read from it): an issue, transfer or
+    // return is dated today or earlier, and not before the item was acquired or the card's last entry.
+    if (['issue', 'transfer', 'return'].includes(params.action)) {
+      if (date > fx.today()) fail('The date cannot be in the future.');
+      if (date < p.acquired) fail(`${p.propertyNo} was acquired on ${p.acquired}: the date cannot be earlier.`);
+      const last = p.history.map((h) => h.date || '').filter(Boolean).sort().at(-1);
+      if (last && date < last) fail(`The last entry on the property card of ${p.propertyNo} is dated ${last}: the date cannot be earlier.`);
+    }
     if (p.disposalProposal && ['issue', 'transfer', 'return'].includes(params.action)) fail(`This property is reported for disposal (IIRUP ${p.disposalProposal.docNo}); withdraw that first.`);
     if (params.action === 'issue' || params.action === 'transfer') {
       const to = fx.card(body.custodianId);

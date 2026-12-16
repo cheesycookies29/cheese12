@@ -161,14 +161,18 @@ export function registerPlanningRoutes(route, fx) {
   const openPpmp = (office, fy) => D().finPpmps.find((p) => p.office === office && p.fy === fy && ['draft', 'submitted'].includes(p.status)) || null;
   const prYear = (p) => Number(String(p.date).slice(0, 4));
   const COUNTED = ['submitted', 'approved', 'ordered']; // purchase requests that hold a part of the plan
-  // What purchase requests already take from one PPMP item (a cancelled request gives it back; a draft holds nothing).
-  function usedOf(office, fy, key, exceptPrId) {
+  // What purchase requests already take from one PPMP item (a cancelled request gives it back; a draft holds nothing),
+  // and, unless prsOnly, the purchase orders made without a request that cite its APP line (their amount: a PO
+  // without a PR has no line quantities of the plan).
+  function usedOf(office, fy, key, exceptPrId, { prsOnly = false } = {}) {
     let qty = 0;
     let amount = 0;
     for (const p of D().finPrs) {
       if (p.office !== office || p.id === exceptPrId || !COUNTED.includes(p.status) || prYear(p) !== fy) continue;
       for (const l of p.items) if (l.ppmpKey === key) (qty = round2(qty + l.qty)), (amount = round2(amount + l.amount));
     }
+    const ref = prsOnly ? '' : appLine(planApp(fy), office, key)?.ref;
+    if (ref) for (const o of D().finPos) if (!o.prId && o.status !== 'cancelled' && prYear(o) === fy && o.appRef === ref) amount = round2(amount + o.total);
     return { qty, amount };
   }
   // The year's approved APP that purchases are made under (an indicative APP is a forecast, not yet the plan).
@@ -539,7 +543,7 @@ export function registerPlanningRoutes(route, fx) {
       return (Array.isArray(list) ? list : []).map((l) => {
         const key = text(l.ppmpKey, 40);
         if (!key) return { ...l, ppmpKey: '' };
-        const item = cur?.items.find((i) => i.key === key) || fail(cur ? 'A line is not in the office\'s current approved PPMP. Pick the lines again.' : `${officeName(office) || 'This office'} has no approved PPMP for ${fy} to pick lines from.`);
+        const item = cur?.items.find((i) => i.key === key) || fail(!office ? 'Pick the office this purchase is for: a purchase request is made from that office\'s PPMP.' : cur ? 'A line is not in the office\'s current approved PPMP. Pick the lines again.' : `${officeName(office)} has no approved PPMP for ${fy} to pick lines from.`);
         const blank = l.unitCost === '' || l.unitCost == null;
         return { ...l, ppmpKey: key, description: l.description || item.description, unit: l.unit || item.unit, unitCost: blank ? priceOf(fy, item.cseCode)?.price ?? item.unitCost : l.unitCost };
       });
@@ -567,7 +571,7 @@ export function registerPlanningRoutes(route, fx) {
         const b = balanceOf(cur, item, p.id);
         if (app && !b.inApp) fail(`${item.description}: this line is in ${ppmpNo(cur)} but not yet in the approved APP (${appNo(app)}). The supply office consolidates an amendment of the APP (Finance → Annual procurement plan), and it is approved, before this can be requested.`);
         if (qty > b.leftQty + 1e-9 || amount > b.leftAmount + 0.001) {
-          fail(`${item.description}: over the PPMP. ${office.name}'s plan for ${fy} has ${qtyText(Math.max(0, b.leftQty))} ${item.unit} and ${peso(Math.max(0, b.leftAmount))} left on this line; this request asks for ${qtyText(qty)} ${item.unit} and ${peso(amount)}. Ask for less, or have the office amend its PPMP (Finance → PPMP → Amend), approved by the approving officer${app ? ', and the APP amended to match' : ''}.`);
+          fail(`${item.description}: over the PPMP. The ${fy} plan of ${office.name} has ${qtyText(Math.max(0, b.leftQty))} ${item.unit} and ${peso(Math.max(0, b.leftAmount))} left on this line; this request asks for ${qtyText(qty)} ${item.unit} and ${peso(amount)}. Ask for less, or have the office amend its PPMP (Finance → PPMP → Amend), approved by the approving officer${app ? ', and the APP amended to match' : ''}.`);
         }
         if (b.appRef) refs.push(b.appRef);
       }
@@ -581,6 +585,17 @@ export function registerPlanningRoutes(route, fx) {
       const line = app.lines.find((l) => l.ref.toLowerCase() === ref.toLowerCase()) || fail(`"${ref}" is not a line of the approved APP (${appNo(app)}). Give the reference number of the line, e.g. ${app.lines[0]?.ref || `APP-${app.fy}-0001`}.`);
       return line.ref;
     },
+    // A purchase order made without a request is held to what is left of its APP line, in amount, like a request.
+    checkPo(o) {
+      const fy = prYear(o);
+      const app = planApp(fy);
+      const line = app && o.appRef ? app.lines.find((l) => l.ref === o.appRef) : null;
+      if (!line) return;
+      const cur = currentPpmp(line.office, fy);
+      const item = cur?.items.find((i) => i.key === line.key) || fail(`${line.ref} (${line.description}) is no longer in the approved PPMP of ${officeName(line.office)}. Nothing is bought outside the plan.`);
+      const b = balanceOf(cur, item);
+      if (o.total > b.leftAmount + 0.001) fail(`${line.ref} (${line.description}): over the plan. ${officeName(line.office)} has ${peso(Math.max(0, b.leftAmount))} left on this line; this order is ${peso(o.total)}. Order less, or have the office amend its PPMP and the APP first.`);
+    },
     hasApp: (date) => Boolean(planApp(Number(String(date).slice(0, 4)))),
   };
 
@@ -590,6 +605,10 @@ export function registerPlanningRoutes(route, fx) {
     const only = String(query.office || '');
     const allotments = fx.allotmentsFor(fy, '');
     const byId = new Map(allotments.map((a) => [a.id, a]));
+    const distributed = D().finAllocations.some((x) => byId.has(x.allotmentId));
+    // Once the budget office has distributed a class's allotments to the offices, an office with no allocation in
+    // that class, and a plan in it, is over its allocation by the whole plan.
+    const shared = new Set(D().finAllocations.map((x) => byId.get(x.allotmentId)?.cls).filter(Boolean));
     const obligations = D().finObligations.filter((o) => o.status === 'obligated');
     const offices = S().offices.filter((o) => !only || o.code === only).map((o) => {
       const p = currentPpmp(o.code, fy);
@@ -597,7 +616,7 @@ export function registerPlanningRoutes(route, fx) {
       const codes = {};
       const code = (c) => (codes[c] ||= { code: c, title: fx.accountTitle(c), cls: classOf(c) || '', planned: 0, requested: 0, obligated: 0 });
       for (const i of p?.items || []) {
-        const used = usedOf(o.code, fy, i.key);
+        const used = usedOf(o.code, fy, i.key, null, { prsOnly: true });
         const c = classOf(i.code);
         if (cls[c]) (cls[c].planned = round2(cls[c].planned + i.amount)), (cls[c].requested = round2(cls[c].requested + used.amount));
         const r = code(i.code);
@@ -618,7 +637,7 @@ export function registerPlanningRoutes(route, fx) {
           code(l.code).obligated = round2(code(l.code).obligated + v);
         }
       }
-      const classes = Object.values(cls).filter((c) => c.planned || c.allocated || c.obligated).map((c) => ({ ...c, planOverAllocation: c.allocated > 0 ? round2(c.planned - c.allocated) : 0, balance: round2(c.allocated - c.obligated) }));
+      const classes = Object.values(cls).filter((c) => c.planned || c.allocated || c.obligated).map((c) => ({ ...c, planOverAllocation: c.allocated > 0 || shared.has(c.cls) ? round2(c.planned - c.allocated) : 0, balance: round2(c.allocated - c.obligated) }));
       const t = (k) => sum(classes, (c) => c[k]);
       return {
         office: o.code, officeName: o.name, head: o.head || '',
@@ -630,7 +649,7 @@ export function registerPlanningRoutes(route, fx) {
       };
     });
     const k = (key) => sum(offices, (o) => o[key]);
-    return { fy, office: only, offices, totals: { planned: k('planned'), requested: k('requested'), allocated: k('allocated'), obligated: k('obligated') }, distributed: D().finAllocations.some((x) => byId.has(x.allotmentId)) };
+    return { fy, office: only, offices, totals: { planned: k('planned'), requested: k('requested'), allocated: k('allocated'), obligated: k('obligated') }, distributed };
   });
 
   // ===== Realignments: modification documents (PL-04; council defect 6) =====

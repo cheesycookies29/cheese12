@@ -79,7 +79,7 @@ An allotment cannot be more than what is unreleased on its appropriation, and mu
 
 ![Plan vs budget: each office's PPMP beside its allocation and obligations](budget-officer-plan-budget.jpg)
 
-An amount in red under **Plan over allocation** means the office plans to buy more than it has been allocated: allocate more to it, or ask the office to amend its PPMP. **Print** and **CSV** give the same table on paper and for a spreadsheet.
+An amount in red under **Plan over allocation** means the office plans to buy more than it has been allocated (once you have distributed the year's allotments, a class with a plan and no allocation is over by the whole plan): allocate more to it, or ask the office to amend its PPMP. **Print** and **CSV** give the same table on paper and for a spreadsheet.
 
 ### Realign the budget
 
