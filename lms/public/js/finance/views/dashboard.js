@@ -19,6 +19,8 @@ export async function dashboardView(el) {
     can('finance.approve') && q.dvToApprove && ['check', `${plural(q.dvToApprove, 'voucher')} to approve (Box D)`, 'Certified by the accountant.', '#/dvs?status=certified'],
     can('finance.disburse') && q.dvToPay && ['bank', `${plural(q.dvToPay, 'voucher')} to pay`, 'Approved: issue the check or put them on an LDDAP-ADA.', '#/dvs?status=approved'],
     can('finance.approve') && q.prToApprove && ['cart', `${plural(q.prToApprove, 'purchase request')} to approve`, 'From the school\'s offices.', '#/prs?status=submitted'],
+    can('finance.approve') && q.abstractsToApprove && ['mail', `${plural(q.abstractsToApprove, 'abstract of quotations', 'abstracts of quotations')} to award`, 'The lowest calculated responsive quotations, prepared by the supply office.', '#/rfqs?status=closed'],
+    can('finance.procure') && q.rfqsToCompare && ['mail', `${plural(q.rfqsToCompare, 'RFQ')} past the deadline`, 'Quotations are in: prepare the abstract of quotations.', '#/rfqs?status=issued'],
     can('finance.approve') && q.poToApprove && ['truck', `${plural(q.poToApprove, 'purchase order')} to approve`, 'Funds are obligated.', '#/pos?status=draft'],
     can('finance.approve') && q.disposalsToApprove && ['trash', `${plural(q.disposalsToApprove, 'disposal')} to approve (IIRUP)`, 'Property reported as unserviceable by the supply office.', '#/property?status=for-disposal'],
     can('finance.inventory') && q.risToIssue && ['inbox', `${plural(q.risToIssue, 'requisition')} to issue`, 'Supplies requested by offices.', '#/ris?status=open'],

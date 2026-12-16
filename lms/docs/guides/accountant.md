@@ -140,7 +140,7 @@ At year end, **Unreleased checks** lists the checks written but not yet received
 | **Entity** | Name, UACS code, TIN and fiscal year. Leave the name blank to use the school's name, so it follows a change of name |
 | **Funds & offices** | Fund clusters, responsibility centers and PAPs |
 | **Banks & fees** | Bank accounts and the fee list |
-| **Signatories** | The names on every form, and document numbering |
+| **Signatories** | The names on every form (the BAC Chairperson and members sign the RFQ and the abstract of quotations), and document numbering |
 | **Taxes & rules** | Withholding rates, thresholds and deadlines |
 | **Periods & closing** | Close a month so nothing more is posted in it, reopen it to correct, and the year-end closing |
 | **Users** | Who has which Finance role (only an administrator changes it) |
@@ -225,6 +225,7 @@ To write first to an employee at your campus, choose **New**, type part of their
 | Obligations | ORS/BURS and their status of obligation |
 | Budget reports | SAAODB (FAR 1), RAOD, aging (FAR 3), SCBAA |
 | Purchase requests | Requests from the offices |
+| Quotations (RFQ) | Requests for quotation and abstracts of quotations (view) |
 | Purchase orders | Orders to suppliers and their deliveries (IAR) |
 | Requisitions | Supplies requested from stock (RIS) |
 | Stock | Stock cards with FIFO cost |

@@ -1,7 +1,7 @@
 ---
 id: approver
 title: The Approving Officer in ATLAS Finance
-summary: Approve purchase requests, purchase orders and disbursement vouchers (Box D) from the dashboard's Waiting for you list, and look up any document behind them.
+summary: Approve purchase requests, awards on abstracts of quotations, purchase orders and disbursement vouchers (Box D) from the dashboard's Waiting for you list, and look up any document behind them.
 roles: approver
 apps: finance
 order: 64
@@ -9,9 +9,10 @@ order: 64
 
 ## Before you start
 
-This guide is for the head of agency (the University or College President) or the official authorized to approve in their place. In **ATLAS Finance** you sign three things:
+This guide is for the head of agency (the University or College President) or the official authorized to approve in their place. In **ATLAS Finance** you sign four things:
 
 - **Purchase requests** (PR) from the school's offices, before anything is bought.
+- **Awards** on abstracts of quotations: the supplier with the lowest calculated responsive quotation, before the PO is made.
 - **Purchase orders** (PO), once the budget office has obligated their funds.
 - **Disbursement vouchers** (DV), **Box D**: *approved for payment*, after the Chief Accountant has certified Box C.
 
@@ -62,6 +63,14 @@ The voucher is ready for the cashier to pay by check or on an LDDAP-ADA. If some
 
 To turn a request down, choose **Cancel**, give the reason and choose **Cancel request**. The requester sees it as cancelled.
 
+### Approve the award on an abstract of quotations
+
+1. On the **Dashboard**, **Waiting for you** lists the abstracts of quotations to award; or open **Quotations (RFQ)** and the **For award** tab, then the RFQ and its abstract.
+2. Check the **Comparison**: each supplier's prices, the ABC, and why a quotation cannot win (*Above ABC*, *Late*, *Not responsive*). The recommended supplier has the lowest calculated responsive quotation.
+3. Choose **Approve award**, check the date and choose **Approve award**.
+
+The supply office then makes the PO from the award. You cannot approve an award on a canvass you prepared. To refuse, choose **Cancel** and give the reason; the RFQ opens again for the supply office. An award can be cancelled only while no PO is made from it.
+
 ### Approve a purchase order
 
 1. Open **Purchase orders** and open the order (drafts are on the **Drafts** tab).
@@ -101,7 +110,7 @@ To refuse, choose **Do not approve** and give the reason; the item stays on the 
 
 | Screen | What it is for |
 |---|---|
-| Dashboard | **Waiting for you**: vouchers to approve (Box D), purchase requests and purchase orders to approve; cash, budget and collections at a glance |
+| Dashboard | **Waiting for you**: vouchers to approve (Box D), purchase requests, abstracts of quotations to award and purchase orders to approve; cash, budget and collections at a glance |
 | Find a document | Look up any document by its number, a check number or a name |
 | Card file | Suppliers, employees and officers, with what was paid to them (view) |
 | Journal entries | The books (view) |
@@ -114,6 +123,7 @@ To refuse, choose **Do not approve** and give the reason; the item stays on the 
 | Obligations | ORS/BURS and what is left on them (view) |
 | Budget reports | SAAODB (FAR 1), RAOD, aging (FAR 3), SCBAA |
 | Purchase requests | Approve or cancel requests from the offices |
+| Quotations (RFQ) | Requests for quotation and abstracts of quotations; approve the award |
 | Purchase orders | Approve orders once obligated |
 | Requisitions | Supplies requested from stock (view) |
 | Stock | Supplies on hand (view) |
@@ -146,3 +156,5 @@ To refuse, choose **Do not approve** and give the reason; the item stays on the 
 **Can I undo an approval?** No. If an approved voucher should not be paid, the cashier or the accountant cancels it with the reason; its charges go back to the obligation.
 
 **Who can give me Finance access, or take it away?** Only an administrator creates or changes Finance accounts.
+
+**Why can't I approve this award?** You prepared the RFQ or the abstract yourself; someone else approves it. Only an abstract *Waiting for award* can be approved.

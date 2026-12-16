@@ -176,6 +176,7 @@ The page then compares each month's collections with the targets (the basis of F
 | Obligations | ORS/BURS: obligate (Box B), adjust, cancel, prepare |
 | Budget reports | SAAODB (FAR 1), RAOD, Aging (FAR 3), SCBAA, FRA |
 | Purchase requests | Requests from the offices |
+| Quotations (RFQ) | Requests for quotation and abstracts of quotations (view) |
 | Purchase orders | Orders and the obligation requests they send you |
 | Requisitions | Supplies requested from stock |
 | Stock | Supplies on hand |

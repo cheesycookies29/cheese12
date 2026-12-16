@@ -10,8 +10,10 @@ import { randomUUID } from 'node:crypto';
 import { hashPassword } from './auth.js';
 import { DEMO_PASSWORD } from './demo.js';
 import { depreciation, round2 } from '../shared/finance.js';
+import { addRfqDemo } from './finance-rfq.js';
 
 const FIN_ARRAYS = ['finCards', 'finJournals', 'finAppropriations', 'finAllotments', 'finAllocations', 'finNcas', 'finObligations', 'finItems', 'finStock', 'finPrs', 'finPos', 'finIars', 'finRis', 'finCounts', 'finProperty', 'finDepRuns', 'finDvs', 'finLddaps', 'finLiquidations', 'finRemittances', 'finBankRecons', 'finBooklets', 'finReceipts', 'finRcds', 'finRevenueTargets', 'finAudit'];
+FIN_ARRAYS.push('finRfqs', 'finAbstracts'); // requests for quotation and abstracts (finance-rfq.js)
 
 export function removeFinanceDemo(data) {
   for (const k of FIN_ARRAYS) data[k] = (data[k] || []).filter((x) => !x.demo);
@@ -290,6 +292,9 @@ export function addFinanceDemo(data, ctx) {
   if (laptops[0]) S.post(`/api/finance/property/${laptops[0].id}/issue`, { custodianId: custodian('maria').id, date: addDays(p2.payDate, 1), office: 'CCS' });
   if (laptops[1]) S.post(`/api/finance/property/${laptops[1].id}/issue`, { custodianId: custodian('juan').id, date: addDays(p2.payDate, 1), office: 'CCS' });
   if (printers[0]) S.post(`/api/finance/property/${printers[0].id}/issue`, { custodianId: custodian('leo').id, date: addDays(p2.payDate, 1), office: 'CCS' });
+
+  // ----- Procurement by canvass: RFQ, three quotations, the abstract, the award and the PO (finance-rfq.js) -----
+  addRfqDemo({ accountant: A, supply: S, head: H, requester: as(data.users.find((u) => u.id === people.maria?.userId) || sup), card, sp, date: at(0.45), deliverBy: addDays(today, 20), addDays, year: Y });
 
   // ----- Procurement 3: agricultural supplies, partly delivered, voucher waiting for Box D -----
   const p3 = procure({

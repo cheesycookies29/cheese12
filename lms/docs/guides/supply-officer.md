@@ -1,7 +1,7 @@
 ---
 id: supply-officer
 title: The Supply and Property Officer in ATLAS Finance
-summary: Turn purchase requests into purchase orders, inspect and accept deliveries (IAR), keep stock and issue requisitions (RIS), book the RSMI and the physical count, and keep the school's property, PAR/ICS and depreciation.
+summary: Canvass approved purchase requests with requests for quotation (RFQ) and the abstract of quotations, turn them into purchase orders, inspect and accept deliveries (IAR), keep stock and issue requisitions (RIS), book the RSMI and the physical count, and keep the school's property, PAR/ICS and depreciation.
 roles: supply
 apps: finance
 order: 63
@@ -12,13 +12,14 @@ order: 63
 This guide is for the Supply & Property Officer and the supply office staff. In **ATLAS Finance** you handle procurement (under the New Government Procurement Act, RA 12009), inventory and property, following the COA forms of the Government Accounting Manual:
 
 - **Purchase requests** (PR, Appendix 60) from the offices, approved by the head of agency.
+- **Requests for quotation** (RFQ) sent to several suppliers, the quotations they send back, and the **abstract of quotations** that names the lowest calculated responsive quotation; the approving officer approves the award.
 - **Purchase orders** (PO, Appendix 61), each with its obligation request (ORS/BURS) and **deliveries** on an Inspection and Acceptance Report (IAR, Appendix 62).
 - **Stock** on stock cards with FIFO cost, issued on **requisitions** (RIS, Appendix 63) and booked monthly on the **RSMI** (Appendix 64); the **physical count** (RPCI, Appendix 66).
 - **Property**: PPE (unit cost of ₱50,000 or more) on a Property Acknowledgment Receipt (PAR), semi-expendable property on an Inventory Custodian Slip (ICS); transfers, returns, disposal (IIRUP) and monthly depreciation.
 
 **Signing in.** Sign in on the ATLAS home page with your Finance account and open **Finance**. Only an administrator creates or changes Finance accounts.
 
-**Who does what.** The approving officer approves PRs and POs, the budget office obligates the PO's request (Box B), and the cashier pays the supplier once you have accepted the delivery. The other guides: [Chief Accountant](accountant), [Budget Officer](budget-officer), [Cashier](cashier), [Approving Officer](approver).
+**Who does what.** The approving officer approves PRs, awards on abstracts of quotations and POs, the budget office obligates the PO's request (Box B), and the cashier pays the supplier once you have accepted the delivery. The other guides: [Chief Accountant](accountant), [Budget Officer](budget-officer), [Cashier](cashier), [Approving Officer](approver).
 
 > **Tip:** The **?** button at the top of every page opens these guides.
 
@@ -48,13 +49,59 @@ Try this with the demo school: sign in as `supply.demo` (password `demo1234`).
 ![A property item with its PAR and property card](supply-officer-property.jpg)
 
 8. Open **Inventory reports** to see this month's RSMI.
+9. Open **Quotations (RFQ)** and open the RFQ for computer peripherals. It went to four suppliers (**Sent to**); three quoted. Under **Items and quotations**, Metro Naga Trading's UPS price is *Above ABC*.
+
+![An RFQ with the suppliers it went to and their quotations](supply-officer-rfq.jpg)
+
+10. Under **Abstract and orders**, open the abstract of quotations. Bicol Office Depot has the lowest total for the lot and is recommended; the approving officer approved the award, and the PO made from it is a draft, waiting for its obligation request.
+
+![The abstract of quotations with the recommended supplier](supply-officer-abstract.jpg)
 
 ## How to…
+
+### Issue a request for quotation (RFQ)
+
+Canvass the suppliers before you order: small value procurement and the other negotiated modes ask for quotations from at least three suppliers (RA 12009).
+
+1. Open **Purchase requests → Approved** and open the PR.
+2. Choose **Prepare RFQ**.
+3. Tick the items to canvass. The **ABC** (approved budget for the contract) of each item is the PR's estimated cost.
+4. Fill in the **RFQ date**, when **Quotations due** (date and time), the **Mode of procurement**, the place of delivery, the delivery and payment terms and the price validity. Add the **PhilGEPS posting reference** if the RFQ is posted.
+5. Choose **Save RFQ**. It is a *Draft*, with its number.
+6. Choose **Print RFQ**. The form has no supplier's name: the same form goes to every supplier, who fills in the prices and signs it. It is signed by the BAC Chairperson.
+7. Choose **Issue**. The RFQ shows *Open for quotations* and can no longer be changed.
+
+An item can be on one RFQ at a time. While a PR is being canvassed, its PO is made from the abstract of quotations, not from the PR.
+
+### Record where the RFQ went and the quotations
+
+1. On the issued RFQ, choose **Record sent to**.
+2. Pick the date and how it went (**By hand**, **By email** and so on), tick the suppliers and choose **Record**. Blacklisted suppliers are not listed; add a new supplier in the **Card file** first.
+3. When a quotation comes in, choose **Record quotation**. Pick the supplier and the date received, and type the unit price for each item (leave blank an item they did not quote). Choose **Record**.
+
+A price above the item's ABC shows *Above ABC*; a quotation received after the deadline shows *Late*. Both are kept but cannot win. If the BAC finds a quotation not responsive (for example the specifications are not met), choose **Not responsive** under it and give the reason; **Reinstate** reverses it. To correct a quotation, choose **Change** and give the reason. A wrong entry in **Sent to** is struck out with a reason, never deleted.
+
+### Prepare the abstract of quotations
+
+1. After the deadline, open the RFQ and choose **Prepare abstract**.
+2. Pick **Per item** (the lowest price for each item; there may be several suppliers) or **Per lot** (the lowest total of the suppliers who quoted every item, within the total ABC). The table shows who wins.
+3. If two suppliers quoted the same lowest price, the BAC breaks the tie by drawing lots: pick the winner in the list.
+4. Add remarks and choose **Prepare abstract**.
+
+The abstract gets its own number and shows *Waiting for award*; the RFQ is *For award* and takes no more quotations. Choose **Print** for the abstract with the BAC members' signature lines (their names are in the Control panel under **Signatories**). The approving officer approves the award. To correct something first, choose **Cancel** on the abstract (with the reason): the RFQ opens again.
+
+### Make the PO from the award
+
+1. Open the awarded abstract and choose **Prepare PO** (one for each supplier when the award is per item).
+2. The supplier, the mode, the items, the quantities and the awarded unit prices are filled in. Check the **Kind** and **Account** of each item, the delivery date, fund and office.
+3. Choose **Save PO**.
+
+The PO links back to the abstract, the RFQ and the PR. Remove a line to order it later; ATLAS refuses a price other than the awarded one, more than the quantity awarded, and an item not awarded to that supplier.
 
 ### Turn a purchase request into a purchase order
 
 1. Open **Purchase requests → Approved** and open the PR.
-2. Choose **Prepare PO**. The items and the PR's **APP reference** come over from the PR.
+2. Choose **Prepare PO** (it shows when the PR is not being canvassed on an RFQ). The items and the PR's **APP reference** come over from the PR.
 3. Pick the supplier, the mode of procurement, the delivery date (**Deliver by**), fund, office, place of delivery and payment term.
 4. For each item, check the **Kind** (*Supply*, *Semi-expendable*, *PPE* or *Service*) and the **Account**. Supplies come from the stock list. A unit cost of ₱50,000 or more is PPE; below that, semi-expendable.
 5. Optionally, enter the quotations under **Abstract of quotations (optional)**.
@@ -148,8 +195,8 @@ One entry is posted per fund, with lines for each PPE class (Dr depreciation exp
 
 | Screen | What it is for |
 |---|---|
-| Dashboard | **Waiting for you**: requisitions to issue, stock at the reorder point, depreciation not yet booked |
-| Find a document | Type a PR, PO, IAR, RIS, property or PAR/ICS number, or a supplier's name |
+| Dashboard | **Waiting for you**: RFQs past their deadline, requisitions to issue, stock at the reorder point, depreciation not yet booked |
+| Find a document | Type a PR, RFQ, abstract, PO, IAR, RIS, property or PAR/ICS number, or a supplier's name |
 | Card file | Suppliers, employees and officers who hold property. Blacklisting a supplier, and changing a card's name or bank details, is done by the Chief Accountant |
 | Journal entries | The books (view) |
 | Ledgers | One account's ledger (view) |
@@ -161,6 +208,7 @@ One entry is posted per fund, with lines for each PPE class (Dr depreciation exp
 | Obligations | The obligation requests your POs send |
 | Budget reports | Budget office reports (view) |
 | Purchase requests | PRs from the offices; **Prepare PO** on an approved one |
+| Quotations (RFQ) | Requests for quotation, where they went, the quotations, the abstract of quotations; **Prepare PO** on an awarded abstract |
 | Purchase orders | POs, their obligation and deliveries (IAR) |
 | Requisitions | RIS to approve and issue |
 | Stock | Stock items and stock cards |
@@ -195,3 +243,15 @@ One entry is posted per fund, with lines for each PPE class (Dr depreciation exp
 **Stock is one pool for all funds.** The RSMI and the count post to the fund you pick. A school that buys supplies from more than one fund should keep separate stock items per fund.
 
 **Can someone approve their own purchase request?** No. A PR is approved by the approving officer, never by its requester.
+
+**Why is there no supplier on the RFQ?** An RFQ is sent to many suppliers (or posted), so the form leaves the supplier's name for each of them to fill in. ATLAS records who it was sent to, when and how, and each quotation names its supplier, so the canvass can be shown to the auditor.
+
+**ATLAS says "The RFQ is not recorded as sent to …".** Record where the RFQ went (**Record sent to**) before you record that supplier's quotation. If the RFQ was posted on PhilGEPS, give the posting reference on the RFQ: a supplier who answered the posting may then quote.
+
+**Why can't this quotation win?** It is above the ABC (for the item, or in total for a lot), it came after the deadline, or the BAC marked it not responsive. Per lot, the supplier must also quote every item.
+
+**ATLAS says "Small value procurement asks for at least 3".** The RFQ is recorded as sent to fewer than three suppliers. Record the others, or the PhilGEPS posting. It is a warning: the abstract notes it.
+
+**Why can't I make the PO from the purchase request?** The PR is being canvassed on an RFQ. Make the PO from the awarded abstract, or cancel the RFQ (with the reason) first.
+
+**No responsive quotation: what now?** Cancel the RFQ with the reason (for example *Failure of the canvass*). Its number is kept. The PR's items can then go on a new RFQ.

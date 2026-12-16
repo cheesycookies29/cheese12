@@ -22,6 +22,7 @@ import {
 import { registerBudgetRoutes } from './finance-budget.js';
 import { registerSupplyRoutes } from './finance-supply.js';
 import { registerCashRoutes } from './finance-cash.js';
+import { registerRfqRoutes } from './finance-rfq.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -45,6 +46,11 @@ export const DEFAULT_FINANCE_SETTINGS = {
     cashier: { name: '', title: 'Cashier' },
     supply: { name: '', title: 'Supply and Property Officer' },
     inspector: { name: '', title: 'Inspection Officer' },
+    bacChair: { name: '', title: 'BAC Chairperson' }, // Bids and Awards Committee: the RFQ and the abstract of quotations (finance-rfq.js)
+    bacVice: { name: '', title: 'BAC Vice-Chairperson' },
+    bacMember1: { name: '', title: 'BAC Member' },
+    bacMember2: { name: '', title: 'BAC Member' },
+    bacMember3: { name: '', title: 'BAC Member' },
   },
   numbering: DEFAULT_NUMBERING,
   taxes: DEFAULT_TAXES,
@@ -819,6 +825,8 @@ export function registerFinanceRoutes(route, ctx) {
     for (const x of d.finJournals) if (has(x.jevNo)) push('Journal entry voucher', x.jevNo, x.date, x.particulars, `/journals/${x.id}`);
     for (const x of d.finObligations) if (has(x.no, fx.cardName(x.payeeId))) push(x.form, x.no || 'Not yet numbered', x.obligatedDate || x.date, `${fx.cardName(x.payeeId)} · ${x.particulars}`, `/obligations/${x.id}`);
     for (const x of d.finPrs) if (has(x.no)) push('Purchase request', x.no, x.date, x.purpose, `/prs/${x.id}`);
+    for (const x of d.finRfqs) if (has(x.no)) push('Request for quotation', x.no, x.date, `PR ${byId(d.finPrs, x.prId)?.no || ''} · ${x.mode}`, `/rfqs/${x.id}`);
+    for (const x of d.finAbstracts) if (has(x.no)) push('Abstract of quotations', x.no, x.date, x.recommended.map(fx.cardName).join(', '), `/abstracts/${x.id}`);
     for (const x of d.finPos) if (has(x.no, fx.cardName(x.supplierId))) push('Purchase order', x.no, x.date, fx.cardName(x.supplierId), `/pos/${x.id}`);
     for (const x of d.finIars) if (has(x.no, x.invoiceNo)) push('Inspection and acceptance report', x.no, x.date, `Invoice ${x.invoiceNo} · ${fx.cardName(x.supplierId)}`, `/pos/${x.poId}`);
     for (const x of d.finRis) if (has(x.no)) push('Requisition and issue slip', x.no, x.date, x.purpose, `/ris/${x.id}`);
@@ -847,6 +855,8 @@ export function registerFinanceRoutes(route, ctx) {
       dvToPay: d.finDvs.filter((x) => x.status === 'approved').length,
       prToApprove: d.finPrs.filter((x) => x.status === 'submitted').length,
       disposalsToApprove: d.finProperty.filter((p) => p.disposalProposal && p.disposalProposal.byId !== user.id).length,
+      abstractsToApprove: d.finAbstracts.filter((a) => a.status === 'draft' && a.preparedById !== user.id).length,
+      rfqsToCompare: d.finRfqs.filter((r) => r.status === 'issued' && r.deadline < t && r.quotes.length).length,
       poToApprove: d.finPos.filter((x) => x.status === 'draft' && x.orsId && byId(d.finObligations, x.orsId)?.status === 'obligated').length,
       risToIssue: d.finRis.filter((x) => ['requested', 'approved'].includes(x.status)).length,
       draftJournals: d.finJournals.filter((j) => j.status === 'draft').length,
@@ -867,6 +877,7 @@ export function registerFinanceRoutes(route, ctx) {
   registerBudgetRoutes(route, fx);
   registerSupplyRoutes(route, fx);
   registerCashRoutes(route, fx);
+  registerRfqRoutes(route, fx);
 
   return { permissionsFor: financePermissions, isStaff };
 }

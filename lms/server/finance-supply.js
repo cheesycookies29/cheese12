@@ -203,16 +203,17 @@ export function registerSupplyRoutes(route, fx) {
     });
   }
   route('POST', '/api/finance/pos', 'finance:finance.procure', ({ user, body }) => {
-    const pr = body.prId ? fx.byId(D().finPrs, body.prId) || fail('Purchase request not found.') : null;
-    if (pr && pr.status !== 'approved') fail('The purchase request must be approved first.');
+    const viaRfq = fx.rfqForPo?.(body); // from an awarded abstract of quotations (finance-rfq.js)
+    const pr = viaRfq ? viaRfq.pr : body.prId ? fx.byId(D().finPrs, body.prId) || fail('Purchase request not found.') : null;
+    if (pr && pr.status !== 'approved' && !(viaRfq && pr.status === 'ordered')) fail('The purchase request must be approved first.');
     const appRef = needAppRef(pr?.appRef || text(body.appRef, 120));
-    const supplier = fx.card(body.supplierId);
+    const supplier = fx.card(viaRfq?.supplierId || body.supplierId);
     if (supplier.status === 'blacklisted') fail(`${supplier.name} is blacklisted.`);
     const items = poItems(body.items);
     const date = fx.date(body.date || fx.today());
     const o = {
       id: randomUUID(), no: fx.nextNo('po', { date }), date, prId: pr?.id || null, appRef, supplierId: supplier.id, fund: fx.fund(String(body.fund || pr?.fund || S().funds[0])),
-      mode: PROCUREMENT_MODES.includes(body.mode) ? body.mode : PROCUREMENT_MODES[0], office: String(body.office || pr?.office || ''),
+      mode: viaRfq?.mode || (PROCUREMENT_MODES.includes(body.mode) ? body.mode : PROCUREMENT_MODES[0]), office: String(body.office || pr?.office || ''),
       place: text(body.place, 200), deliveryDate: fx.date(body.deliveryDate, 'Delivery date'), deliveryTerm: text(body.deliveryTerm, 120), paymentTerm: text(body.paymentTerm, 120),
       quotes: (Array.isArray(body.quotes) ? body.quotes : []).filter((q) => q.supplierId && Number(q.amount) > 0).map((q) => ({ supplierId: fx.card(q.supplierId).id, amount: round2(q.amount) })),
       items, total: sum(items, (i) => i.amount), status: 'draft', orsId: null, createdAt: iso(), createdBy: user.name,
@@ -222,6 +223,7 @@ export function registerSupplyRoutes(route, fx) {
     if (o.mode === 'Direct Acquisition' && o.total > S().directAcquisitionLimit) fail(`Direct Acquisition is for contracts up to ₱${S().directAcquisitionLimit.toLocaleString()}; this order is ₱${o.total.toLocaleString()}.`);
     // The approved PR is the approved budget for the purchase: the order cannot be for more (RA 12009).
     if (pr && o.total > pr.total + 0.001) fail(`The order (₱${o.total.toLocaleString()}) is more than the approved purchase request ${pr.no} (₱${pr.total.toLocaleString()}). Amend the request first.`);
+    viaRfq?.check(o, body.items);
     D().finPos.push(o);
     if (pr) pr.status = 'ordered';
     fx.audit(user, `Prepared PO ${o.no} to ${supplier.name}: ₱${o.total.toLocaleString()}`, { kind: 'po', ref: o.id });

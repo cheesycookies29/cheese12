@@ -7,6 +7,7 @@ import { icon } from '../../icons.js';
 import { html, mount, fmtDate } from '../../ui.js';
 import { amountInWords, APPENDIX, fundName } from '/shared/finance.js';
 import { fin, num, isStaff } from '../state.js';
+import { RFQ_FORMS, RFQ_BACK } from './rfq.js';
 
 const long = (d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) : '');
 const sig = (k) => fin.settings.signatories[k] || { name: '', title: '' };
@@ -17,6 +18,7 @@ const head = (title, appendix, { fund, no, date, extra = '' } = {}) => html`
   <div class="f-meta">${no !== undefined ? html`<span>No.: <strong>${no || '________'}</strong></span>` : ''}${date ? html`<span>Date: <strong>${long(date)}</strong></span>` : ''}${extra}</div></header>`;
 
 const FORMS = {
+  ...RFQ_FORMS, // the RFQ and the abstract of quotations (views/rfq.js)
   async jev(id) {
     const j = await api.get(`/api/finance/journals/${id}`);
     return html`${head('Journal Entry Voucher', APPENDIX.jev, { fund: j.fund, no: j.jevNo, date: j.date, extra: html`<span>${j.journalLabel}</span>` })}
@@ -178,7 +180,7 @@ export async function printView(el, params, query) {
   const make = FORMS[params.kind];
   if (!make) throw new Error('Unknown form.');
   const body = await make(params.id, query);
-  const back = { jev: ['/journals', 'Journal entries'], ors: [`/obligations/${params.id}`, 'Obligation'], dv: [`/dvs/${params.id}`, 'Voucher'], pr: [`/prs/${params.id}`, 'Purchase request'], po: [`/pos/${params.id}`, 'Purchase order'], iar: ['/pos', 'Purchase orders'], ris: [`/ris/${params.id}`, 'Requisition'], par: [`/property/${params.id}`, 'Property'], ics: [`/property/${params.id}`, 'Property'], or: [isStaff() ? '/receipts' : '/me', isStaff() ? 'Official receipts' : 'My payments'], rcd: [`/rcds/${params.id}`, 'Report'], lddap: ['/lddap', 'LDDAP-ADA'], 2307: ['/taxes?tab=alpha', 'Taxes'] }[params.kind];
+  const back = RFQ_BACK[params.kind]?.(params.id) || { jev: ['/journals', 'Journal entries'], ors: [`/obligations/${params.id}`, 'Obligation'], dv: [`/dvs/${params.id}`, 'Voucher'], pr: [`/prs/${params.id}`, 'Purchase request'], po: [`/pos/${params.id}`, 'Purchase order'], iar: ['/pos', 'Purchase orders'], ris: [`/ris/${params.id}`, 'Requisition'], par: [`/property/${params.id}`, 'Property'], ics: [`/property/${params.id}`, 'Property'], or: [isStaff() ? '/receipts' : '/me', isStaff() ? 'Official receipts' : 'My payments'], rcd: [`/rcds/${params.id}`, 'Report'], lddap: ['/lddap', 'LDDAP-ADA'], 2307: ['/taxes?tab=alpha', 'Taxes'] }[params.kind];
   mount(el, html`
     <div class="no-print">${pageHead('Print', 'Prints on A4. Sign the printed copy where marked.', html`<button class="btn primary" id="print">${icon('file', 16)} Print</button>`, back)}</div>
     <article class="document gov-form ${params.kind === 'or' ? 'small-form' : ''}">${body}</article>`);

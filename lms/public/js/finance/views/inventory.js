@@ -106,6 +106,7 @@ export async function prForm() {
 
 export async function prView(el, params) {
   const p = await api.get(`/api/finance/prs/${params.id}`);
+  const rfqs = can('finance.view') ? (await api.get(`/api/finance/rfqs?prId=${p.id}`)).filter((r) => r.status !== 'cancelled') : []; // being canvassed (views/rfq.js)
   const reload = () => prView(el, params);
   const act = async (a, body = {}) => {
     try {
@@ -123,9 +124,10 @@ export async function prView(el, params) {
       ${printLink('pr', p.id)}
       ${p.status === 'draft' && (mine || can('finance.procure')) ? html`<button class="btn primary" data-a="submit">Submit</button>` : ''}
       ${p.status === 'submitted' && can('finance.approve') && !mine ? html`<button class="btn primary" data-a="approve">Approve</button>` : ''}
-      ${p.status === 'approved' && can('finance.procure') ? html`<a class="btn primary" href="#/pos/new?prId=${p.id}">${icon('truck', 16)} Prepare PO</a>` : ''}
+      ${p.status === 'approved' && can('finance.procure') ? html`<a class="btn ${rfqs.length ? '' : 'primary'}" href="#/rfqs/new?prId=${p.id}">${icon('mail', 16)} Prepare RFQ</a>` : ''}
+      ${p.status === 'approved' && can('finance.procure') && !rfqs.length ? html`<a class="btn" href="#/pos/new?prId=${p.id}">${icon('truck', 16)} Prepare PO</a>` : ''}
       ${['draft', 'submitted', 'approved'].includes(p.status) && (mine || can('finance.procure') || can('finance.approve')) ? html`<button class="btn danger ghost" data-a="cancel">Cancel</button>` : ''}`, can('finance.view') ? ['/prs', 'Purchase requests'] : ['/me/requests', 'Supply & purchase requests'])}
-    <section class="card">${infoGrid([['Purpose', p.purpose], ['APP reference', p.appRef || html`<span class="muted">Not given yet (needed to submit)</span>`], ['Requested by', `${p.requestedBy.name}${p.requestedBy.title ? `, ${p.requestedBy.title}` : ''}`], ['Approved by', p.approvedBy ? `${p.approvedBy.name}, ${p.approvedBy.title}` : '—'], p.poNos.length && ['Purchase orders', html`${p.poNos.map((o) => html`<a href="#/pos/${o.id}">PO ${o.no}</a> `)}`], p.cancelReason && ['Cancelled', p.cancelReason]])}</section>
+    <section class="card">${infoGrid([['Purpose', p.purpose], ['APP reference', p.appRef || html`<span class="muted">Not given yet (needed to submit)</span>`], ['Requested by', `${p.requestedBy.name}${p.requestedBy.title ? `, ${p.requestedBy.title}` : ''}`], ['Approved by', p.approvedBy ? `${p.approvedBy.name}, ${p.approvedBy.title}` : '—'], rfqs.length && ['Requests for quotation', html`${rfqs.map((r) => html`<a href="#/rfqs/${r.id}">RFQ ${r.no}</a> `)}`], p.poNos.length && ['Purchase orders', html`${p.poNos.map((o) => html`<a href="#/pos/${o.id}">PO ${o.no}</a> `)}`], p.cancelReason && ['Cancelled', p.cancelReason]])}</section>
     <section class="card"><table class="table compact"><thead><tr><th>Unit</th><th>Description</th><th class="num">Qty</th><th class="num">Est. unit cost</th><th class="num">Est. cost</th></tr></thead>
       <tbody>${p.items.map((i) => html`<tr><td>${i.unit}</td><td>${i.description}</td><td class="num">${i.qty}</td>${amt(i.unitCost)}${amt(i.amount)}</tr>`)}</tbody><tfoot><tr><td colspan="4">Total</td>${amt(p.total, { strong: true })}</tr></tfoot></table></section>`);
   el.onclick = (e) => {
@@ -151,7 +153,12 @@ export async function poListView(el, _p, query) {
 }
 
 export async function poFormView(el, _p, query) {
-  const [chart, cards, items, pr] = await Promise.all([fin.chart(), fin.cardList(), api.get('/api/finance/items'), query.prId ? api.get(`/api/finance/prs/${query.prId}`) : null]);
+  // From an awarded abstract of quotations (views/rfq.js): the supplier, the awarded lines and prices are set.
+  const aoq = query.abstractId ? await api.get(`/api/finance/abstracts/${query.abstractId}`) : null;
+  const award = aoq && (aoq.toOrder.find((t) => t.supplierId === query.supplierId) || aoq.toOrder[0]);
+  if (aoq && !award) throw new Error(`Everything awarded on abstract ${aoq.no} is ordered.`);
+  const prId = query.prId || aoq?.pr.id;
+  const [chart, cards, items, pr] = await Promise.all([fin.chart(), fin.cardList(), api.get('/api/finance/items'), prId ? api.get(`/api/finance/prs/${prId}`) : null]);
   const s = fin.settings;
   const accountsFor = (a) => [...s.supplyClasses.map((c) => c.code), ...s.semiClasses.map((c) => c.code), ...s.ppeClasses.map((c) => c.code)].includes(a.code) || classOf(a.code) === 'MOOE';
   const guessCat = (i) => (i.itemId ? 'supply' : i.unitCost >= s.capitalization ? 'ppe' : 'semi');
@@ -164,31 +171,33 @@ export async function poFormView(el, _p, query) {
     { key: 'qty', label: 'Qty', type: 'number', step: '1', width: '70px' },
     { key: 'unitCost', label: 'Unit cost', type: 'number' },
   ];
-  const rows = (pr?.items || []).map((i) => ({ ...i, category: guessCat(i), code: i.itemId ? items.find((x) => x.id === i.itemId)?.code : '' }));
+  if (award) cols.push({ key: 'rfqLine', type: 'hidden' });
+  const rows = (award ? award.lines.map((l) => ({ ...l, unitCost: l.unitPrice })) : pr?.items || []).map((i) => ({ ...i, category: guessCat(i), code: i.itemId ? items.find((x) => x.id === i.itemId)?.code : '' }));
   mount(el, html`
-    ${pageHead(pr ? `Purchase order for PR ${pr.no}` : 'New purchase order', `Small Value Procurement up to ${money(s.svpLimit)}; Direct Acquisition up to ${money(s.directAcquisitionLimit)}. PPE: unit cost of ${money(s.capitalization)} or more.`, '', ['/pos', 'Purchase orders'])}
+    ${pageHead(award ? `Purchase order from abstract ${aoq.no}` : pr ? `Purchase order for PR ${pr.no}` : 'New purchase order', `Small Value Procurement up to ${money(s.svpLimit)}; Direct Acquisition up to ${money(s.directAcquisitionLimit)}. PPE: unit cost of ${money(s.capitalization)} or more.`, '', ['/pos', 'Purchase orders'])}
     <form class="card" id="po">
       <div class="grid">
-        <label class="field span-2"><span>Supplier</span><select name="supplierId" required>${cardOptions(cards.filter((c) => c.status === 'active'), '', ['supplier', 'agency', 'individual'])}</select></label>
-        <label class="field"><span>Mode of procurement</span><select name="mode">${s.procurementModes.map((m) => option(m, m))}</select></label>
+        ${award ? html`<div class="field span-2"><span>Supplier</span><p><strong>${award.name}</strong> (awarded on abstract <a href="#/abstracts/${aoq.id}">${aoq.no}</a>, RFQ ${aoq.rfq.no})</p><input type="hidden" name="supplierId" value="${award.supplierId}" /><input type="hidden" name="abstractId" value="${aoq.id}" /></div>
+        <div class="field"><span>Mode of procurement</span><p>${aoq.rfq.mode}</p></div>` : html`<label class="field span-2"><span>Supplier</span><select name="supplierId" required>${cardOptions(cards.filter((c) => c.status === 'active'), '', ['supplier', 'agency', 'individual'])}</select></label>
+        <label class="field"><span>Mode of procurement</span><select name="mode">${s.procurementModes.map((m) => option(m, m))}</select></label>`}
         <label class="field"><span>PO date</span><input type="date" name="date" value="${today()}" /></label>
         <label class="field"><span>Deliver by</span><input type="date" name="deliveryDate" required /></label>
         <label class="field"><span>Fund cluster</span><select name="fund">${fundOptions(pr?.fund || s.funds[0])}</select></label>
         <label class="field"><span>Office</span><select name="office">${officeOptions(pr?.office)}</select></label>
-        <label class="field"><span>Place of delivery</span><input name="place" value="Supply Office" /></label>
-        <label class="field"><span>Payment term</span><input name="paymentTerm" value="Upon complete delivery and acceptance" /></label>
+        <label class="field"><span>Place of delivery</span><input name="place" value="${aoq?.rfq.place || 'Supply Office'}" /></label>
+        <label class="field"><span>Payment term</span><input name="paymentTerm" value="${aoq?.rfq.paymentTerm || 'Upon complete delivery and acceptance'}" /></label>
         ${pr?.appRef ? html`<div class="field span-2"><span>APP reference</span><p class="muted">${pr.appRef} (from the PR)</p></div>` : html`<label class="field span-2"><span>APP reference</span><input name="appRef" id="po-app" required maxlength="120" placeholder="e.g. APP 2027, item 14" /><span class="hint">The line of the approved Annual Procurement Plan this order is under (RA 12009).</span></label>`}
       </div>
       <h3 class="sub-h">Items</h3>
       ${linesTable('po-lines', cols, rows, { total: true })}
-      <details class="quotes"><summary>Abstract of quotations (optional)</summary>
+      ${award ? html`<p class="muted small">The quantities and unit prices are the award's. Remove a line to order it later.</p>` : html`<details class="quotes"><summary>Abstract of quotations (optional)</summary>
         ${linesTable('quotes', [{ key: 'supplierId', label: 'Supplier', type: 'select', options: (v) => cardOptions(cards, v, ['supplier']) }, { key: 'amount', label: 'Quoted total', type: 'number' }], [], { min: 1, addLabel: 'Add quotation' })}
-      </details>
+      </details>`}
       <input type="hidden" name="prId" value="${pr?.id || ''}" />
       <div class="actions end"><button class="btn primary">Save PO</button></div>
     </form>`);
   wireLines(el, 'po-lines', (r) => `Total ${money(r.reduce((t, x) => t + (Number(x.qty) || 0) * (Number(x.unitCost) || 0), 0))}`);
-  wireLines(el, 'quotes');
+  if (!award) wireLines(el, 'quotes');
   el.querySelector('#po-lines').addEventListener('change', (e) => {
     const sel = e.target.closest('select[data-k=itemId]');
     if (!sel || !sel.value) return;
@@ -203,7 +212,7 @@ export async function poFormView(el, _p, query) {
     e.preventDefault();
     await busy(e.target, async () => {
     try {
-      const o = await api.post('/api/finance/pos', { ...formData(e.target), items: readLines(el, 'po-lines').map((l) => ({ ...l, code: l.code || items.find((i) => i.id === l.itemId)?.code })), quotes: readLines(el, 'quotes') });
+      const o = await api.post('/api/finance/pos', { ...formData(e.target), items: readLines(el, 'po-lines').map((l) => ({ ...l, code: l.code || items.find((i) => i.id === l.itemId)?.code })), quotes: award ? [] : readLines(el, 'quotes') });
       toast(`PO ${o.no} saved. Next: its obligation request.`);
       changes.saved();
       location.hash = `#/pos/${o.id}`;
@@ -226,7 +235,7 @@ export async function poView(el, params) {
       ${['approved', 'partial'].includes(o.status) && can('finance.inventory') ? html`<button class="btn primary" id="iar">${icon('check', 16)} Inspect and accept delivery</button>` : ''}
       ${['draft', 'approved'].includes(o.status) && !o.iars.length && can('finance.procure') ? html`<button class="btn danger ghost" id="cancel">Cancel</button>` : ''}`, ['/pos', 'Purchase orders'])}
     <section class="card">${infoGrid([
-      ['Supplier', html`<a href="#/cards/${o.supplierId}">${o.supplierName}</a>`], ['Purchase request', o.prNo ? html`<a href="#/prs/${o.prId}">PR ${o.prNo}</a>` : '—'], ['APP reference', o.appRef || '—'], ['Fund', o.fund],
+      ['Supplier', html`<a href="#/cards/${o.supplierId}">${o.supplierName}</a>`], ['Purchase request', o.prNo ? html`<a href="#/prs/${o.prId}">PR ${o.prNo}</a>` : '—'], o.abstractId && ['Quotations', html`<a href="#/rfqs/${o.rfqId}">RFQ</a> · <a href="#/abstracts/${o.abstractId}">abstract of quotations</a>`], ['APP reference', o.appRef || '—'], ['Fund', o.fund],
       ['Obligation', o.ors ? html`<a href="#/obligations/${o.ors.id}">${o.ors.form} ${o.ors.no || '(waiting for Box B)'}</a> · ${o.ors.status}` : 'Not yet requested'],
       ['Place of delivery', o.place], ['Payment term', o.paymentTerm], o.approvedBy && ['Approved by', `${o.approvedBy.name}, ${o.approvedBy.title}`],
     ])}</section>

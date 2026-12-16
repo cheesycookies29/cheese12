@@ -22,6 +22,7 @@ import { controlView, auditView } from './views/control.js';
 import { myView, myRequestsView } from './views/self.js';
 import { printView } from './views/print.js';
 import { formsView } from '../forms.js';
+import { rfqListView, rfqFormView, rfqView, abstractView } from './views/rfq.js';
 import { brandHome, brandProduct } from '../brand.js';
 
 const perm = (p) => () => can(p);
@@ -52,6 +53,10 @@ const routes = [
   ['/items/:id', stockCardView, staff],
   ['/prs', prListView, employee],
   ['/prs/:id', prView, employee],
+  ['/rfqs', rfqListView, staff],
+  ['/rfqs/new', rfqFormView, perm('finance.procure')],
+  ['/rfqs/:id', rfqView, staff],
+  ['/abstracts/:id', abstractView, staff],
   ['/pos', poListView, staff],
   ['/pos/new', poFormView, perm('finance.procure')],
   ['/pos/:id', poView, staff],
@@ -119,6 +124,7 @@ function nav() {
     { href: '/budget-reports', label: 'Budget reports', icon: 'chart' },
     { heading: 'Inventory' },
     { href: '/prs', label: 'Purchase requests', icon: 'cart', badge: 'prs' },
+    { href: '/rfqs', label: 'Quotations (RFQ)', icon: 'mail', badge: 'rfqs', also: ['/abstracts'] },
     { href: '/pos', label: 'Purchase orders', icon: 'truck', badge: 'pos' },
     { href: '/ris', label: 'Requisitions', icon: 'inbox', badge: 'ris' },
     { href: '/items', label: 'Stock', icon: 'box' },
@@ -186,6 +192,7 @@ startApp({
     ors: async () => (can('finance.budget') ? q('orsToObligate') : 0),
     prs: async () => (can('finance.approve') ? q('prToApprove') : 0),
     pos: async () => (can('finance.approve') ? q('poToApprove') : 0),
+    rfqs: async () => (can('finance.approve') ? await q('abstractsToApprove') : 0) + (can('finance.procure') ? await q('rfqsToCompare') : 0),
     ris: async () => (can('finance.inventory') ? q('risToIssue') : 0),
     dvs: async () => (can('finance.accounts') ? await q('dvToCertify') : 0) + (can('finance.approve') ? await q('dvToApprove') : 0) + (can('finance.disburse') ? await q('dvToPay') : 0),
     advances: async () => q('advancesOverdue'),

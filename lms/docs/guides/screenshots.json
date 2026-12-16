@@ -999,7 +999,7 @@
   "user": "supply.demo",
   "url": "/finance/#/pos",
   "click": [
-   "tr[data-href] >> nth=0"
+   "tr[data-href]:has-text('Agri-Pinoy') >> nth=0"
   ],
   "wait": 1000
  },
@@ -1022,6 +1022,25 @@
   "file": "supply-officer-rsmi.jpg",
   "user": "supply.demo",
   "url": "/finance/#/inventory-reports",
+  "wait": 1000
+ },
+ {
+  "file": "supply-officer-rfq.jpg",
+  "user": "supply.demo",
+  "url": "/finance/#/rfqs",
+  "click": [
+   "tr[data-href] >> nth=0"
+  ],
+  "wait": 1000
+ },
+ {
+  "file": "supply-officer-abstract.jpg",
+  "user": "supply.demo",
+  "url": "/finance/#/rfqs",
+  "click": [
+   "tr[data-href] >> nth=0",
+   "a.list-item[href^='#/abstracts'] >> nth=0"
+  ],
   "wait": 1000
  },
  {

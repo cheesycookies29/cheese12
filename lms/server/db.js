@@ -187,6 +187,7 @@ export function emptyData() {
     finJournals: [], // journal entry vouchers (posted or draft)
     finAppropriations: [], finAllotments: [], finAllocations: [], finNcas: [], finObligations: [], // budget: allotments, their allocations to offices, ORS/BURS
     finItems: [], finStock: [], finPrs: [], finPos: [], finIars: [], finRis: [], finCounts: [], // procurement and inventory
+    finRfqs: [], finAbstracts: [], // requests for quotation and abstracts of quotations (finance-rfq.js)
     finProperty: [], finDepRuns: [], // PPE and semi-expendable property
     finDvs: [], finLddaps: [], finLiquidations: [], finRemittances: [], finBankRecons: [], // disbursement
     finBooklets: [], finReceipts: [], finRcds: [], finRevenueTargets: [], // revenue

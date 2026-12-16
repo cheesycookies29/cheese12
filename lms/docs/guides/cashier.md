@@ -192,6 +192,7 @@ To write first to a student, parent or employee at your campus, choose **New**, 
 | Obligations | ORS/BURS; **Prepare voucher** on an obligated one |
 | Budget reports | Budget office reports (view) |
 | Purchase requests | Requests from the offices |
+| Quotations (RFQ) | Requests for quotation and abstracts of quotations (view) |
 | Purchase orders | Orders and deliveries; **Voucher** on an accepted delivery |
 | Requisitions | Supplies requested from stock |
 | Stock | Supplies on hand |
