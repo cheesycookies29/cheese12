@@ -17,7 +17,7 @@ export async function holdsView(el, _p, query) {
   mount(el, html`
     ${pageHead('Student holds', 'A hold stops the registrar from releasing a student\'s documents until it is lifted. The student sees the office and the reason.', can('academic.holds') ? html`<button class="btn primary" id="add">${icon('plus', 16)} Put a hold</button>` : '')}
     <nav class="tabs">${TABS.map(([k, l]) => html`<a href="#/holds?status=${k}" class="${k === status ? 'active' : ''}">${l}</a>`)}</nav>
-    <form class="toolbar" id="f"><input type="hidden" name="status" value="${status}" /><input type="search" name="q" value="${query.q || ''}" placeholder="Student, number, office or reason" /><button class="btn">Show</button></form>
+    <form class="toolbar" id="f"><input type="hidden" name="status" value="${status}" /><input type="search" name="q" value="${query.q || ''}" placeholder="Student, number, office or reason" aria-label="Search by student, number, office or reason" /><button class="btn">Show</button></form>
     ${d.rows.length ? html`<div class="card"><div class="table-scroll"><table class="table"><thead><tr><th>Student</th><th>Office</th><th>Reason</th><th>Put</th><th>Status</th><th></th></tr></thead>
       <tbody>${d.rows.map((h) => html`<tr><td><strong>${h.student.name}</strong><small>${h.student.studentNo}</small></td><td>${h.office}</td><td>${h.reason}</td>
         <td>${fmtDate(h.placedAt.slice(0, 10))}<small>${h.placedBy}</small></td>

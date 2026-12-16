@@ -19,11 +19,11 @@ export async function journalListView(el, _p, query) {
   mount(el, html`
     ${pageHead('Journal entries', 'Every entry in the books, by journal: general, cash receipts, cash disbursements, check disbursements. Modules post theirs; adjustments are entered here.', can('finance.accounts') ? html`<a class="btn primary" href="#/journals/new">${icon('plus', 16)} New entry</a>` : '')}
     <form class="toolbar" id="filter">
-      <select name="fund">${fundOptions(query.fund, { all: true })}</select>
-      <select name="journal">${option('', 'All journals', !query.journal)}${fin.settings.journals.map(([v, l]) => option(v, l, v === query.journal))}</select>
-      <select name="status">${option('', 'Posted and drafts', !query.status)}${option('posted', 'Posted', query.status === 'posted')}${option('draft', 'Drafts', query.status === 'draft')}</select>
+      <select name="fund" aria-label="Fund cluster">${fundOptions(query.fund, { all: true })}</select>
+      <select name="journal" aria-label="Journal">${option('', 'All journals', !query.journal)}${fin.settings.journals.map(([v, l]) => option(v, l, v === query.journal))}</select>
+      <select name="status" aria-label="Status">${option('', 'Posted and drafts', !query.status)}${option('posted', 'Posted', query.status === 'posted')}${option('draft', 'Drafts', query.status === 'draft')}</select>
       <span class="range"><label>From <input type="date" name="from" value="${query.from || ''}" /></label><label>To <input type="date" name="to" value="${query.to || ''}" /></label></span>
-      <input type="search" name="q" value="${query.q || ''}" placeholder="JEV no. or particulars" /><button class="btn">Show</button>
+      <input type="search" name="q" value="${query.q || ''}" placeholder="JEV no. or particulars" aria-label="Search by JEV no. or particulars" /><button class="btn">Show</button>
     </form>
     ${list.length ? html`<div class="card"><div class="table-scroll"><table class="table" id="rows"><thead><tr><th>JEV no.</th><th>Date</th><th>Journal</th><th>Particulars</th><th class="num">Amount</th><th>Status</th></tr></thead>
       <tbody>${list.map((j) => html`<tr data-href="/journals/${j.id}"><td class="nowrap"><a href="#/journals/${j.id}"><strong>${j.jevNo || 'Draft'}</strong></a><small>Fund ${j.fund}</small></td><td class="nowrap">${fmtDate(j.date)}</td><td><abbr title="${journalLabel(j.journal)}">${j.journal}</abbr></td><td>${j.particulars}</td>${amt(j.total)}<td>${jevBadge(j)}</td></tr>`)}</tbody></table></div>${shownNote(list.length, total, 'entries')}</div>`
@@ -55,7 +55,7 @@ export async function journalFormView(el, _p, query) {
         <label class="field"><span>Journal</span><select name="journal">${fin.settings.journals.map(([v, l]) => option(v, l, v === j.journal))}</select></label>
         <label class="field span-3"><span>Particulars</span><textarea name="particulars" rows="2" required>${j.particulars}</textarea></label>
       </div>
-      <h3 class="sub-h">Accounting entry</h3>
+      <h2 class="sub-h">Accounting entry</h2>
       ${linesTable('lines', cols, j.lines, { min: 2, total: true })}
       <div class="actions end"><button class="btn" type="submit" name="act" value="draft">Save draft</button><button class="btn primary" type="submit" name="act" value="post">Save and post</button></div>
     </form>`);
@@ -146,9 +146,9 @@ export async function ledgerView(el, params, query) {
   mount(el, html`
     ${pageHead(g ? `${g.account.code} · ${g.account.title}` : 'General ledger', g ? `${fund ? `Fund ${fund}` : 'All funds'} · ${fmtDate(from)} to ${fmtDate(to)} · normal balance: ${g.account.normal}` : 'Pick an account to see its ledger.', g ? html`<button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" id="print" type="button">${icon('file', 16)} Print</button>` : '', g ? ['/ledger', 'Ledgers'] : '')}
     <form class="toolbar" id="pick">
-      <select name="code" required>${accountOptions(chart, code)}</select>
-      <select name="fund">${fundOptions(fund, { all: true })}</select>
-      <input type="date" name="from" value="${from}" aria-label="From" /><input type="date" name="to" value="${to}" aria-label="To" />
+      <select name="code" required aria-label="Account">${accountOptions(chart, code)}</select>
+      <select name="fund" aria-label="Fund cluster">${fundOptions(fund, { all: true })}</select>
+      <span class="range"><label>From <input type="date" name="from" value="${from}" /></label><label>To <input type="date" name="to" value="${to}" /></label></span>
       <button class="btn">Show</button>
     </form>
     ${g ? html`<div class="card"><div class="table-scroll"><table class="table compact"><thead><tr><th>Date</th><th>JEV</th><th>Particulars</th><th>Subsidiary</th><th class="num">Debit</th><th class="num">Credit</th><th class="num">Balance</th></tr></thead>
@@ -172,8 +172,8 @@ export async function trialBalanceView(el, _p, query) {
   const tb = await api.get(`/api/finance/trial-balance?${new URLSearchParams({ fund, asOf, kind })}`);
   mount(el, html`
     ${pageHead('Trial balance', `${tb.fundName} · as of ${fmtDate(asOf)}`, html`<a class="btn" href="#/statements?fund=${fund}&asOf=${asOf}">${icon('chart', 16)} Financial statements</a><button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" id="print" type="button">${icon('file', 16)} Print</button>`)}
-    <form class="toolbar" id="f"><select name="fund">${fundOptions(fund, { all: true })}</select><input type="date" name="asOf" value="${asOf}" />
-      <select name="kind">${option('post-closing', 'Including closing entries', kind === 'post-closing')}${option('pre-closing', 'Before closing entries', kind === 'pre-closing')}</select><button class="btn">Show</button></form>
+    <form class="toolbar" id="f"><select name="fund" aria-label="Fund cluster">${fundOptions(fund, { all: true })}</select><label>As of <input type="date" name="asOf" value="${asOf}" /></label>
+      <select name="kind" aria-label="Closing entries">${option('post-closing', 'Including closing entries', kind === 'post-closing')}${option('pre-closing', 'Before closing entries', kind === 'pre-closing')}</select><button class="btn">Show</button></form>
     <div class="card"><div class="print-head"><strong>${fin.settings.entity.name}</strong><span>Trial Balance · ${tb.fundName} · as of ${fmtDate(asOf)}</span></div>
       <div class="table-scroll"><table class="table compact"><thead><tr><th>Account code</th><th>Account title</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
       <tbody>${tb.rows.map((r) => html`<tr><td><a href="#/ledger/${r.code}?fund=${fund}">${r.code}</a></td><td>${r.title}</td>${amt(r.debit, { blankZero: true })}${amt(r.credit, { blankZero: true })}</tr>`)}</tbody>
@@ -206,7 +206,7 @@ export async function statementsView(el, _p, query) {
   mount(el, html`
     ${pageHead('Financial statements', `${pos.fundName} · per the Government Accounting Manual (PPSAS)`, html`<button class="btn" id="csv-pos" type="button">${icon('download', 16)} CSV (position)</button><button class="btn" id="csv-perf" type="button">${icon('download', 16)} CSV (performance)</button><button class="btn" id="print" type="button">${icon('file', 16)} Print</button>`)}
     ${statementTabs('main', { fund, fy: asOf.slice(0, 4) })}
-    <form class="toolbar" id="f"><select name="fund">${fundOptions(fund, { all: true })}</select><label>From <input type="date" name="from" value="${from}" /></label><label>As of <input type="date" name="asOf" value="${asOf}" /></label><button class="btn">Show</button></form>
+    <form class="toolbar" id="f"><select name="fund" aria-label="Fund cluster">${fundOptions(fund, { all: true })}</select><label>From <input type="date" name="from" value="${from}" /></label><label>As of <input type="date" name="asOf" value="${asOf}" /></label><button class="btn">Show</button></form>
     <div class="cols">
       <section class="card statement">
         <header class="st-head"><strong>${fin.settings.entity.name}</strong><span>Statement of Financial Position</span><span>${pos.fundName}</span><span>As of ${fmtDate(asOf)}</span></header>
@@ -238,8 +238,8 @@ export async function chartView(el, _p, query) {
   const edit = can('finance.settings');
   mount(el, html`
     ${pageHead('Chart of accounts', 'The Revised Chart of Accounts for national government agencies (COA). Account codes are 8 digits: group, major group, sub-major group, general ledger account.', html`<a class="btn" href="#/bank-recon">${icon('bank', 16)} Bank reconciliation</a>${edit ? html`<button class="btn primary" id="add">${icon('plus', 16)} Add account</button>` : ''}`)}
-    <form class="toolbar" id="f"><select name="group">${option('', 'All groups', !group)}${[['1', 'Assets'], ['2', 'Liabilities'], ['3', 'Equity'], ['4', 'Revenue'], ['5', 'Expenses']].map(([v, l]) => option(v, l, v === group))}</select>
-      <select name="fund">${fundOptions(fund, { all: true })}</select><input type="search" name="q" value="${query.q || ''}" placeholder="Code or title" /><button class="btn">Show</button></form>
+    <form class="toolbar" id="f"><select name="group" aria-label="Account group">${option('', 'All groups', !group)}${[['1', 'Assets'], ['2', 'Liabilities'], ['3', 'Equity'], ['4', 'Revenue'], ['5', 'Expenses']].map(([v, l]) => option(v, l, v === group))}</select>
+      <select name="fund" aria-label="Fund cluster">${fundOptions(fund, { all: true })}</select><input type="search" name="q" value="${query.q || ''}" placeholder="Code or title" aria-label="Search by code or title" /><button class="btn">Show</button></form>
     <div class="card"><div class="table-scroll"><table class="table compact"><thead><tr><th>Code</th><th>Account title</th><th>Normal</th><th>Class</th><th class="num">Balance</th>${edit ? html`<th></th>` : ''}</tr></thead>
     <tbody>${shown.map((a) => html`<tr class="${a.active ? '' : 'muted'}"><td><a href="#/ledger/${a.code}${fund ? `?fund=${fund}` : ''}">${a.code}</a></td><td>${a.title}${a.custom ? html` <span class="badge blue">Added</span>` : ''}${a.active ? '' : html` <span class="badge gray">Off</span>`}</td><td>${a.normal === 'debit' ? 'Dr' : 'Cr'}${a.contra ? ' (contra)' : ''}</td><td>${a.cls || ''}</td>${amt(a.balance, { blankZero: true })}
       ${edit ? html`<td class="row-actions"><button class="btn sm" data-toggle="${a.code}" data-on="${a.active ? '' : '1'}">${a.active ? 'Switch off' : 'Switch on'}</button></td>` : ''}</tr>`)}</tbody></table></div></div>`);
@@ -284,14 +284,14 @@ export async function bankReconView(el, _p, query) {
   const edit = can('finance.accounts');
   mount(el, html`
     ${pageHead('Bank reconciliation', `${r.title} · Fund ${fund} · ${monthName(month)} (GAM Appendix ${code.startsWith('10104') ? '80' : '81'})`, html`<button class="btn" id="print" type="button">${icon('file', 16)} Print</button>`)}
-    <form class="toolbar" id="f"><select name="code">${cashAccounts.map((a) => option(a.code, `${a.code} · ${a.title}`, a.code === code))}</select><select name="fund">${fundOptions(fund)}</select><input type="month" name="month" value="${month}" /><button class="btn">Show</button></form>
+    <form class="toolbar" id="f"><select name="code" aria-label="Bank account">${cashAccounts.map((a) => option(a.code, `${a.code} · ${a.title}`, a.code === code))}</select><select name="fund" aria-label="Fund cluster">${fundOptions(fund)}</select><label>Month <input type="month" name="month" value="${month}" /></label><button class="btn">Show</button></form>
     <form class="card" id="recon">
       <div class="grid">
         <dl class="info"><dt>Balance per books</dt><dd><strong>${money(r.book)}</strong></dd></dl>
         <label class="field"><span>Balance per bank statement</span><input type="number" step="0.01" name="statementBalance" value="${r.statementBalance ?? ''}" required ${edit ? '' : 'disabled'} /></label>
         <dl class="info"><dt>Status</dt><dd id="status">—</dd></dl>
       </div>
-      <h3 class="sub-h">Book entries this month and earlier not yet cleared — tick what appears on the bank statement</h3>
+      <h2 class="sub-h">Book entries this month and earlier not yet cleared — tick what appears on the bank statement</h2>
       <div class="table-scroll"><table class="table compact"><thead><tr><th>Cleared</th><th>Date</th><th>JEV</th><th>Particulars</th><th class="num">Deposits / debits</th><th class="num">Checks / credits</th></tr></thead>
       <tbody>${r.items.map((i) => html`<tr><td><input type="checkbox" name="c" value="${i.key}" ${i.cleared ? 'checked' : ''} ${edit ? '' : 'disabled'} aria-label="Cleared" /></td><td class="nowrap">${fmtDate(i.date)}</td><td class="nowrap">${i.jevNo}</td><td>${i.particulars}</td>${amt(i.debit, { blankZero: true })}${amt(i.credit, { blankZero: true })}</tr>`)}</tbody></table></div>
       <table class="table compact recon-sum"><tbody>

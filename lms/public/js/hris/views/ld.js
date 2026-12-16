@@ -79,12 +79,12 @@ async function trainingsTab(el, query) {
   }
   mount(el, html`
     <div class="stats" id="tr-stats"></div>
-    ${all.length ? html`<section class="card">
-      <div class="toolbar">
-        <input type="search" id="q" placeholder="Search title, provider, type…" value="${f.q}" aria-label="Search" />
-        <select id="status" aria-label="Status"><option value="">All statuses</option>${TRAINING_STATUSES.map(([k, l]) => option(k, l, f.status === k))}</select>
-        <select id="year" aria-label="Year"><option value="">All years</option>${years.map((y) => option(y, y, Number(f.year) === y))}</select>
-      </div>
+    ${all.length ? html`<div class="toolbar">
+      <input type="search" id="q" placeholder="Search title, provider, type…" value="${f.q}" aria-label="Search" />
+      <select id="status" aria-label="Status"><option value="">All statuses</option>${TRAINING_STATUSES.map(([k, l]) => option(k, l, f.status === k))}</select>
+      <select id="year" aria-label="Year"><option value="">All years</option>${years.map((y) => option(y, y, Number(f.year) === y))}</select>
+    </div>
+    <section class="card">
       <div id="tr-table" class="scroll-x"></div>
     </section>` : html`<div class="card empty">${icon('book', 40)}<h2>No trainings yet</h2><p>Record each training the school runs or sponsors at ${res.campusName}: its type, provider, dates, hours and slots. Open trainings appear under My development, where employees apply for them with the IDP item they serve.</p></div>`}`);
   if (!all.length) return mount(el.querySelector('#tr-stats'), '');
@@ -283,11 +283,11 @@ async function applicationsTab(el, query) {
   const state = { status: query.status ?? 'pending' };
   async function load() {
     const list = await api.get(`/api/hris/ld/applications${state.status ? `?status=${state.status}` : ''}`);
-    mount(el, html`<section class="card">
-      <div class="toolbar">
-        <select id="f-status" aria-label="Status">${[...APPLICATION_STATUSES, ['', 'All']].map(([k, l]) => option(k, l, state.status === k))}</select>
-        <span class="muted small">${list.length} application${list.length === 1 ? '' : 's'}</span>
-      </div>
+    mount(el, html`<div class="toolbar">
+      <select id="f-status" aria-label="Status">${[...APPLICATION_STATUSES, ['', 'All']].map(([k, l]) => option(k, l, state.status === k))}</select>
+      <span class="muted small">${list.length} application${list.length === 1 ? '' : 's'}</span>
+    </div>
+    <section class="card">
       <div id="apps"></div>
     </section>`);
     mount(el.querySelector('#apps'), applicationsTable(list));
@@ -313,12 +313,12 @@ async function idpsTab(el, query) {
   const state = { year: query.year || String(thisYear()), status: query.status ?? '' };
   async function load() {
     const list = await api.get(`/api/hris/ld/idps?year=${state.year}${state.status ? `&status=${state.status}` : ''}`);
-    mount(el, html`<section class="card">
-      <div class="toolbar">
-        <select id="f-year" aria-label="Year">${yearOptions(state.year)}</select>
-        <select id="f-status" aria-label="Status"><option value="">All statuses</option>${IDP_STATUSES.map(([k, l]) => option(k, l, state.status === k))}</select>
-        <span class="muted small">${list.length} IDP${list.length === 1 ? '' : 's'}</span>
-      </div>
+    mount(el, html`<div class="toolbar">
+      <select id="f-year" aria-label="Year">${yearOptions(state.year)}</select>
+      <select id="f-status" aria-label="Status"><option value="">All statuses</option>${IDP_STATUSES.map(([k, l]) => option(k, l, state.status === k))}</select>
+      <span class="muted small">${list.length} IDP${list.length === 1 ? '' : 's'}</span>
+    </div>
+    <section class="card">
       ${list.length ? html`<div class="scroll-x"><table class="table clickable">
         <thead><tr><th>Employee</th><th>Year</th><th class="num">Items</th><th class="num">Done</th><th>Status</th><th></th></tr></thead>
         <tbody>${list.map((i) => html`<tr data-idp="${i.id}">
@@ -385,6 +385,11 @@ async function recordsTab(el, query) {
     const t = rep.totals;
     const cols = REPORT_COLUMNS.filter(([k]) => !['employeeNo', 'position'].includes(k));
     mount(el, html`
+      <div class="toolbar">
+        <select id="f-year" aria-label="Year">${yearOptions(state.year)}</select>
+        <span class="muted small">Hours per employee: verified records only, each counted in the year its training started.</span>
+        <a class="btn" href="/api/hris/ld/report/export?year=${state.year}" download>${icon('download', 16)} Export CSV</a>
+      </div>
       <div class="stats">
         <div class="card"><small>Employees trained in ${rep.year}</small><strong>${t.trained} of ${t.employees}</strong></div>
         <div class="card"><small>Trainings</small><strong>${t.trainings}</strong></div>
@@ -392,11 +397,6 @@ async function recordsTab(el, query) {
         <div class="card"><small>Records to verify</small><strong>${rep.unverified}</strong></div>
       </div>
       <section class="card">
-        <div class="toolbar">
-          <select id="f-year" aria-label="Year">${yearOptions(state.year)}</select>
-          <span class="muted small">Hours per employee: verified records only, each counted in the year its training started.</span>
-          <a class="btn" href="/api/hris/ld/report/export?year=${state.year}" download>${icon('download', 16)} Export CSV</a>
-        </div>
         <div class="scroll-x"><table class="table compact">
           <thead><tr>${cols.map(([k, l]) => html`<th class="${['trainings', 'hours'].includes(k) || k.startsWith('type:') ? 'num' : ''}">${l}</th>`)}</tr></thead>
           <tbody>${rep.rows.map((r) => html`<tr class="${r.trainings ? '' : 'muted-row'}">${cols.map(([k]) => (k === 'name' ? html`<td><strong>${r.name}</strong><small class="block muted">${r.employeeNo}${r.position ? ` · ${r.position}` : ''}</small></td>` : html`<td class="${['trainings', 'hours'].includes(k) || k.startsWith('type:') ? 'num' : ''}">${reportCell(r, k) || (k === 'department' ? '' : html`<span class="muted">0</span>`)}</td>`))}</tr>`)}</tbody>

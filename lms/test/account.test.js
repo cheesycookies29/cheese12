@@ -4,9 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { setup } from './support.js';
+import { setup, tempDir } from './support.js';
 import { openDb } from '../server/db.js';
 import { cleanTitle, cleanQuickLinks, sniffImage, AVATAR_MAX } from '../server/account.js';
 
@@ -191,7 +190,7 @@ test('pictures: yourself, employees, family, classmates and teachers, and whoeve
 });
 
 test('picture files: replaced and removed with the account; a restore keeps only pictures this server has', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-avatars-'));
+  const dir = tempDir('atlas-avatars-');
   const { env, admin, make, signIn } = await school(setup({ db: openDb(path.join(dir, 'db.json')) }));
   const folder = path.join(dir, 'avatars');
   await make('teacher', 'teach');

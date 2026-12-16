@@ -73,8 +73,8 @@ const HELPERS = [ // each is placed inside a <label class="field"> by the code t
   ['js/hris/work-experience.js', '<select name="${k}">'],
   ['js/hris/attachments.js', '<input type=file>'], // a comment
 ];
-test('no unlabelled input, select or textarea in Learn, the Admin panel, People, Academic and the shared pages', () => {
-  const areas = ['portal', 'admin', 'hris', 'academic', 'account', 'system', 'hub', 'documents', 'help', 'chat', 'tools/app.js', 'ui.js', 'shell.js', 'forms.js', 'share.js'];
+test('no unlabelled input, select or textarea in Learn, the Admin panel, People, Academic, Finance and the shared pages', () => {
+  const areas = ['portal', 'admin', 'hris', 'academic', 'finance', 'account', 'system', 'hub', 'documents', 'help', 'chat', 'tools/app.js', 'ui.js', 'shell.js', 'forms.js', 'share.js'];
   const files = areas.flatMap((a) => (a.endsWith('.js') ? [path.join(PUBLIC, 'js', a)] : walk(path.join(PUBLIC, 'js', a))));
   assert.ok(files.length > 80);
   const found = [];
@@ -92,6 +92,122 @@ test('no unlabelled input, select or textarea in Learn, the Admin panel, People,
   assert.match(read('js/hris/views/time.js'), /id="f-emp" aria-label="Employee"/);
   assert.match(read('js/finance/views/revenue.js'), /<label for="stud"[^>]*>Matching students<\/label>/); // the Issue O.R. student list has a visible label
   assert.match(read('js/finance/views/revenue.js'), /id="stud-found" role="status" aria-live="polite"/);
+  // Finance filters: a search box says what it searches, a list says what it filters, a bare date has a visible label.
+  assert.match(read('js/finance/views/disbursement.js'), /name="q"[^>]*placeholder="DV no\., payee or particulars" aria-label="Search by DV no\., payee or particulars"/);
+  assert.match(read('js/finance/views/accounts.js'), /<select name="journal" aria-label="Journal">/);
+  assert.match(read('js/finance/views/accounts.js'), /<label>As of <input type="date" name="asOf"/);
+  assert.match(read('js/finance/views/accounts.js'), /<span class="range"><label>From <input type="date" name="from" value="\$\{from\}" \/><\/label><label>To /, 'the ledger\'s dates show From and To');
+  assert.match(read('js/finance/views/inventory.js'), /aria-label="Delivered now: \$\{i\.description\}"/);
+  assert.match(read('js/finance/views/budget.js'), /<select name="fund" aria-label="Fund cluster">/);
+});
+
+test('Finance headings go h1, h2, h3: a sub-heading right under the page title is an h2 that looks the same', () => {
+  // A printable form's own title is an h2 (the page's h1 comes first), and its parts stay h3.
+  for (const view of ['js/finance/views/print.js', 'js/finance/views/rfq.js']) {
+    const src = read(view);
+    assert.doesNotMatch(src, /<h1/, `${view}: no second h1 on the page`);
+    assert.match(src, /<header class="f-head"><h2>/, view);
+  }
+  const fin = read('css/finance.css');
+  assert.match(fin, /\.f-head h1, \.f-head h2 \{[^}]*font-size: 16px;[^}]*text-transform: uppercase;[^}]*display: flex;/, 'the h2 keeps the look of the h1 it was');
+  assert.match(read('css/academic.css'), /h2\.sub-h, \.card h2\.sub-h, form\.card h2\.sub-h:not\(:first-child\) \{ margin: 18px 0 8px; text-transform: uppercase; letter-spacing: 0\.04em; \}/);
+  // In a card with no h2 of its own, the sub-heading is the h2: the screens the review named.
+  for (const [view, heads] of [
+    ['js/finance/views/accounts.js', ['Accounting entry', 'Book entries this month and earlier not yet cleared']],
+    ['js/finance/views/disbursement.js', ['Remittances', 'Preview']],
+    ['js/finance/views/budget.js', ['Charges', 'By object code', 'By allotment class']],
+    ['js/finance/views/planning.js', ['By mode of procurement', 'By quarter']],
+    ['js/finance/views/inventory.js', ['Items', 'Recapitulation', 'Earlier counts']],
+    ['js/finance/views/rfq.js', ['Items to canvass']],
+    ['js/finance/views/statements.js', ['Note ${s.no}. ${s.title}']],
+  ]) {
+    const src = read(view);
+    for (const h of heads) assert.ok(src.includes(`<h2 class="sub-h">${h}`), `${view}: "${h}" is an h2`);
+  }
+  // Every h3 left in a Finance view sits under an h2 of the same piece of page (or in a dialog, whose title is the h2).
+  for (const file of walk(path.join(PUBLIC, 'js', 'finance', 'views'))) {
+    const src = fs.readFileSync(file, 'utf8');
+    const rel = path.relative(PUBLIC, file).split(path.sep).join('/');
+    let m;
+    const re = /<h3\b/g;
+    while ((m = re.exec(src))) {
+      const before = src.slice(0, m.index);
+      const from = Math.max(before.lastIndexOf('mount('), before.lastIndexOf('modal('), before.lastIndexOf('=> html`'), before.lastIndexOf('return html`'));
+      const piece = before.slice(from);
+      const ok = /<h2\b|modal\(|class="f-head"|head\(|cashrepHead|\$\{printHead/.test(piece) || H3_UNDER_H2.some(([f, text]) => f === rel && src.slice(m.index, m.index + 200).includes(text));
+      assert.ok(ok, `${rel} line ${before.split('\n').length}: an h3 with no h2 before it`);
+    }
+  }
+});
+const H3_UNDER_H2 = [ // pieces mounted into a card or a form that already has its h2
+  ['js/finance/views/revenue.js', 'Nature of collection'], // in the Issue O.R. dialog
+  ['js/finance/views/cash-reports.js', '${t.title}'], // a table of a report, under the report's title (h2)
+  ['js/finance/views/cash-reports.js', 'Signatures'],
+  ['js/finance/views/cash-reports.js', 'Written agreements'],
+  ['js/finance/views/statements.js', 'Subsidy from the national government'], // under "Agreement with the books"
+  ['js/finance/views/statements.js', 'Net cash from operating activities'],
+  ['js/finance/views/print.js', ''], // parts of a printable form, under its title (h2)
+  ['js/finance/views/routing.js', ''], // the folder's and the routing slip's parts, under their card's h2
+  ['js/finance/views/budget.js', 'The office\'s allocation'], // under "Status of obligation"
+  ['js/finance/views/budget.js', 'Adjustments'],
+  ['js/finance/views/planning.js', 'Lines with errors'], // in the price-list dialog
+  ['js/finance/views/planning.js', 'Lines to load'],
+  ['js/finance/views/disbursement.js', 'Expenses (Liquidation Report'], // in the liquidation dialog
+];
+
+test('People lists: the filters sit above the card, as on Employees and Plantilla, and their handlers still find them', () => {
+  const views = ['clearance', 'clock', 'due-dates', 'ld', 'leave', 'performance', 'self', 'time', 'employees', 'plantilla'];
+  const inCard = { 'ld.js': 1 }; // the "Training records" list filters its own card, under that card's heading
+  let moved = 0;
+  for (const v of views) {
+    const src = read(`js/hris/views/${v}.js`);
+    // No filter row as the first thing inside a card.
+    assert.doesNotMatch(src, /<section class="card[^"]*"[^>]*>\s*(?:<div class="notice[^\n]*\n\s*)?<div class="toolbar/, `${v}.js: a toolbar opens a card`);
+    const bars = [...src.matchAll(/<div class="toolbar[^"]*">([\s\S]*?)\n?\s*<\/div>\s*\n?\s*(<section[^>]*class="card|<div id="[\w-]+" class="card|<section id="[\w-]+" class="card|<div class="stats|<p class="muted small toolbar-note)/g)];
+    moved += bars.length;
+    // Each control of a filter row is still looked up from the page (not from the card it used to be in).
+    for (const [, body] of bars) {
+      for (const [, id] of body.matchAll(/<(?:select|input|button)[^>]*\bid="([\w-]+)"/g)) {
+        const found = src.includes(`querySelector('#${id}')`) || new RegExp(`\\[[^\\]]*'${id.replace(/^f-/, '')}'[^\\]]*\\]`).test(src) || src.includes(`'#${id}'`);
+        assert.ok(found, `${v}.js: #${id} has a handler`);
+      }
+    }
+    assert.doesNotMatch(src, /closest\('\.card'\)\.querySelector\('#(f-|q|status|year|period|show|kind)/, `${v}.js: no handler looks for a filter inside the card`);
+  }
+  assert.ok(moved >= 15, `filter rows above their card: ${moved}`);
+  assert.equal((read('js/hris/views/ld.js').match(/<h2>[^\n]*Training records[^\n]*<\/h2>\s*<div class="toolbar">/g) || []).length, inCard['ld.js']);
+});
+
+test('Academic reports: CSV and Print are page-head actions (so they never print), one per report', () => {
+  const src = read('js/academic/views/reports.js');
+  assert.match(src, /pageHead\('Reports', [^\n]*, actions\)/);
+  assert.match(src, /const actions = html`\$\{r === 'list'/);
+  for (const id of ['csv-ched', 'csv-fhe', 'csv', 'print']) assert.equal(src.split(`id="${id}"`).length - 1, 1, `#${id} is written once, in the page head`);
+  assert.doesNotMatch(src, /class="toolbar[^"]*">[^\n]*<button/, 'no button is left in a filter row');
+  const grad = read('js/academic/views/graduation.js');
+  assert.doesNotMatch(grad, /id="(csv|print)"/, 'the graduation report uses the page head\'s buttons');
+  assert.match(grad, /el\.querySelector\('#csv'\)\.onclick = /, 'set once per load (the report reloads itself under the same page head)');
+  assert.match(read('css/styles.css'), /@media print \{[\s\S]*?\.page-head \.actions[^{]*\{ display: none !important; \}/);
+});
+
+test('no javascript: address in the pages (the Content Security Policy refuses them): payroll tabs are real links', () => {
+  for (const file of walk(path.join(PUBLIC, 'js'))) assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /href="javascript:/, path.relative(PUBLIC, file));
+  const payroll = read('js/hris/views/payroll.js');
+  assert.match(payroll, /<nav class="tabs no-print">[^\n]*<a href="#\/payroll\/\$\{id\}" role="button" data-tab="\$\{k\}"/);
+  assert.match(payroll, /querySelectorAll\('\[data-tab\]'\)\.forEach\(\(a\) => a\.addEventListener\('click', async \(e\) => \{\s*e\.preventDefault\(\);/);
+});
+
+test('phones: Finance and People filters share a row two by two; at 320 px the top bar keeps the mark clear of the actions', () => {
+  const fin = read('css/finance.css');
+  const phone = fin.slice(fin.lastIndexOf('@media (max-width: 760px)'));
+  assert.match(phone, /\.finance-app \.toolbar > :is\(select, label:not\(\.check-row\)\), \.finance-app \.toolbar \.range > label \{ flex: 1 1 40%; min-width: 0; \}/);
+  assert.match(phone, /\.finance-app \.toolbar > input\[type='search'\] \{ flex: 1 1 60%; \}/, 'the search box keeps "Show" beside it');
+  assert.match(read('css/hris.css'), /\.hris-app \.toolbar > select \{ flex: 1 1 40%; min-width: 0; \}/);
+  const css = read('css/styles.css');
+  const narrow = /@media \(max-width: 359px\) \{([\s\S]*?)\n\}/.exec(css)?.[1] || '';
+  assert.match(narrow, /\.topbar \.brand \{ flex: none; \}/, 'the mark is not squeezed under the first action');
+  assert.match(narrow, /img#brand-logo[^{]*\{ height: 28px; max-width: 38px; \}/);
+  assert.ok(css.indexOf('@media (max-width: 359px)') > css.indexOf('.top-act { padding: 0 9px; min-width: 44px;'), 'after the phone rule it narrows');
 });
 
 test('the scanner itself tells a named control from an unnamed one', () => {

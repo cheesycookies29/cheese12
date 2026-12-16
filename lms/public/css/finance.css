@@ -67,7 +67,8 @@ td.util, th.util { width: 140px; }
    mode, and on white paper (.document, which sets the inks back to paper's) or in print it is dark as before. */
 .f-appendix { text-align: right; font-style: italic; font-size: 11px; color: var(--muted); }
 .f-head { text-align: center; margin-bottom: 10px; }
-.f-head h1 { font-size: 16px; text-transform: uppercase; letter-spacing: 0.04em; margin: 4px 0 8px; color: var(--text); }
+/* The form's title is an h2: the page's own h1 ("DV 01-2026-11-0001: print") comes first. It keeps the look of the h1 it was. */
+.f-head h1, .f-head h2 { font-size: 16px; text-transform: uppercase; letter-spacing: 0.04em; margin: 4px 0 8px; color: var(--text); line-height: 1.2; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .f-entity, .f-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; text-align: left; font-size: 12px; }
 .f-meta { margin-top: 4px; }
 .f-table { width: 100%; border-collapse: collapse; margin: 6px 0; }
@@ -251,11 +252,18 @@ td.util, th.util { width: 140px; }
 .dash-waiting { margin-bottom: 16px; }
 
 /* Filter rows: a label never parts from its control, and a from–to pair stays together. On a phone each
-   filter takes the full width, so the row reads as one column instead of a ragged one. */
+   row of filters fills the width, so it does not read as a ragged column. */
 .finance-app .toolbar label { white-space: nowrap; max-width: 100%; }
 .finance-app .toolbar .range { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 @media (max-width: 760px) {
-  .finance-app .toolbar > :is(select, label:not(.check-row), input:not([type='hidden'], [type='checkbox']), .btn, .range), .finance-app .toolbar .range > label, .finance-app .cash-toolbar [data-for] { flex: 1 1 100%; }
+  /* Filters share a row two by two and the search box keeps its "Show" beside it, so the list starts
+     higher on the screen; a filter alone on its row still takes the full width (no ragged column). */
+  .finance-app .toolbar > :is(select, label:not(.check-row)), .finance-app .toolbar .range > label { flex: 1 1 40%; min-width: 0; }
+  .finance-app .toolbar > input[type='search'] { flex: 1 1 60%; }
+  .finance-app .toolbar > input:is([type='number'], [type='date'], [type='month']) { flex: 1 1 30%; }
+  .finance-app .toolbar > .btn { flex: 1 1 auto; }
+  .finance-app .toolbar .range > label > input { padding-inline: 8px; } /* room for the whole date beside its label */
+  .finance-app .toolbar > .range, .finance-app .cash-toolbar [data-for], .finance-app .cash-toolbar > :is(select, label:not(.check-row)) { flex: 1 1 100%; }
   .finance-app .toolbar label:not(.check-row) > :is(input, select) { flex: 1 1 auto; min-width: 0; width: auto; }
   .finance-app .toolbar label.check-row { white-space: normal; }
 }

@@ -33,7 +33,8 @@ const PLAN_CLASSES = ['MOOE', 'CO']; // what is procured: operating expenses and
 // fractional lines is exact and a request never passes the plan by a rounding. Amounts stay in centavos.
 const QTY_DECIMALS = 4;
 const QTY_SCALE = 10 ** QTY_DECIMALS;
-const units = (q) => Math.round(Number(q) * QTY_SCALE);
+export const qtyUnits = (q) => Math.round(Number(q) * QTY_SCALE); // a quantity in whole ten-thousandths
+const units = qtyUnits;
 const exactQty = (q) => {
   const x = Number(q) * QTY_SCALE;
   return Math.abs(x - Math.round(x)) <= Math.max(1e-6, Math.abs(x) * 1e-12);

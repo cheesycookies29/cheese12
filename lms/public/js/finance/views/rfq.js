@@ -60,7 +60,7 @@ export async function rfqFormView(el, _p, query) {
   mount(el, html`
     ${pageHead(r ? `Edit RFQ ${r.no}` : `Request for quotation for PR ${pr.no}`, `${pr.purpose} · ${pr.officeName || 'No office'}. The RFQ names no supplier: it is sent to many, and each quotation names its own.`, '', r ? [['/rfqs', 'Quotations (RFQ)'], [`/rfqs/${r.id}`, `RFQ ${r.no}`]] : [['/prs', 'Purchase requests'], [`/prs/${pr.id}`, `PR ${pr.no}`]])}
     <form class="card" id="rfq">
-      <h3 class="sub-h">Items to canvass</h3>
+      <h2 class="sub-h">Items to canvass</h2>
       <p class="muted small">The approved budget for the contract (ABC) is the PR's estimated cost. Leave out an item that is bought another way or on another RFQ.</p>
       <div class="table-scroll"><table class="table compact"><thead><tr><th></th><th>Description</th><th class="num">Qty</th><th>Unit</th><th class="num">ABC per unit</th><th class="num">ABC</th></tr></thead>
         <tbody>${pr.items.map((i, k) => html`<tr><td><input type="checkbox" name="line" value="${k}" aria-label="Include ${i.description}" ${picked.has(k) ? 'checked' : ''} /></td><td>${i.description}</td><td class="num">${i.qty}</td><td>${i.unit}</td>${amt(i.unitCost)}${amt(i.amount)}</tr>`)}</tbody></table></div>
@@ -298,7 +298,7 @@ const long = (d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-PH', {
 const sig = (k) => fin.settings.signatories[k] || { name: '', title: '' };
 const signBox = (label, who = {}, extra = '') => html`<div class="f-sign"><span class="f-label">${label}</span><span class="f-line">${who.name || ''}</span><span class="f-cap">${who.title || 'Printed name and position'}</span>${extra}</div>`;
 const head = (title, { no, date, extra = '' }) => html`
-  <header class="f-head"><h1>${title}</h1><div class="f-entity"><span>Entity name: <strong>${fin.settings.entity.name}</strong></span></div>
+  <header class="f-head"><h2>${title}</h2><div class="f-entity"><span>Entity name: <strong>${fin.settings.entity.name}</strong></span></div>
   <div class="f-meta"><span>No.: <strong>${no}</strong></span><span>Date: <strong>${long(date)}</strong></span>${extra}</div></header>`;
 export const RFQ_FORMS = {
   async rfq(id) {

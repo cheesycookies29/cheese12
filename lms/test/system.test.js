@@ -4,9 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { setup, seed } from './support.js';
+import { setup, seed, tempDir } from './support.js';
 import { memoryDb } from '../server/db.js';
 
 const PW = 'password123';
@@ -262,7 +261,7 @@ test('own access: give one account a permission, or take one away, without chang
 });
 
 test('the audit log is its own file, chained like CORE\'s: kept across restores, and tampering shows', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-audit-'));
+  const dir = tempDir('atlas-audit-');
   try {
     const db = memoryDb();
     db.dir = dir;

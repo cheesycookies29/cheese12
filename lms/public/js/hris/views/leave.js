@@ -64,14 +64,14 @@ async function requestsTab(el, query) {
   async function load() {
     const list = await api.get(`/api/hris/requests${state.status ? `?status=${state.status}` : ''}`);
     mount(el, html`
+      <div class="toolbar">
+        <select id="f-status" aria-label="Status">
+          ${[['pending', 'Pending'], ['returned', 'Returned (MERF)'], ['approved', 'Approved'], ['rejected', 'Rejected or disapproved'], ['cancelled', 'Cancelled'], ['', 'All']].map(([v, l]) => html`<option value="${v}" ${v === state.status ? 'selected' : ''}>${l}</option>`)}
+        </select>
+        <span class="muted small">${list.length} request${list.length === 1 ? '' : 's'}</span>
+      </div>
       <section class="card">
         <div class="notice info never-auto">${icon('bell', 18)}<div>Requests are never approved automatically. A request waiting ${reminders.remindDays} days reminds its approvers once; at ${reminders.escalateDays} days the HR managers are told and it shows as <strong>Escalated</strong>.${can('hris.settings') ? html` Change the days under <a href="#/settings?section=requests">HR settings</a>.` : ''}</div></div>
-        <div class="toolbar">
-          <select id="f-status" aria-label="Status">
-            ${[['pending', 'Pending'], ['returned', 'Returned (MERF)'], ['approved', 'Approved'], ['rejected', 'Rejected or disapproved'], ['cancelled', 'Cancelled'], ['', 'All']].map(([v, l]) => html`<option value="${v}" ${v === state.status ? 'selected' : ''}>${l}</option>`)}
-          </select>
-          <span class="muted small">${list.length} request${list.length === 1 ? '' : 's'}</span>
-        </div>
         ${list.length
           ? html`<table class="table">
               <thead><tr><th>Employee</th><th>Request</th><th>Dates</th><th class="num">Days</th><th>Reason</th><th>Status</th><th></th></tr></thead>
@@ -147,11 +147,11 @@ async function balancesTab(el, query) {
     // Show leave types that have a limit for someone this year, plus all tracked active ones.
     const types = hr.leaveTypes.filter((t) => t.active && (t.annualCredits != null || rows.some((r) => r.balances.find((b) => b.leaveTypeId === t.id)?.overridden)));
     mount(el, html`
+      <div class="toolbar">
+        <label class="inline">Year <select id="f-year">${[thisYear - 1, thisYear, thisYear + 1].map((y) => html`<option ${y === state.year ? 'selected' : ''}>${y}</option>`)}</select></label>
+        <span class="muted small">Remaining of credits. Click a cell to change an employee's credits for the year.</span>
+      </div>
       <section class="card scroll-x">
-        <div class="toolbar pad">
-          <label class="inline">Year <select id="f-year">${[thisYear - 1, thisYear, thisYear + 1].map((y) => html`<option ${y === state.year ? 'selected' : ''}>${y}</option>`)}</select></label>
-          <span class="muted small">Remaining of credits. Click a cell to change an employee's credits for the year.</span>
-        </div>
         ${rows.length
           ? html`<table class="table balances">
               <thead><tr><th>Employee</th>${types.map((t) => html`<th class="center" title="${t.name}" data-label="${t.name}">${t.code}<small>${t.annualCredits ?? '—'} / yr</small></th>`)}</tr></thead>
@@ -273,16 +273,14 @@ async function employeeLeaveTab(el, query) {
     const e = data.employee;
     const offeredTypes = data.balances.filter((b) => b.offered);
     mount(el, html`
-      <section class="card">
-        <div class="toolbar">
-          <label class="inline">Employee <select id="f-emp">${employees.map((x) => html`<option value="${x.id}" ${x.id === state.employeeId ? 'selected' : ''}>${x.lastName}, ${x.firstName} (${x.employeeNo})${x.status === 'Active' ? '' : ` · ${x.status}`}</option>`)}</select></label>
-          <label class="inline">Year <select id="f-year">${[thisYear - 1, thisYear, thisYear + 1].map((y) => html`<option ${y === state.year ? 'selected' : ''}>${y}</option>`)}</select></label>
-          <span class="spacer"></span>
-          <button class="btn" id="adjust">Adjust balance</button>
-          <button class="btn primary" id="record">${icon('plus', 16)} Record leave</button>
-        </div>
-        <p class="muted small">${e.name} · ${e.employeeNo}${e.department ? ` · ${e.department}` : ''}${e.hireDate ? ` · hired ${fmtDate(e.hireDate)}` : ''} · ${offeredTypes.length} of ${data.balances.length} leave types offered</p>
-      </section>
+      <div class="toolbar">
+        <label class="inline">Employee <select id="f-emp">${employees.map((x) => html`<option value="${x.id}" ${x.id === state.employeeId ? 'selected' : ''}>${x.lastName}, ${x.firstName} (${x.employeeNo})${x.status === 'Active' ? '' : ` · ${x.status}`}</option>`)}</select></label>
+        <label class="inline">Year <select id="f-year">${[thisYear - 1, thisYear, thisYear + 1].map((y) => html`<option ${y === state.year ? 'selected' : ''}>${y}</option>`)}</select></label>
+        <span class="spacer"></span>
+        <button class="btn" id="adjust">Adjust balance</button>
+        <button class="btn primary" id="record">${icon('plus', 16)} Record leave</button>
+      </div>
+      <p class="muted small toolbar-note">${e.name} · ${e.employeeNo}${e.department ? ` · ${e.department}` : ''}${e.hireDate ? ` · hired ${fmtDate(e.hireDate)}` : ''} · ${offeredTypes.length} of ${data.balances.length} leave types offered</p>
 
       <section class="card scroll-x">
         <h2 class="pad">Leave types and balances, ${state.year}</h2>
@@ -426,8 +424,8 @@ async function typesTab(el) {
     await hr.refreshLeaveTypes();
     const types = hr.leaveTypes;
     mount(el, html`
+      <div class="toolbar"><span class="muted small">Leave types are the same at every campus.</span><span class="spacer"></span>${can('leave.adjust') ? html`<button class="btn primary" id="add-type">${icon('plus', 16)} Add leave type</button>` : ''}</div>
       <section class="card">
-        <div class="toolbar"><span class="muted small">Leave types are the same at every campus.</span><span class="spacer"></span>${can('leave.adjust') ? html`<button class="btn primary" id="add-type">${icon('plus', 16)} Add leave type</button>` : ''}</div>
         <div class="scroll-x"><table class="table">
           <thead><tr><th>Code</th><th>Name</th><th>Pay</th><th class="num">Annual credits</th><th>Who gets it</th><th>Rules</th><th>Status</th><th></th></tr></thead>
           <tbody>${types.map((t) => html`<tr>

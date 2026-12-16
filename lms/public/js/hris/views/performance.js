@@ -66,13 +66,13 @@ async function ratingsTab(el, query, reload) {
       <div class="card"><small>Not rated</small><strong>${res.notRated}</strong></div>
       <div class="card ${res.below ? 'accent' : ''}"><small>Below ${res.requiredLabel}</small><strong>${res.settings.requiredRating === 'off' ? '—' : res.below}</strong><span class="muted small">${res.settings.requiredRating === 'off' ? 'The rule is off (Settings)' : `${res.withNeed} with a development need in the IDP`}</span></div>
     </div>
+    <div class="toolbar">
+      <select id="period" aria-label="Rating period">${res.periods.map((p) => option(p.id, p.label, p.id === res.period))}</select>
+      <select id="show" aria-label="Show">${[['all', 'Everyone'], ['not-rated', 'Not rated'], ['below', `Below ${res.requiredLabel}`]].map(([k, l]) => option(k, l, f.show === k))}</select>
+      <input type="search" id="q" placeholder="Search name, office, position…" value="${f.q}" aria-label="Search" />
+      <a class="btn" href="/api/hris/perf/ratings/export?period=${res.period}" download>${icon('download', 16)} Export CSV</a>
+    </div>
     <section class="card">
-      <div class="toolbar">
-        <select id="period" aria-label="Rating period">${res.periods.map((p) => option(p.id, p.label, p.id === res.period))}</select>
-        <select id="show" aria-label="Show">${[['all', 'Everyone'], ['not-rated', 'Not rated'], ['below', `Below ${res.requiredLabel}`]].map(([k, l]) => option(k, l, f.show === k))}</select>
-        <input type="search" id="q" placeholder="Search name, office, position…" value="${f.q}" aria-label="Search" />
-        <a class="btn" href="/api/hris/perf/ratings/export?period=${res.period}" download>${icon('download', 16)} Export CSV</a>
-      </div>
       <p class="muted small">${ADJECTIVAL.map(([k, label]) => `${label} ${res.counts[k]}`).join(' · ')}</p>
       <div id="pr-table" class="scroll-x"></div>
     </section>`);
@@ -215,12 +215,12 @@ export async function rewardsView(el, _params, query) {
       <div class="card"><small>Employees awarded</small><strong>${res.totals.people}</strong></div>
       <div class="card accent"><small>Cash awards</small><strong>${money(res.totals.amount)}</strong></div>
     </div>
+    <div class="toolbar">
+      <select id="year" aria-label="Year"><option value="">All years</option>${[...new Set([Number(res.today.slice(0, 4)), ...res.years])].sort((a, b) => b - a).map((y) => option(y, y, Number(query.year) === y))}</select>
+      <select id="kind" aria-label="Kind"><option value="">All kinds</option>${res.settings.awardKinds.map((k) => option(k, k, query.kind === k))}</select>
+      <a class="btn" href="/api/hris/rewards/export?${params}" download>${icon('download', 16)} Export CSV</a>
+    </div>
     <section class="card">
-      <div class="toolbar">
-        <select id="year" aria-label="Year"><option value="">All years</option>${[...new Set([Number(res.today.slice(0, 4)), ...res.years])].sort((a, b) => b - a).map((y) => option(y, y, Number(query.year) === y))}</select>
-        <select id="kind" aria-label="Kind"><option value="">All kinds</option>${res.settings.awardKinds.map((k) => option(k, k, query.kind === k))}</select>
-        <a class="btn" href="/api/hris/rewards/export?${params}" download>${icon('download', 16)} Export CSV</a>
-      </div>
       ${res.rows.length ? html`<div class="scroll-x"><table class="table">
         <thead><tr><th>Employee</th><th>Award</th><th>Date</th><th>Conferred by</th><th class="num">Cash</th><th></th></tr></thead>
         <tbody>${res.rows.map((a) => html`<tr>

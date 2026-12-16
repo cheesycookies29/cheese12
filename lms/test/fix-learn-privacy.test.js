@@ -381,6 +381,39 @@ async function basicEd() {
   return { ...f, E, l, rec, rows };
 }
 
+test('a grade change and a credited subject are in the sealed audit trail, with the grade before and after', async () => {
+  const f = await school();
+  const b = await f.prepare(f.reg, FULL);
+  await f.dean.post(`${B}/${b.id}/approve`);
+  const rec = await f.reg.get(`/api/academic/students/${f.sid}`);
+  const math = rec.terms[0].records.find((r) => r.courseCode === 'MATH');
+  const change = await f.reg.post(`/api/academic/records/${math.id}/changes`, { grade: 1.75, reason: 'The ledger says 1.75.' });
+  await f.dean.post(`/api/academic/changes/${change.id}/approve`, { note: 'Checked against the ledger' });
+  const prog = rec.terms[0].records.find((r) => r.courseCode === 'PROG1');
+  const refused = await f.reg.post(`/api/academic/records/${prog.id}/changes`, { grade: 3, reason: 'Asked by the student' });
+  await f.dean.post(`/api/academic/changes/${refused.id}/reject`);
+  await f.reg.post(`/api/academic/students/${f.sid}/credits`, { courseId: f.courses.prog2.id, grade: 2, school: 'Bicol College', originalCode: 'CS-102' });
+
+  const sealed = f.env.api.audit.entries().filter((e) => e.system === 'academic' && e.kind === 'data');
+  const asked = sealed.find((e) => /^Requested grade change for MATH: The ledger says 1\.75\./.test(e.action));
+  assert.ok(asked, 'the request');
+  assert.deepEqual([asked.actor, asked.targetId], ['Rita Registrar', f.sid]);
+  assert.match(asked.detail, /First Semester 2019-2020 · from 1\.50 to 1\.75/);
+  const approved = sealed.find((e) => e.action === 'Approved grade change for MATH');
+  assert.ok(approved, 'the approval');
+  assert.equal(approved.actor, 'Dan Dean');
+  assert.match(approved.detail, /from 1\.50 to 1\.75 · asked by Rita Registrar · Checked against the ledger/);
+  assert.match(sealed.find((e) => e.action === 'Rejected grade change for PROG1').detail, /from 1\.25 to 3\.00 · asked by Rita Registrar/);
+  const credit = sealed.find((e) => e.action === 'Credited PROG2 from Bicol College (2.00)');
+  assert.ok(credit, 'the credited subject');
+  assert.equal(credit.targetId, f.sid);
+  assert.match(credit.detail, /Taken as CS-102/);
+  assert.equal(f.env.api.audit.verify().ok, true);
+  // They also stay in Academic's own log when everyday entries would push them out.
+  const kept = f.env.db.data.auditLog.filter((e) => e.kept).map((e) => e.action);
+  for (const what of [/^Requested grade change for MATH/, /^Approved grade change for MATH/, /^Rejected grade change for PROG1/, /^Credited PROG2/]) assert.ok(kept.some((x) => what.test(x)), String(what));
+});
+
 test('basic education: opening a learner\'s record or a class\'s grades is logged like an SF10 view, in the sealed trail too, and stays in the log', async () => {
   const f = await basicEd();
   const log = () => f.env.db.data.auditLog;

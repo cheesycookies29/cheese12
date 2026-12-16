@@ -98,15 +98,15 @@ export async function dueDatesView(el, _params = {}, query = {}) {
     <p class="print-only muted small" id="print-filters"></p>
     ${!rulesOn.length ? html`<div class="card empty">${icon('bell', 40)}<h2>Every due-date rule is off</h2><p>Turn rules on under HR settings → Alerts and due dates.</p>${res.canSettings ? html`<p><a class="btn primary" href="#/settings?section=due-dates">Open the settings</a></p>` : ''}</div>` : html`
     <div class="stats due-stats no-print" id="due-stats"></div>
+    <div class="toolbar no-print">
+      <input type="search" id="f-q" placeholder="Search name, number, position…" value="${f.q}" aria-label="Search" />
+      <select id="f-rule" aria-label="Rule"><option value="">Every rule</option>${rulesOn.map((r) => option(r.kind, r.name, f.rule === r.kind))}</select>
+      ${multiCampus ? html`<select id="f-campusId" aria-label="Campus"><option value="">All my campuses</option>${res.campuses.map((c) => option(c.id, c.name, f.campusId === c.id))}</select>` : ''}
+      <select id="f-office" aria-label="Office"><option value="">All offices</option>${offices.map((o) => option(o, o, f.office === o))}</select>
+      <select id="f-window" aria-label="When">${WINDOWS.map(([k, l]) => option(k, k === 'overdue' ? l : `Overdue and ${l.toLowerCase()}`, f.window === k))}</select>
+      <label class="check-inline"><input type="checkbox" id="f-closed" ${f.closed ? 'checked' : ''} /> Show snoozed and done</label>
+    </div>
     <section class="card">
-      <div class="toolbar no-print">
-        <input type="search" id="f-q" placeholder="Search name, number, position…" value="${f.q}" aria-label="Search" />
-        <select id="f-rule" aria-label="Rule"><option value="">Every rule</option>${rulesOn.map((r) => option(r.kind, r.name, f.rule === r.kind))}</select>
-        ${multiCampus ? html`<select id="f-campusId" aria-label="Campus"><option value="">All my campuses</option>${res.campuses.map((c) => option(c.id, c.name, f.campusId === c.id))}</select>` : ''}
-        <select id="f-office" aria-label="Office"><option value="">All offices</option>${offices.map((o) => option(o, o, f.office === o))}</select>
-        <select id="f-window" aria-label="When">${WINDOWS.map(([k, l]) => option(k, k === 'overdue' ? l : `Overdue and ${l.toLowerCase()}`, f.window === k))}</select>
-        <label class="check-inline"><input type="checkbox" id="f-closed" ${f.closed ? 'checked' : ''} /> Show snoozed and done</label>
-      </div>
       <div id="due-table" class="scroll-x"></div>
     </section>
     ${missing.length ? html`<details class="card due-missing no-print">

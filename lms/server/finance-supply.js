@@ -10,6 +10,7 @@
 // Report on the Physical Count of PPE (RPCPPE) / Semi-expendable Property (RPCSP).
 import { randomUUID } from 'node:crypto';
 import { text } from './util.js';
+import { qtyUnits } from './finance-planning.js';
 import { userCan } from '../shared/roles.js';
 import { decidersFor, EMPLOYEE_ROLES } from './notifications.js';
 import { PPE_CLASSES, SEMI_CLASSES, SUPPLY_CLASSES, PROCUREMENT_MODES, ACCT, round2, sum, depreciation, classOf } from '../shared/finance.js';
@@ -155,11 +156,13 @@ export function registerSupplyRoutes(route, fx) {
       if (l.itemId && item.itemId ? l.itemId !== item.itemId : !l.itemId && !item.itemId && !sameThing(item.description, l.description)) {
         fail(`${item.description}: line ${n + 1} of purchase request ${pr.no} is ${l.description}. A PO made from a PR orders what the request asks for.`);
       }
-      const u = used.get(n) || { qty: 0, amount: 0 };
-      u.qty = round2(u.qty + item.qty);
+      // Quantities are added in whole ten-thousandths, as the plan does (PPMP and PR quantities have up to
+      // 4 decimals): rounded to 2 decimals, 0.064 kg would pass a request for 0.0625 kg.
+      const u = used.get(n) || { units: 0, amount: 0 };
+      u.units += qtyUnits(item.qty);
       u.amount = round2(u.amount + item.amount);
       used.set(n, u);
-      if (u.qty > l.qty + 1e-9) fail(`${l.description}: purchase request ${pr.no} asks for ${l.qty} ${l.unit}; the PO cannot order more.`);
+      if (u.units > qtyUnits(l.qty)) fail(`${l.description}: purchase request ${pr.no} asks for ${l.qty} ${l.unit}; the PO cannot order more.`);
       if (u.amount > l.amount + 0.001) fail(`${l.description}: ₱${u.amount.toLocaleString()} is more than the request's estimate for this line (₱${l.amount.toLocaleString()}). Amend the request first.`);
       item.prLine = n;
     });

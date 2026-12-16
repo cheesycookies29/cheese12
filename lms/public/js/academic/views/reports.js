@@ -32,8 +32,12 @@ export async function reportsView(el, _params, query) {
   const go = (extra) => (location.hash = `#/reports?${qs(extra)}`);
   const termPick = html`<label class="inline">Term <select id="f-term">${terms.map((t) => option(t.id, t.name, t.id === f.termId))}</select></label>`;
 
+  // CSV and Print sit in the page head, as on every other report page (and so they never print).
+  const actions = html`${r === 'list'
+    ? html`<button class="btn" id="csv-ched">${icon('download', 16)} CHED list CSV</button><button class="btn" id="csv-fhe">${icon('download', 16)} FHE billing CSV</button>`
+    : html`<button class="btn" id="csv">${icon('download', 16)} CSV</button>`}<button class="btn" id="print">${icon('file', 16)} Print</button>`;
   mount(el, html`
-    <div class="no-print">${pageHead('Reports', `${ctx.info.campusName || ''} · print on A4 or export to CSV.`)}
+    <div class="no-print">${pageHead('Reports', `${ctx.info.campusName || ''} · print on A4 or export to CSV.`, actions)}
     <nav class="tabs">${REPORTS.map(([k, label, ic]) => html`<a href="#/reports?${new URLSearchParams({ r: k, termId: f.termId })}" class="${k === r ? 'active' : ''}">${icon(ic, 16)} ${label}</a>`)}</nav></div>
     <div id="report"></div>`);
   const out = el.querySelector('#report');
@@ -48,11 +52,7 @@ export async function reportsView(el, _params, query) {
         <select id="f-year" aria-label="Year level">${option('', 'All years')}${[1, 2, 3, 4, 5].map((y) => option(String(y), yearLabel(y), String(y) === f.yearLevel))}</select>
         <select id="f-sex" aria-label="Sex">${option('', 'Male and female')}${['Male', 'Female'].map((x) => option(x, x, x === f.sex))}</select>
         <select id="f-type" aria-label="Student type">${option('', 'All student types')}${STUDENT_TYPES.map(([k, l]) => option(k, l, k === f.studentType))}</select>
-        <span class="spacer"></span>
-        <button class="btn" id="csv-ched">${icon('download', 16)} CHED list CSV</button>
-        <button class="btn" id="csv-fhe">${icon('download', 16)} FHE billing CSV</button>
         <label class="inline small"><input type="checkbox" id="fhe-assessed" /> Include assessed students</label>
-        <button class="btn" id="print">${icon('file', 16)} Print</button>
       </div>
       <div class="card">${head('Enrollment list', d.termName)}
         <p class="muted small">${d.rows.length} enlisted · ${d.rows.filter((x) => x.registration === 'enrolled').length} officially enrolled · ${d.rows.reduce((a, x) => a + x.units, 0)} units (${lab} laboratory). The FHE CSV follows UniFAST Form 2 (billing details), with lecture and laboratory units and the amounts from each student's assessment; it lists the officially enrolled students only, unless you tick <strong>Include assessed students</strong>. The exact current UniFAST template is to confirm with a sample.</p>
@@ -79,7 +79,7 @@ export async function reportsView(el, _params, query) {
   if (r === 'summary') {
     const d = await api.get(`/api/academic/reports/summary?${qs()}`);
     mount(out, html`
-      <div class="toolbar no-print">${termPick}<span class="spacer"></span><button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" id="print">${icon('file', 16)} Print</button></div>
+      <div class="toolbar no-print">${termPick}</div>
       <div class="card">${head('Overall enrollment summary', d.termName)}
         <div class="stats small"><div><small>Total</small><strong>${d.total}</strong></div><div><small>Male</small><strong>${d.male}</strong></div><div><small>Female</small><strong>${d.female}</strong></div>${d.unknownSex ? html`<div><small>Sex not recorded</small><strong>${d.unknownSex}</strong></div>` : ''}</div>
         ${d.table.length ? html`<div class="table-scroll"><table class="table compact summary-table"><thead><tr><th rowspan="2">Program</th>${d.years.map((y) => html`<th colspan="3" class="num">${yearLabel(y)}</th>`)}<th colspan="3" class="num">Total</th></tr>
@@ -95,7 +95,7 @@ export async function reportsView(el, _params, query) {
   if (r === 'failing') {
     const d = await api.get(`/api/academic/reports/failing?${qs()}`);
     mount(out, html`
-      <div class="toolbar no-print">${termPick}<span class="spacer"></span><button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" id="print">${icon('file', 16)} Print</button></div>
+      <div class="toolbar no-print">${termPick}</div>
       <div class="card">${head('Failing grades and incompletes', d.termName)}
         <p class="muted small">From posted grade sheets. Guidance and advisers use this list to reach students early.</p>
         ${d.rows.length ? html`<table class="table compact"><thead><tr><th>Student</th><th>Program</th><th>Subject</th><th class="num">Grade</th><th>Remark</th></tr></thead>
@@ -107,7 +107,7 @@ export async function reportsView(el, _params, query) {
   if (r === 'honors') {
     const d = await api.get(`/api/academic/reports/honors?${qs()}`);
     mount(out, html`
-      <div class="toolbar no-print">${termPick}<span class="spacer"></span><button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" id="print">${icon('file', 16)} Print</button></div>
+      <div class="toolbar no-print">${termPick}</div>
       <div class="card">${head("Dean's list", d.termName)}
         <p class="muted small">GWA of ${d.rules.maxGwa.toFixed(2)} or better, no grade lower than ${d.rules.worstGrade.toFixed(2)}, no INC, dropped or failed subject, and at least ${d.rules.minUnits} units (Settings).</p>
         ${d.rows.length ? html`<table class="table compact"><thead><tr><th>#</th><th>Student</th><th>Program</th><th class="num">Units</th><th class="num">GWA</th></tr></thead>
@@ -124,7 +124,7 @@ export async function reportsView(el, _params, query) {
     const cols = ['gross', 'fhe', 'grants', 'net', 'collected', 'balance'];
     const LABEL = { gross: 'Total assessment', fhe: 'Free higher education', grants: 'Scholarships', net: 'Net payable', collected: 'Collected', balance: 'Balance' };
     mount(out, html`
-      <div class="toolbar no-print">${termPick}<span class="spacer"></span><button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" id="print">${icon('file', 16)} Print</button></div>
+      <div class="toolbar no-print">${termPick}</div>
       <div class="card">${head('Assessment summary', d.termName)}
         <p class="muted small">Current assessments of the term, by program and year level. Collected: paid on orders of payment (official receipts not cancelled).</p>
         ${d.table.length ? html`<div class="table-scroll"><table class="table compact"><thead><tr><th>Program</th><th>Year</th><th class="num">Students</th>${cols.map((c) => html`<th class="num">${LABEL[c]}</th>`)}</tr></thead>
@@ -138,7 +138,7 @@ export async function reportsView(el, _params, query) {
     const d = await api.get(`/api/academic/reports/fhe?${qs()}`);
     const BASIS = { automatic: 'All rules met', confirmed: 'Confirmed', override: 'Registrar\'s decision' };
     mount(out, html`
-      <div class="toolbar no-print">${termPick}<span class="spacer"></span><button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" id="print">${icon('file', 16)} Print</button></div>
+      <div class="toolbar no-print">${termPick}</div>
       <div class="card">${head('Free higher education beneficiaries', d.termName)}
         <p class="muted small">${d.rows.length} students · ${peso(d.total)} covered by Free Higher Education (RA 10931), from their current assessments.</p>
         ${d.rows.length ? html`<div class="table-scroll"><table class="table compact"><thead><tr><th>#</th><th>Student</th><th>Program</th><th class="num">Units</th><th class="num">Tuition</th><th class="num">Other school fees</th><th class="num">FHE total</th><th>Basis</th><th>UniFAST</th></tr></thead>
@@ -150,7 +150,7 @@ export async function reportsView(el, _params, query) {
   if (r === 'unpaid') {
     const d = await api.get(`/api/academic/reports/unpaid-orders?${qs()}`);
     mount(out, html`
-      <div class="toolbar no-print">${termPick}<span class="spacer"></span><button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" id="print">${icon('file', 16)} Print</button></div>
+      <div class="toolbar no-print">${termPick}</div>
       <div class="card">${head('Unpaid orders of payment', d.termName)}
         <p class="muted small">${d.rows.length} unpaid or partly paid · ${peso(d.total)} outstanding. The cashier sees the same orders under Finance → Orders of payment.</p>
         ${d.rows.length ? html`<div class="table-scroll"><table class="table compact"><thead><tr><th>Order of payment</th><th>Student</th><th class="num">Amount</th><th class="num">Paid</th><th class="num">Balance</th><th>Status</th><th class="num">Days</th></tr></thead>

@@ -4,17 +4,36 @@ import { memoryDb } from '../server/db.js';
 import { setPasswordCost } from '../server/auth.js';
 import { FileReply } from '../server/tools-pdf.js';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after } from 'node:test';
 
 // Tests make many accounts: hash passwords at a low cost (the server itself uses 2^17).
 setPasswordCost(10);
 
 export const TODAY = '2026-08-10';
 
+// A temporary folder for a test that needs real files. Every one is removed when the test file is done,
+// also when the test failed halfway (so a failing run leaves nothing behind in the system's temp folder).
+const tempDirs = [];
+after(() => {
+  for (const d of tempDirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
+});
+export function tempDir(prefix = 'atlas-test-') {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  tempDirs.push(d);
+  return d;
+}
+
 // clock: () => Date, to move time (e.g. clock in, then out); otherwise 10:00 on `today`.
 // options: more createApi options (e.g. ssoSecret, ssoFetch for single sign-on tests).
 // db: the database (in memory unless given; give one with `dir` to test files kept beside the data).
 export function setup({ today = TODAY, clock = null, options = {}, db = memoryDb() } = {}) {
-  const api = createApi(db, { clock: clock || (() => new Date(`${today}T10:00:00`)), ...options });
+  // With the data in memory, the server would make its file folders in the system's temp folder and nobody
+  // would remove them: they go into one folder of this test file instead, removed when it is done.
+  const filesIn = db.dir ? null : tempDir('atlas-test-files-');
+  const dirs = filesIn ? Object.fromEntries(['documents', 'forms', 'applicantFiles', 'chatFiles', 'financeFiles'].map((k) => [`${k}Dir`, path.join(filesIn, k)])) : {};
+  const api = createApi(db, { clock: clock || (() => new Date(`${today}T10:00:00`)), ...dirs, ...options });
   // ip: the network address the client comes from (none given: the same unknown one for every client).
   const client = ({ ip = null } = {}) => {
     const jar = {};

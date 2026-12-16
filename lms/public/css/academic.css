@@ -4,6 +4,9 @@
 .table.compact input { padding: 6px 8px; min-height: 34px; }
 .table-scroll { overflow-x: auto; }
 .sub-h { font-size: 14px; margin: 18px 0 8px; color: var(--text-2); }
+/* A sub-heading that comes right after the page's h1 is an h2 (heading levels must not skip); it looks the same as the h3. */
+h2.sub-h, .card h2.sub-h, form.card h2.sub-h:not(:first-child) { margin: 18px 0 8px; text-transform: uppercase; letter-spacing: 0.04em; }
+.note h2.sub-h { margin: 0 0 8px; }
 .danger-text { color: var(--danger) !important; }
 .center { text-align: center; }
 ul.tight { margin: 4px 0 0; padding-left: 18px; }

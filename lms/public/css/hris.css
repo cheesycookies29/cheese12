@@ -23,6 +23,7 @@
 .table .center { text-align: center; }
 .grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .toolbar .spacer { flex: 1; }
+.toolbar-note { margin: -6px 0 14px; } /* a line about what the filters above chose */
 .toolbar label.inline { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text-2); }
 .toolbar label.inline { min-width: 0; max-width: 100%; }
 .toolbar label.inline > select, .toolbar label.inline > input { min-width: 0; flex: 1 1 auto; }
@@ -148,6 +149,8 @@ img.att-preview { height: auto; max-height: 70vh; }
   .grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
+  /* Phones: two filters to a row (a third takes its own), so the list starts higher. */
+  .hris-app .toolbar > select { flex: 1 1 40%; min-width: 0; }
   .toolbar label.inline { display: flex; width: 100%; }
   .edit-table td { padding: 4px 3px; }
   .edit-table th { padding: 8px 3px; }

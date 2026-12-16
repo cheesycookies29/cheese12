@@ -17,7 +17,7 @@ const sig = (k) => fin.settings.signatories[k] || { name: '', title: '' };
 const signBox = (label, who = {}, extra = '') => html`<div class="f-sign"><span class="f-label">${label}</span><span class="f-line">${who.name || ''}</span><span class="f-cap">${who.title || 'Printed name and position'}</span>${extra}</div>`;
 const head = (title, appendix, { fund, no, date, extra = '' } = {}) => html`
   <div class="f-appendix">${appendix ? `Appendix ${appendix}` : ''}</div>
-  <header class="f-head"><h1>${title}</h1><div class="f-entity"><span>Entity name: <strong>${fin.settings.entity.name}</strong></span>${fund ? html`<span>Fund cluster: <strong>${fund} · ${fundName(fund)}</strong></span>` : ''}</div>
+  <header class="f-head"><h2>${title}</h2><div class="f-entity"><span>Entity name: <strong>${fin.settings.entity.name}</strong></span>${fund ? html`<span>Fund cluster: <strong>${fund} · ${fundName(fund)}</strong></span>` : ''}</div>
   <div class="f-meta">${no !== undefined ? html`<span>No.: <strong>${no || '________'}</strong></span>` : ''}${date ? html`<span>Date: <strong>${long(date)}</strong></span>` : ''}${extra}</div></header>`;
 
 const FORMS = {
@@ -137,7 +137,7 @@ const FORMS = {
     const status = { reported: 'Waiting for approval: not yet approved', 'not-approved': `Not approved: ${r.decision?.reason || ''}`, withdrawn: 'Withdrawn' }[r.status];
     return html`<div class="f-landscape">
       <div class="f-appendix">Annex ${SEMI_ANNEX.iirusp}</div>
-      <header class="f-head"><h1>Inventory and Inspection Report of Unserviceable Semi-expendable Property</h1><div>As at ${long(r.inspectedOn || r.date)}</div>
+      <header class="f-head"><h2>Inventory and Inspection Report of Unserviceable Semi-expendable Property</h2><div>As at ${long(r.inspectedOn || r.date)}</div>
         <div class="f-entity"><span>Entity name: <strong>${fin.settings.entity.name}</strong></span><span>Fund cluster: <strong>${r.fund} · ${fundName(r.fund)}</strong></span></div>
         <div class="f-meta"><span>IIRUSP no.: <strong>${r.no}</strong></span><span>Date: <strong>${long(r.date)}</strong></span></div></header>
       ${status ? html`<p class="f-status">${status}</p>` : ''}
@@ -207,7 +207,7 @@ const FORMS = {
     const bank = doc.certs.filter((c) => c.role === 'bank');
     // A report with many columns (FAR No. 4) prints on A4 landscape.
     return html`<div class="${doc.tables.some((t) => t.columns.length > 7) ? 'f-landscape' : ''}"><div class="f-appendix">${doc.appendix || ''}</div>
-      <header class="f-head"><h1>${doc.title}</h1><div class="f-entity"><span>Entity name: <strong>${doc.header.find(([k]) => k === 'Entity name')?.[1] || fin.settings.entity.name}</strong></span></div></header>
+      <header class="f-head"><h2>${doc.title}</h2><div class="f-entity"><span>Entity name: <strong>${doc.header.find(([k]) => k === 'Entity name')?.[1] || fin.settings.entity.name}</strong></span></div></header>
       ${id === 'draft' ? html`<p class="f-draft">Draft – not certified</p>` : doc.status ? html`<p class="f-small">${doc.status}</p>` : ''}
       <table class="f-table f-kv"><tbody>${Array.from({ length: Math.ceil(pairs.length / 2) }, (_, i) => pairs.slice(i * 2, i * 2 + 2)).map((row) => html`<tr>${row.map(([k, v]) => html`<th>${k}</th><td>${typeof v === 'number' ? num(v) : v}</td>`)}${row.length < 2 ? html`<th></th><td></td>` : ''}</tr>`)}</tbody></table>
       ${doc.tables.map((t) => html`${t.title ? html`<h3 class="f-sub">${t.title}</h3>` : ''}
@@ -223,7 +223,7 @@ const FORMS = {
   async 2307(id, query) {
     const d = await api.get(`/api/finance/taxes/2307?${new URLSearchParams({ payeeId: id, year: query.year, quarter: query.quarter, kind: query.kind || 'ewt' })}`);
     return html`<div class="f-appendix">BIR Form No. 2307</div>
-      <header class="f-head"><h1>Certificate of Creditable Tax Withheld at Source</h1><div class="f-meta"><span>For the period from <strong>${long(d.from)}</strong> to <strong>${long(d.to)}</strong></span></div></header>
+      <header class="f-head"><h2>Certificate of Creditable Tax Withheld at Source</h2><div class="f-meta"><span>For the period from <strong>${long(d.from)}</strong> to <strong>${long(d.to)}</strong></span></div></header>
       <h3 class="f-sub">Part I – Payee information</h3><table class="f-table f-kv"><tbody><tr><th>TIN</th><td>${d.payee.tin || ''}</td></tr><tr><th>Payee's name</th><td>${d.payee.name}</td></tr><tr><th>Registered address</th><td>${d.payee.address || ''}</td></tr></tbody></table>
       <h3 class="f-sub">Part II – Payor information</h3><table class="f-table f-kv"><tbody><tr><th>TIN</th><td>${d.payor.tin || ''}</td></tr><tr><th>Payor's name</th><td>${d.payor.name}</td></tr><tr><th>Registered address</th><td>${d.payor.address || ''}</td></tr></tbody></table>
       <h3 class="f-sub">Part III – Details of monthly income payments and taxes withheld${d.kind === 'vat' ? ' (business taxes: VAT and percentage tax withheld)' : ''}</h3>

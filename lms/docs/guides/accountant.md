@@ -231,7 +231,7 @@ The result: new ACICs leave the field off and say under which agreement; ACICs a
 ### Close a month and the year
 
 1. When the month's reports are done, post or delete every draft entry dated in it.
-2. Open **Finance settings → Periods & closing**, pick the month and choose **Close through this month**. Nothing can be posted in it or before it.
+2. Open **Finance settings → Periods & closing**, pick the **Month** and choose **Close through this month**. Nothing can be posted in it or before it.
 3. To correct something, choose **Reopen all**, fix it, and close again.
 4. After December, under **Year-end closing**, pick the year and the fund cluster and choose **Post closing entry**. It closes revenue and expenses to Accumulated Surplus/(Deficit), dated December 31. Do it once for each fund.
 

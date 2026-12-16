@@ -76,7 +76,7 @@ export async function graduationReport(out, el, { head }) {
   };
 
   mount(out, html`
-    <div class="toolbar no-print"><span class="muted small">Students whose curriculum is complete, or who are taking their last subjects now. A graduation is recorded once every subject is passed, and prints on the transcript after a second person confirms it.</span><span class="spacer"></span><button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" id="print">${icon('file', 16)} Print</button></div>
+    <p class="muted small no-print">Students whose curriculum is complete, or who are taking their last subjects now. A graduation is recorded once every subject is passed, and prints on the transcript after a second person confirms it.</p>
     ${waiting.length ? html`<section class="card no-print" id="waiting"><div class="card-head"><h2>${icon('clock')} Waiting for a second person</h2><span class="muted">${waiting.length}</span></div>
       <div class="list">${waiting.map((g) => {
         const c = g.correction;
@@ -151,7 +151,7 @@ export async function graduationReport(out, el, { head }) {
       toast(err.message, 'error');
     }
   };
-  out.querySelector('#csv').addEventListener('click', () => downloadFile('graduation-candidates.csv', toCsv([
+  el.querySelector('#csv').onclick = () => (downloadFile('graduation-candidates.csv', toCsv([
     ['Student No', 'Name', 'Program', 'Curriculum', 'GWA', 'Status', 'Requirements', 'Graduation record', 'Date of graduation', 'Honors', 'Authority', 'Remark'],
     ...d.rows.map((x) => {
       const g = live.get(x.studentId);

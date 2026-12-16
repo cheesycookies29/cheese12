@@ -7,9 +7,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { setup, TODAY } from './support.js';
+import { setup, TODAY, tempDir } from './support.js';
 import { openDb } from '../server/db.js';
 import { demoPdf } from '../server/demo.js';
 
@@ -145,7 +144,7 @@ test('routing log (PL-55): received by the receiving office only, forwarded, fil
 });
 
 test('attachments (PL-117): checked, encrypted outside db.json, downloaded only by those who see the document, removed only from a draft, superseded after', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-finfiles-'));
+  const dir = tempDir('atlas-finfiles-');
   const env = setup({ db: openDb(path.join(dir, 'db.json')) });
   const f = await office(env);
   const { item, pr } = await procure(f);
