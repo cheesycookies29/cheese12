@@ -19,7 +19,7 @@ const TABS = [
   ['far4', 'Disbursements (FAR 4)', 'Monthly Report of Disbursements'],
   ['raaf', 'Accountable forms (RAAF)', 'Monthly Report of Accountability for Accountable Forms'],
 ];
-const PERIODS = { rci: ['day', 'month', 'year', 'range'], radai: ['day', 'month', 'year', 'range'], acic: ['day', 'range'], far4: ['month'], raaf: ['month'] };
+const PERIODS = { rci: ['month', 'day', 'year', 'range'], radai: ['month', 'day', 'year', 'range'], acic: ['day', 'range'], far4: ['month'], raaf: ['month'] };
 const PERIOD_LABEL = { day: 'A day', month: 'A month', year: 'A year', range: 'From – to' };
 const ABOUT = {
   rci: 'The disbursing officer\'s daily report to Accounting of the checks issued, per bank account: cancelled checks are shown as such and left out of the total. Certify it, and print it for signing.',
@@ -156,7 +156,7 @@ async function acicLayout(box, reload) {
     <div class="table-scroll"><table class="table compact"><thead><tr><th>Field</th><th>On the print</th><th></th></tr></thead>
       <tbody>${d.fields.map((x) => {
         const a = x.agreementId && d.agreements.find((g) => g.id === x.agreementId);
-        return html`<tr><td><strong>${x.label}</strong><small>${x.row}</small></td><td>${x.hidden ? html`${badge('Left off', 'amber')}<small>Under ${a?.coaRef} (COA) and ${a?.bankRef} (bank)</small>` : html`${badge('Printed', 'green')}${x.covered ? '' : html`<small>${icon('lock', 12)} Locked: no written agreement covers it</small>`}`}</td>
+        return html`<tr><td><strong>${x.label}</strong></td><td>${x.hidden ? html`${badge('Left off', 'amber')}<small>Under ${a?.coaRef} (COA) and ${a?.bankRef} (bank)</small>` : html`${badge('Printed', 'green')}${x.covered ? '' : html`<small>${icon('lock', 12)} Locked: no written agreement covers it</small>`}`}</td>
           <td class="row-actions">${d.canEdit ? (x.hidden ? html`<button class="btn sm" data-show="${x.key}">Print it again</button>` : html`<button class="btn sm" data-hide="${x.key}" ${x.covered ? '' : 'disabled'} title="${x.covered ? '' : 'Record the COA auditor\'s and the bank\'s written agreement first'}">Leave off</button>`) : ''}</td></tr>`;
       })}</tbody></table></div>
     ${d.agreements.length ? html`<h3 class="sub-h">Written agreements</h3><div class="table-scroll"><table class="table compact"><thead><tr><th>Fields</th><th>COA auditor</th><th>Bank</th><th>Recorded</th><th></th></tr></thead>
@@ -203,7 +203,7 @@ async function acicLayout(box, reload) {
   });
   box.querySelector('#agree')?.addEventListener('click', () => modal({
     title: 'Record a written agreement', subtitle: 'To leave a prescribed field off the ACIC', wide: true, submitLabel: 'Record',
-    body: html`<fieldset class="field"><legend>Fields the agreement allows to leave off</legend>${d.fields.map((x) => html`<label class="check-row"><input type="checkbox" name="fields" value="${x.key}" /><span>${x.label} <small class="muted">${x.row}</small></span></label>`)}</fieldset>
+    body: html`<fieldset class="field"><legend>Fields the agreement allows to leave off</legend>${d.fields.map((x) => html`<label class="check-row"><input type="checkbox" name="fields" value="${x.key}" /><span>${x.label}</span></label>`)}</fieldset>
       <div class="grid two"><label class="field"><span>COA auditor's letter or memorandum no.</span><input name="coaRef" required /></label><label class="field"><span>Its date</span><input type="date" name="coaDate" required /></label>
       <label class="field span-2"><span>Auditor (name or team)</span><input name="coaAuditor" /></label>
       <label class="field"><span>Bank's letter no.</span><input name="bankRef" required /></label><label class="field"><span>Its date</span><input type="date" name="bankDate" required /></label>

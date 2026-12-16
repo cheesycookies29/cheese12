@@ -34,11 +34,11 @@ export const ACIC_FIELDS = [
   ['objectCode', 'UACS object code column', 'PL-50'],
 ];
 const KINDS = {
-  rci: { title: 'Report of Checks Issued', short: 'RCI', appendix: 'Appendix 35', perm: 'finance.disburse', periods: ['day', 'month', 'year', 'range'], noted: true },
-  radai: { title: 'Report of ADA Issued', short: 'Report of ADA Issued', appendix: '', perm: 'finance.disburse', periods: ['day', 'month', 'year', 'range'], noted: true },
+  rci: { title: 'Report of Checks Issued', short: 'RCI', appendix: 'Appendix 35', perm: 'finance.disburse', periods: ['month', 'day', 'year', 'range'], noted: true },
+  radai: { title: 'Report of ADA Issued', short: 'Report of ADA Issued', appendix: '', perm: 'finance.disburse', periods: ['month', 'day', 'year', 'range'], noted: true },
   acic: { title: 'Advice of Checks Issued and Cancelled', short: 'ACIC', appendix: 'Appendix 39', perm: 'finance.disburse', periods: ['day', 'range'], noted: false },
-  far4: { title: 'Monthly Report of Disbursements', short: 'FAR No. 4', appendix: 'FAR No. 4 · Appendix 23', perm: 'finance.accounts', periods: ['month'], noted: false },
-  raaf: { title: 'Monthly Report of Accountability for Accountable Forms', short: 'RAAF', appendix: 'Appendix 67', perm: 'finance.collect', periods: ['month'], noted: true },
+  far4: { title: 'Monthly Report of Disbursements', short: 'FAR No. 4', appendix: 'FAR No. 4 · Appendix 23', perm: 'finance.accounts', periods: ['month'], noted: false, lastMonth: true },
+  raaf: { title: 'Monthly Report of Accountability for Accountable Forms', short: 'RAAF', appendix: 'Appendix 67', perm: 'finance.collect', periods: ['month'], noted: true, lastMonth: true },
 };
 export const CASH_REPORT_KINDS = Object.keys(KINDS);
 
@@ -52,7 +52,9 @@ export function registerCashReportRoutes(route, fx) {
   const sig = (k) => fx.signatory(k);
 
   // ----- The period: a day, a month, a year or a range (at most a year) -----
-  function periodOf(q, allowed) {
+  const prevMonthOf = (m) => { const [y, n] = m.split('-').map(Number); return n === 1 ? `${y - 1}-12` : `${y}-${String(n - 1).padStart(2, '0')}`; };
+  // A monthly report made after the month closes (FAR No. 4, RAAF) opens on last month.
+  function periodOf(q, allowed, lastMonth = false) {
     const period = allowed.includes(q.period) ? q.period : allowed[0];
     const t = fx.today();
     if (period === 'day') {
@@ -60,7 +62,7 @@ export function registerCashReportRoutes(route, fx) {
       return { period, from: d, to: d, label: long(d), date: d };
     }
     if (period === 'month') {
-      const m = /^\d{4}-(0[1-9]|1[0-2])$/.test(q.month || '') ? q.month : t.slice(0, 7);
+      const m = /^\d{4}-(0[1-9]|1[0-2])$/.test(q.month || '') ? q.month : lastMonth ? prevMonthOf(t.slice(0, 7)) : t.slice(0, 7);
       return { period, from: `${m}-01`, to: fx.monthEnd(m), label: fx.monthLabel(m), month: m };
     }
     if (period === 'year') {
@@ -415,7 +417,7 @@ export function registerCashReportRoutes(route, fx) {
   // The live report for a query: its key, parameters and document (as a draft: no names frozen yet).
   function live(kind, q, extra) {
     const k = kindOf(kind);
-    const per = periodOf(q, k.periods);
+    const per = periodOf(q, k.periods, k.lastMonth);
     const p = { account: String(q.account || ''), fund: String(q.fund || ''), collectorId: String(q.collectorId || '') };
     if (['rci', 'radai', 'acic'].includes(kind) && !p.account) p.account = (accountChoices(kind).find((a) => a.used && a.kind === 'mds') || accountChoices(kind).find((a) => a.used) || accountChoices(kind)[0])?.id || fail(kind === 'acic' ? 'No bank account is marked as an MDS sub-account yet (Control panel → Banks & fees).' : 'Add the bank accounts in Control panel → Banks & fees.');
     if (kind === 'far4' && !p.fund) p.fund = S().funds[0];
