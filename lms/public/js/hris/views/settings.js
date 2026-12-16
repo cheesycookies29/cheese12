@@ -3,10 +3,11 @@
 // stages, the assessment templates (position categories, criteria and weights, how the selection
 // board's ratings are combined), the applicant documents (upload policy, default checklists), and the
 // appointment papers (signatories, wording with merge fields; PL-025), the alerts and due dates (PL-053),
-// and attendance and requests: the lunch break, the MERF window, reminders and escalation (PL-040, PL-041).
+// and attendance and requests: the lunch break, the MERF window, reminders and escalation (PL-040, PL-041),
+// and the school's holidays (not absences, not charged as leave).
 import { api } from '../../api.js';
-import { pageHead } from '../../shell.js';
-import { html, mount, toast, WEEKDAYS } from '../../ui.js';
+import { ctx, pageHead } from '../../shell.js';
+import { html, mount, toast, WEEKDAYS, fmtDate, confirmDialog, today } from '../../ui.js';
 import { icon } from '../../icons.js';
 import { hr } from '../state.js';
 import { mergeReminders, MERF_PERIODS_BACK_MAX, REMINDER_LIMITS } from '/shared/merf.js';
@@ -16,6 +17,60 @@ import { assessmentTemplatesCard } from './assess.js';
 import { applicantDocsCard } from './documents.js';
 import { appointmentPapersCard } from './appointment.js';
 import { dueSettingsCard } from './due-dates.js';
+import { HOLIDAY_TYPES, HOLIDAY_NAME_MAX } from '/shared/holidays.js';
+
+// Holidays: the dates that are not absences in payroll and are not counted as leave days. For every
+// campus or one campus (a local holiday). Saved one at a time, apart from the HR settings form.
+async function holidaysCard(box) {
+  const year = Number(today().slice(0, 4));
+  const shown = (await api.get('/api/hris/holidays')).filter((h) => Number(h.date.slice(0, 4)) >= year - 1);
+  const campuses = ctx.info?.campuses || [];
+  const redraw = () => holidaysCard(box);
+  const show = (r) => {
+    if (r?.warning) toast(r.warning);
+    redraw();
+  };
+  mount(box, html`<section class="card" id="holidays">
+    <div class="card-head"><h2>${icon('calendar')} Holidays</h2>
+      <div class="actions"><button class="btn sm" data-load="${year}">Add the regular holidays of ${year}</button><button class="btn sm" data-load="${year + 1}">… of ${year + 1}</button></div></div>
+    <p class="muted small">A holiday on a scheduled work day is not an absence in payroll (the monthly salary pays it), its hours are never late or undertime, and it is not counted in leave. The regular holidays are those the law fixes, with Maundy Thursday, Good Friday and National Heroes Day worked out for the year: check them against the year's proclamation. Add Eid'l Fitr, Eid'l Adha and the special non-working days as they are proclaimed, and local holidays for one campus. Every entry can be changed. A change applies to draft payroll runs when they are recomputed; finalized payslips stay as they were.</p>
+    ${shown.length ? html`<div class="table-scroll"><table class="table compact">
+      <thead><tr><th>Date</th><th>Holiday</th><th>Kind</th><th>Where</th><th></th></tr></thead>
+      <tbody>${shown.map((h) => html`<tr>
+        <td>${fmtDate(h.date)}</td><td>${h.name}</td><td>${h.typeLabel}</td><td>${h.campusName}</td>
+        <td class="row-actions"><button class="btn sm danger ghost" data-remove="${h.id}" aria-label="Remove ${h.name}">Remove</button></td></tr>`)}</tbody>
+    </table></div>` : html`<p class="muted">No holidays on the list yet: every scheduled work day without an attendance record counts as an absence.</p>`}
+    <form class="grid" id="holiday-add" novalidate>
+      <label class="field"><span>Date</span><input type="date" name="date" required /></label>
+      <label class="field"><span>Name</span><input name="name" maxlength="${HOLIDAY_NAME_MAX}" required placeholder="e.g. Eid'l Fitr" /></label>
+      <label class="field"><span>Kind</span><select name="type">${Object.entries(HOLIDAY_TYPES).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select></label>
+      <label class="field"><span>Where</span><select name="campusId"><option value="">All campuses</option>${campuses.map((c) => html`<option value="${c.id}">${c.name} only</option>`)}</select></label>
+      <div class="field"><span>&nbsp;</span><button class="btn primary" type="submit">Add holiday</button></div>
+      <p class="form-error span-3" hidden></p>
+    </form>
+  </section>`);
+  box.querySelectorAll('[data-load]').forEach((b) => b.addEventListener('click', async () => {
+    const r = await api.post('/api/hris/holidays/regular', { year: Number(b.dataset.load) });
+    toast(r.added ? `${r.added} regular holiday${r.added === 1 ? '' : 's'} added. Check them against the proclamation.` : 'They are already on the list.');
+    redraw();
+  }));
+  box.querySelectorAll('[data-remove]').forEach((b) => b.addEventListener('click', async () => {
+    const h = shown.find((x) => x.id === b.dataset.remove);
+    if (!(await confirmDialog(`Remove ${h.name} (${fmtDate(h.date)}) from the holidays? A scheduled work day without an attendance record on that date then counts as an absence.`, { confirmLabel: 'Remove' }))) return;
+    show(await api.del(`/api/hris/holidays/${h.id}`));
+  }));
+  const form = box.querySelector('#holiday-add');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = form.querySelector('.form-error');
+    try {
+      show(await api.post('/api/hris/holidays', Object.fromEntries(new FormData(form))));
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.hidden = false;
+    }
+  });
+}
 
 // Which account types may do what in People (as on the ERP's Users & access page).
 function accessMatrix() {
@@ -83,10 +138,11 @@ export async function hrSettingsView(el, _params = {}, query = {}) {
     <div id="applicant-docs-card"></div>
     <div id="appointment-papers-card"></div>
     <div id="due-dates-card"></div>
+    <div id="holidays-card"></div>
     ${accessMatrix()}`);
   // Recruitment stages: a list with its own Save (HR settings → Recruitment stages; Settings center link).
-  await Promise.all([recruitmentStagesCard(el.querySelector('#stages-card')), assessmentTemplatesCard(el.querySelector('#assessment-card')), applicantDocsCard(el.querySelector('#applicant-docs-card')), appointmentPapersCard(el.querySelector('#appointment-papers-card')), dueSettingsCard(el.querySelector('#due-dates-card'))]);
-  const section = { stages: '#recruitment-stages', 'signup-fields': '#signup-fields', assessment: '#assessment-templates', pool: '#job-applicants', documents: '#applicant-documents', 'appointment-papers': '#appointment-papers', 'due-dates': '#due-dates', requests: '#attendance-requests' }[query.section];
+  await Promise.all([recruitmentStagesCard(el.querySelector('#stages-card')), assessmentTemplatesCard(el.querySelector('#assessment-card')), applicantDocsCard(el.querySelector('#applicant-docs-card')), appointmentPapersCard(el.querySelector('#appointment-papers-card')), dueSettingsCard(el.querySelector('#due-dates-card')), holidaysCard(el.querySelector('#holidays-card'))]);
+  const section = { stages: '#recruitment-stages', 'signup-fields': '#signup-fields', assessment: '#assessment-templates', pool: '#job-applicants', documents: '#applicant-documents', 'appointment-papers': '#appointment-papers', 'due-dates': '#due-dates', requests: '#attendance-requests', holidays: '#holidays' }[query.section];
   if (section) el.querySelector(section)?.scrollIntoView({ block: 'start' });
   const form = el.querySelector('#hr-form');
   form.addEventListener('submit', async (e) => {

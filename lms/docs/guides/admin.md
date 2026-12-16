@@ -220,6 +220,8 @@ An address is used when there is both an address and a text. A text opens in a w
 
 On the parent's page, **Link a student** adds another student (for example, a sibling), each with its own choices. **Change** edits a link, or pauses it (**Paused: they see nothing for now**); **Unlink** removes it and keeps the account. The same can be done from the **Parents & guardians** card on a student's record.
 
+A parent's account opens every linked student's records, at every campus. So a registrar who does not cover every one of those campuses sees only their own campus's students on the parent's page (the others are counted, not named), and cannot **Edit** the account or **Reset password**: an administrator, or a registrar of all those campuses, does that. They can still link and unlink their own campus's students.
+
 ### Add a campus
 
 1. Choose **Campuses → Add campus**.
@@ -790,6 +792,8 @@ If your own records use a demo job opening (a real person applied to it, or HR a
 2. To restore, choose **Restore from backup…**, pick the file and confirm **Restore**.
 
 > **Important:** Restoring replaces **all** current data with the backup and cannot be undone. The backup holds the records, so keep it private. Passwords are in it only as one-way hashes, encrypted with the server's own password key, which is not in the backup: a backup restored on another server needs that key (the person who looks after the server knows where it is), or the passwords must be reset. Uploaded files are not in it: to keep them too, copy the server's whole `data` folder.
+
+Every download and every restore is recorded in the audit trail (**System → Audit trail**) with the data's fingerprint (SHA-256): a restored file that was changed after its download has a different fingerprint. Before a restore replaces anything, ATLAS saves the current data on the server as `data/backups/db-before-restore-<date and time>.json`, and the restore's entry names the collections the file changed. The **Exam page-leave log** setting is never taken from a backup file: it stays as it is on the server (it is switched on only with the DPO's approval, on its own screen).
 
 **System → Sign-in and passwords** shows whether the password hashes are encrypted, and with which key.
 

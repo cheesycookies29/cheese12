@@ -11,6 +11,10 @@ import { accountOfEmployee, fmtRange, fmtDay } from './notifications.js';
 import { nextNumber } from './numbering.js';
 import { cleanMerf, writeMerf, requestWhat, requestWhen, entriesText, approversOf, sweepRequestReminders } from './hris-merf.js';
 import { MERF_KIND_LABEL, waitingOf } from '../shared/merf.js';
+import { holidaysAt } from '../shared/holidays.js';
+
+// An employee's scheduled work days in a range, less the holidays at their campus (HR settings → Holidays).
+const leaveDates = (data, employee, start, end) => workDates(employee, data.hrSettings, start, end, holidaysAt(data.holidays, employee.campusId));
 
 // Officers cannot change their own leave or pay: another officer or an administrator does (separation of duties).
 export function notOwnRecord(user, employeeId, what) {
@@ -121,8 +125,8 @@ function buildRequest(data, employee, user, body, upload, now = new Date()) {
   const { startDate, endDate } = body;
   if (!DATE_RE.test(startDate || '') || !DATE_RE.test(endDate || '')) throw new HttpError(400, 'Pick a start and end date.');
   if (endDate < startDate) throw new HttpError(400, 'The end date must be on or after the start date.');
-  const dates = workDates(employee, data.hrSettings, startDate, endDate);
-  if (!dates.length) throw new HttpError(400, 'There are no scheduled work days in that range.');
+  const dates = leaveDates(data, employee, startDate, endDate);
+  if (!dates.length) throw new HttpError(400, 'There are no scheduled work days in that range (rest days and holidays are not counted).');
   if (dates.length > MAX_REQUEST_DAYS) throw new HttpError(400, `A request can cover at most ${MAX_REQUEST_DAYS} work days.`);
   const reason = String(body.reason || '').trim().slice(0, 500);
 
@@ -162,7 +166,7 @@ function approve(data, req, user, note) {
   if (user.employeeId && user.employeeId === req.employeeId) throw new HttpError(403, 'You cannot approve your own request. Another approver must do it.');
   const employee = data.employees.find((e) => e.id === req.employeeId);
   if (!employee) throw new HttpError(400, 'The employee record no longer exists.');
-  const dates = workDates(employee, data.hrSettings, req.startDate, req.endDate);
+  const dates = leaveDates(data, employee, req.startDate, req.endDate);
   const existing = data.timeEntries.filter((e) => e.employeeId === employee.id && dates.includes(e.date));
 
   if (req.kind === 'leave') {
@@ -461,8 +465,8 @@ export function registerLeaveRoutes(route, ctx, { linkedEmployee, employeeIn, ca
     if (!DATE_RE.test(startDate || '') || !DATE_RE.test(endDate || '')) throw new HttpError(400, 'Pick a start and end date.');
     if (endDate < startDate) throw new HttpError(400, 'The end date must be on or after the start date.');
     if (startDate.slice(0, 4) !== endDate.slice(0, 4)) throw new HttpError(400, 'Record leave one calendar year at a time.');
-    const dates = workDates(emp, data().hrSettings, startDate, endDate);
-    if (!dates.length) throw new HttpError(400, 'There are no scheduled work days in that range.');
+    const dates = leaveDates(data(), emp, startDate, endDate);
+    if (!dates.length) throw new HttpError(400, 'There are no scheduled work days in that range (rest days and holidays are not counted).');
     if (dates.length > MAX_REQUEST_DAYS) throw new HttpError(400, `At most ${MAX_REQUEST_DAYS} work days at a time.`);
     const taken = data().timeEntries.filter((e) => e.employeeId === emp.id && dates.includes(e.date));
     if (taken.length) throw new HttpError(400, `Attendance is already recorded on ${taken.map((e) => e.date).sort().join(', ')}. Edit or remove those days in the DTR first.`);

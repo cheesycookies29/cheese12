@@ -33,7 +33,7 @@
 //  - Tax (TRAIN law tables): mandatory contributions are excluded from taxable pay; 13th-month pay
 //    and other benefits (mid-year and year-end bonuses, cash gift, PEI) are exempt up to P90,000 a
 //    year. PERA is treated as not taxable (BIR RR 3-98 as amended); a setting changes that.
-import { round2, computeEntry, scheduleFor, facultyMinutesOn, dayOfWeek, eachDate, philhealthContribution, pagibigContribution, withholdingTax, DEFAULT_RATES } from './calc.js';
+import { round2, holidayNames, computeEntry, scheduleFor, facultyMinutesOn, dayOfWeek, eachDate, philhealthContribution, pagibigContribution, withholdingTax, DEFAULT_RATES } from './calc.js';
 
 // ----- Salary schedules (monthly, pesos; steps 1 to 8, SG 33 has two) -----
 const T2026 = {
@@ -196,20 +196,30 @@ export function monthlySalary(emp, date) {
   return emp.payType === 'daily' ? null : Number(emp.rate) || 0;
 }
 
-const attendanceOf = (employee, entries, periodStart, periodEnd, settings) => {
+// holidays: the holidays at the employee's campus (shared/holidays.js), or their dates. A holiday on a
+// scheduled work day is not an absence (faculty: no class minutes are missed); work on it is never
+// late or undertime.
+const attendanceOf = (employee, entries, periodStart, periodEnd, settings, holidays = []) => {
   const schedule = scheduleFor(employee, settings);
+  const off = holidayNames(holidays);
   const inPeriod = entries.filter((e) => e.employeeId === employee.id && e.date >= periodStart && e.date <= periodEnd);
   const byDate = new Map(inPeriod.map((e) => [e.date, e]));
   // faculty (PL-047): paid by the teaching load: scheduledMinutes of the load on scheduled days,
   // absentMinutes of it on days with no record (charged instead of whole days), missedMinutes late
   // or undertime against it.
   const wholeMiss = new Set(); // faculty: days with a record on which no class was taught
-  const att = { flex: schedule.flex, faculty: Boolean(schedule.faculty), loadDays: 0, scheduledMinutes: 0, absentMinutes: 0, missedMinutes: 0, scheduledDays: 0, daysPresent: 0, remoteDays: 0, leaveDays: 0, unpaidLeaveDays: 0, absentDays: 0, lateMinutes: 0, undertimeMinutes: 0, overtimeMinutes: 0, restDayMinutes: 0, openEntries: 0, unapprovedOvertimeMinutes: 0 };
+  const att = { flex: schedule.flex, faculty: Boolean(schedule.faculty), loadDays: 0, scheduledMinutes: 0, absentMinutes: 0, missedMinutes: 0, scheduledDays: 0, daysPresent: 0, remoteDays: 0, leaveDays: 0, unpaidLeaveDays: 0, absentDays: 0, holidayDays: 0, lateMinutes: 0, undertimeMinutes: 0, overtimeMinutes: 0, restDayMinutes: 0, openEntries: 0, unapprovedOvertimeMinutes: 0, holidays: [] };
   for (const e of inPeriod) {
     const c = computeEntry(e, schedule, settings);
     if (c.open) att.openEntries += 1;
     if (c.restDay) {
       if (e.otApproved) att.restDayMinutes += c.overtimeMinutes;
+      else att.unapprovedOvertimeMinutes += c.overtimeMinutes;
+      continue;
+    }
+    if (off.has(e.date)) {
+      // Work on a holiday: a day present; never late, undertime or a missed class.
+      if (e.otApproved) att.overtimeMinutes += c.overtimeMinutes;
       else att.unapprovedOvertimeMinutes += c.overtimeMinutes;
       continue;
     }
@@ -233,6 +243,14 @@ const attendanceOf = (employee, entries, periodStart, periodEnd, settings) => {
     att.scheduledMinutes += load;
     if (load) att.loadDays += 1;
     const e = byDate.get(date);
+    if (off.has(date)) {
+      // A holiday: paid in the monthly salary, never an absence (work on it counts as a day present).
+      const worked = Boolean(e && e.type === 'work');
+      att.holidays.push({ date, name: off.get(date), worked });
+      if (worked) att.daysPresent += 1;
+      else att.holidayDays += 1;
+      continue;
+    }
     // Faculty: a work day without classes is never an absence; a class day with no record, or with
     // every class missed, is an absence of its scheduled minutes.
     if (schedule.faculty && !load && (!e || e.type !== 'leave')) {
@@ -294,7 +312,7 @@ function takeDeductions(list, { periodStart, periodEnd, divisor, paidSoFar, room
 // ----- Regular payroll -----
 // deductions: the employee's recurring deductions; paidSoFar: amount already deducted per
 // deduction in finalized runs; vlRemaining: vacation leave credits left (days).
-export function computeGovPayslip({ employee, entries, periodStart, periodEnd, settings, adjustments = {}, deductions = [], paidSoFar = {}, vlRemaining = 0 }) {
+export function computeGovPayslip({ employee, entries, periodStart, periodEnd, settings, adjustments = {}, deductions = [], paidSoFar = {}, vlRemaining = 0, holidays = [] }) {
   const g = govSettings(settings);
   const frequency = settings.payFrequency;
   const divisor = frequency === 'monthly' ? 1 : 2;
@@ -309,7 +327,7 @@ export function computeGovPayslip({ employee, entries, periodStart, periodEnd, s
   const secondHalf = divisor === 2 && periodEnd === monthEnd(periodEnd);
   const split = (m) => (divisor === 1 ? round2(m) : secondHalf ? round2(round2(m) - round2(m / 2)) : round2(m / 2));
   const perMinute = daily / 480;
-  const att = attendanceOf(employee, entries, periodStart, periodEnd, settings);
+  const att = attendanceOf(employee, entries, periodStart, periodEnd, settings, holidays);
   const excluded = Boolean(adjustments.excluded);
   const paidDays = att.daysPresent + att.leaveDays;
   const unpaidDays = att.absentDays + att.unpaidLeaveDays;

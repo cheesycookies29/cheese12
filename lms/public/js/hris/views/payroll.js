@@ -65,7 +65,7 @@ export async function payrollListView(el) {
           <label class="field"><span>Period end</span><input type="date" name="periodEnd" value="${p.end}" required /></label>
           <label class="field"><span>Pay date</span><input type="date" name="payDate" value="${p.end}" required /></label>
         </div>
-        <p class="muted small regular-only">All active employees at ${ctx.info.campusName || 'this campus'} are included. Scheduled work days without an attendance record count as absences, so record leave before running payroll, and run it once the period has ended.</p>
+        <p class="muted small regular-only">A run covers one whole pay period (${hr.settings.payFrequency === 'monthly' ? 'a calendar month' : 'the 1st to the 15th, or the 16th to the end of the month'}); the end date follows the start. All active employees at ${ctx.info.campusName || 'this campus'} are included. Scheduled work days without an attendance record count as absences (holidays on the HR settings list do not), so record leave before running payroll, and run it once the period has ended.</p>
         <p class="muted small bonus-only" hidden>All active employees are listed; each one's eligibility (months of service by the cut-off date) is worked out, with prorated cash gift and PEI for less than four months.</p>`,
       onSubmit: async (f) => {
         const body = Object.fromEntries(new FormData(f));
@@ -414,6 +414,7 @@ export function payslipCard(run, p, settings) {
             <tr><td>Scheduled work days</td><td class="num">${a.scheduledDays}</td></tr>
             <tr><td>Days present${a.remoteDays ? html`<small>incl. ${a.remoteDays} remote</small>` : ''}</td><td class="num">${a.daysPresent}</td></tr>
             <tr><td>Paid leave</td><td class="num">${a.leaveDays}</td></tr>
+            ${a.holidayDays ? html`<tr><td>Holidays (not absences)<small>${(a.holidays || []).filter((h) => !h.worked).map((h) => h.name).join(', ')}</small></td><td class="num">${a.holidayDays}</td></tr>` : ''}
             <tr><td>Absences / unpaid leave</td><td class="num">${a.absentDays + a.unpaidLeaveDays}</td></tr>
             <tr><td>Late and undertime</td><td class="num">${a.flex ? 'Not applicable' : fmtMinutes(a.lateMinutes + a.undertimeMinutes) || '—'}</td></tr>
             <tr><td>Approved overtime</td><td class="num">${fmtMinutes(a.overtimeMinutes + a.restDayMinutes) || '—'}</td></tr>

@@ -273,6 +273,7 @@ export function govPayslipCard(run, p, settings, { slipNumber, pesosInWords, per
             <tr><td>Teaching load missed<small>absent ${fmtMinutes(a.absentMinutes) || '0 min'} · late or undertime ${fmtMinutes(a.missedMinutes) || '0 min'}</small></td><td class="num">${fmtMinutes(a.absentMinutes + a.missedMinutes) || '—'}</td></tr>` : ''}
             <tr><td>Days present${a.remoteDays ? html`<small>incl. ${a.remoteDays} remote</small>` : ''}</td><td class="num">${a.daysPresent}</td></tr>
             <tr><td>Leave with pay</td><td class="num">${a.leaveDays}</td></tr>
+            ${a.holidayDays ? html`<tr><td>Holidays (not absences)<small>${(a.holidays || []).filter((h) => !h.worked).map((h) => h.name).join(', ')}</small></td><td class="num">${a.holidayDays}</td></tr>` : ''}
             <tr><td>Absences / leave without pay</td><td class="num">${a.absentDays + a.unpaidLeaveDays}</td></tr>
             <tr><td>Tardiness and undertime${p.leave.chargedToLeaveDays ? html`<small>${p.leave.chargedToLeaveDays} day charged to vacation leave</small>` : ''}</td><td class="num">${a.flex ? 'Flexible time' : fmtMinutes(p.leave.tardinessMinutes) || '—'}</td></tr>
             ${p.leave.cocHours ? html`<tr><td>Compensatory overtime credits (COC) earned</td><td class="num">${p.leave.cocHours} h</td></tr>` : ''}

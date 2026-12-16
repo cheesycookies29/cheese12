@@ -16,7 +16,7 @@ import { SYSTEMS, SYSTEM_STATUS, TOOLS, TOOL_ROLES } from '../shared/systems.js'
 import { TWO_FACTOR_POLICIES, twoFactorRequired } from '../shared/two-factor.js';
 import { hasTwoFactor } from './two-factor.js';
 import { parseNetwork, SCHOOL_NETWORKS_MAX } from './ratelimit.js';
-import { campusesFor, inCampus, canReach, campusIdsFrom, campusName } from './campus.js';
+import { campusesFor, inCampus, canReach, canManage, campusIdsFrom, campusName } from './campus.js';
 import { forgetUser } from './notifications.js';
 import { POLICY_TEXT_MAX, POLICY_URL_MAX, REGISTRATION_FIELDS, mergeRegistrationFields } from '../shared/registration.js';
 import {
@@ -162,6 +162,8 @@ export function registerAdminRoutes(route, ctx) {
   });
 
   // ----- Accounts -----
+  // A parent or guardian with children at a campus the caller does not cover (server/campus.js canManage).
+  const OTHER_CAMPUS_GUARDIAN = 'This parent or guardian also has a child at a campus you do not cover, so their account opens records you cannot see. An administrator, or a registrar of every one of those campuses, changes it.';
   const withCampuses = (u) => ({ ...publicUser(u), campusNames: u.role === 'admin' ? ['All campuses'] : (u.campusIds || []).map((id) => campusName(data(), id)).filter(Boolean) });
 
   route('GET', '/api/admin/users', 'admin', ({ user, query, campusId }) => {
@@ -226,6 +228,7 @@ export function registerAdminRoutes(route, ctx) {
     const u = found(data().users, params.id, 'Account');
     need(user, MANAGES[u.role]);
     if (!canReach(data(), user, u)) fail('Account not found.', 404);
+    if (!canManage(data(), user, u)) fail(OTHER_CAMPUS_GUARDIAN, 403);
     const fields = validateUserFields(body, data(), u);
     if ('campusIds' in body && u.role !== 'admin') {
       // Campuses outside the caller's reach stay as they are.
@@ -254,6 +257,7 @@ export function registerAdminRoutes(route, ctx) {
       const u = found(data().users, params.id, 'Account');
       need(user, MANAGES[u.role]);
       if (!canReach(data(), user, u)) fail('Account not found.', 404);
+      if (!canManage(data(), user, u)) fail(OTHER_CAMPUS_GUARDIAN, 403);
       return u;
     };
     reach();
@@ -270,6 +274,7 @@ export function registerAdminRoutes(route, ctx) {
     const u = found(data().users, params.id, 'Account');
     need(user, MANAGES[u.role]);
     if (!canReach(data(), user, u)) fail('Account not found.', 404);
+    if (!canManage(data(), user, u)) fail(OTHER_CAMPUS_GUARDIAN, 403);
     if (u.id === user.id) fail('You cannot delete your own account.');
     if (u.role === 'admin' && u.status === 'active' && activeAdmins().length <= 1) fail('Keep at least one active administrator.');
     if (data().enrollments.some((e) => e.studentId === u.id)) fail('This student has enrollment records. Disable the account instead.');

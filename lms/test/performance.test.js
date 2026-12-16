@@ -305,9 +305,12 @@ test('backups keep only well-formed rows; deleting an employee removes their rat
   lost.perfRatings = [];
   restorePerf(lost);
   assert.equal(lost.ldIdps.flatMap((i) => i.items).some((it) => it.fromRating), false);
-  // Deleting the employee: everything of theirs goes, files too.
+  // A record with history is never deleted (it is separated and archived); removing records (the demo
+  // school's) takes everything of theirs, files too.
   const ids = [r.form.id, s.data.rewards[0].certificate.id, s.data.clearances[0].files[0].id];
-  await s.admin.del(`/api/hris/employees/${s.noraEmp.id}`);
+  await assert.rejects(s.admin.del(`/api/hris/employees/${s.noraEmp.id}`), /Separate and archive/);
+  const { deleteEmployees } = await import('../server/hris.js');
+  deleteEmployees(s.data, [s.noraEmp.id], (id) => (s.data.files = s.data.files.filter((f) => f.id !== id)));
   assert.deepEqual([s.data.perfRatings.length, s.data.rewards.length, s.data.clearances.length], [0, 0, 0]);
   for (const id of ids) assert.ok(!s.data.files.some((f) => f.id === id));
   // Deleting an account: it is no longer named by id on the rows; the names stay.

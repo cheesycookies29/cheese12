@@ -163,7 +163,7 @@ Give the person the username and temporary password. They sign in on the ATLAS h
 
 > **Note:** The same list of account types also creates HR managers and payroll officers. Accounts for the Finance offices (Chief Accountant, Budget Officer, Cashier, Supply & Property Officer, Approving Officer) are created, linked and changed only by an administrator, so that nobody can give themselves the power to approve payments.
 
-> **Note:** You cannot change your own attendance, leave credits, leave adjustments, leave days, which leave you get, pay or HR details, and a payroll officer cannot adjust their own payslip. ATLAS answers *You cannot … on your own record. Ask another officer or an administrator.*
+> **Note:** You cannot change your own attendance, leave credits, leave adjustments, leave days, which leave you get, pay or HR details, and a payroll officer cannot adjust their own payslip. ATLAS answers *You cannot … on your own record. Ask another officer or an administrator.* Nor can you link, unlink or change your own sign-in account or link any account to your own record: another HR officer or an administrator does it. Your own account is not in the list of accounts to link.
 
 ### Reset a password, disable or unlink an account
 
@@ -171,7 +171,7 @@ Give the person the username and temporary password. They sign in on the ATLAS h
 2. In **Sign-in account**, choose **Reset password** to set a new temporary password (they are signed out everywhere), or **Change type or status** to change the account type or set it to *Disabled: cannot sign in*.
 3. Choose **Unlink** to separate the account from the record. The account stays, but loses self-service until it is linked again. A Finance office account is unlinked by an administrator.
 
-Reset password and Change type or status appear only for People accounts. A teacher's, registrar's or dean's password and status are managed in the Learn admin panel. A Finance office account shows *Only an administrator changes Finance office accounts.* instead. You cannot change your own account type or disable your own account.
+Reset password and Change type or status appear only for People accounts. A teacher's, registrar's or dean's password and status are managed in the Learn admin panel. A Finance office account shows *Only an administrator changes Finance office accounts.* instead. You cannot reset, change, disable or unlink your own account: unlinking it would lift the rule that you cannot edit your own record, so another HR officer or an administrator does it.
 
 ### Edit, deactivate or move an employee
 
@@ -180,7 +180,17 @@ Reset password and Change type or status appear only for People accounts. A teac
 3. To move someone to another of your campuses, change **Campus**. This is refused while they are in a draft payroll run at the old campus.
 4. Choose **Save changes**.
 
-**Delete employee** (at the bottom of the record) removes the record with its attendance and leave. Payslips in past payroll runs are kept. Setting the record to *Inactive* is usually the better choice.
+### Separate and archive an employee
+
+An employee who leaves keeps their record for good (the 201 file): attendance, leave, payroll, loans, appointments, ratings, training and documents stay, and service records and certificates can still be made from it.
+
+1. Open the record and choose **Separate and archive** at the bottom.
+2. Pick the **Date of separation** (today or earlier) and type the **Reason** (for example, resigned, retired, end of contract).
+3. Choose **Separate and archive**.
+
+The record becomes **Inactive** with the date and reason, and shows who archived it. Their sign-in account is disabled and signed out; an administrator's account or a Finance office account is left for an administrator to disable (ATLAS says so). The change is in the audit trail under their name. For a separation that needs every office to clear the person, or one still to come, use [Clear a separating employee](#clear-a-separating-employee) instead; while a clearance is open, **Separate and archive** is refused. You cannot separate your own record.
+
+**Delete (made in error)** appears only on a record with nothing attached yet: no attendance, leave, payroll, loans, appointment, clearance, training, ratings or work experience. Use it for a duplicate or a record typed by mistake. Once anything is attached, the record says what it has and can only be separated and archived. A deletion is recorded in the audit trail with the employee's name and number.
 
 ### Record a plantilla item
 
@@ -1020,6 +1030,17 @@ Each minute is charged at the daily rate ÷ 480 (an 8-hour day), the same rate a
 
 With the lunch break on, **My day** and the **Time clock** get **Lunch out** and **Lunch in**, the DTR shows both columns, and a MERF can ask for them. When a day has both lunch entries, the break actually taken is deducted, and minutes beyond the schedule's break count as late; with one or none, the schedule's fixed break is deducted, as before. Turning it off keeps the lunch entries already recorded. These rules are to confirm with your HR office. The same settings are in the Admin panel's Settings center, with their history.
 
+### Keep the holiday list
+
+Holidays on this list are not absences: on a scheduled work day with no attendance record, payroll does not dock the day (the monthly salary pays it) and PERA is not cut. Time worked on a holiday is never late or undertime. Leave over a holiday does not count the holiday as a leave day.
+
+1. Open **HR settings** and go to **Holidays**.
+2. Choose **Add the regular holidays of** this year (or next year). ATLAS adds the regular holidays the law fixes, with Maundy Thursday, Good Friday and National Heroes Day worked out for the year. Dates already on the list are skipped.
+3. Check the dates against the year's proclamation. Add Eid'l Fitr and Eid'l Adha, and the special non-working days (for example Christmas Eve), as they are proclaimed: pick the **Date**, type the **Name**, pick the **Kind** and choose **Add holiday**.
+4. For a local holiday (a town fiesta, the city's charter day), pick that campus under **Where**. It applies to that campus's employees only.
+
+Every entry can be removed and added again with another date. A change applies to a draft payroll run when you recompute it; payslips already finalized stay as they were (ATLAS says which). Without a holiday on the list, a work day with no attendance record counts as an absence.
+
 ### Change HR settings
 
 1. Open **HR settings**.
@@ -1030,7 +1051,7 @@ With the lunch break on, **My day** and the **Time clock** get **Lunch out** and
 6. Under **Applicant sign-up fields**, choose what the sign-up asks (see [Choose what the applicant sign-up asks](#choose-what-the-applicant-sign-up-asks)).
 7. Choose **Save HR settings**.
 
-The **Recruitment stages**, **Assessment templates**, **Applicant documents**, **Appointment papers** and **Alerts and due dates** below have their own Save buttons (see [Set the recruitment stages](#set-the-recruitment-stages), [Set up the assessment templates](#set-up-the-assessment-templates), [Set the applicant upload policy and the default checklists](#set-the-applicant-upload-policy-and-the-default-checklists) and [Set the alerts and due dates](#set-the-alerts-and-due-dates)).
+The **Recruitment stages**, **Assessment templates**, **Applicant documents**, **Appointment papers**, **Alerts and due dates** and **Holidays** below have their own Save buttons (holidays: see [Keep the holiday list](#keep-the-holiday-list)) (see [Set the recruitment stages](#set-the-recruitment-stages), [Set up the assessment templates](#set-up-the-assessment-templates), [Set the applicant upload policy and the default checklists](#set-the-applicant-upload-policy-and-the-default-checklists) and [Set the alerts and due dates](#set-the-alerts-and-due-dates)).
 
 A new length applies to applicant accounts made after the change; to give one person more time, extend their account.
 
@@ -1059,7 +1080,7 @@ To write first to an employee at your campus, choose **New**, type part of their
 |---|---|
 | HR dashboard | Today at a glance: headcount, who is in, late and on leave, requests to review, what is due in the next 30 days, leave in the next two weeks, the latest payroll, birthdays |
 | Due dates | Renewals of appointments, probation evaluations, step increments and retirements coming up or overdue at your campuses: filters, **Mark done**, **Snooze**, CSV export and print |
-| Employees | Employee records, CSV export, each employee's sign-in account, their **Work experience** (verify, import a CSV, the Work Experience Sheet) and **Appointment history** |
+| Employees | Employee records, CSV export, each employee's sign-in account, their **Work experience** (verify, import a CSV, the Work Experience Sheet) and **Appointment history**, **Separate and archive** |
 | Plantilla | The plantilla register: items as DBM issued them, their incumbents, salaries and fund sources, filters and totals, CSV export, the printable PSIPOP |
 | Attendance (DTR) | Daily time records (with lunch out and in when the lunch break is recorded) with late, undertime and overtime; entries given by a MERF with its number; add and correct records; approve overtime; CSV export |
 | Time clock | The shared clock-in computer for the campus (clock in, lunch out and in, clock out) |
@@ -1074,7 +1095,7 @@ To write first to an employee at your campus, choose **New**, type part of their
 | Job openings (Recruitment) | Post job openings at the campus with their documents checklist, open and close them, name each one's **Selection board**, and follow the applications to each by stage: **Move** one or several, **Rate** and the board consensus, each applicant's documents, **History**, the **Comparative list**, each applicant's profile and Work Experience Sheet, **Appoint** a selected applicant (the appointment papers, confirming, the assumption), export them as CSV |
 | Applicant accounts | The temporary accounts of job applicants: until when each is open, their **Profile**, **Extend** and **Remove** |
 | Pool of applicants | People who asked to be kept for other vacancies: search and filter them, **Invite to apply**, **Remove** |
-| HR settings | Employer details on payslips, the default work schedule, attendance and requests (the lunch break, the MERF window, reminder and escalation days), how long applicant accounts last and people stay in the pool, what the applicant sign-up asks, the recruitment stages, the assessment templates, the applicant documents (upload policy and default checklists), the appointment papers (signatories and wording), the alerts and due dates (rules, lead days and who is told), and who can do what |
+| HR settings | Employer details on payslips, the default work schedule, attendance and requests (the lunch break, the MERF window, reminder and escalation days), how long applicant accounts last and people stay in the pool, what the applicant sign-up asks, the recruitment stages, the assessment templates, the applicant documents (upload policy and default checklists), the appointment papers (signatories and wording), the alerts and due dates (rules, lead days and who is told), the holidays (not absences, not counted as leave), and who can do what |
 | Ratings to do | Only when HR names you on a selection board: the applicants you rate as an assessor (see [the assessor's guide](assessor)) |
 | My day, My attendance, Leave & requests, My payslips, My HR record, Job openings (Me) | Your own self-service, as for every employee: see [the employee guide](employee) |
 | My accountabilities, Supply & purchase requests | Your own self-service in ATLAS Finance: see [the employee guide](employee) |
@@ -1083,6 +1104,15 @@ To write first to an employee at your campus, choose **New**, type part of their
 
 **Why is someone counted absent when they were at work?**
 A scheduled work day with no attendance record counts as an absence. Add the record in **Attendance (DTR)** before payroll is run, or ask the payroll officer to recompute a draft run afterwards.
+
+**Why is a holiday counted as an absence?**
+The date is not on the holiday list. Add it under **HR settings → Holidays** (see [Keep the holiday list](#keep-the-holiday-list)), then ask the payroll officer to recompute the draft run. A finalized payroll stays as it was: correct it with **Adjust** in the next run.
+
+**Can I delete an employee who left?**
+No. A record with any history is kept for good: choose **Separate and archive** (see [Separate and archive an employee](#separate-and-archive-an-employee)). Only a record made in error, with nothing attached yet, can be deleted. The CSC and the National Archives keep personnel (201) records long after separation, and COA needs the DTR behind each payroll.
+
+**ATLAS says I cannot unlink my own account.**
+Unlinking your own account would lift the rule that you cannot change your own record, so another HR officer or an administrator links, unlinks or changes it.
 
 **Can I approve my own leave?**
 No. Another HR manager or an administrator must approve it. The same goes for your own MERF.

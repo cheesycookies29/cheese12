@@ -407,7 +407,7 @@ export async function meRequestsView(el, _params, query) {
       const type = what.startsWith('leave:') && hr.leaveTypes.find((t) => t.id === what.slice(6));
       const start = fd.get('startDate');
       const end = fd.get('endDate');
-      const days = start && end && end >= start ? workDates(emp, hr.settings, start, end).length : 0;
+      const days = start && end && end >= start ? workDates(emp, hr.settings, start, end, hr.settings.holidays).length : 0;
       return { type, leave: Boolean(type), required: Boolean(type) && needsCertificate(type, days) };
     };
     const preview = () => {
@@ -440,10 +440,10 @@ export async function meRequestsView(el, _params, query) {
       const end = fd.get('endDate');
       const out = form.querySelector('.request-preview');
       if (!start || !end || end < start) return (out.textContent = 'Pick a valid date range.');
-      const days = workDates(emp, hr.settings, start, end).length;
+      const days = workDates(emp, hr.settings, start, end, hr.settings.holidays).length;
       const what = fd.get('what');
       const bal = what.startsWith('leave:') && balances.find((b) => b.leaveTypeId === what.slice(6));
-      out.textContent = `${days} work day${days === 1 ? '' : 's'} (rest days are not counted)` + (bal && bal.remaining !== null ? ` · ${bal.remaining} day(s) of ${bal.name} left` : '');
+      out.textContent = `${days} work day${days === 1 ? '' : 's'} (rest days and holidays are not counted)` + (bal && bal.remaining !== null ? ` · ${bal.remaining} day(s) of ${bal.name} left` : '');
     };
     form.addEventListener('input', preview);
     form.addEventListener('change', (e) => {

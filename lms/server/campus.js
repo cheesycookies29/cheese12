@@ -35,6 +35,23 @@ export function canReach(data, caller, target) {
   return (target.campusIds || []).some((id) => mine.has(id));
 }
 
+// May `caller` change `target`'s account (edit, disable, reset the password, delete)? As canReach,
+// except a parent or guardian: their account opens every linked student's records, at every campus,
+// so only someone who reaches every one of those campuses may change it. Otherwise a registrar of one
+// campus could reset the password and read a child's records at a campus they do not cover.
+export function canManage(data, caller, target) {
+  if (!canReach(data, caller, target)) return false;
+  if (caller.role === 'admin' || target.role !== 'guardian') return true;
+  const mine = new Set(campusesFor(data, caller).map((c) => c.id));
+  const theirs = new Set(target.campusIds || []);
+  for (const l of data.guardianLinks || []) {
+    if (l.guardianId !== target.id) continue;
+    const s = data.users.find((u) => u.id === l.studentId);
+    for (const id of s?.campusIds || []) theirs.add(id);
+  }
+  return [...theirs].every((id) => mine.has(id));
+}
+
 // The campuses chosen for an account in a form, limited to the caller's campuses.
 // Students get exactly one; administrators none (they reach every campus).
 export function campusIdsFrom(data, caller, role, requested, fallbackId) {

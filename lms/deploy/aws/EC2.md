@@ -215,6 +215,8 @@ At Cloudflare, the school's DNS record still points at the server; delete it the
 ## Backups and restoring
 
 - **Every night at 2:15 AM** a copy of the data file goes to `/opt/ltdc-lms/data/backups/` (30 days kept), uploaded files are mirrored there at 2:20 AM, and the audit log (`audit-log.jsonl`, kept apart from the data) is copied at 2:25 AM. A server set up before this runs `sudo bash /opt/ltdc-lms/deploy/aws/upgrade-server.sh` once to get the audit-log copy.
+- **The nightly copies are a cron file that only `upgrade-server.sh` installs.** The automatic update installs a new ATLAS but not a new `/etc/cron.d/ltdc-lms-backup`, so a copy added later (the files attached to Finance documents, `data/finance-files/`, at 2:40 AM) reaches a server that is already running only after someone runs `sudo bash /opt/ltdc-lms/deploy/aws/upgrade-server.sh` once from the console. Until then those files are in the daily disk snapshots only. To check: `grep finance-files /etc/cron.d/ltdc-lms-backup`, and the next morning `ls /opt/ltdc-lms/data/backups/finance-files`.
+- **Restoring a backup in the Admin panel** first saves the data it replaces as `/opt/ltdc-lms/data/backups/db-before-restore-<date and time>.json` (deleted after 30 days with the nightly copies), and records the restore, and every backup download, in the audit trail.
 - **Every day at 2:00 AM** AWS takes a snapshot of the whole disk (7 kept): **EC2 → Snapshots**. To go back to one, create a volume from it and swap it in, or ask for help.
 - From the admin panel, **Demo data & backup → Download backup** saves the records (not uploaded files) to your computer.
 
@@ -234,7 +236,7 @@ sudo cat /opt/ltdc-lms/data/password.key
 
 ### The server key (ATLAS Documents)
 
-Every file in ATLAS Documents is encrypted with its own key, under the server key: `/opt/ltdc-lms/data/server.key`, made by ATLAS the first time it starts (or `SERVER_KEY=<64 hex characters>` in `/etc/ltdc-lms/app.env`). The documents are mirrored to `/opt/ltdc-lms/data/backups/documents/` every night at 2:25 AM, still encrypted (job applicants' documents, `data/applicant-files/`, at 2:30 AM, Document circulation's forms, `data/forms/`, at 2:35 AM, and the files attached to Finance documents, `data/finance-files/`, at 2:40 AM, each under a key derived from the same server key); the key is not in the backups, the daily disk snapshots do contain it.
+Every file in ATLAS Documents is encrypted with its own key, under the server key: `/opt/ltdc-lms/data/server.key`, made by ATLAS the first time it starts (or `SERVER_KEY=<64 hex characters>` in `/etc/ltdc-lms/app.env`). The documents are mirrored to `/opt/ltdc-lms/data/backups/documents/` every night at 2:25 AM, still encrypted (job applicants' documents, `data/applicant-files/`, at 2:30 AM, Document circulation's forms, `data/forms/`, at 2:35 AM, and the files attached to Finance documents, `data/finance-files/`, at 2:40 AM, each under a key derived from the same server key; on a server set up before the Finance files copy, only once `upgrade-server.sh` has been run, as above); the key is not in the backups, the daily disk snapshots do contain it.
 
 **Keep a copy of this key with the password key.** Without it, no stored document can be opened, from a backup or from the disk. Moving to a new server: copy `server.key` and the `documents`, `applicant-files`, `forms` and `finance-files` folders into the new server's `/opt/ltdc-lms/data/` with the data. The key cannot be changed once documents are stored under it.
 
