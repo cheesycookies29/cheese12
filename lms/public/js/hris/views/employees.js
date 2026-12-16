@@ -469,8 +469,13 @@ export async function employeeProfileView(el, { id }) {
       <section class="card span-all" id="clearance"></section>
     </div>
     ${can('employees.edit') ? html`<div class="danger-zone">
-      <button class="btn danger ghost" id="delete">${icon('trash', 16)} Delete employee</button>
-      <span class="muted small">Tip: set the employee to Inactive instead to keep their records.</span>
+      ${emp.archivedAt && emp.status === 'Inactive'
+        ? html`<span class="muted small">Separated on ${fmtDate(emp.separationDate)} (${emp.separationReason || 'no reason given'}) and archived by ${emp.archivedBy}. The record and its documents are kept.</span>`
+        : html`<button class="btn danger ghost" id="separate">${icon('box', 16)} Separate and archive</button>`}
+      ${emp.history?.length
+        ? html`<span class="muted small">This record has ${emp.history.length > 1 ? `${emp.history.slice(0, -1).join(', ')} and ${emp.history.at(-1)}` : emp.history[0]}, so it is kept for good: it cannot be deleted.</span>`
+        : html`<button class="btn danger ghost" id="delete">${icon('trash', 16)} Delete (made in error)</button>
+          <span class="muted small">Nothing is attached to this record yet, so it can still be deleted.</span>`}
     </div>` : ''}`);
 
   wireAccount(el, emp, () => employeeProfileView(el, { id }));
@@ -480,10 +485,24 @@ export async function employeeProfileView(el, { id }) {
   employeeAppointmentsCard(el.querySelector('#appointments'), emp);
   if (el.querySelector('#performance')) performanceCard(el.querySelector('#performance'), emp);
   clearanceCard(el.querySelector('#clearance'), emp);
+  el.querySelector('#separate')?.addEventListener('click', () => modal({
+    title: `Separate and archive ${fullName(emp)}`,
+    body: html`<p class="muted small">The record becomes Inactive and is kept with everything on it: attendance, leave, payroll, documents and history. ${emp.account ? html`The sign-in account <strong>${emp.account.username}</strong> is disabled.` : ''} For a separation that needs every office's clearance, or one still to come, use Separation &amp; clearance instead.</p>
+      <div class="grid two">
+        <label class="field"><span>Date of separation</span><input type="date" name="separationDate" value="${today()}" max="${today()}" required /></label>
+        <label class="field"><span>Reason</span><input name="reason" maxlength="300" required placeholder="e.g. resigned, retired, end of contract" /></label>
+      </div>`,
+    submitLabel: 'Separate and archive',
+    onSubmit: async (f) => {
+      const r = await api.post(`/api/hris/employees/${id}/separate`, formData(f));
+      toast(r.warning || 'Separated and archived. The record is kept.');
+      employeeProfileView(el, { id });
+    },
+  }));
   el.querySelector('#delete')?.addEventListener('click', async () => {
-    if (!(await confirmDialog(`Delete ${fullName(emp)} and all of their attendance and leave records? Payslips in past payroll runs are kept, and their sign-in account is only unlinked.`))) return;
+    if (!(await confirmDialog(`Delete ${fullName(emp)}? Use this only for a record made in error: nothing is attached to it yet. The deletion is recorded in the audit trail.`))) return;
     await api.del(`/api/hris/employees/${id}`);
-    toast('Employee deleted.');
+    toast('Employee record deleted.');
     location.hash = '#/employees';
   });
 }

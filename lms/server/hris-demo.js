@@ -10,6 +10,7 @@ import { currentPeriod, scheduleFor, dayOfWeek, eachDate, lunchBreak } from '../
 import { formatSerial, DEFAULT_NUMBERING } from '../shared/numbering.js';
 import { entryLabel } from '../shared/merf.js';
 import { workDates, DEFAULT_LEAVE_TYPES } from '../shared/leave.js';
+import { regularHolidays, holidaysAt, holidayDates } from '../shared/holidays.js';
 import { computeRun, deleteEmployees, summarizeRun } from './hris.js';
 import { clockInLocation, locationSettings } from './hris-geo.js';
 import { salaryFor, BONUS_KINDS, DEDUCTION_TYPES } from '../shared/gov-pay.js';
@@ -43,6 +44,7 @@ export function removeHrisDemo(data, files = null) {
     summarizeRun(run);
   }
   data.leaveAdjustments = data.leaveAdjustments.filter((a) => !a.demo);
+  data.holidays = (data.holidays || []).filter((h) => !h.demo);
   // The lunch break, if the demo turned it on (and HR has not saved it since).
   if (data.hrSettings?.recordLunchByDemo) {
     data.hrSettings.recordLunch = false;
@@ -174,10 +176,18 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
   const p1 = currentPeriod(addDays(p0.start, -1), s.payFrequency);
   const p2 = currentPeriod(addDays(p1.start, -1), s.payFrequency);
 
+  // ----- Holidays: the regular holidays of the demo's years (HR settings → Holidays), for every campus;
+  // nobody works on them, and they are not absences. The dates can be changed on the list. -----
+  data.holidays ||= [];
+  for (const y of new Set([Number(p2.start.slice(0, 4)), Number(today.slice(0, 4))])) {
+    for (const h of regularHolidays(y)) if (!data.holidays.some((x) => !x.campusId && x.date === h.date)) add('holidays', { ...h, campusId: null, createdBy: 'Demo school' });
+  }
+  const offAt = (emp) => holidaysAt(data.holidays, emp.campusId);
+
   // ----- Leave requests: approved (in the DTR), pending, rejected, upcoming -----
   const hr = userByName('hr.demo');
   const requestFor = (emp, typeId, start, end, status, reason, extra = {}) => {
-    const dates = workDates(emp, s, start, end);
+    const dates = workDates(emp, s, start, end, offAt(emp));
     if (!dates.length) return null;
     const type = data.leaveTypes.find((t) => t.id === typeId);
     if (typeId && !type) return null;
@@ -211,7 +221,7 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
   requestFor(byName('Elena'), null, ahead(3, byName('Elena')), ahead(3, byName('Elena')), 'pending', 'Preparing modules from home.');
   // A sick leave of four days needs a medical certificate (over 3 days): this one has it attached.
   const cecilia = byName('Cecilia');
-  const sick = requestFor(cecilia, 'sl', ahead(1, cecilia), workDates(cecilia, s, ahead(1, cecilia), addDays(ahead(1, cecilia), 6))[3] || ahead(4, cecilia), 'pending', 'Minor surgery and recovery.');
+  const sick = requestFor(cecilia, 'sl', ahead(1, cecilia), workDates(cecilia, s, ahead(1, cecilia), addDays(ahead(1, cecilia), 6), offAt(cecilia))[3] || ahead(4, cecilia), 'pending', 'Minor surgery and recovery.');
   if (sick && files) {
     const owner = { id: userByName('staff.demo')?.id || 'demo' };
     const meta = files.save({ name: 'Medical certificate.pdf', type: 'application/pdf', data: demoPdf('MEDICAL CERTIFICATE', [`Patient: ${cecilia.firstName} ${cecilia.lastName}`, 'Diagnosis: for minor surgery (excision of cyst)', `Recommended rest: ${sick.days} days`, 'Bicol Medical Center (demo document)']).toString('base64') }, { owner });
@@ -227,8 +237,11 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
     const sch = scheduleFor(emp, s);
     const start = minutes(sch.shiftStart);
     const end = minutes(sch.shiftEnd);
+    const off = holidayDates(offAt(emp));
     for (const date of eachDate(p2.start, today)) {
       if (!sch.workDays.includes(dayOfWeek(date)) || date < emp.hireDate) continue;
+      // Nobody works on a holiday. The day is still drawn, so the rest of the demo stays as it was.
+      const put = (rec) => !off.has(date) && add('timeEntries', rec);
       if (data.timeEntries.some((e) => e.employeeId === emp.id && e.date === date)) continue;
       if (date === today && skipToday.has(emp.firstName)) continue;
       const r = rand();
@@ -236,7 +249,7 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
       const lateBy = r < 0.15 ? 5 + Math.floor(rand() * 35) : 0;
       const timeIn = hhmm(start - (lateBy ? -lateBy : Math.floor(rand() * 20)));
       if (date === today) {
-        if (rand() < 0.85) add('timeEntries', { employeeId: emp.id, date, type: 'work', timeIn, timeOut: null, otApproved: false, remote: false, notes: '', clockedIn: true });
+        if (rand() < 0.85) put({ employeeId: emp.id, date, type: 'work', timeIn, timeOut: null, otApproved: false, remote: false, notes: '', clockedIn: true });
         continue;
       }
       const overtime = rand() < 0.1 ? 60 + Math.floor(rand() * 4) * 30 : 0;
@@ -247,7 +260,7 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
       const out = start + 240 + Math.floor(lunchRand() * 10);
       const back = out + (Number(sch.breakMinutes) || 60);
       const lunch = { lunchOut: hhmm(out), lunchIn: hhmm(back) };
-      add('timeEntries', { employeeId: emp.id, date, type: 'work', timeIn, timeOut, ...(lunchBreak({ timeIn, timeOut, ...lunch }) ? lunch : {}), otApproved: overtime > 0 && rand() < 0.6, remote: false, notes: overtime ? 'Stayed for enrollment' : '', clockedIn: true });
+      put({ employeeId: emp.id, date, type: 'work', timeIn, timeOut, ...(lunchBreak({ timeIn, timeOut, ...lunch }) ? lunch : {}), otApproved: overtime > 0 && rand() < 0.6, remote: false, notes: overtime ? 'Stayed for enrollment' : '', clockedIn: true });
     }
   }
 

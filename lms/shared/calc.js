@@ -280,7 +280,19 @@ export function withholdingTax(taxableIncome, frequency, tables = DEFAULT_RATES.
 
 // ---------- Payslip ----------
 
-export function computePayslip({ employee, entries, periodStart, periodEnd, settings, adjustments = {} }) {
+// Holidays (shared/holidays.js records, or plain dates) by date, with their names.
+export function holidayNames(holidays = []) {
+  const out = new Map();
+  for (const h of holidays instanceof Set ? [...holidays] : Array.isArray(holidays) ? holidays : []) {
+    const date = typeof h === 'string' ? h : h?.date;
+    if (date) out.set(date, out.has(date) ? `${out.get(date)} and ${h?.name || 'Holiday'}` : (typeof h === 'string' ? 'Holiday' : h.name || 'Holiday'));
+  }
+  return out;
+}
+
+// holidays: the holidays at the employee's campus (shared/holidays.js), or their dates. A holiday on a
+// scheduled work day is not an absence; work on it is never late or undertime.
+export function computePayslip({ employee, entries, periodStart, periodEnd, settings, adjustments = {}, holidays = [] }) {
   const schedule = scheduleFor(employee, settings);
   const rates = ratesFor(employee, settings);
   const frequency = settings.payFrequency;
@@ -289,7 +301,8 @@ export function computePayslip({ employee, entries, periodStart, periodEnd, sett
   const inPeriod = entries.filter((e) => e.employeeId === employee.id && e.date >= periodStart && e.date <= periodEnd);
   const byDate = new Map(inPeriod.map((e) => [e.date, e]));
 
-  const att = { flex: schedule.flex, scheduledDays: 0, daysPresent: 0, remoteDays: 0, leaveDays: 0, unpaidLeaveDays: 0, absentDays: 0, lateMinutes: 0, undertimeMinutes: 0, overtimeMinutes: 0, restDayMinutes: 0, openEntries: 0, unapprovedOvertimeMinutes: 0 };
+  const off = holidayNames(holidays);
+  const att = { flex: schedule.flex, scheduledDays: 0, daysPresent: 0, remoteDays: 0, leaveDays: 0, unpaidLeaveDays: 0, absentDays: 0, holidayDays: 0, lateMinutes: 0, undertimeMinutes: 0, overtimeMinutes: 0, restDayMinutes: 0, openEntries: 0, unapprovedOvertimeMinutes: 0, holidays: [] };
 
   for (const e of inPeriod) {
     const c = computeEntry(e, schedule, settings);
@@ -299,8 +312,10 @@ export function computePayslip({ employee, entries, periodStart, periodEnd, sett
       else att.unapprovedOvertimeMinutes += c.overtimeMinutes;
       continue;
     }
-    att.lateMinutes += c.lateMinutes;
-    att.undertimeMinutes += c.undertimeMinutes;
+    if (!off.has(e.date)) {
+      att.lateMinutes += c.lateMinutes;
+      att.undertimeMinutes += c.undertimeMinutes;
+    }
     if (e.otApproved) att.overtimeMinutes += c.overtimeMinutes;
     else att.unapprovedOvertimeMinutes += c.overtimeMinutes;
   }
@@ -310,6 +325,14 @@ export function computePayslip({ employee, entries, periodStart, periodEnd, sett
     if (date < hireDate || !schedule.workDays.includes(dayOfWeek(date))) continue;
     att.scheduledDays += 1;
     const e = byDate.get(date);
+    if (off.has(date)) {
+      // A holiday: paid in the monthly salary, never an absence (work on it counts as a day present).
+      att.holidays.push({ date, name: off.get(date), worked: Boolean(e && e.type === 'work') });
+      if (!e || e.type !== 'work') {
+        att.holidayDays += 1;
+        continue;
+      }
+    }
     if (!e) att.absentDays += 1;
     else if (e.type === 'leave' && e.paid === false) att.unpaidLeaveDays += 1;
     else if (e.type === 'leave') att.leaveDays += 1;

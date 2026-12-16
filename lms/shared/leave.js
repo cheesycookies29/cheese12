@@ -1,5 +1,6 @@
 // Leave types and request helpers. Shared by the server and the browser.
 import { eachDate, dayOfWeek, scheduleFor } from './calc.js';
+import { holidayDates } from './holidays.js';
 
 // annualCredits: days granted per calendar year; null = not tracked (no balance limit).
 // appliesTo (optional): 'all' (default) or 'selected' = only employees an administrator adds.
@@ -28,8 +29,10 @@ export const REQUEST_STATUS = { pending: 'Pending', approved: 'Approved', reject
 // A MERF's rejection is a disapproval (as the paper form says).
 export const statusLabel = (req) => (req?.kind === 'merf' && req.status === 'rejected' ? 'Disapproved' : REQUEST_STATUS[req?.status] || req?.status || '');
 
-// Scheduled work days for an employee between two dates (inclusive).
-export function workDates(employee, settings, start, end) {
+// Scheduled work days for an employee between two dates (inclusive). holidays: the holidays at the
+// employee's campus (shared/holidays.js), or their dates: never a work day, so never charged as leave.
+export function workDates(employee, settings, start, end, holidays = []) {
   const schedule = scheduleFor(employee, settings);
-  return eachDate(start, end).filter((d) => schedule.workDays.includes(dayOfWeek(d)) && (!employee.hireDate || d >= employee.hireDate));
+  const off = holidayDates(holidays);
+  return eachDate(start, end).filter((d) => schedule.workDays.includes(dayOfWeek(d)) && (!employee.hireDate || d >= employee.hireDate) && !off.has(d));
 }

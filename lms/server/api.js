@@ -43,7 +43,8 @@ import { emptyData } from './db.js';
 import { createFileStore } from './files.js';
 import { registerNewsRoutes } from './news.js';
 import { registerGuideRoutes } from './guides.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join as joinPath } from 'node:path';
 import { createAudit, systemOf, describeRoute, sideLabel, isStaff, addAuditDemo, removeAuditDemo } from './audit.js';
 import { registerSystemRoutes } from './system.js';
 import { createMonitor } from './monitor.js';
@@ -708,20 +709,54 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   route('POST', '/api/admin/auth/change-password', 'admin', (a) => changePassword('admin', a), { duringPasswordChange: true, limit: 'password', audit: false, body: PASSWORD_BODY });
 
   // ----- Data: backups and demo data -----
-  route('GET', '/api/admin/backup', 'admin:data.manage', ({ user }) => {
+  // A whole copy of the data: the SHA-256 of its JSON (as a backup file holds it) and how many records it
+  // has. Kept in the audit trail (its own file, never part of a backup) with every download and restore, so
+  // a restored file can be matched to the download it came from, or shown to have been changed since.
+  const fingerprint = (d) => {
+    const json = JSON.stringify(d);
+    return { json, sha256: createHash('sha256').update(json).digest('hex'), records: Object.values(d || {}).reduce((n, v) => n + (Array.isArray(v) ? v.length : 0), 0) };
+  };
+  // Records whose replacement undoes another person's approval or a ledger: named in the restore's entry.
+  const RESTORE_WATCHED = ['academicRecords', 'graduations', 'legacyBatches', 'basicEdRecords', 'gradeChanges', 'finJournals', 'payrollRuns', 'employees', 'auditLog', 'finAudit'];
+  route('GET', '/api/admin/backup', 'admin:data.manage', ({ user, ip, agent }) => {
     monitor.noteBackup(user.name); // the Security monitor's Backup check
+    const f = fingerprint(db.data);
+    audit.record({ kind: 'data', system: 'admin', action: 'Downloaded a full backup of the data', actor: user, ip, agent, detail: `SHA-256 ${f.sha256} · ${f.records} records · ${f.json.length} bytes` });
     return db.data;
   });
-  route('POST', '/api/admin/restore', 'admin:data.manage', ({ body }) => {
+  route('POST', '/api/admin/restore', 'admin:data.manage', ({ body, user, ip, agent }) => {
     if (!Array.isArray(body.users) || !Array.isArray(body.enrollments)) fail('That file is not an ATLAS backup.');
     const admins = body.users.filter((u) => u.role === 'admin' && u.status === 'active' && u.passwordHash);
     if (!admins.length) fail('The backup has no active administrator, so nobody could sign in.');
     if (!admins.some((u) => readableHash(u.passwordHash))) fail('This backup\'s passwords are encrypted with another server\'s key, so nobody could sign in. Start ATLAS with that key as PASSWORD_KEY_OLD, then restore again.');
+    // Before anything changes: the fingerprints of the data going out and the file coming in, what differs,
+    // and a copy of the outgoing data beside the nightly copies (data/backups/db-before-restore-<time>.json).
+    const incoming = fingerprint(body);
+    const outgoing = fingerprint(db.data);
+    const count = (d, k) => (Array.isArray(d?.[k]) ? d[k].length : 0);
+    const differ = [...new Set([...Object.keys(db.data), ...Object.keys(body)])].filter((k) => JSON.stringify(db.data[k] ?? null) !== JSON.stringify(body[k] ?? null));
+    const countsBefore = Object.fromEntries(RESTORE_WATCHED.map((k) => [k, count(db.data, k)]));
+    incoming.json = null; // only the fingerprint is needed from here (a large file is not held twice)
+    let copy = '';
+    if (db.dir) {
+      copy = `db-before-restore-${clock().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 8)}.json`;
+      try {
+        const folder = joinPath(db.dir, 'backups');
+        mkdirSync(folder, { recursive: true, mode: 0o750 });
+        writeFileSync(joinPath(folder, copy), outgoing.json, { mode: 0o640, flag: 'wx' });
+        outgoing.json = null;
+      } catch (err) {
+        fail(`The current data could not be saved first (${err.code || err.message}), so nothing was restored. Check the disk space of the data folder.`, 500);
+      }
+    }
     // The audit log is not part of a backup (it is its own file): an old backup's trail is left out.
     const { auditTrail, ...restored } = body;
     // 2-step verification: kept where it has the shape ATLAS writes, dropped where it does not (server/two-factor.js).
     const droppedTwoFactor = cleanBackupTwoFactor(restored.users);
-    db.replace({ ...emptyData(), ...restored });
+    // The exam page-leave log stays as this server has it (switched on only with the DPO's approval, by
+    // its own screen): never taken from a file.
+    const examIntegrity = structuredClone(db.data.settings?.examIntegrity ?? emptyData().settings.examIntegrity);
+    db.replace({ ...emptyData(), ...restored, settings: { ...(restored.settings && typeof restored.settings === 'object' ? restored.settings : {}), examIntegrity } });
     tidyAvatars(db.data, avatars); // pictures only when their file is on this server (a backup has no files)
     restoreNotifications(db.data, clock().getTime()); // valid rows of accounts in the backup only
     restoreChat(db.data); // conversations, messages and reports of the right shape only
@@ -733,8 +768,20 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     setRoleOverrides(db.data.roleOverrides);
     forms.ensureCatalog(); // a backup from before the forms catalog: its forms listed as Awaiting file
     const { unreadable } = sealPasswords();
-    return { ok: true, unreadablePasswords: unreadable, droppedTwoFactor };
-  });
+    const watched = RESTORE_WATCHED.filter((k) => differ.includes(k));
+    const others = differ.filter((k) => !RESTORE_WATCHED.includes(k));
+    audit.record({
+      kind: 'data', system: 'admin', action: 'Restored a backup: all data replaced', actor: user, ip, agent,
+      detail: `Before: SHA-256 ${outgoing.sha256}, ${outgoing.records} records${copy ? `, kept as backups/${copy}` : ''} · Restored file: SHA-256 ${incoming.sha256}, ${incoming.records} records`,
+      changes: [
+        { field: 'Data (SHA-256)', from: outgoing.sha256, to: incoming.sha256 },
+        ...watched.map((k) => ({ field: `${k} (records)`, from: String(countsBefore[k]), to: String(count(body, k)) })),
+        ...(others.length ? [{ field: 'Other collections changed', from: '', to: others.join(', ') }] : []),
+        { field: 'Exam page-leave log', from: 'kept as on this server', to: 'not taken from the file' },
+      ],
+    });
+    return { ok: true, unreadablePasswords: unreadable, droppedTwoFactor, keptCopy: copy ? `backups/${copy}` : null, sha256: incoming.sha256 };
+  }, { audit: false });
   route('GET', '/api/admin/demo', 'admin:data.manage', () => demoStatus(db.data));
   route('POST', '/api/admin/demo', 'admin:data.manage', () => {
     // Making the demo school runs real routes (Finance's), which notify; those go, and the demo

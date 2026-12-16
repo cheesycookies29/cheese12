@@ -11,7 +11,7 @@
 //  - non-teaching staff, HR managers and payroll officers get HRIS-only accounts.
 import { randomUUID } from 'node:crypto';
 import { HttpError, localDate, localTime, text } from './util.js';
-import { computePayslip, computeEntry, facultyMinutesOn, toMinutes, scheduleFor, dayOfWeek, dayBlocks, TEACHING_BLOCKS_MAX, DEFAULT_SETTINGS as HR_DEFAULTS, DEFAULT_RATES } from '../shared/calc.js';
+import { computePayslip, computeEntry, currentPeriod, facultyMinutesOn, toMinutes, scheduleFor, dayOfWeek, dayBlocks, TEACHING_BLOCKS_MAX, DEFAULT_SETTINGS as HR_DEFAULTS, DEFAULT_RATES } from '../shared/calc.js';
 import { ROLES, HRIS_ROLES, userCan } from '../shared/roles.js';
 import { nextNumber } from './numbering.js';
 import { newPasswordHash } from './auth.js';
@@ -31,6 +31,7 @@ import { forgetClearanceEmployees, openClearanceOf } from './hris-clearance.js';
 import { RECORD_DATE_FIELDS, RECORD_DATE_KEYS, isDate } from '../shared/due-dates.js';
 import { recordDatesView, dueSummary } from './due-dates.js';
 import { entryOrderProblem, mergeReminders, MERF_PERIODS_BACK_MAX, REMINDER_LIMITS } from '../shared/merf.js';
+import { HOLIDAY_TYPES, HOLIDAY_NAME_MAX, holidaysAt, regularHolidays } from '../shared/holidays.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -223,6 +224,8 @@ export function computeRun(data, run) {
   const { hrSettings, employees, timeEntries } = data;
   const previous = new Map(run.payslips.map((p) => [p.employeeId, p.adjustments]));
   const people = employees.filter((e) => run.employeeIds.includes(e.id));
+  // The run's campus's holidays (HR settings → Holidays): not absences.
+  const holidays = holidaysAt(data.holidays, run.campusId);
   if (run.system === 'government' && run.kind && run.kind !== 'regular') {
     // A bonus or allowance run: eligibility, the P90,000 exemption so far this year, tax on any excess.
     const year = Number(run.year);
@@ -241,12 +244,12 @@ export function computeRun(data, run) {
       const vl = leaveBalances(data, employee.id, year).find((b) => b.leaveTypeId === vlId);
       return computeGovPayslip({
         employee, entries: timeEntries, periodStart: run.periodStart, periodEnd: run.periodEnd, settings: hrSettings, adjustments: previous.get(employee.id),
-        deductions: (data.payrollDeductions || []).filter((d) => d.employeeId === employee.id), paidSoFar: paid, vlRemaining: vl?.remaining ?? 0,
+        deductions: (data.payrollDeductions || []).filter((d) => d.employeeId === employee.id), paidSoFar: paid, vlRemaining: vl?.remaining ?? 0, holidays,
       });
     }).sort((a, b) => a.employee.name.localeCompare(b.employee.name));
   } else {
     run.payslips = people
-      .map((employee) => computePayslip({ employee, entries: timeEntries, periodStart: run.periodStart, periodEnd: run.periodEnd, settings: hrSettings, adjustments: previous.get(employee.id) }))
+      .map((employee) => computePayslip({ employee, entries: timeEntries, periodStart: run.periodStart, periodEnd: run.periodEnd, settings: hrSettings, adjustments: previous.get(employee.id), holidays }))
       .sort((a, b) => a.employee.name.localeCompare(b.employee.name));
   }
   run.payFrequency = hrSettings.payFrequency;
@@ -330,7 +333,28 @@ function validatePayrollConfig(s, data, prev) {
   return s;
 }
 
+// What an employee record already has on file (its 201 file): attendance, requests, payroll, loans,
+// leave taken or adjusted, appointments, clearances, training, ratings and awards, work experience.
+// A record with any of these is kept for good: the employee is separated and the record archived,
+// never deleted. Returns the names of what is there (empty: a record made in error, nothing attached).
+export function employeeHistory(data, id) {
+  const has = (k, test = (x) => x.employeeId === id) => (data[k] || []).some(test);
+  return [
+    [has('timeEntries'), 'attendance (DTR)'],
+    [has('requests'), 'leave or other requests'],
+    [has('leaveAdjustments'), 'leave adjustments'],
+    [has('payrollRuns', (r) => (r.employeeIds || []).includes(id)), 'payroll'],
+    [has('payrollDeductions'), 'loans or deductions'],
+    [has('appointments', (a) => a.employeeId === id || a.confirmed?.employeeId === id), 'appointments'],
+    [has('clearances'), 'a clearance'],
+    [['ldIdps', 'ldApplications', 'ldRecords'].some((k) => has(k)), 'learning and development'],
+    [['perfRatings', 'rewards'].some((k) => has(k)), 'performance ratings or awards'],
+    [has('workExperience', (w) => w.ownerKind === 'employee' && w.ownerId === id), 'work experience'],
+  ].filter(([yes]) => yes).map(([, what]) => what);
+}
+
 // Everything removed with an employee record (attendance, requests, credits), and accounts unlinked.
+// Only for records with no history (employeeHistory) and the demo school's.
 export function deleteEmployees(data, ids, removeFile = () => {}) {
   const gone = new Set(ids);
   vacateFor(data, gone); // their plantilla items become vacant
@@ -411,6 +435,8 @@ export function registerHrisRoutes(route, ctx) {
       // For Payroll setup's choices: the leave types tardiness can be charged to, and Finance's fund clusters.
       leaveTypeChoices: data().leaveTypes.filter((t) => t.active !== false && t.paid !== false).map((t) => ({ id: t.id, code: t.code, name: t.name })),
       fundChoices: data().finSettings?.funds || ['01'],
+      // The holidays at this campus (the leave form leaves them out of its day count).
+      holidays: holidaysAt(data().holidays, campusId).map((h) => ({ date: h.date, name: h.name, type: h.type })).sort((a, b) => a.date.localeCompare(b.date)),
     };
   };
   // Clock-in locations past each campus's retention period are removed at start-up and while the server runs.
@@ -462,6 +488,74 @@ export function registerHrisRoutes(route, ctx) {
     return hrSettingsView(campusId);
   });
 
+  // ----- Holidays (HR settings → Holidays): days that are not absences and not charged as leave -----
+  // Each is for every campus (campusId null) or one campus (a local holiday). Payslips already
+  // finalized keep what they paid; draft runs take a change when they are recomputed.
+  const holidayRows = () => (data().holidays ||= []);
+  const myCampusIds = (user) => new Set(campusesFor(data(), user).map((c) => c.id));
+  const holidayView = (h) => ({ ...h, typeLabel: HOLIDAY_TYPES[h.type] || h.type, campusName: h.campusId ? campusName(data(), h.campusId) : 'All campuses' });
+  const holidayFor = (user, id) => {
+    const h = holidayRows().find((x) => x.id === id);
+    if (!h || (h.campusId && !myCampusIds(user).has(h.campusId))) fail('Holiday not found.', 404);
+    return h;
+  };
+  function validateHoliday(user, body, id = null) {
+    const date = String(body.date || '');
+    if (!DATE_RE.test(date) || Number.isNaN(Date.parse(date))) fail('Pick the date of the holiday.');
+    const name = text(body.name, HOLIDAY_NAME_MAX) || fail('Name the holiday.');
+    const type = HOLIDAY_TYPES[body.type] ? body.type : fail('Pick the kind: regular holiday or special non-working day.');
+    const campusId = body.campusId ? String(body.campusId) : null;
+    if (campusId && !myCampusIds(user).has(campusId)) fail('You can only add holidays for your own campuses.', 403);
+    const same = holidayRows().find((h) => h.id !== id && h.date === date && (h.campusId || null) === campusId);
+    if (same) fail(`${date} is already on the list as ${same.name}${campusId ? ` for ${campusName(data(), campusId)}` : ''}.`);
+    return { date, name, type, campusId };
+  }
+  // Draft regular runs whose period has the date: to recompute.
+  const draftsOn = (date, campusId) => data().payrollRuns.filter((r) => r.status === 'draft' && (!r.kind || r.kind === 'regular') && (!campusId || r.campusId === campusId) && r.periodStart <= date && date <= r.periodEnd);
+  const holidayWarning = (date, campusId) => {
+    const finalized = data().payrollRuns.filter((r) => r.status === 'finalized' && (!r.kind || r.kind === 'regular') && (!campusId || r.campusId === campusId) && r.periodStart <= date && date <= r.periodEnd);
+    const drafts = draftsOn(date, campusId);
+    return [finalized.length ? `Payroll for ${date} is already finalized, so those payslips are unchanged.` : '', drafts.length ? `Recompute the draft payroll run${drafts.length === 1 ? '' : 's'} for that period to apply it.` : ''].filter(Boolean).join(' ') || null;
+  };
+  route('GET', '/api/hris/holidays', 'hris', ({ user, query }) => {
+    const mine = myCampusIds(user);
+    return holidayRows()
+      .filter((h) => h && DATE_RE.test(String(h.date)) && (!h.campusId || mine.has(h.campusId)) && (!query.year || h.date.startsWith(String(query.year))))
+      .sort((a, b) => a.date.localeCompare(b.date) || String(a.name).localeCompare(String(b.name)))
+      .map(holidayView);
+  });
+  route('POST', '/api/hris/holidays', 'hris:hris.settings', ({ user, body }) => {
+    const h = { id: randomUUID(), ...validateHoliday(user, body), createdAt: new Date().toISOString(), createdBy: user.name };
+    holidayRows().push(h);
+    save();
+    return { ...holidayView(h), warning: holidayWarning(h.date, h.campusId) };
+  }, { body: { date: t.str(10), name: t.str(HOLIDAY_NAME_MAX * 2), type: t.str(20), campusId: t.str(64) } });
+  route('PUT', '/api/hris/holidays/:id', 'hris:hris.settings', ({ user, params, body }) => {
+    const h = holidayFor(user, params.id);
+    const before = h.date;
+    Object.assign(h, validateHoliday(user, { ...h, ...body, campusId: 'campusId' in body ? body.campusId : h.campusId }, h.id), { updatedAt: new Date().toISOString(), updatedBy: user.name });
+    save();
+    return { ...holidayView(h), warning: holidayWarning(h.date, h.campusId) || (before !== h.date ? holidayWarning(before, h.campusId) : null) };
+  }, { body: { date: t.str(10), name: t.str(HOLIDAY_NAME_MAX * 2), type: t.str(20), campusId: t.str(64) } });
+  route('DELETE', '/api/hris/holidays/:id', 'hris:hris.settings', ({ user, params }) => {
+    const h = holidayFor(user, params.id);
+    data().holidays = holidayRows().filter((x) => x.id !== h.id);
+    save();
+    return { ok: true, warning: holidayWarning(h.date, h.campusId) };
+  });
+  // The regular holidays a year has by law, for every campus (dates already on the list are skipped).
+  // Eid'l Fitr, Eid'l Adha and the special non-working days are proclaimed each year: HR adds them.
+  route('POST', '/api/hris/holidays/regular', 'hris:hris.settings', ({ user, body }) => {
+    const list = regularHolidays(body.year);
+    if (!list.length) fail('Pick a year from 2000 to 2100.');
+    const at = new Date().toISOString();
+    const added = list.filter((x) => !holidayRows().some((h) => !h.campusId && h.date === x.date))
+      .map((x) => ({ id: randomUUID(), ...x, campusId: null, createdAt: at, createdBy: user.name }));
+    holidayRows().push(...added);
+    save();
+    return { added: added.length, holidays: added.map(holidayView) };
+  }, { body: { year: t.int(2000, 2100) } });
+
   // ----- Dashboard -----
   route('GET', '/api/hris/dashboard', 'hris:hris.dashboard', ({ campusId, user }) => {
     const date = today();
@@ -471,9 +565,10 @@ export function registerHrisRoutes(route, ctx) {
     const todays = data().timeEntries.filter((e) => e.date === date && ids.has(e.employeeId));
     const s = data().hrSettings;
     // Faculty paid by their teaching load are expected only on days with classes.
+    const holidayToday = holidaysAt(data().holidays, campusId).some((h) => h.date === date);
     const expectedOn = (e) => {
       const sc = scheduleFor(e, s);
-      return sc.workDays.includes(new Date(`${date}T00:00`).getDay()) && (!sc.faculty || facultyMinutesOn(sc, date) > 0);
+      return !holidayToday && sc.workDays.includes(new Date(`${date}T00:00`).getDay()) && (!sc.faculty || facultyMinutesOn(sc, date) > 0);
     };
     const scheduledToday = active.filter((e) => expectedOn(e) && e.hireDate <= date);
     const byId = new Map(active.map((e) => [e.id, e]));
@@ -543,7 +638,11 @@ export function registerHrisRoutes(route, ctx) {
 
   // ----- Employees -----
   route('GET', '/api/hris/employees', 'hris:employees.view', ({ campusId }) => campusEmployees(campusId).map(employeeView));
-  route('GET', '/api/hris/employees/:id', 'hris:employees.view', ({ params, campusId }) => employeeView(employeeIn(campusId, params.id)));
+  // With what the record has on file: a record with any history is separated and archived, never deleted.
+  route('GET', '/api/hris/employees/:id', 'hris:employees.view', ({ params, campusId }) => {
+    const emp = employeeIn(campusId, params.id);
+    return { ...employeeView(emp), history: employeeHistory(data(), emp.id) };
+  });
 
   // ----- Teaching load (PL-047): the weekly blocks a faculty member's deductions are measured against -----
   // The teacher account linked to the employee record, if any.
@@ -645,14 +744,60 @@ export function registerHrisRoutes(route, ctx) {
     save();
     return employeeView(emp);
   });
+  // Separate and archive: the record, its attendance, payroll, leave, documents and history are all kept
+  // (CSC and the National Archives keep the 201 file long after separation); the record becomes Inactive
+  // with the date and reason, and the linked sign-in account is disabled.
+  route('POST', '/api/hris/employees/:id/separate', 'hris:employees.edit', ({ params, body, user, campusId, ip, agent }) => {
+    const emp = employeeIn(campusId, params.id);
+    notOwnRecord(user, emp.id, 'separate or archive');
+    if (emp.archivedAt && emp.status === 'Inactive') fail(`${emp.firstName} ${emp.lastName} is already separated and archived (${emp.separationDate}).`);
+    if (openClearanceOf(data(), emp.id)) fail(`${emp.firstName} ${emp.lastName} has an open clearance: complete it (it closes the record on the date of separation) or cancel it first. Separation & clearance, on the employee record.`);
+    const date = String(body.separationDate || today());
+    if (!DATE_RE.test(date) || Number.isNaN(Date.parse(date))) fail('Pick the date of separation.');
+    if (date > today()) fail('The date of separation cannot be in the future. For a separation still to come, open a clearance (Separation & clearance).');
+    if (date < emp.hireDate) fail(`The date of separation cannot be before the date hired (${emp.hireDate}).`);
+    const reason = text(body.reason, 300) || fail('Give the reason (for example: resigned, retired, end of contract).');
+    const before = { status: emp.status, separationDate: emp.separationDate || '' };
+    const at = new Date().toISOString();
+    Object.assign(emp, { status: 'Inactive', separationDate: date, separationReason: reason, archivedAt: at, archivedBy: user.name, archivedById: user.id, updatedAt: at });
+    // The sign-in account: disabled and signed out. An administrator's, or a Finance office account (made
+    // and changed by an administrator only), is left for an administrator.
+    let accountNote = '';
+    const acct = data().users.find((u) => u.employeeId === emp.id);
+    if (acct && acct.status === 'active') {
+      if (user.role !== 'admin' && (acct.role === 'admin' || FINANCE_OFFICE.includes(acct.role))) accountNote = `The sign-in account ${acct.username} is still active: only an administrator disables ${acct.role === 'admin' ? 'an administrator' : 'a Finance office'} account.`;
+      else {
+        acct.status = 'disabled';
+        acct.updatedAt = at;
+        ctx.signOutEverywhere(acct.id);
+      }
+    }
+    ctx.audit?.({
+      kind: 'change', system: 'people', action: 'Separated and archived an employee record', actor: user, target: { id: emp.id, name: `${emp.lastName}, ${emp.firstName} (${emp.employeeNo})` }, ip, agent,
+      detail: `Reason: ${reason}${acct ? ` · account ${acct.username} ${acct.status}` : ''}`,
+      changes: [{ field: 'Status', from: before.status, to: 'Inactive' }, { field: 'Date of separation', from: before.separationDate, to: date }],
+    });
+    save();
+    return { ...employeeView(emp), warning: accountNote || null };
+  }, { audit: false, body: { separationDate: t.str(10), reason: t.str(600) } });
+  // Delete: only a record made in error, with nothing attached (employeeHistory). Anything else is
+  // separated and archived above. Recorded by name in the audit trail.
   route('DELETE', '/api/hris/employees/:id', 'hris:employees.edit', ({ params, campusId, user, ip, agent }) => {
     const emp = employeeIn(campusId, params.id);
+    notOwnRecord(user, emp.id, 'delete');
+    const history = employeeHistory(data(), emp.id);
+    if (history.length) fail(`${emp.firstName} ${emp.lastName}'s record has ${history.length > 1 ? `${history.slice(0, -1).join(', ')} and ${history.at(-1)}` : history[0]}, so it is kept: use Separate and archive instead. Only a record made in error, with nothing attached, can be deleted.`);
     const held = itemOf(data(), emp.id);
     if (held) unlinkIncumbent(data(), held, makeLog(ctx, { user, ip, agent }), `The employee record of ${emp.firstName} ${emp.lastName} (${emp.employeeNo}) was deleted`);
+    const acct = data().users.find((u) => u.employeeId === emp.id);
     deleteEmployees(data(), [emp.id], (id) => ctx.files.remove(id));
+    ctx.audit?.({
+      kind: 'change', system: 'people', action: 'Deleted an employee record made in error', actor: user, target: { id: emp.id, name: `${emp.lastName}, ${emp.firstName} (${emp.employeeNo})` }, ip, agent,
+      detail: `Nothing attached. Campus: ${campusName(data(), emp.campusId)}${acct ? ` · account ${acct.username} unlinked` : ''}`.slice(0, 400),
+    });
     save();
     return { ok: true };
-  });
+  }, { audit: false });
 
   // The campus a new or moved employee goes to: the caller's current one, or another they work at.
   function targetCampus(user, requested, current) {
@@ -669,10 +814,18 @@ export function registerHrisRoutes(route, ctx) {
     if (caller.role !== 'admin' && FINANCE_OFFICE.includes(role)) fail(`Only an administrator ${what} Finance office accounts.`, 403);
   };
   const linkableRoles = (caller) => ['teacher', 'registrar', 'dean', ...assignableRoles(caller), ...(caller.role === 'admin' ? ['admin'] : [])];
+  // Nobody but an administrator links, unlinks or changes their own sign-in account or their own
+  // employee record: unlinking would lift the "not on your own record" rule for them. Another HR
+  // officer or an administrator does it.
+  const notOwnAccount = (caller, emp, account = null) => {
+    if (caller.role === 'admin') return;
+    if ((caller.employeeId && caller.employeeId === emp?.id) || (account && account.id === caller.id)) fail('You cannot link, unlink or change your own sign-in account or employee record. Ask another HR officer or an administrator.', 403);
+  };
   function linkable(caller, emp, userId) {
     if (!userCan(caller, 'hris.accounts')) fail('Your account cannot link sign-in accounts.', 403);
     const u = data().users.find((x) => x.id === userId);
     if (!u || !linkableRoles(caller).includes(u.role) || (u.role !== 'admin' && !(u.campusIds || []).includes(emp.campusId))) fail('Account not found at this campus.', 404);
+    notOwnAccount(caller, emp, u);
     const other = u.employeeId && data().employees.find((e) => e.id === u.employeeId && e.id !== emp.id);
     if (other) fail(`${u.name}'s account is already linked to ${other.firstName} ${other.lastName} (${other.employeeNo}).`);
     const current = data().users.find((x) => x.employeeId === emp.id && x.id !== u.id);
@@ -683,6 +836,7 @@ export function registerHrisRoutes(route, ctx) {
     const roles = linkableRoles(user);
     return data().users
       .filter((u) => roles.includes(u.role) && u.status === 'active' && (u.role === 'admin' || (u.campusIds || []).includes(campusId)))
+      .filter((u) => user.role === 'admin' || u.id !== user.id) // never their own (another officer links it)
       .filter((u) => !u.employeeId || !data().employees.some((e) => e.id === u.employeeId))
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((u) => ({ id: u.id, name: u.name, username: u.username, role: u.role, roleLabel: ROLES[u.role].label, email: u.email || '', department: u.department || '', employeeNo: u.employeeNo || '' }));
@@ -698,6 +852,7 @@ export function registerHrisRoutes(route, ctx) {
       save();
       return employeeView(emp);
     }
+    notOwnAccount(user, emp);
     if (data().users.some((x) => x.employeeId === emp.id)) fail('This employee already has an account. Unlink it first.');
     const role = HRIS_ROLES.includes(body.role) ? body.role : fail('Pick an account type (Staff, HR, payroll or a Finance office).');
     notFinanceOffice(user, role, 'creates');
@@ -715,6 +870,7 @@ export function registerHrisRoutes(route, ctx) {
     const passwordHash = body.password ? await newPasswordHash(body.password, data().settings.security) : null;
     const emp = employeeIn(campusId, params.id);
     const u = data().users.find((x) => x.employeeId === emp.id) || fail('This employee has no account.', 404);
+    notOwnAccount(user, emp, u);
     if (!HRIS_ROLES.includes(u.role)) fail(`${u.name} signs in with their ${ROLES[u.role].label.toLowerCase()} account; change it in the Learn admin panel.`);
     notFinanceOffice(user, u.role, 'changes');
     if (body.role) notFinanceOffice(user, body.role, 'creates');
@@ -741,6 +897,8 @@ export function registerHrisRoutes(route, ctx) {
   // Unlink: the account stays (it may be a teacher's LMS account); it just no longer has HRIS self-service.
   route('DELETE', '/api/hris/employees/:id/account', 'hris:hris.accounts', ({ params, campusId, user }) => {
     const emp = employeeIn(campusId, params.id);
+    notOwnAccount(user, emp);
+    for (const u of data().users) if (u.employeeId === emp.id) notOwnAccount(user, emp, u);
     for (const u of data().users) if (u.employeeId === emp.id) notFinanceOffice(user, u.role, 'unlinks');
     for (const u of data().users) if (u.employeeId === emp.id) u.employeeId = null;
     save();
@@ -905,6 +1063,14 @@ export function registerHrisRoutes(route, ctx) {
     if (periodEnd < periodStart) fail('Period end must be on or after period start.');
     const clash = data().payrollRuns.find((r) => r.campusId === campusId && (!r.kind || r.kind === 'regular') && r.periodStart <= periodEnd && periodStart <= r.periodEnd);
     if (clash) fail(`There is already a payroll run for ${clash.periodStart} to ${clash.periodEnd} at this campus (${clash.status}). Open it instead, or delete it first.`);
+    // A regular run pays one whole pay period's salary, so it must cover exactly one pay period
+    // (the 1st to the 15th and the 16th to the month's end, or the whole month): a period split into
+    // two runs would pay the salary twice, and a month run under semi-monthly pay only half.
+    const frequency = data().hrSettings.payFrequency === 'monthly' ? 'monthly' : 'semi-monthly';
+    const whole = currentPeriod(periodStart, frequency);
+    if (periodStart !== whole.start || periodEnd !== whole.end) {
+      fail(`Payroll is ${frequency}, so a regular run covers ${frequency === 'monthly' ? 'a whole month' : 'the 1st to the 15th, or the 16th to the end of the month'}: for this start date, ${whole.start} to ${whole.end}. To pay someone for part of a period (for example a correction), use Adjust on their payslip in the next run.`);
+    }
     const employeeIds = campusEmployees(campusId).filter((e) => e.status === 'Active' && e.hireDate <= periodEnd).map((e) => e.id)
       .filter(notPaidElsewhere({ id: '', kind: 'regular', periodStart, periodEnd }));
     if (!employeeIds.length) fail('There are no active employees at this campus for this period (or they were paid for it at another campus).');

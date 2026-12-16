@@ -436,9 +436,12 @@ test('settings, deletion, backups and the demo school', async () => {
   copy.ldApplications[0].employeeId = s.benEmp.id;
   restoreLd(copy);
   assert.deepEqual([copy.ldApplications[0].idpId, copy.ldApplications[0].idpItemId], [null, null]);
-  // Deleting an employee record removes their IDPs, applications and records, with the certificate file.
+  // A record with history is never deleted (it is separated and archived); removing records (the demo
+  // school's) takes their IDPs, applications and records, with the certificate file.
   const certId = d.ldRecords[0].certificate.id;
-  await s.admin.del(`/api/hris/employees/${s.noraEmp.id}`);
+  await assert.rejects(s.admin.del(`/api/hris/employees/${s.noraEmp.id}`), /Separate and archive/);
+  const { deleteEmployees } = await import('../server/hris.js');
+  deleteEmployees(d, [s.noraEmp.id], (id) => (d.files = d.files.filter((f) => f.id !== id)));
   assert.deepEqual([d.ldIdps.length, d.ldApplications.length, d.ldRecords.length, d.ldTrainings.length], [0, 0, 0, 1]);
   assert.ok(!d.files.some((f) => f.id === certId));
   // Deleting an account: it is no longer named by id on the rows.

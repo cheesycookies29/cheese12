@@ -12,7 +12,7 @@ import { newPasswordHash } from './auth.js';
 import { findById, sectionView, enrollmentView } from './enrollment.js';
 import { attendanceSummary } from './attendance.js';
 import { validateUserFields } from './admin.js';
-import { canReach, inCampus, campusName } from './campus.js';
+import { canReach, canManage, inCampus, campusName } from './campus.js';
 import { moduleOn } from '../shared/modules.js';
 import { GUARDIAN_VIEWS, GUARDIAN_VIEW_IDS, RELATIONSHIPS, allViews, cleanViews } from '../shared/guardians.js';
 
@@ -226,16 +226,24 @@ export function registerGuardianRoutes(route, ctx, { standing, resultFor, isOpen
     syncCampuses(g);
     return link;
   }
-  const guardianDetail = (caller, g) => ({
-    ...guardianCard(g),
-    campusNames: (g.campusIds || []).map((id) => campusName(data(), id)).filter(Boolean),
-    createdAt: g.createdAt,
-    children: data().guardianLinks
+  // Only the children the caller can reach are shown; the others are counted, never named (a registrar
+  // of one campus does not see a child at another). manageable: whether the caller may change the account
+  // itself (edit, password, disable): only with every linked child's campus (server/campus.js canManage).
+  const guardianDetail = (caller, g) => {
+    const linked = data().guardianLinks
       .filter((l) => l.guardianId === g.id)
       .map((l) => ({ ...linkView(l), student: data().users.find((u) => u.id === l.studentId) }))
-      .filter((x) => x.student)
-      .map((x) => ({ ...x, student: studentCard(x.student), reachable: canReach(data(), caller, x.student), allowed: allowedViews(x) })),
-  });
+      .filter((x) => x.student);
+    const children = linked.filter((x) => canReach(data(), caller, x.student));
+    return {
+      ...guardianCard(g),
+      campusNames: (g.campusIds || []).map((id) => campusName(data(), id)).filter(Boolean),
+      createdAt: g.createdAt,
+      children: children.map((x) => ({ ...x, student: studentCard(x.student), reachable: true, allowed: allowedViews(x) })),
+      otherCampusChildren: linked.length - children.length,
+      manageable: canManage(data(), caller, g),
+    };
+  };
 
   route('GET', '/api/admin/guardians', 'admin:guardians.manage', ({ user, campusId }) =>
     data().users

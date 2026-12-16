@@ -235,7 +235,7 @@ export async function dataView(el) {
       ${demo.realOnDemo?.openings ? html`<div class="notice info">${icon('help', 16)}<p>Your own records use ${demo.realOnDemo.openings === 1 ? 'a demo job opening' : `${demo.realOnDemo.openings} demo job openings`} (${[demo.realOnDemo.applications ? `${demo.realOnDemo.applications} application${demo.realOnDemo.applications === 1 ? '' : 's'}` : '', demo.realOnDemo.appointments ? `${demo.realOnDemo.appointments} appointment${demo.realOnDemo.appointments === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ')}). Refreshing or removing the demo keeps ${demo.realOnDemo.openings === 1 ? 'that opening' : 'those openings'}, and the plantilla items they use, as your own records (marked <em>Kept from the demo data</em>), so nothing of yours points at a deleted record.</p></div>` : ''}
     </section>
     <section class="card"><h2>Backup</h2>
-      <p>Records are stored in <code>data/db.json</code>, and uploaded files (class resources, handed-in work) in <code>data/files/</code>. The download below holds the records only; to keep the files too, copy the whole <code>data</code> folder. The backup includes accounts (passwords as secure hashes), so keep it private.</p>
+      <p>Records are stored in <code>data/db.json</code>, and uploaded files (class resources, handed-in work) in <code>data/files/</code>. The download below holds the records only; to keep the files too, copy the whole <code>data</code> folder. The backup includes accounts (passwords as secure hashes), so keep it private. Every download and restore is recorded in the audit trail.</p>
       <div class="actions"><button class="btn" id="backup">Download backup</button><label class="btn">Restore from backup…<input type="file" id="restore" accept="application/json" hidden /></label></div>
     </section>`);
   const keptText = (r) => (r.kept?.length ? ` Kept as your own records, because your records use ${r.kept.length === 1 ? 'it' : 'them'}: ${r.kept.join(', ')}.` : '');
@@ -259,9 +259,9 @@ export async function dataView(el) {
     if (!file) return;
     try {
       const data = JSON.parse(await file.text());
-      if (!(await confirmDialog('Replace ALL current data with this backup? This cannot be undone.', { confirmLabel: 'Restore' }))) return;
-      await api.post('/api/admin/restore', data);
-      toast('Backup restored.');
+      if (!(await confirmDialog('Replace ALL current data with this backup? The current data is saved on the server first (data/backups), and the restore is recorded in the audit trail with the fingerprints of both. The exam page-leave log setting stays as it is now.', { confirmLabel: 'Restore' }))) return;
+      const r = await api.post('/api/admin/restore', data);
+      toast(r.keptCopy ? `Backup restored. The data before it is kept as ${r.keptCopy}.` : 'Backup restored.');
       ctx.reload();
     } catch (err) {
       toast(err.message, 'error');

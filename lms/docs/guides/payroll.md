@@ -18,7 +18,7 @@ This guide is for **payroll officers**. You prepare payroll for the campus you a
 
 ### What to have ready before a run
 
-- Attendance for the whole period is complete in **Attendance (DTR)**. A scheduled work day with no record counts as an absence without pay.
+- Attendance for the whole period is complete in **Attendance (DTR)**. A scheduled work day with no record counts as an absence without pay, unless it is on HR's holiday list (**HR settings → Holidays**): check that the period's holidays are there.
 - Leave and remote-work requests in the period are decided by HR. On **Leave & approvals** you see each request's type, dates, days and status; the reason and the medical certificate are shown to HR only.
 - Each employee's **salary grade and step**, PERA, RATA and appointment are right on their record (HR edits records), and loans are entered on the record (you do this).
 
@@ -77,6 +77,8 @@ A first tour with the demo school, about fifteen minutes.
 4. Choose **Compute payroll**.
 
 All active employees of the campus hired by the end of the period are included, except anyone already paid for that period in another campus's run. The run opens as a *Draft*. Run it once the period has ended, so that all attendance is in.
+
+A regular run is always one whole pay period: under semi-monthly pay the 1st to the 15th or the 16th to the end of the month, under monthly pay the whole month. Each run pays a full period's salary, so a period split into two runs would pay it twice; ATLAS refuses any other dates and says which period the start date belongs to. To pay part of a period (a correction), use **Adjust** in the next run.
 
 ### Check a draft run
 
@@ -236,6 +238,12 @@ By the national government's rules (EO 64, CSC, DBM, the GAA and BIR), built int
 | Year-end bonus and cash gift | One month's salary as of 31 October and a ₱5,000 cash gift, for four months of service from 1 January, in service on 31 October. Less than four months: a prorated cash gift only |
 | PEI, clothing | ₱5,000 PEI (prorated for less than four months of service); ₱7,000 clothing allowance after six months of service (tax-exempt up to ₱8,000) |
 | Tax on bonuses | Bonuses and benefits are tax-free up to ₱90,000 a year in all; tax is withheld only on the excess |
+
+**Why is a holiday counted as an absence?**
+It is not on the holiday list. HR adds it under **HR settings → Holidays**; then choose **Recompute** on the draft. A holiday on the list is not an absence (the monthly salary pays it, and PERA is not cut), and time worked on it is never late or undertime. The register's **Absent** column then leaves it out, and the payslip lists it under **Holidays (not absences)**. A finalized run stays as it was: correct it with **Adjust** in the next run.
+
+**Can I make a run for part of a pay period?**
+No. A regular run covers exactly one pay period (see [Run payroll for a pay period](#run-payroll-for-a-pay-period)), because each run pays the whole period's salary. Pay a part with **Adjust** on the payslip in the next run.
 
 **Why did someone get nothing for a day they worked?**
 Their attendance record for that day is open (no clock-out), or missing. The employee files a MERF for the missing entries, or HR fixes the day in **Attendance (DTR)**; once it is approved or fixed, **Recompute** the draft.

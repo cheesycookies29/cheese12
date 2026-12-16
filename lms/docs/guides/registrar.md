@@ -146,7 +146,7 @@ The result: an admitted student gets a student number, is told on the bell at th
 3. Type a **Temporary password** of at least 8 characters, and leave **Ask them to choose their own password when they first sign in** ticked.
 4. Choose **Save** and give the username and password to the student.
 
-On the student's page you can **Edit** the account (or set it to *Disabled (cannot sign in)*), **Reset password**, see the full enrollment record with final grades, and link parents and guardians. To make a parent or guardian account, use **Parents & guardians → Add parent or guardian**.
+On the student's page you can **Edit** the account (or set it to *Disabled (cannot sign in)*), **Reset password**, see the full enrollment record with final grades, and link parents and guardians. To make a parent or guardian account, use **Parents & guardians → Add parent or guardian**. A parent who also has a child at a campus you do not cover shows only your campus's students, and their account (edit, password) is changed by an administrator or a registrar of every one of those campuses: it opens records you cannot see.
 
 ### Start a term
 

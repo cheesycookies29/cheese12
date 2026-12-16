@@ -54,7 +54,7 @@ The demo school records the lunch break: four entries a day. Nestor forgot to cl
 
 1. Open **Leave & requests**. Your **Leave balances** for this year are at the top: what is left of each leave type, with days used and pending.
 2. Choose **File a request**.
-3. Choose the **Request** (for example *Vacation Leave*) and the dates. Below the dates, ATLAS counts the work days and shows how many days of that leave you have left.
+3. Choose the **Request** (for example *Vacation Leave*) and the dates. Below the dates, ATLAS counts the work days (your rest days and the holidays on HR's list are not counted) and shows how many days of that leave you have left.
 4. Add a reason and choose **Submit for approval**.
 
 ![Filing a request](employee-file-request.jpg)

@@ -122,7 +122,8 @@ export async function guardianView(el, { id }) {
   mount(el, html`
     ${pageHead(html`${g.name} ${statusBadge(g.status)}`, `Parent / guardian · ${g.username}`, html`
       <button class="btn primary" id="link">${icon('link', 16)} Link a student</button>
-      <button class="btn" id="edit">Edit</button><button class="btn" id="reset">Reset password</button>`, ['/guardians', 'Parents & guardians'])}
+      ${g.manageable ? html`<button class="btn" id="edit">Edit</button><button class="btn" id="reset">Reset password</button>` : ''}`, ['/guardians', 'Parents & guardians'])}
+    ${g.manageable ? '' : html`<div class="notice info">${icon('lock', 18)}<p>This parent or guardian also has a child at a campus you do not cover, so you can link and unlink your own campus's students but not edit the account or reset its password. An administrator, or a registrar of every one of those campuses, does that.</p></div>`}
     <section class="card"><dl class="info-grid">
       ${info('Mobile', g.phone)}${info('Email', g.email)}${info('Campus', g.campusNames.join(', '))}
       ${info('Last sign-in', g.lastLoginAt ? timeAgo(g.lastLoginAt) : 'Never')}${info('Account created', fmtDate(g.createdAt?.slice(0, 10)))}
@@ -136,7 +137,8 @@ export async function guardianView(el, { id }) {
         <td>${c.status === 'paused' ? badge('Paused', 'gray') : sees(c.views)}${c.status === 'active' && c.allowed.length < Object.values(c.views).filter(Boolean).length ? html`<small>Some views are off under Modules.</small>` : ''}</td>
         <td>${c.lastViewedAt ? timeAgo(c.lastViewedAt) : 'Not yet'}</td>
         <td class="row-actions">${c.reachable ? html`<button class="btn sm" data-edit="${c.id}">Change</button><button class="btn sm danger ghost" data-del="${c.id}">Unlink</button>` : html`<span class="muted small">Other campus</span>`}</td></tr>`)}</tbody>
-    </table></div>` : empty('No students linked', 'Link the students this person may follow.')}`);
+    </table></div>` : empty('No students linked', 'Link the students this person may follow.')}
+    ${g.otherCampusChildren ? html`<p class="muted small">And ${g.otherCampusChildren} more linked student${g.otherCampusChildren === 1 ? '' : 's'} at a campus you do not cover (not shown).</p>` : ''}`);
   const names = (c) => ({ guardianName: g.name, studentName: c.student.name });
   el.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
     const c = g.children.find((x) => x.id === b.dataset.edit);
@@ -147,8 +149,8 @@ export async function guardianView(el, { id }) {
     removeLink(c, names(c), redraw);
   }));
   el.querySelector('#link').addEventListener('click', () => linkDialog({ guardian: g }, redraw));
-  el.querySelector('#edit').addEventListener('click', () => userDialog({ user: { ...g, role: 'guardian' } }, redraw));
-  el.querySelector('#reset').addEventListener('click', () => resetPasswordDialog(g));
+  el.querySelector('#edit')?.addEventListener('click', () => userDialog({ user: { ...g, role: 'guardian' } }, redraw));
+  el.querySelector('#reset')?.addEventListener('click', () => resetPasswordDialog(g));
 }
 
 // The card on a student's record (people.js).
