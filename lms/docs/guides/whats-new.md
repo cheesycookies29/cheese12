@@ -9,8 +9,20 @@ order: 2
 
 ## December 2026
 
-### Fixes from the code review (16 December)
-A review of the code by six specialists, and a security test, led to these changes.
+### Easier to use: the usability and design review (16 December)
+A review of every screen, for every kind of user, on computers and phones, in light and dark, with a keyboard and a screen reader.
+
+**Everywhere**
+- **ATLAS asks before you lose what you typed**: in the quiz builder, HR settings, Payroll setup, Settings & branding, Activity types & grading, Academic settings and basic education records, and when you close a window you typed in (**Discard your changes?**). See [Getting started](getting-started#questions).
+- **Keyboard and screen readers.** **Skip to content** is the first link on every page, a new page starts at its heading, form errors are read aloud and put you in the box to correct, every box and filter has a name, and the phone menu keeps the focus inside it. See [Getting started](getting-started#questions).
+- **Long settings pages** have **On this page** buttons that jump to each section, and the Save button stays in view once you change something. See [HR](hr#change-hr-settings), [Payroll](payroll#change-payroll-setup) and [Administrator](admin#change-school-settings-and-branding).
+- **My profile** and **My security** open in the system you are in. See [Getting started](getting-started#see-your-profile).
+- Help guides no longer scroll sideways on a phone; past events in News & events are marked *Past* instead of greyed out; My day shows leave balances in days.
+
+**Learn, Academic and People**
+- **Approve several enrollment requests at once**: tick them and choose **Approve selected**. See [Registrar](registrar#approve-reject-or-drop-enrollments).
+- **Teachers: My sections is now My classes**, the name students see. See [Teacher](teacher#screens-at-a-glance).
+- **People: the HR list of openings is Recruitment → Manage job openings**; **Job openings** under **Me** is where employees apply. Removing a clearance file asks first. See [HR](hr#job-openings-and-applications).
 
 **Finance: easier to find your way**
 - **Your own screens first.** The Finance sidebar opens with **Your work**: the screens your office uses. The other groups are folded below; choose a group's name to unfold it. ATLAS remembers the groups you keep open, and a folded group shows how many items wait inside it. Nothing was removed. See [Cashier](cashier#before-you-start) and each guide's [Screens at a glance](accountant#screens-at-a-glance).
@@ -18,6 +30,9 @@ A review of the code by six specialists, and a security test, led to these chang
 - **New names.** **Control panel** is now **Finance settings** and **Audit trail** is now **Finance audit log**, both under **Setup**. For employees, the Finance sidebar has **Your work** and **Me**. See [the employee guide](employee#before-you-start).
 - **Issue O.R. picks the student for you** when one matches, under **Matching students**. See [the cashier's walkthrough](cashier#walkthrough).
 - **Removing an allotment asks first**, naming it and its amount ([Budget officer](budget-officer#record-an-allotment)); a draft voucher shows its payee (*Draft · payee*) instead of *Unnumbered*.
+
+### Fixes from the code review (16 December)
+A review of the code by six specialists, and a security test, led to these changes.
 
 **Faster with a year of records**
 - **Long Finance lists open quickly.** Journal entries, Obligations, Purchase orders and Disbursement vouchers show the newest 300 and say how many there are in all; search or filter to find older ones. Purchase orders have a search box. Document tracking shows the 300 held longest; its CSV has every one. See [Accountant](accountant#questions), [Cashier](cashier#questions) and [Budget officer](budget-officer#questions).
