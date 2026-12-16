@@ -114,27 +114,27 @@ export async function studentRecordView(el, params, query) {
 
   if (tab === 'grades') {
     mount(body, html`
-      ${edit ? html`<div class="toolbar"><span class="muted small">Posted grades are locked. A correction is a grade change: give the reason, and someone with approval rights decides.</span><span class="spacer"></span><button class="btn" id="credit">${icon('plus', 16)} Credit a subject</button></div>` : ''}
+      ${edit ? html`<div class="toolbar"><span class="muted small">Posted grades are locked. A correction is a grade change: give the reason, and someone with approval rights decides.</span><span class="spacer"></span><a class="btn" href="#/old-records/type?studentId=${s.id}">${icon('clock', 16)} Enter old records</a><button class="btn" id="credit">${icon('plus', 16)} Credit a subject</button></div>` : ''}
       ${recordTerms(rec.terms, edit ? (r) => (r.source === 'credited' ? '' : html`<button class="btn sm" data-change="${r.id}">${r.remark === 'inc' ? 'Complete INC' : 'Change'}</button>`) : null)}
       ${rec.changes.length ? html`<section class="card"><h2>Grade changes</h2><table class="table compact"><thead><tr><th>Subject</th><th>From → to</th><th>Reason</th><th>Status</th></tr></thead>
-        <tbody>${rec.changes.map((c) => html`<tr><td><strong>${c.courseCode}</strong><small>${c.termName}</small></td><td>${c.from.remark === 'inc' ? 'INC' : c.from.grade?.toFixed(2)} → ${c.to.remark === 'dropped' ? 'Dropped' : `${c.to.grade.toFixed(2)} (${c.to.percent})`}</td><td>${c.reason}<small>${c.requestedBy} · ${timeAgo(c.createdAt)}</small></td><td>${badge(c.status === 'pending' ? 'Waiting for approval' : c.status === 'approved' ? 'Approved' : 'Rejected', c.status === 'pending' ? 'amber' : c.status === 'approved' ? 'green' : 'red')}${c.decidedBy ? html`<small>${c.decidedBy}</small>` : ''}</td></tr>`)}</tbody></table></section>` : ''}`);
+        <tbody>${rec.changes.map((c) => html`<tr><td><strong>${c.courseCode}</strong><small>${c.termName}</small></td><td>${c.from.remark === 'inc' ? 'INC' : c.from.grade?.toFixed(2)} → ${c.to.remark === 'dropped' ? 'Dropped' : `${c.to.grade.toFixed(2)}${c.to.percent != null ? ` (${c.to.percent})` : ''}`}</td><td>${c.reason}<small>${c.requestedBy} · ${timeAgo(c.createdAt)}</small></td><td>${badge(c.status === 'pending' ? 'Waiting for approval' : c.status === 'approved' ? 'Approved' : 'Rejected', c.status === 'pending' ? 'amber' : c.status === 'approved' ? 'green' : 'red')}${c.decidedBy ? html`<small>${c.decidedBy}</small>` : ''}</td></tr>`)}</tbody></table></section>` : ''}`);
     body.addEventListener('click', (e) => {
       const id = e.target.dataset.change;
       if (!id) return;
       const r = rec.terms.flatMap((t) => t.records).find((x) => x.id === id);
       modal({
         title: `${r.remark === 'inc' ? 'Complete the INC in' : 'Change the grade in'} ${r.courseCode}`,
-        subtitle: `${r.termName} · now ${r.remark === 'inc' ? 'INC' : `${r.grade?.toFixed(2)} (${r.percent})`}`,
+        subtitle: `${r.termName} · now ${r.remark === 'inc' ? 'INC' : r.percent != null ? `${r.grade?.toFixed(2)} (${r.percent})` : r.grade != null ? r.grade.toFixed(2) : r.remark}`,
         submitLabel: 'Ask for approval',
         body: html`<div class="grid two">
-          <label class="field"><span>Corrected final grade (%)</span><input name="percent" type="number" min="0" max="100" step="0.01" required /></label>
+          ${r.source === 'legacy' ? html`<label class="field"><span>Corrected grade (1.00–5.00)</span><input name="grade" type="number" min="1" max="5" step="0.01" required /><span class="hint">An old record: type the grade as the paper record gives it.</span></label>` : html`<label class="field"><span>Corrected final grade (%)</span><input name="percent" type="number" min="0" max="100" step="0.01" required /></label>`}
           <label class="field"><span>Or mark</span><select name="remark">${option('', '— a grade —')}${option('dropped', 'Dropped')}</select></label>
           <label class="field span-2"><span>Reason</span><textarea name="reason" rows="3" required placeholder="e.g. Completed the final requirement; computation error in the grade sheet"></textarea><span class="hint">Kept on the record. Someone other than you approves the change.</span></label>
           <div class="span-2">${formLink('T-62', { lead: 'The paper form the teacher signs:' })}</div>
         </div>`,
         async onSubmit(form) {
           const v = formData(form);
-          await api.post(`/api/academic/records/${id}/changes`, v.remark === 'dropped' ? { remark: 'dropped', reason: v.reason } : { percent: v.percent, reason: v.reason });
+          await api.post(`/api/academic/records/${id}/changes`, v.remark === 'dropped' ? { remark: 'dropped', reason: v.reason } : r.source === 'legacy' ? { grade: v.grade, reason: v.reason } : { percent: v.percent, reason: v.reason });
           toast('Sent for approval.');
           reload();
         },

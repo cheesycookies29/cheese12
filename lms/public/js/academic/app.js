@@ -13,6 +13,8 @@ import { curriculumListView, curriculumView } from './views/curricula.js';
 import { sheetListView, sheetView, changesView } from './views/grades.js';
 import { requestsView, printView } from './views/documents.js';
 import { reportsView } from './views/reports.js';
+import { legacyListView, legacyImportView, legacyTypeView, legacyBatchView } from './views/legacy.js';
+import { basicEdView, basicEdSetupView, basicEdLearnerView, basicEdClassView, basicEdSf10View } from './views/basic-ed.js';
 import { settingsView } from './views/settings.js';
 import { myEvaluationView, myGradesView, myRegistrationView, myRequestsView, myAssessmentView } from './views/self.js';
 import { assessmentsView, scholarshipsView } from './views/fees.js';
@@ -24,6 +26,7 @@ const perm = (p) => () => can(p);
 const student = () => isStudent();
 const sheets = () => isTeacher() || can('academic.view');
 const fees = () => can('academic.fees') || can('academic.fees.approve') || can('academic.view');
+const basicEd = () => can('academic.basiced') && Boolean(ac.settings?.basicEd); // the module is off until an administrator switches it on
 
 const routes = [
   ['/dashboard', dashboardView, perm('academic.view')],
@@ -36,6 +39,15 @@ const routes = [
   ['/changes', changesView, perm('academic.view')],
   ['/requests', requestsView, perm('academic.view')],
   ['/reports', reportsView, perm('academic.view')],
+  ['/old-records', legacyListView, perm('academic.view')],
+  ['/old-records/import', legacyImportView, perm('academic.records')],
+  ['/old-records/type', legacyTypeView, perm('academic.records')],
+  ['/old-records/:id', legacyBatchView, perm('academic.view')],
+  ['/basic-ed', basicEdView, basicEd],
+  ['/basic-ed/setup', basicEdSetupView, basicEd],
+  ['/basic-ed/class', basicEdClassView, basicEd],
+  ['/basic-ed/learners/:id', basicEdLearnerView, basicEd],
+  ['/basic-ed/learners/:id/sf10', basicEdSf10View, basicEd],
   ['/settings', settingsView, () => can('academic.settings') || can('academic.curricula')],
   ['/fees', feeSchedulesView, () => fees()],
   ['/fees/:id', feeScheduleView, () => fees()],
@@ -73,13 +85,15 @@ function nav() {
     { href: '/grade-sheets', label: 'Grade sheets', icon: 'clipboard', badge: 'sheets' },
     { href: '/changes', label: 'Grade changes', icon: 'edit', badge: 'changes' },
     { href: '/requests', label: 'Document requests', icon: 'file', badge: 'requests' },
+    { href: '/old-records', label: 'Old records', icon: 'clock', badge: 'oldRecords' },
+    basicEd() && { href: '/basic-ed', label: 'Basic education', icon: 'book' },
     fees() && { heading: 'Fees' },
     can('academic.view') && { href: '/assessments', label: 'Assessments', icon: 'coins' },
     can('academic.view') && { href: '/scholarships', label: 'Scholarships', icon: 'sparkle' },
     fees() && { href: '/fees', label: 'Fee schedules', icon: 'table', badge: 'feeSchedules' },
     { heading: 'Programs' },
     { href: '/curricula', label: 'Curricula', icon: 'layers' },
-    { href: '/reports', label: 'Reports', icon: 'download' },
+    { href: '/reports', label: 'Reports', icon: 'download', badge: 'graduations' },
     { href: '/forms', label: 'Forms & downloads', icon: 'download' },
     (can('academic.settings') || can('academic.curricula')) && { heading: 'Setup' },
     (can('academic.settings') || can('academic.curricula')) && { href: '/settings', label: 'Settings', icon: 'settings' },
@@ -121,6 +135,8 @@ startApp({
     sheets: async () => (can('grades.approve') ? (await dashboard()).queue.submitted : can('academic.records') ? (await dashboard()).queue.approved : 0),
     changes: async () => (can('grades.approve') ? (await dashboard()).changesPending : 0),
     requests: async () => (can('academic.records') ? (await dashboard()).requestsOpen : 0),
+    graduations: async () => (ctx.user?.role !== 'admin' && (can('grades.approve') || can('academic.records')) ? (await dashboard()).graduationsPending : 0), // graduation records waiting for a second person
+    oldRecords: async () => (can('grades.approve') || can('academic.records') ? (await dashboard()).legacyPending : 0), // batches waiting for a second person
     // Returned to the registrar, or waiting for an approver.
     feeSchedules: async () => (can('academic.fees.approve') ? (await api.get('/api/fees/schedules?status=submitted')).length : can('academic.fees') ? (await api.get('/api/fees/schedules?termId=all&status=returned')).length : 0),
   },

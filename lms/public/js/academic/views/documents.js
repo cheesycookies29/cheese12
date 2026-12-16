@@ -191,11 +191,13 @@ function docBody(p, doc) {
   if (p.type === 'tor') {
     return html`${info}
       <table class="table compact doc-table"><thead><tr><th>Course code</th><th>Descriptive title</th><th class="num">Final</th><th class="num">Grade</th><th class="num">Units</th></tr></thead>
-      <tbody>${p.terms.map((t) => html`<tr class="term-row"><td colspan="5">${t.termName}</td></tr>${t.records.map((r) => html`<tr><td>${r.courseCode}</td><td>${r.courseTitle}${r.from ? html` <em>(credited from ${r.from})</em>` : ''}</td><td class="num">${r.percent ?? ''}</td><td class="num">${gradeText(r)}</td><td class="num">${r.passed === false ? '' : r.units}</td></tr>`)}`)}
+      <tbody>${p.terms.map((t) => html`<tr class="term-row"><td colspan="5">${t.termName}${t.legacy ? ' †' : ''}</td></tr>${t.records.map((r) => html`<tr><td>${r.courseCode}</td><td>${r.courseTitle}${r.from ? html` <em>(credited from ${r.from})</em>` : ''}${r.legacy && !t.legacy ? ' †' : ''}</td><td class="num">${r.percent ?? ''}</td><td class="num">${gradeText(r)}</td><td class="num">${r.passed === false ? '' : r.units}</td></tr>`)}`)}
       ${!p.terms.length ? html`<tr><td colspan="5">No grades on record.</td></tr>` : ''}</tbody>
       <tfoot><tr><td colspan="3">General weighted average: <strong>${gwaText(p.gwa)}</strong></td><td colspan="2" class="num">Units earned: <strong>${p.earned}</strong></td></tr></tfoot></table>
       <p class="doc-note">*** Nothing follows ***</p>
+      ${(p.graduation || []).map((g) => html`<p class="doc-remarks doc-graduation"><strong>${g}</strong></p>`)}
       ${p.remarks?.length ? html`<p class="doc-remarks"><strong>Remarks:</strong> ${p.remarks.join('; ')}</p>` : ''}
+      ${p.terms.some((t) => t.legacy || t.records.some((r) => r.legacy)) ? html`<p class="doc-note small">† From the school's records before ATLAS, entered by the registrar's office and approved by a second person.</p>` : ''}
       <p class="doc-note small">Grading: 1.00 (highest) to ${fmtGrade(ac.settings?.passingGrade ?? 3)} (lowest passing); 5.00 failed; INC incomplete; DRP dropped. Valid only with the registrar's signature and the school's dry seal, or when checked online with the code below.</p>`;
   }
   if (p.type === 'cog') {

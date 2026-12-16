@@ -6,6 +6,7 @@ import { icon } from '../../icons.js';
 import { html, mount, toast, modal, option, formData, confirmDialog } from '../../ui.js';
 import { STUDENT_TYPES, DOCUMENT_TYPES, fmtGrade, DEFAULT_SCALE, DEFAULT_ACADEMIC_SETTINGS } from '/shared/academic.js';
 import { ac, can } from '../state.js';
+import { GRADUATION_FIELDS, DEFAULT_GRADUATION, renderRemark } from '/shared/academic-records.js';
 
 export async function settingsView(el) {
   const [s, colleges, programs] = await Promise.all([api.get('/api/academic/settings'), api.get('/api/academic/colleges'), api.get('/api/academic/programs')]);
@@ -60,6 +61,21 @@ export async function settingsView(el) {
         </form>
       </div>
     </div>
+    <form class="card" id="graduation">
+      <div class="card-head"><h2>${icon('cap')} Graduation</h2></div>
+      <p class="muted small">The graduation remark on the transcript is printed from a student's confirmed graduation record (Reports → Graduation), in this wording only. To confirm with the school: the authority it cites, and the honors rules.</p>
+      <div class="grid two">
+        <label class="field span-2"><span>Wording of the graduation remark</span><textarea name="remark" rows="3" maxlength="400" ${dis}>${s.graduation.remark}</textarea>
+          <span class="hint">ATLAS fills in ${GRADUATION_FIELDS.map(([k]) => `{${k}}`).join(', ')}. A part in [square brackets] is left out when a value inside it is empty (no honors, no major, no number).</span></label>
+        <label class="field span-2"><span>The authority it cites</span><input name="authority" value="${s.graduation.authority}" maxlength="120" ${dis} /><span class="hint">Printed before the number typed on each record, e.g. "Board of Regents Resolution No." or "Special Order No.".</span></label>
+        <div class="span-2 notice info">${icon('file')}<p><strong>Example:</strong> <span id="grad-example"></span></p></div>
+      </div>
+      <h3 class="sub-h">Honors at graduation</h3>
+      <p class="muted small">ATLAS suggests the honors from the general weighted average of the whole record; the registrar confirms it on the graduation record. A failed, incomplete or dropped subject rules honors out. Empty the name of a row to remove it.</p>
+      <div class="table-scroll"><table class="table compact no-stack"><thead><tr><th>Honors</th><th class="num">GWA at most</th><th class="num">No grade lower than</th></tr></thead>
+        <tbody>${[...s.graduation.honors, { label: '', maxGwa: '', worstGrade: '' }].map((h, i) => html`<tr><td><input name="h-label-${i}" value="${h.label}" placeholder="${i >= s.graduation.honors.length ? 'Add one…' : ''}" aria-label="Honors" ${dis} /></td><td class="num"><input type="number" name="h-gwa-${i}" value="${h.maxGwa}" min="1" max="5" step="0.01" aria-label="GWA at most" style="max-width:110px" ${dis} /></td><td class="num"><input type="number" name="h-worst-${i}" value="${h.worstGrade}" min="1" max="5" step="0.01" aria-label="No grade lower than" style="max-width:110px" ${dis} /></td></tr>`)}</tbody></table></div>
+      ${edit ? html`<div class="actions"><button type="button" class="btn sm ghost" id="default-remark">Restore the default wording</button><span class="spacer"></span><button class="btn primary" type="submit">Save</button></div>` : ''}
+    </form>
     <form class="card" id="workflow">
       <div class="card-head"><h2>${icon('flag')} Enrollment workflow</h2></div>
       <p class="muted small">Defaults to confirm with the school (the registrar, accounting and the data protection officer). Every exception is kept in the audit with its reason.</p>
@@ -118,6 +134,20 @@ export async function settingsView(el) {
       registrar: { name: v.regName, title: v.regTitle }, fees: Object.fromEntries(DOCUMENT_TYPES.map((d) => [d.id, v[`fee-${d.id}`]])),
       feeItems: Object.fromEntries(DOCUMENT_TYPES.map((d) => [d.id, v[`item-${d.id}`] || ''])),
     });
+  });
+  const gradForm = el.querySelector('#graduation');
+  const gradExample = () => (gradForm.querySelector('#grad-example').textContent = renderRemark(gradForm.remark.value, { degree: 'Bachelor of Science in Agriculture', major: 'Agronomy', honors: 'Cum Laude', date: 'March 28, 2026', authority: gradForm.authority.value, number: '14, s. 2026', authorityDate: 'March 20, 2026' }));
+  gradForm.addEventListener('input', gradExample);
+  gradExample();
+  gradForm.querySelector('#default-remark')?.addEventListener('click', () => {
+    gradForm.remark.value = DEFAULT_GRADUATION.remark;
+    gradExample();
+  });
+  gradForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = formData(e.target);
+    const honors = Object.keys(v).filter((k) => k.startsWith('h-label-') && v[k].trim()).map((k) => ({ label: v[k], maxGwa: v[k.replace('label', 'gwa')], worstGrade: v[k.replace('label', 'worst')] }));
+    save({ graduation: { remark: v.remark, authority: v.authority, honors } });
   });
   el.querySelector('#workflow').addEventListener('submit', (e) => {
     e.preventDefault();

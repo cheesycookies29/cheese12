@@ -130,7 +130,7 @@ export async function changesView(el, _params, query) {
       <tbody>${list.map((c) => html`<tr>
         <td><a href="#/students/${c.student.id}?tab=grades"><strong>${c.student.name}</strong></a><small>${c.student.studentNo}</small></td>
         <td><strong>${c.courseCode}</strong><small>${c.termName} · ${c.kind === 'inc' ? 'INC completion' : 'Rectification'}</small></td>
-        <td>${c.from.remark === 'inc' ? 'INC' : fmtGrade(c.from.grade)} → <strong>${c.to.remark === 'dropped' ? 'Dropped' : `${fmtGrade(c.to.grade)} (${c.to.percent})`}</strong></td>
+        <td>${c.from.remark === 'inc' ? 'INC' : fmtGrade(c.from.grade)} → <strong>${c.to.remark === 'dropped' ? 'Dropped' : `${fmtGrade(c.to.grade)}${c.to.percent != null ? ` (${c.to.percent})` : ''}`}</strong></td>
         <td>${c.reason}<small>Asked by ${c.requestedBy} · ${timeAgo(c.createdAt)}</small></td>
         <td>${badge(c.status === 'pending' ? 'Waiting' : c.status === 'approved' ? 'Approved' : 'Rejected', c.status === 'pending' ? 'amber' : c.status === 'approved' ? 'green' : 'red')}${c.decidedBy ? html`<small>${c.decidedBy}${c.note ? ` · ${c.note}` : ''}</small>` : ''}</td>
         ${can('grades.approve') ? html`<td class="row-actions">${c.status === 'pending' ? (c.requestedById === ctx.user.id ? html`<small class="muted">Your request</small>` : html`<button class="btn sm primary" data-approve="${c.id}">Approve</button><button class="btn sm" data-reject="${c.id}">Reject</button>`) : ''}</td>` : ''}

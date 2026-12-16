@@ -19,6 +19,8 @@ import {
 import { campusesFor, activeCampusId, canReach } from './campus.js';
 import { decidersFor } from './notifications.js';
 import { FEES_PERMISSION_LABELS, REGISTRATION_STATUS } from '../shared/fees.js';
+import { registerAcademicRecordRoutes, mergeGraduation, checkGraduationSettings } from './academic-records.js';
+import { registerBasicEdRoutes } from './basic-ed.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -41,6 +43,7 @@ export function mergeAcademicSettings(s = {}) {
     printReasons: Array.isArray(s.printReasons) && s.printReasons.length ? s.printReasons : d.printReasons,
     honors: { ...d.honors, ...(s.honors || {}) },
     registrar: { ...d.registrar, ...(s.registrar || {}) },
+    graduation: mergeGraduation(s.graduation),
     maxUnits: undefined, // never used (Learn's Settings → Maximum units per term is the limit)
   };
 }
@@ -57,6 +60,7 @@ export function registerAcademicRoutes(route, ctx) {
   const save = () => ctx.db.save();
   const S = () => data().academicSettings;
   const isStaff = (u) => STAFF.includes(u.role);
+  let more = null; // set at the end: the queues of server/academic-records.js, for the dashboard
 
   function audit(user, action, detail = {}) {
     data().auditLog.push({ id: randomUUID(), at: iso(), by: user?.name || 'System', byId: user?.id || null, action, ...detail });
@@ -131,6 +135,7 @@ export function registerAcademicRoutes(route, ctx) {
     // The best result per course: a pass beats an INC beats a fail; later beats earlier.
     const rank = (r) => (r.passed ? 3 : r.remark === 'inc' ? 2 : 1);
     for (const r of recs) {
+      if (!r.courseId) continue; // an old record whose subject is not in today's catalog: on the record, not in the evaluation
       const cur = byCourse.get(r.courseId);
       if (!cur || rank(r) > rank(cur) || (rank(r) === rank(cur) && (r.postedAt || '') > (cur.postedAt || ''))) byCourse.set(r.courseId, r);
     }
@@ -190,7 +195,7 @@ export function registerAcademicRoutes(route, ctx) {
       }
     }
     const allowed = blocks.flatMap((b) => b.subjects.filter((s) => s.canTake).map((s) => ({ ...s, year: b.year, term: b.term })));
-    const others = [...byCourse.values()].filter((r) => !inCurriculum.has(r.courseId)).map(recordView);
+    const others = [...[...byCourse.values()].filter((r) => !inCurriculum.has(r.courseId)), ...recs.filter((r) => !r.courseId)].map(recordView);
     const remaining = blocks.flatMap((b) => b.subjects).filter((s) => !['passed', 'credited', 'graded'].includes(s.status));
     return {
       curriculum: cur ? { id: cur.id, code: cur.code, series: cur.series, major: cur.major, status: cur.status, program: programOf(cur.programId)?.code || '' } : null,
@@ -238,6 +243,7 @@ export function registerAcademicRoutes(route, ctx) {
   route('GET', '/api/academic/settings', 'academic', ({ user }) => ({
     ...S(), documentTypes: DOCUMENT_TYPES, studentTypes: STUDENT_TYPES, terms: TERMS,
     learnPassing: data().settings.passingGrade, scalePassing: passingPercent(S().scale, S().passingGrade),
+    basicEd: Boolean(data().basicEdSettings?.enabled) && userCan(user, 'academic.basiced'), // the basic education module (server/basic-ed.js), for the menu
     // Finance's fee list, for the document fees' revenue items (staff only).
     ...(isStaff(user) ? { revenueItems: (data().finSettings.revenueItems || []).map((r) => ({ id: r.id, name: r.name, code: r.code, fund: r.fund })) } : {}),
   }));
@@ -284,6 +290,7 @@ export function registerAcademicRoutes(route, ctx) {
       if (!list.length || list.length > max) fail(`${label}: give 1 to ${max}.`);
       s[k] = [...new Set(list)];
     }
+    if (body.graduation && typeof body.graduation === 'object') s.graduation = checkGraduationSettings(body.graduation, s.graduation);
     if (body.registrar) s.registrar = { name: text(body.registrar.name, 120), title: text(body.registrar.title, 120) || 'University Registrar' };
     if ('incDays' in body) s.incDays = Math.round(range(body.incDays, 30, 1000, 'Days to complete an INC'));
     if (body.honors) {
@@ -788,7 +795,12 @@ export function registerAcademicRoutes(route, ctx) {
     if (!reason) fail('Give the reason for the change.');
     let to;
     if (body.remark === 'dropped') to = { percent: null, grade: null, remark: 'dropped', passed: false };
-    else {
+    else if (r.source === 'legacy') {
+      // An old record has the grade itself, not a percentage: the corrected grade is typed as the paper record gives it.
+      const g = Number(body.grade);
+      if (body.grade === '' || body.grade == null || !(g >= 1 && g <= 5)) fail('Enter the corrected grade (1.00 to 5.00) as the old record gives it.');
+      to = { percent: null, grade: g, remark: g <= S().passingGrade ? 'passed' : 'failed', passed: g <= S().passingGrade };
+    } else {
       const pct = Number(body.percent);
       if (!(pct >= 0 && pct <= 100) || body.percent === '' || body.percent == null) fail('Enter the corrected percentage (0–100).');
       const eq = equivalent(pct, S().scale, S().passingGrade);
@@ -979,7 +991,7 @@ export function registerAcademicRoutes(route, ctx) {
     const rec = fullRecord(st, { role: 'registrar' });
     const school = { name: d.settings.schoolName, campus: rec.student.campus, logo: d.settings.branding.logo || '' };
     const base = { type, title: docType(type)?.label, school, student: rec.student, names: rec.names, profile: { sex: rec.profile.sex || '', birthDate: rec.profile.birthDate || '', address: rec.profile.address || '', citizenship: rec.profile.citizenship || '', previousSchool: rec.profile.previousSchool || '' }, registrar: S().registrar };
-    if (type === 'tor') return { ...base, terms: rec.terms.map((t) => ({ termName: t.termName, records: t.records.map(({ courseCode, courseTitle, units, grade, remark, school: from, percent }) => ({ courseCode, courseTitle, units, grade, remark, percent, from: from || '' })), gwa: t.gwa })), gwa: rec.evaluation.gwa, earned: rec.terms.reduce((a, t) => a + t.units, 0), curriculum: rec.evaluation.curriculum , remarks: torRemarks(st) };
+    if (type === 'tor') return { ...base, terms: rec.terms.map((t) => ({ termName: t.termName, ...(t.records.length && t.records.every((r) => r.source === 'legacy') ? { legacy: true } : {}), records: t.records.map(({ courseCode, courseTitle, units, grade, remark, school: from, percent, source }) => ({ courseCode, courseTitle, units, grade, remark, percent, from: from || '', ...(source === 'legacy' ? { legacy: true } : {}) })), gwa: t.gwa })), gwa: rec.evaluation.gwa, earned: rec.terms.reduce((a, t) => a + t.units, 0), curriculum: rec.evaluation.curriculum , remarks: torRemarks(st), graduation: ctx.graduation?.remarks(st.id) || [] };
     const tid = termId || d.settings.currentTermId;
     const tname = termName(tid);
     if (type === 'cog') {
@@ -1188,8 +1200,9 @@ export function registerAcademicRoutes(route, ctx) {
       requestsUnpaid: d.documentRequests.filter((r) => r.campusId === campusId && r.status === 'requested').length,
       curricula: { draft: d.curricula.filter((c) => c.status === 'draft').length, posted: d.curricula.filter((c) => c.status === 'posted').length },
       byProgram: d.programs.map((p) => ({ code: p.code, students: students.filter((s) => s.programId === p.id).length, enrolled: students.filter((s) => s.programId === p.id && enrolled.has(s.id)).length })).filter((p) => p.students),
-      recent: d.auditLog.filter((a) => !a.studentId || students.some((s) => s.id === a.studentId)).slice(-8).reverse(),
+      recent: d.auditLog.filter((a) => (!a.basicEd || userCan(user, 'academic.basiced')) && (!a.studentId || students.some((s) => s.id === a.studentId))).slice(-8).reverse(), // basic education entries name minors: only for those who keep those records
       fees: termId && ctx.fees ? ctx.fees.counts(campusId, termId) : null, // registrations to assess (server/fees.js)
+      graduationsPending: more?.graduationPending(campusId) || 0, legacyPending: more?.legacyPending(campusId) || 0, // waiting for a second person (server/academic-records.js)
     };
   });
 
@@ -1278,8 +1291,12 @@ export function registerAcademicRoutes(route, ctx) {
 
   route('GET', '/api/academic/audit', 'academic:academic.view', ({ user, query, campusId }) => {
     const ids = new Set(campusStudents(user, campusId).map((s) => s.id));
-    return data().auditLog.filter((a) => (!query.studentId || a.studentId === query.studentId) && (!a.studentId || ids.has(a.studentId))).slice(-300).reverse();
+    return data().auditLog.filter((a) => (!a.basicEd || userCan(user, 'academic.basiced')) && (!query.studentId || a.studentId === query.studentId) && (!a.studentId || ids.has(a.studentId))).slice(-300).reverse();
   });
+
+  // The graduation record and old records (server/academic-records.js); basic education, off by default (server/basic-ed.js).
+  more = registerAcademicRecordRoutes(route, ctx, { data, save, S, audit, tell, deciders, reachStudent, records, evaluation, programOf, courseOf, campusOf });
+  registerBasicEdRoutes(route, ctx, { data, save, audit });
 
   return { evaluation, permissionsFor: (user) => [...ACADEMIC_PERMISSION_LABELS, ...FEES_PERMISSION_LABELS].map(([p]) => p).filter((p) => userCan(user, p)) };
 }

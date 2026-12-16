@@ -269,6 +269,17 @@ A course or term that has sections cannot be deleted: set the course to **Retire
 
 A module that is off disappears from those people's menu, and ATLAS refuses it. Nothing is deleted; switching it back on shows everything again.
 
+### Switch basic education records on or off
+
+**Basic education records** is the laboratory high school's part of Academic: learners of Grades 7 to 12, quarterly grades on the DepEd scale and the SF10 (formerly Form 137). It is off until the school decides that ATLAS keeps these records.
+
+1. Choose **Modules** and go down to **Academic**.
+2. Use the switch beside **Basic education records**.
+
+![Modules: the Basic education records switch under Academic](admin-modules-basic-ed.jpg)
+
+The result: when it is on, **Basic education** appears in Academic for the accounts with the permission **Basic education records** (the registrar, by default; change it under **Roles & permissions**). When it is off, the screens and their data are refused to everyone; the records are kept and come back when you switch it on. The learners are minors: give the permission only to the people who keep these records. Every SF10 opened is in the audit trail. See [the registrar's guide](registrar#keep-basic-education-records-and-print-the-sf10).
+
 ### Set activity types and grade weights
 
 1. Choose **Activity types & grading**.

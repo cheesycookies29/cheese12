@@ -9,6 +9,7 @@ import { yearLabel, studentTypeLabel, STUDENT_TYPES, fmtGrade } from '/shared/ac
 import { gwaText } from '../state.js';
 import { REGISTRATION_STATUS, ORDER_STATUS, peso, fheBillingRows } from '/shared/fees.js';
 import { registrationBadge, orderBadge } from './fees.js';
+import { graduationReport } from './graduation.js';
 
 const REPORTS = [
   ['list', 'Enrollment list', 'users'],
@@ -115,16 +116,8 @@ export async function reportsView(el, _params, query) {
     el.querySelector('#csv').addEventListener('click', () => downloadFile(`deans-list-${d.termName}.csv`, toCsv([['Rank', 'Student No', 'Name', 'Program', 'Year', 'Units', 'GWA'], ...d.rows.map((x, i) => [i + 1, x.studentNo, x.name, x.program, x.yearLevel, x.units, x.gwa])])));
   }
 
-  if (r === 'graduation') {
-    const d = await api.get('/api/academic/reports/graduation');
-    mount(out, html`
-      <div class="toolbar no-print"><span class="muted small">Students whose curriculum is complete, or who are taking their last subjects now.</span><span class="spacer"></span><button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" id="print">${icon('file', 16)} Print</button></div>
-      <div class="card">${head('Candidates for graduation', 'from each student\'s evaluation')}
-        ${d.rows.length ? html`<table class="table compact"><thead><tr><th>Student</th><th>Program</th><th>Curriculum</th><th class="num">GWA</th><th>Subjects</th><th>Requirements</th></tr></thead>
-          <tbody>${d.rows.map((x) => html`<tr><td><a href="#/students/${x.studentId}?tab=evaluation">${x.name}</a><small>${x.studentNo}</small></td><td>${x.program}</td><td>${x.curriculum}</td><td class="num">${gwaText(x.gwa)}</td><td>${x.complete ? badge('All passed', 'green') : badge(`${x.remaining} being taken`, 'blue')}</td><td>${x.requirementsDone ? badge('Complete', 'green') : badge('Missing', 'amber')}</td></tr>`)}</tbody></table>` : html`<p class="muted">No candidates yet. Students need a curriculum, and all its subjects passed or being taken.</p>`}
-      </div>`);
-    el.querySelector('#csv').addEventListener('click', () => downloadFile('graduation-candidates.csv', toCsv([['Student No', 'Name', 'Program', 'Curriculum', 'GWA', 'Status', 'Requirements'], ...d.rows.map((x) => [x.studentNo, x.name, x.program, x.curriculum, x.gwa ?? '', x.complete ? 'All passed' : `${x.remaining} being taken`, x.requirementsDone ? 'Complete' : 'Missing'])])));
-  }
+  // Candidates for graduation and the graduation records (views/graduation.js).
+  if (r === 'graduation') await graduationReport(out, el, { head });
 
   if (r === 'assessment') {
     const d = await api.get(`/api/academic/reports/assessment-summary?${qs()}`);

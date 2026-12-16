@@ -73,6 +73,29 @@ The result: an approved sheet goes to the registrar, who posts it to the student
 
 The result: an approved change updates the student's record; the old grade stays in the record's history. A rejected change leaves the record as it was. The **Approved**, **Rejected** and **All** tabs keep the past decisions.
 
+### Confirm a graduation record
+
+The registrar records each graduation; you are the second person who confirms it before the remark prints on the transcript.
+
+1. Open **Reports** and choose the **Graduation** tab. **Waiting for a second person** lists each record with the remark as it will print.
+2. Check the date, the honors and the number and date of the resolution or special order against the paper.
+3. Choose **Confirm**, or **Return** and write what is to be corrected.
+
+The result: a confirmed record puts the graduation remark on the student's transcript and lists them under **Graduates**. A returned record goes back to the registrar with your note. A correction of a confirmed record comes to you the same way: choose **Approve** or **Reject**. You cannot confirm a record you prepared yourself, or before its date of graduation.
+
+### Approve old records
+
+Grades from before ATLAS come in batches the registrar prepares from a file or from a paper record. They are on no record until a second person approves the batch.
+
+1. Open **Old records**. A number beside it counts the batches waiting.
+2. Open a batch marked *Waiting for approval*. It shows where the grades come from, each grade, and any **Subjects not in the catalog**.
+3. Check the rows against the source the registrar named.
+4. Choose **Approve**, or **Reject** and write why.
+
+![A batch of old records waiting for the dean's approval](dean-old-records.jpg)
+
+The result: approved grades go onto the students' records marked **Old record**, print on the transcript and count for the evaluation and prerequisites. A rejected batch leaves nothing on any record. See [the registrar's guide](registrar#import-old-records-from-a-file) for how a batch is prepared.
+
 ### Create a curriculum
 
 1. Open **Curricula** and choose **New curriculum**.
@@ -123,12 +146,13 @@ To stop a curriculum from being assigned to new students, choose **Retire**. Stu
 | **Students** | Student records (read-only): overview, evaluation, grades, documents, profile, history |
 | **Grade sheets** | Every class's grade sheet; approve or return submitted ones |
 | **Grade changes** | Rectifications and INC completions to approve or reject |
+| **Old records** | Batches of grades from before ATLAS to approve or reject |
 | **Document requests** | Students' document requests and their status (view only) |
 | **Curricula** | Build, post, copy and retire each program's curriculum |
 | **Assessments** | Each student's registration and assessment for a term (view only) |
 | **Scholarships** | Scholarships and grants of a term, with UniFAST's results (view only) |
 | **Fee schedules** | The fees per term, program and year level, and the rules (view only; the registrar prepares them) |
-| **Reports** | Enrollment list, summary, failing and INC, dean's list, graduation, and the fee reports |
+| **Reports** | Enrollment list, summary, failing and INC, dean's list, graduation (and the graduation records to confirm), and the fee reports |
 | **Settings** | The academic rules (view only) and the colleges, which you manage |
 
 ## Questions
@@ -146,3 +170,5 @@ To stop a curriculum from being assigned to new students, choose **Retire**. Stu
 **Can I post a curriculum with prerequisite warnings?** Yes, the confirmation tells you how many warnings there are. It is better to fix them first: a student's evaluation shows a subject as *Can take* only when its prerequisites are passed.
 
 **Where do the dean's list rules come from?** From **Settings → Rules and signatory**, set by the registrar: the highest GWA allowed, the lowest grade allowed, no INC, dropped or failed subject, and the least number of units.
+
+**Why can't I confirm a graduation record?** Its date of graduation has not come yet, it has no number for the resolution or special order, or you prepared it yourself. The message says which.
