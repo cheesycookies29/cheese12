@@ -230,7 +230,7 @@ test('attachments (PL-117): checked, encrypted outside db.json, downloaded only 
   assert.ok(actions.some((a) => a.includes('superseded: Replaced by the signed copy')));
 });
 
-test('required attachments at Box C: shown met or missing; once switched on, a missing one needs a reason, kept on the voucher', async () => {
+test('required attachments at Box C: shown met or missing; a missing one needs a reason (on by default), kept on the voucher', async () => {
   const env = setup();
   const f = await office(env);
   const { item, pr } = await procure(f);
@@ -242,9 +242,9 @@ test('required attachments at Box C: shown met or missing; once switched on, a m
   let fo = await f.acct.get(`/api/finance/folder/dv/${dv.id}`);
   assert.equal(fo.checklist.type, 'goods');
   const met = (c) => Object.fromEntries(c.items.map((i) => [i.id, i.met]));
-  assert.deepEqual(met(fo.checklist), { ors: true, pr: true, abstract: false, po: true, invoice: false, delivery: false, iar: true });
+  assert.deepEqual(met(fo.checklist), { ors: true, pr: true, rfq: false, abstract: false, po: true, invoice: false, delivery: false, iar: true });
   assert.deepEqual(fo.checklist.missing, ['Abstract of quotations or canvass (or the BAC resolution and notice of award)', 'Sales invoice or official receipt']);
-  assert.equal(fo.checklist.askReason, false);
+  assert.equal(fo.checklist.askReason, true, 'asking for the reason is on unless the Chief Accountant turns it off');
   // A file on an earlier document meets a requirement, by its pick or by its name.
   await f.supply.post(`/api/finance/folder/po/${po.id}/attachments`, { label: 'Abstract', reqId: 'abstract', file: pdf('Abstract') });
   await f.supply.post(`/api/finance/folder/iar/${iar.id}/attachments`, { label: 'Sales invoice or official receipt', file: pdf('Invoice') });
@@ -252,7 +252,7 @@ test('required attachments at Box C: shown met or missing; once switched on, a m
   assert.deepEqual(fo.checklist.missing, []);
   assert.equal(fo.checklist.items.find((i) => i.id === 'invoice').files[0].from, `IAR ${iar.no}`);
 
-  // The Chief Accountant edits the list and switches the check on.
+  // The Chief Accountant edits the list (the check stays on).
   const s = await f.acct.get('/api/finance/routing/settings');
   const goods = [...s.checklists.goods, { label: 'Warranty certificate', required: true }];
   const saved = await f.acct.put('/api/finance/routing/settings', { checkAtBoxC: true, checklists: { goods } });
@@ -291,7 +291,7 @@ test('demo: files on the demo documents, routing on the vouchers, and the cashie
   assert.ok(tr.rows.some((r) => r.kind === 'dv' && r.where.office === 'HEAD' && r.where.overdue), 'the certified voucher waits at the head\'s office too long');
   const boxC = d.finDvs.find((x) => x.status === 'draft' && x.submitted && x.nature === 'services');
   const fo = await acct.get(`/api/finance/folder/dv/${boxC.id}`);
-  assert.equal(fo.checklist.askReason, false, 'the demo leaves the reason at Box C to the school (Control panel)');
+  assert.equal(fo.checklist.askReason, true, 'the reason at Box C is asked for by default');
   assert.deepEqual(fo.checklist.missing, ['Certificate of services rendered or accomplishment report']);
   const paid = d.finRouting.find((e) => e.action === 'received' && e.office === 'CASHIER');
   const cash = env.client();

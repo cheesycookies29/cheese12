@@ -47,6 +47,9 @@ const FORMS = {
       <p class="f-small">Payable: accepted deliveries for a purchase order, otherwise the amounts on disbursement vouchers.</p>`;
   },
   async dv(id) {
+    // Box C ticks a statement only once certified, and never "documents complete" with a required attachment missing.
+    const lacking = (x) => (x.boxCCheck ? x.boxCCheck.missing || [] : x.docsComplete === false ? ['required attachments (see the routing slip)'] : []);
+    const boxCTick = (x, ok) => (x.certifiedBy && ok ? '☒' : '☐');
     const d = await api.get(`/api/finance/dvs/${id}`);
     const mode = (k) => html`<span class="f-check">${d.mode === k ? '☒' : '☐'}</span>`;
     return html`${head('Disbursement Voucher', APPENDIX.dv, { fund: d.fund, no: d.no, date: d.date })}
@@ -60,7 +63,7 @@ const FORMS = {
       <div class="f-box"><strong>A.</strong> Certified: Expenses/Cash Advance necessary, lawful and incurred under my direct supervision.${signBox('', d.boxA)}</div>
       <div class="f-box"><strong>B.</strong> Accounting Entry:
         <table class="f-table"><thead><tr><th>Account title</th><th>UACS code</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody>${d.entry.map((l) => html`<tr><td class="${l.credit ? 'indent' : ''}">${l.title}</td><td>${l.uacs}</td><td class="num">${l.debit ? num(l.debit) : ''}</td><td class="num">${l.credit ? num(l.credit) : ''}</td></tr>`)}</tbody></table></div>
-      <div class="f-signs"><div class="f-box"><strong>C.</strong> Certified: ☒ Cash available ☒ Subject to Authority to Debit Account (when applicable) ☒ Supporting documents complete and amount claimed proper.${signBox('', d.certifiedBy ? { name: d.certifiedBy.name, title: d.certifiedBy.title } : sig('accountant'), html`<span class="f-cap">Date: ${d.certifiedBy ? fmtDate(d.certifiedBy.at.slice(0, 10)) : ''}</span>`)}</div>
+      <div class="f-signs"><div class="f-box"><strong>C.</strong> Certified: ${boxCTick(d, true)} Cash available ${boxCTick(d, true)} Subject to Authority to Debit Account (when applicable) ${boxCTick(d, !lacking(d).length)} Supporting documents complete and amount claimed proper.${lacking(d).length ? html`<div class="f-small"><strong>Lacking:</strong> ${lacking(d).join('; ')}.${d.boxCCheck?.reason ? html` Reason: ${d.boxCCheck.reason}` : ''}</div>` : ''}${signBox('', d.certifiedBy ? { name: d.certifiedBy.name, title: d.certifiedBy.title } : sig('accountant'), html`<span class="f-cap">Date: ${d.certifiedBy ? fmtDate(d.certifiedBy.at.slice(0, 10)) : ''}</span>`)}</div>
         <div class="f-box"><strong>D.</strong> Approved for payment: <em>${amountInWords(d.net)}</em>${signBox('', d.approvedBy ? { name: d.approvedBy.name, title: d.approvedBy.title } : sig('head'), html`<span class="f-cap">Date: ${d.approvedBy ? fmtDate(d.approvedBy.at.slice(0, 10)) : ''}</span>`)}</div></div>
       <div class="f-box"><strong>E.</strong> Receipt of payment
         <table class="f-table f-kv"><tbody><tr><th>Check/ADA no.</th><td>${d.checkNo || d.lddapNo || ''}</td><th>Date</th><td class="nowrap">${fmtDate(d.paidDate)}</td><th>Bank name and account no.</th><td>${d.payee.bankName || ''} ${d.payee.bankAccount || ''}</td></tr>

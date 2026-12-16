@@ -70,7 +70,7 @@ function checklistHtml(c, boxC) {
       <div><span>${i.label}</span> <small class="muted">${i.required ? 'required' : 'if applicable'}</small>
         <small>${i.met ? (i.ref ? `In ATLAS: ${i.ref}` : i.files.map((x) => `${x.name} (${x.from})`).join('; ')) : i.record ? `${RECORDS[i.record]}, or a file` : 'Missing'}</small></div>
       <span class="sr-only">${i.met ? 'attached' : 'missing'}</span></li>`)}</ul>
-    ${boxC ? html`<p class="small ${boxC.missing.length ? 'route-warn' : 'muted'}">Box C, ${when(boxC.at)} by ${boxC.by}: ${boxC.missing.length ? html`certified with ${boxC.missing.length} required attachment${boxC.missing.length === 1 ? '' : 's'} missing (${boxC.missing.join('; ')}).${boxC.reason ? html` Reason: <em>${boxC.reason}</em>` : ''}` : 'every required attachment was there.'}</p>` : ''}`;
+    ${boxC ? html`<p class="small ${boxC.missing.length ? 'route-warn' : 'muted'}">Box C, ${when(boxC.at)} by ${boxC.by}: ${boxC.missing.length ? html`certified with ${boxC.missing.length} required attachment${boxC.missing.length === 1 ? '' : 's'} missing (${boxC.missing.join('; ')}); the voucher prints them as lacking.${boxC.reason ? html` Reason: <em>${boxC.reason}</em>` : ''}` : 'every required attachment was there.'}</p>` : ''}`;
 }
 
 function folderHtml(f) {
@@ -200,14 +200,15 @@ export async function boxCChecklist(dvId) {
   let f;
   try {
     f = await api.get(`/api/finance/folder/dv/${dvId}`);
-  } catch {
-    return '';
+  } catch (err) {
+    // Never certify without seeing that the list could not be checked.
+    return html`<p class="notice bad" role="alert">The list of required attachments could not be loaded (${err.message}). Check the papers by hand, or close this window and try again.</p>`;
   }
   const c = f.checklist;
   if (!c) return '';
   return html`<div class="boxc-check"><p class="small"><strong>Required attachments</strong> · ${c.typeLabel}</p>${checklistHtml(c, null)}
     ${c.missing.length ? html`<label class="field"><span>${c.askReason ? 'Reason for certifying without them' : 'Reason (optional)'}</span><textarea name="missingReason" rows="2" maxlength="500" ${c.askReason ? 'required' : ''} placeholder="e.g. The signed originals are with the paper voucher"></textarea>
-      <span class="hint">It is kept on the voucher and in the audit trail. Box C is not blocked: the paper documents are the official copies.</span></label>` : ''}</div>`;
+      <span class="hint">It is kept on the voucher and in the audit trail. Box C is not blocked, but the printed voucher leaves "supporting documents complete" unticked and lists what is lacking.</span></label>` : ''}</div>`;
 }
 
 // ----- Document tracking -----
@@ -284,8 +285,8 @@ export async function routingSettingsTab(el, tabs, tab) {
         <label class="field"><span>Largest file (MB)</span><input type="number" name="maxUploadMb" min="1" max="${s.maxAllowedMb}" value="${s.maxUploadMb}" /><span class="hint">At most ${s.maxAllowedMb} MB. PDFs, pictures and office documents only.</span></label>
       </div>
       <h2>Required attachments at Box C</h2>
-      <p class="muted small">The documents the Chief Accountant checks before certifying a voucher, per transaction type. The built-in lists follow COA Circular 2012-001. "Met by" a record: the ORS, PR, PO or IAR the voucher is linked to in ATLAS counts.${s.reviewed ? ` Last saved ${fmtDateTime(s.reviewed.at)} by ${s.reviewed.by}.` : ' Not yet reviewed: these are the built-in lists.'}</p>
-      <label class="check-row"><input type="checkbox" name="checkAtBoxC" ${s.checkAtBoxC ? 'checked' : ''} /> <span><strong>At Box C, ask for the reason when a required attachment is missing</strong><br /><small class="muted">The voucher can still be certified, with the reason kept on it. Off: Box C only shows the list.</small></span></label>
+      <p class="muted small">The documents the Chief Accountant checks before certifying a voucher, per transaction type. The built-in lists are ATLAS's default list based on COA Circular 2012-001, to be confirmed by the Chief Accountant against the circular. "Met by" a record: the ORS, PR, RFQ, awarded abstract, PO or IAR the voucher is linked to in ATLAS counts.${s.reviewed ? ` Last saved ${fmtDateTime(s.reviewed.at)} by ${s.reviewed.by}.` : ' Not yet reviewed: these are the built-in lists.'}</p>
+      <label class="check-row"><input type="checkbox" name="checkAtBoxC" ${s.checkAtBoxC ? 'checked' : ''} /> <span><strong>At Box C, ask for the reason when a required attachment is missing</strong><br /><small class="muted">On by default. The voucher can still be certified, with the reason kept on it. Off: Box C only shows the list. Either way the printed voucher lists what is lacking and leaves "supporting documents complete" unticked.</small></span></label>
       ${s.types.map(([id, label]) => html`<details class="req-type"><summary>${label} <small class="muted">${s.checklists[id].length} document${s.checklists[id].length === 1 ? '' : 's'}</small></summary>
         ${linesTable(`req-${id}`, reqCols, s.checklists[id].map((i) => ({ ...i, required: i.required ? 'yes' : 'no', record: i.record || '' })), { min: 1, addLabel: 'Add document' })}</details>`)}
       ${edit ? html`<div class="actions end"><button type="button" class="btn ghost" id="defaults">Put back the built-in lists</button><button class="btn primary">Save</button></div>` : ''}
@@ -310,7 +311,7 @@ export async function routingSettingsTab(el, tabs, tab) {
     save({ offices: readLines(el, 'roffices').filter((o) => o.code || o.name), overdueDays: Number(v.overdueDays), maxUploadMb: Number(v.maxUploadMb), checkAtBoxC: Boolean(v.checkAtBoxC), checklists: lists() });
   });
   el.querySelector('#defaults')?.addEventListener('click', async () => {
-    if (await confirmDialog('Put back the built-in lists of required attachments (COA Circular 2012-001) for every transaction type? Your changes to the lists are replaced.', { confirmLabel: 'Put back', danger: false })) save({ checklists: s.defaults });
+    if (await confirmDialog('Put back ATLAS\'s default lists of required attachments (based on COA Circular 2012-001) for every transaction type? Your changes to the lists are replaced.', { confirmLabel: 'Put back', danger: false })) save({ checklists: s.defaults });
   });
 }
 
@@ -319,8 +320,8 @@ export async function routingSlip(kind, id) {
   let f;
   try {
     f = await api.get(`/api/finance/folder/${kind}/${id}`);
-  } catch {
-    return '';
+  } catch (err) {
+    return html`<p class="f-small"><strong>The routing slip could not be loaded</strong> (${err.message}).</p>`;
   }
   const files = [...f.files.map((a) => ({ a, from: f.name })), ...f.earlier.flatMap((g) => g.files.map((a) => ({ a, from: g.name })))].filter((x) => !x.a.superseded);
   if (!f.entries.length && !files.length) return '';

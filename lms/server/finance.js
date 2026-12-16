@@ -196,6 +196,14 @@ export function registerFinanceRoutes(route, ctx) {
       if (status === 'posted') fx.audit(user, `Posted JEV ${j.jevNo}: ${j.particulars}`, { kind: 'jev', ref: j.id });
       return j;
     },
+    // A year-end closing entry, or the reversal of one (it undoes the closing). The statements of
+    // financial performance and of changes in net assets/equity, and the closing itself, all leave
+    // these out the same way, so their surplus for the period agrees.
+    isClosing(j) {
+      if (!j) return false;
+      if (j.source?.kind === 'closing') return true;
+      return Boolean(j.reverses) && byId(data().finJournals, j.reverses)?.source?.kind === 'closing';
+    },
     // Reverse a posted entry with an opposite one (the original stays on the books).
     reverseJournal(j, user, reason, date = today()) {
       if (j.status !== 'posted') fail('Only a posted entry can be reversed.');
@@ -432,7 +440,8 @@ export function registerFinanceRoutes(route, ctx) {
     if (year >= Number(today().slice(0, 4))) fail(`${year} is not over yet: close it in January ${year + 1} or later.`);
     const done = data().finJournals.find((j) => j.status === 'posted' && j.source?.kind === 'closing' && j.source.year === year && j.fund === fund && !j.reversedBy);
     if (done) fail(`${year} is already closed for fund ${fund} (JEV ${done.jevNo}).`);
-    const b = fx.balances({ fund, from: `${year}-01-01`, to: `${year}-12-31` });
+    // An earlier closing, or the reversal of one dated in a later year, is not part of the year's result.
+    const b = fx.balances({ fund, from: `${year}-01-01`, to: `${year}-12-31`, exclude: (j) => fx.isClosing(j) });
     const lines = [];
     for (const [code, x] of Object.entries(b)) {
       if (!['4', '5'].includes(code[0])) continue;
@@ -778,7 +787,7 @@ export function registerFinanceRoutes(route, ctx) {
     const from = query.from || `${fy()}-01-01`;
     const to = query.to || today();
     const fund = query.fund || undefined;
-    const b = fx.balances({ fund, from, to, exclude: (j) => j.source?.kind === 'closing' });
+    const b = fx.balances({ fund, from, to, exclude: (j) => fx.isClosing(j) });
     const group = (digit) => {
       const groups = {};
       for (const [code, x] of Object.entries(b)) {

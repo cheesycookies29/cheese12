@@ -245,7 +245,7 @@ Disposal takes two people (COA Circular 2022-004): you report the property as un
 3. Pick the mode of disposal, say who inspected it (the inspection officer or committee), add the appraised value, remarks and date, and choose **Report for disposal**. The IIRUP gets its number now.
 4. The item shows *Reported for disposal, waiting for approval*, and the approving officer is told. **Withdraw** takes the report back.
 
-Nothing comes off the books until the disposal is approved. Then the asset and its accumulated depreciation come off the books, and the book value is a loss. If the approver does not approve it, the reason shows on the property card.
+Nothing comes off the books until the disposal is approved. Then the asset and its accumulated depreciation come off the books. For unserviceable property, whatever the mode (destruction, sale), the book value is an impairment loss; the money from a sale is income when the cashier issues its O.R. (Sale of Unserviceable Property). A transfer without cost to another agency is not a loss: the book value goes against Accumulated Surplus/(Deficit). If the approver does not approve it, the reason shows on the property card.
 
 ### Report unserviceable semi-expendable property (IIRUSP)
 
@@ -261,9 +261,9 @@ The report gets its number and shows *Waiting for approval*; the approving offic
 
 ![A new IIRUSP: tick the items and pick each one's mode of disposal](supply-officer-iirusp-new.jpg)
 
-Once it is approved, the items come off the books. Items already issued were expensed when issued and post nothing; an item never issued is written off as a loss. Then:
+Once it is approved, the items come off the books. Items already issued were expensed when issued and post nothing; an item never issued is written off as an impairment loss on inventories (transferred to another agency: against Accumulated Surplus/(Deficit)). Then:
 
-1. After the disposal is carried out, open the report and choose **Record the disposition**: the date, who witnessed it, and for each item sold the official receipt number and amount.
+1. After the disposal is carried out, open the report and choose **Record the disposition**: the date, who witnessed it, and for each item sold the official receipt number and amount. The O.R. must be one the cashier issued in ATLAS for the same fund, for *Sale of Unserviceable Property*, and the items sold on one O.R. cannot add up to more than it shows for that.
 2. Choose **Print IIRUSP**. It prints on A4 landscape with the request, the inspection certificate and the witness's certificate. A report not yet approved prints *Waiting for approval: not yet approved* at the top.
 
 ### Print the RegSPI and the RSPI

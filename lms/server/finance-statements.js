@@ -21,6 +21,7 @@ import { MAJOR, PPE_CLASSES, round2, sum, fundName } from '../shared/finance.js'
 export const CF_ACTIVITIES = [['operating', 'Cash flows from operating activities'], ['investing', 'Cash flows from investing activities'], ['financing', 'Cash flows from financing activities']];
 export const CF_ITEMS = [
   ['nca', 'operating', 'in', 'Receipt of Notice of Cash Allocation'],
+  ['tra', 'operating', 'in', 'Receipt of Tax Remittance Advices'],
   ['income', 'operating', 'in', 'Collection of service and business income'],
   ['receivables', 'operating', 'in', 'Collection of receivables'],
   ['interest', 'operating', 'in', 'Receipt of interest earned'],
@@ -92,6 +93,7 @@ export function defaultFlow(code) {
 
 // ----- Net assets/equity: components and the kinds of change -----
 const isCash = (code) => String(code).startsWith('101');
+const CASH_TRA = '10104070';
 const component = (code) => (code.startsWith('302') ? 'revaluation' : code.startsWith('301') && code !== '30101010' ? 'capital' : 'surplus');
 export const EQUITY_COMPONENTS = [['surplus', 'Accumulated surplus/(deficit)'], ['capital', 'Contributed capital and other government equity'], ['revaluation', 'Revaluation surplus']];
 export const FS_TAGS = [
@@ -101,7 +103,12 @@ export const FS_TAGS = [
   ['direct', 'Recognized directly in net assets/equity'],
   ['other', 'Other change (transfers, contributions)'],
 ];
-const defaultTag = (lines) => (lines.some((l) => l.code === '30101010' || l.code === '30301010') ? 'error' : lines.some((l) => l.code.startsWith('302')) ? 'direct' : 'other');
+// How an entry not yet tagged is shown. A journal entry to Accumulated Surplus/(Deficit) is left
+// "not yet tagged" (it may be an error, a change in policy or a transfer): the accountant says which,
+// and the notes are not finalized until every one of the year is tagged. An entry made by a module
+// (a transfer of property, for example) is another change; one to the revaluation surplus is direct.
+const isManual = (j) => !j.source?.kind || j.source.kind === 'manual';
+const defaultTag = (j) => (isManual(j) && j.lines.some((l) => l.code === '30101010' || l.code === '30301010') ? 'untagged' : j.lines.some((l) => l.code.startsWith('302')) ? 'direct' : 'other');
 
 // ----- Notes: the template -----
 const NOTE_SECTIONS = [
@@ -129,12 +136,8 @@ export function registerStatementsRoutes(route, fx) {
   const { data, save, fail, iso } = fx;
   const D = () => data();
   const S = () => fx.S();
-  const closingIds = () => {
-    const ids = new Set(D().finJournals.filter((j) => j.status === 'posted' && j.source?.kind === 'closing').map((j) => j.id));
-    // The reversal of a closing entry is part of the closing too (it undoes it).
-    for (const j of D().finJournals) if (j.status === 'posted' && j.reverses && ids.has(j.reverses)) ids.add(j.id);
-    return ids;
-  };
+  // Closing entries and their reversals: the same rule as the Statement of Financial Performance (fx.isClosing).
+  const closingIds = () => new Set(D().finJournals.filter((j) => j.status === 'posted' && fx.isClosing(j)).map((j) => j.id));
   const isOpening = (j) => j.fsTag === 'opening' || j.source?.kind === 'opening';
   const posted = ({ fund, from, to }) => D().finJournals.filter((j) => j.status === 'posted' && (!fund || j.fund === fund) && (!from || j.date >= from) && (!to || j.date <= to));
   const fundOf = (v) => (v ? fx.fund(String(v)) : '');
@@ -188,7 +191,7 @@ export function registerStatementsRoutes(route, fx) {
     const closing = closingIds();
     const begin = equityAt(fund, fx.prevDay(from));
     const opening = zero();
-    const rows = { policy: zero(), error: zero(), direct: zero(), surplus: zero(), other: zero() };
+    const rows = { policy: zero(), error: zero(), direct: zero(), surplus: zero(), other: zero(), untagged: zero() };
     const entries = [];
     for (const j of posted({ fund, from, to })) {
       if (closing.has(j.id)) continue; // closing moves revenue and expenses into equity: no change in total
@@ -200,7 +203,7 @@ export function registerStatementsRoutes(route, fx) {
       const perf = effect(j, (c) => ['4', '5'].includes(c[0]));
       addTo(rows.surplus, perf);
       if (j.lines.some((l) => l.code[0] === '3')) {
-        const tag = j.fsTag && j.fsTag !== 'opening' ? j.fsTag : defaultTag(j.lines);
+        const tag = j.fsTag && j.fsTag !== 'opening' ? j.fsTag : defaultTag(j);
         const eq = effect(j, (c) => c[0] === '3');
         addTo(rows[tag], eq);
         entries.push({ j, tag, tagSet: Boolean(j.fsTag), amount: tot(eq) });
@@ -208,12 +211,12 @@ export function registerStatementsRoutes(route, fx) {
     }
     const beginning = addTo({ ...begin }, opening);
     const restated = addTo(addTo({ ...beginning }, rows.policy), rows.error);
-    const changesTotal = addTo(addTo(addTo(zero(), rows.direct), rows.surplus), rows.other);
+    const changesTotal = addTo(addTo(addTo(addTo(zero(), rows.direct), rows.surplus), rows.other), rows.untagged);
     const ending = addTo({ ...restated }, changesTotal);
     const books = equityAt(fund, to);
     const difference = round2(tot(books) - tot(ending));
     return {
-      from, to, beginning, beforeOpening: begin, opening, policy: rows.policy, error: rows.error, restated, direct: rows.direct, surplus: rows.surplus, other: rows.other, changes: changesTotal, ending, books, difference,
+      from, to, beginning, beforeOpening: begin, opening, policy: rows.policy, error: rows.error, restated, direct: rows.direct, surplus: rows.surplus, other: rows.other, untagged: rows.untagged, changes: changesTotal, ending, books, difference,
       entries: entries.map(({ j, tag, tagSet, amount }) => ({ journalId: j.id, jevNo: j.jevNo, date: j.date, fund: j.fund, particulars: j.particulars, tag, tagSet: tagSet ?? true, amount, manual: !j.source?.kind || ['manual', 'opening'].includes(j.source.kind) })),
     };
   }
@@ -223,10 +226,10 @@ export function registerStatementsRoutes(route, fx) {
     const current = changes(fund, from, to);
     const prevTo = `${year - 1}-12-31`;
     const previous = hasBooks(fund, prevTo) ? changes(fund, `${year - 1}-01-01`, prevTo) : null;
-    const components = EQUITY_COMPONENTS.filter(([k]) => k === 'surplus' || [current, previous].some((x) => x && ['beginning', 'policy', 'error', 'direct', 'surplus', 'other', 'ending'].some((r) => x[r][k])));
+    const components = EQUITY_COMPONENTS.filter(([k]) => k === 'surplus' || [current, previous].some((x) => x && ['beginning', 'policy', 'error', 'direct', 'surplus', 'other', 'untagged', 'ending'].some((r) => x[r][k])));
     const funds = fund ? [] : S().funds.map((f) => {
       const c = changes(f, from, to);
-      return { fund: f, name: fundName(f), beginning: tot(c.beginning), adjustments: round2(tot(c.policy) + tot(c.error)), surplus: tot(c.surplus), other: round2(tot(c.direct) + tot(c.other)), ending: tot(c.ending) };
+      return { fund: f, name: fundName(f), beginning: tot(c.beginning), adjustments: round2(tot(c.policy) + tot(c.error)), surplus: tot(c.surplus), other: round2(tot(c.direct) + tot(c.other) + tot(c.untagged)), ending: tot(c.ending) };
     });
     return { fy: year, month, fund, fundName: fund ? fundName(fund) : 'All fund clusters', from, to, fromLabel: label(from), toLabel: label(to), components, current, previous, funds, tags: FS_TAGS };
   });
@@ -292,6 +295,7 @@ export function registerStatementsRoutes(route, fx) {
     let opening = 0;
     let transfers = 0;
     let traced = 0;
+    let tras = 0;
     for (const j of posted({ fund, from, to })) {
       const cashCents = j.lines.filter((l) => isCash(l.code)).reduce((s, l) => s + Math.round(l.debit * 100) - Math.round(l.credit * 100), 0);
       if (!j.lines.some((l) => isCash(l.code))) continue; // no cash: not a cash flow (depreciation, deliveries, issues…)
@@ -299,8 +303,23 @@ export function registerStatementsRoutes(route, fx) {
         opening += cashCents;
         continue;
       }
+      if (!cashCents && j.lines.some((l) => l.code === CASH_TRA)) {
+        // A Tax Remittance Advice goes in and out of Cash–TRA in one entry. It is shown gross: the
+        // NCA-equivalent received (the subsidy) and the taxes remitted, so the subsidy income and the
+        // remittances in the other statements have their cash flows here.
+        tras++;
+        const reversal = Boolean(j.reverses);
+        for (const l of j.lines.filter((x) => !isCash(x.code))) {
+          const cents = Math.round(l.credit * 100) - Math.round(l.debit * 100);
+          if (!cents) continue;
+          const dir = cents > 0 !== reversal ? 'in' : 'out';
+          const f = flowOf(l.code, map);
+          add(dir === 'in' && f.in === 'nca' ? 'tra' : f[dir], cents, j, l.code);
+        }
+        continue;
+      }
       if (!cashCents) {
-        transfers++; // between cash accounts, or in and out of one (e.g. a Tax Remittance Advice)
+        transfers++; // between cash accounts (deposits of collections, transfers)
         continue;
       }
       // Cash in: the credits brought it; cash out: the debits used it. Split in proportion.
@@ -339,7 +358,37 @@ export function registerStatementsRoutes(route, fx) {
       from, to, sections, netChange, details,
       beginning: { books: booksBefore, opening: opening / 100, total: beginning },
       ending: { computed, books, difference: round2(books - computed) },
-      accounts, transfers, traced,
+      accounts, transfers, traced, tras,
+      checks: checksOf(fund, from, to, items, sections),
+    };
+  }
+  // Ties of the cash flow statement to the other statements. "Ending cash per this statement = per the
+  // ledger" holds whenever every cash line is classified (it is arithmetic); these test the classification:
+  // - subsidy: the NCA and TRA received here against the subsidy income in the Statement of Financial Performance;
+  // - operating: net cash from operating activities reconciled to the surplus/(deficit) (PPSAS 2 ¶29):
+  //   surplus, plus non-cash expenses, plus or minus changes in receivables, inventories, advances and
+  //   prepayments and current liabilities, plus cash entries straight to net assets/equity. What is left
+  //   is named, to be explained: property bought on account, gains on disposal shown as investing, and the like.
+  function checksOf(fund, from, to, items, sections) {
+    const b = fx.balances({ fund, from, to, exclude: (j) => fx.isClosing(j) || isOpening(j) });
+    const net = (pred, debitNormal) => round2(sum(Object.entries(b).filter(([c]) => pred(c)), ([, x]) => (debitNormal ? x.debit - x.credit : x.credit - x.debit)));
+    const cents = (...ids) => sum(ids, (id) => (items[id] || 0)) / 100;
+    const subsidyIncome = net((c) => c.startsWith('403') && !c.startsWith('40301020') && !c.startsWith('40301050'), false);
+    const subsidyCash = round2(cents('nca', 'tra', 'reversion'));
+    const surplus = round2(net((c) => c[0] === '4', false) - net((c) => c[0] === '5', true));
+    const nonCash = net((c) => c.startsWith('505'), true);
+    const wc = [
+      ['Decrease/(increase) in receivables', (c) => c.startsWith('103'), true],
+      ['Decrease/(increase) in inventories', (c) => c.startsWith('104'), true],
+      ['Decrease/(increase) in advances, prepayments and other current assets', (c) => c.startsWith('199'), true],
+      ['Increase/(decrease) in payables, amounts due and trust liabilities', (c) => /^20[1-4]/.test(c) && !/^2010[2-4]/.test(c), false],
+    ].map(([label, pred, asset]) => ({ label, amount: asset ? round2(-net(pred, true)) : net(pred, false) }));
+    const equityCash = round2(cents('adjIn', 'adjOut'));
+    const reconciled = round2(surplus + nonCash + sum(wc, (x) => x.amount) + equityCash);
+    const operating = sections.find((s) => s.activity === 'operating').net;
+    return {
+      subsidy: { income: subsidyIncome, cash: subsidyCash, difference: round2(subsidyCash - subsidyIncome) },
+      operating: { surplus, nonCash, workingCapital: wc, equityCash, reconciled, perStatement: operating, difference: round2(operating - reconciled) },
     };
   }
   route('GET', '/api/finance/statements/cash-flows', 'finance:finance.view', ({ query }) => {
@@ -423,35 +472,41 @@ export function registerStatementsRoutes(route, fx) {
     }
     return Object.entries(groups).sort(([a], [b]) => a.localeCompare(b)).map(([, g]) => g).filter((g) => g.values.some(Boolean));
   }
-  // PPE by class (PPSAS 17): the movement in the year per the books (beginning balances entered as an
-  // opening entry count as the balance at January 1), and the items per the property records.
+  // PPE by class (PPSAS 17 ¶88): the reconciliation of the year per the books (beginning balances
+  // entered as an opening entry count as the balance at January 1), and the items per the property
+  // records. Every property account is shown, Land and others that are not depreciated included.
   function ppeSchedule(fund, year) {
     const from = `${year}-01-01`;
     const to = `${year}-12-31`;
     const moves = [];
     const records = [];
-    for (const c of PPE_CLASSES) {
-      const before = fx.lines({ fund, to, code: [c.code, c.accum] });
+    const known = new Set(PPE_CLASSES.map((c) => c.code));
+    const others = D().finAccounts.filter((a) => a.code.startsWith('106') && !a.contra && !known.has(a.code)).map((a) => {
+      const accum = a.code.replace(/0$/, '1');
+      return { code: a.code, accum: D().finAccounts.some((x) => x.code === accum && x.contra) ? accum : null };
+    });
+    for (const c of [...PPE_CLASSES, ...others].sort((x, y) => x.code.localeCompare(y.code))) {
+      const before = fx.lines({ fund, to, code: c.accum ? [c.code, c.accum] : [c.code] });
       const opening = (l) => l.date < from || isOpening(fx.byId(D().finJournals, l.journalId) || {});
       const net = (list, code, debitNormal) => sum(list.filter((l) => l.code === code), (l) => (debitNormal ? l.debit - l.credit : l.credit - l.debit));
       const open = before.filter(opening);
       const during = before.filter((l) => !opening(l));
       const openCost = net(open, c.code, true);
-      const openAcc = net(open, c.accum, false);
+      const openAcc = c.accum ? net(open, c.accum, false) : 0;
       const add = sum(during.filter((l) => l.code === c.code), (l) => l.debit);
       const disp = sum(during.filter((l) => l.code === c.code), (l) => l.credit);
-      const dep = sum(during.filter((l) => l.code === c.accum), (l) => l.credit);
-      const depOut = sum(during.filter((l) => l.code === c.accum), (l) => l.debit);
+      const dep = c.accum ? sum(during.filter((l) => l.code === c.accum), (l) => l.credit) : 0;
+      const depOut = c.accum ? sum(during.filter((l) => l.code === c.accum), (l) => l.debit) : 0;
       const cost = round2(openCost + add - disp);
       const acc = round2(openAcc + dep - depOut);
       const items = D().finProperty.filter((p) => p.type === 'ppe' && p.code === c.code && (!fund || p.fund === fund) && p.acquired <= to && !(p.status === 'disposed' && (p.disposal?.date || '') <= to));
       const recCost = sum(items, (p) => p.cost);
       const title = fx.accountTitle(c.code);
-      if (openCost || add || disp || cost || acc) moves.push({ label: title, values: [openCost, add, disp, cost, acc, round2(cost - acc)] });
+      if (openCost || add || disp || cost || acc || openAcc) moves.push({ label: title, values: [openCost, add, disp, cost, openAcc, dep, depOut, acc, round2(cost - acc)] });
       if (cost || items.length) records.push({ label: title, values: [items.length, recCost, cost, round2(recCost - cost)] });
     }
     return [
-      table(['Class', 'Cost, January 1', 'Additions', 'Disposals', 'Cost, December 31', 'Accumulated depreciation', 'Carrying amount'], moves),
+      table(['Class', 'Cost, January 1', 'Additions', 'Disposals', 'Cost, December 31', 'Accumulated depreciation, January 1', 'Depreciation for the year', 'Accumulated depreciation of disposals', 'Accumulated depreciation, December 31', 'Carrying amount, December 31'], moves),
       { ...table(['Per the property records', 'Items', 'Cost per the records', 'Cost per the books', 'Records less books'], records), caption: 'Property records against the books' },
     ];
   }
@@ -476,6 +531,7 @@ export function registerStatementsRoutes(route, fx) {
         { label: 'Recognized directly in net assets/equity', values: [tot(eq.direct)] },
         { label: 'Surplus/(deficit) for the period', values: [tot(eq.surplus)] },
         { label: 'Other changes', values: [tot(eq.other)] },
+        ...(tot(eq.untagged) || eq.entries.some((e) => e.tag === 'untagged') ? [{ label: 'Entries to Accumulated Surplus/(Deficit) not yet tagged', values: [tot(eq.untagged)] }] : []),
         { label: `Balance at December 31, ${year}`, values: [tot(eq.ending)] },
       ], { total: false }),
     };
@@ -564,6 +620,10 @@ export function registerStatementsRoutes(route, fx) {
     const n = notesOf(year);
     if (!n?.versions.length) fail('Save the notes first.');
     if (n.status === 'final') fail(`The notes for ${year} are already final.`);
+    // Every entry of the year to Accumulated Surplus/(Deficit) says what it is (an error, a change in
+    // policy, a transfer...), so the SCNA/E and its note are not guessed.
+    const untagged = changes('', `${year}-01-01`, `${year}-12-31`).entries.filter((e) => e.tag === 'untagged');
+    if (untagged.length) fail(`Tag the ${untagged.length === 1 ? 'entry' : `${untagged.length} entries`} to Accumulated Surplus/(Deficit) first (Financial statements → Changes in net assets/equity): JEV ${untagged.map((e) => e.jevNo).join(', ')}.`);
     // The figures are frozen with the narrative: the issued set does not change if the books do.
     n.frozen = Object.fromEntries(['', ...S().funds].map((f) => [f || 'all', noteFigures(f, year)]));
     n.status = 'final';

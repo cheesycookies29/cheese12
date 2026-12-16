@@ -61,12 +61,12 @@ Try this with the demo school: sign in as `accountant.demo` (password `demo1234`
 
 1. Open **Disbursement vouchers**. Your list opens on **For certification (Box C)**.
 2. Open the voucher. Check the payee, the obligation (ORS/BURS) it charges, the taxes and the Box B entry. Choose the payee's name to see their card, or the ORS/BURS number to see what is left on the obligation.
-3. Look at **Required attachments** under the voucher: the documents COA asks for this kind of payment (COA Circular 2012-001), each marked attached, found in ATLAS (the ORS/BURS, PO or IAR the voucher is linked to) or missing. The files of the ORS/BURS, PO, IAR and PR are under **Attachments → From earlier documents**.
-4. Choose **Certify (Box C)**, tick the statement and choose **Certify**. The window repeats the list. If a required one is missing, write the **Reason for certifying without them** (for example, *the signed originals are with the paper voucher*).
+3. Look at **Required attachments** under the voucher: ATLAS's default list for this kind of payment, based on COA Circular 2012-001 (you confirm it against the circular in the Control panel), each marked attached, found in ATLAS (the ORS/BURS, PR, PO or IAR the voucher is linked to, and the RFQ and the awarded abstract of quotations a PO was made from) or missing. The files of the ORS/BURS, PO, IAR and PR are under **Attachments → From earlier documents**.
+4. Choose **Certify (Box C)**, tick the statement and choose **Certify**. The window repeats the list. If a required one is missing, write the **Reason for certifying without them** (for example, *the signed originals are with the paper voucher*). If the window says the list could not be loaded, check the papers by hand or close it and try again.
 
 ![Box C with the required attachments](accountant-boxc-checklist.jpg)
 
-A missing attachment does not stop Box C: the reason is kept on the voucher (*certified with 1 required attachment missing… Reason: …*) and in the audit trail. Whether the reason is asked for is set in **Control panel → Routing & attachments** (off until you switch it on; the list is shown either way). The paper documents remain the official copies.
+A missing attachment does not stop Box C: the reason is kept on the voucher (*certified with 1 required attachment missing… Reason: …*) and in the audit trail. The printed voucher then leaves *Supporting documents complete and amount claimed proper* unticked and lists what is lacking, with your reason; it is ticked only when every required document was there. Asking for the reason is on unless you switch it off in **Control panel → Routing & attachments** (the list is shown either way). The paper documents remain the official copies.
 
 The voucher is numbered and moves to **For approval (Box D)**. ATLAS checks again that the obligation still has the balance and that the cash is available (the cash account's balance less vouchers already approved). If not, it says *Not enough cash…* and nothing changes. If the voucher is wrong, choose **Cancel voucher…** and give the reason; its charges go back to the obligation.
 
@@ -108,7 +108,7 @@ For one payee's accounts payable, advances or receivables, open their card in **
 | **Full set** | All five, one after the other, to print |
 
 1. Open **Financial statements**. Pick the fund cluster (or *All fund clusters*) and the period, and choose **Show**. The new statements take a **Year**; for the year so far, also pick **Year to date as of** a month.
-2. Check each statement. Position must balance; Changes in net assets/equity and Cash flows must agree with the books. If one does not, a red notice says so and gives the difference: it is never hidden.
+2. Check each statement. Position must balance; Changes in net assets/equity and Cash flows must agree with the books, and the surplus for the period is the same in Financial performance and in Changes in net assets/equity (both leave out the year-end closing entry and its reversal). If one does not agree, a red notice says so and gives the difference: it is never hidden.
 3. Choose **CSV** to download a statement, or **Print** to print it. The printout carries the Chief Accountant's line under *Certified correct* and the head of agency's under *Approved*, from **Control panel → Signatories**.
 
 Until a year is closed, the year's result shows as *Surplus/(deficit) not yet closed*. A previous year appears as a comparative column (or block) when ATLAS has its books.
@@ -121,16 +121,18 @@ Until a year is closed, the year's result shows as *Surplus/(deficit) not yet cl
 
 ![The Statement of Changes in Net Assets/Equity](accountant-statements-changes.jpg)
 
-The result: the statement is updated and the change is in the **Audit trail**. An entry posted to Accumulated Surplus/(Deficit) counts as a prior-period error until you tag it. Tag the entry that brought in the balances from the old books as *Beginning balances (opening entry)*: it then counts as the balance at the start of the year, in this statement and in the cash flows. The year-end closing entry is never a change: it only moves the year's revenue and expenses into equity.
+The result: the statement is updated and the change is in the **Audit trail**. An entry you made in **Journal entries** to Accumulated Surplus/(Deficit) shows as *Not yet tagged*, on a line of its own, until you say what it is: ATLAS does not assume it is a prior-period error. The notes for the year cannot be finalized while one is untagged. Entries made by ATLAS itself (a transfer of property to another agency, for example) show as *Other change*. Tag the entry that brought in the balances from the old books as *Beginning balances (opening entry)*: it then counts as the balance at the start of the year, in this statement and in the cash flows. The year-end closing entry is never a change: it only moves the year's revenue and expenses into equity.
 
 ### Read the Statement of Cash Flows
 
 1. Open **Financial statements → Cash flows**, pick the fund and the year (or **Year to date as of** a month), and choose **Show**.
 2. Read the three activities: operating, investing and financing. Each shows the cash received (inflows) and paid (outflows) and the net.
 3. Choose a line to see the entries behind it; choose **CSV** in that window to download them.
-4. Under **Agreement with the books**, check that the cash at the end per this statement equals the cash per the trial balance. *Agrees* means they do.
+4. Under **Agreement with the books**, check that the cash at the end per this statement equals the cash per the trial balance. *Agrees* means they do. This is an arithmetic check: it holds whenever every cash entry is in the statement, wherever it is classified.
+5. Below it, check **Subsidy from the national government**: the NCA and Tax Remittance Advices received (less NCA reverted) against the subsidy income in the Statement of Financial Performance.
+6. Then check **Net cash from operating activities and the surplus/(deficit)**: the surplus, plus depreciation and other non-cash expenses, plus or minus the changes in receivables, inventories, advances and current liabilities, against the operating cash flows. A difference under **To explain** comes from items that are not operating cash (property bought on account, a gain on a disposal shown under investing) or an account on the wrong line of the cash flow map. Explain it in the notes, or correct the map.
 
-The result: a cash entry is put on a line by the account on the other side of it (see the cash flow map below). When an entry pays for several things, the cash is split in proportion. A payment of accounts payable on a delivery (IAR) is shown by what was delivered, so equipment bought is under investing. A reversal reduces the line of the entry it reverses. Entries with no cash (depreciation, deliveries, issues of supplies) and entries that only move cash between cash accounts (deposits of collections, Tax Remittance Advices) are not cash flows.
+The result: a cash entry is put on a line by the account on the other side of it (see the cash flow map below). When an entry pays for several things, the cash is split in proportion. A payment of accounts payable on a delivery (IAR) is shown by what was delivered, so equipment bought is under investing. A reversal reduces the line of the entry it reverses. A Tax Remittance Advice is shown gross: the subsidy under **Receipt of Tax Remittance Advices** and the taxes under the remittances. Entries with no cash (depreciation, deliveries, issues of supplies) and entries that only move cash between cash accounts (deposits of collections) are not cash flows.
 
 ### Change the cash flow map
 
@@ -146,10 +148,10 @@ The result: the Statement of Cash Flows uses the new line from now on, for every
 ### Write the notes to the financial statements
 
 1. Open **Financial statements → Notes** and pick the year. The template has fourteen notes, from **General information** to **Events after the reporting date**, with text to start from.
-2. Write each note in its box. Replace the text in square brackets. The figures under the notes (cash, receivables, inventories, property, liabilities, revenue, expenses, net assets/equity) come from the books and fill in by themselves; pick a fund cluster to see its figures.
+2. Write each note in its box. Replace the text in square brackets. The figures under the notes (cash, receivables, inventories, property, liabilities, revenue, expenses, net assets/equity) come from the books and fill in by themselves; pick a fund cluster to see its figures. The property note covers every property account, Land included, and reconciles each from January 1 to December 31: cost, additions and disposals, accumulated depreciation at January 1, the depreciation for the year, and the carrying amount.
 3. To add a note of your own, choose **Add a note**, type its title and text. **Remove** takes it out again. The fourteen notes of the template stay; write *Not applicable* in one that does not apply.
 4. Choose **Save**. Each save is a new version; **Versions and history** lists them, and **Read** opens an older one.
-5. After the year is over, choose **Finalize**, then **Finalize**. The notes and their figures are locked.
+5. After the year is over, choose **Finalize**, then **Finalize**. The notes and their figures are locked. ATLAS first asks you to tag any entry of the year to Accumulated Surplus/(Deficit) that is *Not yet tagged* (see the Statement of Changes in Net Assets/Equity), and names its JEV.
 
 ![The notes to the financial statements, with figures from the books](accountant-statements-notes.jpg)
 
@@ -199,11 +201,15 @@ The supply office's Report of Semi-expendable Property Issued (RSPI, COA Circula
 
 1. Open **Cash reports** (under **Disbursement**) and choose the **Disbursements (FAR 4)** tab.
 2. Pick the **Fund cluster** and the month, and choose **Show**.
-3. Read the summary: what was paid in the month by allotment class (PS, MOOE, FE, CO, and *Others* for payments without an obligation) and by mode (MDS checks, commercial checks, ADA, cash), with the taxes withheld and the gross. For fund 01 the NCA received for the month and the year to date are at the top. Below it are the taxes remitted in the month and every voucher paid.
-4. Choose **Certify**, then **Certify** again. Your name goes on it as *Certified correct*; the head of agency from **Control panel → Signatories** approves it. A month is certified once it is over.
-5. Choose **Print**, **Excel** or **CSV**.
+3. Read the summary: what left the fund's cash in the month, counted once, by allotment class (PS, MOOE, FE, CO of this year's obligations; *Prior years' obligations (accounts payable)* for an obligation of an earlier year; and *Trust liabilities and other payments with no obligation*) and by mode (MDS checks, commercial bank, ADA, Tax Remittance Advice). A voucher counts what it paid, net of the taxes withheld; the taxes count in the month they are remitted, by TRA or from the bank, shared over the classes of the vouchers they come from. Cash paid by a special disbursing officer is not counted: the check or ADA that paid the officer's advance already was. The header and the table give the same total.
+4. Check the green note under the header: **Agrees with the books** means the credits to the fund's cash accounts for these payments and remittances in the ledger give the same total. If it says **Does not agree**, look for a payment or remittance posted in another month or corrected by a journal entry. For fund 01, the header also shows the NCA received for the month and the year to date, what was paid through the MDS (checks and ADA) this year, and the NCA not yet used.
+5. Below are the taxes remitted in the month and every voucher paid.
+6. Choose **Certify**, then **Certify** again. Your name goes on it as *Certified correct*; the head of agency from **Control panel → Signatories** approves it. A month is certified once it is over.
+7. Choose **Print**, **Excel** or **CSV**.
 
 ![The Monthly Report of Disbursements (FAR No. 4)](accountant-far4.jpg)
+
+The layout follows FAR No. 4 of the COA-DBM joint circular on budget and financial accountability reports; confirm it against the circular in force.
 
 The certified copy is kept as signed. A check cancelled in a later month stays in its own month, marked cancelled, and is taken off in the month it is cancelled. If a payment is cancelled with a date in a month already certified, ATLAS says the books have changed: certify a new version with the reason, and the old one stays on file, marked replaced.
 
@@ -250,9 +256,9 @@ A fund cluster, office, PAP, bank account or ATC that documents already use cann
 ### Set the required attachments
 
 1. Open **Control panel → Routing & attachments**.
-2. Under **Required attachments at Box C**, open a kind of payment (*Purchase of goods*, *General services*, *Cash advance: local travel*…). Each line is a document, **Required** or *if applicable*, and what in ATLAS also counts for it (an ORS/BURS, PR, PO or IAR the voucher is linked to). Add, change or remove lines.
-3. Tick **At Box C, ask for the reason when a required attachment is missing** once the lists are right for the school.
-4. Choose **Save**. **Put back the built-in lists** restores the lists that follow COA Circular 2012-001.
+2. Under **Required attachments at Box C**, open a kind of payment (*Purchase of goods*, *General services*, *Cash advance: local travel*…). Each line is a document, **Required** or *if applicable*, and what in ATLAS also counts for it (an ORS/BURS, PR, RFQ, awarded abstract of quotations, PO or IAR the voucher is linked to). The built-in lists are ATLAS's default list based on COA Circular 2012-001, shortened: confirm them against the circular, then add, change or remove lines.
+3. **At Box C, ask for the reason when a required attachment is missing** is ticked by default. Untick it only if the school decides so; the printed voucher shows what is lacking either way.
+4. Choose **Save**. **Put back the built-in lists** restores ATLAS's default lists.
 
 ![The routing and attachment settings](accountant-control-routing.jpg)
 
@@ -388,9 +394,9 @@ To write first to an employee at your campus, choose **New**, type part of their
 
 **The Statement of Cash Flows says "Does not agree".** The cash at the end per the statement differs from the trial balance, by the amount shown. Look in the cash ledgers (choose a cash account under **Agreement with the books**) for an entry that is not in the statement, and tell your administrator: the statement is built from every posted entry that changes cash, so it should always agree.
 
-**Why is the Tax Remittance Advice not in the cash flows?** A TRA receives and pays the same cash in one entry (Cash – Tax Remittance Advice in and out), so no cash comes in or goes out: PPSAS 2 leaves such transactions out. The taxes remitted from a bank account are shown, under remittances.
+**How is the Tax Remittance Advice shown in the cash flows?** Gross. A TRA receives and pays the same amount through Cash – Tax Remittance Advice in one entry; ATLAS shows the subsidy received under **Receipt of Tax Remittance Advices** and the taxes under the remittances, so the subsidy income in the Statement of Financial Performance has its cash flow. Whether your COA auditor prefers it gross or only disclosed as a non-cash transaction is for the Chief Accountant to confirm; say which in the notes.
 
-**Why does my opening balance show as a prior-period error?** An entry posted to Accumulated Surplus/(Deficit) counts as a prior-period error until it is tagged. In **Changes in net assets/equity**, set its **Shown as** to *Beginning balances (opening entry)*.
+**Why does my opening balance show as "Not yet tagged"?** A journal entry to Accumulated Surplus/(Deficit) is not assumed to be anything until it is tagged. In **Changes in net assets/equity**, set its **Shown as** to *Beginning balances (opening entry)*.
 
 **Can I change the notes after they are final?** Only after reopening them, with the reason. Each save is kept as a version, so the finalized text can always be read again.
 
@@ -399,4 +405,4 @@ To write first to an employee at your campus, choose **New**, type part of their
 **ATLAS says "Leave off" is locked on the ACIC.** No written agreement covers that field yet. Record the COA auditor's and the bank's letters with **Record an agreement** first.
 
 **Can a commercial bank account have an ACIC?** No. The ACIC is for MDS sub-accounts at the government servicing bank. Set the account's **Type** in **Control panel → Banks & fees**; an MDS sub-account must post to a Cash – MDS ledger account.
-**Does Box C refuse a voucher with a missing attachment?** No. If **At Box C, ask for the reason…** is on, it asks for the reason and keeps it; certifying stays your decision. The list only reads ATLAS: papers that exist only on paper are not seen, so say so in the reason.
+**Does Box C refuse a voucher with a missing attachment?** No. With **At Box C, ask for the reason…** on (the default), it asks for the reason and keeps it; certifying stays your decision, and the printed voucher lists the document as lacking. The list only reads ATLAS: papers that exist only on paper are not seen, so say so in the reason.

@@ -527,7 +527,7 @@ test('government payroll to Finance: ORS (Box A) → obligated → payroll vouch
   assert.ok(dv.entry.some((l) => l.code === '20201010' && l.credit > 0), 'Due to BIR');
   await assert.rejects(payroll.post(`/api/hris/payroll-runs/${run.id}/finance/remittances`, {}), /paid first/);
   // Boxes C and D, then the LDDAP-ADA pays it and posts the journal entry.
-  await acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true });
+  await acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher' });
   await head.post(`/api/finance/dvs/${dv.id}/approve`);
   await cash.post('/api/finance/lddaps', { dvIds: [dv.id] });
   st = await payroll.get(`/api/hris/payroll-runs/${run.id}/finance`);

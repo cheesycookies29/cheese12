@@ -226,6 +226,7 @@ export function registerSupplyRoutes(route, fx) {
 
   // ----- Purchase orders -----
   const objectCode = (l) => (l.category === 'supply' ? expenseOf(l.code) : l.category === 'semi' ? semiExpenseOf(l.code) : l.code);
+  fx.poObjectCode = objectCode; // the obligation line a PO item is charged to (a payment on a delivery: finance-cash.js)
   const poView = (o) => ({
     ...o, supplierName: fx.cardName(o.supplierId), prNo: fx.byId(D().finPrs, o.prId)?.no || '',
     ors: o.orsId ? (({ id, no, status, form }) => ({ id, no, status, form }))(fx.byId(D().finObligations, o.orsId) || {}) : null,
@@ -725,25 +726,32 @@ export function registerSupplyRoutes(route, fx) {
     save();
     return propertyView(p, true);
   });
-  // Take approved property off the books: PPE with its accumulated depreciation (the book value is a
-  // loss); semi-expendable property never issued is still in inventory, so its cost is a loss. Issued
-  // semi-expendable property was expensed on issue and posts nothing.
+  // Take approved property off the books (GAM for NGAs, PPE and inventories):
+  // - Unserviceable PPE, whatever the mode: its accumulated depreciation is closed and the carrying
+  //   amount is an impairment loss (Impairment Loss–PPE). The proceeds of a sale are income when they
+  //   are received on an O.R. (Sale of Unserviceable Property), so neither the loss nor the income is
+  //   counted twice.
+  // - A transfer without cost to another government agency is not a loss: the carrying amount goes
+  //   against Accumulated Surplus/(Deficit) (shown as another change in net assets/equity).
+  // - Semi-expendable property never issued is still in inventory: its cost is an impairment loss on
+  //   inventories (or, transferred, against Accumulated Surplus). Issued semi-expendable property was
+  //   expensed on issue and posts nothing.
   function finishDisposal(p, d, user, date) {
     const { mode, docNo } = d;
     const kind = d.iiruspId ? 'IIRUSP' : 'IIRUP';
+    const transfer = /transfer/i.test(mode || '');
     if (p.type === 'ppe') {
       checkDepreciationBooked(p, date);
       const pc = ppeClass(p.code);
       const book = round2(p.cost - p.depBooked);
       fx.postJournal({
         date, fund: p.fund, journal: 'GJ', user, particulars: `Derecognition of ${p.propertyNo} ${p.description} (${mode}), IIRUP ${docNo}`,
-        lines: [{ code: pc.accum, debit: p.depBooked }, { code: mode.toLowerCase().includes('sale') ? ACCT.lossOnSale : ACCT.lossOfAssets, debit: book }, { code: p.code, credit: p.cost }],
+        lines: [{ code: pc.accum, debit: p.depBooked }, { code: transfer ? ACCT.surplus : ACCT.impairmentPpe, debit: book }, { code: p.code, credit: p.cost }],
         source: { kind: 'iirup', id: p.id },
       });
     }
     if (p.type === 'semi' && !p.expensed) {
-      // Never issued, so still in inventory: its cost is taken out as a loss.
-      fx.postJournal({ date, fund: p.fund, journal: 'GJ', user, particulars: `Derecognition of ${p.propertyNo} ${p.description} (${mode}), ${kind} ${docNo}`, lines: [{ code: ACCT.lossOfAssets, debit: p.cost }, { code: p.code, credit: p.cost }], source: { kind: kind.toLowerCase(), id: p.id } });
+      fx.postJournal({ date, fund: p.fund, journal: 'GJ', user, particulars: `Derecognition of ${p.propertyNo} ${p.description} (${mode}), ${kind} ${docNo}`, lines: [{ code: transfer ? ACCT.surplus : ACCT.impairmentInventories, debit: p.cost }, { code: p.code, credit: p.cost }], source: { kind: kind.toLowerCase(), id: p.id } });
       p.expensed = true;
     }
     p.history.push({ date, action: `Disposed of: ${mode}`, docNo, docKind: kind, event: 'dispose', to: '', by: user.name, note: [d.reason, `Reported by ${d.by}, approved by ${user.name}`].filter(Boolean).join(' · ') });

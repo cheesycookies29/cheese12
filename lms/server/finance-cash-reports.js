@@ -18,7 +18,7 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { text, DATE_RE } from './util.js';
 import { userCan } from '../shared/roles.js';
-import { round2, sum, classOf, coObject, fundName, amountInWords, ALLOTMENT_CLASSES } from '../shared/finance.js';
+import { round2, sum, classOf, coObject, fundName, amountInWords, ALLOTMENT_CLASSES, ACCT } from '../shared/finance.js';
 import { docRows, docFileName } from '../shared/report-doc.js';
 import { xlsx, XLSX_TYPE } from './xlsx.js';
 
@@ -322,57 +322,119 @@ export function registerCashReportRoutes(route, fx) {
     };
   }
 
-  function buildFar4(p, per) {
-    const fund = fx.fund(String(p.fund || ''));
-    const m = per.month;
-    const MODES = [['check', 'MDS checks'], ['bank', 'Commercial bank checks'], ['ada', 'ADA (LDDAP-ADA)'], ['cash', 'Cash']];
-    const CLASSES = [...ALLOTMENT_CLASSES.map((c) => [c.id, c.label]), ['Others', 'Others (payables and trust liabilities, no obligation)']];
-    const grid = Object.fromEntries(CLASSES.map(([c]) => [c, { check: 0, bank: 0, ada: 0, cash: 0, withheld: 0 }]));
+  // FAR No. 4 counts what left the fund's cash in the month, once. Rows: the current year's obligations
+  // by allotment class, prior years' obligations (accounts payable), and payments with no obligation
+  // (trust liabilities and others). Columns: how it was paid, the Tax Remittance Advices issued among them.
+  // - A voucher counts its net paid; its taxes withheld count when they are remitted (TRA or bank), never twice.
+  // - Cash paid by a special disbursing officer is left out: it spends an advance, and the check or ADA that
+  //   paid the advance was already counted.
+  const FAR4_COLS = [['check', 'MDS checks'], ['bank', 'Commercial bank'], ['ada', 'ADA (LDDAP-ADA)'], ['tra', 'Tax Remittance Advice']];
+  const FAR4_ROWS = [...ALLOTMENT_CLASSES.map((c) => [c.id, `${c.id} · ${c.label}`]), ['PY', 'Prior years\' obligations (accounts payable)'], ['Others', 'Trust liabilities and other payments with no obligation']];
+  function far4Flows(fund, from, to) {
+    const yearStart = `${from.slice(0, 4)}-01-01`;
+    const grid = Object.fromEntries(FAR4_ROWS.map(([r]) => [r, { check: 0, bank: 0, ada: 0, tra: 0 }]));
+    const rowOf = (ors, x) => (!ors ? 'Others' : (ors.obligatedDate || ors.date) < yearStart ? 'PY' : grid[x.cls] && x.cls !== 'PY' ? x.cls : 'Others');
+    const rowLabel = (r) => (r === 'PY' ? 'Prior years' : r);
     const detail = [];
     const add = (d, sign, date, ref, note) => {
-      for (const x of split(d).list) {
-        const g = grid[x.cls] || grid.Others;
-        g[d.mode] = round2(g[d.mode] + sign * x.net);
-        g.withheld = round2(g.withheld + sign * (x.gross - x.net));
+      const { ors, list } = split(d);
+      const rows = new Set();
+      for (const x of list) {
+        const r = rowOf(ors, x);
+        rows.add(rowLabel(r));
+        grid[r][d.mode] = round2(grid[r][d.mode] + sign * x.net);
       }
-      detail.push({ ref: { kind: 'dv', id: d.id }, cancelled: sign < 0, cells: [date, d.no, ref, fx.cardName(d.payeeId), [...new Set(split(d).list.map((x) => x.cls))].join(', '), MODES.find(([k]) => k === d.mode)?.[1] || d.mode, sign * d.gross, sign * d.net, note || ''] });
+      detail.push({ ref: { kind: 'dv', id: d.id }, cancelled: sign < 0, cells: [date, d.no, ref, fx.cardName(d.payeeId), [...rows].join(', '), FAR4_COLS.find(([k]) => k === d.mode)?.[1] || d.mode, sign * d.gross, round2(sign * (d.gross - d.net)), sign * d.net, note || ''] });
     };
-    for (const d of D().finDvs.filter((x) => x.fund === fund)) {
-      if (d.status === 'paid' && d.paidDate >= per.from && d.paidDate <= per.to) add(d, 1, d.paidDate, d.checkNo || fx.byId(D().finLddaps, d.lddapId)?.no || '');
+    for (const d of D().finDvs.filter((x) => x.fund === fund && ['check', 'bank', 'ada'].includes(x.mode))) {
+      if (d.status === 'paid' && d.paidDate >= from && d.paidDate <= to) add(d, 1, d.paidDate, d.checkNo || fx.byId(D().finLddaps, d.lddapId)?.no || '');
       for (const v of d.voided || []) {
         const on = voidDate(d, v);
-        const issuedIn = v.date >= per.from && v.date <= per.to;
-        const voidIn = on >= per.from && on <= per.to;
+        const issuedIn = v.date >= from && v.date <= to;
+        const voidIn = on >= from && on <= to;
         if (issuedIn && !voidIn) add(d, 1, v.date, v.checkNo, `Cancelled ${long(on)}`);
         if (voidIn && !issuedIn) add(d, -1, on, v.checkNo, `Check of ${long(v.date)} cancelled`);
       }
     }
     detail.sort((x, y) => x.cells[0].localeCompare(y.cells[0]));
-    const rowTotal = (g) => round2(g.check + g.bank + g.ada + g.cash + g.withheld);
-    const summary = CLASSES.map(([c, label]) => ({ cells: [`${c === 'Others' ? '' : `${c} · `}${label}`, grid[c].check, grid[c].bank, grid[c].ada, grid[c].cash, grid[c].withheld, rowTotal(grid[c])] })).filter((r) => r.cells.slice(1).some((v) => v));
+    // A remittance is shared over the rows of the vouchers whose taxes it remits, in proportion to them.
+    const remits = D().finRemittances.filter((r) => r.fund === fund && r.date >= from && r.date <= to);
+    const remitRows = remits.map((r) => {
+      const col = r.mode === 'tra' ? 'tra' : 'bank';
+      const w = {};
+      for (const d of D().finDvs.filter((x) => x.fund === fund && x.status === 'paid' && (x.paidDate || '').startsWith(r.month) && x.taxTotal > 0)) {
+        const { ors, list } = split(d);
+        for (const x of list) {
+          const k = rowOf(ors, x);
+          w[k] = round2((w[k] || 0) + x.gross - x.net);
+        }
+      }
+      const parts = Object.entries(w).filter(([, v]) => v > 0);
+      if (!parts.length) parts.push(['Others', 1]);
+      const whole = sum(parts, ([, v]) => v);
+      let left = r.amount;
+      parts.forEach(([k, v], i) => {
+        const share = i === parts.length - 1 ? round2(left) : round2((r.amount * v) / whole);
+        left = round2(left - share);
+        grid[k][col] = round2(grid[k][col] + share);
+      });
+      return { cells: [r.date, r.mode === 'tra' ? 'Tax Remittance Advice' : 'Bank / eFPS', r.ref || '', fx.monthLabel(r.month), parts.map(([k]) => rowLabel(k)).join(', '), r.amount] };
+    });
+    const rowTotal = (g) => round2(g.check + g.bank + g.ada + g.tra);
     const col = (k) => round2(sum(Object.values(grid), (g) => g[k]));
-    const totals = { check: col('check'), bank: col('bank'), ada: col('ada'), cash: col('cash'), withheld: col('withheld') };
-    const gross = round2(Object.values(totals).reduce((t, v) => t + v, 0));
-    const remits = D().finRemittances.filter((r) => r.fund === fund && r.date >= per.from && r.date <= per.to);
-    const tra = round2(sum(remits, (r) => r.amount));
+    const totals = Object.fromEntries(FAR4_COLS.map(([k]) => [k, col(k)]));
+    return { grid, rowTotal, totals, total: round2(sum(Object.values(grid), rowTotal)), detail, remitRows, tra: round2(sum(remits, (r) => r.amount)) };
+  }
+  // The same payments and remittances as the ledger has them: net credits to the fund's cash accounts
+  // (cash in bank, MDS and Cash–Tax Remittance Advice) by voucher payments, remittances and their reversals.
+  function far4Ledger(fund, from, to) {
+    const J = D().finJournals;
+    const kindOf = (j) => (j.source?.kind === 'reversal' ? fx.byId(J, j.source.id)?.source?.kind : j.source?.kind);
+    let t = 0;
+    for (const j of J) {
+      if (j.status !== 'posted' || j.fund !== fund || j.date < from || j.date > to || !['dv', 'remittance'].includes(kindOf(j))) continue;
+      for (const l of j.lines) {
+        if (!/^1010/.test(l.code)) continue;
+        // Cash–TRA is debited and credited in the same entry; what was remitted is its credit.
+        if (l.code === ACCT.cashTra) t += j.source.kind === 'reversal' ? -(l.debit || 0) : l.credit || 0;
+        else t += (l.credit || 0) - (l.debit || 0);
+      }
+    }
+    return round2(t);
+  }
+
+  function buildFar4(p, per) {
+    const fund = fx.fund(String(p.fund || ''));
+    const m = per.month;
+    const f = far4Flows(fund, per.from, per.to);
+    const summary = FAR4_ROWS.map(([r, label]) => ({ cells: [label, ...FAR4_COLS.map(([k]) => f.grid[r][k]), f.rowTotal(f.grid[r])] })).filter((r) => r.cells.slice(1).some((v) => v));
+    const ledger = far4Ledger(fund, per.from, per.to);
+    const diff = round2(f.total - ledger);
     const ncaMonth = fund === '01' ? round2(sum(D().finNcas.filter((n) => n.date >= per.from && n.date <= per.to), (n) => n.amount)) : null;
     const ncaYear = fund === '01' ? round2(sum(D().finNcas.filter((n) => n.date >= `${m.slice(0, 4)}-01-01` && n.date <= per.to), (n) => n.amount)) : null;
-    const cashOut = round2(totals.check + totals.bank + totals.ada + totals.cash + tra);
+    // The NCA is spent through the MDS: checks and ADAs. What is left of it at the end of the month.
+    const ytd = fund === '01' ? far4Flows(fund, `${m.slice(0, 4)}-01-01`, per.to).totals : null;
+    const mdsYear = ytd ? round2(ytd.check + ytd.ada) : null;
     return {
       key: `far4|${fund}|${per.from}|${per.to}`, params: { fund },
       doc: {
         title: KINDS.far4.title, appendix: KINDS.far4.appendix,
         header: [['Entity name', entityName()], ['Fund cluster', `${fund} · ${fundName(fund)}`], ['For the month of', per.label],
-          ...(ncaMonth !== null ? [['NCA received this month', ncaMonth], ['NCA received, year to date', ncaYear]] : []),
-          ['Disbursements this month (checks, ADA and cash paid, and taxes remitted)', cashOut]],
+          ...(ncaMonth !== null ? [['NCA received this month', ncaMonth], ['NCA received, year to date', ncaYear], ['Paid through the MDS (checks and ADA), year to date', mdsYear], ['NCA not yet used, year to date', round2(ncaYear - mdsYear)]] : []),
+          ['Total disbursements this month', f.total],
+          ['Per the cash ledgers (credits for these payments and remittances)', ledger]],
         tables: [
-          { title: 'Disbursements by allotment class and mode of payment', columns: [{ label: 'Allotment class', wrap: true }, { label: 'MDS checks', money: true }, { label: 'Commercial checks', money: true }, { label: 'ADA', money: true }, { label: 'Cash', money: true }, { label: 'Taxes and deductions withheld', money: true }, { label: 'Total (gross)', money: true }], rows: summary, foot: [{ cells: ['Total', totals.check, totals.bank, totals.ada, totals.cash, totals.withheld, gross] }] },
-          { title: 'Taxes withheld remitted this month (Tax Remittance Advice or bank)', columns: [{ label: 'Date' }, { label: 'Mode' }, { label: 'Reference' }, { label: 'Taxes of the month' }, { label: 'Amount', money: true }], rows: remits.map((r) => ({ cells: [r.date, r.mode === 'tra' ? 'Tax Remittance Advice' : 'Bank / eFPS', r.ref || '', fx.monthLabel(r.month), r.amount] })), foot: [{ cells: ['Total', '', '', '', tra] }] },
-          { title: 'Vouchers paid', columns: [{ label: 'Date' }, { label: 'DV no.' }, { label: 'Check / LDDAP-ADA no.' }, { label: 'Payee', wrap: true }, { label: 'Class' }, { label: 'Mode' }, { label: 'Gross', money: true }, { label: 'Net paid', money: true }, { label: 'Remarks', wrap: true }], rows: detail, foot: [{ cells: ['Total', '', '', '', '', '', gross, round2(sum(detail, (r) => r.cells[7])), ''] }] },
+          { title: 'Disbursements by allotment class and mode of payment', columns: [{ label: 'Allotment class', wrap: true }, ...FAR4_COLS.map(([, label]) => ({ label, money: true })), { label: 'Total', money: true }], rows: summary, foot: [{ cells: ['Total', ...FAR4_COLS.map(([k]) => f.totals[k]), f.total] }] },
+          { title: 'Taxes withheld remitted this month (included above)', columns: [{ label: 'Date' }, { label: 'Mode' }, { label: 'Reference' }, { label: 'Taxes of the month' }, { label: 'Charged to' }, { label: 'Amount', money: true }], rows: f.remitRows, foot: [{ cells: ['Total', '', '', '', '', f.tra] }] },
+          { title: 'Vouchers paid (net of taxes withheld; the taxes count when remitted)', columns: [{ label: 'Date' }, { label: 'DV no.' }, { label: 'Check / LDDAP-ADA no.' }, { label: 'Payee', wrap: true }, { label: 'Class' }, { label: 'Mode' }, { label: 'Gross', money: true }, { label: 'Taxes withheld', money: true }, { label: 'Net paid', money: true }, { label: 'Remarks', wrap: true }], rows: f.detail, foot: [{ cells: ['Total net paid', '', '', '', '', '', '', '', round2(sum(f.detail, (r) => r.cells[8])), ''] }] },
         ],
-        notes: ['Laid out after FAR No. 4 (COA-DBM Joint Circular 2019-1). Amounts by class follow each voucher\'s obligation lines; the net paid is shared across them in proportion.'],
+        notes: [
+          diff === 0 ? 'Agrees with the books: the cash ledgers show the same total for these payments and remittances.' : `Does not agree with the books: the cash ledgers show ₱${ledger.toLocaleString('en-PH', { minimumFractionDigits: 2 })}, a difference of ₱${diff.toLocaleString('en-PH', { minimumFractionDigits: 2 })}. Look for a payment or remittance posted in another month or corrected by a journal entry.`,
+          'Laid out after FAR No. 4 of the COA-DBM joint circular on budget and financial accountability reports; the Chief Accountant confirms the layout against the current circular. Amounts by class follow each voucher\'s obligation lines; an obligation of an earlier year is a prior year\'s account payable. Cash paid by special disbursing officers is not listed: the advance that funded it was.',
+        ],
         certs: [{ role: 'certified', label: 'Certified correct:' }, { role: 'approved', label: 'Approved:', name: sig('head').name, title: sig('head').title || 'Head of Agency' }],
-        total: cashOut,
+        ledger: { amount: ledger, agrees: diff === 0, difference: diff },
+        total: f.total,
       },
     };
   }

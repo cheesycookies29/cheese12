@@ -25,7 +25,7 @@ const ABOUT = {
   rci: 'The disbursing officer\'s daily report to Accounting of the checks issued, per bank account: cancelled checks are shown as such and left out of the total. Certify it, and print it for signing.',
   radai: 'The payments made through LDDAP-ADA, per bank account debited, for the period.',
   acic: 'The advice to the MDS bank of the checks issued and cancelled, per MDS sub-account. Every field is filled in from the books, and the number comes from its series when you issue it. A check is advised once.',
-  far4: 'Disbursements of the month for one fund, by allotment class and mode of payment, with the taxes withheld that were remitted, for the Budget and Financial Accountability Reports.',
+  far4: 'Disbursements of the month for one fund, counted once: by allotment class (prior years\' payables apart) and mode of payment, with the Tax Remittance Advices issued, checked against the cash ledgers, for the Budget and Financial Accountability Reports.',
   raaf: 'Official receipt booklets: what each collecting officer had at the start of the month, received, issued and has left.',
 };
 const today = () => localDate();
@@ -94,8 +94,9 @@ export async function cashReportsView(el, _p, query) {
     ${status}
     <div class="card"><div class="card-head"><h2>${r.title}</h2><span class="muted">${r.period.label}</span></div>
       ${infoGrid(r.doc.header.filter(([k]) => k !== 'Entity name').map(([k, v]) => [k, typeof v === 'number' ? num(v) : v]))}
+      ${r.doc.ledger ? html`<div class="notice ${r.doc.ledger.agrees ? 'ok' : 'bad'}">${icon(r.doc.ledger.agrees ? 'checkCircle' : 'alert')}<p>${r.doc.notes[0]}</p></div>` : ''}
       ${docTables(r.doc)}
-      ${r.doc.notes?.length ? html`${r.doc.notes.map((n) => html`<p class="muted small">${n}</p>`)}` : ''}
+      ${(r.doc.notes || []).slice(r.doc.ledger ? 1 : 0).map((n) => html`<p class="muted small">${n}</p>`)}
       <h3 class="sub-h">Signatures</h3>
       ${infoGrid((cur ? cur.doc : r.doc).certs.filter((c) => c.name || c.role !== 'bank').map((c) => [c.label.replace(/:$/, ''), c.name ? `${c.name} · ${c.title}` : c.title]))}
       ${tab === 'rci' || tab === 'radai' || tab === 'raaf' ? html`<p class="muted small">${noted ? 'The head of office signs as "Noted by" only, beside the officer who certifies. ' : ''}Who notes is set in Control panel → Signatories ("Noted by" on the cashier's reports).</p>` : ''}

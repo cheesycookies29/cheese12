@@ -16,6 +16,8 @@ import { statementsDemo } from './finance-statements.js';
 import { addCashReportsDemo } from './finance-cash-reports.js';
 import { addPlanningDemo, addRealignmentDemo } from './finance-planning-demo.js';
 
+// The demo certifies before its papers are attached (server/finance-routing.js adds them, then records Box C as it was).
+const DEMO_PAPERS = 'The signed supporting papers are with the paper voucher.';
 const FIN_ARRAYS = ['finCards', 'finJournals', 'finAppropriations', 'finAllotments', 'finAllocations', 'finNcas', 'finObligations', 'finItems', 'finStock', 'finPrs', 'finPos', 'finIars', 'finRis', 'finCounts', 'finProperty', 'finDepRuns', 'finDvs', 'finLddaps', 'finLiquidations', 'finRemittances', 'finBankRecons', 'finBooklets', 'finReceipts', 'finRcds', 'finRevenueTargets', 'finAudit', 'finPriceList', 'finPpmps', 'finApps', 'finRealignments'];
 FIN_ARRAYS.push('finRfqs', 'finAbstracts'); // requests for quotation and abstracts (finance-rfq.js)
 FIN_ARRAYS.push('finIirusps'); // IIRUSP (finance-semi.js)
@@ -265,7 +267,7 @@ export function addFinanceDemo(data, ctx) {
   // ----- Procurement 1: office supplies, on time, paid by MDS check -----
   let check = 1047301;
   const payCheck = (dv, date) => {
-    A.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, date });
+    A.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: DEMO_PAPERS, date });
     H.post(`/api/finance/dvs/${dv.id}/approve`);
     return C.post(`/api/finance/dvs/${dv.id}/pay`, { checkNo: String(check++), date });
   };
@@ -299,7 +301,7 @@ export function addFinanceDemo(data, ctx) {
     prItems: [{ description: 'Laptop computer, Core i7, 16GB RAM, 512GB SSD', unit: 'unit', qty: 3, unitCost: 60000 }, { description: 'Laser printer, monochrome, duplex', unit: 'unit', qty: 2, unitCost: 18500 }],
     poItems: [{ description: 'Laptop computer, Core i7, 16GB RAM, 512GB SSD', unit: 'unit', qty: 3, unitCost: 58500, category: 'ppe', code: '10605030' }, { description: 'Laser printer, monochrome, duplex', unit: 'unit', qty: 2, unitCost: 17950, category: 'semi', code: '10405030' }],
   });
-  A.post(`/api/finance/dvs/${p2.dv.id}/certify`, { docsComplete: true, date: p2.payDate });
+  A.post(`/api/finance/dvs/${p2.dv.id}/certify`, { docsComplete: true, missingReason: DEMO_PAPERS, date: p2.payDate });
   H.post(`/api/finance/dvs/${p2.dv.id}/approve`);
   C.post('/api/finance/lddaps', { dvIds: [p2.dv.id], date: p2.payDate });
   const newProp = data.finProperty.filter((p) => p.source?.id === p2.iar.id);
@@ -320,7 +322,7 @@ export function addFinanceDemo(data, ctx) {
   });
   const iar3 = S.post('/api/finance/iars', { poId: p3.po.id, date: at(0.8), invoiceNo: 'DR-0773', inspectedBy: 'Engr. Paolo R. Sison', lines: [{ line: 0, qty: 40 }, { line: 1, qty: 25 }] });
   const dv3 = C.post('/api/finance/dvs', { fund: '01', payeeId: sp.agri.id, orsId: p3.po.ors.id, iarId: iar3.id, gross: iar3.total, nature: 'goods', mode: 'check', office: 'CA', date: at(0.82), particulars: `Partial payment for agricultural supplies per PO ${p3.po.no}, IAR ${iar3.no}`, submit: true, boxA: { name: 'Dr. Ramon Villareal', title: 'Dean, College of Agriculture' } });
-  A.post(`/api/finance/dvs/${dv3.id}/certify`, { docsComplete: true, date: at(0.84) });
+  A.post(`/api/finance/dvs/${dv3.id}/certify`, { docsComplete: true, missingReason: DEMO_PAPERS, date: at(0.84) });
 
   // A purchase request waiting for the head's approval, and one for the procurement unit.
   as(custodian('rosa').userId ? data.users.find((u) => u.id === custodian('rosa').userId) : sup).post('/api/finance/prs', { office: 'REG', fund: '05', date: at(0.9), purpose: 'Security paper and toner for transcripts and certifications', appRef: `APP ${at(0.9).slice(0, 4)}, item 21`, submit: true, items: planned('REG', [{ description: 'Security paper, A4, with dry seal watermark', unit: 'ream', qty: 20, unitCost: 1450 }, { description: 'Toner cartridge, laser printer', unit: 'piece', qty: 6, unitCost: 3900 }]) });

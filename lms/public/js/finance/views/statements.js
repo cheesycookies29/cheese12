@@ -89,6 +89,7 @@ function changesRows(c, comps) {
     <tr><td class="indent">Adjustment of net revenue recognized directly in net assets/equity</td>${cells(c.direct)}</tr>
     <tr><td class="indent">Surplus/(deficit) for the period</td>${cells(c.surplus)}</tr>
     <tr><td class="indent">Others</td>${cells(c.other)}</tr>
+    ${c.untagged && (tot(c.untagged) || c.entries.some((e) => e.tag === 'untagged')) ? html`<tr class="route-warn"><td class="indent">Entries to Accumulated Surplus/(Deficit) not yet tagged</td>${cells(c.untagged)}</tr>` : ''}
     <tr class="st-total"><td>Total changes in net assets/equity for the period</td>${cells(c.changes)}</tr>
     <tr class="st-grand"><td>Balance at ${toText}</td>${cells(c.ending)}</tr>`;
 }
@@ -99,7 +100,7 @@ const changesTable = (d) => html`<div class="table-scroll"><table class="table c
 const changesCsv = (d) => {
   const rows = (c) => {
     const r = (label, x) => [label, ...d.components.map(([k]) => x[k]), tot(x)];
-    return [r(`Balance at January 1, ${c.from.slice(0, 4)}`, c.beginning), r('Changes in accounting policy', c.policy), r('Prior-period errors', c.error), r('Restated balance', c.restated), r('Adjustment of net revenue recognized directly in net assets/equity', c.direct), r('Surplus/(deficit) for the period', c.surplus), r('Others', c.other), r('Total changes for the period', c.changes), r(`Balance at ${c.to}`, c.ending), r('Per the books', c.books), ['Difference', ...d.components.map(() => ''), c.difference]];
+    return [r(`Balance at January 1, ${c.from.slice(0, 4)}`, c.beginning), r('Changes in accounting policy', c.policy), r('Prior-period errors', c.error), r('Restated balance', c.restated), r('Adjustment of net revenue recognized directly in net assets/equity', c.direct), r('Surplus/(deficit) for the period', c.surplus), r('Others', c.other), ...(c.untagged && tot(c.untagged) ? [r('Not yet tagged', c.untagged)] : []), r('Total changes for the period', c.changes), r(`Balance at ${c.to}`, c.ending), r('Per the books', c.books), ['Difference', ...d.components.map(() => ''), c.difference]];
   };
   return [['Statement of Changes in Net Assets/Equity', d.fundName, `${d.from} to ${d.to}`], [], ['', ...d.components.map(([, l]) => l), 'Total'], ...rows(d.current), ...(d.previous ? [[], [`Previous year (${d.previous.from.slice(0, 4)})`], ...rows(d.previous)] : [])];
 };
@@ -121,10 +122,10 @@ export async function changesView(el, query) {
     ${d.funds.length ? html`<section class="card no-print"><h2>By fund cluster</h2><div class="table-scroll"><table class="table compact"><thead><tr><th>Fund cluster</th><th class="num">Beginning</th><th class="num">Prior-period adjustments</th><th class="num">Surplus/(deficit)</th><th class="num">Other changes</th><th class="num">Ending</th></tr></thead>
       <tbody>${d.funds.map((x) => html`<tr><td><a href="#/statements?st=changes&fund=${x.fund}&fy=${d.fy}${d.month ? `&month=${d.month}` : ''}">${x.fund} · ${x.name}</a></td><td class="num">${neg(x.beginning)}</td><td class="num">${neg(x.adjustments)}</td><td class="num">${neg(x.surplus)}</td><td class="num">${neg(x.other)}</td><td class="num">${neg(x.ending)}</td></tr>`)}</tbody></table></div></section>` : ''}
     <section class="card no-print"><h2>Entries that changed net assets/equity directly</h2>
-      <p class="muted small">Entries of the period that post to a net assets/equity account (3…), other than the year-end closing. Each is shown on the line its tag says. An entry posted to Accumulated Surplus/(Deficit) counts as a prior-period error until it is tagged; tag the entry that brought in the beginning balances as <em>Beginning balances (opening entry)</em>, so it is the balance at the start, not a change.</p>
+      <p class="muted small">Entries of the period that post to a net assets/equity account (3…), other than the year-end closing. Each is shown on the line its tag says. An entry made in Journal entries to Accumulated Surplus/(Deficit) shows as <em>not yet tagged</em> until you say what it is (a prior-period error, a change in policy, a transfer…); the notes for the year cannot be finalized until every one is tagged. Tag the entry that brought in the beginning balances as <em>Beginning balances (opening entry)</em>, so it is the balance at the start, not a change.</p>
       ${d.current.entries.length ? html`<div class="table-scroll"><table class="table compact"><thead><tr><th>JEV</th><th>Date</th><th>Particulars</th><th class="num">Amount</th><th>Shown as</th></tr></thead>
         <tbody>${d.current.entries.map((e) => html`<tr><td class="nowrap"><a href="#/journals/${e.journalId}">${e.jevNo}</a><small>Fund ${e.fund}</small></td><td class="nowrap">${fmtDate(e.date)}</td><td>${e.particulars}</td><td class="num">${neg(e.amount)}</td>
-          <td>${edit ? html`<select data-tag="${e.journalId}" aria-label="Shown as">${d.tags.filter(([k]) => k !== 'opening' || e.manual || e.tag === 'opening').map(([k, l]) => option(k, l, k === e.tag))}</select>${e.tagSet ? '' : html`<small>The default</small>`}` : tagLabel(e.tag)}</td></tr>`)}</tbody></table></div>`
+          <td>${edit ? html`<select data-tag="${e.journalId}" aria-label="Shown as">${e.tag === 'untagged' ? option('', 'Not yet tagged: choose', true) : ''}${d.tags.filter(([k]) => k !== 'opening' || e.manual || e.tag === 'opening').map(([k, l]) => option(k, l, k === e.tag))}</select>${e.tagSet ? '' : e.tag === 'untagged' ? html`<small class="route-warn">Not yet tagged</small>` : html`<small>The default</small>`}` : e.tag === 'untagged' ? 'Not yet tagged' : tagLabel(e.tag)}</td></tr>`)}</tbody></table></div>`
         : html`<p class="muted">None in this period.</p>`}
     </section>`);
   wirePeriod(el, 'changes');
@@ -194,6 +195,27 @@ const cashCsv = (d) => {
   r('Difference', cur.ending.difference, prev?.ending.difference);
   return out;
 };
+// The ties that test the classification: the NCA and TRA received against the subsidy income, and the
+// net cash from operating activities reconciled to the surplus/(deficit) (PPSAS 2).
+const cashChecks = (k) => {
+  const o = k.operating;
+  const flag = (x) => (x ? badge(`Difference ${num(x)}`, 'amber') : badge('Ties', 'green'));
+  return html`<h3 class="sub-h">Subsidy from the national government</h3>
+    <table class="table compact recon-sum"><tbody>
+      <tr><td>NCA and Tax Remittance Advices received, less NCA reverted (this statement)</td><td class="num">${num(k.subsidy.cash)}</td></tr>
+      <tr><td>Subsidy income (Statement of Financial Performance)</td><td class="num">${num(k.subsidy.income)}</td></tr>
+      <tr class="st-grand"><td>Difference</td><td class="num">${flag(k.subsidy.difference)}</td></tr></tbody></table>
+    <h3 class="sub-h">Net cash from operating activities and the surplus/(deficit)</h3>
+    <table class="table compact recon-sum"><tbody>
+      <tr><td>Surplus/(deficit) for the period</td><td class="num">${neg(o.surplus)}</td></tr>
+      <tr><td>Non-cash expenses (depreciation, impairment, losses)</td><td class="num">${neg(o.nonCash)}</td></tr>
+      ${o.workingCapital.map((x) => html`<tr><td>${x.label}</td><td class="num">${neg(x.amount)}</td></tr>`)}
+      <tr><td>Cash received or paid straight to net assets/equity</td><td class="num">${neg(o.equityCash)}</td></tr>
+      <tr class="st-total"><td>Net cash from operating activities, reconciled</td><td class="num">${neg(o.reconciled)}</td></tr>
+      <tr><td>Net cash from operating activities, this statement</td><td class="num">${neg(o.perStatement)}</td></tr>
+      <tr class="st-grand"><td>To explain</td><td class="num">${flag(o.difference)}</td></tr></tbody></table>
+    ${o.difference ? html`<p class="muted small">A difference here comes from items that are not operating cash: property bought on account, a gain on a disposal shown under investing, or a flow on the wrong line of the cash flow map. Explain it in the notes or correct the map.</p>` : ''}`;
+};
 const cashRecon = (d) => {
   const c = d.current;
   return html`<h2>Agreement with the books</h2>
@@ -206,7 +228,9 @@ const cashRecon = (d) => {
       <tr class="st-grand"><td>Difference</td><td class="num">${num(c.ending.difference)} ${c.ending.difference ? badge('Does not agree', 'red') : badge('Agrees', 'green')}</td></tr>
     </tbody></table>
     ${c.ending.difference ? html`<p class="notice bad">The statement does not agree with the trial balance by <strong>${num(c.ending.difference)}</strong>. Look for entries in the cash ledgers that are not in the statement.</p>` : ''}
-    <p class="muted small">${c.transfers} ${c.transfers === 1 ? 'entry' : 'entries'} only moved cash between cash accounts (deposits of collections, transfers, Tax Remittance Advices): not cash flows. ${c.traced ? `${c.traced} payment${c.traced === 1 ? '' : 's'} of accounts payable on a delivery (IAR) ${c.traced === 1 ? 'is' : 'are'} shown by what was delivered (property under investing). ` : ''}Entries with no cash (depreciation, deliveries, issues of supplies) are never in this statement.</p>`;
+    <p class="muted small">This is an arithmetic check: it holds whenever every cash line is in the statement. It does not show whether a flow is on the right line; the two ties below test that.</p>
+    ${c.checks ? cashChecks(c.checks) : ''}
+    <p class="muted small">${c.transfers} ${c.transfers === 1 ? 'entry' : 'entries'} only moved cash between cash accounts (deposits of collections, transfers): not cash flows. ${c.tras ? `${c.tras} Tax Remittance Advice${c.tras === 1 ? ' is' : 's are'} shown gross: the subsidy received under <em>Receipt of Tax Remittance Advices</em> and the taxes under remittances. ` : ''} ${c.traced ? `${c.traced} payment${c.traced === 1 ? '' : 's'} of accounts payable on a delivery (IAR) ${c.traced === 1 ? 'is' : 'are'} shown by what was delivered (property under investing). ` : ''}Entries with no cash (depreciation, deliveries, issues of supplies) are never in this statement.</p>`;
 };
 
 export async function cashFlowView(el, query) {

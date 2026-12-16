@@ -48,7 +48,7 @@ async function office(env) {
     const ors = await budget.post('/api/finance/obligations', { fund: '01', payeeId: payee.id, office: 'ADM', particulars: `Services ${amount}`, lines: [{ allotmentId: al.id, code, amount }] });
     await budget.post(`/api/finance/obligations/${ors.id}/obligate`, { date });
     const dv = await cash.post('/api/finance/dvs', { fund: '01', payeeId: payee.id, orsId: ors.id, gross: amount, nature, mode, office: 'ADM', particulars: `Payment ${amount}`, date, submit: true });
-    await acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, date });
+    await acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher', date });
     await head.post(`/api/finance/dvs/${dv.id}/approve`);
     return dv;
   };
@@ -253,11 +253,15 @@ test('PL-54: FAR No. 4 per fund and month, by allotment class and mode, with tax
   await f.cash.post('/api/finance/remittances', { month: '2026-08', fund: '01', ref: 'TRA-2026-08-01', date: '2026-08-09' });
   const r = await f.acct.get('/api/finance/cash-reports/far4?fund=01&period=month&month=2026-08');
   const [mooe] = r.doc.tables[0].rows;
-  assert.deepEqual(mooe.cells, ['MOOE · Maintenance and Other Operating Expenses', 9500, 0, 10600, 0, 1100, 21200]);
+  // MDS checks, commercial bank, ADA, Tax Remittance Advice, total: the taxes count once, when remitted.
+  assert.deepEqual(mooe.cells, ['MOOE · Maintenance and Other Operating Expenses', 9500, 0, 10600, 1100, 21200]);
   const h = Object.fromEntries(r.doc.header);
   assert.equal(h['NCA received this month'], 100000);
-  assert.equal(r.doc.tables[1].rows[0].cells[4], 1100);
+  assert.equal(r.doc.tables[1].rows[0].cells[5], 1100);
   assert.equal(r.doc.total, 9500 + 10600 + 1100);
+  assert.equal(h['Total disbursements this month'], r.doc.total);
+  assert.equal(r.doc.tables[0].foot[0].cells.at(-1), r.doc.total);
+  assert.equal(r.doc.ledger.agrees, true);
   assert.equal(r.doc.tables[2].rows.length, 2);
   await assert.rejects(f.cash.post('/api/finance/cash-reports/far4/certify', { fund: '01', month: '2026-08' }), (e) => e.status === 403);
   const v = await f.acct.post('/api/finance/cash-reports/far4/certify', { fund: '01', month: '2026-08' });
