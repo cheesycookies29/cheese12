@@ -79,6 +79,7 @@ export const DEFAULT_SETTINGS = {
     quizGraceSeconds: 30, // answers sent this long after the deadline still count (network delay; 0–300)
     absenceAlert: 3, // a parent's dashboard shows absences in red from this many in a term (1–30)
   },
+  examIntegrity: { pageLeaveLog: false, dpoReference: '', dpoName: '', retentionDays: 180 }, // Learn: the exam page-leave log, off until the DPO approves (server/exam-integrity.js)
   numbering: structuredClone(DEFAULT_NUMBERING), // shared/numbering.js
   systems: defaultSystemSettings(), // other systems on the ATLAS home page: { status: soon | live | hidden, url }
   sso: mergeSso(), // single sign-on with Keycloak (server/sso.js); the client secret is in OIDC_CLIENT_SECRET, never here
@@ -119,6 +120,7 @@ export function emptyData() {
     assignments: [], // tasks (hand in work) and quizzes (questions, auto-graded)
     submissions: [], // work handed in for tasks
     attempts: [], // quiz attempts
+    rubrics: [], examAccess: [], examEvents: [], // Learn: teachers' rubric bank (server/rubrics.js); quiz access codes and the page-leave log (server/exam-integrity.js)
     activityTypes: structuredClone(DEFAULT_ACTIVITY_TYPES),
     gradingPolicy: structuredClone(DEFAULT_GRADING_POLICY), // Learn's grading policy: fixed school-wide types, or teachers set their class's within limits (server/learn-grading.js)
     gradePolicyTerms: [], // the grading policy each term keeps from its first day of classes (types, weights, limits)

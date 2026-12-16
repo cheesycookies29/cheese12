@@ -181,6 +181,16 @@ The result: while the enrollment window is open, students see the open sections 
 
 A teacher cannot be given two sections that meet at the same time. Once students have enrolled, the section's course and term can no longer change.
 
+### Copy class content from one section to another
+
+Teachers copy their own classes' content in Learn. When a section changes hands, or a new teacher should start from a colleague's section of the same course, you can copy it for them.
+
+1. Open **Admin panel → Sections**, open the section that should receive the content and choose **Copy or back up content**.
+2. Under **Copy from a class**, pick another section of the same course, this term or an earlier one.
+3. Untick what should not come along, choose whether the dates **move to this term** or are **cleared**, and choose **Copy into this class**.
+
+Lessons, resources, assignments and quizzes arrive as drafts for the section's teacher to check and publish. Students' work, scores, attempts and attendance are never copied. **Save as a file** and **Bring in a file** keep a section's content as a backup file or bring one in. The file holds quiz answer keys: keep it safe.
+
 ### Keep the catalog
 
 - **Courses**: choose **+ Add course**. Give the **Code**, **Title**, **Units**, the **Prerequisites (must be passed first)** and the **Programs that take this course**. A course with sections cannot be deleted; set its **Status** to *Retired (no new sections)* instead.

@@ -118,6 +118,41 @@ Students hand in text, a file or a link. Use **Edit** or **Delete** at the top o
 
 The student sees the score and your feedback. To send work back so the student can hand it in again, leave the score blank and save.
 
+### Mark with a rubric
+
+A rubric is a marking guide: criteria down the page (for example *Understanding*, *Organization*), levels across (*Excellent* to *Needs work*), each level with points and a line that says what work at that level looks like. Students see it before they start, and their marked copy afterwards.
+
+**Build one.** Rubrics are kept in your own bank, to use in any class.
+
+1. In Learn, choose **Rubrics** in the menu, then **New rubric**.
+2. Type the **Title** and, if you like, **What it is for**.
+3. For each criterion, type its name, then each level's name, points and what work at that level looks like. **Add a level** and **Add a criterion** add more; the arrows move a criterion up or down. The total at the bottom is the highest level of every criterion added together.
+4. Choose **Create rubric**.
+
+![Your rubric bank, with the rubrics the school shares](teacher-rubrics.jpg)
+
+On the list, **Duplicate** makes a copy to adapt. Under **Shared by the school** are rubrics every teacher may use: choose **Copy to my rubrics** to change one. To offer one of yours to the whole school, open it with **Edit** and tick **Offer this rubric to the school**; an administrator decides whether to share it.
+
+**Attach it to an assignment.**
+
+1. Open the assignment and choose **Attach a rubric** (**Rubric** once it has one).
+2. Pick the rubric. Leave **Scale to the activity's points** ticked to turn the rubric's points into the assignment's points (a 20-point rubric on a 50-point assignment: 16 of 20 becomes 40). Untick it to use the rubric's own points as the score.
+3. Choose **Save**.
+
+The rubric is copied into the assignment. Changing or deleting it later in **Rubrics** never changes this assignment, and once work is marked with it, it stays as it is.
+
+**Mark with it.**
+
+1. Choose **Grade** next to a student (**Mark with rubric** on an activity done in class).
+2. Choose one level for each criterion. The **Score** fills in as you go; a comment under a criterion is optional.
+3. Add overall **Feedback** and choose **Save**.
+
+![Marking handed-in work with a rubric](teacher-rubric-grade.jpg)
+
+The student sees which level you chose for each criterion, your comments and the score. You may still type a different score by hand: the student then sees that score without the marked rubric.
+
+An **Essay** question in a quiz can have a rubric too: in the quiz builder, pick it in the question's **Rubric** list. When you score the essay you choose levels the same way, and the result is scaled to the question's points.
+
 ### Score work done in class
 
 For an activity marked **Done in class**, nobody hands anything in, so nobody shows as *Missing*.
@@ -153,6 +188,48 @@ For an activity marked **Done in class**, nobody hands anything in, so nobody sh
 Check the added questions, then save the quiz as usual.
 
 Everything but essays is scored automatically. On the quiz's page, **Edit** changes it, **Delete** removes it with every attempt, and **Results** shows how it went.
+
+### Make an exam harder to copy
+
+Under **Exam integrity** in the quiz builder:
+
+- **Shuffle the choices.** Each student sees the choices of every question in a different order. (**Shuffle question order for each student**, under **Details**, does the same for the questions.)
+- **One question at a time.** Only one question is on the screen, with **Previous** and **Next**. Tick **No going back** as well and a student cannot return to a question after **Next**.
+- **Ask for full screen.** The browser is asked to fill the screen when the student starts. A student can leave full screen at any time; they are then reminded to return.
+- **Access code (optional).** Students must type it to start. Give it out in the room when the exam begins. It shows only to you, on the quiz's page.
+- **Record when a student leaves the page.** Available only when your school has switched it on with its Data Protection Officer's approval. See the note below.
+
+**Question pools** give each student different questions on the same topic:
+
+1. Under **Question pools**, choose **Add a pool** and type its name.
+2. On each question that belongs to it, pick the pool in the question's **Pool** list. Give every question in a pool the same points.
+3. Beside the pool, type how many questions **Each student gets**.
+
+Each student gets that many questions from the pool, picked at random when they start, and keeps them for that attempt. The quiz's points count only the questions a student gets. In **Results**, **Review** shows the questions that student got.
+
+![Exam integrity options and a question pool in the quiz builder](teacher-quiz-integrity.jpg)
+
+> **Important:** No web page can stop a student from opening another application, another device, a phone or a book. ATLAS does not lock the computer, and no browser can. These options make copying harder and less useful; they do not replace a proctor in the room. For a high-stakes exam, hold it in a laboratory with someone watching.
+
+**The page-leave log.** When it is on for a quiz, ATLAS records the times a student's quiz page stops being in front (another tab, window or application) and when full screen is left, and shows them on the student's attempt under **Leaving the page**; **Results** shows *Left the page N times*. Students are told on the quiz's start page before they begin. The log shows only that the page was not in front: a notification, a dropped connection or a phone call looks the same. Use it to ask a student what happened, never as proof on its own.
+
+### Copy or back up a class's content
+
+Bring last term's lessons, resources, assignments and quizzes into a new class instead of building them again.
+
+1. Open the new class and choose **Copy or back up content**.
+2. Under **Copy from a class**, pick one of your other classes, this term or an earlier one.
+3. Under **Bring in**, untick what you do not want: **Lessons**, **Resources**, or **Assignments and quizzes** (with their questions, settings and rubrics).
+4. Under **Dates of assignments and quizzes**, choose **Move them to this term** (every date moves by the number of days between the two terms' first days, so check that none lands on a holiday or a weekend) or **Clear them**.
+5. Choose **Copy into this class**.
+
+![Copy or back up content: pick the class to copy from](teacher-copy-content.jpg)
+
+Everything arrives as a **draft**, hidden from students until you publish it. Only content is copied: never students' work, scores, quiz attempts, attendance, announcements or access codes. Copying twice adds everything twice; delete what you do not need.
+
+**Save as a file** downloads the whole class as one file to keep as a backup or give to another teacher; **Bring in a file** adds such a file to this class, under the same rules. The file holds the answer keys of your quizzes: keep it where students cannot reach it. Resource files are included up to 10 MB in all; larger ones are named when you save and must be uploaded again by hand.
+
+You can copy only between classes you teach or taught. To take over a class from another teacher, ask them for their file, or ask the registrar's office to copy it for you.
 
 ### Score essays and review a quiz
 
@@ -248,6 +325,7 @@ You can also write one to one to your students and to their parents and guardian
 |---|---|---|
 | Learn | Home | What is waiting to be graded, the sections you teach, today's classes, events and news |
 | Learn | My sections | Your sections this term (**Show past terms** for earlier ones); each opens its announcements, lessons, resources, activities, attendance, grades (with **How the grade is weighted**) and class list; **Import content** on Lessons and Activities brings in a Moodle backup, Moodle XML questions or a CSV |
+| Learn | Rubrics | Your rubric bank: build marking guides, copy the ones the school shares, and attach them to assignments and essay questions |
 | Learn | Calendar | Your sections' meetings and due dates, exams, holidays, school events and term dates; subscribe from your phone |
 | Learn | Schedule | Your weekly teaching timetable |
 | Learn | News & events | School news (react and comment) and upcoming events |
@@ -271,6 +349,18 @@ The server starts the clock when the student chooses **Start quiz** and refuses 
 
 **How are *Several answers* questions scored?**
 With partial credit: each right pick adds, each wrong pick takes away. Short answers ignore capital letters and extra spaces.
+
+**Can ATLAS lock a student's computer during an exam?**
+No, and no web page can. A browser cannot stop a student from opening another application or picking up a phone. ATLAS offers what honestly helps: shuffled questions and choices, question pools, one question at a time, an access code, a full-screen request and, if your school's Data Protection Officer has approved it, a log of the times the quiz page was left. See [Make an exam harder to copy](#make-an-exam-harder-to-copy).
+
+**Why can't I tick *Record when a student leaves the page*?**
+Your school has not switched the page-leave log on. It is personal data about how students behave, so an administrator switches it on only with the Data Protection Officer's approval (**Admin panel → Settings & branding → Exam integrity**).
+
+**I changed a rubric. Did work I already marked change?**
+No. Attaching a rubric copies it into the assignment or question. Changes in **Rubrics** affect only where you attach it afterwards.
+
+**Will copying a class copy my students' scores?**
+No. Only lessons, resources, assignments and quizzes are copied, as drafts. See [Copy or back up a class's content](#copy-or-back-up-a-class-s-content).
 
 **A student asks to hand in again after I scored the work.**
 Students cannot replace scored work. Open the work, clear the score and save: it goes back to the student, who can hand it in again.

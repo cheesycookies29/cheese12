@@ -86,6 +86,10 @@ At the top of **Create Student Account**, **Get the form** downloads the enrollm
 
 Your work then shows under **Your work** as *Handed in*. Until your teacher scores it, you can change it: edit the form under **Hand in again** and choose **Replace my work**. Once it is scored, you see the score and your teacher's feedback, and it can no longer be replaced.
 
+If the assignment has a **Rubric**, it shows under the instructions: the criteria your teacher marks, and what each level looks like. Read it before you start. Once your work is scored, the same place shows **How your work was marked**: the level your teacher chose for each criterion, with any comment.
+
+![How your work was marked: the level given for each criterion](student-rubric.jpg)
+
 > **Note:** After the due date you can hand in only if the assignment says *Late work accepted*; that work is marked *Late*.
 
 An activity marked **Done in class** (a recitation, seatwork or laboratory) has nothing to hand in: your teacher enters your score, and it shows on the activity and in your grades. It never shows as missing.
@@ -96,6 +100,14 @@ An activity marked **Done in class** (a recitation, seatwork or laboratory) has 
 2. Check the time limit and attempts, then choose **Start quiz** (or **Start another attempt**).
 3. Answer each question. For *Choose all that apply*, tick every right choice; wrong ticks take points away.
 4. Choose **Submit** and confirm. If some questions are unanswered, ATLAS tells you how many first.
+
+The quiz's start page tells you how it runs before you begin:
+
+- **An access code.** Your teacher gives it out, usually in the room. Type it when you choose **Start quiz**.
+- **One question at a time.** Use **Next** and **Previous**. If the page says you cannot go back, answer each question before you choose **Next**.
+- **A different order.** Your questions and choices may be in a different order from your classmates', and you may get different questions.
+- **Full screen.** The quiz asks to fill your screen. Stay in full screen until you submit; if you leave it, choose **Return to full screen**.
+- **Leaving this page is recorded.** Some quizzes record the times you switch to another tab, window or application, and show them to your teacher. The start page always says so before you begin. ATLAS records times only: never your screen, your camera, your keys or what you opened.
 
 The highest score of your attempts counts (**Counts toward your grade**). Depending on the quiz, the correct answers appear right after you submit, after the quiz closes, or never. While you still have attempts left you see your score only; the correct answers come once no attempts are left or the quiz closes.
 
@@ -270,6 +282,9 @@ Final grades in Learn are percentages. Academic turns them into the grading scal
 
 **I lost my place in a quiz. Did I lose my answers?**
 No. Answers save as you go. Open the quiz again to carry on while time is left; when time runs out, what you saved is submitted.
+
+**Does ATLAS watch me during a quiz?**
+ATLAS never uses your camera or microphone and never records your screen or what you type outside your answers. If your school has allowed it and your teacher has switched it on, a quiz records the times its page was not in front of you, and its start page says so before you begin. If you had to leave the page for a good reason (a dropped connection, a call), tell your teacher.
 
 **Why can't I see the correct answers of a quiz?**
 Your teacher chooses when they appear: right after you submit, after the quiz closes, or never (score only). Even with *right after you submit*, they wait until you have no attempts left or the quiz closes, so that a second attempt is still your own work. Until then the answer key is never sent to your computer.

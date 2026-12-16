@@ -330,6 +330,34 @@ Choose **Faculty evaluation export** under **Enrollment**: a term's sections, su
 
 The colour changes on screen as you choose it, so you can try themes before saving. A new numbering format applies to new records only, and never gives a number that is already in use.
 
+### Decide whether quizzes may record students leaving the page
+
+Teachers can always make a quiz harder to copy: shuffle questions and choices, draw questions from pools, show one question at a time, ask for full screen and set an access code. None of these needs you. One option does: the **page-leave log**, which records the times a student's quiz page stops being in front (another tab, window or application) and when full screen is left, and shows them to the teacher. That is personal data about how students behave, so it is **off** until an administrator switches it on with the Data Protection Officer's approval.
+
+1. Have the school's Data Protection Officer approve it first. A privacy impact assessment and a notice to students are the usual steps under the Data Privacy Act of 2012.
+2. Choose **Settings & branding** and scroll to **Exam integrity**.
+3. Tick **Let teachers record when students leave the quiz page**.
+4. Type the **DPO approval reference** (the memo or approval number) and the **Data Protection Officer**'s name. ATLAS refuses to switch the log on without both.
+5. Set **Keep the log for (days)**: 30 to 730, 180 by default. Older entries are deleted.
+6. Choose **Save exam integrity**, then **Switch on**.
+
+![Settings & branding → Exam integrity: the page-leave log and its approval](admin-exam-integrity.jpg)
+
+The card then shows who switched it on, when, and under which approval; the same is in the audit log. Each teacher still chooses it quiz by quiz, and students are told on the quiz's start page before they begin. ATLAS records times only: never the screen, the camera, keys typed or what was opened.
+
+To switch it off, untick the box and save: nothing more is recorded, whatever a quiz asks for. **Delete what was recorded** then removes the entries already kept.
+
+> **Important:** No web page can stop a student from opening another application, a phone or a book, and ATLAS does not claim to lock a computer. The log shows only that the quiz page was not in front, which a notification or a dropped connection also causes. It is a reason to ask, not proof.
+
+### Share a rubric with every teacher
+
+Teachers build rubrics (marking guides) in Learn and may offer one to the school.
+
+1. Choose **Settings & branding** and scroll to **Rubrics shared with every teacher**.
+2. **View** shows a rubric. Choose **Share with every teacher** on one marked *Offered*.
+
+Every teacher then finds it under **Rubrics → Shared by the school** and can use it or copy it to adapt. **Stop sharing** takes it out of that list; assignments that already use it keep their copy.
+
 ### Lead with your school's name and seal
 
 By default ATLAS's mark and name lead every screen, with your school's name beside them. Your school can lead instead, with ATLAS only as a small credit.
@@ -832,6 +860,9 @@ When someone reports a message, you are told on the bell and it waits under **Re
 | Elsewhere | ATLAS home | The ATLAS home page, in a new tab |
 
 ## Questions
+
+**Can ATLAS lock students' computers during an online exam?**
+No, and no web page can: a browser cannot stop someone opening another application or using a phone. ATLAS gives teachers honest options (shuffling, question pools, one question at a time, access codes, a full-screen request) and, with the Data Protection Officer's approval, a log of the times the quiz page was left. See [Decide whether quizzes may record students leaving the page](#decide-whether-quizzes-may-record-students-leaving-the-page).
 
 **Which account types are there, and where are they made?**
 

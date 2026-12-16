@@ -242,6 +242,13 @@
   "wait": 1000
  },
  {
+  "file": "admin-exam-integrity.jpg",
+  "user": "admin",
+  "url": "/admin#/settings",
+  "scroll": "#exam-integrity",
+  "wait": 1500
+ },
+ {
   "file": "admin-config.jpg",
   "user": "admin",
   "url": "/admin#/config?module=people",
@@ -368,6 +375,17 @@
    "text=IT201 A",
    ".tabs >> text=Activities",
    "text=Quiz 1: Classes and objects"
+  ],
+  "wait": 900
+ },
+ {
+  "file": "student-rubric.jpg",
+  "user": "student.demo",
+  "url": "/lms/#/classes",
+  "click": [
+   "text=IT201 A",
+   ".tabs >> text=Activities",
+   "text=Reflection: Why we test our code"
   ],
   "wait": 900
  },
@@ -503,6 +521,25 @@
   "wait": 900
  },
  {
+  "file": "teacher-rubrics.jpg",
+  "user": "teacher.demo",
+  "url": "/lms/#/rubrics",
+  "wait": 900
+ },
+ {
+  "file": "teacher-rubric-grade.jpg",
+  "user": "teacher.demo",
+  "url": "/lms/#/classes",
+  "click": [
+   "text=IT201 A",
+   ".tabs >> text=Activities",
+   "text=Reflection: Why we test our code",
+   "[data-grade]",
+   ".modal .rubric-crit:nth-of-type(1) label:nth-of-type(2)"
+  ],
+  "wait": 900
+ },
+ {
   "file": "teacher-paste-questions.jpg",
   "user": "teacher.demo",
   "url": "/lms/#/classes",
@@ -512,6 +549,33 @@
    "text=New quiz or exam",
    "#paste-q",
    "fill:.modal textarea[name=text]|What does CPU stand for?\nA. Central Processing Unit\nB. Computer Personal Unit\nANSWER: A\n\nA class can have more than one constructor.\nANSWER: TRUE\n\nWhich are access modifiers in Java?\nA. public\nB. static\nC. private\nANSWER: A, C"
+  ],
+  "wait": 900
+ },
+ {
+  "file": "teacher-quiz-integrity.jpg",
+  "user": "teacher.demo",
+  "url": "/lms/#/classes",
+  "click": [
+   "text=IT201 A",
+   ".tabs >> text=Activities",
+   "text=Quiz 2: Collections",
+   "a.btn >> text=Edit"
+  ],
+  "scroll": "#pools",
+  "viewport": {
+   "width": 1280,
+   "height": 1150
+  },
+  "wait": 900
+ },
+ {
+  "file": "teacher-copy-content.jpg",
+  "user": "teacher.demo",
+  "url": "/lms/#/classes",
+  "click": [
+   "text=IT201 A",
+   "#class-content"
   ],
   "wait": 900
  },

@@ -13,6 +13,7 @@ import { has, isTeacher, classLabel, gradeText } from '../common.js';
 import { classTiles, activityHref } from './home.js';
 import { REGISTRATION_STATUS, REGISTRATION_KIND } from '/shared/fees.js';
 import { classWeights } from './class-grading.js';
+import { classContentDialog } from '../../class-content.js';
 
 // A student's registration for the term (Academic): a quiet badge beside the name. Grade them as
 // usual; only the officially enrolled have their grades posted to the record.
@@ -75,8 +76,10 @@ export async function classView(el, { id, tab }) {
     <nav class="crumbs"><a href="#/classes">${isTeacher() ? 'My sections' : 'My classes'}</a>${icon('chevronRight', 14)}<span class="cur">${classLabel(c)}</span></nav>
     ${classHeader(c)}
     ${c.enrollment?.status === 'completed' ? html`<div class="notice ok">${icon('checkCircle')}<p>This class is finished. Final grade: ${gradeText(c.enrollment.finalGrade, c.enrollment.passed)}</p></div>` : ''}
+    ${isTeacher() ? html`<div class="actions end" style="margin:-4px 0 10px"><button class="btn sm" id="class-content">${icon('layers', 15)} Copy or back up content</button></div>` : ''}
     ${tabs.length ? html`<nav class="tabs">${tabs.map(([k, label, ic]) => html`<a href="#/classes/${id}/${k}" class="${k === active ? 'active' : ''}">${icon(ic, 16)} ${label}</a>`)}</nav>` : ''}
     <div id="tab"></div>`);
+  el.querySelector('#class-content')?.addEventListener('click', () => classContentDialog('/api/classes', id, () => classView(el, { id, tab })).catch((err) => toast(err.message, 'error')));
   const box = el.querySelector('#tab');
   const render = { announcements, lessons, resources, activities, attendance, grades, people }[active];
   if (render) await render(box, c);
