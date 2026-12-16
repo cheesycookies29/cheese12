@@ -300,7 +300,8 @@ test('a purchase request comes from the office\'s PPMP and is blocked when it go
   const po = (appRef) => f.supply.post('/api/finance/pos', { supplierId: f.supplier.id, deliveryDate: '2026-08-20', date: '2026-08-10', appRef, items: [{ description: 'Service', unit: 'lot', qty: 1, unitCost: 1000, category: 'service', code: '50203010' }] });
   await assert.rejects(po(''), /Annual Procurement Plan/);
   await assert.rejects(po('APP 2026, item 9'), /is not a line of the approved APP \(APP-2026-v2\)/);
-  assert.equal((await po('app-2026-0003')).appRef, 'APP-2026-0003');
+  await assert.rejects(po('app-2026-0003'), /over the plan.*₱0\.00 left on this line/); // the projector line is all requested (QA 2026-12)
+  assert.equal((await po('app-2026-0001')).appRef, 'APP-2026-0001');
   // The request shows on the plan: what each line has used and has left.
   const detail = await f.teach.get(`/api/finance/ppmps/${v4.id}`);
   assert.deepEqual(detail.items.map((i) => [i.usedQty, i.leftQty, i.appRef]), [[140, 60, 'APP-2026-0001'], [10, 10, 'APP-2026-0002'], [1, 0, 'APP-2026-0003']]);

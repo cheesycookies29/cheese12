@@ -33,7 +33,7 @@ export function addPlanningDemo({ Y, S, H, as, users, sup, it, data, start, amen
   const ccs = [
     stock(it.paper, 600, 245, 1, '13111203-CF-P01'), stock(it.legal, 240, 265, 1, '13111203-CF-P02'), stock(it.pen, 80, 180, 1, '44121706-BP-B01'),
     stock(it.ink, 120, 395, 1, '44103105-IN-B01'), stock(it.folder, 100, 120, 1, '44122011-FO-L01'),
-    L('Laptop computer, Core i7, 16GB RAM, 512GB SSD', 'unit', 3, 60000, '10605030', 2, { mode: 'Competitive Bidding' }),
+    L('Laptop computer, Core i7, 16GB RAM, 512GB SSD', 'unit', 3, 60000, '10605030', 2, { mode: 'Small Value Procurement' }),
     L('Internet subscription, computing laboratories', 'month', 12, 18500, '50205030', 1, { mode: 'Direct Contracting' }),
     L('Repair of laboratory air-conditioning units', 'lot', 1, 85000, '50213050', 3),
   ];

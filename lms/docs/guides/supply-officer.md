@@ -115,7 +115,7 @@ The PO links back to the abstract, the RFQ and the PR. Remove a line to order it
 5. Optionally, enter the quotations under **Abstract of quotations (optional)**.
 6. Choose **Save PO**.
 
-ATLAS refuses a mode whose ceiling the order exceeds (Small Value Procurement and Direct Acquisition), and a blacklisted supplier. You can also choose **New PO** on **Purchase orders** to order without a PR; then type the **APP reference** yourself. Once the year has an approved APP in ATLAS, it must be the reference number of one of its lines (for example *APP-2026-0014*).
+The PO orders the PR's lines: a line can order less than the request, at a lower or higher unit price, but ATLAS refuses a line that is not on the PR, more than the quantity requested, or more than the line's estimated cost. It also refuses a mode whose ceiling the order exceeds (Small Value Procurement and Direct Acquisition), and a blacklisted supplier. You can also choose **New PO** on **Purchase orders** to order without a PR; then type the **APP reference** yourself. Once the year has an approved APP in ATLAS, it must be the reference number of one of its lines (for example *APP-2026-0014*), and the order cannot be more than what is left of that line; it counts against the office's PPMP line like a purchase request.
 
 > **Note:** Nothing is bought outside the approved Annual Procurement Plan (RA 12009). A PR is made from the lines of the office's approved PPMP and cannot go over what is left of a line; its APP reference is filled in from the APP. It prints on the PR and the PO. There is no switch to turn this off; an urgent purchase outside the plan needs an approved amendment of the PPMP and the APP first.
 
@@ -228,7 +228,7 @@ Shortages are booked as a loss of assets and overages as miscellaneous income. R
 3. **Transfer**: pick the new custodian and give the reason (PTR/ITR).
 4. **Return**: pick the condition (*Serviceable*, *Unserviceable*, *For repair*).
 
-Issuing semi-expendable property charges it to expense (COA Circular 2022-004). A return of semi-expendable property gets a Receipt of Returned Semi-expendable Property (**RRSP**) number, shown on the property card. Issuing it again later is a **re-issue** on a new ICS; it is not charged to expense again. The employee sees what is in their custody under **My accountabilities**. Use **Register existing property** only for property already in the books; new purchases are registered when their delivery is accepted.
+Each issue, transfer or return is dated today or earlier, and not before the item was acquired or the last entry on its property card (the registers read the card in date order). Issuing semi-expendable property charges it to expense (COA Circular 2022-004). A return of semi-expendable property gets a Receipt of Returned Semi-expendable Property (**RRSP**) number, shown on the property card. Issuing it again later is a **re-issue** on a new ICS; it is not charged to expense again. The employee sees what is in their custody under **My accountabilities**. Use **Register existing property** only for property already in the books; new purchases are registered when their delivery is accepted.
 
 ### Dispose of property (IIRUP)
 
