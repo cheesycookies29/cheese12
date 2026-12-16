@@ -253,7 +253,7 @@ test('a fund 01 payment from the MDS account never uses the unused cash of an NC
     const ors = await f.budget.post('/api/finance/obligations', { fund: '01', payeeId: janitor.id, office: 'ADM', particulars: `Services ${amount}`, lines: [{ allotmentId: al.id, code: '50212020', amount }] });
     await f.budget.post(`/api/finance/obligations/${ors.id}/obligate`, { date });
     const dv = await f.cash.post('/api/finance/dvs', { fund: '01', payeeId: janitor.id, orsId: ors.id, gross: amount, nature: 'services', mode: 'check', office: 'ADM', particulars: `Payment ${amount}`, date, submit: true });
-    await f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, date });
+    await f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher', date });
     await f.head.post(`/api/finance/dvs/${dv.id}/approve`);
     return dv;
   };
