@@ -106,11 +106,23 @@ From a voucher you can open its payee's card (**Card file**) to see everything p
 
 To refuse, choose **Do not approve** and give the reason; the item stays on the books. You cannot approve a disposal you reported yourself.
 
+### Approve a report of unserviceable semi-expendable property (IIRUSP)
+
+Semi-expendable property (chairs, cabinets, printers below ₱50,000) is reported on an IIRUSP, several items on one report (COA Circular 2022-004).
+
+1. On the **Dashboard**, **Waiting for you** lists the IIRUSPs to approve; or open **Disposals (IIRUSP)** → **Waiting for approval**.
+2. Open the report. Check each item's mode of disposal (destruction, sale, transfer or other), the appraised value, who inspected the items and when, and who reported them. **Print IIRUSP** shows the form.
+3. Choose **Approve disposal** and the date. All the items on the report come off the books.
+
+To refuse, choose **Do not approve** and give the reason; the items stay on the books. You cannot approve a report you made yourself. Once approved, the printed IIRUSP carries your name under *Approved by*.
+
+![An IIRUSP waiting for the approving officer](approver-iirusp.jpg)
+
 ## Screens at a glance
 
 | Screen | What it is for |
 |---|---|
-| Dashboard | **Waiting for you**: vouchers to approve (Box D), purchase requests, abstracts of quotations to award and purchase orders to approve; cash, budget and collections at a glance |
+| Dashboard | **Waiting for you**: vouchers to approve (Box D), purchase requests, abstracts of quotations to award, purchase orders and disposals (IIRUP, IIRUSP) to approve; cash, budget and collections at a glance |
 | Find a document | Look up any document by its number, a check number or a name |
 | Card file | Suppliers, employees and officers, with what was paid to them (view) |
 | Journal entries | The books (view) |
@@ -130,7 +142,8 @@ To refuse, choose **Do not approve** and give the reason; the item stays on the 
 | Inventory reports | RSMI and physical count (view) |
 | Property | The school's property and custodians (view) |
 | Depreciation | Monthly depreciation (view) |
-| Property reports | Physical count reports of property |
+| Property reports | Physical count reports of property, the RegSPI and the RSPI |
+| Disposals (IIRUSP) | Approve reports of unserviceable semi-expendable property |
 | Disbursement vouchers | Approve vouchers (Box D) |
 | LDDAP-ADA | ADA lists sent to the bank (view) |
 | Unreleased checks | Checks not yet received by the payee (view) |

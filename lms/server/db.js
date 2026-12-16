@@ -189,6 +189,7 @@ export function emptyData() {
     finItems: [], finStock: [], finPrs: [], finPos: [], finIars: [], finRis: [], finCounts: [], // procurement and inventory
     finRfqs: [], finAbstracts: [], // requests for quotation and abstracts of quotations (finance-rfq.js)
     finProperty: [], finDepRuns: [], // PPE and semi-expendable property
+    finIirusps: [], // reports of unserviceable semi-expendable property (IIRUSP), several items each
     finDvs: [], finLddaps: [], finLiquidations: [], finRemittances: [], finBankRecons: [], // disbursement
     finBooklets: [], finReceipts: [], finRcds: [], finRevenueTargets: [], // revenue
     finAudit: [], // who did what in Finance

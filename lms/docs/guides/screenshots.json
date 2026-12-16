@@ -1025,6 +1025,37 @@
   "wait": 1000
  },
  {
+  "file": "supply-officer-iirusp.jpg",
+  "user": "supply.demo",
+  "url": "/finance/#/iirusps",
+  "click": [
+   "tr[data-href] >> nth=0"
+  ],
+  "wait": 1000
+ },
+ {
+  "file": "supply-officer-iirusp-new.jpg",
+  "user": "supply.demo",
+  "url": "/finance/#/iirusps",
+  "click": [
+   "#new",
+   "#iirusp-items input[type=checkbox] >> nth=0"
+  ],
+  "wait": 1000
+ },
+ {
+  "file": "supply-officer-regspi.jpg",
+  "user": "supply.demo",
+  "url": "/finance/#/property-reports?type=regspi",
+  "wait": 1000
+ },
+ {
+  "file": "supply-officer-rspi.jpg",
+  "user": "supply.demo",
+  "url": "/finance/#/property-reports?type=rspi",
+  "wait": 1000
+ },
+ {
   "file": "supply-officer-rfq.jpg",
   "user": "supply.demo",
   "url": "/finance/#/rfqs",
@@ -1071,6 +1102,15 @@
   "file": "approver-find.jpg",
   "user": "head.demo",
   "url": "/finance/#/find?q=Agri",
+  "wait": 1000
+ },
+ {
+  "file": "approver-iirusp.jpg",
+  "user": "head.demo",
+  "url": "/finance/#/iirusps?status=reported",
+  "click": [
+   "tr[data-href] >> nth=0"
+  ],
   "wait": 1000
  },
  {

@@ -1,11 +1,12 @@
 // Printable forms on A4, laid out after the GAM Volume II appendices: JEV (36), ORS (11) / BURS
 // (14), DV (32), PR (60), PO (61), IAR (62), RIS (63), PAR (73), ICS (59), RCD (26), LDDAP-ADA
-// (42), the official receipt (AF 51) and BIR Form 2307 (certificate of creditable tax withheld).
+// (42), the official receipt (AF 51) and BIR Form 2307 (certificate of creditable tax withheld); and
+// the IIRUSP of COA Circular 2022-004 (semi-expendable property, on A4 landscape).
 import { api } from '../../api.js';
 import { pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { html, mount, fmtDate } from '../../ui.js';
-import { amountInWords, APPENDIX, fundName } from '/shared/finance.js';
+import { amountInWords, APPENDIX, fundName, SEMI_ANNEX } from '/shared/finance.js';
 import { fin, num, isStaff } from '../state.js';
 import { RFQ_FORMS, RFQ_BACK } from './rfq.js';
 
@@ -122,6 +123,34 @@ const FORMS = {
   async ics(id) {
     return FORMS.par(id);
   },
+  async iirusp(id) {
+    const r = await api.get(`/api/finance/iirusps/${id}`);
+    const live = r.items.filter((i) => i.status !== 'withdrawn');
+    const mark = (i, c) => (i.column === c ? (c === 'other' ? i.modeLabel : '1') : '');
+    const ord = (n) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
+    const day = (d) => (d ? `${ord(Number(d.slice(8, 10)))} day of ${new Date(`${d}T00:00:00`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })}` : '____ day of ______________');
+    const status = { reported: 'Waiting for approval: not yet approved', 'not-approved': `Not approved: ${r.decision?.reason || ''}`, withdrawn: 'Withdrawn' }[r.status];
+    return html`<div class="f-landscape">
+      <div class="f-appendix">Annex ${SEMI_ANNEX.iirusp}</div>
+      <header class="f-head"><h1>Inventory and Inspection Report of Unserviceable Semi-expendable Property</h1><div>As at ${long(r.inspectedOn || r.date)}</div>
+        <div class="f-entity"><span>Entity name: <strong>${fin.settings.entity.name}</strong></span><span>Fund cluster: <strong>${r.fund} · ${fundName(r.fund)}</strong></span></div>
+        <div class="f-meta"><span>IIRUSP no.: <strong>${r.no}</strong></span><span>Date: <strong>${long(r.date)}</strong></span></div></header>
+      ${status ? html`<p class="f-status">${status}</p>` : ''}
+      <table class="f-table"><tbody><tr><td class="center"><strong>${r.officer.name}</strong><br /><span class="f-small">(Name of accountable officer)</span></td><td class="center"><strong>${r.officer.title}</strong><br /><span class="f-small">(Designation)</span></td><td class="center"><strong>${r.officer.station}</strong><br /><span class="f-small">(Station)</span></td></tr></tbody></table>
+      <div class="table-scroll"><table class="f-table f-wide"><thead>
+        <tr><th colspan="10" class="center">Inventory</th><th colspan="6" class="center">Inspection and disposal</th><th colspan="2" class="center">Record of sales</th></tr>
+        <tr><th>Date acquired</th><th class="f-desc">Particulars / articles</th><th>Semi-expendable property no.</th><th class="num">Qty</th><th>Unit</th><th class="num">Unit cost</th><th class="num">Total cost</th><th class="num">Accum. impairment losses</th><th class="num">Carrying amount</th><th>Remarks</th>
+          <th class="center">Sale</th><th class="center">Transfer</th><th class="center">Destruction</th><th>Others (specify)</th><th class="num">Total</th><th class="num">Appraised value</th><th>O.R. no.</th><th class="num">Amount</th></tr></thead>
+      <tbody>${live.map((i) => html`<tr><td class="nowrap">${fmtDate(i.acquired)}</td><td class="f-desc">${i.description}</td><td>${i.propertyNo}</td><td class="num">${i.qty}</td><td>${i.unit}</td><td class="num">${num(i.cost)}</td><td class="num">${num(i.cost * i.qty)}</td><td class="num"></td><td class="num">${num(i.carrying || 0)}</td><td>${i.remarks || ''}</td>
+        <td class="center">${mark(i, 'sale')}</td><td class="center">${mark(i, 'transfer')}</td><td class="center">${mark(i, 'destruction')}</td><td>${mark(i, 'other')}</td><td class="num">${i.qty}</td><td class="num">${i.appraised ? num(i.appraised) : ''}</td><td>${i.orNo || ''}</td><td class="num">${i.saleAmount ? num(i.saleAmount) : ''}</td></tr>`)}</tbody>
+      <tfoot><tr><td colspan="3">Total</td><td class="num">${live.length}</td><td></td><td></td><td class="num">${num(r.totalCost)}</td><td></td><td class="num">${num(r.totalCarrying)}</td><td colspan="5"></td><td class="num">${live.length}</td><td class="num">${num(r.totalAppraised)}</td><td></td><td class="num">${r.totalSales ? num(r.totalSales) : ''}</td></tr></tfoot></table></div>
+      <p class="f-small">Semi-expendable property is expensed when issued, so an item already issued has no carrying amount in the books.${r.reason ? ` Remarks: ${r.reason}` : ''}</p>
+      <div class="f-signs three">
+        <div class="f-box">I HEREBY request inspection and disposition, pursuant to Section 79 of PD 1445, of the property enumerated above.${signBox('Requested by:', { name: r.officer.name, title: 'Signature over printed name of accountable officer' })}${signBox('Approved by:', r.status === 'approved' ? { name: r.decision.by, title: `Signature over printed name of authorized official · ${fmtDate(r.decision.date)}` } : { name: '', title: 'Signature over printed name of authorized official' })}</div>
+        <div class="f-box">I CERTIFY that I have inspected each and every article enumerated in this report, and that the disposition made thereof was, in my judgment, the best for the public interest.${signBox('', { name: r.inspectedBy, title: `Signature over printed name of inspection officer · ${fmtDate(r.inspectedOn)}` })}</div>
+        <div class="f-box">I CERTIFY that I have witnessed the disposition of the articles enumerated on this report this ${day(r.disposition?.date)}.${signBox('', { name: r.disposition?.witness || '', title: 'Signature over printed name of witness' })}</div>
+      </div></div>`;
+  },
   async or(id) {
     const r = await api.get(`/api/finance/receipts/${id}`);
     return html`<div class="f-or">
@@ -180,7 +209,7 @@ export async function printView(el, params, query) {
   const make = FORMS[params.kind];
   if (!make) throw new Error('Unknown form.');
   const body = await make(params.id, query);
-  const back = RFQ_BACK[params.kind]?.(params.id) || { jev: ['/journals', 'Journal entries'], ors: [`/obligations/${params.id}`, 'Obligation'], dv: [`/dvs/${params.id}`, 'Voucher'], pr: [`/prs/${params.id}`, 'Purchase request'], po: [`/pos/${params.id}`, 'Purchase order'], iar: ['/pos', 'Purchase orders'], ris: [`/ris/${params.id}`, 'Requisition'], par: [`/property/${params.id}`, 'Property'], ics: [`/property/${params.id}`, 'Property'], or: [isStaff() ? '/receipts' : '/me', isStaff() ? 'Official receipts' : 'My payments'], rcd: [`/rcds/${params.id}`, 'Report'], lddap: ['/lddap', 'LDDAP-ADA'], 2307: ['/taxes?tab=alpha', 'Taxes'] }[params.kind];
+  const back = RFQ_BACK[params.kind]?.(params.id) || { jev: ['/journals', 'Journal entries'], ors: [`/obligations/${params.id}`, 'Obligation'], dv: [`/dvs/${params.id}`, 'Voucher'], pr: [`/prs/${params.id}`, 'Purchase request'], po: [`/pos/${params.id}`, 'Purchase order'], iar: ['/pos', 'Purchase orders'], ris: [`/ris/${params.id}`, 'Requisition'], par: [`/property/${params.id}`, 'Property'], ics: [`/property/${params.id}`, 'Property'], iirusp: [`/iirusps/${params.id}`, 'IIRUSP'], or: [isStaff() ? '/receipts' : '/me', isStaff() ? 'Official receipts' : 'My payments'], rcd: [`/rcds/${params.id}`, 'Report'], lddap: ['/lddap', 'LDDAP-ADA'], 2307: ['/taxes?tab=alpha', 'Taxes'] }[params.kind];
   mount(el, html`
     <div class="no-print">${pageHead('Print', 'Prints on A4. Sign the printed copy where marked.', html`<button class="btn primary" id="print">${icon('file', 16)} Print</button>`, back)}</div>
     <article class="document gov-form ${params.kind === 'or' ? 'small-form' : ''}">${body}</article>`);

@@ -13,6 +13,7 @@ import { journalListView, journalFormView, journalView, ledgerView, trialBalance
 import { budgetView, obligationListView, obligationFormView, obligationView, budgetReportsView } from './views/budget.js';
 import { itemListView, stockCardView, prListView, prView, poListView, poFormView, poView, risListView, risView, inventoryReportsView } from './views/inventory.js';
 import { propertyListView, propertyView, depreciationView, propertyReportsView } from './views/property.js';
+import { iiruspListView, iiruspView } from './views/semi.js';
 import { dvListView, dvFormView, dvView, lddapView, advancesView, taxesView, unreleasedChecksView } from './views/disbursement.js';
 import { receiptListView, rcdListView, rcdView, bookletsView, revenueView } from './views/revenue.js';
 import { ordersView, orderView } from './views/orders.js';
@@ -67,6 +68,8 @@ const routes = [
   ['/property/:id', propertyView, staff],
   ['/depreciation', depreciationView, staff],
   ['/property-reports', propertyReportsView, staff],
+  ['/iirusps', iiruspListView, staff],
+  ['/iirusps/:id', iiruspView, staff],
   ['/dvs', dvListView, staff],
   ['/dvs/new', dvFormView, perm('finance.disburse')],
   ['/dvs/:id', dvView, staff],
@@ -133,6 +136,7 @@ function nav() {
     { href: '/property', label: 'Property', icon: 'building' },
     { href: '/depreciation', label: 'Depreciation', icon: 'down' },
     { href: '/property-reports', label: 'Property reports', icon: 'clipboard' },
+    { href: '/iirusps', label: 'Disposals (IIRUSP)', icon: 'trash' },
     { heading: 'Disbursement' },
     { href: '/dvs', label: 'Disbursement vouchers', icon: 'file', badge: 'dvs' },
     { href: '/lddap', label: 'LDDAP-ADA', icon: 'bank' },

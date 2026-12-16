@@ -199,7 +199,8 @@ To write first to a student, parent or employee at your campus, choose **New**, 
 | Inventory reports | RSMI and physical count |
 | Property | The school's property |
 | Depreciation | Monthly depreciation |
-| Property reports | Physical count reports of property |
+| Property reports | Physical count reports of property, the RegSPI and the RSPI |
+| Disposals (IIRUSP) | Reports of unserviceable semi-expendable property (view) |
 | Disbursement vouchers | Prepare, submit, pay, Box E, cancel |
 | LDDAP-ADA | Lists of approved ADA vouchers for the bank |
 | Unreleased checks | Checks written but not yet received by the payee, with their age; the yearly report |

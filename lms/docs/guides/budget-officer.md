@@ -183,7 +183,8 @@ The page then compares each month's collections with the targets (the basis of F
 | Inventory reports | RSMI and the physical count |
 | Property | The school's PPE and semi-expendable property |
 | Depreciation | Monthly depreciation |
-| Property reports | Physical count reports of property |
+| Property reports | Physical count reports of property, the RegSPI and the RSPI |
+| Disposals (IIRUSP) | Reports of unserviceable semi-expendable property (view) |
 | Disbursement vouchers | Payments charged to your obligations |
 | LDDAP-ADA | Lists of ADA payments |
 | Unreleased checks | Checks not yet received by the payee (view) |

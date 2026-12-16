@@ -174,3 +174,16 @@ td.util, th.util { width: 140px; }
 .table.report tr.subtotal td { font-weight: 600; border-top: 1px solid var(--border); }
 .alloc-card .card-head p { margin: 2px 0 0; }
 .alloc-card .card-head .row-actions { display: flex; gap: 8px; align-items: center; }
+
+/* IIRUSP (print.js): a wide form, printed on A4 landscape */
+.f-signs.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.f-table.f-wide th, .f-table.f-wide td { font-size: 10px; padding: 3px 4px; }
+.f-table th.center, .f-table td.center { text-align: center; }
+.f-table.f-wide .f-desc { min-width: 150px; }
+.f-status { text-align: center; font-weight: 700; text-transform: uppercase; color: #8b0000; margin: 4px 0; }
+@media (max-width: 760px) { .f-signs.three { grid-template-columns: minmax(0, 1fr); } }
+@media print {
+  .f-landscape { page: f-landscape; }
+  .f-landscape .table-scroll { overflow: visible; }
+}
+@page f-landscape { size: A4 landscape; margin: 10mm; }
