@@ -255,6 +255,97 @@ The result: while a hold is active, the record says so at the top; **Release** o
 
 > **Note:** A hold never hides the student's grades. Hiding them is not offered until the school's data protection officer answers whether it is allowed (a student's right to their own records).
 
+### Record a graduation
+
+A graduation record is what puts the graduation remark on a transcript. You record it; a second person (the dean or another registrar) confirms it.
+
+1. Open **Academic → Reports** and choose the **Graduation** tab. **Candidates for graduation** lists the students who have passed every subject of their curriculum.
+2. Beside the student, choose **Record graduation**.
+3. Pick the **Date of graduation**.
+4. Check **Honors**. ATLAS suggests it from the GWA of the whole record and says why. To record something else, pick it and type the **Reason, if the honors differ from what the rules give**.
+5. Type the number of the resolution or special order that approved the graduates, and pick **Its date**. **On the transcript** shows the remark exactly as it will print.
+6. Choose **Record and send for confirmation**.
+
+![Reports, Graduation: a record waiting for a second person, the candidates and the graduates](registrar-graduation.jpg)
+
+The result: the record is listed under **Waiting for a second person**, and you and the dean see a number beside **Reports**. The dean or another registrar chooses **Confirm** (or **Return** with what to fix; you then choose **Edit**). Nobody confirms a record they prepared, and an administrator's account cannot be the second person. Once confirmed, the student is under **Graduates** and every transcript printed afterwards ends with the remark.
+
+![A transcript with old records marked † and the graduation remark after the last term](registrar-graduation-tor.jpg)
+
+> **Note:** The remark cannot be typed. Its wording, the authority it cites and the honors rules are under **Settings → Graduation**; ATLAS fills in the degree, the major, the honors, the dates and the number. A record cannot be confirmed before its date of graduation, or without the number when the wording has one.
+
+### Correct or cancel a graduation record
+
+1. Before it is confirmed: choose **Edit** to change it, or **Cancel** and give the reason.
+2. After it is confirmed: under **Graduates**, choose **Correct**.
+3. Choose **Correct a value** or **Cancel the record**, and choose **Continue**.
+4. Change the values, write the **Reason for the correction**, and choose **Ask for the correction**.
+
+![Correcting a confirmed graduation record: correct a value or cancel the record](registrar-graduation-record.jpg)
+
+The result: the correction waits for a second person, who chooses **Approve** or **Reject**. Until then the transcript prints the record as it was. **History** on a graduate's row lists every step with who did it, when and why; nothing is deleted, and a cancelled record is kept, marked cancelled.
+
+### Import old records from a file
+
+Old records are grades from before ATLAS (the registrar's ledgers, an earlier system). Each import is a batch that a second person approves.
+
+1. Open **Academic → Old records** and choose **Import a file**.
+2. Choose **Download the template** to see the columns: `student_no`, `term`, `subject_code`, `subject_title`, `units`, `grade`. Write the term as the old record names it (for example `First Semester 2019-2020`). A grade is 1.00 to 5.00, or INC, DRP, P or F.
+3. Pick the **CSV file**. ATLAS reads it and shows a preview: **Ready to import**, **Rows with errors** (each with its row number and why) and **Subjects not in the catalog**. Nothing is saved yet.
+4. Correct the rows with errors in the file and pick it again, until none are left.
+5. Type **Where these grades come from** (for example `Registrar's ledger, school year 2019-2020, book 3`): the approver checks the batch against it.
+6. Choose **Send … for approval**.
+
+![Old records: one batch approved and one waiting for approval](registrar-old-records.jpg)
+
+The result: the batch gets a number (*OR-2026-0001*) and waits under **Old records**. Its grades are on no record until the dean or another registrar opens it and chooses **Approve**; **Reject** needs a reason and leaves nothing on any record.
+
+![An approved batch: its checksum, its source, the grades and the log](registrar-old-records-batch.jpg)
+
+> **Note:** ATLAS reads CSV files only. From Excel, choose **Save As → CSV UTF-8** first. One file holds at most 5,000 rows and 1 MB; split a larger one by school year. Each student must already have an account with the same student number.
+
+> **Important:** A subject code that is not in today's catalog is kept as the old record has it: it shows on the record and the transcript but does not count for the curriculum or for prerequisites. While the batch waits, open it and pick the **Subject here** under **Subjects not in the catalog** to make it count. Whoever changes a batch cannot also approve it.
+
+### Type a paper record for one student
+
+1. Open **Academic → Old records** and choose **Type a paper record**, then pick the **Student**. Or open the student's **Grades** tab and choose **Enter old records**.
+2. Type one row for each subject: the term as on the record, the subject code, the descriptive title, the units and the grade. A code in today's catalog fills in its title and units. **Add a row** adds more; rows left empty are ignored.
+3. Choose **Check**. ATLAS shows the same preview as for a file.
+4. Type **Where these grades come from** and choose **Send … for approval**.
+
+![Typing a student's old records from the paper record](registrar-old-records-type.jpg)
+
+The result: a batch of that one student's grades waits for a second person, as an imported file does.
+
+### Correct or reverse approved old records
+
+1. To correct one grade: open the student's **Grades** tab and choose **Change** beside the old record. Type the corrected grade and the **Reason**, and choose **Ask for approval**. The dean decides it under **Grade changes**.
+2. To take back a whole batch: open it under **Old records**, choose **Reverse the batch**, write the **Reason**, and choose **Reverse the whole batch**.
+
+The result: a reversed batch stays in the list, marked *Reversed*, with the reason, and its grades are off the records. A batch is reversed only whole. ATLAS refuses once a transcript or certificate of grades was issued for one of its students, one of its grades was corrected, or a graduation was recorded for one of its students: from then on, correct each grade as in step 1.
+
+### Keep basic education records and print the SF10
+
+This part is for the laboratory high school (Grades 7 to 12). It is off until an administrator switches it on (Admin panel → **Modules** → **Basic education records**); **Basic education** then appears in your menu. Learners here are records, not accounts: they do not sign in, and neither do their parents.
+
+1. Open **Academic → Basic education** and choose **Setup** once: type the name of the school as it prints on the SF10, its **School ID**, **District**, **Division** and **Region**, and check the **Learning areas (Grades 7 to 10)**. Choose **Save**.
+2. Choose **Add a learner**. Type the **LRN (12 digits)** and the name as on the PSA birth certificate, pick the **Date of birth** and the **Eligibility for enrolment**, and choose **Add**.
+3. On the learner's page choose **Add a school year**. Pick the **Grade level**, type the **School year** (`2025-2026`), the **Section** and the **Adviser** (for Grades 11 and 12 also the **Semester** and the **Track and strand**), and choose **Open the record**.
+4. Type the quarterly grades: whole numbers from 60 to 100. Choose **Save**. ATLAS works out each final rating, the general average and whether the learner is promoted.
+5. To type one quarter for a whole section, go back to **Basic education**, choose the class under **Classes**, choose the quarter, type the grades and choose **Save quarter**.
+6. When the school year is complete, choose **Finalize** on the learner's record. A finalized record changes only with **Correct** and a **Reason for the correction**.
+7. Choose **SF10 (Junior high)** or **SF10 (Senior high)**, then **Print**.
+
+![A learner's record: eligibility and the quarterly grades of a school year](registrar-basic-ed.jpg)
+
+![The SF10 for junior high school, ready to print](registrar-sf10.jpg)
+
+The result: the SF10 (Learner's Permanent Academic Record, formerly Form 137) prints in DepEd's layout with the learner's information, eligibility, one scholastic record for each school year, remedial classes and the certification.
+
+> **Important:** Learners are minors. Only accounts with **Basic education records** (the registrar, by default) see them, and every SF10 opened is kept in the audit trail with who opened it and when.
+
+> **Note:** Grades follow DepEd Order No. 8, s. 2015: a final rating is the average of the quarters, rounded to a whole number; MAPEH is the average of its four parts; 75 passes. In Grades 7 to 10, a learner who fails one or two learning areas takes remedial classes (type the **Remedial** mark; the recomputed final grade is the average of the two), and one who fails three or more is retained.
+
 ### Build or post a curriculum
 
 1. Open **Academic → Curricula** and choose **New curriculum**.
@@ -279,6 +370,7 @@ Open **Academic → Settings**:
 - **Grading scale**: from the final percentage to the grade, and the **Lowest passing grade** (3.00 by default). **Add a band** adds a row and **×** removes one; ATLAS refuses a scale where a higher percentage gets a worse grade, two bands start at the same percentage, or nothing starts at 0%. **Restore the default scale** puts back 1.00 to 5.00 with passing at 3.00. Choose **Save scale**. Grades already posted keep the equivalent they were posted with.
 - If the scale's passing line and Learn's **Passing grade (%)** (Admin panel → Settings & branding) differ, the scale shows a warning: make them the same so Learn and the permanent record agree.
 - **Rules and signatory**: the INC deadline (30 to 1000 days), the dean's list rules (the "no grade lower than" rule cannot be a failing grade), the registrar's name and title on documents, and under **Document fees** each document's fee and the **Revenue item** of Finance's fee list it is collected under (a request gets its order of payment only once its fee has one). Choose **Save**.
+- **Graduation**: the **Wording of the graduation remark**, **The authority it cites** (for example *Board of Regents Resolution No.*) and the **Honors at graduation** table (the GWA and the lowest grade each needs). An example shows how the remark will read. Choose **Save**. Confirmed records keep the wording they were confirmed with.
 - **Enrollment workflow**: **Grades post only for officially enrolled students** (on), **Record payments made outside ATLAS** (off), the **Offices that put holds** and the **Reasons for printing without a request**. Choose **Save**.
 - **Admission requirements**: tick the student types that must submit each one; **Add** a new one. Choose **Save requirements**.
 - **Colleges**: **Add college** with its code, name, dean and programs.
@@ -425,12 +517,14 @@ To write first to a student, parent or teacher at your campus, choose **New**, t
 | **Grade sheets** | Every class's grade sheet from submission to posting; post approved sheets |
 | **Grade changes** | Rectifications and INC completions and whether each was approved |
 | **Document requests** | Requests from students and the window, from requested (an order of payment at the cashier) to released; holds |
+| **Old records** | Grades from before ATLAS: import a CSV file or type a paper record, in batches a second person approves; reverse a batch |
+| **Basic education** | The laboratory high school, when the module is on: learners of Grades 7 to 12, quarterly grades, the SF10 |
 | **Assessments** | Each student's registration for a term: not assessed, assessed, officially enrolled, out of date, FHE to review; assess all; orders of payment for all; CSV |
 | **Scholarships** | Scholarships and grants of a term, and UniFAST's validation files |
 | **Fee schedules** | The fees per term, program and year level: prepare, submit, new versions, copy to the next term; **Rules** |
 | **Curricula** | Each program's prospectus by series: draft, posted, retired |
-| **Reports** | Enrollment list (CHED and FHE CSV), summary, failing and INC, dean's list, graduation, assessment summary, FHE beneficiaries, unpaid orders |
-| **Settings** | Grading scale, INC and dean's list rules, document fees and their revenue items, signatory, the enrollment workflow rules, admission requirements, colleges |
+| **Reports** | Enrollment list (CHED and FHE CSV), summary, failing and INC, dean's list, graduation (candidates, graduation records, graduates), assessment summary, FHE beneficiaries, unpaid orders |
+| **Settings** | Grading scale, INC and dean's list rules, the graduation remark and honors, document fees and their revenue items, signatory, the enrollment workflow rules, admission requirements, colleges |
 | **Forms & downloads** | The published forms of Academic for your account type, to download |
 
 ## Questions
@@ -490,3 +584,18 @@ A free seat gives *Pending approval* (or *Enrolled* when approval is off); no se
 
 **Is the order of payment printed?** No, it is on screen: the student sees its number under **My assessment** and the cashier finds it under **Orders of payment**. **Print** on the student's page prints it plainly if someone needs paper.
 
+**Why is there no graduation remark on a transcript?** The remark prints only from a *confirmed* graduation record. Open **Reports → Graduation**: if the record is under **Waiting for a second person**, ask the dean or another registrar to confirm it; if the student is still a candidate, record the graduation first.
+
+**Can I type the graduation remark or the honors myself?** No. The remark is built from the graduation record in the wording under **Settings → Graduation**. You pick the honors from the school's list; picking something other than what the rules give needs a reason, kept on the record.
+
+**Why can't I confirm a graduation or approve old records I prepared?** A second person must: the dean or another registrar. An administrator's account holds every permission, so it cannot be the second person either.
+
+**Can I import old grades from an Excel file?** Save it as CSV first (in Excel: **Save As → CSV UTF-8**). ATLAS does not read .xlsx for grades, because a spreadsheet can show a grade differently from what it stores.
+
+**What does † or "Old record" mean beside a grade?** The grade came from the school's records before ATLAS, in an approved batch of **Old records**. It is under the term as the old record names it, counts in the GWA and the evaluation, and the transcript marks it † with a footnote.
+
+**An old subject does not count in the evaluation.** Its code is not in today's catalog, so it was kept as the old record has it. It is on the record and the transcript, listed under other subjects in the evaluation. To make it count, credit the subject it matches, or match it under **Subjects not in the catalog** before the batch is approved.
+
+**I do not see Basic education in the menu.** The module is off (an administrator switches it on under Admin panel → **Modules**), or your account does not have **Basic education records** (Admin panel → **Roles & permissions**).
+
+**Can a parent or learner see the SF10 in ATLAS?** No. Basic education learners are records kept by the registrar's office; nobody signs in as them. Print the SF10 and release it as the school's procedure says.

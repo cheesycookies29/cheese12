@@ -118,6 +118,8 @@ export const ROLES = {
 // Document circulation (shared/forms.js): the registrar keeps Academic's and Learn's forms, the HR
 // Manager People's, the Chief Accountant Finance's, until an administrator changes it.
 for (const [role, list] of Object.entries(FORMS_DEFAULT_MANAGERS)) ROLES[role].permissions.push(...list);
+// Basic education records (shared/basic-ed.js; a module that is off by default): learners are minors, so only the registrar has it built in.
+ROLES.registrar.permissions.push('academic.basiced');
 
 export const ADMIN_ROLES = Object.keys(ROLES).filter((r) => ROLES[r].side === 'admin');
 export const PORTAL_ROLES = Object.keys(ROLES).filter((r) => ROLES[r].side === 'portal');

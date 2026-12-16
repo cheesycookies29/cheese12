@@ -49,7 +49,7 @@ export function recordTerms(terms, actions = null) {
     <table class="table compact">
       <thead><tr><th>Subject</th><th class="num">Units</th><th class="num">Final</th><th class="num">Grade</th><th>Remark</th>${actions ? html`<th></th>` : ''}</tr></thead>
       <tbody>${t.records.map((r) => html`<tr>
-        <td><strong>${r.courseCode}</strong><small>${r.courseTitle}${r.school ? ` · credited from ${r.school}` : ''}</small></td>
+        <td><strong>${r.courseCode}</strong><small>${r.courseTitle}${r.school ? ` · credited from ${r.school}` : ''}${r.source === 'legacy' ? html` · <span class="badge gray" title="From the school's records before ATLAS${r.batchNo ? ` (batch ${r.batchNo})` : ''}">Old record</span>` : ''}</small></td>
         <td class="num">${r.units}</td>
         <td class="num">${r.percent != null ? r.percent : '—'}</td>
         <td class="num"><strong>${gradeText(r)}</strong></td>

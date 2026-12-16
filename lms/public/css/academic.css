@@ -106,3 +106,52 @@ a.list-item:hover { text-decoration: none; background: var(--surface-2); }
   span.print-only { display: inline; }
 }
 .progress.block { display: block; margin-top: 8px; }
+
+/* Graduation records, old records, basic education (grades by quarter) */
+.doc-graduation { font-size: 13px; text-align: center; margin: 12px 0; }
+.grad-cell .btn { margin-top: 4px; }
+.grad-cell small { display: block; }
+.q-in { width: 58px; max-width: 100%; text-align: right; padding: 5px 6px; }
+.legacy-grid input { min-width: 90px; width: 100%; }
+.be-grades td, .be-class td { vertical-align: middle; }
+.be-grades .be-part td { border-top: 0; padding-top: 2px; padding-bottom: 2px; font-size: 13px; }
+.be-grades input[name^="area-"] { min-width: 180px; width: 100%; }
+.be-class th small { display: block; font-weight: 400; color: var(--muted); }
+
+/* SF10 (Learner's Permanent Academic Record): DepEd's layout on an A4 sheet */
+.sf10 { font-size: 11px; line-height: 1.35; padding: 28px 30px; }
+.sf-head { position: relative; text-align: center; margin-bottom: 8px; }
+.sf-head div span { display: block; font-size: 11px; }
+.sf-head strong { display: block; font-size: 14px; text-transform: uppercase; }
+.sf-code { position: absolute; left: 0; top: 0; font-weight: 700; border: 1px solid #1e1e1e; padding: 1px 6px; }
+.sf-band { background: #d9d9d9; color: #1e1e1e; font-size: 11px; text-transform: uppercase; text-align: center; letter-spacing: 0.04em; margin: 8px 0 5px; padding: 2px 0; border: 1px solid #1e1e1e; }
+.sf-line { display: flex; flex-wrap: wrap; gap: 3px 12px; margin: 3px 0; align-items: flex-end; }
+.sf-field { display: flex; gap: 5px; align-items: flex-end; min-width: 0; }
+.sf-field.grow { flex: 1 1 150px; }
+.sf-field em, .sf-line > em { font-style: normal; text-transform: uppercase; font-size: 9.5px; white-space: nowrap; color: #333; }
+.sf-field b { flex: 1 1 auto; min-width: 46px; border-bottom: 1px solid #1e1e1e; min-height: 14px; padding: 0 3px; font-weight: 600; overflow-wrap: anywhere; }
+.sf-check { white-space: nowrap; }
+.sf-records { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sf-record { border: 1px solid #1e1e1e; padding: 5px 6px; break-inside: avoid; min-width: 0; }
+.sf-table { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 10.5px; }
+.sf-table th, .sf-table td { border: 1px solid #1e1e1e; padding: 1px 3px; text-align: center; }
+.sf-table th { background: #efefef; font-weight: 600; font-size: 9.5px; }
+.sf-table .l { text-align: left; }
+.sf-table .part td { font-size: 9.5px; color: #333; }
+.sf-remedial { margin-top: 5px; }
+.sf-signs { margin-top: 16px; }
+.sf-seal { font-size: 9.5px; color: #555; }
+.sf-cert { margin: 5px 0; }
+.sf-cert .blank { display: inline-block; min-width: 40px; border-bottom: 1px solid #1e1e1e; }
+.sf-note { font-size: 9.5px; color: #555; margin: 5px 0 0; }
+@media (max-width: 760px) {
+  .sf10 { padding: 16px 12px; }
+  .sf-records { grid-template-columns: minmax(0, 1fr); }
+  .sf-code { position: static; display: inline-block; margin-bottom: 4px; }
+}
+@media print {
+  .sf10 { padding: 0; }
+  .sf-records { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .no-print { display: none !important; }
+}
+.legacy-source { margin: 0 0 16px; overflow-wrap: anywhere; }

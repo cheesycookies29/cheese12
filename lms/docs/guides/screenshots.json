@@ -606,6 +606,378 @@
   ]
  },
  {
+  "file": "registrar-graduation.jpg",
+  "user": "registrar.demo",
+  "url": "/academic/#/reports?r=graduation",
+  "wait": 1200
+ },
+ {
+  "file": "registrar-graduation-record.jpg",
+  "user": "registrar.demo",
+  "url": "/academic/#/reports?r=graduation",
+  "click": [
+   "[data-correct]",
+   "text=Continue"
+  ],
+  "wait": 1200
+ },
+ {
+  "file": "registrar-graduation-tor.jpg",
+  "user": "registrar.demo",
+  "url": "/academic/#/students?q=Lorna",
+  "click": [
+   "tr[data-href] >> text=Lorna Bautista",
+   "nav.tabs >> text=Documents",
+   "[data-issue=tor]",
+   "fill:[name=reason]|Registrar's file copy",
+   ".modal button[type=submit]"
+  ],
+  "wait": 1200,
+  "full": true
+ },
+ {
+  "file": "registrar-old-records.jpg",
+  "user": "registrar.demo",
+  "url": "/academic/#/old-records",
+  "wait": 1200
+ },
+ {
+  "file": "registrar-old-records-batch.jpg",
+  "user": "registrar.demo",
+  "url": "/academic/#/old-records",
+  "click": [
+   "tr[data-href] >> text=0001"
+  ],
+  "wait": 1200
+ },
+ {
+  "file": "registrar-old-records-type.jpg",
+  "user": "registrar.demo",
+  "url": "/academic/#/students?q=Lorna",
+  "click": [
+   "tr[data-href] >> text=Lorna Bautista",
+   "nav.tabs >> text=Grades",
+   "text=Enter old records"
+  ],
+  "wait": 1200
+ },
+ {
+  "file": "registrar-basic-ed.jpg",
+  "user": "admin",
+  "api": [
+   [
+    "PUT",
+    "/api/admin/basic-ed",
+    {
+     "enabled": true
+    }
+   ],
+   [
+    "POST",
+    "/api/academic/basic-ed/learners",
+    {
+     "lrn": "136512190017",
+     "lastName": "Mendoza",
+     "firstName": "Sofia",
+     "middleName": "Ramos",
+     "sex": "Female",
+     "birthDate": "2013-05-02",
+     "eligibility": {
+      "kind": "elementary",
+      "generalAverage": 91,
+      "school": "Pili Central School",
+      "schoolId": "112233",
+      "schoolAddress": "Pili, Camarines Sur"
+     },
+     "record": {
+      "gradeLevel": 7,
+      "schoolYear": "2025-2026",
+      "section": "Sampaguita",
+      "adviser": "Ana Ramos",
+      "rows": [
+       {
+        "area": "Filipino",
+        "q": [
+         88,
+         89,
+         90,
+         90
+        ]
+       },
+       {
+        "area": "English",
+        "q": [
+         90,
+         91,
+         92,
+         93
+        ]
+       },
+       {
+        "area": "Mathematics",
+        "q": [
+         85,
+         86,
+         88,
+         87
+        ]
+       },
+       {
+        "area": "Science",
+        "q": [
+         87,
+         88,
+         88,
+         90
+        ]
+       },
+       {
+        "area": "Araling Panlipunan (AP)",
+        "q": [
+         89,
+         90,
+         91,
+         90
+        ]
+       },
+       {
+        "area": "Edukasyon sa Pagpapakatao (EsP)",
+        "q": [
+         92,
+         92,
+         93,
+         94
+        ]
+       },
+       {
+        "area": "Technology and Livelihood Education (TLE)",
+        "q": [
+         90,
+         89,
+         91,
+         92
+        ]
+       },
+       {
+        "area": "MAPEH",
+        "components": [
+         {
+          "area": "Music",
+          "q": [
+           88,
+           89,
+           90,
+           91
+          ]
+         },
+         {
+          "area": "Arts",
+          "q": [
+           90,
+           90,
+           92,
+           92
+          ]
+         },
+         {
+          "area": "Physical Education",
+          "q": [
+           91,
+           92,
+           92,
+           93
+          ]
+         },
+         {
+          "area": "Health",
+          "q": [
+           89,
+           90,
+           90,
+           91
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  ],
+  "url": "/academic/#/basic-ed",
+  "click": [
+   "tr[data-href] >> text=Mendoza, Sofia"
+  ],
+  "wait": 1200
+ },
+ {
+  "file": "registrar-sf10.jpg",
+  "user": "admin",
+  "url": "/academic/#/basic-ed",
+  "click": [
+   "tr[data-href] >> text=Navarro, Marco",
+   "text=SF10 (Junior high)"
+  ],
+  "wait": 1200,
+  "full": true,
+  "api": [
+   [
+    "PUT",
+    "/api/admin/basic-ed",
+    {
+     "enabled": true
+    }
+   ],
+   [
+    "POST",
+    "/api/academic/basic-ed/learners",
+    {
+     "lrn": "136512190025",
+     "lastName": "Navarro",
+     "firstName": "Marco",
+     "middleName": "Cruz",
+     "sex": "Male",
+     "birthDate": "2013-08-19",
+     "eligibility": {
+      "kind": "elementary",
+      "generalAverage": 91,
+      "school": "Pili Central School",
+      "schoolId": "112233",
+      "schoolAddress": "Pili, Camarines Sur"
+     },
+     "record": {
+      "gradeLevel": 7,
+      "schoolYear": "2025-2026",
+      "section": "Sampaguita",
+      "adviser": "Ana Ramos",
+      "rows": [
+       {
+        "area": "Filipino",
+        "q": [
+         88,
+         89,
+         90,
+         90
+        ]
+       },
+       {
+        "area": "English",
+        "q": [
+         90,
+         91,
+         92,
+         93
+        ]
+       },
+       {
+        "area": "Mathematics",
+        "q": [
+         85,
+         86,
+         88,
+         87
+        ]
+       },
+       {
+        "area": "Science",
+        "q": [
+         87,
+         88,
+         88,
+         90
+        ]
+       },
+       {
+        "area": "Araling Panlipunan (AP)",
+        "q": [
+         89,
+         90,
+         91,
+         90
+        ]
+       },
+       {
+        "area": "Edukasyon sa Pagpapakatao (EsP)",
+        "q": [
+         92,
+         92,
+         93,
+         94
+        ]
+       },
+       {
+        "area": "Technology and Livelihood Education (TLE)",
+        "q": [
+         90,
+         89,
+         91,
+         92
+        ]
+       },
+       {
+        "area": "MAPEH",
+        "components": [
+         {
+          "area": "Music",
+          "q": [
+           88,
+           89,
+           90,
+           91
+          ]
+         },
+         {
+          "area": "Arts",
+          "q": [
+           90,
+           90,
+           92,
+           92
+          ]
+         },
+         {
+          "area": "Physical Education",
+          "q": [
+           91,
+           92,
+           92,
+           93
+          ]
+         },
+         {
+          "area": "Health",
+          "q": [
+           89,
+           90,
+           90,
+           91
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  ]
+ },
+ {
+  "file": "admin-modules-basic-ed.jpg",
+  "user": "admin",
+  "api": [
+   [
+    "PUT",
+    "/api/admin/basic-ed",
+    {
+     "enabled": false
+    }
+   ]
+  ],
+  "url": "/admin#/modules",
+  "scroll": "#basic-ed",
+  "wait": 1000
+ },
+ {
   "file": "dean-dashboard.jpg",
   "user": "dean.demo",
   "url": "/academic/#/dashboard",
@@ -624,6 +996,15 @@
   "file": "dean-grade-changes.jpg",
   "user": "dean.demo",
   "url": "/academic/#/changes",
+  "wait": 1200
+ },
+ {
+  "file": "dean-old-records.jpg",
+  "user": "dean.demo",
+  "url": "/academic/#/old-records",
+  "click": [
+   "tr[data-href] >> text=0002"
+  ],
   "wait": 1200
  },
  {

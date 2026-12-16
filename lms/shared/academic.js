@@ -90,6 +90,19 @@ export const DEFAULT_REQUIREMENTS = [
   { id: 'permit', name: 'Permit to cross-enroll', for: ['cross'] },
 ];
 
+// Graduation (shared/academic-records.js): the remark on the TOR, the authority it cites and the honors rules.
+export const DEFAULT_GRADUATION = {
+  authority: 'Board of Regents Resolution No.',
+  remark: 'Graduated with the degree of {degree}[, major in {major}][, {honors},] on {date}[, as per {authority} {number}[ dated {authorityDate}]].',
+  // Honors at graduation, the best first: the general weighted average must be this or better, with no
+  // grade worse than the second number. Common practice in Philippine state universities; each school sets its own.
+  honors: [
+    { label: 'Summa Cum Laude', maxGwa: 1.2, worstGrade: 1.75 },
+    { label: 'Magna Cum Laude', maxGwa: 1.45, worstGrade: 2.0 },
+    { label: 'Cum Laude', maxGwa: 1.75, worstGrade: 2.5 },
+  ],
+};
+
 export const DEFAULT_ACADEMIC_SETTINGS = {
   scale: DEFAULT_SCALE,
   requirements: DEFAULT_REQUIREMENTS,
@@ -104,6 +117,7 @@ export const DEFAULT_ACADEMIC_SETTINGS = {
   recordOutsidePayments: false, // the registrar may record an O.R. issued outside ATLAS on a document request, with a reason (E4)
   holdOffices: ['Registrar', 'Accounting', 'Library', 'Clearance'], // offices that put holds on students (E5)
   holdsHideGrades: false, // locked off: a hold never hides grades, declined pending the DPO's answer (UIS-PL-52; owner decision 2, 2026-11-30)
+  graduation: DEFAULT_GRADUATION, // the graduation remark on the TOR, its authority and the honors at graduation (UIS-PL-21)
   printReasons: ['Registrar\'s file copy', 'Official request from another school', 'Requested by a government agency', 'Replacement of a damaged copy'], // offered when a document is printed without a request (E5)
 };
 export const HOLD_STATUS = { active: 'Active', lifted: 'Lifted' };
@@ -154,4 +168,5 @@ export const ACADEMIC_PERMISSION_LABELS = [
   ['academic.curricula', 'Build and post curricula; colleges'],
   ['grades.approve', 'Approve grade sheets and grade changes'],
   ['academic.settings', 'Grading scale, requirements, document fees and signatories, and the enrollment workflow rules'],
+  ['academic.basiced', 'Basic education records (when the module is on): learners of the laboratory high school, their quarterly grades and the SF10'],
 ];

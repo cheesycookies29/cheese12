@@ -6,6 +6,8 @@
 import { randomUUID } from 'node:crypto';
 import { equivalent } from '../shared/academic.js';
 import { nameParts } from './academic.js';
+import { legacyChecksum } from './academic-records.js';
+import { honorsSuggestion, renderRemark, longDate } from '../shared/academic-records.js';
 
 const FEMALE = new Set(['Andrea', 'Camille', 'Patricia', 'Kristine', 'Nicole', 'Danica', 'Shaira', 'Aileen', 'Erika', 'Hannah', 'Mae', 'Princess', 'Joanna', 'Clarisse', 'Faith', 'Lovely', 'Rica', 'Joy', 'Bea', 'Jasmine', 'Angela', 'Trisha', 'Lea', 'Aira', 'Celine']);
 
@@ -17,6 +19,7 @@ export function removeAcademicDemo(data) {
   const colleges = new Set(data.colleges.filter((c) => c.demo).map((c) => c.id));
   const byStudent = (k) => (data[k] = data[k].filter((x) => !x.demo && !users.has(x.studentId)));
   for (const k of ['academicRecords', 'gradeChanges', 'documentRequests', 'issuedDocuments', 'studentProfiles', 'auditLog', 'studentHolds']) byStudent(k);
+  for (const k of ['graduations', 'legacyBatches']) data[k] = (data[k] || []).filter((x) => !x.demo); // server/academic-records.js
   data.gradeSheets = data.gradeSheets.filter((g) => !g.demo && !sections.has(g.sectionId));
   data.curricula = data.curricula.filter((c) => !c.demo);
   data.colleges = data.colleges.filter((c) => !c.demo);
@@ -173,6 +176,57 @@ export function addAcademicDemo(data, { P, C, past, S, crowd, person, main, rand
   request(S.miguel, 'hd', 'Transfer to another school', 'cancelled', { ago: 6, cancelReason: 'Decided to stay.' });
   request(S.angela, 'cog', 'Employment (part-time)', 'paid', { ago: 2 });
   for (const st of crowd.filter((_, k) => k % 19 === 3).slice(0, 4)) request(st, ['tor', 'coe', 'cog', 'gmc'][Math.floor(rand() * 4)], 'Employment', 'requested', { ago: 1 + Math.floor(rand() * 4) });
+
+  // ===== Old records and a graduation record (server/academic-records.js; UIS-PL-35, UIS-PL-21) =====
+  // Lorna Bautista finished BS Agriculture before ATLAS: her grades came in as one approved batch of
+  // old records (prepared by the registrar, approved by the dean), her graduation is recorded and
+  // confirmed, and her transcript prints the graduation remark. One more subject, typed from her
+  // paper record, still waits for a second person.
+  {
+    const year = new Date().getFullYear();
+    const reg = data.users.find((u) => u.demo && u.username.startsWith('registrar.demo'));
+    const lorna = person('student', 'lbautista.demo', 'Lorna Bautista', { programId: P.BSA.id, yearLevel: 2, studentNo: `${year - 3}-0456`, curriculumId: CUR.BSA.id, lastLoginAt: null });
+    add('studentProfiles', {
+      studentId: lorna.id, studentType: 'old', lastName: 'Bautista', firstName: 'Lorna', middleName: 'Reyes', sex: 'Female', birthDate: `${year - 22}-09-14`, citizenship: 'Filipino', civilStatus: 'Single',
+      address: 'Pili, Camarines Sur', lrn: '123410990450', previousSchool: 'Pili National High School', education: [{ level: 'Senior high school', school: 'Pili National High School', year: String(year - 3) }], requirements: {}, updatedAt: daysAgo(200),
+    });
+    const sy = `${year - 3}-${year - 2}`;
+    const GRADES = { AGRI101: 1.5, AGRI102: 1.25, GE101: 1.75, GE102: 1.5, NSTP1: 1.25, PE101: 1.0, AGRI201: 1.5, GE103: 1.75, GE104: 1.25 };
+    const rows = CUR.BSA.terms.flatMap((t) => t.courseIds.map((id) => data.courses.find((c) => c.id === id)).map((c) => ({ termName: `${t.term === '1' ? 'First' : 'Second'} Semester ${sy}`, c })))
+      .map(({ termName, c }, k) => ({ row: k + 2, studentId: lorna.id, studentNo: lorna.studentNo, termName, code: c.code, title: c.title, units: Number(c.units), grade: GRADES[Object.keys(C).find((key) => C[key].id === c.id)] ?? 1.5, remark: 'passed', passed: true, courseId: c.id }));
+    const counts = (list) => ({ rows: list.length, students: 1, terms: new Set(list.map((r) => r.termName)).size, byCampus: { [main.id]: list.length } });
+    const batch = add('legacyBatches', {
+      no: `OR-${year}-0001`, campusId: main.id, kind: 'file', fileName: `registrar-ledger-${sy}.csv`, fileChecksum: legacyChecksum(rows).split('').reverse().join(''), note: `Registrar's ledger, school year ${sy}, book 3`,
+      rows, checksum: legacyChecksum(rows), counts: counts(rows), total: rows.length, skipped: [], skippedCount: 0, status: 'approved',
+      createdBy: REG, createdById: reg?.id || null, createdAt: daysAgo(150), decidedBy: 'Elena Cruz', decidedById: dean.id, decidedAt: daysAgo(149), recordIds: [],
+      log: [{ at: daysAgo(150), by: REG, action: `Prepared: ${rows.length} rows` }, { at: daysAgo(149), by: 'Elena Cruz', action: `Approved: ${rows.length} grades went on the record of 1 student` }],
+    });
+    for (const r of rows) {
+      batch.recordIds.push(add('academicRecords', {
+        studentId: lorna.id, campusId: main.id, termId: null, termName: r.termName, courseId: r.courseId, courseCode: r.code, courseTitle: r.title, units: r.units, percent: null, grade: r.grade, remark: 'passed', passed: true,
+        source: 'legacy', batchId: batch.id, batchNo: batch.no, originalCode: r.code, incDeadline: null, postedAt: daysAgo(149), postedBy: 'Elena Cruz', enteredBy: REG, history: [],
+      }).id);
+    }
+    log(`Old records ${batch.no} approved: ${rows.length} grade(s) from before ATLAS went on the record (${batch.note}; prepared by ${REG})`, lorna.id, daysAgo(149), 'Elena Cruz');
+    // Typed from her paper record, waiting for a second person: a subject today's catalog does not have.
+    const extra = [{ row: 1, studentId: lorna.id, studentNo: lorna.studentNo, termName: `Summer ${year - 2}`, code: 'AGRI 199', title: 'Farm Practicum', units: 3, grade: 1.5, remark: 'passed', passed: true, courseId: null }];
+    add('legacyBatches', {
+      no: `OR-${year}-0002`, campusId: main.id, kind: 'typed', fileName: '', fileChecksum: '', note: `Paper transcript on file, summer ${year - 2}`, rows: extra, checksum: legacyChecksum(extra), counts: counts(extra), total: 1, skipped: [], skippedCount: 0,
+      status: 'pending', createdBy: REG, createdById: reg?.id || null, createdAt: daysAgo(1), decidedBy: '', decidedById: null, decidedAt: null, recordIds: [], log: [{ at: daysAgo(1), by: REG, action: 'Prepared: 1 row' }],
+    });
+    // Her graduation: recorded by the registrar, confirmed by the dean.
+    const g = data.academicSettings.graduation;
+    const honors = honorsSuggestion(data.academicRecords.filter((r) => r.studentId === lorna.id), g.honors);
+    const grad = {
+      studentId: lorna.id, campusId: main.id, programId: P.BSA.id, programCode: P.BSA.code, degree: P.BSA.name, major: '', curriculumId: CUR.BSA.id,
+      date: `${year - 1}-06-14`, honors: honors.label, honorsSuggested: honors.label, honorsReason: '', gwa: honors.gwa, authorityNo: `27, s. ${year - 1}`, authorityDate: `${year - 1}-06-05`, authority: g.authority,
+      status: 'confirmed', recordedBy: REG, recordedById: reg?.id || null, recordedAt: daysAgo(140), confirmedBy: 'Elena Cruz', confirmedById: dean.id, confirmedAt: daysAgo(139), correction: null, history: [],
+    };
+    grad.remark = renderRemark(g.remark, { degree: grad.degree, major: '', honors: grad.honors, date: longDate(grad.date), authority: g.authority, number: grad.authorityNo, authorityDate: longDate(grad.authorityDate) });
+    add('graduations', grad);
+    log(`Recorded graduation: ${grad.degree}${grad.honors ? `, ${grad.honors}` : ''}, ${longDate(grad.date)} (waiting for confirmation)`, lorna.id, daysAgo(140));
+    log(`Confirmed the graduation record: "${grad.remark}"`, lorna.id, daysAgo(139), 'Elena Cruz');
+  }
 
   return { dean };
 }

@@ -47,7 +47,9 @@ export function waitlistOf(data, sectionId) {
 }
 
 export function hasPassed(data, studentId, courseId) {
-  return data.enrollments.some((e) => e.studentId === studentId && e.courseId === courseId && e.status === 'completed' && e.passed);
+  return data.enrollments.some((e) => e.studentId === studentId && e.courseId === courseId && e.status === 'completed' && e.passed)
+    // …or on the permanent record: a posted grade, a credited subject, or an approved old record (UIS-PL-35).
+    || (data.academicRecords || []).some((r) => r.studentId === studentId && r.courseId === courseId && r.passed);
 }
 
 export function termOpen(term, today) {

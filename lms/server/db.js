@@ -171,6 +171,7 @@ export function emptyData() {
     studentHolds: [], // holds an office puts on a student (library, accounting…): active until lifted; stop releases and transcripts
     issuedDocuments: [], // printed documents with a verification code and what they said
     auditLog: [], // who changed what in Academic
+    graduations: [], legacyBatches: [], basicEdSettings: { enabled: false }, basicEdLearners: [], basicEdRecords: [], // graduation records, old-records batches (server/academic-records.js); basic education, off by default (server/basic-ed.js)
     // ----- Fees and free higher education (server/fees.js) -----
     feeSettings: mergeFeeSettings(), // the rules, each to confirm with CBSUA: laboratory fee basis, officially enrolled when, FHE rules, grant types
     feeSchedules: [], // per term, campus, program and year level: draft → submitted → approved (locked); lines linked to Finance's revenue items
