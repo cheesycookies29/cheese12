@@ -10,6 +10,7 @@ import { html, mount, fmtDate } from '../../ui.js';
 import { amountInWords, APPENDIX, fundName, SEMI_ANNEX } from '/shared/finance.js';
 import { fin, num, isStaff } from '../state.js';
 import { RFQ_FORMS, RFQ_BACK } from './rfq.js';
+import { routingSlip } from './routing.js';
 
 const long = (d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) : '');
 const sig = (k) => fin.settings.signatories[k] || { name: '', title: '' };
@@ -234,9 +235,10 @@ export async function printView(el, params, query) {
   const make = FORMS[params.kind];
   if (!make) throw new Error('Unknown form.');
   const body = await make(params.id, query);
+  const slip = params.kind === 'dv' ? await routingSlip('dv', params.id) : ''; // the routing slip under the voucher (views/routing.js)
   const back = RFQ_BACK[params.kind]?.(params.id) || { jev: ['/journals', 'Journal entries'], ors: [`/obligations/${params.id}`, 'Obligation'], dv: [`/dvs/${params.id}`, 'Voucher'], pr: [`/prs/${params.id}`, 'Purchase request'], po: [`/pos/${params.id}`, 'Purchase order'], iar: ['/pos', 'Purchase orders'], ris: [`/ris/${params.id}`, 'Requisition'], par: [`/property/${params.id}`, 'Property'], ics: [`/property/${params.id}`, 'Property'], iirusp: [`/iirusps/${params.id}`, 'IIRUSP'], or: [isStaff() ? '/receipts' : '/me', isStaff() ? 'Official receipts' : 'My payments'], rcd: [`/rcds/${params.id}`, 'Report'], lddap: ['/lddap', 'LDDAP-ADA'], 2307: ['/taxes?tab=alpha', 'Taxes'], cashrep: ['/cash-reports', 'Cash reports'] }[params.kind];
   mount(el, html`
     <div class="no-print">${pageHead('Print', 'Prints on A4. Sign the printed copy where marked.', html`<button class="btn primary" id="print">${icon('file', 16)} Print</button>`, back)}</div>
-    <article class="document gov-form ${params.kind === 'or' ? 'small-form' : ''}">${body}</article>`);
+    <article class="document gov-form ${params.kind === 'or' ? 'small-form' : ''}">${body}${slip}</article>`);
   el.querySelector('#print').addEventListener('click', () => window.print());
 }

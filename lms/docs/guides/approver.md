@@ -56,6 +56,8 @@ Try this with the demo school: sign in as `head.demo` (password `demo1234`).
 
 The voucher is ready for the cashier to pay by check or on an LDDAP-ADA. If something is wrong, do not approve it: ask the cashier or the Chief Accountant to correct or cancel it. Only they can cancel a voucher.
 
+Under the voucher, **Required attachments** shows what Box C found, and **Attachments** its files and those of the ORS/BURS, PO, IAR and PR. When you send the signed voucher on, choose **Forward…** under **Routing** and pick the *Cashier's Office*: the cashier sees it under **Document tracking** and says **Received** when it arrives.
+
 ### Approve a purchase request
 
 1. Open **Purchase requests**, then the **For approval** tab.
@@ -152,6 +154,7 @@ To refuse, choose **Do not approve** and give the reason; the items stay on the 
 |---|---|
 | Dashboard | **Waiting for you**: vouchers to approve (Box D), PPMPs, the APP, realignments, purchase requests, abstracts of quotations to award, purchase orders and disposals (IIRUP, IIRUSP) to approve; cash, budget and collections at a glance |
 | Find a document | Look up any document by its number, a check number or a name |
+| Document tracking | Where each document is now and how long each office has had it; the ones sent to your office not yet received |
 | Card file | Suppliers, employees and officers, with what was paid to them (view) |
 | Journal entries | The books (view) |
 | Ledgers | One account's ledger (view) |

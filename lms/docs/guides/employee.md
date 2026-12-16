@@ -339,6 +339,7 @@ The approved plan stays in force until the new version is approved. **What chang
 4. Fill in the fund cluster, purpose and your position. Under **Items**, pick each **Line of the PPMP** and give the quantity; the description, unit and estimated cost come from the plan, and each line shows what is left of it.
 5. Choose **Submit**. The purchase request (PR) goes to the approving officer. Its **APP reference** is filled in from the lines of the approved Annual Procurement Plan.
 6. Your requisitions and purchase requests are listed with their status. Choose one to open it, print it, or **Cancel** it while it is still open.
+7. On your purchase request, **Attachments → Add file** adds the papers that go with it (specifications, quotations; a PDF, a picture or an office document). **Routing** shows where it is now (*On its way to the Office of the Head of Agency*, for example) and since when.
 
 ![A purchase request made from the lines of the office's PPMP](employee-pr-ppmp.jpg)
 

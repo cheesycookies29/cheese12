@@ -205,6 +205,7 @@ export function emptyData() {
     finBooklets: [], finReceipts: [], finRcds: [], finRevenueTargets: [], // revenue
     finCashFlowMap: [], finFsNotes: [], // financial statements: the cash flow map's changes, the Notes per year
     finCashReports: [], finAcicAgreements: [], // certified cash reports (RCI, ADA issued, ACIC, FAR 4, RAAF) and the ACIC layout agreements (server/finance-cash-reports.js)
+    finAttachments: [], finRouting: [], // files on Finance documents (the files themselves: data/finance-files, encrypted) and their routing log (server/finance-routing.js)
     finAudit: [], // who did what in Finance
     pdfSignatures: [], // PDF Studio's signature records: who signed which file (its SHA-256), for Verify a signed PDF
     auditDemo: [], // the demo school's sample audit trail (the real one is in audit-log.jsonl, server/audit.js)

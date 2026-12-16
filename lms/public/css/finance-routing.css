@@ -1,0 +1,52 @@
+/* Document routing and attachments (public/js/finance/views/routing.js) */
+.doc-folder { margin-top: 16px; }
+.doc-folder .req-card { margin-bottom: 16px; }
+.folder-cols .card { min-width: 0; }
+.route-now { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); margin-bottom: 12px; }
+.route-now p { margin: 0; font-size: 14px; }
+.route-now svg { flex: none; margin-top: 2px; color: var(--brand); }
+.route-now.transit { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, var(--surface)); }
+.route-now.filed { background: var(--success-soft); border-color: color-mix(in srgb, var(--success) 30%, var(--surface)); }
+.route-receive { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: -4px 0 12px; }
+.route-log li { padding-bottom: 10px; }
+.route-log li small { display: block; }
+.route-log li.forwarded::before { background: var(--accent); }
+.route-log li.filed::before { background: var(--success); }
+.route-remarks { display: block; color: var(--text-2); font-style: italic; }
+.route-stops summary { cursor: pointer; font-size: 13px; color: var(--text-2); margin-top: 4px; }
+.route-warn { color: var(--danger); }
+.file-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.file-list li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.file-list li:last-child { border-bottom: 0; }
+.file-list .file-ico { flex: none; color: var(--muted); margin-top: 2px; }
+.file-list .file-main { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.file-list .file-main small { display: block; color: var(--muted); }
+.file-list .file-note { color: var(--text-2) !important; }
+.file-list .file-acts { flex: none; display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.file-list li.superseded .file-main > a { text-decoration: line-through; color: var(--muted); }
+.files-sub { font-size: 14px; margin: 16px 0 6px; }
+.file-group > p { margin: 8px 0 2px; font-size: 13px; }
+.file-group .file-list { padding-left: 8px; border-left: 2px solid var(--border); }
+.later-list { margin: 0; padding-left: 18px; font-size: 13px; }
+.req-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.req-list li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.req-list li:last-child { border-bottom: 0; }
+.req-list li small { display: block; color: var(--muted); }
+.req-list .req-mark { flex: none; margin-top: 1px; }
+.req-list li.met .req-mark { color: var(--success); }
+.req-list li.missing .req-mark { color: var(--danger); }
+.req-list li.optional .req-mark { color: var(--muted); }
+.boxc-check { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border); }
+.tracking-table td small { display: block; }
+.tracking-table tr.late td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
+.req-type { margin: 6px 0; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 10px; }
+.req-type summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.req-type .lines { margin-top: 8px; }
+@media (max-width: 760px) {
+  .file-list li { flex-wrap: wrap; }
+  .file-list .file-acts { width: 100%; justify-content: flex-start; padding-left: 28px; }
+}
+@media print {
+  .doc-folder { display: none !important; }
+  .f-routing { margin-top: 10px; break-inside: avoid; }
+}

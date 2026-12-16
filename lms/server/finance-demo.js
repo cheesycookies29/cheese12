@@ -21,6 +21,7 @@ FIN_ARRAYS.push('finRfqs', 'finAbstracts'); // requests for quotation and abstra
 FIN_ARRAYS.push('finIirusps'); // IIRUSP (finance-semi.js)
 FIN_ARRAYS.push('finCashFlowMap', 'finFsNotes'); // financial statements (finance-statements.js)
 FIN_ARRAYS.push('finCashReports', 'finAcicAgreements'); // Cash reports (server/finance-cash-reports.js)
+FIN_ARRAYS.push('finAttachments', 'finRouting'); // server/finance-routing.js (its files are removed by its own removeDemo)
 
 export function removeFinanceDemo(data) {
   for (const k of FIN_ARRAYS) data[k] = (data[k] || []).filter((x) => !x.demo);

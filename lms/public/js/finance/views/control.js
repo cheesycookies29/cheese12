@@ -9,8 +9,10 @@ import { DOC_LABELS } from '/shared/finance.js';
 import { fin, can, money, monthName, fundOptions, accountOptions, linesTable, wireLines, readLines, infoGrid , trackChanges } from '../state.js';
 import { brandHome, brandProduct } from '../../brand.js';
 import { cashFlowMapTab } from './statements.js';
+import { routingSettingsTab } from './routing.js';
 
 const TABS = [['entity', 'Entity'], ['structure', 'Funds & offices'], ['banks', 'Banks & fees'], ['signatories', 'Signatories'], ['taxes', 'Taxes & rules'], ['periods', 'Periods & closing'], ['cashflow', 'Cash flow map'], ['users', 'Users']];
+TABS.splice(-1, 0, ['routing', 'Routing & attachments']); // offices, overdue days, upload size and the required attachments (views/routing.js)
 
 export async function controlView(el, _p, query) {
   await fin.refreshSettings();
@@ -18,6 +20,7 @@ export async function controlView(el, _p, query) {
   const tab = query.tab || (can('finance.settings') ? 'entity' : 'periods');
   const edit = can('finance.settings');
   const reload = () => controlView(el, _p, query);
+  if (tab === 'routing') return routingSettingsTab(el, TABS, tab);
   const save = async (body, msg = 'Saved.') => {
     try {
       await api.put('/api/finance/settings', body);

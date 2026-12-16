@@ -2742,5 +2742,56 @@
    "table a[href^='#/employees/']"
   ],
   "scroll": "#clearance"
+ },
+ {
+  "file": "cashier-tracking.jpg",
+  "user": "cashier.demo",
+  "url": "/finance/#/tracking",
+  "wait": 1000
+ },
+ {
+  "file": "cashier-dv-routing.jpg",
+  "user": "cashier.demo",
+  "url": "/finance/#/dvs?status=",
+  "click": [
+   "tr[data-href]:has-text(\"travel\") >> nth=0"
+  ],
+  "scroll": ".routing-card",
+  "wait": 1000
+ },
+ {
+  "file": "accountant-boxc-checklist.jpg",
+  "user": "accountant.demo",
+  "api": [
+   [
+    "PUT",
+    "/api/finance/routing/settings",
+    {
+     "checkAtBoxC": true
+    }
+   ]
+  ],
+  "url": "/finance/#/dvs?status=pending",
+  "click": [
+   "tr[data-href]:has-text(\"enrollment\") >> nth=0",
+   "#certify"
+  ],
+  "wait": 1000
+ },
+ {
+  "file": "accountant-control-routing.jpg",
+  "user": "accountant.demo",
+  "url": "/finance/#/control?tab=routing",
+  "wait": 1000
+ },
+ {
+  "file": "supply-officer-iar-files.jpg",
+  "user": "supply.demo",
+  "url": "/finance/#/pos",
+  "click": [
+   "tr[data-href]:has-text(\"2026-07-0001\") >> nth=0",
+   ".later-list a:has-text(\"IAR\") >> nth=0"
+  ],
+  "wait": 1000
  }
 ]

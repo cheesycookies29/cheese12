@@ -61,7 +61,12 @@ Try this with the demo school: sign in as `accountant.demo` (password `demo1234`
 
 1. Open **Disbursement vouchers**. Your list opens on **For certification (Box C)**.
 2. Open the voucher. Check the payee, the obligation (ORS/BURS) it charges, the taxes and the Box B entry. Choose the payee's name to see their card, or the ORS/BURS number to see what is left on the obligation.
-3. Choose **Certify (Box C)**, tick the statement and choose **Certify**.
+3. Look at **Required attachments** under the voucher: the documents COA asks for this kind of payment (COA Circular 2012-001), each marked attached, found in ATLAS (the ORS/BURS, PO or IAR the voucher is linked to) or missing. The files of the ORS/BURS, PO, IAR and PR are under **Attachments → From earlier documents**.
+4. Choose **Certify (Box C)**, tick the statement and choose **Certify**. The window repeats the list. If a required one is missing, write the **Reason for certifying without them** (for example, *the signed originals are with the paper voucher*).
+
+![Box C with the required attachments](accountant-boxc-checklist.jpg)
+
+A missing attachment does not stop Box C: the reason is kept on the voucher (*certified with 1 required attachment missing… Reason: …*) and in the audit trail. Whether the reason is asked for is set in **Control panel → Routing & attachments** (off until you switch it on; the list is shown either way). The paper documents remain the official copies.
 
 The voucher is numbered and moves to **For approval (Box D)**. ATLAS checks again that the obligation still has the balance and that the cash is available (the cash account's balance less vouchers already approved). If not, it says *Not enough cash…* and nothing changes. If the voucher is wrong, choose **Cancel voucher…** and give the reason; its charges go back to the obligation.
 
@@ -237,9 +242,21 @@ At year end, **Unreleased checks** lists the checks written but not yet received
 | **Taxes & rules** | Withholding rates, thresholds and deadlines |
 | **Periods & closing** | Close a month so nothing more is posted in it, reopen it to correct, and the year-end closing |
 | **Cash flow map** | The line of the Statement of Cash Flows for each account's cash in and cash out |
+| **Routing & attachments** | The routing offices and who receives for each, when a document is *Too long* with one office (3 days), the largest file (10 MB, at most 15), and the **Required attachments at Box C** per kind of payment, with **At Box C, ask for the reason when a required attachment is missing** |
 | **Users** | Who has which Finance role (only an administrator changes it) |
 
 A fund cluster, office, PAP, bank account or ATC that documents already use cannot be removed, and the semi-expendable threshold must stay below the capitalization threshold.
+
+### Set the required attachments
+
+1. Open **Control panel → Routing & attachments**.
+2. Under **Required attachments at Box C**, open a kind of payment (*Purchase of goods*, *General services*, *Cash advance: local travel*…). Each line is a document, **Required** or *if applicable*, and what in ATLAS also counts for it (an ORS/BURS, PR, PO or IAR the voucher is linked to). Add, change or remove lines.
+3. Tick **At Box C, ask for the reason when a required attachment is missing** once the lists are right for the school.
+4. Choose **Save**. **Put back the built-in lists** restores the lists that follow COA Circular 2012-001.
+
+![The routing and attachment settings](accountant-control-routing.jpg)
+
+A routing office that documents already went through cannot be removed. The responsibility centers (**Funds & offices**) are routing offices too, so an office can send its own request on.
 
 ### Approve a fee schedule
 
@@ -308,6 +325,7 @@ To write first to an employee at your campus, choose **New**, type part of their
 | Forms & downloads | Finance's published forms for your account type, to download |
 | System → Document circulation | Finance's forms: upload, new versions with who and when, **Versions**, restore, retire (also under **Tools** on the ATLAS home page) |
 | Find a document | Type any document number (DV, JEV, ORS/BURS, PR, PO, IAR, RIS, O.R., RCD, LDDAP-ADA, property, PAR/ICS), a check number or a name |
+| Document tracking | Where each document is now, how long each office kept it, the ones waiting too long, and the ones sent to the Accounting Office not yet received |
 | Card file | Suppliers, employees, accountable officers, agencies and individuals; each card's subsidiary ledgers, documents, taxes withheld and property. Only you (or an administrator) change an existing card's name, bank details, status or fidelity bond; **History** keeps the old and new value |
 | Journal entries | Every JEV by journal; new entries, posting, reversing |
 | Ledgers | The general ledger of one account, per fund and period |
@@ -346,7 +364,7 @@ To write first to an employee at your campus, choose **New**, type part of their
 | Revenue monitoring | The school's own income by month against targets |
 | Fee schedules | Students' fees per term, program and year level, prepared by the registrar: approve or return them |
 | Student holds | Holds on students who owe the school: put, lift, and the past ones |
-| Control panel | Entity, funds and offices, banks and fees, signatories and numbering, taxes and rules, periods and closing, the cash flow map, users |
+| Control panel | Entity, funds and offices, banks and fees, signatories and numbering, taxes and rules, periods and closing, the cash flow map, routing and attachments, users |
 | Audit trail | Who did what in Finance, newest first |
 | My accountabilities | Property in your own custody and your own cash advances |
 
@@ -381,3 +399,4 @@ To write first to an employee at your campus, choose **New**, type part of their
 **ATLAS says "Leave off" is locked on the ACIC.** No written agreement covers that field yet. Record the COA auditor's and the bank's letters with **Record an agreement** first.
 
 **Can a commercial bank account have an ACIC?** No. The ACIC is for MDS sub-accounts at the government servicing bank. Set the account's **Type** in **Control panel → Banks & fees**; an MDS sub-account must post to a Cash – MDS ledger account.
+**Does Box C refuse a voucher with a missing attachment?** No. If **At Box C, ask for the reason…** is on, it asks for the reason and keeps it; certifying stays your decision. The list only reads ATLAS: papers that exist only on paper are not seen, so say so in the reason.

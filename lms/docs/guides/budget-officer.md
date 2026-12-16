@@ -134,6 +134,8 @@ When the allotment is distributed to the offices, the request also shows **The o
 
 If something on a submitted request is wrong, choose **Edit** and correct it, or choose **Cancel request…** and give the reason. A request made from a purchase order cannot be edited here: the supply office cancels and redoes the PO's request.
 
+Under the request, **Routing** records the papers' route: choose **Received…** (Budget Office) when they reach you, and **Forward…** when you send them on. **Attachments** holds its files and, read-only, the purchase order's and purchase request's. **Document tracking** lists what is with the Budget Office and for how long.
+
 ### Prepare an obligation request yourself
 
 1. Open **Obligations** and choose **New request**.
@@ -192,6 +194,7 @@ The page then compares each month's collections with the targets (the basis of F
 |---|---|
 | Dashboard | Budget utilization by class, cash by fund, and **Waiting for you**: requests to obligate |
 | Find a document | Type any document number (ORS/BURS, DV, PO…), a check number or a name |
+| Document tracking | Where each ORS/BURS and the other documents are now, how long each office kept them, and the ones sent to the Budget Office not yet received |
 | Card file | Payees and suppliers; add a card before preparing a request for a new payee |
 | Journal entries | The books, as the accountant posts them (view) |
 | Ledgers | One account's ledger (view) |

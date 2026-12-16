@@ -27,6 +27,7 @@ import { registerSemiRoutes } from './finance-semi.js';
 import { registerStatementsRoutes } from './finance-statements.js';
 import { registerCashReportRoutes, bankKind, MDS_CODES } from './finance-cash-reports.js';
 import { registerPlanningRoutes } from './finance-planning.js';
+import { registerRoutingRoutes } from './finance-routing.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -902,6 +903,7 @@ export function registerFinanceRoutes(route, ctx) {
   registerStatementsRoutes(route, fx);
   registerCashReportRoutes(route, fx); // Cash reports: RCI, ADA issued, ACIC, FAR No. 4, RAAF (finance-cash-reports.js)
   registerPlanningRoutes(route, fx); // procurement planning: CSE price list, PPMP, APP, plan vs budget, realignments
+  ctx.financeRouting = registerRoutingRoutes(route, fx); // routing log and attachments (PL-55, PL-117)
 
   return { permissionsFor: financePermissions, isStaff };
 }

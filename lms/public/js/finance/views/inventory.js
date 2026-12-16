@@ -1,6 +1,7 @@
 // Inventory: stock items and stock cards; purchase requests (PR), purchase orders (PO) with their
 // obligation request and deliveries (IAR); requisitions (RIS); the RSMI and the physical count (RPCI).
 import { api } from '../../api.js';
+import { docFolder } from './routing.js';
 import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { html, mount, modal, toast, formData, option, fmtDate, downloadFile, toCsv } from '../../ui.js';
@@ -57,7 +58,7 @@ export async function stockCardView(el, params) {
   const d = await api.get(`/api/finance/items/${params.id}/card`);
   const i = d.item;
   mount(el, html`
-    ${pageHead(`${i.stockNo} · ${i.description}`, `Stock card (GAM Appendix 58) and supplies ledger card (Appendix 57) · ${i.code} ${i.accountTitle}`, html`<button class="btn" onclick="print()">${icon('file', 16)} Print</button>`)}
+    ${pageHead(`${i.stockNo} · ${i.description}`, `Stock card (GAM Appendix 58) and supplies ledger card (Appendix 57) · ${i.code} ${i.accountTitle}`, html`<button class="btn" data-window-print>${icon('file', 16)} Print</button>`)}
     <div class="stats"><div class="card"><small>On hand</small><strong>${num(i.onHand).replace(/\.00$/, '')} ${i.unit}</strong></div><div class="card accent"><small>Value (FIFO)</small><strong>${money(i.value)}</strong></div><div class="card"><small>Reorder point</small><strong>${i.reorderPoint || '—'}</strong></div></div>
     <div class="card"><div class="print-head"><strong>${fin.settings.entity.name}</strong><span>Stock Card · ${i.stockNo} ${i.description} (${i.unit})</span></div>
     <div class="table-scroll"><table class="table compact"><thead><tr><th>Date</th><th>Reference</th><th>Office</th><th class="num">Receipt</th><th class="num">Issue</th><th class="num">Unit cost</th><th class="num">Amount</th><th class="num">Balance qty</th><th class="num">Balance value</th></tr></thead>
@@ -170,6 +171,7 @@ export async function prView(el, params) {
     if (b.dataset.a === 'cancel') return modal({ title: `Cancel PR ${p.no}`, submitLabel: 'Cancel request', cancelLabel: 'Keep it', body: html`<label class="field"><span>Reason</span><input name="reason" /></label>`, onSubmit: (f) => act('cancel', formData(f)) });
     act(b.dataset.a);
   };
+  docFolder(el, 'pr', p.id); // routing and attachments (server/finance-routing.js)
 }
 
 // ----- Purchase orders -----
@@ -321,6 +323,7 @@ export async function poView(el, params) {
       reload();
     },
   }));
+  docFolder(el, 'po', o.id); // routing and attachments (server/finance-routing.js)
 }
 
 // ----- Requisitions -----
@@ -408,7 +411,7 @@ export async function inventoryReportsView(el, _p, query) {
   const d = tab === 'rsmi' ? await api.get(`/api/finance/rsmi?month=${month}`) : await api.get(`/api/finance/inventory-count?asOf=${asOf}`);
   const reload = () => inventoryReportsView(el, _p, query);
   mount(el, html`
-    ${pageHead('Inventory reports', tab === 'rsmi' ? 'Report of Supplies and Materials Issued (Appendix 64): the month\'s issues, and the entry that charges them to expense.' : 'Report on the Physical Count of Inventories (Appendix 66): count, then book shortages and overages.', html`<button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" onclick="print()">${icon('file', 16)} Print</button>`)}
+    ${pageHead('Inventory reports', tab === 'rsmi' ? 'Report of Supplies and Materials Issued (Appendix 64): the month\'s issues, and the entry that charges them to expense.' : 'Report on the Physical Count of Inventories (Appendix 66): count, then book shortages and overages.', html`<button class="btn" id="csv">${icon('download', 16)} CSV</button><button class="btn" data-window-print>${icon('file', 16)} Print</button>`)}
     <nav class="tabs">${[['rsmi', 'RSMI'], ['count', 'Physical count (RPCI)']].map(([k, l]) => html`<a href="#/inventory-reports?tab=${k}" class="${k === tab ? 'active' : ''}">${l}</a>`)}</nav>
     ${tab === 'rsmi' ? html`
       <form class="toolbar" id="f"><input type="hidden" name="tab" value="rsmi" /><input type="month" name="month" value="${month}" /><button class="btn">Show</button>
