@@ -22,6 +22,7 @@ import {
 import { registerBudgetRoutes } from './finance-budget.js';
 import { registerSupplyRoutes } from './finance-supply.js';
 import { registerCashRoutes } from './finance-cash.js';
+import { registerStatementsRoutes } from './finance-statements.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -867,6 +868,7 @@ export function registerFinanceRoutes(route, ctx) {
   registerBudgetRoutes(route, fx);
   registerSupplyRoutes(route, fx);
   registerCashRoutes(route, fx);
+  registerStatementsRoutes(route, fx);
 
   return { permissionsFor: financePermissions, isStaff };
 }

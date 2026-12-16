@@ -169,7 +169,7 @@ The page then compares each month's collections with the targets (the basis of F
 | Journal entries | The books, as the accountant posts them (view) |
 | Ledgers | One account's ledger (view) |
 | Trial balance | Per fund (view) |
-| Financial statements | Statements of Financial Position and Financial Performance (view) |
+| Financial statements | The full set: position, performance, changes in net assets/equity, cash flows and the notes (view) |
 | Bank reconciliation | The accountant's reconciliations (view) |
 | Chart of accounts | Account and object codes |
 | Budget & allotments | Record appropriations, allotments and NCAs; see balances; distribute allotments to the offices (**By office**) |
