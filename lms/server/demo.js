@@ -8,6 +8,8 @@ import { scoreAttempt, quizPoints } from './quiz.js';
 import { meetingsClash } from '../shared/schedule.js';
 import { addHrisDemo, removeHrisDemo } from './hris-demo.js';
 import { addAcademicDemo, removeAcademicDemo } from './academic-demo.js';
+import { addGradingDemo, removeGradingDemo } from './learn-grading.js';
+import { addEvaluationDemo, removeEvaluationDemo } from './evaluation-export.js';
 import { removeFeesDemo } from './fees.js';
 import { addRecruitmentDemo, removeRecruitmentDemo, realRecordsOnDemo } from './recruitment.js';
 import { addPlantillaDemo, removePlantillaDemo } from './plantilla.js';
@@ -48,6 +50,8 @@ export function keptFromDemo(data) {
 
 // files: the file store, so uploaded files in demo sections are deleted too.
 export function removeDemo(data, files = null) {
+  removeGradingDemo(data); // the demo term's grading policy and the demo class's own weights (LMS-PL-10)
+  removeEvaluationDemo(data); // the faculty evaluation export's demo profile (LMS-PL-15)
   removeRecruitmentDemo(data); // before the demo accounts go (it finds their applications by them)
   removePlantillaDemo(data);
   removePerfDemo(data, files); // the demo's ratings and awards
@@ -729,6 +733,9 @@ export function addDemo(data, today, files = null) {
 
   // ----- Academic: colleges, curricula, student records, last term's grade sheets, documents -----
   addAcademicDemo(data, { P, C, past, S, crowd, person, main, rand });
+  // ----- Learn's grading policy: the current term let teachers set their class's weights; IT201 A has its own -----
+  addGradingDemo(data, { term, sectionId: cur.IT201A?.id, teacher: T.maria });
+  addEvaluationDemo(data); // a column profile for the faculty evaluation export (LMS-PL-15)
 
   return demoStatus(data);
 }

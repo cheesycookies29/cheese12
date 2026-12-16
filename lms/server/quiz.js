@@ -43,6 +43,7 @@ export function validateQuestions(list) {
       out.answers = [...new Set((Array.isArray(q.answers) ? q.answers : String(q.answers || '').split('\n')).map((a) => text(a, 200)).filter(Boolean))];
       if (!out.answers.length) fail(`Question ${n}: list at least one accepted answer.`);
     }
+    if (q.explanation) out.explanation = text(q.explanation, 2000); // shown with the answer key (imported from Moodle's feedback)
     return out;
   });
 }

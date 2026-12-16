@@ -286,6 +286,7 @@ function questionReview(x, i, attempt) {
     ${x.type === 'short' ? html`<p>Accepted: <strong>${x.answers.join(' · ')}</strong>${attempt ? html`<br />Answer given: <strong>${a || '—'}</strong>` : ''}</p>` : ''}
     ${x.type === 'essay' && attempt ? html`<div class="card" style="background:var(--surface-2)"><p class="pre">${a || '(no answer)'}</p></div>` : ''}
     ${fb ? html`<div class="notice info" style="margin:10px 0 0">${icon('comment')}<p>${fb}</p></div>` : ''}
+    ${x.explanation ? html`<p class="hint pre" style="margin-top:8px"><strong>Explanation:</strong> ${x.explanation}</p>` : ''}
   </section>`;
 }
 

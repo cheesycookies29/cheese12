@@ -37,6 +37,7 @@ import { MODULES, moduleOn, enabledModules } from '../shared/modules.js';
 import { registerEnrollmentRoutes } from './enrollment.js';
 import { registerAdminRoutes, validateUserFields } from './admin.js';
 import { registerClassroomRoutes } from './classroom.js';
+import { registerEvaluationExport } from './evaluation-export.js';
 import { addDemo, removeDemo, demoStatus, keptFromDemo } from './demo.js';
 import { emptyData } from './db.js';
 import { createFileStore } from './files.js';
@@ -895,6 +896,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   registerAdminRoutes(route, ctx);
   registerEnrollmentRoutes(route, ctx);
   const classroom = registerClassroomRoutes(route, ctx);
+  registerEvaluationExport(route, ctx); // the faculty evaluation export (LMS-PL-15)
   registerGuardianRoutes(route, ctx, classroom);
   registerCalendarRoutes(route, ctx, classroom);
   // ----- System → Users & Access and Audit log (administrators, in any system's sidebar) -----

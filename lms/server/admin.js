@@ -22,6 +22,7 @@ import { POLICY_TEXT_MAX, POLICY_URL_MAX, REGISTRATION_FIELDS, mergeRegistration
 import {
   findById, sectionView, enrollmentView, seatsTaken, promoteWaitlist, changeStatus, HOLDS_PLACE, termOpen,
 } from './enrollment.js';
+import { freezeStartedTerms } from './learn-grading.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -624,6 +625,7 @@ export function registerAdminRoutes(route, ctx) {
     for (const t of data().activityTypes) {
       if (!seen.has(t.id) && data().assignments.some((x) => x.typeId === t.id)) fail(`${t.name} is used by activities. Switch it off instead of removing it.`);
     }
+    freezeStartedTerms(data(), today()); // running terms keep the types and weights they started with (LMS-PL-10)
     data().activityTypes = next;
     save();
     return next;

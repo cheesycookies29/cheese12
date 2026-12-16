@@ -19,6 +19,7 @@ import {
 import { campusesFor, activeCampusId, canReach } from './campus.js';
 import { decidersFor } from './notifications.js';
 import { FEES_PERMISSION_LABELS, REGISTRATION_STATUS } from '../shared/fees.js';
+import { weightsSummary } from './learn-grading.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -652,6 +653,8 @@ export function registerAcademicRoutes(route, ctx) {
       submittedAt: g?.submittedAt || null, submittedBy: g?.submittedBy || '', approvedAt: g?.approvedAt || null, approvedBy: g?.approvedBy || '', postedAt: g?.postedAt || null, postedBy: g?.postedBy || '',
       students: live.length, graded: live.filter((r) => r.percent != null).length,
     };
+    // How the class's grade was weighted (LMS-PL-10): as submitted, or as it stands while the sheet is open.
+    out.weights = g?.weights && g.status !== 'returned' ? g.weights : weightsSummary(d, section.id, ctx.today());
     if (withRows) {
       const rows = g && g.status !== 'returned' ? g.rows : live.map((r) => ({ ...r, inc: false }));
       out.rows = rows.map((r) => {
@@ -691,6 +694,7 @@ export function registerAcademicRoutes(route, ctx) {
     if (missing.length) fail(`${missing.length} student${missing.length === 1 ? ' has' : 's have'} no final grade yet. Give final grades in Learn (Grades), or mark them INC.`);
     const sheet = g || { id: randomUUID(), sectionId: s.id, termId: s.termId, campusId: s.campusId, createdAt: iso(), trail: [] };
     Object.assign(sheet, { rows, status: 'submitted', note: '', submittedAt: iso(), submittedBy: user.name, approvedAt: null, approvedBy: '' });
+    sheet.weights = weightsSummary(data(), s.id, ctx.today()); // the weights the grades were worked out with, for the dean
     sheet.trail.push({ at: iso(), by: user.name, action: 'Submitted' });
     if (!g) data().gradeSheets.push(sheet);
     audit(user, `Submitted grade sheet ${courseOf(s.courseId)?.code} ${s.name}`);
