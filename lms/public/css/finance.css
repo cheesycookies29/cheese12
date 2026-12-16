@@ -182,3 +182,8 @@ td.util, th.util { width: 140px; }
 .plan-sums { margin-top: 16px; align-items: start; }
 .finance-app .form-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 @media print { .plan-sums { break-inside: avoid; } }
+#ppmp-lines [data-k='cseCode'], #ppmp-lines [data-k='code'] { min-width: 190px; }
+#ppmp-lines [data-k='description'] { min-width: 230px; }
+#ppmp-lines [data-k='mode'] { min-width: 180px; }
+#ppmp-lines [data-k='unit'], #ppmp-lines [data-k='quarter'], #ppmp-lines [data-k='fund'] { min-width: 70px; }
+#pr-lines [data-k='ppmpKey'] { min-width: 240px; }

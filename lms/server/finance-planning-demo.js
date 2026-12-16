@@ -4,8 +4,10 @@
 // from them, and a budget realignment. Every person and price here is made up.
 
 // Before the demo's purchases: the plans they are made from.
-// ctx: { Y, S (supply officer), H (head), as, users: { CCS, CA, REG, ADM, LIB, CBM } (a user of each office, or the supply officer), it (stock items) }
-export function addPlanningDemo({ Y, S, H, as, users, sup, it }) {
+// Y: the fiscal year; S, H: the supply officer and the head (as(user) clients); users: a user of each office; it: the stock items;
+// start, amended: the days the first plans and the amendment were approved.
+export function addPlanningDemo({ Y, S, H, as, users, sup, it, data, start, amended }) {
+  const had = new Set([...data.finPpmps, ...data.finApps].map((x) => x.id)); // (a school's own plans are left alone)
   // ----- CSE price list (as loaded from the yearly list of common-use supplies and equipment) -----
   const cse = [
     ['13111203-CF-P01', 'Paper, multicopy, A4, 80gsm', 'ream', 245], ['13111203-CF-P02', 'Paper, multicopy, legal, 80gsm', 'ream', 265],
@@ -62,6 +64,15 @@ export function addPlanningDemo({ Y, S, H, as, users, sup, it }) {
     stock(it.paper, 60, 245, 1, '13111203-CF-P01'), L('Book shelves, steel, double-faced', 'unit', 6, 14500, '50203220', 3),
   ] });
   post('CBM', { type: 'final', submit: false, items: [stock(it.paper, 200, 245, 1, '13111203-CF-P01'), L('Whiteboard, 4 x 8 ft, with stand', 'unit', 6, 7800, '50203220', 2)] });
+  // The plans were made before the year's purchases: the first round when the year opened, the amendment later.
+  const stamp = (x, day) => {
+    const at = new Date(`${day}T09:30:00`).toISOString();
+    for (const k of ['createdAt', 'submittedAt', 'consolidatedAt']) if (x[k]) x[k] = at;
+    if (x.approvedBy) x.approvedBy.at = at;
+    if (x.supersededAt) x.supersededAt = `${amended}T09:30:00.000Z`;
+  };
+  const late = (x) => x.id === c3.id || (x.type === 'amended' && x.lines) || ['LIB', 'CBM'].includes(x.office);
+  for (const x of [...data.finPpmps, ...data.finApps].filter((d) => !had.has(d.id))) stamp(x, late(x) ? amended : start);
   // The lines of an office's current PPMP, for the demo's purchase requests: by description.
   const plans = { CCS: c3 };
   return {

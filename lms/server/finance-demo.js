@@ -247,7 +247,7 @@ export function addFinanceDemo(data, ctx) {
 
   // ----- Procurement planning: the CSE price list, the offices' PPMPs and the APP (finance-planning-demo.js) -----
   const officeUser = (k) => (people[k] && data.users.find((u) => u.id === people[k].userId)) || sup;
-  const plan = addPlanningDemo({ Y, S, H, as, sup, it, users: { CCS: officeUser('maria'), CA: officeUser('ramon'), REG: officeUser('rosa'), ADM: officeUser('nestor'), LIB: userBy('gaquino.demo', 'Grace Aquino'), CBM: userBy('lgonzales.demo', 'Liza Gonzales') } });
+  const plan = addPlanningDemo({ Y, S, H, as, sup, it, data, start, amended: at(0.15), users: { CCS: officeUser('maria'), CA: officeUser('ramon'), REG: officeUser('rosa'), ADM: officeUser('nestor'), LIB: userBy('gaquino.demo', 'Grace Aquino'), CBM: userBy('lgonzales.demo', 'Liza Gonzales') } });
   const planned = (office, items) => items.map((i) => ({ ...i, ppmpKey: plan.key(office, i.description || Object.values(it).find((x) => x.id === i.itemId)?.description) })); // each line from the office's PPMP
 
   // ----- Procurement 1: office supplies, on time, paid by MDS check -----

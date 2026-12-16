@@ -268,7 +268,7 @@ export function registerPlanningRoutes(route, fx) {
     out.history = history('ppmp', p.id);
     out.head = fx.office(p.office)?.head || '';
     const app = currentApp(p.fy);
-    out.app = app ? { id: app.id, no: app.no, type: app.type, typeLabel: TYPE_LABEL[app.type], includes: app.ppmps.some((x) => x.ppmpId === p.id) } : null;
+    out.app = app ? { id: app.id, no: appNo(app), type: app.type, typeLabel: TYPE_LABEL[app.type], includes: app.ppmps.some((x) => x.ppmpId === p.id) } : null;
     return out;
   }
   const maySee = (u, p) => userCan(u, 'finance.view') || p.preparedBy?.userId === u.id || p.status === 'approved';
@@ -293,7 +293,7 @@ export function registerPlanningRoutes(route, fx) {
     const app = planApp(fy);
     const open = office ? openPpmp(office, fy) : null;
     return {
-      office, officeName: officeName(office), fy, app: app ? { id: app.id, no: app.no } : null,
+      office, officeName: officeName(office), fy, app: app ? { id: app.id, no: appNo(app) } : null,
       ppmp: p ? { id: p.id, no: ppmpNo(p), type: p.type, typeLabel: TYPE_LABEL[p.type], version: p.version } : null,
       usable: Boolean(p && p.type !== 'indicative'),
       open: open ? { id: open.id, no: ppmpNo(open), status: open.status } : null,

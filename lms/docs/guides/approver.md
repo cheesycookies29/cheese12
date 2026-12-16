@@ -1,7 +1,7 @@
 ---
 id: approver
 title: The Approving Officer in ATLAS Finance
-summary: Approve purchase requests, purchase orders and disbursement vouchers (Box D) from the dashboard's Waiting for you list, and look up any document behind them.
+summary: Approve the offices' PPMPs, the Annual Procurement Plan, purchase requests, purchase orders and disbursement vouchers (Box D) from the dashboard's Waiting for you list, and look up any document behind them.
 roles: approver
 apps: finance
 order: 64
@@ -9,8 +9,9 @@ order: 64
 
 ## Before you start
 
-This guide is for the head of agency (the University or College President) or the official authorized to approve in their place. In **ATLAS Finance** you sign three things:
+This guide is for the head of agency (the University or College President) or the official authorized to approve in their place. In **ATLAS Finance** you approve:
 
+- The offices' **PPMPs** (their procurement plans for the year), the **Annual Procurement Plan** (APP) the supply office consolidates from them, and the budget office's **realignments**.
 - **Purchase requests** (PR) from the school's offices, before anything is bought.
 - **Purchase orders** (PO), once the budget office has obligated their funds.
 - **Disbursement vouchers** (DV), **Box D**: *approved for payment*, after the Chief Accountant has certified Box C.
@@ -25,7 +26,7 @@ Everything else in Finance you can open and read, so you can check a document be
 
 Try this with the demo school: sign in as `head.demo` (password `demo1234`).
 
-1. Open **Finance**. The **Dashboard** opens. Under **Waiting for you** are *1 voucher to approve (Box D)* and *1 purchase request to approve*. The cards at the top show the cash in all funds, how much of the year's allotments is obligated, how much of the obligations is paid, and collections against the target.
+1. Open **Finance**. The **Dashboard** opens. Under **Waiting for you** are, among others, *1 voucher to approve (Box D)*, *1 PPMP to approve* and *1 purchase request to approve*. The cards at the top show the cash in all funds, how much of the year's allotments is obligated, how much of the obligations is paid, and collections against the target.
 
 ![The approving officer's dashboard](approver-dashboard.jpg)
 
@@ -57,10 +58,38 @@ The voucher is ready for the cashier to pay by check or on an LDDAP-ADA. If some
 ### Approve a purchase request
 
 1. Open **Purchase requests**, then the **For approval** tab.
-2. Open the request and check the office, purpose, **APP reference** (its line in the approved Annual Procurement Plan), items and estimate.
+2. Open the request and check the office, purpose, **APP reference** (its lines in the approved Annual Procurement Plan), items and estimate.
 3. Choose **Approve**.
 
+Every item comes from a line of the office's approved PPMP. ATLAS checks again, when you approve, that the request is within what is left of each line, and refuses it if it is over: the office amends its PPMP first.
+
 To turn a request down, choose **Cancel**, give the reason and choose **Cancel request**. The requester sees it as cancelled.
+
+### Approve or return a PPMP
+
+1. On the **Dashboard**, **Waiting for you** lists the PPMPs to approve; or open **PPMP**, then the **For approval** tab.
+2. Open the plan. Check the office, the version (*Indicative*, *Final*, *Amended* or *Supplemental*), the lines and the total. For a new version, **What changed from** the last version lists every line added, removed or changed, with the reason.
+3. Choose **Approve**. The plan becomes the office's current plan, and the version before it is kept as *Superseded*.
+
+![A PPMP waiting for approval](approver-ppmp.jpg)
+
+To send it back, choose **Return**, say what is to be corrected and choose **Return to the preparer**. You cannot approve a PPMP you prepared or submitted.
+
+### Approve the Annual Procurement Plan
+
+1. On the **Dashboard**, choose the Annual Procurement Plan to approve under **Waiting for you**; or open **Annual procurement plan** and the draft the supply office consolidated.
+2. Check the lines by office, the totals by mode of procurement and by quarter, and, for an amendment, **What changed**.
+3. Choose **Approve**. It becomes the current APP; the version before it is kept.
+
+If a PPMP was approved after the draft was made, ATLAS asks the supply office to choose **Consolidate again** first.
+
+### Approve a realignment
+
+1. On the **Dashboard**, choose the realignment to approve under **Waiting for you**; or open **Realignments** and the one marked *For approval*.
+2. Check the line it takes from, the line it adds to, the amount, the reason and the **Authority** (the board resolution or DBM approval).
+3. Choose **Approve**. The two lines change by the amount, and the document shows them before and after.
+
+To refuse, choose **Cancel** and give the reason. You cannot approve a realignment you prepared.
 
 ### Approve a purchase order
 
@@ -101,7 +130,7 @@ To refuse, choose **Do not approve** and give the reason; the item stays on the 
 
 | Screen | What it is for |
 |---|---|
-| Dashboard | **Waiting for you**: vouchers to approve (Box D), purchase requests and purchase orders to approve; cash, budget and collections at a glance |
+| Dashboard | **Waiting for you**: vouchers to approve (Box D), PPMPs, the APP, realignments, purchase requests and purchase orders to approve; cash, budget and collections at a glance |
 | Find a document | Look up any document by its number, a check number or a name |
 | Card file | Suppliers, employees and officers, with what was paid to them (view) |
 | Journal entries | The books (view) |
@@ -113,6 +142,11 @@ To refuse, choose **Do not approve** and give the reason; the item stays on the 
 | Budget & allotments | Appropriations, allotments and NCAs (view) |
 | Obligations | ORS/BURS and what is left on them (view) |
 | Budget reports | SAAODB (FAR 1), RAOD, aging (FAR 3), SCBAA |
+| Plan vs budget | Each office's PPMP beside its allocation, what it has requested and what is obligated |
+| Realignments | Approve the budget office's realignments |
+| PPMP | Approve or return the offices' procurement plans |
+| Annual procurement plan | Approve the APP and its amendments |
+| CSE price list | The year's prices of common-use supplies and equipment (view) |
 | Purchase requests | Approve or cancel requests from the offices |
 | Purchase orders | Approve orders once obligated |
 | Requisitions | Supplies requested from stock (view) |
@@ -140,6 +174,10 @@ To refuse, choose **Do not approve** and give the reason; the item stays on the 
 **ATLAS says I must be someone other than the preparer or certifier.** Separation of duties: Box D is signed by someone who did not prepare or certify the voucher. Ask another authorized official to approve it.
 
 **Why is there no Approve PO button?** The PO's obligation request is not yet obligated. The budget office certifies Box B first.
+
+**ATLAS will not let me approve a purchase request: it says it is over the PPMP.** The request asks for more than is left on a line of the office's plan. The office amends its PPMP, you approve the new version, and then the request. There is no override.
+
+**Can I change a line of a PPMP before approving it?** No. Return it and say what is to be corrected; the office changes it and submits it again.
 
 **Can I approve my own purchase request?** No. A request is never approved by the person who filed it.
 

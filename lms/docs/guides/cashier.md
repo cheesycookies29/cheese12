@@ -191,6 +191,11 @@ To write first to a student, parent or employee at your campus, choose **New**, 
 | Budget & allotments | Allotments and NCAs (view) |
 | Obligations | ORS/BURS; **Prepare voucher** on an obligated one |
 | Budget reports | Budget office reports (view) |
+| Plan vs budget | Each office's PPMP beside its allocation, what it has requested and what is obligated (view) |
+| Realignments | Budget moved from one line to another, each on its own document (view) |
+| PPMP | The offices' procurement plans and their versions (view) |
+| Annual procurement plan | The APP consolidated from the PPMPs (view) |
+| CSE price list | The year's prices of common-use supplies and equipment (view) |
 | Purchase requests | Requests from the offices |
 | Purchase orders | Orders and deliveries; **Voucher** on an accepted delivery |
 | Requisitions | Supplies requested from stock |
