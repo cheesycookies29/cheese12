@@ -155,7 +155,7 @@ export async function legacyTypeView(el, _params, query) {
     <td><input data-f="title" value="${r.title}" aria-label="Descriptive title, row ${i + 1}" /></td>
     <td class="num"><input data-f="units" value="${r.units}" inputmode="decimal" aria-label="Units, row ${i + 1}" style="max-width:70px" /></td>
     <td class="num"><input data-f="grade" value="${r.grade}" aria-label="Grade, row ${i + 1}" style="max-width:80px" /></td>
-    <td><button type="button" class="icon-btn danger" data-del="${i}" aria-label="Remove row ${i + 1}">×</button></td></tr>`));
+    <td><button type="button" class="icon-btn danger" data-del="${i}" aria-label="Remove row ${i + 1}">${icon('x', 16)}</button></td></tr>`));
   draw();
   grid.addEventListener('input', (e) => {
     const i = Number(e.target.closest('tr')?.dataset.i);

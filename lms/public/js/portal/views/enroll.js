@@ -46,7 +46,7 @@ export async function catalogView(el, params, query) {
         <td><strong class="mono">${s.course.code}</strong> ${s.course.title}<small>${s.course.units} units${s.course.prerequisites.length ? ` · requires ${s.course.prerequisites.join(', ')}` : ''}</small></td>
         <td><strong>${s.name}</strong><small>${s.teacher?.name || 'Teacher to be assigned'}</small></td>
         <td>${s.schedule}<small>${s.room}</small></td>
-        <td>${seatText(s)}${s.needsKey ? html`<small>🔑 Needs an enrollment key</small>` : ''}</td>
+        <td>${seatText(s)}${s.needsKey ? html`<small>${icon('key', 13)} Needs an enrollment key</small>` : ''}</td>
         <td class="row-actions">${s.mine
           ? statusBadge(s.mine.status, s.mine.statusLabel)
           : s.eligibility.ok

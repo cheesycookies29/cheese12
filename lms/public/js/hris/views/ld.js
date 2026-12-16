@@ -187,7 +187,7 @@ function applicationsTable(list, { training = true, today: day = today() } = {})
         ? html`<button class="btn primary sm" data-act="approve" data-id="${a.id}">Approve</button> <button class="btn sm" data-act="return" data-id="${a.id}">Return</button> <button class="btn sm" data-act="disapprove" data-id="${a.id}">Disapprove</button>`
         : ['approved', 'attended', 'not-attended'].includes(a.status) && started
           ? html`${a.status !== 'attended' ? html`<button class="btn sm" data-act="attended" data-id="${a.id}">Attended</button> ` : ''}${a.status !== 'not-attended' ? html`<button class="btn sm" data-act="absent" data-id="${a.id}">Did not attend</button> ` : ''}${a.status !== 'not-attended' ? html`<button class="btn primary sm" data-act="complete" data-id="${a.id}">Complete</button>` : ''}`
-          : a.status === 'completed' ? html`${a.certificate ? html`<button class="link" data-act="cert" data-id="${a.id}">📎 Certificate</button> ` : ''}<button class="btn sm" data-act="hours" data-id="${a.id}">Correct hours</button> <button class="link danger" data-act="undo" data-id="${a.id}">Undo completion</button>` : ''}</td>
+          : a.status === 'completed' ? html`${a.certificate ? html`<button class="link" data-act="cert" data-id="${a.id}">${icon('paperclip', 14)} Certificate</button> ` : ''}<button class="btn sm" data-act="hours" data-id="${a.id}">Correct hours</button> <button class="link danger" data-act="undo" data-id="${a.id}">Undo completion</button>` : ''}</td>
     </tr>`;
     })}</tbody>
   </table></div>`;
@@ -417,7 +417,7 @@ async function recordsTab(el, query) {
             <td>${range(r.startDate, r.endDate)}</td><td class="num">${r.hours}</td>
             <td>${r.sourceLabel}${r.application ? html`<small class="block muted">${r.application}</small>` : ''}</td>
             <td>${r.verified ? html`${badge('Verified', 'green')}<small class="block muted">${r.verified.byName}, ${when(r.verified.at)}</small>` : badge('Not verified', 'amber')}</td>
-            <td class="row-actions">${r.certificate ? html`<button class="link" data-cert="${r.id}">📎 Certificate</button> ` : ''}${!r.verified ? html`<button class="btn primary sm" data-verify="${r.id}">Verify</button>` : r.source !== 'atlas' ? html`<button class="link danger" data-unverify="${r.id}">Take back</button>` : ''}</td>
+            <td class="row-actions">${r.certificate ? html`<button class="link" data-cert="${r.id}">${icon('paperclip', 14)} Certificate</button> ` : ''}${!r.verified ? html`<button class="btn primary sm" data-verify="${r.id}">Verify</button>` : r.source !== 'atlas' ? html`<button class="link danger" data-unverify="${r.id}">Take back</button>` : ''}</td>
           </tr>`)}</tbody></table></div>` : html`<p class="muted" style="margin:12px 0">No records.</p>`}
       </section>`);
     el.querySelector('#f-year').addEventListener('change', (e) => ((state.year = e.target.value), load()));

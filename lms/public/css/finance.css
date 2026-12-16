@@ -63,33 +63,35 @@ td.util, th.util { width: 140px; }
 /* Printable government forms */
 .gov-form { font-size: 12px; line-height: 1.4; }
 .gov-form.small-form { max-width: 460px; }
-.f-appendix { text-align: right; font-style: italic; font-size: 11px; color: #555; }
+/* Text outside the ruled tables takes the theme's inks: a form shown on a card (RSPI, cash reports) reads in dark
+   mode, and on white paper (.document, which sets the inks back to paper's) or in print it is dark as before. */
+.f-appendix { text-align: right; font-style: italic; font-size: 11px; color: var(--muted); }
 .f-head { text-align: center; margin-bottom: 10px; }
-.f-head h1 { font-size: 16px; text-transform: uppercase; letter-spacing: 0.04em; margin: 4px 0 8px; color: #1e1e1e; }
+.f-head h1 { font-size: 16px; text-transform: uppercase; letter-spacing: 0.04em; margin: 4px 0 8px; color: var(--text); }
 .f-entity, .f-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; text-align: left; font-size: 12px; }
 .f-meta { margin-top: 4px; }
 .f-table { width: 100%; border-collapse: collapse; margin: 6px 0; }
-.f-table th, .f-table td { border: 1px solid #555; padding: 4px 6px; vertical-align: top; color: #1e1e1e; background: #fff; }
+.f-table th, .f-table td { border: 1px solid var(--paper-ink-3); padding: 4px 6px; vertical-align: top; color: var(--paper-ink); background: var(--paper-bg); }
 .f-table th { background: #f1f1f1; font-weight: 600; text-align: left; }
 .f-table .num, .f-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .f-table tfoot td { font-weight: 700; }
 .f-table.f-kv th { width: 22%; }
 .f-table td.indent { padding-left: 24px; }
-.f-sub { font-size: 12px; margin: 10px 0 2px; text-transform: uppercase; color: #1e1e1e; }
-.f-small { font-size: 11px; color: #333; }
-.f-box { border: 1px solid #555; padding: 6px 8px; margin: 6px 0; }
+.f-sub { font-size: 12px; margin: 10px 0 2px; text-transform: uppercase; color: var(--text); }
+.f-small { font-size: 11px; color: var(--text-2); }
+.f-box { border: 1px solid var(--muted); padding: 6px 8px; margin: 6px 0; }
 .f-signs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
 .f-signs.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .f-signs .f-box { margin: 0; }
 .f-sign { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 6px; }
-.f-sign .f-label { align-self: flex-start; font-size: 11px; color: #555; }
-.f-sign .f-line { display: block; width: 90%; min-height: 34px; border-bottom: 1px solid #1e1e1e; display: flex; align-items: flex-end; justify-content: center; font-weight: 700; text-transform: uppercase; }
-.f-sign .f-cap { font-size: 11px; color: #555; }
+.f-sign .f-label { align-self: flex-start; font-size: 11px; color: var(--muted); }
+.f-sign .f-line { display: block; width: 90%; min-height: 34px; border-bottom: 1px solid var(--text); display: flex; align-items: flex-end; justify-content: center; font-weight: 700; text-transform: uppercase; }
+.f-sign .f-cap { font-size: 11px; color: var(--muted); }
 .f-check { font-size: 14px; }
 .f-or header { text-align: center; display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
 .f-or header strong { font-size: 18px; letter-spacing: 0.08em; }
-.f-or header span { font-size: 11px; color: #555; }
-.f-or-no { text-align: right; font-size: 14px; color: #8b0000; margin-bottom: 6px; }
+.f-or header span { font-size: 11px; color: var(--muted); }
+.f-or-no { text-align: right; font-size: 14px; color: var(--stamp); margin-bottom: 6px; }
 
 @media (max-width: 760px) {
   .grid.three-tight, .f-signs, .f-signs.four { grid-template-columns: minmax(0, 1fr); }
@@ -155,7 +157,7 @@ td.util, th.util { width: 140px; }
     radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.6), transparent) left / 14px 100% no-repeat scroll,
     radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.6), transparent) right / 14px 100% no-repeat scroll;
 }
-@media print { .finance-app .table-scroll { background: none; } }
+@media print { .finance-app .table-scroll, :root[data-theme='dark'] .finance-app .table-scroll { background: none; } }
 /* The cancel action keeps its distance from the main one. */
 .page-head .actions .push-right { margin-left: 24px; }
 @media (max-width: 760px) { .page-head .actions .push-right { margin-left: 0; } }
@@ -180,11 +182,16 @@ td.util, th.util { width: 140px; }
 .f-table.f-wide th, .f-table.f-wide td { font-size: 10px; padding: 3px 4px; }
 .f-table th.center, .f-table td.center { text-align: center; }
 .f-table.f-wide .f-desc { min-width: 150px; }
-.f-status { text-align: center; font-weight: 700; text-transform: uppercase; color: #8b0000; margin: 4px 0; }
+.f-status { text-align: center; font-weight: 700; text-transform: uppercase; color: var(--stamp); margin: 4px 0; }
 @media (max-width: 760px) { .f-signs.three { grid-template-columns: minmax(0, 1fr); } }
 @media print {
   .f-landscape { page: f-landscape; }
   .f-landscape .table-scroll { overflow: visible; }
+  /* Wide reports (Plan vs budget, the cash reports, PPMP and APP lines) print whole: smaller type, cells
+     that may wrap, and no column pinned to the side. */
+  .finance-app .table.report, .finance-app .table.cash-report, .f-scroll .f-table { font-size: 10px; }
+  .finance-app .table.report th, .finance-app .table.report td, .finance-app .table.cash-report th, .finance-app .table.cash-report td { padding: 4px 6px; white-space: normal; position: static; min-width: 0; }
+  .finance-app .table.report td.num, .finance-app .table.cash-report td.num, .finance-app .table td.nowrap { white-space: nowrap; }
 }
 @page f-landscape { size: A4 landscape; margin: 10mm; }
 /* The full set of financial statements: signatures, notes, the set's pages (statements.js). */
@@ -219,7 +226,7 @@ td.util, th.util { width: 140px; }
 .finance-app .toolbar select { max-width: 100%; min-width: 0; }
 /* Cash reports: cancelled checks stay listed but read as cancelled; a draft says so on paper. */
 .finance-app .table tr.cancelled td, .f-table tr.cancelled td { color: var(--muted, #666); font-style: italic; }
-.f-draft { text-align: center; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #8b0000; border: 2px solid #8b0000; padding: 2px 8px; margin: 0 auto 8px; width: max-content; }
+.f-draft { text-align: center; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--stamp); border: 2px solid var(--stamp); padding: 2px 8px; margin: 0 auto 8px; width: max-content; }
 .cash-toolbar select { max-width: 100%; min-width: 0; }
 .cash-toolbar [data-for] { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .cash-toolbar [data-for][hidden] { display: none; }
@@ -240,3 +247,22 @@ td.util, th.util { width: 140px; }
 #ppmp-lines [data-k='mode'] { min-width: 180px; }
 #ppmp-lines [data-k='unit'], #ppmp-lines [data-k='quarter'], #ppmp-lines [data-k='fund'] { min-width: 70px; }
 #pr-lines [data-k='ppmpKey'] { min-width: 240px; }
+
+/* Filter rows: a label never parts from its control, and a from–to pair stays together. On a phone each
+   filter takes the full width, so the row reads as one column instead of a ragged one. */
+.finance-app .toolbar label { white-space: nowrap; max-width: 100%; }
+.finance-app .toolbar .range { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+@media (max-width: 760px) {
+  .finance-app .toolbar > :is(select, label:not(.check-row), input:not([type='hidden'], [type='checkbox']), .btn, .range), .finance-app .toolbar .range > label, .finance-app .cash-toolbar [data-for] { flex: 1 1 100%; }
+  .finance-app .toolbar label:not(.check-row) > :is(input, select) { flex: 1 1 auto; min-width: 0; width: auto; }
+  .finance-app .toolbar label.check-row { white-space: normal; }
+}
+/* Description and particulars columns keep a readable width (the table scrolls; the text does not fold
+   into five lines). */
+@media screen and (min-width: 761px) {
+  .finance-app .table td.desc, .finance-app .table th.desc { min-width: 220px; }
+  /* Pointing at a row tints its pinned first column too. */
+  .finance-app .table.report tbody tr:hover td:first-child { background: color-mix(in srgb, var(--brand) 4%, var(--surface)); }
+}
+/* The registers under a cash report are cards of their own: they keep the gap between cards. */
+.finance-app #register:not(:empty), .finance-app #acic-layout:not(:empty) { margin-top: 16px; }

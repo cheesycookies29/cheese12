@@ -28,6 +28,12 @@
   --brand-line: color-mix(in srgb, var(--brand) 28%, var(--surface));
   --brand-strong: color-mix(in srgb, var(--brand) 82%, #000);
   --brand-text: var(--brand);
+  /* Every filled "on" state (primary button, chosen chip or segment, today, your own chat bubble, the bar
+     of a progress meter): one colour and its text. In dark mode it is the brand lifted until it stands
+     out from the dark surfaces (shell.js setButtonColours works --brand-btn-dark* out by contrast). */
+  --brand-fill: var(--brand);
+  --brand-fill-ink: var(--brand-ink);
+  --brand-fill-hover: var(--brand-strong);
   --accent-soft: color-mix(in srgb, var(--accent) 14%, var(--surface));
   --success: #15803d; --success-soft: #dcfce7;
   --warn: #854d0e; --warn-soft: #fef3c7; /* amber text readable on its soft background */
@@ -35,6 +41,12 @@
   /* Fills under white text (as CORE 0.78.1): the same deep red in both themes, 6.5 : 1 with white. */
   --danger-fill: #b91c1c;
   --info: #1d4ed8; --info-soft: #dbeafe;
+  /* Paper: documents that are printed (issued documents, government forms, SF10, payslips) stay white with
+     dark ink in both themes. One set of inks for all of them; .document below turns the theme's own tokens
+     into these, so anything placed on paper reads as on a light page. */
+  --paper-bg: #ffffff; --paper-ink: #1e1e1e; --paper-ink-2: #333333; --paper-ink-3: #555555;
+  --paper-rule: #d9d9d9; --paper-head: #f3f3f3; --paper-stamp: #8b0000;
+  --stamp: var(--paper-stamp); /* DRAFT, CANCELLED and serial numbers on a form */
   --radius: 12px;
   --radius-sm: 8px;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
@@ -59,6 +71,9 @@
   font-size: 14px;
   color: var(--text);
 }
+/* The dark theme is for screens: paper is always light, so printing from dark mode uses the light tokens above
+   (every badge, link, notice and fill prints as from light mode). */
+@media screen {
 :root[data-theme='dark'] {
   --bg: #0b1120;
   --surface: #111827;
@@ -72,11 +87,15 @@
   --brand-softer: color-mix(in srgb, var(--brand) 14%, var(--surface));
   --brand-line: color-mix(in srgb, var(--brand) 50%, var(--surface));
   --brand-text: color-mix(in srgb, var(--brand) 45%, #fff);
+  --brand-fill: var(--brand-btn-dark, color-mix(in srgb, var(--brand) 72%, #fff 28%));
+  --brand-fill-ink: var(--brand-btn-dark-ink, #fff);
+  --brand-fill-hover: var(--brand-btn-dark-hover, color-mix(in srgb, var(--brand) 60%, #fff 40%));
   --accent-soft: color-mix(in srgb, var(--accent) 22%, var(--surface));
   --success: #4ade80; --success-soft: #14532d55;
   --warn: #fbbf24; --warn-soft: #78350f55;
   --danger: #f87171; --danger-soft: #7f1d1d55; --danger-fill: #b91c1c;
   --info: #93c5fd; --info-soft: #1e3a8a55;
+  --stamp: var(--danger);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   color-scheme: dark;
   --tile-ic-bg: color-mix(in srgb, var(--brand) 22%, var(--surface));
@@ -85,6 +104,7 @@
   --tile-hover-bg: color-mix(in srgb, var(--brand) 12%, var(--surface));
   --tile-hover-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.65), 0 2px 6px rgba(0, 0, 0, 0.35);
   --ic-tone-o: 0.8;
+}
 }
 
 * { box-sizing: border-box; }
@@ -245,6 +265,23 @@ main { flex: 1; min-width: 0; padding: 20px 28px 56px; max-width: 1360px; }
 .empty .ic { color: var(--brand-line); margin-bottom: 6px; }
 .scroll-x { overflow-x: auto; padding: 0; }
 .scroll-x > h2 { padding: 18px 20px 0; }
+/* A card that holds only a table (a list page) is flush: the heading band runs edge to edge, as .card.scroll-x. */
+@media (min-width: 761px) {
+  .card:has(> .table-scroll:only-child) { padding: 0; overflow: hidden; }
+  .card:has(> .table-scroll:only-child) > .table-scroll > .table tbody tr:last-child td { border-bottom: 0; }
+}
+/* A facts grid or a form row followed by a table keeps a gap; so do cards that follow one another whatever
+   their element (a section after a card, a form card after a card). */
+.card > dl.info + .table-scroll, .card > .grid + .table-scroll, .card > .cols + .table-scroll { margin-top: 16px; }
+.card + section.card, section.card + .card, .card + form.card, form.card + .card, .card + .notice, .card + .toolbar, .card + .tabs { margin-top: 16px; }
+/* Paper in dark mode: white, with the light theme's inks for everything on it. */
+.document {
+  --surface: var(--paper-bg); --surface-2: var(--paper-head); --border: var(--paper-rule); --border-strong: #999;
+  --text: var(--paper-ink); --text-2: var(--paper-ink-2); --muted: var(--paper-ink-3); --stamp: var(--paper-stamp);
+  --brand-text: var(--brand);
+  --success: #15803d; --success-soft: #dcfce7; --warn: #854d0e; --warn-soft: #fef3c7;
+  --danger: #b91c1c; --danger-soft: #fee2e2; --info: #1d4ed8; --info-soft: #dbeafe;
+}
 .notice { display: flex; gap: 10px; align-items: flex-start; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--surface)); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 16px; color: var(--text); }
 .notice p { margin: 0; }
 .notice.info { background: var(--info-soft); border-color: color-mix(in srgb, var(--info) 30%, var(--surface)); }
@@ -254,8 +291,8 @@ main { flex: 1; min-width: 0; padding: 20px 28px 56px; max-width: 1360px; }
 /* ===== Buttons ===== */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 14px; min-height: 36px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background 0.12s, border-color 0.12s, color 0.12s; }
 .btn:hover { background: var(--surface-2); text-decoration: none; }
-.btn.primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
-.btn.primary:hover { background: var(--brand-strong); border-color: var(--brand-strong); }
+.btn.primary { background: var(--brand-fill); border-color: var(--brand-fill); color: var(--brand-fill-ink); }
+.btn.primary:hover { background: var(--brand-fill-hover); border-color: var(--brand-fill-hover); }
 .btn.gold { background: var(--accent-deep, color-mix(in srgb, var(--accent) 62%, #000)); border-color: var(--accent-deep, color-mix(in srgb, var(--accent) 62%, #000)); color: #fff; }
 .btn.danger { background: var(--danger-fill); border-color: var(--danger-fill); color: #fff; }
 .btn.danger.ghost, .btn.ghost.danger { background: var(--surface); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, var(--surface)); }
@@ -266,7 +303,7 @@ main { flex: 1; min-width: 0; padding: 20px 28px 56px; max-width: 1360px; }
 .btn.block { width: 100%; padding: 11px 16px; font-size: 15px; }
 .btn.big { padding: 12px 22px; font-size: 15px; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.link { background: none; border: 0; color: var(--brand-text); cursor: pointer; font: inherit; font-weight: 600; padding: 0 2px; }
+.link { background: none; border: 0; color: var(--brand-text); cursor: pointer; font: inherit; font-weight: 600; padding: 0 2px; text-align: inherit; }
 .link:hover { text-decoration: underline; }
 .link.danger { color: var(--danger); }
 .link:disabled { color: var(--muted); cursor: not-allowed; text-decoration: none; }
@@ -283,6 +320,9 @@ main { flex: 1; min-width: 0; padding: 20px 28px 56px; max-width: 1360px; }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field > span:first-child { font-weight: 600; font-size: 13px; color: var(--text-2); }
 .field em { color: var(--danger); font-style: normal; margin-left: 2px; }
+/* Groups of choices that follow one another outside a form grid keep the form's 14px gap. */
+.field.spaced { margin-top: 14px; }
+.field.spaced + .hint { margin-top: 12px; }
 .field.check { flex-direction: row; align-items: flex-start; gap: 10px; }
 .field.check > span:first-child, .field.check span { font-weight: 400; color: var(--text); }
 .field.check input { margin-top: 2px; }
@@ -302,7 +342,7 @@ label.inline { display: flex; align-items: center; gap: 8px; color: var(--muted)
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .chip:hover { background: var(--surface-2); }
-.chip.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.chip.on { background: var(--brand-fill); border-color: var(--brand-fill); color: var(--brand-fill-ink); }
 .meeting-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
 /* ===== Tables ===== */
@@ -345,7 +385,7 @@ label.inline { display: flex; align-items: center; gap: 8px; color: var(--muted)
 .info dt { font-size: 12px; color: var(--muted); margin-bottom: 3px; }
 .info dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .progress { height: 6px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
-.progress i { display: block; height: 100%; background: var(--brand); border-radius: 999px; }
+.progress i { display: block; height: 100%; background: var(--brand-fill); border-radius: 999px; }
 .seats { display: inline-flex; align-items: center; gap: 8px; }
 .seat-bar { width: 70px; height: 6px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
 .seat-bar i { display: block; height: 100%; background: var(--success); }
@@ -359,7 +399,7 @@ label.inline { display: flex; align-items: center; gap: 8px; color: var(--muted)
 .tabs::-webkit-scrollbar { display: none; }
 .tabs a { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
 .tabs a:hover { color: var(--text); text-decoration: none; }
-.tabs a.active { color: var(--brand-text); border-bottom-color: var(--brand); }
+.tabs a.active { color: var(--brand-text); border-bottom-color: var(--brand-text); }
 .tabs .count { font-size: 11px; padding: 0 7px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); }
 
 /* ===== Class header (like the current LMS's class card, plus schedule and progress) ===== */
@@ -400,7 +440,7 @@ a.list-item:hover strong { color: var(--brand-text); }
 .item-ic.ok { background: var(--success-soft); color: var(--success); }
 .item-ic.info { background: var(--info-soft); color: var(--info); }
 .date-box { width: 46px; flex: none; text-align: center; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); }
-.date-box b { display: block; background: var(--brand); color: var(--brand-ink); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 0; }
+.date-box b { display: block; background: var(--brand-fill); color: var(--brand-fill-ink); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 0; }
 .date-box span { display: block; font-size: 18px; font-weight: 700; padding: 2px 0 3px; }
 .feed-item { padding: 10px 0; border-bottom: 1px solid var(--border); }
 .feed-item:last-child { border-bottom: 0; }
@@ -487,7 +527,7 @@ a.list-item:hover strong { color: var(--brand-text); }
 .tt-hours { position: relative; margin: 10px 0 12px; }
 .tt-hour { position: absolute; left: 0; right: 0; font-size: 11px; color: var(--muted); padding: 0 6px; transform: translateY(-50%); text-align: right; }
 .tt-line { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--border); }
-.tt-block { position: absolute; left: 4px; right: 4px; padding: 6px 8px; border-radius: 8px; background: var(--brand); color: var(--brand-ink); font-size: 12px; line-height: 1.3; overflow: hidden; }
+.tt-block { position: absolute; left: 4px; right: 4px; padding: 6px 8px; border-radius: 8px; background: var(--brand-fill); color: var(--brand-fill-ink); font-size: 12px; line-height: 1.3; overflow: hidden; }
 .tt-block:hover { text-decoration: none; filter: brightness(1.08); }
 .tt-block b { display: block; font-size: 13px; }
 .tt-block.pending { background: var(--accent-soft); color: var(--text); border: 1px dashed var(--accent); }
@@ -1001,15 +1041,24 @@ ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
 @media (pointer: coarse) { input[type='checkbox'], input[type='radio'] { width: 24px; height: 24px; } }
 /* A scrolling table that has keyboard focus shows it. */
 .table-scroll:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 35%, transparent); outline-offset: 2px; }
-/* Printing in dark mode: paper is always light. */
+/* Print: paper is always light (the dark theme's tokens are under @media screen, above), with rules and
+   greys a printer shows. */
 @media print {
-  :root, :root[data-theme='dark'] { --bg: #fff; --surface: #fff; --surface-2: #f3f3f3; --text: #1e1e1e; --text-2: #333; --muted: #555; --border: #ccc; --border-strong: #999; color-scheme: light; }
+  :root, :root[data-theme='dark'] { --bg: #fff; --surface: #fff; --surface-2: #f3f3f3; --text: #1e1e1e; --text-2: #333; --muted: #555; --border: #ccc; --border-strong: #999; --shadow: none; color-scheme: light; }
+  /* Paper carries the record, not the controls: buttons, filters, tabs and row actions stay on the screen.
+     (.print-keep keeps one that is part of the document.) */
+  .btn:not(.print-keep), .toolbar, .tabs, .page-head .actions, .row-actions, .pager, .crumbs, .seg-btns { display: none !important; }
+  /* A table that scrolls sideways on screen prints whole, without its scroll hints. */
+  .table-scroll, .scroll-x { overflow: visible !important; background: none !important; -webkit-mask-image: none !important; mask-image: none !important; }
+  .table { font-size: 11px; }
+  .table th, .table td { padding: 5px 6px; }
+  .table th { white-space: normal; }
+  .table.stackable thead { display: table-header-group; }
+  /* Totals print once, at the end of the table (not at the foot of every page), and a card that holds a long
+     table may run over to the next page instead of leaving the first one empty. */
+  .table tfoot { display: table-row-group; }
+  .card:has(.table) { break-inside: auto !important; }
 }
-/* Dark mode: the brand colour is lifted so primary buttons stand out from the dark surfaces, only as
-   far as the text keeps 4.5:1 (public/js/shell.js setButtonColours works the colours out by contrast;
-   the fallbacks are the default burgundy's). */
-:root[data-theme='dark'] .btn.primary { background: var(--brand-btn-dark, color-mix(in srgb, var(--brand) 72%, #fff 28%)); border-color: var(--brand-btn-dark, color-mix(in srgb, var(--brand) 72%, #fff 28%)); color: var(--brand-btn-dark-ink, #fff); }
-:root[data-theme='dark'] .btn.primary:hover { background: var(--brand-btn-dark-hover, color-mix(in srgb, var(--brand) 60%, #fff 40%)); border-color: var(--brand-btn-dark-hover, color-mix(in srgb, var(--brand) 60%, #fff 40%)); }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 /* Narrow phones: the top bar's actions draw closer to make room for the ATLAS name. */
 @media (max-width: 400px) {
@@ -1104,12 +1153,14 @@ details.config-area[open] > summary { margin-bottom: 12px; }
 .k-event { --k: var(--brand); }
 .k-holiday { --k: #16a34a; }
 .k-term { --k: #7c3aed; }
+@media screen {
 :root[data-theme='dark'] .k-class { --k: #60a5fa; }
 :root[data-theme='dark'] .k-due { --k: #fb923c; }
 :root[data-theme='dark'] .k-exam { --k: #f87171; }
 :root[data-theme='dark'] .k-event { --k: color-mix(in srgb, var(--brand) 45%, #fff); }
 :root[data-theme='dark'] .k-holiday { --k: #4ade80; }
 :root[data-theme='dark'] .k-term { --k: #a78bfa; }
+}
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .k-class { --k: #60a5fa; } :root:not([data-theme='light']) .k-due { --k: #fb923c; } :root:not([data-theme='light']) .k-exam { --k: #f87171; } :root:not([data-theme='light']) .k-holiday { --k: #4ade80; } :root:not([data-theme='light']) .k-term { --k: #a78bfa; } }
 .cal-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--k); flex: none; display: inline-block; }
 /* Legend = filters: a tick box in the kind's colour */
@@ -1134,7 +1185,7 @@ details.config-area[open] > summary { margin-bottom: 12px; }
 .cal-day.out .cal-num { color: var(--muted); }
 .cal-day.no-classes { background: color-mix(in srgb, #16a34a 5%, transparent); }
 .cal-num { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; margin: 2px 0 3px 2px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.cal-day.today .cal-num { background: var(--brand); color: var(--brand-ink); }
+.cal-day.today .cal-num { background: var(--brand-fill); color: var(--brand-fill-ink); }
 .cal-chips { display: flex; flex-direction: column; gap: 2px; }
 .cal-chips button, .cal-week-bars button { font: inherit; cursor: pointer; text-align: left; }
 .cal-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -1165,7 +1216,7 @@ details.config-area[open] > summary { margin-bottom: 12px; }
 .cal-week-date:hover { background: var(--surface-2); }
 .cal-week-date .dow { font-size: 12px; font-weight: 600; color: var(--muted); }
 .cal-week-date .num { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-size: 17px; font-weight: 700; }
-.cal-week-day.today .cal-week-date .num { background: var(--brand); color: var(--brand-ink); }
+.cal-week-day.today .cal-week-date .num { background: var(--brand-fill); color: var(--brand-fill-ink); }
 .cal-week-day.today .cal-week-date .dow { color: var(--brand-text); }
 .cal-week-bars { display: flex; flex-direction: column; gap: 2px; }
 .cal-week-bars .cal-bar.cont-l { margin-left: -7px; }
@@ -1286,14 +1337,15 @@ details.config-area[open] > summary { margin-bottom: 12px; }
 .access-edit legend { margin-bottom: 6px; }
 .access-edit .check-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; }
 .access-edit .check-row.own { background: var(--brand-softer, var(--surface-2)); box-shadow: inset 0 0 0 1px var(--brand-line, var(--border)); }
-fieldset.plain { border: 0; padding: 0; margin: 0; }
+fieldset.plain, fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset.field > legend { padding: 0; font-weight: 600; font-size: 13px; margin-bottom: 6px; color: var(--text-2); }
 @media (max-width: 760px) {
   .users-table .row-actions { text-align: left; }
 }
 
 /* ----- System → Security monitor (public/js/system/monitor.js), after CORE ERP's ----- */
 :root { --chart-1: var(--brand); --chart-grid: #e5e7eb; --chart-base: #c4c8cf; }
-:root[data-theme='dark'] { --chart-1: var(--brand-text); --chart-grid: #243044; --chart-base: #3b4a63; }
+@media screen { :root[data-theme='dark'] { --chart-1: var(--brand-text); --chart-grid: #243044; --chart-base: #3b4a63; } }
 .mon-filter { margin: -4px 0 14px; }
 .mon-stats .card strong { font-size: 22px; }
 .mon-stats .card.attention { border-color: color-mix(in srgb, var(--danger) 40%, var(--surface)); }
@@ -1528,7 +1580,7 @@ fieldset.plain { border: 0; padding: 0; margin: 0; }
 .seg-btns button { font: inherit; font-size: 12px; padding: 5px 10px; border: 0; border-left: 1px solid var(--border); background: none; color: var(--text); cursor: pointer; }
 .seg-btns button:first-child { border-left: 0; }
 .seg-btns button:hover { background: var(--surface-2); }
-.seg-btns button.active { background: var(--brand); color: var(--brand-ink); }
+.seg-btns button.active { background: var(--brand-fill); color: var(--brand-fill-ink); }
 .sys-nav { flex-wrap: wrap; justify-content: flex-end; }
 .sys-nav .sys-view { margin-left: 4px; }
 .sys-compact { display: none; }
@@ -1574,7 +1626,7 @@ fieldset.plain { border: 0; padding: 0; margin: 0; }
 .menu-pop a.mod-tile:is(:hover, :focus-visible) { background: var(--tile-hover-bg); box-shadow: inset 0 0 0 1px var(--tile-hover-line); text-decoration: none; }
 .menu-pop a.mod-tile:is(:hover, :focus-visible) .mod-ic { background: var(--tile-ic-bg-hover); --ic-tone-o: 0.9; }
 .menu-pop a.mod-tile.on { background: var(--brand-soft); }
-.menu-pop a.mod-tile.on .mod-ic { background: var(--brand); color: var(--brand-ink); --ic-tone-o: 1; }
+.menu-pop a.mod-tile.on .mod-ic { background: var(--brand-fill); color: var(--brand-fill-ink); --ic-tone-o: 1; }
 .mod-tile.soon { cursor: default; color: var(--muted); }
 .mod-tile.soon .mod-ic { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
 .mod-tile .mod-tag { display: inline-flex; align-items: center; margin-top: -2px; padding: 0 6px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; line-height: 16px; text-transform: uppercase; }
@@ -1801,7 +1853,7 @@ body.ps-editing { overflow: hidden; }
 .ps-sig-font canvas { width: auto; max-width: 100%; height: 72px; margin: 0 auto; }
 .ps-ink i, .ps-ed-color i { box-sizing: border-box; border: 1px solid var(--border-strong); }
 /* Dark mode: the chosen tool and the selected card stand out. */
-:root[data-theme='dark'] .ps-ed-tool.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+:root[data-theme='dark'] .ps-ed-tool.on { background: var(--brand-fill); color: var(--brand-fill-ink); border-color: var(--brand-fill); }
 :root[data-theme='dark'] .ps-page.sel { border-color: var(--brand-text); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-text) 45%, transparent); }
 :root[data-theme='dark'] .ps-drop-ic, :root[data-theme='dark'] .ps-logo { background: var(--brand); color: #fff; }
 
@@ -2019,7 +2071,7 @@ form#sec .grid + h2 { margin-top: 24px; padding-top: 18px; border-top: 1px solid
 .chat-row-top time { flex: none; font-size: 11.5px; color: var(--muted); }
 .chat-row-sub { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chat-row.unread .chat-row-title, .chat-row.unread .chat-row-sub { color: var(--text); font-weight: 700; }
-.chat-unread { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--brand); color: var(--brand-ink); font-size: 11px; font-weight: 700; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+.chat-unread { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--brand-fill); color: var(--brand-fill-ink); font-size: 11px; font-weight: 700; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
 .chat-muted { display: inline-flex; vertical-align: -2px; }
 .avatar.chat-kind { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
 .avatar.sm { width: 28px; height: 28px; font-size: 11px; }
@@ -2055,7 +2107,7 @@ form#sec .grid + h2 { margin-top: 24px; padding-top: 18px; border-top: 1px solid
 .chat-msg-who { font-size: 12px; font-weight: 600; color: var(--text-2); margin: 0 0 3px 2px; }
 .chat-bubble { padding: 8px 12px; border-radius: 16px 16px 16px 4px; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-msg.joined .chat-bubble { border-radius: 16px 16px 16px 4px; }
-.chat-msg.mine .chat-bubble { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); border-radius: 16px 16px 4px 16px; }
+.chat-msg.mine .chat-bubble { background: var(--brand-fill); border-color: var(--brand-fill); color: var(--brand-fill-ink); border-radius: 16px 16px 4px 16px; }
 .chat-msg.mine .chat-bubble a { color: inherit; }
 .chat-msg.removed .chat-bubble { background: transparent; border-style: dashed; color: var(--muted); }
 .chat-msg-meta { font-size: 11px; color: var(--muted); margin: 3px 4px 0; }

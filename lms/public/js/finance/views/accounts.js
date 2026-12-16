@@ -22,7 +22,7 @@ export async function journalListView(el, _p, query) {
       <select name="fund">${fundOptions(query.fund, { all: true })}</select>
       <select name="journal">${option('', 'All journals', !query.journal)}${fin.settings.journals.map(([v, l]) => option(v, l, v === query.journal))}</select>
       <select name="status">${option('', 'Posted and drafts', !query.status)}${option('posted', 'Posted', query.status === 'posted')}${option('draft', 'Drafts', query.status === 'draft')}</select>
-      <label>From <input type="date" name="from" value="${query.from || ''}" /></label><label>To <input type="date" name="to" value="${query.to || ''}" /></label>
+      <span class="range"><label>From <input type="date" name="from" value="${query.from || ''}" /></label><label>To <input type="date" name="to" value="${query.to || ''}" /></label></span>
       <input type="search" name="q" value="${query.q || ''}" placeholder="JEV no. or particulars" /><button class="btn">Show</button>
     </form>
     ${list.length ? html`<div class="card"><div class="table-scroll"><table class="table" id="rows"><thead><tr><th>JEV no.</th><th>Date</th><th>Journal</th><th>Particulars</th><th class="num">Amount</th><th>Status</th></tr></thead>
@@ -239,7 +239,7 @@ export async function chartView(el, _p, query) {
   mount(el, html`
     ${pageHead('Chart of accounts', 'The Revised Chart of Accounts for national government agencies (COA). Account codes are 8 digits: group, major group, sub-major group, general ledger account.', html`<a class="btn" href="#/bank-recon">${icon('bank', 16)} Bank reconciliation</a>${edit ? html`<button class="btn primary" id="add">${icon('plus', 16)} Add account</button>` : ''}`)}
     <form class="toolbar" id="f"><select name="group">${option('', 'All groups', !group)}${[['1', 'Assets'], ['2', 'Liabilities'], ['3', 'Equity'], ['4', 'Revenue'], ['5', 'Expenses']].map(([v, l]) => option(v, l, v === group))}</select>
-      <select name="fund">${fundOptions(fund, { all: true })}</select><input type="search" name="q" value="${query.q || ''}" placeholder="Code or title" /><button class="btn">${icon('search', 16)} Find</button></form>
+      <select name="fund">${fundOptions(fund, { all: true })}</select><input type="search" name="q" value="${query.q || ''}" placeholder="Code or title" /><button class="btn">Show</button></form>
     <div class="card"><div class="table-scroll"><table class="table compact"><thead><tr><th>Code</th><th>Account title</th><th>Normal</th><th>Class</th><th class="num">Balance</th>${edit ? html`<th></th>` : ''}</tr></thead>
     <tbody>${shown.map((a) => html`<tr class="${a.active ? '' : 'muted'}"><td><a href="#/ledger/${a.code}${fund ? `?fund=${fund}` : ''}">${a.code}</a></td><td>${a.title}${a.custom ? html` <span class="badge blue">Added</span>` : ''}${a.active ? '' : html` <span class="badge gray">Off</span>`}</td><td>${a.normal === 'debit' ? 'Dr' : 'Cr'}${a.contra ? ' (contra)' : ''}</td><td>${a.cls || ''}</td>${amt(a.balance, { blankZero: true })}
       ${edit ? html`<td class="row-actions"><button class="btn sm" data-toggle="${a.code}" data-on="${a.active ? '' : '1'}">${a.active ? 'Switch off' : 'Switch on'}</button></td>` : ''}</tr>`)}</tbody></table></div></div>`);

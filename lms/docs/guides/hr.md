@@ -947,7 +947,7 @@ People who ticked *Keep me in the school's pool of applicants* enter the pool wh
 
 1. Open **Recruitment → Pool of applicants**.
 2. Type a name, an email or an opening in **Search**, or pick a **Position category**, an **Education (at least)**, a **Preferred campus**, a **Best rating** range or the dates they **Entered the pool**.
-3. Choose **Filter**.
+3. Choose **Show**.
 
 Each row shows the qualifications they gave, the openings they applied to with how each ended, their best rating per position category, and since when and until when they are in the pool.
 

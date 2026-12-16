@@ -43,7 +43,7 @@ Try this with the demo school: sign in as `supply.demo` (password `demo1234`).
 ![A purchase order with a partial delivery](supply-officer-po.jpg)
 
 5. Choose **Inspect and accept delivery**. You would enter the supplier's invoice number and the quantity delivered now; because the PO is late, ATLAS computes liquidated damages. (Close the dialog without saving if you are only looking.)
-6. Open **Stock**. Tick **Low stock only** and choose **Find** to see what needs a purchase request. Choose an item for its stock card.
+6. Open **Stock**. Tick **Low stock only** and choose **Show** to see what needs a purchase request. Choose an item for its stock card.
 
 ![Stock items with what is on hand](supply-officer-stock.jpg)
 7. Open **Property** and open an item. Its property card shows how it was received and to whom it was issued, with the depreciation schedule.

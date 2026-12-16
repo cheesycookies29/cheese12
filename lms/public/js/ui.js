@@ -112,7 +112,8 @@ export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export function fmtDate(ymd, opts = { month: 'short', day: 'numeric', year: 'numeric' }) {
   if (!ymd) return '';
   const [y, m, d] = ymd.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-PH', opts);
+  // Non-breaking spaces: a date never wraps in the middle ("Sep 1," / "2020") in a narrow table cell.
+  return new Date(y, m - 1, d).toLocaleDateString('en-PH', opts).replace(/ /g, '\u00a0');
 }
 
 // 'YYYY-MM-DDTHH:MM' (local) or an ISO timestamp → "Aug 20, 2026, 11:59 PM"

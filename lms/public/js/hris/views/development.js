@@ -85,7 +85,7 @@ export async function myDevelopmentView(el, _params, query) {
           <td>${range(r.startDate, r.endDate)}</td><td class="num">${r.hours}</td><td>${r.type}</td>
           <td>${r.source === 'atlas' ? 'Through ATLAS' : 'Added by you'}</td>
           <td>${r.verified ? badge('Verified', 'green') : badge('Not verified', 'amber')}</td>
-          <td class="row-actions">${r.certificate ? html`<button class="link" data-cert="${r.id}">📎 Certificate</button> ` : ''}${!r.verified ? html`<button class="link" data-edit-record="${r.id}">Edit</button> <button class="link danger" data-remove-record="${r.id}">Remove</button>` : ''}</td>
+          <td class="row-actions">${r.certificate ? html`<button class="link" data-cert="${r.id}">${icon('paperclip', 14)} Certificate</button> ` : ''}${!r.verified ? html`<button class="link" data-edit-record="${r.id}">Edit</button> <button class="link danger" data-remove-record="${r.id}">Remove</button>` : ''}</td>
         </tr>`)}</tbody></table></div>` : html`<p class="muted">No training records yet. Completed trainings appear here; add those you attended before with <strong>Add a past training</strong>.</p>`}
       <p class="hint-line">Hours count in the year the training started, once HR has verified the record.</p>
     </section>

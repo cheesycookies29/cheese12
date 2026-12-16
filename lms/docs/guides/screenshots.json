@@ -663,7 +663,7 @@
   "user": "registrar.demo",
   "url": "/admin#/terms",
   "click": [
-   "text=+ Add term"
+   "text=Add term"
   ]
  },
  {

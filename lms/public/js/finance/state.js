@@ -95,7 +95,7 @@ function lineRow(cols, r) {
     c.type === 'select'
       ? html`<select data-k="${c.key}" aria-label="${c.label}">${c.options(r[c.key])}</select>`
       : html`<input data-k="${c.key}" aria-label="${c.label}" type="${c.type === 'number' ? 'number' : 'text'}" ${c.type === 'number' ? html`step="${c.step || '0.01'}" min="0" inputmode="decimal"` : ''} value="${r[c.key] ?? ''}" placeholder="${c.placeholder || ''}" />`
-  }</td>`))}<td class="x"><button type="button" class="icon-btn" data-remove-line aria-label="Remove line" title="Remove line">×</button></td></tr>`;
+  }</td>`))}<td class="x"><button type="button" class="icon-btn" data-remove-line aria-label="Remove line" title="Remove line">${icon('x', 16)}</button></td></tr>`;
 }
 // Wire add/remove and a running total. totalOf(rows) → text.
 export function wireLines(root, id, totalOf) {

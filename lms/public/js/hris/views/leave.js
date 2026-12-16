@@ -28,9 +28,9 @@ export const waitingCell = (r) => {
 };
 // Medical certificate on a request: a link to open it, or a warning if one is required and missing.
 export const certificateCell = (r, url) => r.attachment?.withheld
-  ? html`<small class="muted">📎 Certificate on file (HR)</small>`
+  ? html`<small class="muted">${icon('paperclip', 14)} Certificate on file (HR)</small>`
   : r.attachment
-  ? html`<small><button type="button" class="link cert-link" data-cert="${r.id}" data-cert-url="${url}">📎 Medical certificate</button></small>`
+  ? html`<small><button type="button" class="link cert-link" data-cert="${r.id}" data-cert-url="${url}">${icon('paperclip', 14)} Medical certificate</button></small>`
   : r.certificateRequired && ['pending', 'approved'].includes(r.status) ? html`<small>${badge('Certificate missing', 'amber')}</small>` : '';
 export const dateRange = (r) => (r.kind === 'merf' ? fmtDate(r.date) : r.startDate === r.endDate ? fmtDate(r.startDate) : `${fmtDate(r.startDate, { month: 'short', day: 'numeric' })} – ${fmtDate(r.endDate)}`);
 
@@ -113,7 +113,7 @@ async function requestsTab(el, query) {
         body: html`<p><strong>${what}</strong></p>
           ${merf ? html`<p>Missing time entries: <strong>${merfEntries(r)}</strong></p>` : ''}
           ${r.reason ? html`<p class="muted">“${r.reason}”</p>` : ''}
-          ${r.attachment ? html`<p><button type="button" class="link" data-open-cert>📎 Open the ${merf ? 'attachment' : 'medical certificate'}</button></p>` : r.certificateRequired && action === 'approve' ? html`<div class="notice"><p>No medical certificate is attached. This request can't be approved until the employee attaches one under Leave &amp; requests.</p></div>` : ''}
+          ${r.attachment ? html`<p><button type="button" class="link" data-open-cert>${icon('paperclip', 14)} Open the ${merf ? 'attachment' : 'medical certificate'}</button></p>` : r.certificateRequired && action === 'approve' ? html`<div class="notice"><p>No medical certificate is attached. This request can't be approved until the employee attaches one under Leave &amp; requests.</p></div>` : ''}
           <p class="muted small">${{
             approve: merf ? 'The times are written into the employee\'s DTR for that day, and the day keeps this MERF\'s number, who approved it and when. HR can still edit the day under Attendance (DTR).' : r.kind === 'remote' ? 'Each work day in the range is marked as remote work in the DTR and counts as a full day.' : 'Each work day in the range is recorded as leave in the DTR and deducted from the balance.',
             reject: merf ? 'Nothing is written into the DTR. The employee sees the disapproval and your note.' : 'The employee will see the rejection and your note.',

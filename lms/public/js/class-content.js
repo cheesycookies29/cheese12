@@ -11,11 +11,11 @@ const n = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many
 const holds = (x) => [x.lessons && n(x.lessons, 'lesson'), x.resources && n(x.resources, 'resource'), x.activities && n(x.activities, 'assignment'), x.quizzes && n(x.quizzes, 'quiz', 'quizzes')].filter(Boolean).join(' · ') || 'nothing yet';
 const days = (d) => (d == null ? null : d === 0 ? 'the same dates' : `${Math.abs(d)} day${Math.abs(d) === 1 ? '' : 's'} ${d > 0 ? 'later' : 'earlier'}`);
 
-const includeFields = () => html`<div class="field"><span>Bring in</span>
+const includeFields = () => html`<div class="field spaced"><span>Bring in</span>
   <label class="field check"><input type="checkbox" name="lessons" checked /> <span>Lessons</span></label>
   <label class="field check"><input type="checkbox" name="resources" checked /> <span>Resources (links, and files as new copies)</span></label>
   <label class="field check"><input type="checkbox" name="activities" checked /> <span>Assignments and quizzes, with their questions, settings and rubrics</span></label></div>`;
-const datesField = (shift) => html`<div class="field"><span>Dates of assignments and quizzes</span>
+const datesField = (shift) => html`<div class="field spaced"><span>Dates of assignments and quizzes</span>
   <label class="field check"><input type="radio" name="dates" value="shift" ${shift == null ? 'disabled' : 'checked'} /> <span id="shift-label">${shift == null ? 'Move them to this term (not possible: a term has no first day of classes)' : `Move them to this term (${days(shift)})`}</span></label>
   <label class="field check"><input type="radio" name="dates" value="clear" ${shift == null ? 'checked' : ''} /> <span>Clear them: I will set new dates</span></label></div>`;
 const readChoice = (form) => ({

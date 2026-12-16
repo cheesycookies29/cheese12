@@ -368,7 +368,7 @@ export async function poolView(el, _params, query = {}) {
       ${sel('campus', 'Preferred campus', v.campuses, 'Any campus')}
       <div class="field as-range"><span>Best rating</span><div class="as-pair"><input type="number" name="min" min="0" max="100" step="0.01" value="${f.min}" placeholder="from" aria-label="Best rating from" /><input type="number" name="max" min="0" max="100" step="0.01" value="${f.max}" placeholder="to" aria-label="Best rating to" /></div></div>
       <div class="field as-range"><span>Entered the pool</span><div class="as-pair"><input type="date" name="from" value="${f.from}" aria-label="Entered from" /><input type="date" name="to" value="${f.to}" aria-label="Entered to" /></div></div>
-      <div class="actions"><button class="btn primary sm" type="submit">${icon('search', 14)} Filter</button>${qs ? html`<a class="btn sm ghost" href="#/recruitment/pool">Clear</a>` : ''}</div>
+      <div class="actions"><button class="btn primary sm" type="submit">Show</button>${qs ? html`<a class="btn sm ghost" href="#/recruitment/pool">Clear</a>` : ''}</div>
     </form>
     ${v.entries.length
       ? html`<section class="card scroll-x"><p class="muted small">${v.entries.length} of ${v.total} in the pool.</p><table class="table as-pool">

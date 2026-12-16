@@ -131,7 +131,7 @@ function gradesTable(r, editable) {
         ${qs.map((i) => html`<td class="num">${parts.length ? html`<strong>${res.q[i] ?? ''}</strong>` : cell(`q-${k}-${i}`, row.q[i], !editable, `${row.area}, quarter ${qLabel(i)}`)}</td>`)}
         <td class="num"><strong>${res.final ?? ''}</strong></td><td>${res.final == null ? '' : html`${res.remark}<small>${res.descriptor}</small>`}</td>
         <td class="num">${res.final != null && res.final < 75 ? html`${cell(`rem-${k}`, row.remedial, !editable, `${row.area}, remedial class mark`)}${res.recomputed != null ? html`<small>Recomputed ${res.recomputed}</small>` : ''}` : ''}</td>
-        ${editable ? html`<td><button type="button" class="icon-btn danger" data-del-row="${k}" aria-label="Remove ${row.area}">×</button></td>` : ''}</tr>
+        ${editable ? html`<td><button type="button" class="icon-btn danger" data-del-row="${k}" aria-label="Remove ${row.area}">${icon('x', 16)}</button></td>` : ''}</tr>
         ${parts.map((c, j) => html`<tr class="be-part" data-row="${k}">${senior ? html`<td></td>` : ''}<td class="muted">&nbsp;&nbsp;${c.area}</td>${qs.map((i) => html`<td class="num">${cell(`c-${k}-${j}-${i}`, c.q[i], !editable, `${c.area}, quarter ${qLabel(i)}`)}</td>`)}<td class="num muted">${res.components[j]?.final ?? ''}</td><td></td><td></td>${editable ? html`<td></td>` : ''}</tr>`)}`;
     })}</tbody>
     <tfoot><tr><td colspan="${(senior ? 2 : 1) + sum.quarters}"><strong>General average${senior ? ' for the semester' : ''}</strong></td><td class="num"><strong>${sum.generalAverage ?? '—'}</strong></td><td colspan="${editable ? 3 : 2}">${sum.generalAverage != null ? html`${sum.descriptor} · ` : ''}${badge(sum.statusLabel, STATUS_KIND[sum.status])}</td></tr></tfoot>

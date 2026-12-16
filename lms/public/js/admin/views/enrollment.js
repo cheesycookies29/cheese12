@@ -1,5 +1,6 @@
 import { api } from '../../api.js';
 import { html, mount, modal, toast, statusBadge, timeAgo, fmtDateTime, option, formData, confirmDialog } from '../../ui.js';
+import { icon } from '../../icons.js';
 import { pageHead, badgesChanged } from '../../shell.js';
 import { lookups, termSelect, currentTermId, setQuery, sectionTitle, filterRows } from '../common.js';
 
@@ -93,7 +94,7 @@ export async function enrollmentQueueView(el, params, query) {
   const qs = new URLSearchParams({ status, termId: status === 'pending' ? '' : termId });
   const list = await api.get(`/api/admin/enrollments?${qs}`);
   mount(el, html`
-    ${pageHead('Enrollment requests', 'Approve or reject requests, manage waitlists, and add or drop students.', html`<button class="btn primary" id="add">+ Add a student to a section</button>`)}
+    ${pageHead('Enrollment requests', 'Approve or reject requests, manage waitlists, and add or drop students.', html`<button class="btn primary" id="add">${icon('plus', 16)} Add a student to a section</button>`)}
     <nav class="tabs">${TABS.map(([s, label]) => html`<a href="#/enrollment?status=${s}${query.termId ? `&termId=${query.termId}` : ''}" class="${s === status ? 'active' : ''}">${label}</a>`)}</nav>
     <div class="toolbar">
       ${status === 'pending' ? html`<span class="muted">All terms</span>` : termSelect(terms, termId)}

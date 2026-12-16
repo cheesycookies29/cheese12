@@ -17,7 +17,7 @@ export async function cardListView(el, _p, query) {
   mount(el, html`
     ${pageHead('Card file', 'Everyone the school pays or collects from: suppliers, employees, accountable officers, agencies and individuals, each with its own subsidiary ledger.', edit ? html`<button class="btn primary" id="add">${icon('plus', 16)} New card</button>` : '')}
     <nav class="tabs">${[['', 'All'], ...fin.settings.cardKinds].map(([v, l]) => html`<a href="#/cards?kind=${v}" class="${v === kind ? 'active' : ''}">${l.split(' /')[0]}</a>`)}</nav>
-    <form class="toolbar" id="find"><input type="search" name="q" value="${query.q || ''}" placeholder="Name, TIN or address" /><label class="check-row inline"><input type="checkbox" name="all" ${query.all ? 'checked' : ''} /> Include inactive</label><button class="btn">${icon('search', 16)} Find</button></form>
+    <form class="toolbar" id="find"><input type="search" name="q" value="${query.q || ''}" placeholder="Name, TIN or address" /><label class="check-row inline"><input type="checkbox" name="all" ${query.all ? 'checked' : ''} /> Include inactive</label><button class="btn">Show</button></form>
     ${list.length ? html`<div class="card"><div class="table-scroll"><table class="table" id="rows">
       <thead><tr><th>Name</th><th>Kind</th><th>TIN</th><th>Tax</th><th class="num">Payable</th><th class="num">Advances</th><th class="num">Receivable</th></tr></thead>
       <tbody>${list.map((c) => html`<tr data-href="/cards/${c.id}"><td><a href="#/cards/${c.id}"><strong>${c.name}</strong></a>${c.status !== 'active' ? html` ${badge(c.status, c.status === 'blacklisted' ? 'red' : 'gray')}` : ''}<small>${c.address || c.userName || ''}</small></td>

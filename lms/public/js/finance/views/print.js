@@ -205,7 +205,8 @@ const FORMS = {
     const pairs = doc.header.filter(([k]) => k !== 'Entity name');
     const signs = doc.certs.filter((c) => c.role !== 'bank');
     const bank = doc.certs.filter((c) => c.role === 'bank');
-    return html`<div class="f-appendix">${doc.appendix || ''}</div>
+    // A report with many columns (FAR No. 4) prints on A4 landscape.
+    return html`<div class="${doc.tables.some((t) => t.columns.length > 7) ? 'f-landscape' : ''}"><div class="f-appendix">${doc.appendix || ''}</div>
       <header class="f-head"><h1>${doc.title}</h1><div class="f-entity"><span>Entity name: <strong>${doc.header.find(([k]) => k === 'Entity name')?.[1] || fin.settings.entity.name}</strong></span></div></header>
       ${id === 'draft' ? html`<p class="f-draft">Draft – not certified</p>` : doc.status ? html`<p class="f-small">${doc.status}</p>` : ''}
       <table class="f-table f-kv"><tbody>${Array.from({ length: Math.ceil(pairs.length / 2) }, (_, i) => pairs.slice(i * 2, i * 2 + 2)).map((row) => html`<tr>${row.map(([k, v]) => html`<th>${k}</th><td>${typeof v === 'number' ? num(v) : v}</td>`)}${row.length < 2 ? html`<th></th><td></td>` : ''}</tr>`)}</tbody></table>
@@ -217,7 +218,7 @@ const FORMS = {
       ${signs.filter((c) => c.text).map((c) => html`<p class="f-small">${c.text}</p>`)}
       <div class="f-signs">${signs.map((c) => signBox(c.label, { name: c.name, title: c.title }))}</div>
       ${bank.length ? html`<div class="f-box"><strong>For the MDS-GSB's use</strong><div class="f-signs four">${bank.map((c) => signBox(c.label.replace(' (MDS-GSB)', ''), { name: '', title: c.title }))}</div></div>` : ''}
-      <p class="f-small">Printed ${fmtDate(new Date().toISOString().slice(0, 10))} from ATLAS Finance.</p>`;
+      <p class="f-small">Printed ${fmtDate(new Date().toISOString().slice(0, 10))} from ATLAS Finance.</p></div>`;
   },
   async 2307(id, query) {
     const d = await api.get(`/api/finance/taxes/2307?${new URLSearchParams({ payeeId: id, year: query.year, quarter: query.quarter, kind: query.kind || 'ewt' })}`);

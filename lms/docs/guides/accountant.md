@@ -137,7 +137,7 @@ The result: a cash entry is put on a line by the account on the other side of it
 ### Change the cash flow map
 
 1. Open **Control panel → Cash flow map**.
-2. Find the account: type part of its code or title and choose **Find** (tick **Only the ones changed** to see your changes).
+2. Find the account: type part of its code or title and choose **Show** (tick **Only the ones changed** to see your changes).
 3. Pick its line in **Cash received (inflow)** or **Cash paid (outflow)**. It is saved at once.
 4. To undo, choose **Back to the default**.
 

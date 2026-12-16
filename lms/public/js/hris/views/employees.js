@@ -66,7 +66,7 @@ export async function employeeListView(el, _params, query) {
               ${can('payroll.view') || can('employees.edit') ? html`<td class="num">${money(e.rate)}<small>/${e.payType === 'daily' ? 'day' : 'month'}</small></td>` : ''}
             </tr>`)}</tbody>
         </table>`
-      : html`<p class="muted" style="margin-top:12px">No employees match.</p>`);
+      : html`<p class="muted" style="margin:16px 20px">No employees match.</p>`);
     el.querySelector('#emp-count').textContent = `${list.length} of ${employees.length} at ${ctx.info.campusName || 'this campus'}`;
   }
 
@@ -76,15 +76,14 @@ export async function employeeListView(el, _params, query) {
       ${can('employees.edit') ? html`<a class="btn primary" href="#/employees/new">${icon('userPlus', 16)} Add employee</a>` : ''}`)}
     ${employees.length === 0
       ? html`<div class="card empty">${icon('users', 40)}<h2>No employees at this campus yet</h2><p>Add the first employee record. Teachers and registrars can be linked to their Learn account, so they use the same sign-in.</p></div>`
-      : html`<div class="card">
+      : html`
           <div class="toolbar">
             <input type="search" id="q" placeholder="Search name, number, position…" value="${state.q}" />
             <select id="category"><option value="">Teaching and non-teaching</option><option value="teaching">Teaching</option><option value="non-teaching">Non-teaching</option></select>
             <select id="dept"><option value="">All departments</option>${departments.map((d) => html`<option>${d}</option>`)}</select>
             <select id="status"><option value="Active">Active</option><option value="Inactive">Inactive</option><option value="">All</option></select>
           </div>
-          <div id="emp-table" class="scroll-x"></div>
-        </div>`}`);
+          <div id="emp-table" class="card scroll-x"></div>`}`);
 
   if (!employees.length) return;
   renderTable();

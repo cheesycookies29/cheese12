@@ -189,7 +189,7 @@ async function historyTab(el, head, cfg, q) {
     <form class="toolbar" id="h-filter">
       <select name="module" aria-label="Module">${[['', 'Every module'], ...MODULES].map(([k, l]) => html`<option value="${k}" ${q.module === k ? 'selected' : ''}>${brandText(l)}</option>`)}</select>
       <input type="search" name="q" value="${q.q || ''}" placeholder="Who, or which setting" aria-label="Search the history" />
-      <button class="btn">Filter</button>
+      <button class="btn">Show</button>
       ${q.area ? html`<span class="badge brand">${settingLabel || areaLabel} <a href="#/config?tab=history" aria-label="Show every change">${icon('x', 12)}</a></span>` : ''}
     </form>
     ${h.entries.length ? html`<div class="stack">${h.entries.map((e) => html`<article class="card history-entry">
