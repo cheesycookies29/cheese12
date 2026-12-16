@@ -13,8 +13,8 @@
 // noted it, is kept as it was signed (finCashReports). A correction is a new version with a reason;
 // the earlier version stays, marked replaced. The head of office appears as "Noted by" only (owner
 // decision 2026-12-12), beside the officer the form names, never in that officer's place, and never
-// the same person: the head is the Head of the office picked in Control panel → Signatories
-// ("Noted by on the cashier's reports"), from Control panel → Funds & offices.
+// the same person: the head is the Head of the office picked in Finance settings → Signatories
+// ("Noted by on the cashier's reports"), from Finance settings → Funds & offices.
 import { randomUUID, createHash } from 'node:crypto';
 import { text, DATE_RE } from './util.js';
 import { userCan } from '../shared/roles.js';
@@ -150,7 +150,7 @@ export function registerCashReportRoutes(route, fx) {
     return (kind === 'acic' ? list.filter((a) => a.kind === 'mds' && !a.ledgerOnly) : list).map((a) => ({ ...a, label: accountLabel(a), used: usedSet.has(a.id) }));
   }
 
-  // ----- "Noted by": the head of the office picked in Control panel → Signatories -----
+  // ----- "Noted by": the head of the office picked in Finance settings → Signatories -----
   function notedBy() {
     const code = S().notedByOffice;
     const o = code ? fx.office(code) : null;
@@ -263,7 +263,7 @@ export function registerCashReportRoutes(route, fx) {
 
   function buildAcic(p, per, { no = '' } = {}) {
     const a = accountInfo(p.account);
-    if (a.kind !== 'mds' || a.ledgerOnly) fail('The ACIC is for MDS sub-accounts only. Mark the account as an MDS sub-account in Control panel → Banks & fees.');
+    if (a.kind !== 'mds' || a.ledgerOnly) fail('The ACIC is for MDS sub-accounts only. Mark the account as an MDS sub-account in Finance settings → Banks & fees.');
     const key = `acic|${a.id}|${per.from}|${per.to}`;
     const done = advised(a.id, key);
     const issuedKeys = [];
@@ -485,7 +485,7 @@ export function registerCashReportRoutes(route, fx) {
     const k = kindOf(kind);
     const per = periodOf(q, k.periods, k.lastMonth);
     const p = { account: String(q.account || ''), fund: String(q.fund || ''), collectorId: String(q.collectorId || '') };
-    if (['rci', 'radai', 'acic'].includes(kind) && !p.account) p.account = (accountChoices(kind).find((a) => a.used && a.kind === 'mds') || accountChoices(kind).find((a) => a.used) || accountChoices(kind)[0])?.id || fail(kind === 'acic' ? 'No bank account is marked as an MDS sub-account yet (Control panel → Banks & fees).' : 'Add the bank accounts in Control panel → Banks & fees.');
+    if (['rci', 'radai', 'acic'].includes(kind) && !p.account) p.account = (accountChoices(kind).find((a) => a.used && a.kind === 'mds') || accountChoices(kind).find((a) => a.used) || accountChoices(kind)[0])?.id || fail(kind === 'acic' ? 'No bank account is marked as an MDS sub-account yet (Finance settings → Banks & fees).' : 'Add the bank accounts in Finance settings → Banks & fees.');
     if (kind === 'far4' && !p.fund) p.fund = S().funds[0];
     const r = BUILD[kind](p, per, extra);
     r.doc.fileName = `${KINDS[kind].short} ${r.params.fund ? `fund ${r.params.fund} ` : ''}${per.from === per.to ? per.from : `${per.from} to ${per.to}`}`;
@@ -549,12 +549,12 @@ export function registerCashReportRoutes(route, fx) {
     if (params.kind === 'raaf' && r.collector && r.collector.id !== user.id) fail(`Only ${r.collector.name} certifies their own RAAF. Leave the officer as "All collecting officers" to certify the office's report.`);
     // The accountable officer certifies in their own name; the head of office only notes.
     const officerName = params.kind === 'acic' ? sig('accountant').name : user.name;
-    if (params.kind === 'acic' && (!sig('accountant').name || !sig('head').name)) fail('Put the Chief Accountant\'s and the head of agency\'s names in Control panel → Signatories first.');
+    if (params.kind === 'acic' && (!sig('accountant').name || !sig('head').name)) fail('Put the Chief Accountant\'s and the head of agency\'s names in Finance settings → Signatories first.');
     const certs = r.doc.certs.map((c) => (c.role === 'certified' && c.name === undefined ? { ...c, name: user.name, title: params.kind === 'raaf' && r.collector ? 'Collecting Officer' : officerTitle(params.kind) } : c));
     const n = k.noted ? notedBy() : null;
     if (n) {
-      if (!n.name) fail(`The office picked for "Noted by" (${fx.office(n.officeCode)?.name}) has no head. Put the head's name in Control panel → Funds & offices.`);
-      if (samePerson(n.name, officerName)) fail(`${n.name} would sign twice: as the certifying officer and as "Noted by". The head of office only notes another officer's report; pick another office for "Noted by" in Control panel → Signatories.`);
+      if (!n.name) fail(`The office picked for "Noted by" (${fx.office(n.officeCode)?.name}) has no head. Put the head's name in Finance settings → Funds & offices.`);
+      if (samePerson(n.name, officerName)) fail(`${n.name} would sign twice: as the certifying officer and as "Noted by". The head of office only notes another officer's report; pick another office for "Noted by" in Finance settings → Signatories.`);
       certs.splice(1, 0, { role: 'noted', ...n });
     }
     let finalNo = no;

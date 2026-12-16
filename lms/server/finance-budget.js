@@ -129,7 +129,7 @@ export function registerBudgetRoutes(route, fx) {
   function budgetLine(body, kinds) {
     const cls = ALLOTMENT_CLASSES.some((c) => c.id === body.cls) ? body.cls : fail('Pick the allotment class (PS, MOOE, FE or CO).');
     const pap = String(body.pap || '');
-    if (!fx.S().paps.some((p) => p.code === pap)) fail('Pick the program/activity/project (add it in the Control panel first).');
+    if (!fx.S().paps.some((p) => p.code === pap)) fail('Pick the program/activity/project (add it in Finance settings first).');
     return {
       fy: Number(body.fy) || fx.fy(), fund: fx.fund(String(body.fund || '')), pap, cls,
       kind: kinds.includes(body.kind) ? body.kind : kinds[0], ref: text(body.ref, 60), particulars: text(body.particulars, 300),
@@ -207,7 +207,7 @@ export function registerBudgetRoutes(route, fx) {
     const a = fx.byId(D().finAllotments, body.allotmentId) || fail('Pick the allotment.');
     const from = String(body.from || '');
     const to = String(body.to || '');
-    for (const c of [from, to]) if (c && !fx.office(c)) fail(`Office ${c} is not in the Control panel's list of offices.`);
+    for (const c of [from, to]) if (c && !fx.office(c)) fail(`Office ${c} is not in Finance settings' list of offices.`);
     if (!from && !to) fail('Pick the office to allocate to.');
     if (from === to) fail('Pick two different offices.');
     const amount = fx.money(body.amount, 'Amount');
@@ -346,7 +346,7 @@ export function registerBudgetRoutes(route, fx) {
     });
     if (!lines.length) fail('Add at least one object code and amount.');
     const office = String(body.office ?? existing?.office ?? '');
-    if (office && office !== existing?.office && !fx.office(office)) fail(`Office ${office} is not in the Control panel's list of offices.`);
+    if (office && office !== existing?.office && !fx.office(office)) fail(`Office ${office} is not in Finance settings' list of offices.`);
     return {
       fund, form: obligationForm(fund), payeeId, date: fx.date(body.date ?? existing?.date ?? fx.today()),
       office, particulars: text(body.particulars ?? existing?.particulars, 1000) || fail('Particulars are required.'),

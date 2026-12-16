@@ -382,15 +382,61 @@ export function startApp(config) {
 
   function renderNav() {
     const items = config.nav();
-    mount(document.getElementById('nav'), html`${items.map((n) =>
+    const parts = items.map((n) =>
       n.heading
         ? html`<div class="nav-heading">${n.heading}</div>`
         : n.external
           ? html`<a href="${n.href}" target="_blank" rel="noopener" title="${n.label}">${icon(n.icon || 'external')}<span class="label">${n.label}</span></a>`
           : html`<a href="#${n.href}" title="${n.label}" data-href="${n.href}" data-also="${(n.also || []).join(' ')}" ${n.exact ? 'data-exact' : ''}>${icon(n.icon || 'file')}<span class="label">${n.label}</span>${n.badge ? html`<span class="nav-badge" data-badge="${n.badge}" hidden></span>` : ''}</a>`,
-    )}`);
+    );
+    // A heading with `fold` starts a group that folds (a button; closed unless this person opened it).
+    const out = [];
+    let group = null;
+    items.forEach((n, i) => {
+      if (n.heading) {
+        group = n.fold ? { n, links: [] } : null;
+        out.push(group || parts[i]);
+      } else (group ? group.links : out).push(parts[i]);
+    });
+    const open = foldsOpen();
+    mount(document.getElementById('nav'), html`${out.map((g) => !g.n ? g : html`<div class="nav-fold ${open.includes(g.n.fold) ? '' : 'folded'}" data-fold="${g.n.fold}">
+      <button type="button" class="nav-heading nav-fold-btn" aria-expanded="${open.includes(g.n.fold)}"><span>${g.n.heading}</span><span class="nav-badge" data-fold-badge hidden></span>${icon('chevronDown', 14)}</button>
+      <div class="nav-items">${g.links}</div></div>`)}`);
     document.getElementById('side-foot').textContent = schoolBrand() ? 'Powered by ATLAS' : `ATLAS · ${BYLINE}`;
   }
+
+  // Sidebar groups that fold (nav items with `fold`): which ones this person keeps open, kept in this browser.
+  const foldKey = () => `lms-nav-open:${config.side}:${ctx.user?.id || ''}`;
+  function foldsOpen() {
+    try {
+      const v = JSON.parse(localStorage.getItem(foldKey()) || '[]');
+      return Array.isArray(v) ? v : [];
+    } catch {
+      return [];
+    }
+  }
+  function setFold(box, open, keep = true) {
+    box.classList.toggle('folded', !open);
+    box.querySelector('.nav-fold-btn').setAttribute('aria-expanded', String(open));
+    foldBadges();
+    if (!keep) return;
+    try {
+      localStorage.setItem(foldKey(), JSON.stringify([...new Set([...foldsOpen().filter((k) => k !== box.dataset.fold), ...(open ? [box.dataset.fold] : [])])]));
+    } catch {}
+  }
+  // A folded group shows the sum of its items' counts, so work that is waiting is never out of sight.
+  function foldBadges() {
+    for (const box of document.querySelectorAll('#nav .nav-fold')) {
+      const n = box.classList.contains('folded') ? [...box.querySelectorAll('.nav-items .nav-badge:not([hidden])')].reduce((t, b) => t + (Number(b.textContent) || 0), 0) : 0;
+      const el = box.querySelector('[data-fold-badge]');
+      el.textContent = n || '';
+      el.hidden = !n;
+    }
+  }
+  document.getElementById('nav').addEventListener('click', (e) => {
+    const btn = e.target.closest('.nav-fold-btn');
+    if (btn) setFold(btn.parentElement, btn.parentElement.classList.contains('folded'));
+  });
 
   // The sidebar item of the page on screen.
   function highlightNav(path) {
@@ -398,6 +444,8 @@ export function startApp(config) {
     const hits = (a) => [a.dataset.href, ...a.dataset.also.split(' ').filter(Boolean)].some((p) => path === p || (!a.hasAttribute('data-exact') && path.startsWith(p + '/')));
     const best = links.filter(hits).sort((a, b) => b.dataset.href.length - a.dataset.href.length)[0];
     links.forEach((a) => a.classList.toggle('active', a === best));
+    const folded = best?.closest('.nav-fold.folded');
+    if (folded) setFold(folded, true, false); // the page on screen is never in a closed group
   }
 
   // This app's address, as Quick access keeps it ('/lms/', '/admin', '/hris/'…).
@@ -448,6 +496,7 @@ export function startApp(config) {
       el.textContent = n || '';
       el.hidden = !n;
     }
+    foldBadges();
   }
 
   // Menu button: folds the sidebar to icons on wide screens, opens it as a drawer on phones.

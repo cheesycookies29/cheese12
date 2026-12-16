@@ -79,7 +79,7 @@ export function registerPlanningRoutes(route, fx) {
     if (!Number.isInteger(y) || y < 2000 || y > 2100) fail(`${label} must be a year (e.g. ${fx.fy()}).`);
     return y;
   };
-  const officeOf = (code) => fx.office(String(code || '')) || fail('Pick the office from the Finance offices list (Control panel → Offices).');
+  const officeOf = (code) => fx.office(String(code || '')) || fail('Pick the office from the Finance offices list (Finance settings → Offices).');
   const officeName = (code) => fx.office(code)?.name || code;
   const tell = (to, user, entry) => fx.ctx.notify?.(to, { system: 'fmis', ...entry }, { actorId: user.id });
   const officers = (permission, exclude = []) => decidersFor(D(), permission, { exclude, roles: EMPLOYEE_ROLES });

@@ -2,7 +2,7 @@
 // of Financial Position and the Statement of Financial Performance (accounts.js shows them side by
 // side), the Statement of Changes in Net Assets/Equity, the Statement of Cash Flows (direct method),
 // the Notes to the Financial Statements, and the full set to print. Also the cash flow map that the
-// Control panel shows (Control panel → Cash flow map).
+// Finance settings shows (Finance settings → Cash flow map).
 import { api } from '../../api.js';
 import { pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
@@ -407,7 +407,7 @@ export async function fullSetView(el, query) {
   el.querySelectorAll('[data-item]').forEach((b) => b.replaceWith(document.createTextNode(b.textContent)));
 }
 
-// ----- Control panel → Cash flow map -----
+// ----- Finance settings → Cash flow map -----
 export async function cashFlowMapTab(query) {
   const m = await api.get('/api/finance/statements/cash-flow-map');
   const edit = can('finance.accounts');

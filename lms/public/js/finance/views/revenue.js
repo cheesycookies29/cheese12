@@ -56,7 +56,9 @@ export async function issueReceipt(done) {
       <label class="field"><span>Fund cluster</span><select name="fund">${fundOptions(fin.settings.funds.includes('05') ? '05' : fin.settings.funds[0])}</select></label>
       <label class="field"><span>Date</span><input type="date" name="date" value="${today()}" max="${today()}" /></label>
       <label class="field"><span>Mode</span><select name="mode">${option('cash', 'Cash')}${option('check', 'Check')}${option('online', 'Online / bank transfer')}</select></label>
-      <label class="field"><span>Student (search name or number)</span><input id="stud-q" placeholder="Type 2 letters…" autocomplete="off" /><select name="studentId" id="stud"><option value="">Not a student</option></select></label>
+      <div class="field"><span><label for="stud-q">Student (search name or number)</label></span><input id="stud-q" placeholder="Type 2 letters…" autocomplete="off" aria-describedby="stud-found" />
+        <label for="stud" class="muted small">Matching students</label><select name="studentId" id="stud"><option value="">Not a student</option></select>
+        <small class="muted" id="stud-found" role="status" aria-live="polite">Type a name or a student number: one match is picked for you.</small></div>
       <label class="field"><span>Or a card (supplier, employee, officer…)</span><select name="payorCardId">${html`<option value="">None</option>`}${cardOptions(cards, '')}</select></label>
       <label class="field"><span>Payor name (as printed)</span><input name="payorName" /></label>
       <label class="field check-only" hidden><span>Check no.</span><input name="checkNo" /></label><label class="field check-only" hidden><span>Bank</span><input name="bank" /></label>
@@ -87,21 +89,35 @@ export async function issueReceipt(done) {
     const it = sel && items.find((i) => i.id === sel.value);
     if (it?.amount) sel.closest('tr').querySelector('[data-k=amount]').value = it.amount;
   });
+  // The student: typing searches; a single match is picked, several are listed to pick from.
+  // The payor's name follows the student until the cashier types another one.
   let timer;
+  let filled = '';
+  const found = m.form.querySelector('#stud-found');
+  const payorFrom = (name) => {
+    if (!m.form.payorName.value || m.form.payorName.value === filled) m.form.payorName.value = filled = name;
+  };
   m.form.querySelector('#stud-q').addEventListener('input', (e) => {
     clearTimeout(timer);
+    const q = e.target.value.trim();
     timer = setTimeout(async () => {
-      const list = await api.get(`/api/finance/students?q=${encodeURIComponent(e.target.value)}`).catch(() => []);
+      const list = q.length >= 2 ? await api.get(`/api/finance/students?q=${encodeURIComponent(q)}`).catch(() => []) : [];
+      if (e.target.value.trim() !== q) return; // an older answer: a newer search is on its way
       const sel = m.form.querySelector('#stud');
-      sel.innerHTML = String(html`${option('', 'Not a student')}${list.map((s) => option(s.id, `${s.name}${s.studentNo ? ` · ${s.studentNo}` : ''}`))}`); // names are escaped
+      sel.innerHTML = String(html`${option('', list.length > 1 ? `Pick one of ${list.length} students…` : 'Not a student')}${list.map((s) => option(s.id, `${s.name}${s.studentNo ? ` · ${s.studentNo}` : ''}`))}`); // names are escaped
       if (list.length === 1) {
         sel.value = list[0].id;
-        m.form.payorName.value ||= list[0].name;
-      }
+        payorFrom(list[0].name);
+      } else payorFrom('');
+      found.textContent = q.length < 2 ? 'Type a name or a student number: one match is picked for you.'
+        : list.length === 1 ? `1 student found and picked: ${list[0].name}.`
+          : list.length ? `${list.length} students found. Pick one under Matching students, or type more of the name.`
+            : 'No student found. The receipt will go to the payor name you type.';
     }, 250);
   });
   m.form.querySelector('#stud').addEventListener('change', (e) => {
-    if (e.target.value) m.form.payorName.value = e.target.selectedOptions[0].textContent.split(' · ')[0];
+    payorFrom(e.target.value ? e.target.selectedOptions[0].textContent.split(' · ')[0] : '');
+    if (e.target.value) found.textContent = `Picked: ${e.target.selectedOptions[0].textContent}.`;
   });
 }
 
@@ -140,7 +156,7 @@ export async function rcdView(el, params) {
   el.querySelector('#dep')?.addEventListener('click', () => modal({
     title: `Deposit of RCD ${c.no}`, submitLabel: 'Record deposit',
     body: banks.length ? html`<label class="field"><span>Bank account</span><select name="bankId">${banks.map((b) => option(b.id, `${b.name} ${b.number}`))}</select></label><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label><label class="field"><span>Validated deposit slip no.</span><input name="slipNo" required /></label>`
-      : html`<p>No bank account for Fund ${c.fund}. Add it in the Control panel.</p>`,
+      : html`<p>No bank account for Fund ${c.fund}. Add it in Finance settings.</p>`,
     async onSubmit(form) {
       await api.post(`/api/finance/rcds/${c.id}/deposit`, formData(form));
       toast('Deposit recorded.');

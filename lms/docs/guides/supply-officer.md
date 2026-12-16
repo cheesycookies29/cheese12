@@ -21,6 +21,8 @@ This guide is for the Supply & Property Officer and the supply office staff. In 
 
 **Signing in.** Sign in on the ATLAS home page with your Finance account and open **Finance**. Only an administrator creates or changes Finance accounts.
 
+**Your sidebar.** **Your work**, at the top, lists the screens your office uses: the **Dashboard**, **Find a document**, **Document tracking**, the **Card file**, the procurement planning screens, the inventory screens and the property screens. Every other Finance screen is still there to open and read, in the groups below (**Accounts**, **Budget**, **Disbursement**, **Revenue**, **Setup**): choose a group's name to unfold it. ATLAS remembers the groups you keep open, and a number beside a folded group counts what is waiting inside it. **Find a document** opens any document by its number.
+
 **Who does what.** The approving officer approves PRs, awards on abstracts of quotations and POs, the budget office obligates the PO's request (Box B), and the cashier pays the supplier once you have accepted the delivery. The other guides: [Chief Accountant](accountant), [Budget Officer](budget-officer), [Cashier](cashier), [Approving Officer](approver).
 
 > **Tip:** The **?** button at the top of every page opens these guides.
@@ -29,7 +31,7 @@ This guide is for the Supply & Property Officer and the supply office staff. In 
 
 Try this with the demo school: sign in as `supply.demo` (password `demo1234`).
 
-1. Open **Finance**. On the **Dashboard**, **Waiting for you** lists *1 requisition to issue* and the *stock items at or below the reorder point*.
+1. Open **Finance**. On the **Dashboard**, **Waiting for you** at the top lists *1 requisition to issue* and the *stock items at or below the reorder point*.
 
 ![The supply officer's dashboard](supply-officer-dashboard.jpg)
 
@@ -85,7 +87,7 @@ The RFQ keeps to the procurement plan:
 
 - **The mode is the plan's.** The mode of procurement must be the one the APP gives the items (the PPMP's, until the year has an approved APP). If the BAC changed the mode, fill in **Change of mode** with the BAC resolution approved by the head, and its date (on or before the RFQ date); it is kept on the RFQ and shown with it. Otherwise amend the APP first.
 - **No splitting.** What one APP line buys by Small Value Procurement (or Direct Acquisition) in a year, on all its RFQs and on POs made without an RFQ, cannot go above that mode's ceiling. Procure the whole requirement by the mode it calls for. A cancelled RFQ no longer counts.
-- **PhilGEPS posting.** An RFQ by Small Value Procurement whose ABC is above the posting threshold (₱50,000 unless the Chief Accountant changed it under **Control panel → Taxes & rules**) is posted on PhilGEPS first: give its posting reference before you choose **Issue**.
+- **PhilGEPS posting.** An RFQ by Small Value Procurement whose ABC is above the posting threshold (₱50,000 unless the Chief Accountant changed it under **Finance settings → Taxes & rules**) is posted on PhilGEPS first: give its posting reference before you choose **Issue**.
 
 ### Record where the RFQ went and the quotations
 
@@ -102,7 +104,7 @@ A price above the item's ABC shows *Above ABC*; a quotation received after the d
 3. If two suppliers quoted the same lowest price, the BAC breaks the tie by drawing lots: pick the winner in the list.
 4. Add remarks and choose **Prepare abstract**.
 
-The abstract gets its own number and shows *Waiting for award*; the RFQ is *For award* and takes no more quotations. Choose **Print** for the abstract with the BAC members' signature lines (their names are in the Control panel under **Signatories**). The approving officer approves the award: never someone who prepared the RFQ or the abstract, or recorded or changed a quotation on it. To correct something first, choose **Cancel** on the abstract (with the reason): the RFQ opens again.
+The abstract gets its own number and shows *Waiting for award*; the RFQ is *For award* and takes no more quotations. Choose **Print** for the abstract with the BAC members' signature lines (their names are in Finance settings under **Signatories**). The approving officer approves the award: never someone who prepared the RFQ or the abstract, or recorded or changed a quotation on it. To correct something first, choose **Cancel** on the abstract (with the reason): the RFQ opens again.
 
 ### Make the PO from the award
 
@@ -301,47 +303,49 @@ The **RegSPI** and **RSPI** tabs on the same screen are described above.
 
 ## Screens at a glance
 
-| Screen | What it is for |
-|---|---|
-| Dashboard | **Waiting for you**: RFQs past their deadline, requisitions to issue, stock at the reorder point, depreciation not yet booked |
-| Find a document | Type a PR, RFQ, abstract, PO, IAR, RIS, property, PAR/ICS or IIRUSP number, or a supplier's name |
-| Document tracking | Where each PR, PO and IAR is now and how long each office kept it; the ones sent to your office not yet received; the 300 held longest, with how many match in all (the CSV has them all) |
-| Card file | Suppliers, employees and officers who hold property. Blacklisting a supplier, and changing a card's name or bank details, is done by the Chief Accountant |
-| Journal entries | The books (view); the newest 300, with how many there are in all (search or filter for older ones) |
-| Ledgers | One account's ledger (view) |
-| Trial balance | Per fund (view) |
-| Financial statements | The statements (view) |
-| Bank reconciliation | The accountant's reconciliations (view) |
-| Chart of accounts | Inventory, property and expense accounts |
-| Budget & allotments | Allotments and their balances (view) |
-| Obligations | The obligation requests your POs send; the newest 300, with how many there are in all (search for older ones) |
-| Budget reports | Budget office reports (view) |
-| Plan vs budget | Each office's PPMP beside its allocation, what it has requested and what is obligated (view) |
-| Realignments | Budget moved from one line to another, each on its own document (view) |
-| PPMP | The offices' procurement plans and their versions; you can prepare or correct a draft for an office (then you do not approve that version, nor would anyone else who changed it) |
-| Annual procurement plan | Consolidate the APP from the approved PPMPs, and its amendments; print it |
-| CSE price list | The year's prices of common-use supplies and equipment: add, edit, load from a CSV file |
-| Purchase requests | PRs from the offices; **Prepare PO** on an approved one |
-| Quotations (RFQ) | Requests for quotation, where they went, the quotations, the abstract of quotations; **Prepare PO** on an awarded abstract |
-| Purchase orders | POs, their obligation and deliveries (IAR); the newest 300, with how many there are in all (search by PO no. or supplier for older ones) |
-| Requisitions | RIS to approve and issue |
-| Stock | Stock items and stock cards |
-| Inventory reports | RSMI and the physical count (RPCI) |
-| Property | The register of PPE and semi-expendable property; issue, transfer, return, dispose |
-| Depreciation | Preview and book monthly depreciation |
-| Property reports | RPCPPE, the count of semi-expendable property (RPCSP), the RegSPI and the RSPI |
-| Disposals (IIRUSP) | Report unserviceable semi-expendable property, several items on one report; record the disposition |
-| Disbursement vouchers | Payments to suppliers (view); the newest 300, with how many there are in all (search for older ones) |
-| LDDAP-ADA | ADA payments (view) |
-| Unreleased checks | Checks not yet received by the payee (view) |
-| Cash advances | Outstanding advances (view) |
-| Taxes withheld | Taxes withheld from suppliers (view) |
-| Official receipts | Collections (view) |
-| Collections & deposits | Reports of collections (view) |
-| Accountable forms | O.R. booklets (view) |
-| Revenue monitoring | Collections against targets (view) |
-| Audit trail | Who did what in Finance (under *Control panel* in the sidebar) |
-| My accountabilities | Property in your own custody and your own cash advances |
+The middle column says where each screen is in your sidebar: under **Your work** at the top, or in a group that you unfold by choosing its name.
+
+| Screen | In the sidebar | What it is for |
+|---|---|---|
+| Dashboard | Your work | **Waiting for you**: RFQs past their deadline, requisitions to issue, stock at the reorder point, depreciation not yet booked |
+| Find a document | Your work | Type a PR, RFQ, abstract, PO, IAR, RIS, property, PAR/ICS or IIRUSP number, or a supplier's name |
+| Document tracking | Your work | Where each PR, PO and IAR is now and how long each office kept it; the ones sent to your office not yet received; the 300 held longest, with how many match in all (the CSV has them all) |
+| Card file | Your work | Suppliers, employees and officers who hold property. Blacklisting a supplier, and changing a card's name or bank details, is done by the Chief Accountant |
+| Journal entries | Accounts | The books (view); the newest 300, with how many there are in all (search or filter for older ones) |
+| Ledgers | Accounts | One account's ledger (view) |
+| Trial balance | Accounts | Per fund (view) |
+| Financial statements | Accounts | The statements (view) |
+| Bank reconciliation | Accounts | The accountant's reconciliations (view) |
+| Chart of accounts | Accounts | Inventory, property and expense accounts |
+| Budget & allotments | Budget | Allotments and their balances (view) |
+| Obligations | Budget | The obligation requests your POs send; the newest 300, with how many there are in all (search for older ones) |
+| Budget reports | Budget | Budget office reports (view) |
+| Plan vs budget | Budget | Each office's PPMP beside its allocation, what it has requested and what is obligated (view) |
+| Realignments | Budget | Budget moved from one line to another, each on its own document (view) |
+| PPMP | Your work | The offices' procurement plans and their versions; you can prepare or correct a draft for an office (then you do not approve that version, nor would anyone else who changed it) |
+| Annual procurement plan | Your work | Consolidate the APP from the approved PPMPs, and its amendments; print it |
+| CSE price list | Your work | The year's prices of common-use supplies and equipment: add, edit, load from a CSV file |
+| Purchase requests | Your work | PRs from the offices; **Prepare PO** on an approved one |
+| Quotations (RFQ) | Your work | Requests for quotation, where they went, the quotations, the abstract of quotations; **Prepare PO** on an awarded abstract |
+| Purchase orders | Your work | POs, their obligation and deliveries (IAR); the newest 300, with how many there are in all (search by PO no. or supplier for older ones) |
+| Requisitions | Your work | RIS to approve and issue |
+| Stock | Your work | Stock items and stock cards |
+| Inventory reports | Your work | RSMI and the physical count (RPCI) |
+| Property | Your work | The register of PPE and semi-expendable property; issue, transfer, return, dispose |
+| Depreciation | Your work | Preview and book monthly depreciation |
+| Property reports | Your work | RPCPPE, the count of semi-expendable property (RPCSP), the RegSPI and the RSPI |
+| Disposals (IIRUSP) | Your work | Report unserviceable semi-expendable property, several items on one report; record the disposition |
+| Disbursement vouchers | Disbursement | Payments to suppliers (view); the newest 300, with how many there are in all (search for older ones) |
+| LDDAP-ADA | Disbursement | ADA payments (view) |
+| Unreleased checks | Disbursement | Checks not yet received by the payee (view) |
+| Cash advances | Disbursement | Outstanding advances (view) |
+| Taxes withheld | Disbursement | Taxes withheld from suppliers (view) |
+| Official receipts | Revenue | Collections (view) |
+| Collections & deposits | Revenue | Reports of collections (view) |
+| Accountable forms | Revenue | O.R. booklets (view) |
+| Revenue monitoring | Revenue | Collections against targets (view) |
+| Finance audit log | Setup | Who did what in Finance |
+| My accountabilities | Me | Property in your own custody and your own cash advances |
 
 ## Questions
 
@@ -349,7 +353,7 @@ The **RegSPI** and **RSPI** tabs on the same screen are described above.
 
 **Why can't I accept a delivery?** Only an approved PO (or one partly delivered) receives deliveries, and never more than what is left on the order.
 
-**PPE or semi-expendable?** It depends on the unit cost: ₱50,000 or more is PPE (COA Circular 2022-004); below that is semi-expendable, classed high- or low-value at ₱5,000. The thresholds are in the Control panel.
+**PPE or semi-expendable?** It depends on the unit cost: ₱50,000 or more is PPE (COA Circular 2022-004); below that is semi-expendable, classed high- or low-value at ₱5,000. The thresholds are in Finance settings.
 
 **Why can't I dispose of this item?** Depreciation must be booked through the month before the disposal, and issued property is returned first. You report the disposal; someone else approves it.
 

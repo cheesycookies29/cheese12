@@ -16,6 +16,8 @@ This guide is for the Cashier: the school's disbursing and collecting officer in
 
 **Signing in.** Sign in on the ATLAS home page with your Finance account and open **Finance**. Only an administrator creates or changes Finance accounts.
 
+**Your sidebar.** **Your work**, at the top, lists the screens your office uses: the **Dashboard**, **Find a document**, **Document tracking**, the **Card file**, **Obligations**, the disbursement screens and the revenue screens. Every other Finance screen is still there to open and read, in the groups below (**Accounts**, **Budget**, **Procurement planning**, **Inventory**, **Property**, **Setup**): choose a group's name to unfold it. ATLAS remembers the groups you keep open, and a number beside a folded group counts what is waiting inside it. **Find a document** opens any document by its number.
+
 **How a voucher moves.** You prepare it (Box A is the requesting office), the Chief Accountant certifies Box C, the approving officer signs Box D, and you pay it. Box B (the accounting entry) is posted when it is paid. The other offices' guides: [Chief Accountant](accountant), [Budget Officer](budget-officer), [Supply Officer](supply-officer), [Approving Officer](approver).
 
 > **Tip:** The **?** button at the top of every page opens these guides.
@@ -24,11 +26,11 @@ This guide is for the Cashier: the school's disbursing and collecting officer in
 
 Try this with the demo school: sign in as `cashier.demo` (password `demo1234`).
 
-1. Open **Finance**. The **Waiting for you** box on the **Dashboard** lists *2 official receipts not yet reported*, *1 collection report not deposited* and *1 cash advance past due for liquidation*. Approved vouchers show here as *vouchers to pay*.
+1. Open **Finance**. Your screens are under **Your work** at the top of the sidebar. The **Waiting for you** box at the top of the **Dashboard** lists *2 official receipts not yet reported*, *1 collection report not deposited* and *1 cash advance past due for liquidation*. Approved vouchers show here as *vouchers to pay*.
 
 ![The cashier's dashboard](cashier-dashboard.jpg)
 
-2. Open **Official receipts** and choose **Issue O.R.**. Leave the fund at *05 · Internally Generated Funds*. In **Student (search name or number)**, type `Carlo` and pick Carlo Reyes. Under **Nature of collection**, pick a fee that has a set amount, such as *Certification fee* (the amount fills in), and choose **Issue O.R.**. The receipt takes the next number in your booklet and opens ready to print.
+2. Open **Official receipts** and choose **Issue O.R.**. Leave the fund at *05 · Internally Generated Funds*. In **Student (search name or number)**, type `Carlo`: Carlo Reyes is the only match, so ATLAS picks him under **Matching students** and fills in the payor name (when several students match, pick one under **Matching students**). Under **Nature of collection**, pick a fee that has a set amount, such as *Certification fee* (the amount fills in), and choose **Issue O.R.**. The receipt takes the next number in your booklet and opens ready to print.
 
 ![Issuing an official receipt](cashier-issue-or.jpg)
 
@@ -41,7 +43,7 @@ Try this with the demo school: sign in as `cashier.demo` (password `demo1234`).
 
 ![A Report of Collections and Deposits waiting for its deposit](cashier-rcd.jpg)
 
-6. Open **Disbursement vouchers** and look at the tabs: **Open**, **Drafts**, **For certification (Box C)**, **For approval (Box D)**, **To pay**, **Paid**, **Cancelled**, **All**. In the demo, the Agri-Pinoy Farm Supply voucher is waiting for Box D. To pay it, sign in as `head.demo` and approve it first (see [the approving officer's guide](approver)), then come back: it is under **To pay**. Open it, choose **Pay**, enter a check number and choose **Record payment**.
+6. Open **Disbursement vouchers** and look at the tabs: **Open**, **Drafts**, **For certification (Box C)**, **For approval (Box D)**, **To pay**, **Paid**, **Cancelled**, **All**. A draft has no number yet: it is listed as *Draft* with its payee's name. In the demo, the Agri-Pinoy Farm Supply voucher is waiting for Box D. To pay it, sign in as `head.demo` and approve it first (see [the approving officer's guide](approver)), then come back: it is under **To pay**. Open it, choose **Pay**, enter a check number and choose **Record payment**.
 
 ![All disbursement vouchers](cashier-dv-list.jpg)
 
@@ -91,7 +93,7 @@ When papers reach the Cashier's Office (a claim with its supporting documents, a
 1. Open the voucher and, under **Attachments**, choose **Add file**.
 2. Under **What is it?**, pick the document (the list is the required attachments for the voucher's kind of payment; **Something else** lets you type its name), choose the file and choose **Add file**.
 
-PDFs, pictures (JPG, PNG), Word, Excel, PowerPoint and OpenDocument files, and plain text or CSV are accepted, up to 10 MB each (Control panel → Routing & attachments); programs, web pages and files with macros are refused. The voucher also shows, read-only, the files of the documents before it (the ORS/BURS, the PO, the IAR and the PR), grouped by document. While the voucher is a draft you can **Remove** a file you added; after that a wrong file is **Mark superseded** with the reason, and it stays on the voucher. After Box C, a file added says why (*Why is it added now?*). Every download is checked against who may see the document and logged in the audit trail.
+PDFs, pictures (JPG, PNG), Word, Excel, PowerPoint and OpenDocument files, and plain text or CSV are accepted, up to 10 MB each (Finance settings → Routing & attachments); programs, web pages and files with macros are refused. The voucher also shows, read-only, the files of the documents before it (the ORS/BURS, the PO, the IAR and the PR), grouped by document. While the voucher is a draft you can **Remove** a file you added; after that a wrong file is **Mark superseded** with the reason, and it stays on the voucher. After Box C, a file added says why (*Why is it added now?*). Every download is checked against who may see the document and logged in the audit trail.
 
 ### Pay by LDDAP-ADA
 
@@ -133,7 +135,7 @@ The date beside *Certified by* is the date in the Philippines, also for a report
 
 ### Advise the bank of checks issued (ACIC)
 
-Checks on an MDS sub-account are advised to the bank on the Advice of Checks Issued and Cancelled (ACIC, Appendix 39). Only an account marked *MDS sub-account* in the Control panel has one.
+Checks on an MDS sub-account are advised to the bank on the Advice of Checks Issued and Cancelled (ACIC, Appendix 39). Only an account marked *MDS sub-account* in Finance settings has one.
 
 1. Open **Cash reports** and choose the **ACIC** tab.
 2. Pick the MDS **Bank account** and the day (**A day**), or **From – to** for several days, and choose **Show**. Checks already on an earlier ACIC are left out; a check cancelled after it was advised comes back as cancelled, on the next ACIC (the cancellation is dated after the period already advised: ATLAS refuses a date inside it).
@@ -142,7 +144,7 @@ Checks on an MDS sub-account are advised to the bank on the Advice of Checks Iss
 
 Issue the day's ACIC after the day's last check: once it is issued, a check dated that day would change it and is refused (date it the next day, on the next ACIC). In the Excel file the counts of checks issued and cancelled are numbers.
 
-The Chief Accountant certifies it correct and the head of the agency approves it (their names come from **Control panel → Signatories**). No field of the ACIC can be left off unless the Chief Accountant has recorded the COA auditor's and the bank's written agreement: see [Leave a field off the ACIC](accountant#leave-a-field-off-the-acic).
+The Chief Accountant certifies it correct and the head of the agency approves it (their names come from **Finance settings → Signatories**). No field of the ACIC can be left off unless the Chief Accountant has recorded the COA auditor's and the bank's written agreement: see [Leave a field off the ACIC](accountant#leave-a-field-off-the-acic).
 
 ### Pay a payroll from ATLAS People
 
@@ -179,7 +181,7 @@ For the 1601-EQ, use the **Quarterly alphalist and 2307** tab; the **2307** butt
 
 ### Issue and cancel official receipts
 
-1. **Official receipts → Issue O.R.**: pick the fund, date and mode (Cash, Check, Online / bank transfer). The payor is a student, a card, or a name typed under **Payor name (as printed)**.
+1. **Official receipts → Issue O.R.**: pick the fund, date and mode (Cash, Check, Online / bank transfer). The payor is a student (type the name or number; one match is picked for you, several are listed under **Matching students**), a card, or a name typed under **Payor name (as printed)**.
 2. Add a line per fee, and type the amount if the fee has no set amount. For something not on the fee list, pick *Other (pick the account)* and choose the account.
 3. Choose **Issue O.R.** and print it.
 
@@ -203,7 +205,7 @@ The result: the receipt's lines are the order's fees, credited to their revenue 
 1. **Collections & deposits → Prepare RCD**, pick the fund and the **Through** date, and choose **Prepare and post**.
 2. Deposit the collections intact, then open the report and choose **Record deposit** with the validated deposit slip number.
 
-A report not deposited by the deadline in the Control panel is marked *Undeposited – late*.
+A report not deposited by the deadline in Finance settings is marked *Undeposited – late*.
 
 ### Keep accountable forms
 
@@ -235,49 +237,51 @@ To write first to a student, parent or employee at your campus, choose **New**, 
 
 ## Screens at a glance
 
-| Screen | What it is for |
-|---|---|
-| Dashboard | **Waiting for you**: vouchers to pay, receipts not reported, reports not deposited, overdue advances |
-| Find a document | Type a DV, O.R., RCD, LDDAP-ADA or check number, or a payee's name |
-| Document tracking | Where each PR, PO, IAR, ORS/BURS, voucher and liquidation report is now and how long each office has had it; **Waiting for your office to receive**; filter by kind, office and date; CSV; the 300 held longest, with how many match in all (the CSV has them all) |
-| Card file | Payees with their TIN, tax status, bank account and fidelity bond; add cards and edit contact and tax details (the name, bank details, status and bond of an existing card are changed by the Chief Accountant) |
-| Journal entries | The books (view); the newest 300, with how many there are in all (search or filter for older ones) |
-| Ledgers | One account's ledger (view) |
-| Trial balance | Per fund (view) |
-| Financial statements | The statements (view) |
-| Bank reconciliation | The accountant's reconciliations (view) |
-| Chart of accounts | Account codes |
-| Budget & allotments | Allotments and NCAs (view) |
-| Obligations | ORS/BURS; **Prepare voucher** on an obligated one; the newest 300, with how many there are in all (search for older ones) |
-| Budget reports | Budget office reports (view) |
-| Plan vs budget | Each office's PPMP beside its allocation, what it has requested and what is obligated (view) |
-| Realignments | Budget moved from one line to another, each on its own document (view) |
-| PPMP | The offices' procurement plans and their versions (view) |
-| Annual procurement plan | The APP consolidated from the PPMPs (view) |
-| CSE price list | The year's prices of common-use supplies and equipment (view) |
-| Purchase requests | Requests from the offices |
-| Quotations (RFQ) | Requests for quotation and abstracts of quotations (view) |
-| Purchase orders | Orders and deliveries; **Voucher** on an accepted delivery; the newest 300, with how many there are in all (search by PO no. or supplier for older ones) |
-| Requisitions | Supplies requested from stock |
-| Stock | Supplies on hand |
-| Inventory reports | RSMI and physical count |
-| Property | The school's property |
-| Depreciation | Monthly depreciation |
-| Property reports | Physical count reports of property, the RegSPI and the RSPI |
-| Disposals (IIRUSP) | Reports of unserviceable semi-expendable property (view) |
-| Disbursement vouchers | Prepare, submit, pay, Box E, cancel; the newest 300, with how many there are in all (search for older ones) |
-| LDDAP-ADA | Lists of approved ADA vouchers for the bank |
-| Unreleased checks | Checks written but not yet received by the payee, with their age; the yearly report |
-| Cash reports | Report of Checks Issued, Report of ADA Issued, ACIC for the MDS account, FAR No. 4 and the monthly RAAF: certify, print, Excel and CSV |
-| Cash advances | Outstanding and settled advances; new advance |
-| Taxes withheld | Monthly summary, remittances, quarterly alphalist, BIR 2307 |
-| Orders of payment | Students' orders of payment at your campus, from assessments and document requests: receive the payment and issue the O.R.; paid, cancelled and all |
-| Official receipts | Issue, print and cancel receipts |
-| Collections & deposits | Prepare RCDs and record deposits |
-| Accountable forms | O.R. booklets and the RAAF |
-| Revenue monitoring | Collections by month against targets; set targets |
-| Audit trail | Who did what in Finance (under *Control panel* in the sidebar) |
-| My accountabilities | Property in your custody and your own cash advances |
+The middle column says where each screen is in your sidebar: under **Your work** at the top, or in a group that you unfold by choosing its name.
+
+| Screen | In the sidebar | What it is for |
+|---|---|---|
+| Dashboard | Your work | **Waiting for you**: vouchers to pay, receipts not reported, reports not deposited, overdue advances |
+| Find a document | Your work | Type a DV, O.R., RCD, LDDAP-ADA or check number, or a payee's name |
+| Document tracking | Your work | Where each PR, PO, IAR, ORS/BURS, voucher and liquidation report is now and how long each office has had it; **Waiting for your office to receive**; filter by kind, office and date; CSV; the 300 held longest, with how many match in all (the CSV has them all) |
+| Card file | Your work | Payees with their TIN, tax status, bank account and fidelity bond; add cards and edit contact and tax details (the name, bank details, status and bond of an existing card are changed by the Chief Accountant) |
+| Journal entries | Accounts | The books (view); the newest 300, with how many there are in all (search or filter for older ones) |
+| Ledgers | Accounts | One account's ledger (view) |
+| Trial balance | Accounts | Per fund (view) |
+| Financial statements | Accounts | The statements (view) |
+| Bank reconciliation | Accounts | The accountant's reconciliations (view) |
+| Chart of accounts | Accounts | Account codes |
+| Budget & allotments | Budget | Allotments and NCAs (view) |
+| Obligations | Your work | ORS/BURS; **Prepare voucher** on an obligated one; the newest 300, with how many there are in all (search for older ones) |
+| Budget reports | Budget | Budget office reports (view) |
+| Plan vs budget | Budget | Each office's PPMP beside its allocation, what it has requested and what is obligated (view) |
+| Realignments | Budget | Budget moved from one line to another, each on its own document (view) |
+| PPMP | Procurement planning | The offices' procurement plans and their versions (view) |
+| Annual procurement plan | Procurement planning | The APP consolidated from the PPMPs (view) |
+| CSE price list | Procurement planning | The year's prices of common-use supplies and equipment (view) |
+| Purchase requests | Inventory | Requests from the offices |
+| Quotations (RFQ) | Inventory | Requests for quotation and abstracts of quotations (view) |
+| Purchase orders | Inventory | Orders and deliveries; **Voucher** on an accepted delivery; the newest 300, with how many there are in all (search by PO no. or supplier for older ones) |
+| Requisitions | Inventory | Supplies requested from stock |
+| Stock | Inventory | Supplies on hand |
+| Inventory reports | Inventory | RSMI and physical count |
+| Property | Property | The school's property |
+| Depreciation | Property | Monthly depreciation |
+| Property reports | Property | Physical count reports of property, the RegSPI and the RSPI |
+| Disposals (IIRUSP) | Property | Reports of unserviceable semi-expendable property (view) |
+| Disbursement vouchers | Your work | Prepare, submit, pay, Box E, cancel; the newest 300, with how many there are in all (search for older ones) |
+| LDDAP-ADA | Your work | Lists of approved ADA vouchers for the bank |
+| Unreleased checks | Your work | Checks written but not yet received by the payee, with their age; the yearly report |
+| Cash reports | Your work | Report of Checks Issued, Report of ADA Issued, ACIC for the MDS account, FAR No. 4 and the monthly RAAF: certify, print, Excel and CSV |
+| Cash advances | Your work | Outstanding and settled advances; new advance |
+| Taxes withheld | Your work | Monthly summary, remittances, quarterly alphalist, BIR 2307 |
+| Orders of payment | Your work | Students' orders of payment at your campus, from assessments and document requests: receive the payment and issue the O.R.; paid, cancelled and all |
+| Official receipts | Your work | Issue, print and cancel receipts |
+| Collections & deposits | Your work | Prepare RCDs and record deposits |
+| Accountable forms | Your work | O.R. booklets and the RAAF |
+| Revenue monitoring | Your work | Collections by month against targets; set targets |
+| Finance audit log | Setup | Who did what in Finance |
+| My accountabilities | Me | Property in your custody and your own cash advances |
 
 ## Questions
 
@@ -293,7 +297,7 @@ To write first to a student, parent or employee at your campus, choose **New**, 
 
 **Why can't I cancel an O.R.?** Only the collector who issued it can, and only before it is on an RCD.
 
-**How soon must collections be deposited?** Intact, by the deadline set in the Control panel (the next banking day by default).
+**How soon must collections be deposited?** Intact, by the deadline set in Finance settings (the next banking day by default).
 
 **Fund 01 or another fund for taxes?** Fund 01 taxes are remitted through a Tax Remittance Advice (TRA); other funds pay from their bank account.
 
@@ -307,9 +311,9 @@ To write first to a student, parent or employee at your campus, choose **New**, 
 
 **ATLAS says "Not enough cash" on a cash voucher.** A cash payment comes out of the advance of the officer named on the voucher. Pick the officer who holds the cash, or grant that officer an advance first.
 
-**Who signs "Noted by"?** The head of the office the Chief Accountant picked in **Control panel → Signatories**. The head notes the report beside you; you still certify it. ATLAS refuses to certify when that office has no head, or when the head is the person certifying (*… would sign twice*): ask the Chief Accountant to fix it there.
+**Who signs "Noted by"?** The head of the office the Chief Accountant picked in **Finance settings → Signatories**. The head notes the report beside you; you still certify it. ATLAS refuses to certify when that office has no head, or when the head is the person certifying (*… would sign twice*): ask the Chief Accountant to fix it there.
 
-**Why is my bank account not on the ACIC tab?** Only an MDS sub-account has an ACIC. Ask the Chief Accountant to set the account's **Type** to *MDS sub-account* in **Control panel → Banks & fees**.
+**Why is my bank account not on the ACIC tab?** Only an MDS sub-account has an ACIC. Ask the Chief Accountant to set the account's **Type** to *MDS sub-account* in **Finance settings → Banks & fees**.
 
 **Can I leave the NCA number or the ACIC number off?** Not on your own. The Chief Accountant can, for each field, once the COA auditor and the bank have agreed in writing.
 **An older voucher or entry is not in the list.** Long lists (journal entries, obligations, purchase orders, disbursement vouchers) show the newest 300; under the list, ATLAS says how many there are in all (*Showing the newest 300 of 1,250 vouchers*). Type its number, the payee or the particulars in the search box, or pick a tab, to find the others. **Document tracking** shows the 300 documents held longest the same way; its **CSV** has every one that matches.

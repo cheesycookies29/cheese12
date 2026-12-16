@@ -117,7 +117,7 @@ export async function rfqView(el, params) {
     <section class="card">${infoGrid([
       ['Purchase request', html`<a href="#/prs/${r.prId}">PR ${r.pr.no}</a> · ${r.pr.purpose}`], ['Office', r.pr.officeName || '—'], ['Fund', r.fund], ['APP reference', r.pr.appRef || '—'],
       ['Place of delivery', r.place], ['Delivery term', r.deliveryTerm || '—'], ['Payment term', r.paymentTerm || '—'], ['Price validity', r.validity || '—'],
-      ['PhilGEPS posting', r.posting || (r.postingRequired ? html`<strong class="over">Required before it is issued</strong>` : '—')], r.modeChange && ['Change of mode', `${r.modeChange.from.join(', ')} to ${r.modeChange.to}: ${r.modeChange.ref}, ${fmtDate(r.modeChange.date)}`], ['Signed by', r.signedBy ? `${r.signedBy.name}, ${r.signedBy.title}` : 'When issued: the BAC Chairperson (Control panel → Signatories)'],
+      ['PhilGEPS posting', r.posting || (r.postingRequired ? html`<strong class="over">Required before it is issued</strong>` : '—')], r.modeChange && ['Change of mode', `${r.modeChange.from.join(', ')} to ${r.modeChange.to}: ${r.modeChange.ref}, ${fmtDate(r.modeChange.date)}`], ['Signed by', r.signedBy ? `${r.signedBy.name}, ${r.signedBy.title}` : 'When issued: the BAC Chairperson (Finance settings → Signatories)'],
       ['Prepared by', `${r.createdBy} · ${fmtDate(r.createdAt.slice(0, 10))}`], r.cancelReason && ['Cancelled', `${r.cancelReason} (${r.cancelledBy})`],
     ])}${r.terms ? html`<p class="muted small">${r.terms}</p>` : ''}</section>
     ${r.status === 'draft' ? html`<div class="notice info">${icon('flag')}<p>Print the RFQ (it has no supplier's name: one form for every supplier), then choose <strong>Issue</strong>. After that, record who it was sent to and the quotations as they come in.</p></div>` : ''}
@@ -218,7 +218,7 @@ async function abstractForm(r, reload) {
       <label class="field"><span>Award</span><select name="basis"><option value="item">Per item (lowest per item)</option><option value="lot">Per lot (lowest total for all items)</option></select></label></div>
       <div id="cmp"></div>
       <label class="field"><span>Remarks</span><textarea name="remarks" rows="2" maxlength="1000"></textarea></label>
-      <p class="muted small">The approving officer approves the award. The BAC members' names come from the Control panel (Signatories).</p>`,
+      <p class="muted small">The approving officer approves the award. The BAC members' names come from Finance settings (Signatories).</p>`,
     async onSubmit(f) {
       const v = formData(f);
       const tieBreak = Object.fromEntries([...f.querySelectorAll('[data-tie]')].filter((s) => s.value).map((s) => [s.dataset.tie, s.value]));

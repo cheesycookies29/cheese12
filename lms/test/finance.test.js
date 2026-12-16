@@ -340,7 +340,7 @@ test('year-end closing in January: revenue and expenses to accumulated surplus, 
   assert.equal(perf.totals.surplus, 380000, 'the statement for the year ignores the closing entry');
 });
 
-test('access: finance roles, students and guardians; the Control panel; card file and chart rules', async () => {
+test('access: finance roles, students and guardians; Finance settings; card file and chart rules', async () => {
   const env = setup();
   const f = await office(env);
   const st = await f.teach.get('/api/finance/auth/status');
@@ -359,7 +359,7 @@ test('access: finance roles, students and guardians; the Control panel; card fil
   await assert.rejects(f.acct.post('/api/finance/cards', { kind: 'supplier', name: 'Bad TIN', tin: '12-34' }), /TIN looks like/);
   await assert.rejects(f.acct.post('/api/finance/cards', { kind: 'supplier', name: 'Bicol Office Depot, Inc.', tin: '123-456-789-000' }), /already has a card/);
   await assert.rejects(f.teach.post('/api/finance/cards', { kind: 'supplier', name: 'X' }), status(403));
-  // Control panel accounts: only an administrator manages them (no officer can make themselves an approver), only Finance types.
+  // Finance settings accounts: only an administrator manages them (no officer can make themselves an approver), only Finance types.
   const list = await f.acct.get('/api/finance/users');
   assert.ok(list.roles.some((r) => r.id === 'approver'));
   const head = list.users.find((u) => u.username === 'head');
@@ -605,12 +605,12 @@ test('budget by office (PL-12) and the Fund/Resource Allocation (PL-13): shares,
   const obligate = (o) => f.budget.post(`/api/finance/obligations/${o.id}/obligate`);
   // Before the allotment is distributed, a request with no office is obligated as before.
   await obligate(await ors('', 50000));
-  await assert.rejects(ors('XYZ', 100), /not in the Control panel's list of offices/);
+  await assert.rejects(ors('XYZ', 100), /not in Finance settings' list of offices/);
 
   // Allocate ₱200,000 to CCS and ₱300,000 to ADM; the shares cannot exceed the allotment (₱600,000).
   const allocate = (body, who = f.budget) => who.post('/api/finance/allocations', { allotmentId: b.al.id, ref: 'FRA 2026-01', ...body });
   await assert.rejects(allocate({ to: 'CCS', amount: 1000 }, f.acct), status(403));
-  await assert.rejects(allocate({ to: 'XYZ', amount: 1000 }), /not in the Control panel's list/);
+  await assert.rejects(allocate({ to: 'XYZ', amount: 1000 }), /not in Finance settings' list/);
   await allocate({ to: 'CCS', amount: 200000 });
   await allocate({ to: 'ADM', amount: 300000 });
   await assert.rejects(allocate({ to: 'CCS', amount: 200000 }), /Only ₱100,000.00 .* is not yet allocated/);
@@ -650,6 +650,6 @@ test('budget by office (PL-12) and the Fund/Resource Allocation (PL-13): shares,
   assert.deepEqual(fra.classes.map((c) => c.cls), ['MOOE', 'CO']);
   await assert.rejects(f.stud.get('/api/finance/budget/fra'), status(403));
 
-  // An office with allocations stays in the Control panel's list.
+  // An office with allocations stays in Finance settings' list.
   await assert.rejects(f.acct.put('/api/finance/settings', { offices: [{ code: 'ADM', name: 'Administrative Office' }] }), /CCS is used by documents/);
 });

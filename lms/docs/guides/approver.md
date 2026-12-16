@@ -21,13 +21,15 @@ Everything else in Finance you can open and read, so you can check a document be
 
 **Signing in.** Sign in on the ATLAS home page with your Finance account and open **Finance**. Only an administrator creates or changes Finance accounts.
 
+**Your sidebar.** **Your work**, at the top, lists the screens your office uses: the **Dashboard**, **Find a document**, **Document tracking**, the **Card file** and every screen where you approve (**Realignments**, **PPMP**, **Annual procurement plan**, **Purchase requests**, **Quotations (RFQ)**, **Purchase orders**, **Property**, **Disposals (IIRUSP)** and **Disbursement vouchers**). Every other Finance screen is still there to open and read, in the groups below (**Accounts**, **Budget**, **Procurement planning**, **Inventory**, **Property**, **Disbursement**, **Revenue**, **Setup**): choose a group's name to unfold it. ATLAS remembers the groups you keep open, and a number beside a folded group counts what is waiting inside it. **Find a document** opens any document by its number.
+
 > **Tip:** The **?** button at the top of every page opens these guides. The other offices have theirs: [Chief Accountant](accountant), [Budget Officer](budget-officer), [Cashier](cashier), [Supply Officer](supply-officer).
 
 ## Walkthrough
 
 Try this with the demo school: sign in as `head.demo` (password `demo1234`).
 
-1. Open **Finance**. The **Dashboard** opens. Under **Waiting for you** are, among others, *1 voucher to approve (Box D)*, *1 PPMP to approve* and *1 purchase request to approve*. The cards at the top show the cash in all funds, how much of the year's allotments is obligated, how much of the obligations is paid, and collections against the target.
+1. Open **Finance**. The **Dashboard** opens. **Waiting for you**, at the top, lists among others *1 voucher to approve (Box D)*, *1 PPMP to approve* and *1 purchase request to approve*. The cards below it show the cash in all funds, how much of the year's allotments is obligated, how much of the obligations is paid, and collections against the target.
 
 ![The approving officer's dashboard](approver-dashboard.jpg)
 
@@ -123,10 +125,12 @@ From a voucher you can open its payee's card (**Card file**) to see everything p
 
 ### Read the school's finances
 
+These screens are in the folded groups of the sidebar: choose **Budget**, **Accounts**, **Revenue** or **Setup** to unfold the group.
+
 - **Budget reports**: the SAAODB (FAR 1) by program and class, the RAOD, the aging of unpaid obligations (FAR 3) and the SCBAA.
 - **Trial balance** and **Financial statements**: per fund cluster or all funds. The tabs of **Financial statements** show the full set: position and performance, changes in net assets/equity, cash flows and the notes the Chief Accountant writes; **Full set** prints them all. Each statement prints with your signature line under *Approved*.
 - **Revenue monitoring**: the school's own collections by month against the targets.
-- **Audit trail**: who did what in Finance, newest first.
+- **Finance audit log**: who did what in Finance, newest first.
 
 ### Approve a disposal of property (IIRUP)
 
@@ -150,47 +154,49 @@ To refuse, choose **Do not approve** and give the reason; the items stay on the 
 
 ## Screens at a glance
 
-| Screen | What it is for |
-|---|---|
-| Dashboard | **Waiting for you**: vouchers to approve (Box D), PPMPs, the APP, realignments, purchase requests, abstracts of quotations to award, purchase orders and disposals (IIRUP, IIRUSP) to approve; cash, budget and collections at a glance |
-| Find a document | Look up any document by its number, a check number or a name |
-| Document tracking | Where each document is now and how long each office has had it; the ones sent to your office not yet received; the 300 held longest, with how many match in all (the CSV has them all) |
-| Card file | Suppliers, employees and officers, with what was paid to them (view) |
-| Journal entries | The books (view); the newest 300, with how many there are in all (search or filter for older ones) |
-| Ledgers | One account's ledger (view) |
-| Trial balance | Per fund or all funds (view) |
-| Financial statements | The full set: position, performance, changes in net assets/equity, cash flows and the notes (view and print) |
-| Bank reconciliation | The accountant's bank reconciliations (view) |
-| Chart of accounts | Account codes (view) |
-| Budget & allotments | Appropriations, allotments and NCAs (view) |
-| Obligations | ORS/BURS and what is left on them (view); the newest 300, with how many there are in all (search for older ones) |
-| Budget reports | SAAODB (FAR 1), RAOD, aging (FAR 3), SCBAA |
-| Plan vs budget | Each office's PPMP beside its allocation, what it has requested and what is obligated |
-| Realignments | Approve the budget office's realignments |
-| PPMP | Approve or return the offices' procurement plans |
-| Annual procurement plan | Approve the APP and its amendments |
-| CSE price list | The year's prices of common-use supplies and equipment (view) |
-| Purchase requests | Approve or cancel requests from the offices |
-| Quotations (RFQ) | Requests for quotation and abstracts of quotations; approve the award |
-| Purchase orders | Approve orders once obligated; the newest 300, with how many there are in all (search by PO no. or supplier for older ones) |
-| Requisitions | Supplies requested from stock (view) |
-| Stock | Supplies on hand (view) |
-| Inventory reports | RSMI and physical count (view) |
-| Property | The school's property and custodians (view) |
-| Depreciation | Monthly depreciation (view) |
-| Property reports | Physical count reports of property, the RegSPI and the RSPI |
-| Disposals (IIRUSP) | Approve reports of unserviceable semi-expendable property |
-| Disbursement vouchers | Approve vouchers (Box D); the newest 300, with how many there are in all (search for older ones) |
-| LDDAP-ADA | ADA lists sent to the bank (view) |
-| Unreleased checks | Checks not yet received by the payee (view) |
-| Cash advances | Outstanding advances, with the overdue ones marked (view) |
-| Taxes withheld | Taxes withheld and remitted (view) |
-| Official receipts | Collections (view) |
-| Collections & deposits | Reports of collections and deposits (view) |
-| Accountable forms | O.R. booklets (view) |
-| Revenue monitoring | Collections against targets |
-| Audit trail | Who did what in Finance (under *Control panel* in the sidebar) |
-| My accountabilities | Property in your own custody and your own cash advances |
+The middle column says where each screen is in your sidebar: under **Your work** at the top, or in a group that you unfold by choosing its name.
+
+| Screen | In the sidebar | What it is for |
+|---|---|---|
+| Dashboard | Your work | **Waiting for you**: vouchers to approve (Box D), PPMPs, the APP, realignments, purchase requests, abstracts of quotations to award, purchase orders and disposals (IIRUP, IIRUSP) to approve; cash, budget and collections at a glance |
+| Find a document | Your work | Look up any document by its number, a check number or a name |
+| Document tracking | Your work | Where each document is now and how long each office has had it; the ones sent to your office not yet received; the 300 held longest, with how many match in all (the CSV has them all) |
+| Card file | Your work | Suppliers, employees and officers, with what was paid to them (view) |
+| Journal entries | Accounts | The books (view); the newest 300, with how many there are in all (search or filter for older ones) |
+| Ledgers | Accounts | One account's ledger (view) |
+| Trial balance | Accounts | Per fund or all funds (view) |
+| Financial statements | Accounts | The full set: position, performance, changes in net assets/equity, cash flows and the notes (view and print) |
+| Bank reconciliation | Accounts | The accountant's bank reconciliations (view) |
+| Chart of accounts | Accounts | Account codes (view) |
+| Budget & allotments | Budget | Appropriations, allotments and NCAs (view) |
+| Obligations | Budget | ORS/BURS and what is left on them (view); the newest 300, with how many there are in all (search for older ones) |
+| Budget reports | Budget | SAAODB (FAR 1), RAOD, aging (FAR 3), SCBAA |
+| Plan vs budget | Budget | Each office's PPMP beside its allocation, what it has requested and what is obligated |
+| Realignments | Your work | Approve the budget office's realignments |
+| PPMP | Your work | Approve or return the offices' procurement plans |
+| Annual procurement plan | Your work | Approve the APP and its amendments |
+| CSE price list | Procurement planning | The year's prices of common-use supplies and equipment (view) |
+| Purchase requests | Your work | Approve or cancel requests from the offices |
+| Quotations (RFQ) | Your work | Requests for quotation and abstracts of quotations; approve the award |
+| Purchase orders | Your work | Approve orders once obligated; the newest 300, with how many there are in all (search by PO no. or supplier for older ones) |
+| Requisitions | Inventory | Supplies requested from stock (view) |
+| Stock | Inventory | Supplies on hand (view) |
+| Inventory reports | Inventory | RSMI and physical count (view) |
+| Property | Your work | The school's property and custodians (view) |
+| Depreciation | Property | Monthly depreciation (view) |
+| Property reports | Property | Physical count reports of property, the RegSPI and the RSPI |
+| Disposals (IIRUSP) | Your work | Approve reports of unserviceable semi-expendable property |
+| Disbursement vouchers | Your work | Approve vouchers (Box D); the newest 300, with how many there are in all (search for older ones) |
+| LDDAP-ADA | Disbursement | ADA lists sent to the bank (view) |
+| Unreleased checks | Disbursement | Checks not yet received by the payee (view) |
+| Cash advances | Disbursement | Outstanding advances, with the overdue ones marked (view) |
+| Taxes withheld | Disbursement | Taxes withheld and remitted (view) |
+| Official receipts | Revenue | Collections (view) |
+| Collections & deposits | Revenue | Reports of collections and deposits (view) |
+| Accountable forms | Revenue | O.R. booklets (view) |
+| Revenue monitoring | Revenue | Collections against targets |
+| Finance audit log | Setup | Who did what in Finance |
+| My accountabilities | Me | Property in your own custody and your own cash advances |
 
 ## Questions
 

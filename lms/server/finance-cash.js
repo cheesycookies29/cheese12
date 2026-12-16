@@ -676,7 +676,7 @@ export function registerCashRoutes(route, fx) {
     if (c.deposit) fail('Already deposited.');
     const date = fx.date(body.date || fx.today());
     if (date < c.date) fail('The deposit is dated before the collections.');
-    const bank = S().bankAccounts.find((b) => b.id === body.bankId && b.fund === c.fund) || fail(`Pick the fund ${c.fund} bank account (set them up in the Control panel).`);
+    const bank = S().bankAccounts.find((b) => b.id === body.bankId && b.fund === c.fund) || fail(`Pick the fund ${c.fund} bank account (set them up in Finance settings).`);
     const slipNo = text(body.slipNo, 40) || fail('Validated deposit slip number is required.');
     const collectorCard = fx.cardOfUser(c.collectorId);
     const j = fx.postJournal({ date, fund: c.fund, journal: 'CRJ', user, particulars: `Deposit of collections per RCD ${c.no}, deposit slip ${slipNo}, ${bank.name} ${bank.number}`, lines: [{ code: bank.code, debit: c.total }, { code: ACCT.cashCollecting, credit: c.total, cardId: collectorCard?.id || null }], source: { kind: 'deposit', id: c.id } });

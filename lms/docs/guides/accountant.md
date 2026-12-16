@@ -12,8 +12,9 @@ order: 60
 This guide is for the Chief Accountant and the accounting staff who keep the school's books in **ATLAS Finance**. Finance follows the COA Government Accounting Manual (GAM) and the Revised Chart of Accounts, with one set of books per fund cluster (01 Regular Agency Fund, 05 Internally Generated Funds, 07 Trust Receipts, and any others switched on).
 
 - **Signing in.** Sign in on the ATLAS home page with the Finance account an administrator made for you, then open **Finance**. Only an administrator creates or changes Finance accounts.
-- **What you do here.** You post the journal entries made here, certify vouchers (Box C), liquidate cash advances, void check payments, reconcile the bank and close periods. Some entries are posted by another office's step: the cashier's RCD and deposit, and the payment of a voucher, each post their own entry, which you review under **Journal entries**. You also keep the Control panel, and approve the fee schedules the registrar prepares (**Fee schedules**).
+- **What you do here.** You post the journal entries made here, certify vouchers (Box C), liquidate cash advances, void check payments, reconcile the bank and close periods. Some entries are posted by another office's step: the cashier's RCD and deposit, and the payment of a voucher, each post their own entry, which you review under **Journal entries**. You also keep Finance settings, and approve the fee schedules the registrar prepares (**Fee schedules**).
 - **What the other offices do.** The budget office obligates (Box B of the ORS/BURS), the cashier prepares and pays vouchers and collects, the supply office buys and keeps stock and property, and the approving officer signs Box D. Each office has its own guide: [Budget Officer](budget-officer), [Cashier](cashier), [Supply Officer](supply-officer), [Approving Officer](approver).
+- **Your sidebar.** **Your work**, at the top, lists the screens your office uses: the **Dashboard**, **Find a document**, **Document tracking**, the **Card file**, the accounts screens, **Disbursement vouchers**, **Cash reports**, **Cash advances**, **Taxes withheld**, **Fee schedules**, **Student holds**, **Finance settings** and the **Finance audit log**. Every other Finance screen is still there to open and read, in the groups below (**Budget**, **Procurement planning**, **Inventory**, **Property**, **Disbursement**, **Revenue**): choose a group's name to unfold it. ATLAS remembers the groups you keep open, and a number beside a folded group counts what is waiting inside it. **Find a document** opens any document by its number.
 - **How the books are kept.** Every module (vouchers, receipts, deliveries, depreciation…) posts its own journal entry voucher (JEV). Balances, ledgers and reports are all computed from posted entries. A posted entry is never edited; it is reversed.
 
 > **Tip:** The **?** button at the top of every page opens these guides.
@@ -22,7 +23,7 @@ This guide is for the Chief Accountant and the accounting staff who keep the sch
 
 Try this with the demo school: sign in as `accountant.demo` (password `demo1234`).
 
-1. Open **Finance**. The **Dashboard** shows cash by fund, how much of the allotments is obligated and paid, and collections against the target. The **Waiting for you** box lists what needs the accounting office: in the demo, *1 voucher to certify (Box C)*, *1 draft journal entry* and *1 cash advance past due for liquidation*.
+1. Open **Finance**. The **Dashboard** shows cash by fund, how much of the allotments is obligated and paid, and collections against the target. The **Waiting for you** box, at the top, lists what needs the accounting office: in the demo, *1 voucher to certify (Box C)*, *1 draft journal entry* and *1 cash advance past due for liquidation*.
 
 ![The accountant's dashboard with the Waiting for you list](accountant-dashboard.jpg)
 
@@ -47,9 +48,9 @@ Try this with the demo school: sign in as `accountant.demo` (password `demo1234`
 8. Open **Bank reconciliation**. Pick the cash account, the fund and the month, and choose **Show**. Type the **Balance per bank statement**, tick the entries that appear on the statement, and watch the summary: when the difference is 0.00 it says *Reconciled*.
 
 ![A bank reconciliation](accountant-bank-recon.jpg)
-9. Open **Control panel → Periods & closing** to see how the books are closed. (In the demo you can close a past month and then choose **Reopen all**.)
+9. Open **Finance settings → Periods & closing** to see how the books are closed. (In the demo you can close a past month and then choose **Reopen all**.)
 
-![Closing the books in the Control panel](accountant-control-periods.jpg)
+![Closing the books in Finance settings](accountant-control-periods.jpg)
 
 10. Open **Fee schedules** (under **Revenue**). The schedule for first-year BSA is *Waiting for approval*: open it and read each line, its amount and its revenue item. Choose **Approve**, then **Approve** again. It is locked, and the registrar's assessments use it from now on.
 
@@ -61,12 +62,12 @@ Try this with the demo school: sign in as `accountant.demo` (password `demo1234`
 
 1. Open **Disbursement vouchers**. Your list opens on **For certification (Box C)**.
 2. Open the voucher. Check the payee, the obligation (ORS/BURS) it charges, the taxes and the Box B entry. Choose the payee's name to see their card, or the ORS/BURS number to see what is left on the obligation.
-3. Look at **Required attachments** under the voucher: ATLAS's default list for this kind of payment, based on COA Circular 2012-001 (you confirm it against the circular in the Control panel), each marked attached, found in ATLAS (the ORS/BURS, PR, PO or IAR the voucher is linked to, and the RFQ and the awarded abstract of quotations a PO was made from) or missing. The files of the ORS/BURS, PO, IAR and PR are under **Attachments → From earlier documents**.
+3. Look at **Required attachments** under the voucher: ATLAS's default list for this kind of payment, based on COA Circular 2012-001 (you confirm it against the circular in Finance settings), each marked attached, found in ATLAS (the ORS/BURS, PR, PO or IAR the voucher is linked to, and the RFQ and the awarded abstract of quotations a PO was made from) or missing. The files of the ORS/BURS, PO, IAR and PR are under **Attachments → From earlier documents**.
 4. Choose **Certify (Box C)**, tick the statement and choose **Certify**. The window repeats the list. If a required one is missing, write the **Reason for certifying without them** (for example, *the signed originals are with the paper voucher*). If the window says the list could not be loaded, check the papers by hand or close it and try again.
 
 ![Box C with the required attachments](accountant-boxc-checklist.jpg)
 
-A missing attachment does not stop Box C: the reason is kept on the voucher (*certified with 1 required attachment missing… Reason: …*) and in the audit trail. The printed voucher then leaves *Supporting documents complete and amount claimed proper* unticked and lists what is lacking, with your reason; it is ticked only when every required document was there. Asking for the reason is on unless you switch it off in **Control panel → Routing & attachments** (the list is shown either way). The paper documents remain the official copies.
+A missing attachment does not stop Box C: the reason is kept on the voucher (*certified with 1 required attachment missing… Reason: …*) and in the audit trail. The printed voucher then leaves *Supporting documents complete and amount claimed proper* unticked and lists what is lacking, with your reason; it is ticked only when every required document was there. Asking for the reason is on unless you switch it off in **Finance settings → Routing & attachments** (the list is shown either way). The paper documents remain the official copies.
 
 The voucher is numbered and moves to **For approval (Box D)**. ATLAS checks again that the obligation still has the balance and that the cash is available (the cash account's balance less vouchers already approved; for a voucher paid in cash, the advance of the special disbursing officer it names, less that officer's other vouchers, never another officer's cash). If not, it says *Not enough cash…* and nothing changes. If the voucher is wrong, choose **Cancel voucher…** and give the reason; its charges go back to the obligation.
 
@@ -109,7 +110,7 @@ For one payee's accounts payable, advances or receivables, open their card in **
 
 1. Open **Financial statements**. Pick the fund cluster (or *All fund clusters*) and the period, and choose **Show**. The new statements take a **Year**; for the year so far, also pick **Year to date as of** a month.
 2. Check each statement. Position must balance; Changes in net assets/equity and Cash flows must agree with the books, and the surplus for the period is the same in Financial performance and in Changes in net assets/equity (both leave out the year-end closing entry and its reversal). If one does not agree, a red notice says so and gives the difference: it is never hidden.
-3. Choose **CSV** to download a statement, or **Print** to print it. The printout carries the Chief Accountant's line under *Certified correct* and the head of agency's under *Approved*, from **Control panel → Signatories**.
+3. Choose **CSV** to download a statement, or **Print** to print it. The printout carries the Chief Accountant's line under *Certified correct* and the head of agency's under *Approved*, from **Finance settings → Signatories**.
 
 Until a year is closed, the year's result shows as *Surplus/(deficit) not yet closed*. A previous year appears as a comparative column (or block) when ATLAS has its books.
 
@@ -121,7 +122,7 @@ Until a year is closed, the year's result shows as *Surplus/(deficit) not yet cl
 
 ![The Statement of Changes in Net Assets/Equity](accountant-statements-changes.jpg)
 
-The result: the statement is updated and the change is in the **Audit trail**. An entry you made in **Journal entries** to Accumulated Surplus/(Deficit) shows as *Not yet tagged*, on a line of its own, until you say what it is: ATLAS does not assume it is a prior-period error. The notes for the year cannot be finalized while one is untagged. Entries made by ATLAS itself (a transfer of property to another agency, for example) show as *Other change*. Tag the entry that brought in the balances from the old books as *Beginning balances (opening entry)*: it then counts as the balance at the start of the year, in this statement and in the cash flows. The year-end closing entry is never a change: it only moves the year's revenue and expenses into equity.
+The result: the statement is updated and the change is in the **Finance audit log**. An entry you made in **Journal entries** to Accumulated Surplus/(Deficit) shows as *Not yet tagged*, on a line of its own, until you say what it is: ATLAS does not assume it is a prior-period error. The notes for the year cannot be finalized while one is untagged. Entries made by ATLAS itself (a transfer of property to another agency, for example) show as *Other change*. Tag the entry that brought in the balances from the old books as *Beginning balances (opening entry)*: it then counts as the balance at the start of the year, in this statement and in the cash flows. The year-end closing entry is never a change: it only moves the year's revenue and expenses into equity.
 
 ### Read the Statement of Cash Flows
 
@@ -136,14 +137,14 @@ The result: a cash entry is put on a line by the account on the other side of it
 
 ### Change the cash flow map
 
-1. Open **Control panel → Cash flow map**.
+1. Open **Finance settings → Cash flow map**.
 2. Find the account: type part of its code or title and choose **Find** (tick **Only the ones changed** to see your changes).
 3. Pick its line in **Cash received (inflow)** or **Cash paid (outflow)**. It is saved at once.
 4. To undo, choose **Back to the default**.
 
-![Control panel → Cash flow map](accountant-control-cashflow.jpg)
+![Finance settings → Cash flow map](accountant-control-cashflow.jpg)
 
-The result: the Statement of Cash Flows uses the new line from now on, for every period. The defaults follow the Revised Chart of Accounts (revenue and receivables are operating inflows, property is investing, loans are financing). Each change is in the **Audit trail**, with the old and the new line.
+The result: the Statement of Cash Flows uses the new line from now on, for every period. The defaults follow the Revised Chart of Accounts (revenue and receivables are operating inflows, property is investing, loans are financing). Each change is in the **Finance audit log**, with the old and the new line.
 
 ### Write the notes to the financial statements
 
@@ -196,7 +197,7 @@ Date the void on or after the day you find the problem. A date inside the period
 
 The supply office's Report of Semi-expendable Property Issued (RSPI, COA Circular 2022-004) is the basis of the entry for semi-expendable property issued. ATLAS already posts one entry per ICS issue (Dr semi-expendable expense / Cr semi-expendable inventory).
 
-1. Open **Property reports → RSPI**, pick the fund and the month, and choose **Show**.
+1. Open **Property reports → RSPI** (unfold the **Property** group in the sidebar), pick the fund and the month, and choose **Show**.
 2. The **Recapitulation** lists the entry by account, with the JEV numbers. A green note says the issues' credits to the semi-expendable inventory accounts in the ledger agree with it; other credits to those accounts (write-offs of property never issued) are named.
 3. Sign the printed copy under *Posted by*.
 ### Prepare the Monthly Report of Disbursements (FAR No. 4)
@@ -206,7 +207,7 @@ The supply office's Report of Semi-expendable Property Issued (RSPI, COA Circula
 3. Read the summary: what left the fund's cash in the month, counted once, by allotment class (PS, MOOE, FE, CO of this year's obligations; *Prior years' obligations (accounts payable)* for an obligation of an earlier year; and *Trust liabilities and other payments with no obligation*) and by mode (MDS checks, commercial bank, ADA, Tax Remittance Advice). A voucher counts what it paid, net of the taxes withheld; the taxes count in the month they are remitted, by TRA or from the bank, shared over the classes of the vouchers they come from. Cash paid by a special disbursing officer is not counted: the check or ADA that paid the officer's advance already was. The header and the table give the same total.
 4. Check the green note under the header: **Agrees with the books** means the credits to the fund's cash accounts for these payments and remittances in the ledger give the same total. If it says **Does not agree**, look for a payment or remittance posted in another month or corrected by a journal entry. For fund 01, the header also shows the NCA received for the month and the year to date, what was paid through the MDS (checks and ADA) this year, and the NCA not yet used.
 5. Below are the taxes remitted in the month and every voucher paid.
-6. Choose **Certify**, then **Certify** again. Your name goes on it as *Certified correct*; the head of agency from **Control panel → Signatories** approves it. A month is certified once it is over.
+6. Choose **Certify**, then **Certify** again. Your name goes on it as *Certified correct*; the head of agency from **Finance settings → Signatories** approves it. A month is certified once it is over.
 7. Choose **Print**, **Excel** or **CSV**.
 
 ![The Monthly Report of Disbursements (FAR No. 4)](accountant-far4.jpg)
@@ -225,12 +226,12 @@ The Advice of Checks Issued and Cancelled (ACIC, Appendix 39), which the cashier
 
 ![The ACIC's layout, each field locked until the COA auditor and the bank agree](accountant-acic-layout.jpg)
 
-The result: new ACICs leave the field off and say under which agreement; ACICs already issued never change. **Print it again** puts the field back. If the auditor or the bank withdraws its agreement, choose **Withdraw** on the agreement and give the reason: the fields it covered are printed again. Each step is in the **Audit trail**.
+The result: new ACICs leave the field off and say under which agreement; ACICs already issued never change. **Print it again** puts the field back. If the auditor or the bank withdraws its agreement, choose **Withdraw** on the agreement and give the reason: the fields it covered are printed again. Each step is in the **Finance audit log**.
 
 ### Close a month and the year
 
 1. When the month's reports are done, post or delete every draft entry dated in it.
-2. Open **Control panel → Periods & closing**, pick the month and choose **Close through this month**. Nothing can be posted in it or before it.
+2. Open **Finance settings → Periods & closing**, pick the month and choose **Close through this month**. Nothing can be posted in it or before it.
 3. To correct something, choose **Reopen all**, fix it, and close again.
 4. After December, under **Year-end closing**, pick the year and the fund cluster and choose **Post closing entry**. It closes revenue and expenses to Accumulated Surplus/(Deficit), dated December 31. Do it once for each fund.
 
@@ -239,7 +240,7 @@ At year end, **Unreleased checks** lists the checks written but not yet received
 ### Keep the chart of accounts and the settings
 
 1. **Chart of accounts**: **Add account** adds an 8-digit code under an existing major group (only accounts COA has authorized). **Switch off** hides an account from new entries; accounts the modules post to stay on. A school's own account keeps its title once it is used in an entry (past reports show it); to rename it, switch it off and add a new one.
-2. **Control panel**: the settings of Finance, one tab each.
+2. **Finance settings**: the settings of Finance, one tab each.
 
 | Tab | What you set there |
 | --- | --- |
@@ -257,7 +258,7 @@ A fund cluster, office, PAP, bank account or ATC that documents already use cann
 
 ### Set the required attachments
 
-1. Open **Control panel → Routing & attachments**.
+1. Open **Finance settings → Routing & attachments**.
 2. Under **Required attachments at Box C**, open a kind of payment (*Purchase of goods*, *General services*, *Cash advance: local travel*…). Each line is a document, **Required** or *if applicable*, and what in ATLAS also counts for it (an ORS/BURS, PR, RFQ, awarded abstract of quotations, PO or IAR the voucher is linked to). The built-in lists are ATLAS's default list based on COA Circular 2012-001, shortened: confirm them against the circular, then add, change or remove lines.
 3. **At Box C, ask for the reason when a required attachment is missing** is ticked by default. Untick it only if the school decides so; the printed voucher shows what is lacking either way.
 4. Choose **Save**. **Put back the built-in lists** restores ATLAS's default lists.
@@ -295,7 +296,7 @@ The result: the student sees the hold and which office to see, and is told on th
 
 ### Keep the revenue items students' fees are collected under
 
-Each line of a fee schedule is collected under a fee of Finance's fee list (**Control panel → Banks & fees**): for example *Tuition fee*, *Laboratory fee*, *Miscellaneous fees*, each with its revenue account (School Fees, 40202010) and fund. Add the fees there before the registrar prepares the schedules. Document fees (transcripts, certificates) are collected the same way: the registrar picks each document's revenue item under **Academic → Settings → Document fees**. When the cashier receives a payment on an order of payment, the official receipt's lines are those fees, so the collections post to their accounts at the RCD.
+Each line of a fee schedule is collected under a fee of Finance's fee list (**Finance settings → Banks & fees**): for example *Tuition fee*, *Laboratory fee*, *Miscellaneous fees*, each with its revenue account (School Fees, 40202010) and fund. Add the fees there before the registrar prepares the schedules. Document fees (transcripts, certificates) are collected the same way: the registrar picks each document's revenue item under **Academic → Settings → Document fees**. When the cashier receives a payment on an order of payment, the official receipt's lines are those fees, so the collections post to their accounts at the RCD.
 
 The rules for assessments, free higher education and scholarships (the **Rules** tab of **Fee schedules**) can be changed by you or the registrar; each is a default to confirm against RA 10931 and the school's policy.
 
@@ -329,54 +330,56 @@ To write first to an employee at your campus, choose **New**, type part of their
 
 ## Screens at a glance
 
-| Screen | What it is for |
-|---|---|
-| Dashboard | Cash by fund, budget utilization, collections, and **Waiting for you**: vouchers to certify, draft entries, overdue advances |
-| Forms & downloads | Finance's published forms for your account type, to download |
-| System → Document circulation | Finance's forms: upload, new versions with who and when, **Versions**, restore, retire (also under **Tools** on the ATLAS home page) |
-| Find a document | Type any document number (DV, JEV, ORS/BURS, PR, PO, IAR, RIS, O.R., RCD, LDDAP-ADA, property, PAR/ICS), a check number or a name |
-| Document tracking | Where each document is now, how long each office kept it, the ones waiting too long, and the ones sent to the Accounting Office not yet received; the 300 held longest, with how many match in all (the CSV has them all) |
-| Card file | Suppliers, employees, accountable officers, agencies and individuals; each card's subsidiary ledgers, documents, taxes withheld and property. Only you (or an administrator) change an existing card's name, bank details, status or fidelity bond; **History** keeps the old and new value |
-| Journal entries | Every JEV by journal; new entries, posting, reversing; the newest 300, with how many there are in all (search or filter for older ones) |
-| Ledgers | The general ledger of one account, per fund and period |
-| Trial balance | Per fund or all funds, before or after closing entries |
-| Financial statements | The full set: Financial Position and Financial Performance, Changes in Net Assets/Equity, Cash Flows, the Notes, and the set to print |
-| Bank reconciliation | Book balance against the bank statement (Appendices 80/81) |
-| Chart of accounts | The Revised Chart of Accounts with balances; add or switch off accounts |
-| Budget & allotments | Appropriations, allotments and NCAs (the budget office records them) |
-| Obligations | ORS/BURS and their status of obligation; the newest 300, with how many there are in all (search for older ones) |
-| Budget reports | SAAODB (FAR 1), RAOD, aging (FAR 3), SCBAA |
-| Plan vs budget | Each office's PPMP beside its allocation, what it has requested and what is obligated (view) |
-| Realignments | Budget moved from one line to another, each on its own document (view) |
-| PPMP | The offices' procurement plans and their versions (view) |
-| Annual procurement plan | The APP consolidated from the PPMPs (view) |
-| CSE price list | The year's prices of common-use supplies and equipment (view) |
-| Purchase requests | Requests from the offices |
-| Quotations (RFQ) | Requests for quotation and abstracts of quotations (view) |
-| Purchase orders | Orders to suppliers and their deliveries (IAR); the newest 300, with how many there are in all (search by PO no. or supplier for older ones) |
-| Requisitions | Supplies requested from stock (RIS) |
-| Stock | Stock cards with FIFO cost |
-| Inventory reports | RSMI and the physical count of inventories (RPCI) |
-| Property | PPE and semi-expendable property, each with its property card |
-| Depreciation | Monthly depreciation, booked by the supply office |
-| Property reports | RPCPPE, the count of semi-expendable property, the RegSPI and the RSPI (the basis of the entry for semi-expendable property issued) |
-| Disposals (IIRUSP) | Reports of unserviceable semi-expendable property and their approval (view) |
-| Disbursement vouchers | Vouchers through Boxes A to E; certify here; the newest 300, with how many there are in all (search for older ones) |
-| LDDAP-ADA | Lists of approved ADA payments |
-| Unreleased checks | Checks written but not yet received by the payee, with their age; the yearly report |
-| Cash reports | Report of Checks Issued, Report of ADA Issued, ACIC (and its layout), Monthly Report of Disbursements (FAR No. 4) and the monthly RAAF |
-| Cash advances | Outstanding advances; liquidate here |
-| Taxes withheld | Monthly summary and remittances, quarterly alphalist and BIR 2307 |
-| Orders of payment | Students' orders of payment from their assessments, by campus, and what was paid on each (the cashier receives the payments) |
-| Official receipts | Receipts issued by the collectors |
-| Collections & deposits | Reports of Collections and Deposits (RCD) and deposits |
-| Accountable forms | O.R. booklets issued to collectors (RAAF) |
-| Revenue monitoring | The school's own income by month against targets |
-| Fee schedules | Students' fees per term, program and year level, prepared by the registrar: approve or return them |
-| Student holds | Holds on students who owe the school: put, lift, and the past ones |
-| Control panel | Entity, funds and offices, banks and fees, signatories and numbering, taxes and rules, periods and closing, the cash flow map, routing and attachments, users |
-| Audit trail | Who did what in Finance, newest first |
-| My accountabilities | Property in your own custody and your own cash advances |
+The middle column says where each screen is in your sidebar: under **Your work** at the top, or in a group that you unfold by choosing its name.
+
+| Screen | In the sidebar | What it is for |
+|---|---|---|
+| Dashboard | Your work | Cash by fund, budget utilization, collections, and **Waiting for you**: vouchers to certify, draft entries, overdue advances |
+| Forms & downloads | Me | Finance's published forms for your account type, to download |
+| System → Document circulation | System | Finance's forms: upload, new versions with who and when, **Versions**, restore, retire (also under **Tools** on the ATLAS home page) |
+| Find a document | Your work | Type any document number (DV, JEV, ORS/BURS, PR, PO, IAR, RIS, O.R., RCD, LDDAP-ADA, property, PAR/ICS), a check number or a name |
+| Document tracking | Your work | Where each document is now, how long each office kept it, the ones waiting too long, and the ones sent to the Accounting Office not yet received; the 300 held longest, with how many match in all (the CSV has them all) |
+| Card file | Your work | Suppliers, employees, accountable officers, agencies and individuals; each card's subsidiary ledgers, documents, taxes withheld and property. Only you (or an administrator) change an existing card's name, bank details, status or fidelity bond; **History** keeps the old and new value |
+| Journal entries | Your work | Every JEV by journal; new entries, posting, reversing; the newest 300, with how many there are in all (search or filter for older ones) |
+| Ledgers | Your work | The general ledger of one account, per fund and period |
+| Trial balance | Your work | Per fund or all funds, before or after closing entries |
+| Financial statements | Your work | The full set: Financial Position and Financial Performance, Changes in Net Assets/Equity, Cash Flows, the Notes, and the set to print |
+| Bank reconciliation | Your work | Book balance against the bank statement (Appendices 80/81) |
+| Chart of accounts | Your work | The Revised Chart of Accounts with balances; add or switch off accounts |
+| Budget & allotments | Budget | Appropriations, allotments and NCAs (the budget office records them) |
+| Obligations | Budget | ORS/BURS and their status of obligation; the newest 300, with how many there are in all (search for older ones) |
+| Budget reports | Budget | SAAODB (FAR 1), RAOD, aging (FAR 3), SCBAA |
+| Plan vs budget | Budget | Each office's PPMP beside its allocation, what it has requested and what is obligated (view) |
+| Realignments | Budget | Budget moved from one line to another, each on its own document (view) |
+| PPMP | Procurement planning | The offices' procurement plans and their versions (view) |
+| Annual procurement plan | Procurement planning | The APP consolidated from the PPMPs (view) |
+| CSE price list | Procurement planning | The year's prices of common-use supplies and equipment (view) |
+| Purchase requests | Inventory | Requests from the offices |
+| Quotations (RFQ) | Inventory | Requests for quotation and abstracts of quotations (view) |
+| Purchase orders | Inventory | Orders to suppliers and their deliveries (IAR); the newest 300, with how many there are in all (search by PO no. or supplier for older ones) |
+| Requisitions | Inventory | Supplies requested from stock (RIS) |
+| Stock | Inventory | Stock cards with FIFO cost |
+| Inventory reports | Inventory | RSMI and the physical count of inventories (RPCI) |
+| Property | Property | PPE and semi-expendable property, each with its property card |
+| Depreciation | Property | Monthly depreciation, booked by the supply office |
+| Property reports | Property | RPCPPE, the count of semi-expendable property, the RegSPI and the RSPI (the basis of the entry for semi-expendable property issued) |
+| Disposals (IIRUSP) | Property | Reports of unserviceable semi-expendable property and their approval (view) |
+| Disbursement vouchers | Your work | Vouchers through Boxes A to E; certify here; the newest 300, with how many there are in all (search for older ones) |
+| LDDAP-ADA | Disbursement | Lists of approved ADA payments |
+| Unreleased checks | Disbursement | Checks written but not yet received by the payee, with their age; the yearly report |
+| Cash reports | Your work | Report of Checks Issued, Report of ADA Issued, ACIC (and its layout), Monthly Report of Disbursements (FAR No. 4) and the monthly RAAF |
+| Cash advances | Your work | Outstanding advances; liquidate here |
+| Taxes withheld | Your work | Monthly summary and remittances, quarterly alphalist and BIR 2307 |
+| Orders of payment | Revenue | Students' orders of payment from their assessments, by campus, and what was paid on each (the cashier receives the payments) |
+| Official receipts | Revenue | Receipts issued by the collectors |
+| Collections & deposits | Revenue | Reports of Collections and Deposits (RCD) and deposits |
+| Accountable forms | Revenue | O.R. booklets issued to collectors (RAAF) |
+| Revenue monitoring | Revenue | The school's own income by month against targets |
+| Fee schedules | Your work | Students' fees per term, program and year level, prepared by the registrar: approve or return them |
+| Student holds | Your work | Holds on students who owe the school: put, lift, and the past ones |
+| Finance settings | Your work | Entity, funds and offices, banks and fees, signatories and numbering, taxes and rules, periods and closing, the cash flow map, routing and attachments, users |
+| Finance audit log | Your work | Who did what in Finance, newest first |
+| My accountabilities | Me | Property in your own custody and your own cash advances |
 
 ## Questions
 
@@ -384,7 +387,7 @@ To write first to an employee at your campus, choose **New**, type part of their
 
 **Why can't I change a posted entry?** The GAM keeps posted entries as they are. Reverse it (if you made it) or undo it in its module, then post the correct one.
 
-**ATLAS says "The books are closed through…".** The date falls in a closed month. Date it after, or reopen in **Control panel → Periods & closing** and close again after.
+**ATLAS says "The books are closed through…".** The date falls in a closed month. Date it after, or reopen in **Finance settings → Periods & closing** and close again after.
 
 **Why can't I close the month?** There are draft entries dated in it, or it is not over yet. Post or delete the drafts first.
 
@@ -406,9 +409,9 @@ To write first to an employee at your campus, choose **New**, type part of their
 
 **Can I change the notes after they are final?** Only after reopening them, with the reason. Each save is kept as a version, so the finalized text can always be read again.
 
-**Who signs "Noted by" on the cashier's reports?** The head of the office you pick under **"Noted by" on the cashier's reports** in **Control panel → Signatories** (the head's name comes from **Funds & offices**). The head notes the Report of Checks Issued, the Report of ADA Issued and the RAAF beside the cashier, never in the cashier's place. The name is kept on each report as it was when it was certified, so a later change of head does not change signed reports.
+**Who signs "Noted by" on the cashier's reports?** The head of the office you pick under **"Noted by" on the cashier's reports** in **Finance settings → Signatories** (the head's name comes from **Funds & offices**). The head notes the Report of Checks Issued, the Report of ADA Issued and the RAAF beside the cashier, never in the cashier's place. The name is kept on each report as it was when it was certified, so a later change of head does not change signed reports.
 
 **ATLAS says "Leave off" is locked on the ACIC.** No written agreement covers that field yet. Record the COA auditor's and the bank's letters with **Record an agreement** first.
 
-**Can a commercial bank account have an ACIC?** No. The ACIC is for MDS sub-accounts at the government servicing bank. Set the account's **Type** in **Control panel → Banks & fees**; an MDS sub-account must post to a Cash – MDS ledger account.
+**Can a commercial bank account have an ACIC?** No. The ACIC is for MDS sub-accounts at the government servicing bank. Set the account's **Type** in **Finance settings → Banks & fees**; an MDS sub-account must post to a Cash – MDS ledger account.
 **Does Box C refuse a voucher with a missing attachment?** No. With **At Box C, ask for the reason…** on (the default), it asks for the reason and keeps it; certifying stays your decision, and the printed voucher lists the document as lacking. The list only reads ATLAS: papers that exist only on paper are not seen, so say so in the reason.
