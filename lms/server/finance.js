@@ -22,6 +22,7 @@ import {
 import { registerBudgetRoutes } from './finance-budget.js';
 import { registerSupplyRoutes } from './finance-supply.js';
 import { registerCashRoutes } from './finance-cash.js';
+import { registerPlanningRoutes } from './finance-planning.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -867,6 +868,7 @@ export function registerFinanceRoutes(route, ctx) {
   registerBudgetRoutes(route, fx);
   registerSupplyRoutes(route, fx);
   registerCashRoutes(route, fx);
+  registerPlanningRoutes(route, fx); // procurement planning: CSE price list, PPMP, APP, plan vs budget, realignments
 
   return { permissionsFor: financePermissions, isStaff };
 }

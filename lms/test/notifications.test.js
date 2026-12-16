@@ -237,7 +237,10 @@ test('Finance: purchase requests, requisitions and vouchers wait for the right o
   const accountant = await as('accountant.demo');
   const cashier = await as('cashier.demo');
   // A purchase request: the approving officer; approved: back to the requester.
-  const pr = await teacher.post('/api/finance/prs', { purpose: 'Projector for room 204', appRef: 'APP 2026, item 9', items: [{ description: 'Projector', unit: 'unit', qty: 1, unitCost: 25000 }], submit: true });
+  // (Its lines come from the office's approved PPMP, and its APP reference from the APP: procurement-planning.test.js.)
+  const plan = (await teacher.get('/api/finance/ppmps/current?office=CCS&fy=2026')).items;
+  const line = (description, qty) => ({ ppmpKey: plan.find((i) => i.description.startsWith(description)).key, qty });
+  const pr = await teacher.post('/api/finance/prs', { office: 'CCS', purpose: 'Projector for room 204', items: [line('Repair of laboratory air-conditioning', 1)], submit: true });
   const n = await newest(head);
   assert.equal(n.title, `Maria Santos submitted purchase request ${pr.no}`);
   assert.equal(n.body, 'Projector for room 204 · Waiting for your approval');
@@ -248,11 +251,10 @@ test('Finance: purchase requests, requisitions and vouchers wait for the right o
   await head.post(`/api/finance/prs/${pr.id}/approve`);
   assert.equal((await newest(teacher)).title, `Alicia Bautista approved your purchase request ${pr.no}`);
   // A draft saved first tells nobody until it is submitted.
-  const draft = await teacher.post('/api/finance/prs', { purpose: 'Chairs', items: [{ description: 'Chair', unit: 'pc', qty: 4, unitCost: 900 }] });
+  const draft = await teacher.post('/api/finance/prs', { office: 'CCS', purpose: 'Chairs', items: [line('Internet subscription', 1)] });
   await readAll(head);
   assert.equal(await count(head), 0);
-  await assert.rejects(teacher.post(`/api/finance/prs/${draft.id}/submit`), /Annual Procurement Plan/);
-  await teacher.post(`/api/finance/prs/${draft.id}/submit`, { appRef: 'APP 2026, item 11' });
+  assert.match((await teacher.post(`/api/finance/prs/${draft.id}/submit`)).appRef, /^APP-2026-\d{4}$/); // the year has an APP: the reference is the line's
   assert.equal((await newest(head)).title, `Maria Santos submitted purchase request ${draft.no}`);
   await head.post(`/api/finance/prs/${draft.id}/cancel`, { reason: 'Use the old chairs' });
   assert.equal((await newest(teacher)).title, `Alicia Bautista cancelled your purchase request ${draft.no}`);

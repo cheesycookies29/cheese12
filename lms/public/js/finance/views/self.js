@@ -40,7 +40,7 @@ export async function myRequestsView(el) {
   const [ris, prs] = await Promise.all([api.get('/api/finance/ris'), api.get('/api/finance/prs')]);
   const mine = (l) => l.filter((x) => x.requestedBy.userId === ctx.user.id);
   mount(el, html`
-    ${pageHead('Supply & purchase requests', 'Ask the supply office for supplies in stock (RIS), or for something to be bought (PR).', html`<button class="btn" id="pr">${icon('cart', 16)} Purchase request</button><button class="btn primary" id="ris">${icon('inbox', 16)} Request supplies</button>`)}
+    ${pageHead('Supply & purchase requests', 'Ask the supply office for supplies in stock (RIS), or for something to be bought (PR).', html`<a class="btn" href="#/ppmp">${icon('clipboard', 16)} PPMP</a><button class="btn" id="pr">${icon('cart', 16)} Purchase request</button><button class="btn primary" id="ris">${icon('inbox', 16)} Request supplies</button>`)}
     <section class="card"><h2>Requisitions (RIS)</h2>${mine(ris).length ? html`<table class="table"><thead><tr><th>RIS no.</th><th>Purpose</th><th>Items</th><th>Status</th></tr></thead>
       <tbody>${mine(ris).map((r) => html`<tr data-href="/ris/${r.id}"><td><a href="#/ris/${r.id}">${r.no}</a><small>${fmtDate(r.date)}</small></td><td>${r.purpose}</td><td>${r.items.map((i) => `${i.qty} ${i.unit} ${i.description}`).join(', ')}</td><td>${risBadge(r.status)}</td></tr>`)}</tbody></table>` : html`<p class="muted">None yet.</p>`}</section>
     <section class="card"><h2>Purchase requests (PR)</h2>${mine(prs).length ? html`<table class="table"><thead><tr><th>PR no.</th><th>Purpose</th><th class="num">Estimate</th><th>Status</th></tr></thead>

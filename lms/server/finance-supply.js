@@ -124,6 +124,20 @@ export function registerSupplyRoutes(route, fx) {
   // procurement planning is in ATLAS, every submitted PR, and every PO made without one, cites its APP line.
   // There is no switch to turn this off.
   const needAppRef = (ref) => ref || fail('Cite the line of the approved Annual Procurement Plan (APP) this purchase is under, e.g. "APP 2027, item 14". Nothing is bought outside the APP (RA 12009).');
+  // Procurement planning (finance-planning.js, PL-28 and PL-119): a request's lines come from its office's current
+  // approved PPMP, and a request that goes over what is left of a PPMP item is refused, when it is submitted and
+  // again when it is approved. There is no warning mode and no switch (owner decision 2026-12-12).
+  // Once the year has an approved APP, the APP reference is the reference number of the lines' APP lines; until
+  // then it is typed, as before.
+  const prLines = (body, office, date) => {
+    const src = fx.plan.fillPrLines(body.items, office, date);
+    return lineItems(src).map((l, i) => ({ ...l, ppmpKey: src[i].ppmpKey }));
+  };
+  const withinPlan = (p) => {
+    const ref = fx.plan.checkPr(p);
+    if (ref) p.appRef = ref;
+    needAppRef(p.appRef);
+  };
   route('GET', '/api/finance/prs', 'finance', ({ user, query }) => {
     const mine = !userCan(user, 'finance.view');
     return D().finPrs.filter((p) => (!mine || p.requestedBy?.userId === user.id) && (!query.status || p.status === query.status)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(prView);
@@ -135,13 +149,16 @@ export function registerSupplyRoutes(route, fx) {
   });
   route('POST', '/api/finance/prs', 'finance', ({ user, body }) => {
     if (!mayRequest(user)) fail('Purchase requests are filed by the school\'s offices.', 403);
-    const items = lineItems(body.items);
+    const date = fx.date(body.date || fx.today());
+    const office = String(body.office || '');
+    if (office && !fx.office(office)) fail(`Office ${office} is not in the Finance offices list.`);
+    const items = prLines(body, office, date);
     const p = {
-      id: randomUUID(), no: '', date: fx.date(body.date || fx.today()), fund: fx.fund(String(body.fund || S().funds[0])), office: String(body.office || ''),
+      id: randomUUID(), no: '', date, fund: fx.fund(String(body.fund || S().funds[0])), office,
       purpose: text(body.purpose, 500) || fail('Purpose is required.'), appRef: text(body.appRef, 120), items, total: sum(items, (i) => i.amount),
       status: body.submit ? 'submitted' : 'draft', requestedBy: { userId: user.id, name: user.name, title: text(body.requesterTitle, 120) }, createdAt: iso(),
     };
-    if (p.status === 'submitted') needAppRef(p.appRef);
+    if (p.status === 'submitted') withinPlan(p);
     p.no = fx.nextNo('pr', { date: p.date });
     D().finPrs.push(p);
     fx.audit(user, `Prepared PR ${p.no}: ${p.purpose}`, { kind: 'pr', ref: p.id });
@@ -156,12 +173,13 @@ export function registerSupplyRoutes(route, fx) {
       if (!own && !userCan(user, 'finance.procure')) fail('Not your request.', 403);
       if (p.status !== 'draft') fail('Already submitted.');
       if (body.appRef !== undefined && text(body.appRef, 120)) p.appRef = text(body.appRef, 120);
-      needAppRef(p.appRef);
+      withinPlan(p);
       p.status = 'submitted';
     } else if (params.action === 'approve') {
       if (!userCan(user, 'finance.approve')) fail('Only the approving officer approves purchase requests.', 403);
       if (p.status !== 'submitted') fail('Only a submitted request can be approved.');
       if (own) fail('You cannot approve your own request.');
+      withinPlan(p); // the plan may have been used up, or amended, since the request was submitted
       Object.assign(p, { status: 'approved', approvedBy: { name: user.name, title: fx.signatory('head').title }, approvedAt: iso() });
     } else if (params.action === 'cancel') {
       if (!own && !userCan(user, 'finance.procure') && !userCan(user, 'finance.approve')) fail('Not your request.', 403);
@@ -205,7 +223,7 @@ export function registerSupplyRoutes(route, fx) {
   route('POST', '/api/finance/pos', 'finance:finance.procure', ({ user, body }) => {
     const pr = body.prId ? fx.byId(D().finPrs, body.prId) || fail('Purchase request not found.') : null;
     if (pr && pr.status !== 'approved') fail('The purchase request must be approved first.');
-    const appRef = needAppRef(pr?.appRef || text(body.appRef, 120));
+    const appRef = needAppRef(pr?.appRef || fx.plan.appRef(text(body.appRef, 120), fx.date(body.date || fx.today())));
     const supplier = fx.card(body.supplierId);
     if (supplier.status === 'blacklisted') fail(`${supplier.name} is blacklisted.`);
     const items = poItems(body.items);

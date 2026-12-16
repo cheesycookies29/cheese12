@@ -10,8 +10,9 @@ import { randomUUID } from 'node:crypto';
 import { hashPassword } from './auth.js';
 import { DEMO_PASSWORD } from './demo.js';
 import { depreciation, round2 } from '../shared/finance.js';
+import { addPlanningDemo, addRealignmentDemo } from './finance-planning-demo.js';
 
-const FIN_ARRAYS = ['finCards', 'finJournals', 'finAppropriations', 'finAllotments', 'finAllocations', 'finNcas', 'finObligations', 'finItems', 'finStock', 'finPrs', 'finPos', 'finIars', 'finRis', 'finCounts', 'finProperty', 'finDepRuns', 'finDvs', 'finLddaps', 'finLiquidations', 'finRemittances', 'finBankRecons', 'finBooklets', 'finReceipts', 'finRcds', 'finRevenueTargets', 'finAudit'];
+const FIN_ARRAYS = ['finCards', 'finJournals', 'finAppropriations', 'finAllotments', 'finAllocations', 'finNcas', 'finObligations', 'finItems', 'finStock', 'finPrs', 'finPos', 'finIars', 'finRis', 'finCounts', 'finProperty', 'finDepRuns', 'finDvs', 'finLddaps', 'finLiquidations', 'finRemittances', 'finBankRecons', 'finBooklets', 'finReceipts', 'finRcds', 'finRevenueTargets', 'finAudit', 'finPriceList', 'finPpmps', 'finApps', 'finRealignments'];
 
 export function removeFinanceDemo(data) {
   for (const k of FIN_ARRAYS) data[k] = (data[k] || []).filter((x) => !x.demo);
@@ -244,6 +245,11 @@ export function addFinanceDemo(data, ctx) {
     seeds: item('AG-0002', 'Hybrid rice seeds, certified', 'bag', '10404090', 10), para: item('MD-0001', 'Paracetamol 500mg', 'box', '10404060', 5),
   };
 
+  // ----- Procurement planning: the CSE price list, the offices' PPMPs and the APP (finance-planning-demo.js) -----
+  const officeUser = (k) => (people[k] && data.users.find((u) => u.id === people[k].userId)) || sup;
+  const plan = addPlanningDemo({ Y, S, H, as, sup, it, users: { CCS: officeUser('maria'), CA: officeUser('ramon'), REG: officeUser('rosa'), ADM: officeUser('nestor'), LIB: userBy('gaquino.demo', 'Grace Aquino'), CBM: userBy('lgonzales.demo', 'Liza Gonzales') } });
+  const planned = (office, items) => items.map((i) => ({ ...i, ppmpKey: plan.key(office, i.description || Object.values(it).find((x) => x.id === i.itemId)?.description) })); // each line from the office's PPMP
+
   // ----- Procurement 1: office supplies, on time, paid by MDS check -----
   let check = 1047301;
   const payCheck = (dv, date) => {
@@ -254,7 +260,7 @@ export function addFinanceDemo(data, ctx) {
   let appItem = 3;
   const procure = ({ office, fund = '01', purpose, prItems, poItems, supplier, mode = 'Small Value Procurement', allotments, d0, deliverIn, deliveredAfter, payDays, pay = 'check' }) => {
     const requester = (people[{ CCS: 'maria', CA: 'ramon', ADM: 'nestor', REG: 'rosa' }[office]] && data.users.find((u) => u.id === people[{ CCS: 'maria', CA: 'ramon', ADM: 'nestor', REG: 'rosa' }[office]].userId)) || sup;
-    const pr = as(requester).post('/api/finance/prs', { office, fund, date: d0, purpose, appRef: `APP ${d0.slice(0, 4)}, item ${appItem++}`, submit: true, items: prItems, requesterTitle: 'Head of office' });
+    const pr = as(requester).post('/api/finance/prs', { office, fund, date: d0, purpose, appRef: `APP ${d0.slice(0, 4)}, item ${appItem++}`, submit: true, items: planned(office, prItems), requesterTitle: 'Head of office' });
     H.post(`/api/finance/prs/${pr.id}/approve`);
     const date = addDays(d0, 3);
     let po = S.post('/api/finance/pos', { prId: pr.id, supplierId: supplier.id, mode, date, deliveryDate: addDays(date, deliverIn), place: 'Supply Office, Administration Building', paymentTerm: 'Upon complete delivery and acceptance', items: poItems, office });
@@ -302,7 +308,7 @@ export function addFinanceDemo(data, ctx) {
   A.post(`/api/finance/dvs/${dv3.id}/certify`, { docsComplete: true, date: at(0.84) });
 
   // A purchase request waiting for the head's approval, and one for the procurement unit.
-  as(custodian('rosa').userId ? data.users.find((u) => u.id === custodian('rosa').userId) : sup).post('/api/finance/prs', { office: 'REG', fund: '05', date: at(0.9), purpose: 'Security paper and toner for transcripts and certifications', appRef: `APP ${at(0.9).slice(0, 4)}, item 21`, submit: true, items: [{ description: 'Security paper, A4, with dry seal watermark', unit: 'ream', qty: 20, unitCost: 1450 }, { description: 'Toner cartridge, laser printer', unit: 'piece', qty: 6, unitCost: 3900 }] });
+  as(custodian('rosa').userId ? data.users.find((u) => u.id === custodian('rosa').userId) : sup).post('/api/finance/prs', { office: 'REG', fund: '05', date: at(0.9), purpose: 'Security paper and toner for transcripts and certifications', appRef: `APP ${at(0.9).slice(0, 4)}, item 21`, submit: true, items: planned('REG', [{ description: 'Security paper, A4, with dry seal watermark', unit: 'ream', qty: 20, unitCost: 1450 }, { description: 'Toner cartridge, laser printer', unit: 'piece', qty: 6, unitCost: 3900 }]) });
 
   // ----- Requisitions and issues; RSMI for each month before this one -----
   const ris = (who, office, purpose, lines, d, issue = true) => {
@@ -388,6 +394,9 @@ export function addFinanceDemo(data, ctx) {
     const due = `${mm === 12 ? y + 1 : y}-${String(mm === 12 ? 1 : mm + 1).padStart(2, '0')}-10`;
     C.post('/api/finance/remittances', { month: m, fund, date: due > end ? end : due, ref: fund === '01' ? `TRA-${m.replace('-', '')}-01` : `eFPS-${m.replace('-', '')}-${fund}` });
   }
+
+  // ----- Budget realignments: one approved, one waiting for the head (finance-planning-demo.js) -----
+  addRealignmentDemo({ Y, B, H, from: al.he, to: al.ga, date: end });
 
   // Mark everything made here as demo data.
   for (const k of FIN_ARRAYS) for (const x of data[k]) if (!before[k].has(x.id)) x.demo = true;

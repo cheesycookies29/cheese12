@@ -144,7 +144,9 @@ export function registerBudgetRoutes(route, fx) {
   route('PUT', '/api/finance/appropriations/:id', 'finance:finance.budget', ({ user, params, body }) => {
     const a = fx.byId(D().finAppropriations, params.id) || fail('Appropriation not found.', 404);
     const amount = fx.money(body.amount ?? a.amount, 'Amount');
-    if (amount < appropriationAllotted(a)) fail(`₱${appropriationAllotted(a).toLocaleString()} of it is already allotted.`);
+    // A correction of a typing mistake only: once allotments are released from it, or a realignment names it,
+    // the amount changes through a realignment document (Budget → Realignments), never by an edit.
+    if (amount !== a.amount && (appropriationAllotted(a) > 0 || fx.realigned?.('appropriation', a.id))) fail('This appropriation is in use, so its amount is not edited. Record a realignment (Budget → Realignments): it names where the amount comes from or goes to, the authority, and who approved it.');
     Object.assign(a, { amount, ref: text(body.ref ?? a.ref, 60), particulars: text(body.particulars ?? a.particulars, 300) });
     fx.audit(user, `Changed appropriation ${a.ref || a.kind} to ₱${amount.toLocaleString()}`, { kind: 'appropriation', ref: a.id });
     save();
@@ -175,6 +177,7 @@ export function registerBudgetRoutes(route, fx) {
   route('DELETE', '/api/finance/allotments/:id', 'finance:finance.budget', ({ user, params }) => {
     const a = fx.byId(D().finAllotments, params.id) || fail('Allotment not found.', 404);
     if (D().finObligations.some((o) => o.status !== 'cancelled' && o.lines.some((l) => l.allotmentId === a.id))) fail('Obligations are charged to this allotment.');
+    if (fx.realigned?.('allotment', a.id)) fail('A realignment names this allotment, so it stays on record.');
     D().finAllotments = D().finAllotments.filter((x) => x !== a);
     D().finAllocations = D().finAllocations.filter((x) => x.allotmentId !== a.id);
     fx.audit(user, `Removed allotment ${a.ref || a.kind}`, { kind: 'allotment' });
@@ -185,6 +188,7 @@ export function registerBudgetRoutes(route, fx) {
   // ----- Allocations to offices -----
   const allotmentsFor = (year, fund) => D().finAllotments.filter((a) => (a.fy === year || (a.fy < year && isContinuing(a))) && (!fund || a.fund === fund))
     .filter((a) => a.fy === year || allotmentView(a).balance > 0);
+  Object.assign(fx, { allotmentsFor, allotmentView, allocationOf, appropriationAllotted }); // for procurement planning (finance-planning.js)
   route('GET', '/api/finance/allocations', 'finance:finance.view', ({ query }) => {
     const year = Number(query.fy) || fx.fy();
     const list = allotmentsFor(year, query.fund || '');
@@ -493,7 +497,7 @@ export function registerBudgetRoutes(route, fx) {
     const fund = query.fund || undefined;
     const rows = ALLOTMENT_CLASSES.map((c) => {
       const aps = D().finAppropriations.filter((a) => a.fy === year && a.cls === c.id && (!fund || a.fund === fund));
-      const original = sum(aps.filter((a) => /New appropriations|Board-approved|Trust receipts budget|Automatic/.test(a.kind)), (a) => a.amount);
+      const original = sum(aps.filter((a) => /New appropriations|Board-approved|Trust receipts budget|Automatic/.test(a.kind)), (a) => a.original ?? a.amount);
       const final = sum(aps, (a) => a.amount);
       const actual = sum(yearObligations(year, fund).flatMap((o) => o.lines.map((l, i) => ({ o, l, i }))).filter(({ l }) => l.cls === c.id), ({ o, i }) => obligatedBy(o, i, `${year}-12-31`));
       return { cls: c.id, label: c.label, original, adjustments: round2(final - original), final, actual, difference: round2(final - actual) };

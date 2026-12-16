@@ -21,6 +21,7 @@ import { feeSchedulesView, feeScheduleView } from '../fees/schedules.js';
 import { controlView, auditView } from './views/control.js';
 import { myView, myRequestsView } from './views/self.js';
 import { printView } from './views/print.js';
+import { priceListView, ppmpListView, ppmpView, appListView, appView, planBudgetView, realignmentsView, realignmentView } from './views/planning.js';
 import { formsView } from '../forms.js';
 import { brandHome, brandProduct } from '../brand.js';
 
@@ -48,6 +49,14 @@ const routes = [
   ['/obligations/new', obligationFormView, staff],
   ['/obligations/:id', obligationView, staff],
   ['/budget-reports', budgetReportsView, staff],
+  ['/plan-budget', planBudgetView, staff],
+  ['/realignments', realignmentsView, staff],
+  ['/realignments/:id', realignmentView, staff],
+  ['/ppmp', ppmpListView, employee],
+  ['/ppmp/:id', ppmpView, employee],
+  ['/app-plan', appListView, employee],
+  ['/app-plan/:id', appView, employee],
+  ['/price-list', priceListView, employee],
   ['/items', itemListView, staff],
   ['/items/:id', stockCardView, staff],
   ['/prs', prListView, employee],
@@ -95,6 +104,7 @@ function nav() {
       { heading: 'Self-service' },
       { href: '/me', label: 'My accountabilities', icon: 'shield', exact: true },
       { href: '/me/requests', label: 'Supply & purchase requests', icon: 'cart', also: ['/ris', '/prs'] },
+      { href: '/ppmp', label: 'PPMP', icon: 'clipboard', also: ['/app-plan', '/price-list'] },
       can('academic.holds') && { href: '/holds', label: 'Student holds', icon: 'lock' }, // an office given "Holds on students" (the library…)
       { href: '/forms', label: 'Forms & downloads', icon: 'download' },
       ...systemNav(),
@@ -117,6 +127,12 @@ function nav() {
     { href: '/budget', label: 'Budget & allotments', icon: 'wallet' },
     { href: '/obligations', label: 'Obligations', icon: 'clipboard', badge: 'ors' },
     { href: '/budget-reports', label: 'Budget reports', icon: 'chart' },
+    { href: '/plan-budget', label: 'Plan vs budget', icon: 'scale' },
+    { href: '/realignments', label: 'Realignments', icon: 'layers', badge: 'realignments' },
+    { heading: 'Procurement planning' },
+    { href: '/ppmp', label: 'PPMP', icon: 'clipboard', badge: 'ppmps' },
+    { href: '/app-plan', label: 'Annual procurement plan', icon: 'file', badge: 'apps' },
+    { href: '/price-list', label: 'CSE price list', icon: 'table' },
     { heading: 'Inventory' },
     { href: '/prs', label: 'Purchase requests', icon: 'cart', badge: 'prs' },
     { href: '/pos', label: 'Purchase orders', icon: 'truck', badge: 'pos' },
@@ -185,6 +201,9 @@ startApp({
     journals: async () => (can('finance.accounts') ? q('draftJournals') : 0),
     ors: async () => (can('finance.budget') ? q('orsToObligate') : 0),
     prs: async () => (can('finance.approve') ? q('prToApprove') : 0),
+    ppmps: async () => (can('finance.approve') ? (await api.get('/api/finance/ppmps?status=submitted')).length : 0),
+    apps: async () => (can('finance.approve') ? ((await api.get('/api/finance/apps')).openId ? 1 : 0) : can('finance.procure') ? (await api.get('/api/finance/apps')).pending.length : 0),
+    realignments: async () => (can('finance.approve') ? (await api.get('/api/finance/realignments?status=submitted')).list.length : 0),
     pos: async () => (can('finance.approve') ? q('poToApprove') : 0),
     ris: async () => (can('finance.inventory') ? q('risToIssue') : 0),
     dvs: async () => (can('finance.accounts') ? await q('dvToCertify') : 0) + (can('finance.approve') ? await q('dvToApprove') : 0) + (can('finance.disburse') ? await q('dvToPay') : 0),

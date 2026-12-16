@@ -174,3 +174,11 @@ td.util, th.util { width: 140px; }
 .table.report tr.subtotal td { font-weight: 600; border-top: 1px solid var(--border); }
 .alloc-card .card-head p { margin: 2px 0 0; }
 .alloc-card .card-head .row-actions { display: flex; gap: 8px; align-items: center; }
+
+/* Procurement planning: the plan beside the budget, PPMP and APP tables. */
+.table.report strong.over { color: var(--danger); }
+.plan-codes summary { cursor: pointer; color: var(--text-2); font-size: 13px; padding: 2px 0; }
+.plan-codes[open] summary { margin-bottom: 6px; }
+.plan-sums { margin-top: 16px; align-items: start; }
+.finance-app .form-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+@media print { .plan-sums { break-inside: avoid; } }

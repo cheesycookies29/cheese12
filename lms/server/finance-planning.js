@@ -1,0 +1,732 @@
+// ATLAS Finance – Procurement planning (RA 12009: nothing is procured outside the plan).
+// The price list of common-use supplies and equipment (CSE), one per year, kept by the supply
+// office and loaded from a CSV file (PL-26). The Project Procurement Management Plan (PPMP), one
+// per office and fiscal year, in versions: Indicative, Final, Amended, Supplemental (PL-22). An
+// approved version is never edited: a change is a new version that supersedes it, so each office
+// and year has exactly one current approved PPMP. The Annual Procurement Plan (APP) is consolidated
+// from the offices' current approved PPMPs, never retyped, in the same version types (PL-24, PL-25);
+// each APP line has a reference number that stays the same across versions.
+// A purchase request takes its lines from its office's current approved PPMP (PL-28) and is
+// refused, when submitted and when approved, if a line goes over what is left of that PPMP item
+// (PL-119; owner decision 2026-12-12: block, with no warning mode and no switch). The way out is an
+// approved PPMP amendment (and, once the year has an APP, the APP amendment that takes it in).
+// Planning against the budget (PL-04): each office's PPMP beside its allocation and what it has
+// obligated, and realignments recorded as documents with an approval, never as edits of an amount.
+import { randomUUID } from 'node:crypto';
+import { text } from './util.js';
+import { userCan } from '../shared/roles.js';
+import { parseCsv } from '../shared/csv.js';
+import { decidersFor, EMPLOYEE_ROLES } from './notifications.js';
+import { ALLOTMENT_CLASSES, PROCUREMENT_MODES, round2, sum, classOf } from '../shared/finance.js';
+
+export const PLAN_TYPES = [
+  { id: 'indicative', label: 'Indicative' }, { id: 'final', label: 'Final' },
+  { id: 'amended', label: 'Amended' }, { id: 'supplemental', label: 'Supplemental' },
+];
+const TYPE_LABEL = Object.fromEntries(PLAN_TYPES.map((t) => [t.id, t.label]));
+const QUARTERS = [1, 2, 3, 4];
+const MAX_ITEMS = 500; // lines in one PPMP
+const MAX_CSV = 600_000; // characters in an uploaded price list
+const MAX_PRICE_ROWS = 5000;
+const PLAN_CLASSES = ['MOOE', 'CO']; // what is procured: operating expenses and capital outlay
+
+export function registerPlanningRoutes(route, fx) {
+  const { data, save, fail, iso } = fx;
+  const D = () => data();
+  const S = () => fx.S();
+  const mayRequest = (u) => u.role !== 'student' && u.role !== 'guardian';
+  const employee = (u) => (mayRequest(u) ? u : fail('Procurement planning is for the school\'s offices.', 403));
+  const peso = (v) => `₱${Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const qtyText = (n) => Number(n).toLocaleString(undefined, { maximumFractionDigits: 4 });
+  const year = (v, label = 'Fiscal year') => {
+    const y = Number(v);
+    if (!Number.isInteger(y) || y < 2000 || y > 2100) fail(`${label} must be a year (e.g. ${fx.fy()}).`);
+    return y;
+  };
+  const officeOf = (code) => fx.office(String(code || '')) || fail('Pick the office from the Finance offices list (Control panel → Offices).');
+  const officeName = (code) => fx.office(code)?.name || code;
+  const tell = (to, user, entry) => fx.ctx.notify?.(to, { system: 'fmis', ...entry }, { actorId: user.id });
+  const officers = (permission, exclude = []) => decidersFor(D(), permission, { exclude, roles: EMPLOYEE_ROLES });
+  const history = (kind, id) => D().finAudit.filter((a) => a.kind === kind && a.ref === id).map(({ at, by, action }) => ({ at, by, action }));
+  // The version types a new version may take, after the current approved one.
+  const nextTypes = (current) => (!current ? ['indicative', 'final'] : current.type === 'indicative' ? ['final', 'amended', 'supplemental'] : ['amended', 'supplemental']);
+
+  // ===== CSE price list (PL-26) =====
+  const priceView = (p) => ({ ...p });
+  const priceOf = (fy, code) => (code ? D().finPriceList.find((p) => p.fy === fy && p.code === code && p.active !== false) || null : null);
+  function priceFields(body, existing) {
+    const fy = existing ? existing.fy : year(body.fy ?? fx.fy(), 'Year');
+    const code = text(body.code ?? existing?.code, 30).toUpperCase() || fail('Item code is required.');
+    if (D().finPriceList.some((p) => p.fy === fy && p.code === code && p.id !== existing?.id)) fail(`Item code ${code} is already on the ${fy} price list.`);
+    return {
+      fy, code, description: text(body.description ?? existing?.description, 300) || fail('Description is required.'),
+      unit: text(body.unit ?? existing?.unit, 20) || fail('Unit of measure is required.'),
+      price: fx.money(body.price ?? existing?.price, 'Price'),
+      active: body.active !== undefined ? Boolean(body.active) : existing?.active ?? true,
+    };
+  }
+  route('GET', '/api/finance/price-list', 'finance', ({ user, query }) => {
+    employee(user);
+    const fy = query.fy ? year(query.fy, 'Year') : fx.fy();
+    const q = String(query.q || '').toLowerCase().slice(0, 100);
+    const all = D().finPriceList;
+    const rows = all.filter((p) => p.fy === fy && (query.all || p.active !== false) && (!q || `${p.code} ${p.description}`.toLowerCase().includes(q)))
+      .sort((a, b) => a.code.localeCompare(b.code)).map(priceView);
+    return { fy, years: [...new Set([...all.map((p) => p.fy), fx.fy()])].sort((a, b) => b - a), rows, count: all.filter((p) => p.fy === fy).length };
+  });
+  route('POST', '/api/finance/price-list', 'finance:finance.procure', ({ user, body }) => {
+    const p = { id: randomUUID(), ...priceFields(body), source: text(body.source, 120), createdAt: iso(), createdBy: user.name };
+    D().finPriceList.push(p);
+    fx.audit(user, `Added ${p.code} ${p.description} to the ${p.fy} CSE price list at ${peso(p.price)}`, { kind: 'price', ref: p.id });
+    save();
+    return priceView(p);
+  });
+  route('PUT', '/api/finance/price-list/:id', 'finance:finance.procure', ({ user, params, body }) => {
+    const p = fx.byId(D().finPriceList, params.id) || fail('Price list item not found.', 404);
+    const before = { price: p.price, active: p.active !== false };
+    Object.assign(p, priceFields(body, p), { updatedAt: iso(), updatedBy: user.name });
+    fx.audit(user, `Changed ${p.code} on the ${p.fy} CSE price list${before.price !== p.price ? `: ${peso(before.price)} to ${peso(p.price)}` : ''}${before.active !== p.active ? (p.active ? ' (in use again)' : ' (switched off)') : ''}`, { kind: 'price', ref: p.id });
+    save();
+    return priceView(p);
+  });
+  // Read an uploaded list: a header line naming the columns, then one item per line.
+  const PRICE_COLUMNS = { code: ['item code', 'code', 'stock no', 'stock number', 'item no'], description: ['description', 'item', 'item description', 'item name'], unit: ['unit', 'unit of measure', 'uom'], price: ['price', 'unit price', 'unit cost', 'cost'] };
+  function readPriceCsv(csv, fy) {
+    const src = String(csv ?? '');
+    if (!src.trim()) fail('Choose the CSV file of the price list.');
+    if (src.length > MAX_CSV) fail('The file is too large (the limit is about 600 KB). Split it into two files.');
+    const { rows, error } = parseCsv(src);
+    if (error) fail(error);
+    if (rows.length < 2) fail('The file needs a header line (Item code, Description, Unit, Price) and at least one item.');
+    if (rows.length - 1 > MAX_PRICE_ROWS) fail(`The file has more than ${MAX_PRICE_ROWS.toLocaleString()} items. Split it into two files.`);
+    const header = rows[0].map((h) => String(h).trim().toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim());
+    const col = Object.fromEntries(Object.entries(PRICE_COLUMNS).map(([k, names]) => [k, header.findIndex((h) => names.includes(h))]));
+    const missing = Object.entries(col).filter(([, i]) => i < 0).map(([k]) => ({ code: 'Item code', description: 'Description', unit: 'Unit', price: 'Price' })[k]);
+    if (missing.length) fail(`The first line must name the columns. Not found: ${missing.join(', ')}.`);
+    const have = new Map(D().finPriceList.filter((p) => p.fy === fy).map((p) => [p.code, p]));
+    const seen = new Set();
+    const good = [];
+    const errors = [];
+    rows.slice(1).forEach((r, i) => {
+      const line = i + 2;
+      const code = text(r[col.code], 30).toUpperCase();
+      const description = text(r[col.description], 300);
+      const unit = text(r[col.unit], 20);
+      const price = round2(String(r[col.price] ?? '').replace(/[₱,\s]|php/gi, ''));
+      const bad = !code ? 'no item code' : seen.has(code) ? `item code ${code} is in the file twice` : !description ? 'no description' : !unit ? 'no unit' : !(Number.isFinite(price) && price > 0 && price < 1e12) ? `the price "${text(r[col.price], 30)}" is not an amount more than zero` : '';
+      if (bad) return errors.push({ line, code, message: bad });
+      seen.add(code);
+      const old = have.get(code);
+      const action = !old ? 'add' : old.price !== price || old.description !== description || old.unit !== unit || old.active === false ? 'update' : 'same';
+      return good.push({ line, code, description, unit, price, action, oldPrice: old?.price ?? null });
+    });
+    return { good, errors };
+  }
+  // dryRun: the preview (what would be added and changed, and the lines with errors). Otherwise the
+  // good lines are loaded and the lines with errors are left out, as the preview said.
+  route('POST', '/api/finance/price-list/import', 'finance:finance.procure', ({ user, body }) => {
+    const fy = year(body.fy ?? fx.fy(), 'Year');
+    const { good, errors } = readPriceCsv(body.csv, fy);
+    const counts = { add: good.filter((g) => g.action === 'add').length, update: good.filter((g) => g.action === 'update').length, same: good.filter((g) => g.action === 'same').length, errors: errors.length };
+    if (body.dryRun) return { fy, dryRun: true, counts, rows: good.slice(0, 300), errors: errors.slice(0, 300) };
+    if (!counts.add && !counts.update) fail(errors.length ? 'No line of the file can be loaded. Fix the lines with errors and choose the file again.' : 'Every item in the file is already on the list at the same price.');
+    const source = text(body.source, 120);
+    for (const g of good) {
+      if (g.action === 'same') continue;
+      const old = D().finPriceList.find((p) => p.fy === fy && p.code === g.code);
+      if (old) Object.assign(old, { description: g.description, unit: g.unit, price: g.price, active: true, source: source || old.source, updatedAt: iso(), updatedBy: user.name });
+      else D().finPriceList.push({ id: randomUUID(), fy, code: g.code, description: g.description, unit: g.unit, price: g.price, active: true, source, createdAt: iso(), createdBy: user.name });
+    }
+    fx.audit(user, `Loaded the ${fy} CSE price list from a file${source ? ` (${source})` : ''}: ${counts.add} added, ${counts.update} changed${errors.length ? `, ${errors.length} line${errors.length === 1 ? '' : 's'} with errors left out` : ''}`, { kind: 'price' });
+    save();
+    return { fy, dryRun: false, counts, errors: errors.slice(0, 300) };
+  });
+  // A new year starts from last year's list; the prices are then updated (by file or one by one).
+  route('POST', '/api/finance/price-list/copy', 'finance:finance.procure', ({ user, body }) => {
+    const from = year(body.from, 'The year to copy from');
+    const to = year(body.to, 'The new year');
+    if (from === to) fail('Pick two different years.');
+    if (D().finPriceList.some((p) => p.fy === to)) fail(`The ${to} price list already has items. Update it by file or one by one.`);
+    const src = D().finPriceList.filter((p) => p.fy === from && p.active !== false);
+    if (!src.length) fail(`The ${from} price list has no items.`);
+    for (const p of src) D().finPriceList.push({ id: randomUUID(), fy: to, code: p.code, description: p.description, unit: p.unit, price: p.price, active: true, source: `Copied from ${from}`, createdAt: iso(), createdBy: user.name });
+    fx.audit(user, `Started the ${to} CSE price list from ${from}: ${src.length} items`, { kind: 'price' });
+    save();
+    return { fy: to, count: src.length };
+  });
+
+  // ===== PPMP (PL-22) =====
+  const ppmpsOf = (office, fy) => D().finPpmps.filter((p) => p.office === office && p.fy === fy);
+  const currentPpmp = (office, fy) => D().finPpmps.find((p) => p.office === office && p.fy === fy && p.status === 'approved') || null;
+  const openPpmp = (office, fy) => D().finPpmps.find((p) => p.office === office && p.fy === fy && ['draft', 'submitted'].includes(p.status)) || null;
+  const prYear = (p) => Number(String(p.date).slice(0, 4));
+  const COUNTED = ['submitted', 'approved', 'ordered']; // purchase requests that hold a part of the plan
+  // What purchase requests already take from one PPMP item (a cancelled request gives it back; a draft holds nothing).
+  function usedOf(office, fy, key, exceptPrId) {
+    let qty = 0;
+    let amount = 0;
+    for (const p of D().finPrs) {
+      if (p.office !== office || p.id === exceptPrId || !COUNTED.includes(p.status) || prYear(p) !== fy) continue;
+      for (const l of p.items) if (l.ppmpKey === key) (qty = round2(qty + l.qty)), (amount = round2(amount + l.amount));
+    }
+    return { qty, amount };
+  }
+  // The year's approved APP that purchases are made under (an indicative APP is a forecast, not yet the plan).
+  const currentApp = (fy) => D().finApps.find((a) => a.fy === fy && a.status === 'approved') || null;
+  const planApp = (fy) => {
+    const a = currentApp(fy);
+    return a && a.type !== 'indicative' ? a : null;
+  };
+  const appLine = (app, office, key) => app?.lines.find((l) => l.office === office && l.key === key) || null;
+  // What is left of a PPMP item: the plan (the lesser of the PPMP and the APP line, once the year has an APP) less what is used.
+  function balanceOf(ppmp, item, exceptPrId) {
+    const app = planApp(ppmp.fy);
+    const line = appLine(app, ppmp.office, item.key);
+    const planned = app ? { qty: line ? Math.min(item.qty, line.qty) : 0, amount: line ? Math.min(item.amount, line.amount) : 0 } : { qty: item.qty, amount: item.amount };
+    const used = usedOf(ppmp.office, ppmp.fy, item.key, exceptPrId);
+    return { usedQty: used.qty, usedAmount: used.amount, leftQty: round2(planned.qty - used.qty), leftAmount: round2(planned.amount - used.amount), appRef: line?.ref || '', inApp: app ? Boolean(line) : null };
+  }
+
+  function ppmpItems(list, { fy, keep = [] }) {
+    const rows = Array.isArray(list) ? list : [];
+    if (rows.length > MAX_ITEMS) fail(`A PPMP holds up to ${MAX_ITEMS} lines.`);
+    const known = new Set(keep.map((i) => i.key));
+    const taken = new Set();
+    return rows.map((l) => {
+      const description = text(l.description, 300) || fail('Each line needs a description.');
+      const qty = Number(l.qty);
+      if (!(qty > 0) || qty >= 1e9) fail(`${description}: give the quantity.`);
+      const cseCode = text(l.cseCode, 30).toUpperCase();
+      const cse = priceOf(fy, cseCode);
+      const unitCost = fx.money(l.unitCost === '' || l.unitCost == null ? cse?.price : l.unitCost, `${description}: the estimated unit cost`);
+      const code = String(l.code || '');
+      const account = D().finAccounts.find((a) => a.code === code);
+      if (!account || !PLAN_CLASSES.includes(classOf(code))) fail(`${description}: pick the object code (an MOOE expense account or a capital outlay account).`);
+      if (!account.active) fail(`${description}: account ${account.code} ${account.title} is switched off.`);
+      const quarter = QUARTERS.includes(Number(l.quarter)) ? Number(l.quarter) : fail(`${description}: pick the quarter it is to be bought in.`);
+      // A line keeps its key from version to version, so purchase requests still point at it after an amendment.
+      let key = String(l.key || '');
+      if (!known.has(key) || taken.has(key)) key = randomUUID().slice(0, 8);
+      taken.add(key);
+      return {
+        key, cseCode: cse ? cseCode : '', description, unit: text(l.unit, 20) || cse?.unit || 'unit', qty, unitCost, amount: round2(qty * unitCost),
+        mode: PROCUREMENT_MODES.includes(l.mode) ? l.mode : PROCUREMENT_MODES[0], quarter, fund: fx.fund(String(l.fund || S().funds[0])), code,
+      };
+    });
+  }
+  // What changed from the version this one supersedes.
+  function diffItems(before = [], after = []) {
+    const old = new Map(before.map((i) => [i.key, i]));
+    const now = new Map(after.map((i) => [i.key, i]));
+    const FIELDS = ['description', 'unit', 'qty', 'unitCost', 'mode', 'quarter', 'fund', 'code'];
+    return {
+      added: after.filter((i) => !old.has(i.key)).map((i) => ({ key: i.key, description: i.description, amount: i.amount })),
+      removed: before.filter((i) => !now.has(i.key)).map((i) => ({ key: i.key, description: i.description, amount: i.amount })),
+      changed: after.filter((i) => old.has(i.key) && FIELDS.some((f) => old.get(i.key)[f] !== i[f])).map((i) => ({ key: i.key, description: i.description, from: old.get(i.key).amount, to: i.amount, fields: FIELDS.filter((f) => old.get(i.key)[f] !== i[f]) })),
+    };
+  }
+  // Rules a version must pass to be submitted and to be approved.
+  function checkPpmp(p) {
+    if (!p.items.length) fail('Add at least one line to the PPMP.');
+    const cur = currentPpmp(p.office, p.fy);
+    if (!nextTypes(cur).includes(p.type)) {
+      fail(cur ? `${officeName(p.office)} already has an approved ${TYPE_LABEL[cur.type]} PPMP for ${p.fy}: the next version is ${nextTypes(cur).map((t) => TYPE_LABEL[t]).join(' or ')}.` : `The first PPMP of an office for a year is Indicative or Final.`);
+    }
+    if (cur && !p.reason) fail('Say why the PPMP is changed (the reason for the amendment).');
+    const now = new Map(p.items.map((i) => [i.key, i]));
+    if (cur) {
+      // A supplemental PPMP only adds: no line of the current plan is removed or made smaller.
+      if (p.type === 'supplemental') {
+        for (const i of cur.items) {
+          const n = now.get(i.key);
+          if (!n || n.qty < i.qty || n.amount < i.amount) fail(`${i.description}: a Supplemental PPMP only adds lines or raises them. To remove or lower a line, make it an Amended PPMP.`);
+        }
+      }
+      // Nothing already requested may fall outside the new version.
+      for (const i of cur.items) {
+        const used = usedOf(p.office, p.fy, i.key);
+        if (!used.qty && !used.amount) continue;
+        const n = now.get(i.key);
+        if (!n) fail(`${i.description}: purchase requests already use this line (${qtyText(used.qty)} ${i.unit}, ${peso(used.amount)}). It cannot be removed.`);
+        if (n.qty < used.qty || n.amount < used.amount) fail(`${n.description}: purchase requests already use ${qtyText(used.qty)} ${n.unit} (${peso(used.amount)}) of this line. It cannot go below that.`);
+      }
+    }
+  }
+  const ppmpNo = (p) => `PPMP-${p.fy}-${p.office}-v${p.version}`;
+  function ppmpView(p, { detail = false } = {}) {
+    const out = { ...p, no: ppmpNo(p), officeName: officeName(p.office), typeLabel: TYPE_LABEL[p.type], current: p.status === 'approved', lines: p.items.length };
+    if (!detail) {
+      delete out.items;
+      return out;
+    }
+    const prev = p.supersedes ? fx.byId(D().finPpmps, p.supersedes) : null;
+    out.items = p.items.map((i) => ({ ...i, accountTitle: fx.accountTitle(i.code), cls: classOf(i.code), ...(p.status === 'approved' ? balanceOf(p, i) : {}) }));
+    out.supersedesNo = prev ? ppmpNo(prev) : '';
+    out.changes = prev ? diffItems(prev.items, p.items) : null;
+    out.previousTotal = prev ? prev.total : null;
+    out.versions = ppmpsOf(p.office, p.fy).sort((a, b) => b.version - a.version).map((v) => ({ id: v.id, no: ppmpNo(v), version: v.version, type: v.type, typeLabel: TYPE_LABEL[v.type], status: v.status, total: v.total, lines: v.items.length, reason: v.reason || '', preparedBy: v.preparedBy?.name || '', approvedBy: v.approvedBy?.name || '', approvedAt: v.approvedBy?.at || '' }));
+    out.history = history('ppmp', p.id);
+    out.head = fx.office(p.office)?.head || '';
+    const app = currentApp(p.fy);
+    out.app = app ? { id: app.id, no: app.no, type: app.type, typeLabel: TYPE_LABEL[app.type], includes: app.ppmps.some((x) => x.ppmpId === p.id) } : null;
+    return out;
+  }
+  const maySee = (u, p) => userCan(u, 'finance.view') || p.preparedBy?.userId === u.id || p.status === 'approved';
+  const mayEdit = (u, p) => p.preparedBy?.userId === u.id || userCan(u, 'finance.procure');
+
+  route('GET', '/api/finance/ppmps', 'finance', ({ user, query }) => {
+    employee(user);
+    const fy = query.fy ? year(query.fy) : null;
+    return D().finPpmps.filter((p) => maySee(user, p) && (!fy || p.fy === fy) && (!query.office || p.office === query.office) && (!query.status || (query.status === 'current' ? p.status === 'approved' : p.status === query.status)))
+      .sort((a, b) => b.fy - a.fy || a.office.localeCompare(b.office) || b.version - a.version).map((p) => ppmpView(p));
+  });
+  route('GET', '/api/finance/ppmps/options', 'finance', ({ user }) => {
+    employee(user);
+    return { types: PLAN_TYPES, modes: PROCUREMENT_MODES, quarters: QUARTERS, funds: S().funds, objectCodes: D().finAccounts.filter((a) => a.active && PLAN_CLASSES.includes(classOf(a.code))).map((a) => ({ code: a.code, title: a.title, cls: classOf(a.code) })) };
+  });
+  // The lines a purchase request can be made from: the office's current approved PPMP, with what is left of each.
+  route('GET', '/api/finance/ppmps/current', 'finance', ({ user, query }) => {
+    employee(user);
+    const office = String(query.office || '');
+    const fy = query.fy ? year(query.fy) : fx.fy();
+    const p = office && fx.office(office) ? currentPpmp(office, fy) : null;
+    const app = planApp(fy);
+    const open = office ? openPpmp(office, fy) : null;
+    return {
+      office, officeName: officeName(office), fy, app: app ? { id: app.id, no: app.no } : null,
+      ppmp: p ? { id: p.id, no: ppmpNo(p), type: p.type, typeLabel: TYPE_LABEL[p.type], version: p.version } : null,
+      usable: Boolean(p && p.type !== 'indicative'),
+      open: open ? { id: open.id, no: ppmpNo(open), status: open.status } : null,
+      items: p ? p.items.map((i) => ({ ...i, accountTitle: fx.accountTitle(i.code), price: priceOf(fy, i.cseCode)?.price ?? i.unitCost, ...balanceOf(p, i) })) : [],
+    };
+  });
+  route('GET', '/api/finance/ppmps/:id', 'finance', ({ user, params }) => {
+    employee(user);
+    const p = fx.byId(D().finPpmps, params.id);
+    if (!p || !maySee(user, p)) fail('PPMP not found.', 404);
+    return ppmpView(p, { detail: true });
+  });
+  // A new version: the first plan of the office for the year, or one that will supersede the current approved plan
+  // (it starts as a copy of it, with the same line keys).
+  route('POST', '/api/finance/ppmps', 'finance', ({ user, body }) => {
+    employee(user);
+    const office = officeOf(body.office).code;
+    const fy = year(body.fy ?? fx.fy());
+    const open = openPpmp(office, fy);
+    if (open) fail(`${officeName(office)} already has a PPMP for ${fy} that is ${open.status === 'draft' ? 'a draft' : 'waiting for approval'} (${ppmpNo(open)}). Finish or cancel it first.`);
+    const cur = currentPpmp(office, fy);
+    const allowed = nextTypes(cur);
+    const type = allowed.includes(body.type) ? body.type : body.type ? fail(`The next version of this PPMP is ${allowed.map((t) => TYPE_LABEL[t]).join(' or ')}.`) : allowed[0];
+    const reason = text(body.reason, 500);
+    if (cur && !reason) fail('Say why the PPMP is changed (the reason for the amendment).');
+    const items = body.items !== undefined ? ppmpItems(body.items, { fy, keep: cur?.items || [] }) : structuredClone(cur?.items || []);
+    const p = {
+      id: randomUUID(), office, fy, version: Math.max(0, ...ppmpsOf(office, fy).map((x) => x.version)) + 1, type, status: 'draft',
+      supersedes: cur?.id || null, reason, items, total: sum(items, (i) => i.amount),
+      preparedBy: { userId: user.id, name: user.name, title: text(body.preparerTitle, 120) }, createdAt: iso(),
+    };
+    D().finPpmps.push(p);
+    fx.audit(user, `Started ${ppmpNo(p)} (${TYPE_LABEL[type]}) for ${officeName(office)}${cur ? `, to supersede ${ppmpNo(cur)}: ${reason}` : ''}`, { kind: 'ppmp', ref: p.id });
+    if (body.submit) submitPpmp(p, user);
+    save();
+    return ppmpView(p, { detail: true });
+  });
+  route('PUT', '/api/finance/ppmps/:id', 'finance', ({ user, params, body }) => {
+    employee(user);
+    const p = fx.byId(D().finPpmps, params.id);
+    if (!p || !maySee(user, p)) fail('PPMP not found.', 404);
+    if (!mayEdit(user, p)) fail('Only the person who prepared this PPMP, or the supply office, changes it.', 403);
+    if (p.status !== 'draft') fail(p.status === 'approved' || p.status === 'superseded' ? 'An approved PPMP is never edited. Choose Amend to make a new version.' : 'Only a draft can be changed.');
+    const cur = currentPpmp(p.office, p.fy);
+    if (body.type !== undefined) p.type = nextTypes(cur).includes(body.type) ? body.type : fail(`This version is ${nextTypes(cur).map((t) => TYPE_LABEL[t]).join(' or ')}.`);
+    if (body.reason !== undefined) p.reason = text(body.reason, 500);
+    if (body.preparerTitle !== undefined) p.preparedBy.title = text(body.preparerTitle, 120);
+    if (body.items !== undefined) {
+      p.items = ppmpItems(body.items, { fy: p.fy, keep: [...p.items, ...(cur?.items || [])] });
+      p.total = sum(p.items, (i) => i.amount);
+    }
+    p.updatedAt = iso();
+    fx.audit(user, `Changed the draft ${ppmpNo(p)}: ${p.items.length} line${p.items.length === 1 ? '' : 's'}, ${peso(p.total)}`, { kind: 'ppmp', ref: p.id });
+    save();
+    return ppmpView(p, { detail: true });
+  });
+  function submitPpmp(p, user) {
+    checkPpmp(p);
+    Object.assign(p, { status: 'submitted', submittedAt: iso(), submittedBy: { userId: user.id, name: user.name } });
+    delete p.returned;
+    fx.audit(user, `Submitted ${ppmpNo(p)} for approval: ${peso(p.total)}`, { kind: 'ppmp', ref: p.id });
+    tell(officers('finance.approve', [p.preparedBy?.userId, user.id]), user, { kind: 'ppmp.submitted', title: `${user.name} submitted ${ppmpNo(p)} (${TYPE_LABEL[p.type]} PPMP of ${officeName(p.office)})`, body: `${p.items.length} line${p.items.length === 1 ? '' : 's'} · ${peso(p.total)} · Waiting for your approval`, link: `/finance/#/ppmp/${p.id}` });
+  }
+  route('POST', '/api/finance/ppmps/:id/:action', 'finance', ({ user, params, body }) => {
+    employee(user);
+    const p = fx.byId(D().finPpmps, params.id);
+    if (!p || !maySee(user, p)) fail('PPMP not found.', 404);
+    const own = p.preparedBy?.userId === user.id || p.submittedBy?.userId === user.id;
+    const toPreparer = (kind, title, bodyText) => tell([p.preparedBy?.userId], user, { kind: `ppmp.${kind}`, title, body: bodyText, link: `/finance/#/ppmp/${p.id}` });
+    if (params.action === 'submit') {
+      if (!mayEdit(user, p)) fail('Only the person who prepared this PPMP, or the supply office, submits it.', 403);
+      if (p.status !== 'draft') fail('Only a draft can be submitted.');
+      submitPpmp(p, user);
+    } else if (params.action === 'approve') {
+      if (!userCan(user, 'finance.approve')) fail('Only the approving officer approves a PPMP.', 403);
+      if (p.status !== 'submitted') fail('Only a submitted PPMP can be approved.');
+      if (own) fail('You cannot approve a PPMP you prepared or submitted.');
+      checkPpmp(p);
+      // Exactly one current approved version per office and year: the earlier one is superseded in the same write.
+      for (const old of ppmpsOf(p.office, p.fy).filter((x) => x.status === 'approved')) Object.assign(old, { status: 'superseded', supersededBy: p.id, supersededAt: iso() });
+      Object.assign(p, { status: 'approved', approvedBy: { userId: user.id, name: user.name, title: fx.signatory('head').title, at: iso() } });
+      fx.audit(user, `Approved ${ppmpNo(p)} (${TYPE_LABEL[p.type]}): ${peso(p.total)}${p.supersedes ? `; it supersedes ${ppmpNo(fx.byId(D().finPpmps, p.supersedes))}` : ''}`, { kind: 'ppmp', ref: p.id });
+      toPreparer('approved', `${user.name} approved ${ppmpNo(p)}`, `${TYPE_LABEL[p.type]} PPMP of ${officeName(p.office)} · Purchase requests are now made from its lines`);
+      // The APP follows its PPMPs: an approved change is taken into the APP by an amendment.
+      const app = currentApp(p.fy);
+      if (app) {
+        tell(officers('finance.procure', [user.id]), user, { kind: 'app.amend', title: `${ppmpNo(p)} was approved: the APP for ${p.fy} needs an amendment`, body: `${officeName(p.office)} · Consolidate a new version of the APP so it takes in this PPMP`, link: '/finance/#/app-plan' });
+      }
+    } else if (params.action === 'return') {
+      if (!userCan(user, 'finance.approve')) fail('Only the approving officer returns a PPMP.', 403);
+      if (p.status !== 'submitted') fail('Only a submitted PPMP can be returned.');
+      const reason = text(body.reason, 300) || fail('Say what is to be corrected.');
+      Object.assign(p, { status: 'draft', returned: { by: user.name, at: iso(), reason } });
+      fx.audit(user, `Returned ${ppmpNo(p)} to its preparer: ${reason}`, { kind: 'ppmp', ref: p.id });
+      toPreparer('returned', `${user.name} returned ${ppmpNo(p)}`, `To correct: ${reason}`);
+    } else if (params.action === 'cancel') {
+      if (!mayEdit(user, p) && !userCan(user, 'finance.approve')) fail('Not your PPMP.', 403);
+      if (!['draft', 'submitted'].includes(p.status)) fail('An approved PPMP is not cancelled: it is changed by a new version that supersedes it.');
+      const reason = text(body.reason, 300) || fail('Give the reason.');
+      Object.assign(p, { status: 'cancelled', cancelReason: reason, cancelledAt: iso() });
+      fx.audit(user, `Cancelled ${ppmpNo(p)}: ${reason}`, { kind: 'ppmp', ref: p.id });
+    } else fail('Unknown action.', 404);
+    save();
+    return ppmpView(p, { detail: true });
+  });
+
+  // ===== APP (PL-24, PL-25) =====
+  const appNo = (a) => `APP-${a.fy}-v${a.version}`;
+  const appsOf = (fy) => D().finApps.filter((a) => a.fy === fy);
+  // The PPMPs an APP of this type takes in: every office's current approved PPMP; an APP that is not
+  // indicative leaves out the offices whose PPMP is still indicative.
+  const eligible = (fy, type) => D().finPpmps.filter((p) => p.fy === fy && p.status === 'approved' && (type === 'indicative' || p.type !== 'indicative')).sort((a, b) => a.office.localeCompare(b.office));
+  function consolidate(a) {
+    const src = eligible(a.fy, a.type);
+    if (!src.length) fail(a.type === 'indicative' ? `No office has an approved PPMP for ${a.fy} yet. The APP is consolidated from the approved PPMPs.` : `No office has an approved Final PPMP for ${a.fy} yet (indicative PPMPs go into an Indicative APP only).`);
+    // A line keeps its reference number in every version of the year's APP.
+    const refs = new Map();
+    let last = 0;
+    for (const x of appsOf(a.fy)) {
+      for (const l of x.lines || []) {
+        refs.set(`${l.office}|${l.key}`, l.ref);
+        last = Math.max(last, Number(l.ref.split('-').pop()) || 0);
+      }
+    }
+    a.ppmps = src.map((p) => ({ ppmpId: p.id, office: p.office, no: ppmpNo(p), version: p.version, type: p.type, total: p.total }));
+    a.lines = src.flatMap((p) => p.items.map((i) => {
+      const k = `${p.office}|${i.key}`;
+      if (!refs.has(k)) refs.set(k, `APP-${a.fy}-${String(++last).padStart(4, '0')}`);
+      return { ref: refs.get(k), office: p.office, ppmpId: p.id, key: i.key, cseCode: i.cseCode, description: i.description, unit: i.unit, qty: i.qty, unitCost: i.unitCost, amount: i.amount, mode: i.mode, quarter: i.quarter, fund: i.fund, code: i.code };
+    }));
+    a.total = sum(a.lines, (l) => l.amount);
+    const prev = a.supersedes ? fx.byId(D().finApps, a.supersedes) : null;
+    const k = (l) => ({ ...l, key: `${l.office}|${l.key}` });
+    a.changes = prev ? diffItems(prev.lines.map(k), a.lines.map(k)) : null;
+    a.consolidatedAt = iso();
+  }
+  // Offices whose current approved PPMP is not the one in the APP (or is not in it at all).
+  function appPending(a) {
+    if (!a) return [];
+    const inApp = new Map(a.ppmps.map((x) => [x.office, x.ppmpId]));
+    const now = eligible(a.fy, a.type);
+    return [
+      ...now.filter((p) => inApp.get(p.office) !== p.id).map((p) => ({ office: p.office, officeName: officeName(p.office), ppmpId: p.id, no: ppmpNo(p), typeLabel: TYPE_LABEL[p.type], was: a.ppmps.find((x) => x.office === p.office)?.no || '' })),
+      ...a.ppmps.filter((x) => !now.some((p) => p.office === x.office)).map((x) => ({ office: x.office, officeName: officeName(x.office), ppmpId: null, no: '', typeLabel: '', was: x.no })),
+    ];
+  }
+  function appView(a, { detail = false } = {}) {
+    const out = { ...a, no: appNo(a), typeLabel: TYPE_LABEL[a.type], current: a.status === 'approved', lineCount: a.lines.length, offices: a.ppmps.length };
+    if (!detail) {
+      delete out.lines;
+      delete out.changes;
+      return out;
+    }
+    out.lines = a.lines.map((l) => ({ ...l, officeName: officeName(l.office), accountTitle: fx.accountTitle(l.code), cls: classOf(l.code) }));
+    out.ppmps = a.ppmps.map((x) => ({ ...x, officeName: officeName(x.office), typeLabel: TYPE_LABEL[x.type] }));
+    out.supersedesNo = a.supersedes ? appNo(fx.byId(D().finApps, a.supersedes)) : '';
+    out.previousTotal = a.supersedes ? fx.byId(D().finApps, a.supersedes).total : null;
+    out.pending = ['draft', 'approved'].includes(a.status) ? appPending(a) : [];
+    out.byMode = Object.entries(a.lines.reduce((m, l) => ((m[l.mode] = round2((m[l.mode] || 0) + l.amount)), m), {})).map(([mode, amount]) => ({ mode, amount })).sort((x, y) => y.amount - x.amount);
+    out.byQuarter = QUARTERS.map((q) => ({ quarter: q, amount: sum(a.lines.filter((l) => l.quarter === q), (l) => l.amount) }));
+    out.versions = appsOf(a.fy).sort((x, y) => y.version - x.version).map((v) => ({ id: v.id, no: appNo(v), version: v.version, type: v.type, typeLabel: TYPE_LABEL[v.type], status: v.status, total: v.total, lines: v.lines.length, reason: v.reason || '', preparedBy: v.preparedBy?.name || '', approvedBy: v.approvedBy?.name || '', approvedAt: v.approvedBy?.at || '', resolutionNo: v.resolutionNo || '' }));
+    out.history = history('app', a.id);
+    return out;
+  }
+  route('GET', '/api/finance/apps', 'finance', ({ user, query }) => {
+    employee(user);
+    const fy = query.fy ? year(query.fy) : fx.fy();
+    const staff = userCan(user, 'finance.view');
+    const list = appsOf(fy).filter((a) => staff || a.status === 'approved').sort((a, b) => b.version - a.version);
+    const cur = currentApp(fy);
+    const open = list.find((a) => a.status === 'draft') || null;
+    return {
+      fy, list: list.map((a) => appView(a)), currentId: cur?.id || null, openId: open?.id || null, pending: appPending(cur), nextTypes: nextTypes(cur).map((t) => ({ id: t, label: TYPE_LABEL[t] })),
+      // Offices with and without an approved PPMP, so the supply office sees who is still missing.
+      offices: S().offices.map((o) => {
+        const p = currentPpmp(o.code, fy);
+        return { office: o.code, officeName: o.name, ppmp: p ? { id: p.id, no: ppmpNo(p), typeLabel: TYPE_LABEL[p.type], total: p.total } : null };
+      }),
+    };
+  });
+  route('GET', '/api/finance/apps/:id', 'finance', ({ user, params }) => {
+    employee(user);
+    const a = fx.byId(D().finApps, params.id);
+    if (!a || (!userCan(user, 'finance.view') && a.status !== 'approved')) fail('APP not found.', 404);
+    return appView(a, { detail: true });
+  });
+  // Consolidate a new version of the year's APP from the approved PPMPs.
+  route('POST', '/api/finance/apps', 'finance:finance.procure', ({ user, body }) => {
+    const fy = year(body.fy ?? fx.fy());
+    const open = appsOf(fy).find((a) => a.status === 'draft');
+    if (open) fail(`${appNo(open)} is still a draft. Have it approved, or cancel it, before a new version.`);
+    const cur = currentApp(fy);
+    const allowed = nextTypes(cur);
+    const type = allowed.includes(body.type) ? body.type : body.type ? fail(`The next version of the ${fy} APP is ${allowed.map((t) => TYPE_LABEL[t]).join(' or ')}.`) : allowed[0];
+    const reason = text(body.reason, 500);
+    if (cur && !reason) fail('Say why the APP is changed (the reason for the amendment).');
+    const a = { id: randomUUID(), fy, version: Math.max(0, ...appsOf(fy).map((x) => x.version)) + 1, type, status: 'draft', supersedes: cur?.id || null, reason, resolutionNo: text(body.resolutionNo, 80), ppmps: [], lines: [], total: 0, preparedBy: { userId: user.id, name: user.name }, createdAt: iso() };
+    consolidate(a);
+    D().finApps.push(a);
+    fx.audit(user, `Consolidated ${appNo(a)} (${TYPE_LABEL[type]}) from ${a.ppmps.length} PPMP${a.ppmps.length === 1 ? '' : 's'}: ${a.lines.length} lines, ${peso(a.total)}${cur ? `; to supersede ${appNo(cur)}: ${reason}` : ''}`, { kind: 'app', ref: a.id });
+    tell(officers('finance.approve', [user.id]), user, { kind: 'app.submitted', title: `${user.name} consolidated ${appNo(a)} (${TYPE_LABEL[type]} APP)`, body: `${a.ppmps.length} office${a.ppmps.length === 1 ? '' : 's'} · ${peso(a.total)} · Waiting for your approval`, link: `/finance/#/app-plan/${a.id}` });
+    save();
+    return appView(a, { detail: true });
+  });
+  route('POST', '/api/finance/apps/:id/:action', 'finance:finance.view', ({ user, params, body }) => {
+    const a = fx.byId(D().finApps, params.id) || fail('APP not found.', 404);
+    if (params.action === 'consolidate') {
+      if (!userCan(user, 'finance.procure')) fail('The supply office consolidates the APP.', 403);
+      if (a.status !== 'draft') fail('An approved APP is never changed. Consolidate a new version (an amendment).');
+      if (body.resolutionNo !== undefined) a.resolutionNo = text(body.resolutionNo, 80);
+      if (body.reason !== undefined && (text(body.reason, 500) || !a.supersedes)) a.reason = text(body.reason, 500);
+      consolidate(a);
+      a.preparedBy = { userId: user.id, name: user.name };
+      fx.audit(user, `Consolidated ${appNo(a)} again: ${a.lines.length} lines, ${peso(a.total)}`, { kind: 'app', ref: a.id });
+    } else if (params.action === 'approve') {
+      if (!userCan(user, 'finance.approve')) fail('Only the approving officer approves the APP.', 403);
+      if (a.status !== 'draft') fail('Only a draft APP can be approved.');
+      if (a.preparedBy?.userId === user.id) fail('You cannot approve an APP you consolidated.');
+      if (appPending(a).length) fail('The approved PPMPs changed since this APP was consolidated. The supply office chooses Consolidate again first.');
+      if (body.resolutionNo !== undefined && text(body.resolutionNo, 80)) a.resolutionNo = text(body.resolutionNo, 80);
+      for (const old of appsOf(a.fy).filter((x) => x.status === 'approved')) Object.assign(old, { status: 'superseded', supersededBy: a.id, supersededAt: iso() });
+      Object.assign(a, { status: 'approved', approvedBy: { userId: user.id, name: user.name, title: fx.signatory('head').title, at: iso() } });
+      fx.audit(user, `Approved ${appNo(a)} (${TYPE_LABEL[a.type]}): ${peso(a.total)}${a.supersedes ? `; it supersedes ${appNo(fx.byId(D().finApps, a.supersedes))}` : ''}`, { kind: 'app', ref: a.id });
+      tell([a.preparedBy?.userId], user, { kind: 'app.approved', title: `${user.name} approved ${appNo(a)}`, body: `${TYPE_LABEL[a.type]} APP for ${a.fy} · ${peso(a.total)}`, link: `/finance/#/app-plan/${a.id}` });
+    } else if (params.action === 'cancel') {
+      if (!userCan(user, 'finance.procure') && !userCan(user, 'finance.approve')) fail('The supply office or the approving officer cancels a draft APP.', 403);
+      if (a.status !== 'draft') fail('An approved APP is not cancelled: it is changed by a new version that supersedes it.');
+      const reason = text(body.reason, 300) || fail('Give the reason.');
+      Object.assign(a, { status: 'cancelled', cancelReason: reason, cancelledAt: iso() });
+      fx.audit(user, `Cancelled ${appNo(a)}: ${reason}`, { kind: 'app', ref: a.id });
+    } else fail('Unknown action.', 404);
+    save();
+    return appView(a, { detail: true });
+  });
+
+  // ===== Purchase requests within the plan (PL-28, PL-119) =====
+  fx.plan = {
+    // Fill a request's lines from the PPMP lines they point at (description, unit, and the unit cost:
+    // this year's CSE price when the line is a CSE item, otherwise the plan's estimate).
+    fillPrLines(list, office, date) {
+      const fy = Number(String(date).slice(0, 4));
+      const cur = office ? currentPpmp(office, fy) : null;
+      return (Array.isArray(list) ? list : []).map((l) => {
+        const key = text(l.ppmpKey, 40);
+        if (!key) return { ...l, ppmpKey: '' };
+        const item = cur?.items.find((i) => i.key === key) || fail(cur ? 'A line is not in the office\'s current approved PPMP. Pick the lines again.' : `${officeName(office) || 'This office'} has no approved PPMP for ${fy} to pick lines from.`);
+        const blank = l.unitCost === '' || l.unitCost == null;
+        return { ...l, ppmpKey: key, description: l.description || item.description, unit: l.unit || item.unit, unitCost: blank ? priceOf(fy, item.cseCode)?.price ?? item.unitCost : l.unitCost };
+      });
+    },
+    // The block: every line is from the office's current approved PPMP, and none goes over what is left
+    // of its PPMP item, in quantity or in amount. Run when a request is submitted and when it is approved.
+    // Returns the APP reference of the lines when the year has an approved APP ('' when it has none yet).
+    checkPr(p) {
+      const office = fx.office(p.office) || fail('Pick the office this purchase is for, from the Finance offices list. A purchase request is made from that office\'s PPMP.');
+      const fy = prYear(p);
+      const cur = currentPpmp(office.code, fy);
+      if (!cur) fail(`${office.name} has no approved PPMP for ${fy}, so it cannot request a purchase yet. Prepare the office's PPMP (Finance → PPMP) and have it approved; then make the request from its lines. Nothing is bought that is not in the plan (RA 12009).`);
+      if (cur.type === 'indicative') fail(`The PPMP of ${office.name} for ${fy} is still Indicative (a forecast made with the budget proposal). Purchases start from the Final PPMP: prepare it (Finance → PPMP → Amend) and have it approved.`);
+      const app = planApp(fy);
+      const need = new Map();
+      for (const l of p.items) {
+        const item = cur.items.find((i) => i.key === l.ppmpKey) || fail(`${l.description}: this line is not from the current approved PPMP of ${office.name} (${ppmpNo(cur)}). Pick every line from the PPMP; to buy something that is not in it, the office amends its PPMP first.`);
+        const n = need.get(item.key) || { item, qty: 0, amount: 0 };
+        n.qty = round2(n.qty + l.qty);
+        n.amount = round2(n.amount + l.amount);
+        need.set(item.key, n);
+      }
+      const refs = [];
+      for (const { item, qty, amount } of need.values()) {
+        const b = balanceOf(cur, item, p.id);
+        if (app && !b.inApp) fail(`${item.description}: this line is in ${ppmpNo(cur)} but not yet in the approved APP (${appNo(app)}). The supply office consolidates an amendment of the APP (Finance → Annual procurement plan), and it is approved, before this can be requested.`);
+        if (qty > b.leftQty + 1e-9 || amount > b.leftAmount + 0.001) {
+          fail(`${item.description}: over the PPMP. ${office.name}'s plan for ${fy} has ${qtyText(Math.max(0, b.leftQty))} ${item.unit} and ${peso(Math.max(0, b.leftAmount))} left on this line; this request asks for ${qtyText(qty)} ${item.unit} and ${peso(amount)}. Ask for less, or have the office amend its PPMP (Finance → PPMP → Amend), approved by the approving officer${app ? ', and the APP amended to match' : ''}.`);
+        }
+        if (b.appRef) refs.push(b.appRef);
+      }
+      if (app) for (const l of p.items) l.appRef = appLine(app, office.code, l.ppmpKey)?.ref || '';
+      return refs.length ? [...new Set(refs)].sort().join(', ').slice(0, 120) : '';
+    },
+    // A purchase order made without a request cites its APP line: once the year has an approved APP, a real line of it.
+    appRef(ref, date) {
+      const app = planApp(Number(String(date).slice(0, 4)));
+      if (!app || !ref) return ref;
+      const line = app.lines.find((l) => l.ref.toLowerCase() === ref.toLowerCase()) || fail(`"${ref}" is not a line of the approved APP (${appNo(app)}). Give the reference number of the line, e.g. ${app.lines[0]?.ref || `APP-${app.fy}-0001`}.`);
+      return line.ref;
+    },
+    hasApp: (date) => Boolean(planApp(Number(String(date).slice(0, 4)))),
+  };
+
+  // ===== Planning against the budget (PL-04) =====
+  route('GET', '/api/finance/planning/budget', 'finance:finance.view', ({ query }) => {
+    const fy = query.fy ? year(query.fy) : fx.fy();
+    const only = String(query.office || '');
+    const allotments = fx.allotmentsFor(fy, '');
+    const byId = new Map(allotments.map((a) => [a.id, a]));
+    const obligations = D().finObligations.filter((o) => o.status === 'obligated');
+    const offices = S().offices.filter((o) => !only || o.code === only).map((o) => {
+      const p = currentPpmp(o.code, fy);
+      const cls = Object.fromEntries(ALLOTMENT_CLASSES.map((c) => [c.id, { cls: c.id, label: c.label, planned: 0, requested: 0, allocated: 0, obligated: 0 }]));
+      const codes = {};
+      const code = (c) => (codes[c] ||= { code: c, title: fx.accountTitle(c), cls: classOf(c) || '', planned: 0, requested: 0, obligated: 0 });
+      for (const i of p?.items || []) {
+        const used = usedOf(o.code, fy, i.key);
+        const c = classOf(i.code);
+        if (cls[c]) (cls[c].planned = round2(cls[c].planned + i.amount)), (cls[c].requested = round2(cls[c].requested + used.amount));
+        const r = code(i.code);
+        r.planned = round2(r.planned + i.amount);
+        r.requested = round2(r.requested + used.amount);
+      }
+      for (const x of D().finAllocations) {
+        const a = byId.get(x.allotmentId);
+        if (a && x.office === o.code && cls[a.cls]) cls[a.cls].allocated = round2(cls[a.cls].allocated + x.amount);
+      }
+      for (const ob of obligations) {
+        if ((ob.office || '') !== o.code) continue;
+        for (const l of ob.lines) {
+          const a = byId.get(l.allotmentId);
+          if (!a) continue;
+          const v = fx.lineObligated(l);
+          if (cls[a.cls]) cls[a.cls].obligated = round2(cls[a.cls].obligated + v);
+          code(l.code).obligated = round2(code(l.code).obligated + v);
+        }
+      }
+      const classes = Object.values(cls).filter((c) => c.planned || c.allocated || c.obligated).map((c) => ({ ...c, planOverAllocation: c.allocated > 0 ? round2(c.planned - c.allocated) : 0, balance: round2(c.allocated - c.obligated) }));
+      const t = (k) => sum(classes, (c) => c[k]);
+      return {
+        office: o.code, officeName: o.name, head: o.head || '',
+        ppmp: p ? { id: p.id, no: ppmpNo(p), type: p.type, typeLabel: TYPE_LABEL[p.type], total: p.total } : null,
+        classes, codes: Object.values(codes).sort((x, y) => x.code.localeCompare(y.code)),
+        planned: t('planned'), requested: t('requested'), allocated: t('allocated'), obligated: t('obligated'),
+        // A plan larger than the office's allocation cannot all be obligated: the office or the budget office acts on it.
+        over: classes.filter((c) => c.planOverAllocation > 0).map((c) => ({ cls: c.cls, amount: c.planOverAllocation })),
+      };
+    });
+    const k = (key) => sum(offices, (o) => o[key]);
+    return { fy, office: only, offices, totals: { planned: k('planned'), requested: k('requested'), allocated: k('allocated'), obligated: k('obligated') }, distributed: D().finAllocations.some((x) => byId.has(x.allotmentId)) };
+  });
+
+  // ===== Realignments: modification documents (PL-04; council defect 6) =====
+  // A realignment moves an amount from one budget line to another of the same kind (two appropriations
+  // or two allotments), fund cluster and year. It is prepared by the budget office and takes effect
+  // only when the approving officer approves it. The lines' amounts change through these documents
+  // only; each keeps its original amount, and the document keeps the amounts before and after.
+  const LEVELS = { allotment: 'Allotment', appropriation: 'Appropriation' };
+  const lineList = (level) => (level === 'appropriation' ? D().finAppropriations : D().finAllotments);
+  const lineName = (l) => `${l.ref || l.kind} (${l.cls}, ${l.pap})`;
+  const lineSnap = (l) => ({ id: l.id, ref: l.ref || l.kind, kind: l.kind, fund: l.fund, pap: l.pap, cls: l.cls, papName: S().paps.find((p) => p.code === l.pap)?.name || '' });
+  // What a line can give: an appropriation, what is not yet released; an allotment, what is neither
+  // obligated nor allocated to an office.
+  function available(level, l) {
+    if (level === 'appropriation') return round2(l.amount - fx.appropriationAllotted(l));
+    const v = fx.allotmentView(l);
+    const al = fx.allocationOf(l);
+    return al.distributed ? Math.min(v.balance, al.notAllocated.balance) : v.balance;
+  }
+  function checkRealignment(r) {
+    const list = lineList(r.level);
+    const from = fx.byId(list, r.fromId) || fail(`The ${LEVELS[r.level].toLowerCase()} to take from was not found.`);
+    const to = fx.byId(list, r.toId) || fail(`The ${LEVELS[r.level].toLowerCase()} to add to was not found.`);
+    if (from.id === to.id) fail('Pick two different lines.');
+    if (from.fy !== to.fy) fail('A realignment is within one fiscal year.');
+    if (from.fund !== to.fund) fail('A realignment is within one fund cluster.');
+    const left = available(r.level, from);
+    if (r.amount > left) fail(`${lineName(from)} can give ${peso(Math.max(0, left))} at most (${r.level === 'appropriation' ? 'the rest is already released as allotments' : 'the rest is obligated or allocated to the offices'}).`);
+    // Allotments under different appropriations: the appropriations move with them, or the allotment would be more than its appropriation.
+    const apFrom = r.level === 'allotment' && from.appropriationId ? fx.byId(D().finAppropriations, from.appropriationId) : null;
+    const apTo = r.level === 'allotment' && to.appropriationId ? fx.byId(D().finAppropriations, to.appropriationId) : null;
+    const moveAps = Boolean(apFrom && apTo && apFrom.id !== apTo.id);
+    if (apTo && !moveAps && apTo.id !== apFrom?.id) {
+      const room = round2(apTo.amount - fx.appropriationAllotted(apTo));
+      if (r.amount > room) fail(`${lineName(to)} is released against an appropriation with only ${peso(Math.max(0, room))} unreleased. Realign the appropriation first.`);
+    }
+    return { from, to, apFrom, apTo, moveAps };
+  }
+  const realignView = (r) => ({ ...r, levelLabel: LEVELS[r.level], history: history('realignment', r.id) });
+  route('GET', '/api/finance/realignments', 'finance:finance.view', ({ query }) => {
+    const fy = query.fy ? year(query.fy) : fx.fy();
+    const line = (level) => (l) => ({ ...lineSnap(l), amount: l.amount, original: l.original ?? l.amount, available: available(level, l) });
+    return {
+      fy, list: D().finRealignments.filter((r) => r.fy === fy && (!query.status || r.status === query.status)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(realignView),
+      allotments: D().finAllotments.filter((a) => a.fy === fy).map(line('allotment')), appropriations: D().finAppropriations.filter((a) => a.fy === fy).map(line('appropriation')),
+    };
+  });
+  route('GET', '/api/finance/realignments/:id', 'finance:finance.view', ({ params }) => realignView(fx.byId(D().finRealignments, params.id) || fail('Realignment not found.', 404)));
+  route('POST', '/api/finance/realignments', 'finance:finance.budget', ({ user, body }) => {
+    const level = LEVELS[body.level] ? body.level : fail('Is it a realignment of appropriations or of allotments?');
+    const r = {
+      id: randomUUID(), no: '', level, fromId: String(body.fromId || ''), toId: String(body.toId || ''), amount: fx.money(body.amount, 'Amount'),
+      date: fx.date(body.date || fx.today()), reason: text(body.reason, 500) || fail('Give the reason for the realignment.'),
+      authority: text(body.authority, 200) || fail('Cite the authority for the realignment (e.g. the board resolution or the DBM approval, with its number and date).'),
+      status: 'submitted', preparedBy: { userId: user.id, name: user.name, title: fx.signatory('budget').title }, createdAt: iso(),
+    };
+    const { from, to } = checkRealignment(r);
+    Object.assign(r, { fy: from.fy, fund: from.fund, from: lineSnap(from), to: lineSnap(to) });
+    r.no = fx.nextNo('realignment', { date: r.date });
+    D().finRealignments.push(r);
+    fx.audit(user, `Prepared realignment ${r.no}: ${peso(r.amount)} from ${lineName(from)} to ${lineName(to)}: ${r.reason}`, { kind: 'realignment', ref: r.id });
+    tell(officers('finance.approve', [user.id]), user, { kind: 'realignment.submitted', title: `${user.name} prepared budget realignment ${r.no}`, body: `${peso(r.amount)} from ${lineName(from)} to ${lineName(to)} · Waiting for your approval`, link: '/finance/#/realignments' });
+    save();
+    return realignView(r);
+  });
+  route('POST', '/api/finance/realignments/:id/:action', 'finance:finance.view', ({ user, params, body }) => {
+    const r = fx.byId(D().finRealignments, params.id) || fail('Realignment not found.', 404);
+    if (params.action === 'approve') {
+      if (!userCan(user, 'finance.approve')) fail('Only the approving officer approves a realignment.', 403);
+      if (r.status !== 'submitted') fail('Only a realignment waiting for approval can be approved.');
+      if (r.preparedBy?.userId === user.id) fail('You cannot approve a realignment you prepared.');
+      const { from, to, apFrom, apTo, moveAps } = checkRealignment(r);
+      const move = (a, b) => {
+        a.original ??= a.amount;
+        b.original ??= b.amount;
+        const before = { from: a.amount, to: b.amount };
+        a.amount = round2(a.amount - r.amount);
+        b.amount = round2(b.amount + r.amount);
+        return { before, after: { from: a.amount, to: b.amount } };
+      };
+      // The appropriations first, so the allotments never stand above them.
+      if (moveAps) r.appropriations = { from: lineSnap(apFrom), to: lineSnap(apTo), ...move(apFrom, apTo) };
+      Object.assign(r, move(from, to), { status: 'approved', approvedBy: { userId: user.id, name: user.name, title: fx.signatory('head').title, at: iso() } });
+      fx.audit(user, `Approved realignment ${r.no}: ${lineName(from)} ${peso(r.before.from)} to ${peso(r.after.from)}; ${lineName(to)} ${peso(r.before.to)} to ${peso(r.after.to)}${moveAps ? ' (their appropriations moved with them)' : ''}`, { kind: 'realignment', ref: r.id });
+      tell([r.preparedBy?.userId], user, { kind: 'realignment.approved', title: `${user.name} approved budget realignment ${r.no}`, body: `${peso(r.amount)} from ${r.from.ref} to ${r.to.ref}`, link: '/finance/#/realignments' });
+    } else if (params.action === 'cancel') {
+      if (!userCan(user, 'finance.budget') && !userCan(user, 'finance.approve')) fail('The budget office or the approving officer cancels a realignment.', 403);
+      if (r.status !== 'submitted') fail('An approved realignment is not cancelled: it is reversed by another realignment, the other way.');
+      const reason = text(body.reason, 300) || fail('Give the reason.');
+      Object.assign(r, { status: 'cancelled', cancelReason: reason, cancelledAt: iso() });
+      fx.audit(user, `Cancelled realignment ${r.no}: ${reason}`, { kind: 'realignment', ref: r.id });
+    } else fail('Unknown action.', 404);
+    save();
+    return realignView(r);
+  });
+  // An amount on a budget line changes only by a realignment once the line is in use.
+  fx.realigned = (level, id) => D().finRealignments.some((r) => r.level === level && r.status !== 'cancelled' && (r.fromId === id || r.toId === id))
+    || (level === 'appropriation' && D().finRealignments.some((r) => r.status === 'approved' && (r.appropriations?.from.id === id || r.appropriations?.to.id === id)));
+}

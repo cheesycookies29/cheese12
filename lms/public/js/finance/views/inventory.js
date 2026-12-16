@@ -78,30 +78,62 @@ export async function prListView(el, _p, query) {
   el.querySelector('#add').addEventListener('click', () => prForm());
 }
 
-export async function prForm() {
-  const items = await api.get('/api/finance/items');
-  const cols = [
-    { key: 'itemId', label: 'Stock item (or describe below)', type: 'select', options: (v) => html`<option value="">Not a stock item</option>${items.map((i) => option(i.id, `${i.stockNo} · ${i.description} (${i.unit})`, i.id === v))}`, width: '30%' },
-    { key: 'description', label: 'Description', type: 'text' },
-    { key: 'unit', label: 'Unit', type: 'text', width: '80px' },
-    { key: 'qty', label: 'Qty', type: 'number', step: '1', width: '80px' },
+// A purchase request is made from the office's current approved PPMP: every line is picked from the plan, and
+// the server refuses a request that goes over what is left of a line (procurement planning, PL-28 and PL-119).
+export async function prForm({ office = '' } = {}) {
+  let plan = null; // the office's current approved PPMP for the year of the request, with what is left of each line
+  const cols = () => [
+    { key: 'ppmpKey', label: 'Line of the PPMP', type: 'select', options: (v) => html`<option value="">Pick a line…</option>${(plan?.items || []).map((i) => option(i.key, `${i.description} · ${Math.max(0, i.leftQty)} ${i.unit} left (${money(Math.max(0, i.leftAmount))})`, i.key === v))}`, width: '56%' },
+    { key: 'qty', label: 'Qty', type: 'number', step: 'any', width: '90px' },
     { key: 'unitCost', label: 'Est. unit cost', type: 'number' },
   ];
   const m = modal({
     title: 'New purchase request', wide: true, submitLabel: 'Submit',
-    body: html`<div class="grid"><label class="field"><span>Office</span><select name="office">${officeOptions('', { blank: '' })}</select></label><label class="field"><span>Fund cluster</span><select name="fund">${fundOptions(fin.settings.funds[0])}</select></label><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label>
+    body: html`<div class="grid"><label class="field"><span>Office</span><select name="office" required>${officeOptions(office, { blank: 'Pick the office…' })}</select></label><label class="field"><span>Fund cluster</span><select name="fund">${fundOptions(fin.settings.funds[0])}</select></label><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label>
       <label class="field span-3"><span>Purpose</span><input name="purpose" required /></label><label class="field"><span>Your position</span><input name="requesterTitle" /></label>
-      <label class="field span-2"><span>APP reference</span><input name="appRef" id="pr-app" required maxlength="120" placeholder="e.g. APP 2027, item 14" /><span class="hint">The line of the approved Annual Procurement Plan this purchase is under. Nothing is bought outside the APP (RA 12009); ask the supply office if you do not know it.</span></label></div>
-      <h3 class="sub-h">Items</h3>${linesTable('pr-lines', cols, [], { total: true })}
+      <label class="field span-2" id="pr-app-field" hidden><span>APP reference</span><input name="appRef" id="pr-app" maxlength="120" placeholder="e.g. APP 2027, item 14" /><span class="hint">The year has no approved APP in ATLAS yet, so type the line of the approved Annual Procurement Plan this purchase is under. Ask the supply office if you do not know it.</span></label></div>
+      <div id="pr-plan"></div>
       ${formLink('T-32', { lead: 'The procurement forms (PPMP, PR, RFQ…):', block: true })}`,
     async onSubmit(form) {
-      const body = { ...formData(form), submit: true, items: readLines(form, 'pr-lines') };
+      const body = { ...formData(form), submit: true, items: readLines(form, 'pr-lines').filter((l) => l.ppmpKey) };
+      if (!plan?.usable) throw new Error('This office has no approved PPMP to request from yet.');
+      if (!body.items.length) throw new Error('Pick at least one line of the PPMP.');
       const p = await api.post('/api/finance/prs', body);
       toast(`PR ${p.no} submitted.`);
       location.hash = `#/prs/${p.id}`;
     },
   });
-  wireLines(m.form, 'pr-lines', (rows) => `Estimated total ${money(rows.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.unitCost) || 0), 0))}`);
+  const box = m.form.querySelector('#pr-plan');
+  const appField = m.form.querySelector('#pr-app-field');
+  // The lines to pick from follow the office and the year of the request.
+  async function load() {
+    const v = formData(m.form);
+    const year = (v.date || today()).slice(0, 4);
+    plan = v.office ? await api.get(`/api/finance/ppmps/current?office=${encodeURIComponent(v.office)}&fy=${year}`) : null;
+    appField.hidden = !plan?.usable || Boolean(plan.app);
+    m.form.querySelector('#pr-app').required = !appField.hidden;
+    if (!plan) return mount(box, html`<p class="notice info">Pick the office. Its approved PPMP gives the lines you can request.</p>`);
+    if (!plan.ppmp) return mount(box, html`<div class="notice bad"><p><strong>${plan.officeName} has no approved PPMP for ${year}.</strong> A purchase is requested from the office's plan, so it cannot be requested yet. ${plan.open ? html`Its PPMP ${plan.open.no} is ${plan.open.status === 'draft' ? 'still a draft' : 'waiting for approval'}.` : html`Prepare the office's PPMP first.`} <a href="#/ppmp" data-close-modal>Open PPMP</a></p></div>`);
+    if (!plan.usable) return mount(box, html`<div class="notice bad"><p><strong>The PPMP of ${plan.officeName} for ${year} is still Indicative.</strong> Purchases start from the Final PPMP. <a href="#/ppmp/${plan.ppmp.id}" data-close-modal>Open ${plan.ppmp.no}</a> and choose Amend.</p></div>`);
+    mount(box, html`<h3 class="sub-h">Items, from ${plan.ppmp.no} (${plan.ppmp.typeLabel})</h3>
+      <p class="muted small">Pick each item from the office's plan. A request cannot ask for more than is left of a line, in quantity or in amount; to buy more, or something that is not in the plan, the office amends its PPMP first.${plan.app ? ` The APP reference comes from the lines (${plan.app.no}).` : ''}</p>
+      ${linesTable('pr-lines', cols(), [], { total: true })}`);
+    wireLines(m.form, 'pr-lines', (rows) => `Estimated total ${money(rows.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.unitCost) || 0), 0))}`);
+    return undefined;
+  }
+  m.form.addEventListener('change', (e) => {
+    if (['office', 'date'].includes(e.target.name)) return load();
+    if (e.target.dataset.k !== 'ppmpKey') return undefined;
+    // Picking a line fills its estimated unit cost: this year's CSE price, or the plan's estimate.
+    const item = plan?.items.find((i) => i.key === e.target.value);
+    const tr = e.target.closest('tr');
+    if (item) tr.querySelector('[data-k="unitCost"]').value = item.price;
+    tr.querySelector('[data-k="qty"]').max = item ? Math.max(0, item.leftQty) : '';
+    tr.querySelector('[data-k="unitCost"]').dispatchEvent(new Event('input', { bubbles: true }));
+    return undefined;
+  });
+  m.form.addEventListener('click', (e) => e.target.closest('[data-close-modal]') && m.close());
+  await load();
 }
 
 export async function prView(el, params) {
@@ -127,7 +159,8 @@ export async function prView(el, params) {
       ${['draft', 'submitted', 'approved'].includes(p.status) && (mine || can('finance.procure') || can('finance.approve')) ? html`<button class="btn danger ghost" data-a="cancel">Cancel</button>` : ''}`, can('finance.view') ? ['/prs', 'Purchase requests'] : ['/me/requests', 'Supply & purchase requests'])}
     <section class="card">${infoGrid([['Purpose', p.purpose], ['APP reference', p.appRef || html`<span class="muted">Not given yet (needed to submit)</span>`], ['Requested by', `${p.requestedBy.name}${p.requestedBy.title ? `, ${p.requestedBy.title}` : ''}`], ['Approved by', p.approvedBy ? `${p.approvedBy.name}, ${p.approvedBy.title}` : '—'], p.poNos.length && ['Purchase orders', html`${p.poNos.map((o) => html`<a href="#/pos/${o.id}">PO ${o.no}</a> `)}`], p.cancelReason && ['Cancelled', p.cancelReason]])}</section>
     <section class="card"><table class="table compact"><thead><tr><th>Unit</th><th>Description</th><th class="num">Qty</th><th class="num">Est. unit cost</th><th class="num">Est. cost</th></tr></thead>
-      <tbody>${p.items.map((i) => html`<tr><td>${i.unit}</td><td>${i.description}</td><td class="num">${i.qty}</td>${amt(i.unitCost)}${amt(i.amount)}</tr>`)}</tbody><tfoot><tr><td colspan="4">Total</td>${amt(p.total, { strong: true })}</tr></tfoot></table></section>`);
+      <tbody>${p.items.map((i) => html`<tr><td>${i.unit}</td><td>${i.description}${i.appRef ? html`<small>${i.appRef}</small>` : i.ppmpKey ? '' : html`<small>Not from a PPMP line</small>`}</td><td class="num">${i.qty}</td>${amt(i.unitCost)}${amt(i.amount)}</tr>`)}</tbody><tfoot><tr><td colspan="4">Total</td>${amt(p.total, { strong: true })}</tr></tfoot></table>
+      ${p.items.every((i) => i.ppmpKey) ? html`<p class="muted small">Every line is from the office's PPMP. A request that goes over what is left of a line is refused when it is submitted and when it is approved.</p>` : html`<p class="muted small">This request has lines that are not from the office's PPMP, so it cannot be submitted or approved. Cancel it and make a new request from the PPMP.</p>`}</section>`);
   el.onclick = (e) => {
     const b = e.target.closest('[data-a]');
     if (!b) return;

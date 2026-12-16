@@ -187,6 +187,7 @@ export function emptyData() {
     finJournals: [], // journal entry vouchers (posted or draft)
     finAppropriations: [], finAllotments: [], finAllocations: [], finNcas: [], finObligations: [], // budget: allotments, their allocations to offices, ORS/BURS
     finItems: [], finStock: [], finPrs: [], finPos: [], finIars: [], finRis: [], finCounts: [], // procurement and inventory
+    finPriceList: [], finPpmps: [], finApps: [], finRealignments: [], // procurement planning: CSE prices, PPMPs, APPs; budget realignment documents
     finProperty: [], finDepRuns: [], // PPE and semi-expendable property
     finDvs: [], finLddaps: [], finLiquidations: [], finRemittances: [], finBankRecons: [], // disbursement
     finBooklets: [], finReceipts: [], finRcds: [], finRevenueTargets: [], // revenue
