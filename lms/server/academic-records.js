@@ -16,6 +16,7 @@
 // prepare it. An administrator's account holds every permission, so it is never the second person.
 import { randomUUID, createHash } from 'node:crypto';
 import { HttpError, text, DATE_RE } from './util.js';
+import { nextNumber } from './numbering.js';
 import { userCan } from '../shared/roles.js';
 import {
   DEFAULT_GRADUATION, GRADUATION_STATUS, remarkProblems, renderRemark, longDate, honorsSuggestion,
@@ -343,7 +344,8 @@ export function registerAcademicRecordRoutes(route, ctx, h) {
     if (!b || b.campusId !== campusId) fail('Batch not found.', 404);
     return b;
   };
-  const nextBatchNo = () => `OR-${new Date().getFullYear()}-${String(data().legacyBatches.filter((b) => b.no.startsWith(`OR-${new Date().getFullYear()}-`)).length + 1).padStart(4, '0')}`;
+  // From the numbering counter: a number is never given twice, even after batches are removed.
+  const nextBatchNo = () => nextNumber(data(), 'legacyBatch', { date: today() });
 
   // Nothing is saved: the rows that are fine, the rows refused and why, the subject codes not in the catalog.
   route('POST', '/api/academic/legacy/preview', 'academic:academic.records', ({ user, body, campusId }) => {

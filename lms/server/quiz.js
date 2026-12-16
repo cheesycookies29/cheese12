@@ -279,7 +279,10 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
     const cursor = locked ? Math.min(attempt.cursor || 0, Math.max(0, qs.length - 1)) : 0;
     if (!late) {
       for (const q of locked ? qs.slice(cursor, cursor + 1) : qs) if (body.answers && q.id in body.answers) attempt.answers[q.id] = cleanAnswer(q, body.answers[q.id]);
-      if (locked && body.next && cursor < qs.length - 1) attempt.cursor = cursor + 1;
+      // "Next" names the question it leaves (at): a second click or a repeated request for a question
+      // already left moves nothing, so no question is skipped unseen.
+      const stale = body.at != null && Number(body.at) !== cursor;
+      if (locked && body.next && !stale && cursor < qs.length - 1) attempt.cursor = cursor + 1;
     }
     if (body.submit || late) {
       attempt.submittedAt = late ? attempt.deadline : ctx.now().toISOString();

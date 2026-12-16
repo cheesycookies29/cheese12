@@ -339,7 +339,7 @@ export function writeTar(entries) {
 export const gzipTar = (entries) => gzipSync(writeTar(entries));
 
 // ----- Moodle course backups (.mbz) -----
-export const MBZ_LIMITS = { unpackedBytes: 150 * 1024 * 1024, entries: 20000, items: 400, quizzes: 60, filesBytes: 60 * 1024 * 1024 };
+export const MBZ_LIMITS = { unpackedBytes: 150 * 1024 * 1024, entries: 20000, items: 400, quizzes: 60, filesBytes: 60 * 1024 * 1024, xmlBytes: 16 * 1024 * 1024 };
 // Components of files people (not the teacher) made: never imported.
 const PEOPLES_FILES = /^(user|assignsubmission_|assignfeedback_|mod_forum|mod_glossary|mod_data|mod_workshop|mod_wiki|question$|mod_quiz$|block_)/;
 const SKIP_WHY = {
@@ -380,7 +380,14 @@ export function readMbz(buf) {
 // items: { kind: 'lesson'|'link'|'file'|'task'|'quiz', title, section, body?, url?, description?, file?, points?, questions?, quiz? }.
 // file: { name, mime, size, path } (the bytes stay in `files`, read at import).
 export function mbzPlan(files) {
-  const xml = (p, what) => (files.has(p) ? parseXml(files.get(p).toString('utf8'), { what }) : null);
+  // The XML read from one backup is bounded as a whole, so one upload cannot keep the server reading for long.
+  let xmlRead = 0;
+  const xml = (p, what) => {
+    if (!files.has(p)) return null;
+    xmlRead += files.get(p).length;
+    if (xmlRead > MBZ_LIMITS.xmlBytes) bad(`The backup's course data is larger than ${MBZ_LIMITS.xmlBytes / 1024 / 1024} MB. Make a backup of fewer topics at a time, or without the question bank's unused questions.`);
+    return parseXml(files.get(p).toString('utf8'), { what });
+  };
   const info = kid(kid(xml('moodle_backup.xml', 'moodle_backup.xml'), 'moodle_backup'), 'information');
   if (!info) bad('moodle_backup.xml has no <information>: this is not a Moodle course backup.');
   const plan = { title: nul(textAt(info, 'original_course_fullname')) || 'Moodle course', release: textAt(info, 'moodle_release'), items: [], skipped: [], notes: [], studentData: { found: false, notes: [] } };

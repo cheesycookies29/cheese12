@@ -303,9 +303,14 @@ export function registerLearnGradingRoutes(route, ctx, { resultFor }) {
     const ids = new Set(d.sections.filter((s) => s.termId === term.id).map((s) => s.id));
     const locked = d.gradeSheets.filter((g) => ids.has(g.sectionId) && LOCKING.includes(g.status)).length;
     if (locked) fail(`${locked} grade sheet${locked === 1 ? ' of this term is' : 's of this term are'} submitted, approved or posted: its policy can no longer change.`);
+    // Final grades given in Learn lock a class's weights too (classLock): re-weighting it would no longer match the grade the student was shown.
+    const graded = d.sections.filter((s) => ids.has(s.id) && classLock(d, s)).length;
+    if (graded) fail(`Final grades are already given in ${graded} class${graded === 1 ? '' : 'es'} of this term: its policy can no longer change, unless those final grades are removed first.`);
     const reason = text(body.reason, 500);
     if (reason.length < 10) fail('Say why the current policy should apply to this running term (at least 10 characters).');
     const snap = termPolicy(d, term.id, today());
+    const weightsOf = (sectionId) => summary(effectiveTypes(d, sectionId, today()));
+    const before = new Map([...ids].map((id) => [id, weightsOf(id)]));
     const from = `${describeLimits(snap, snap.types)} Weights: ${summary(snap.types)}.`;
     Object.assign(snap, policyCopy(d));
     (snap.history ||= []).push({ at: iso(), by: user.name, action: 'Re-applied the school\'s current policy', reason, from });
@@ -316,12 +321,26 @@ export function registerLearnGradingRoutes(route, ctx, { resultFor }) {
       const problems = snap.mode === 'class' ? checkClassTypes(snap, snap.types, rec.types).problems : ['The school now sets the weights for this term.'];
       if (!problems.length) continue;
       const used = rec.types.filter((x) => x.own && d.assignments.some((y) => y.sectionId === rec.sectionId && y.typeId === x.id));
-      if (used.length && snap.mode === 'class') continue; // still in use: kept, the teacher is told to fix them
+      if (used.length && snap.mode === 'class') { // still in use: kept, the teacher is told to fix them
+        if (section?.teacherId) ctx.notify?.([section.teacherId], { system: 'lms', kind: 'grade.weights', title: `Your weights in ${label(section)} no longer fit the school's policy`, body: `${problems[0]} Your activities still use the type${used.length === 1 ? '' : 's'} ${used.map((x) => x.name).join(', ')}, so the weights were kept: set them again under Grades.`.slice(0, 400), link: `/lms/#/classes/${section.id}/grades` }, { actorId: user.id });
+        continue;
+      }
       rec.history.push({ at: iso(), by: user.name, byId: user.id, from: summary(rec.types), to: `the school's weights (${summary(snap.types)})`, reason: `Policy re-applied to the term: ${problems[0]}`, scoresBefore: scoresIn(d, rec.sectionId) });
       rec.types = null;
       if (section?.teacherId) told.push([section, problems[0]]);
     }
     for (const [section, why] of told) ctx.notify?.([section.teacherId], { system: 'lms', kind: 'grade.weights', title: `Your weights in ${label(section)} went back to the school's`, body: why, link: `/lms/#/classes/${section.id}/grades` }, { actorId: user.id });
+    // Students of every class that already has scores are told when its weights changed, as when their teacher changes them.
+    let classesChanged = 0;
+    for (const id of ids) {
+      const now = weightsOf(id);
+      if (now === before.get(id)) continue;
+      classesChanged += 1;
+      if (!scoresIn(d, id)) continue;
+      const section = d.sections.find((x) => x.id === id);
+      const students = d.enrollments.filter((e) => e.sectionId === id && e.status === 'enrolled').map((e) => e.studentId);
+      ctx.notify?.(students, { system: 'lms', kind: 'grade.weights', title: `The school changed how your grade is weighted in ${label(section)}`, body: `Now: ${now}`, link: `/lms/#/classes/${id}/grades` }, { actorId: user.id });
+    }
     ctx.audit({ kind: 'change', system: 'admin', action: `Re-applied the grading policy to ${term.name}`, actor: user, target: { id: term.id, name: term.name }, ip, agent, changes: [{ field: 'Grading policy', from, to: `${describeLimits(snap, snap.types)} Weights: ${summary(snap.types)}.` }], detail: `${reason}${told.length ? ` · ${told.length} class${told.length === 1 ? '' : 'es'} back to the school's weights` : ''}`.slice(0, 400) });
     save();
     return termRow(term);

@@ -34,9 +34,17 @@ const SERIES = {
     const refs = (data.ldApplications || []).map((a) => a.no).filter(Boolean);
     return { used: new Set(refs), seed: () => refs.filter((r) => String(r).includes(date.slice(0, 4))).reduce((m, r) => Math.max(m, trailing(r)), 0) };
   },
+  // Old-records batches (Academic, server/academic-records.js): a batch number is never given twice,
+  // even after batches are removed (the demo's, say). Continues after the highest of this year's.
+  legacyBatch: (data, date) => {
+    const refs = (data.legacyBatches || []).map((b) => b.no).filter(Boolean);
+    return { used: new Set(refs), seed: () => refs.filter((r) => String(r).includes(date.slice(0, 4))).reduce((m, r) => Math.max(m, trailing(r)), 0) };
+  },
 };
+// A series with a fixed format (not one of Settings → Numbering).
+const FIXED_FORMATS = { legacyBatch: 'OR-{YYYY}-{N4}' };
 
-export function nextNumber(data, kind, { date = localDate(), format = data.settings?.numbering?.[kind] || DEFAULT_NUMBERING[kind] } = {}) {
+export function nextNumber(data, kind, { date = localDate(), format = FIXED_FORMATS[kind] || data.settings?.numbering?.[kind] || DEFAULT_NUMBERING[kind] } = {}) {
   const { used, seed } = SERIES[kind](data, date);
   const key = seriesKey(format, date);
   data.counters ||= {};

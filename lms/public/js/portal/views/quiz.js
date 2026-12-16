@@ -443,6 +443,7 @@ function takeQuiz(el, q, cls) {
   let pending = null;
   let saving = Promise.resolve();
   let done = false;
+  let moving = false; // Next was pressed and is being saved
   const read = (x) => {
     if (x.type === 'multiple') return [...form.querySelectorAll(`input[name="${x.id}"]:checked`)].map((i) => i.value);
     if (x.type === 'truefalse') {
@@ -456,7 +457,7 @@ function takeQuiz(el, q, cls) {
     clearTimeout(pending);
     for (const x of qs) answers[x.id] = read(x);
     saveState.textContent = submit ? 'Submitting…' : 'Saving…';
-    saving = saving.then(() => api.put(`/api/attempts/${at.id}`, { answers, submit, ...(next ? { next: true } : {}) })).then(
+    saving = saving.then(() => api.put(`/api/attempts/${at.id}`, { answers, submit, ...(next ? { next: true, at: first } : {}) })).then(
       () => (saveState.textContent = 'All answers saved.'),
       (err) => {
         saveState.textContent = err.message;
@@ -509,7 +510,9 @@ function takeQuiz(el, q, cls) {
     // No going back: the answer is saved, the server moves on, and the next question is fetched.
     const v = read(qs[0]);
     const blank = Array.isArray(v) ? !v.length : v === null || v === '';
+    if (moving) return; // a second click while the first is on its way
     if (blank && !(await confirmDialog('You have not answered this question, and you cannot come back to it. Go to the next question?', { confirmLabel: 'Next question', danger: false, title: 'No answer yet' }))) return;
+    moving = true;
     try {
       await save(false, true);
       if (done) return;
@@ -517,6 +520,7 @@ function takeQuiz(el, q, cls) {
       teardown();
       quizView(el, { id: q.id });
     } catch (err) {
+      moving = false;
       toast(err.message, 'error');
     }
   });

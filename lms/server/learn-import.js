@@ -18,6 +18,8 @@ import { parseCsv } from '../shared/csv.js';
 import { validateQuestions, quizPoints } from './quiz.js';
 import { parseMoodleXml, readMbz, mbzPlan } from './moodle-formats.js';
 import { effectiveTypes } from './learn-grading.js';
+import { moduleOn } from '../shared/modules.js';
+import { removeAssignment } from './references.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -101,21 +103,53 @@ export function registerLearnImportRoutes(route, ctx, { access }) {
   };
   const label = (s) => `${data().courses.find((c) => c.id === s.courseId)?.code || '?'} ${s.name}`;
 
+  // Reading a large file takes the server a moment, so a teacher reads one file at a time, and the
+  // work pauses between its steps to let other people's requests through.
+  const reading = new Set();
+  const pause = () => new Promise((resolve) => setImmediate(resolve));
+  async function oneAtATime(user, work) {
+    if (reading.has(user.id)) fail('Your last file is still being read. Wait for it to finish, then try again.', 429);
+    reading.add(user.id);
+    try {
+      return await work();
+    } finally {
+      reading.delete(user.id);
+    }
+  }
   // Read and plan the file (the same for the preview and the import).
-  function planFor(kind, body) {
+  async function planFor(kind, body) {
     if (!KINDS[kind]) fail('Pick what kind of file to import.');
     const bytes = fileBytes(kind, body);
     const fileName = text(body.file?.name, 200).replace(/[\\/:*?"<>|]+/g, '_') || 'file';
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     let plan;
     let files = null;
+    await pause();
     if (kind === 'mbz') {
       files = readMbz(bytes);
+      await pause();
       plan = mbzPlan(files);
     } else if (kind === 'questions') plan = questionsPlan(bytes.toString('utf8'), body.title, fileName);
     else plan = csvPlan(bytes.toString('utf8'));
+    await pause();
+    checkQuizzes(plan);
+    await pause();
     return { plan, files, fileName, size: bytes.length, sha256 };
   }
+  // What the teacher's switched-off modules leave out: an import makes nothing its own screens could not.
+  const GROUP_MODULE = { lessons: 'lessons', resources: 'resources', activities: 'assignments' };
+  const GROUP_OFF = { resources: 'Resources is switched off for teachers: the links and files in this file are left out.', activities: 'Activities & quizzes is switched off for teachers: the assignments and quizzes in this file are left out.' };
+  function allowed(plan, inc) {
+    const out = { ...inc };
+    for (const g of ['resources', 'activities']) {
+      if (moduleOn(data().modules, GROUP_MODULE[g], 'teacher')) continue;
+      out[g] = false;
+      if (plan.items.some((x) => GROUP[x.kind] === g)) plan.notes.unshift(GROUP_OFF[g]);
+    }
+    return out;
+  }
+  // The same file already imported into this class (and not undone): the teacher is warned first.
+  const earlier = (sectionId, sha256) => data().courseImports.filter((x) => x.sectionId === sectionId && x.sha256 === sha256 && !x.undoneAt).sort((x, y) => y.at.localeCompare(x.at)).map((x) => ({ id: x.id, at: x.at, by: x.by }));
   // Questions are checked as the quiz builder checks them: any it refuses are left out, with why.
   function checkQuizzes(plan) {
     for (const item of plan.items.filter((x) => x.kind === 'quiz')) {
@@ -151,67 +185,82 @@ export function registerLearnImportRoutes(route, ctx, { access }) {
     skipped: plan.skipped.slice(0, 300), notes: [...new Set(plan.notes)].slice(0, 100), studentData: plan.studentData,
   });
 
-  route('POST', '/api/classes/:id/import/preview', 'teacher', ({ user, params, body }) => {
+  route('POST', '/api/classes/:id/import/preview', 'teacher', ({ user, params, body }) => oneAtATime(user, async () => {
     teacherOf(user, params.id);
     const kind = String(body.kind || '');
-    const p = planFor(kind, body);
-    checkQuizzes(p.plan);
-    return previewOf(kind, p, include(body));
-  }, { module: 'lessons', audit: false, body: IMPORT_BODY });
+    const p = await planFor(kind, body);
+    const a = teacherOf(user, params.id); // read again: the file took a moment
+    return { ...previewOf(kind, p, allowed(p.plan, include(body))), already: earlier(a.section.id, p.sha256) };
+  }), { module: 'lessons', audit: false, body: IMPORT_BODY });
 
-  route('POST', '/api/classes/:id/import', 'teacher', ({ user, params, body, ip, agent }) => {
-    const a = teacherOf(user, params.id);
-    const d = data();
+  route('POST', '/api/classes/:id/import', 'teacher', ({ user, params, body, ip, agent }) => oneAtATime(user, async () => {
+    teacherOf(user, params.id);
     const kind = String(body.kind || '');
-    const p = planFor(kind, body);
-    checkQuizzes(p.plan);
-    const inc = include(body);
+    const p = await planFor(kind, body);
+    const a = teacherOf(user, params.id); // read again: the file took a moment
+    const d = data();
+    const sectionId = a.section.id;
+    const inc = allowed(p.plan, include(body));
     const items = p.plan.items.filter((x) => inc[GROUP[x.kind]]);
     if (!items.length) fail('Nothing to import: everything in this file is left out, or you unticked it.');
-    const sectionId = a.section.id;
+    const same = earlier(sectionId, p.sha256);
+    if (same.length && body.again !== true) fail(`This same file was already imported into this class (${same[0].at.slice(0, 10)}, by ${same[0].by}). Importing it again makes a second copy of everything: undo the earlier import first, or confirm that you want it twice.`, 409);
     const types = effectiveTypes(d, sectionId, ctx.today()).filter((x) => x.active !== false);
     const typeFor = (want) => (types.find((x) => x.id === want) || types.find((x) => x.id === 'task') || types[0])?.id || '';
-    const nextOrder = (list) => Math.max(0, ...list.filter((x) => x.sectionId === sectionId).map((x) => x.order || 0)) + 1;
+    const order = {};
+    const nextOrder = (key) => (order[key] = (order[key] ?? Math.max(0, ...d[key].filter((x) => x.sectionId === sectionId).map((x) => x.order || 0))) + 1);
     const created = { lessons: [], resources: [], assignments: [], files: [] };
     const skipped = [...p.plan.skipped];
     const importId = randomUUID();
     const stamp = { importId, createdAt: iso() };
+    // Every record is made and checked first; the class changes only once all of them are fine,
+    // so an import either comes in whole (and can be undone) or leaves the class as it was.
+    const todo = []; // [collection, record, file to save first]
     for (const x of items) {
-      const where = x.section ? `${x.section}: ` : '';
-      if (x.kind === 'lesson') {
-        const l = { id: randomUUID(), sectionId, title: text(x.title, 200), body: text(x.body, 20000), link: /^https?:\/\//i.test(x.link || '') ? text(x.link, 500) : '', published: false, order: nextOrder(d.lessons), ...stamp };
-        d.lessons.push(l);
-        created.lessons.push(l.id);
-      } else if (x.kind === 'link') {
-        const r = { id: randomUUID(), sectionId, title: text(x.title, 200), description: text(x.description, 2000), published: false, createdBy: user.name, order: nextOrder(d.resources), kind: 'link', url: text(x.url, 1000), category: /youtu\.?be|vimeo/.test(x.url) ? 'video' : 'link', ...stamp };
-        d.resources.push(r);
-        created.resources.push(r.id);
-      } else if (x.kind === 'file') {
-        let f;
-        try {
-          f = ctx.files.save({ name: x.file.name, type: x.file.mime, data: p.files.get(x.file.path).toString('base64') }, { sectionId, owner: user });
-        } catch (err) {
-          skipped.push({ what: `${where}${x.file.name}`, why: err.message });
+      if (x.kind === 'lesson') todo.push(['lessons', { id: randomUUID(), sectionId, title: text(x.title, 200), body: text(x.body, 20000), link: /^https?:\/\//i.test(x.link || '') ? text(x.link, 500) : '', published: false, ...stamp }]);
+      else if (x.kind === 'link') todo.push(['resources', { id: randomUUID(), sectionId, title: text(x.title, 200), description: text(x.description, 2000), published: false, createdBy: user.name, kind: 'link', url: text(x.url, 1000), category: /youtu\.?be|vimeo/.test(x.url) ? 'video' : 'link', ...stamp }]);
+      else if (x.kind === 'file') {
+        if (!p.files?.get(x.file.path)) {
+          skipped.push({ what: `${x.section ? `${x.section}: ` : ''}${x.file.name}`, why: 'its content is missing from the backup' });
           continue;
         }
-        const r = { id: randomUUID(), sectionId, title: text(x.title, 200) || f.name, description: text(x.description, 2000), published: false, createdBy: user.name, order: nextOrder(d.resources), kind: 'file', fileId: f.id, category: f.category, ...stamp };
-        d.resources.push(r);
-        created.resources.push(r.id);
-        created.files.push(f.id);
-      } else if (x.kind === 'task') {
-        const task = { id: randomUUID(), sectionId, kind: 'task', typeId: typeFor('task'), title: text(x.title, 200), instructions: text(x.body, 20000), opensAt: '', dueAt: '', points: Math.min(1000, Math.max(1, Number(x.points) || 100)), allowLate: false, inClass: false, published: false, ...stamp };
-        d.assignments.push(task);
-        created.assignments.push(task.id);
-      } else if (x.kind === 'quiz') {
+        todo.push(['resources', { id: randomUUID(), sectionId, title: text(x.title, 200), description: text(x.description, 2000), published: false, createdBy: user.name, kind: 'file', ...stamp }, x]);
+      } else if (x.kind === 'task') todo.push(['assignments', { id: randomUUID(), sectionId, kind: 'task', typeId: typeFor('task'), title: text(x.title, 200), instructions: text(x.body, 20000), opensAt: '', dueAt: '', points: Math.min(1000, Math.max(1, Number(x.points) || 100)), allowLate: false, inClass: false, published: false, ...stamp }]);
+      else if (x.kind === 'quiz') {
         const questions = validateQuestions(x.questions);
-        const quiz = {
+        todo.push(['assignments', {
           id: randomUUID(), sectionId, kind: 'quiz', typeId: typeFor('short-quiz'), title: text(x.title, 200), instructions: text(x.body, 20000), opensAt: '', dueAt: '', allowLate: false, inClass: false, published: false,
           quiz: { timeLimit: x.quiz?.timeLimit || 0, attempts: x.quiz?.attempts ?? 1, shuffle: Boolean(x.quiz?.shuffle), showResults: 'after_close' }, questions, points: quizPoints(questions), ...stamp,
-        };
-        d.assignments.push(quiz);
-        created.assignments.push(quiz.id);
+        }]);
       }
     }
+    try {
+      for (const [key, rec, x] of todo) {
+        if (x) {
+          let f;
+          try {
+            f = ctx.files.save({ name: x.file.name, type: x.file.mime, data: p.files.get(x.file.path).toString('base64') }, { sectionId, owner: user });
+          } catch (err) {
+            if (!(err instanceof HttpError)) throw err;
+            skipped.push({ what: `${x.section ? `${x.section}: ` : ''}${x.file.name}`, why: err.message }); // a file ATLAS does not take: left out, the rest comes in
+            rec.left = true;
+            continue;
+          }
+          Object.assign(rec, { title: rec.title || f.name, fileId: f.id, category: f.category });
+          created.files.push(f.id);
+        }
+        if (key !== 'assignments') rec.order = nextOrder(key);
+      }
+    } catch (err) {
+      for (const id of created.files) ctx.files.remove(id); // nothing of a failed import stays behind
+      throw err;
+    }
+    for (const [key, rec] of todo) {
+      if (rec.left) continue;
+      d[key].push(rec);
+      created[key].push(rec.id);
+    }
+    if (!created.lessons.length && !created.resources.length && !created.assignments.length) fail('Nothing was imported: none of the files in it can be kept in ATLAS.');
     const made = counts(items);
     const log = {
       id: importId, sectionId, termId: a.section.termId, campusId: a.section.campusId, kind, fileName: p.fileName, size: p.size, sha256: p.sha256, title: text(p.plan.title, 200),
@@ -223,7 +272,7 @@ export function registerLearnImportRoutes(route, ctx, { access }) {
     ctx.audit({ kind: 'change', system: 'learn', action: `Imported ${KINDS[kind].replace(/^M/, 'a M').replace(/^CSV/, 'a CSV')} into a class`, actor: user, target: { id: sectionId, name: label(a.section) }, ip, agent, detail: `${p.fileName} (${mb(p.size)}, sha256 ${p.sha256.slice(0, 16)}…): ${made.lessons} lessons, ${made.links + created.files.length} resources, ${made.tasks} assignments, ${made.quizzes} quizzes (${made.questions} questions), all as drafts; ${skipped.length} left out${p.plan.studentData.found ? '; student data in the file not imported' : ''}`.slice(0, 400) });
     save();
     return { ...logView(log), imported: true };
-  }, { module: 'lessons', audit: false, body: IMPORT_BODY });
+  }), { module: 'lessons', audit: false, body: IMPORT_BODY });
 
   const logView = (l) => ({ id: l.id, kind: l.kind, kindLabel: KINDS[l.kind], fileName: l.fileName, size: l.size, sha256: l.sha256, title: l.title, at: l.at, by: l.by, counts: l.counts, skipped: l.skipped, notes: l.notes, studentData: l.studentData, undoneAt: l.undoneAt, undoneBy: l.undoneBy || '', kept: l.kept || [] });
   route('GET', '/api/classes/:id/imports', 'teacher', ({ user, params }) => {
@@ -251,7 +300,7 @@ export function registerLearnImportRoutes(route, ctx, { access }) {
         kept.push(x.title);
         continue;
       }
-      d.assignments.splice(d.assignments.indexOf(x), 1);
+      removeAssignment(d, x.id, ctx.files); // with its access code and page-leave log
     }
     Object.assign(log, { undoneAt: iso(), undoneBy: user.name, kept });
     ctx.audit({ kind: 'change', system: 'learn', action: 'Undid an import into a class', actor: user, target: { id: log.sectionId, name: label(a.section) }, ip, agent, detail: `${log.fileName}${kept.length ? ` · kept (students' work in them): ${kept.join(', ')}` : ''}`.slice(0, 400) });
@@ -264,4 +313,5 @@ const IMPORT_BODY = {
   kind: t.oneOf('questions', 'mbz', 'csv'), title: t.str(200),
   file: t.obj({ name: t.str(300), type: t.str(200), data: t.str(Math.ceil((IMPORT_LIMITS.mbzBytes * 4) / 3) + 2 * 1024 * 1024) }), // a little over the limit, so its own message is shown
   include: t.obj({ lessons: t.bool(), resources: t.bool(), activities: t.bool() }),
+  again: t.bool(), // the same file was imported before, and the teacher wants it twice
 };

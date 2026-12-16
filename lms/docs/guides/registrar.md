@@ -220,7 +220,7 @@ The result: each posted grade goes to the student's permanent record and is lock
 3. Type the **Corrected final grade (%)**, or choose *Dropped* under **Or mark**. Write the **Reason**.
 4. Choose **Ask for approval**.
 
-The result: the change waits under **Grade changes** until the dean approves or rejects it. Someone other than the person who asked must approve it. Once approved, the record is updated and the old grade stays in its history (*Changed 1×*).
+The result: the change waits under **Grade changes** until the dean approves or rejects it. Someone other than the person who asked must approve it. Once approved, the record is updated and the old grade stays in its history (*Changed 1×*). From then on the corrected grade is the one that counts everywhere: the **Evaluation**, prerequisites when the student enrolls, and graduation. A grade corrected to a failing one no longer opens the subjects that need it, whatever the class in Learn still shows; a posted INC shows as *INC*, not as a subject being taken, until it is completed.
 
 ### Credit a subject for a transferee
 
@@ -582,7 +582,7 @@ A free seat gives *Pending approval* (or *Enrolled* when approval is off); no se
 
 **Can I copy last term's sections into the new term?** Not yet. Add each section with **+ Add section**.
 
-**Why can't I delete a term, course or program?** A term with sections, a course with sections or listed as another course's prerequisite, and a program with students cannot be deleted. Archive the term or retire the course instead.
+**Why can't I delete a term, course or program?** A term with sections or with any record of it (grades on students' records, fee schedules, assessments), a course with sections or listed as another course's prerequisite, and a program with students or still named by a curriculum, a course or a fee schedule cannot be deleted: ATLAS says what still uses it. Archive the term or retire the course instead.
 
 **Why can't I approve a grade sheet or a grade change?** Approving needs the dean's (or an administrator's) rights, and a grade change must be approved by someone other than the person who asked for it.
 

@@ -11,6 +11,7 @@ import { validateQuestions, quizPoints, scoreAttempt, bestAttempt, registerQuizR
 import { registerResourceRoutes, fileInfo } from './files.js';
 import { registerAttendanceRoutes } from './attendance.js';
 import { effectiveTypes, registerLearnGradingRoutes } from './learn-grading.js';
+import { removeAssignment } from './references.js';
 import { registerLearnImportRoutes } from './learn-import.js';
 import { registerRubricRoutes } from './rubrics.js';
 import { integrityOptions, drawCount } from './exam-integrity.js';
@@ -351,9 +352,7 @@ export function registerClassroomRoutes(route, ctx) {
   route('DELETE', '/api/assignments/:id', 'teacher', ({ user, params }) => {
     const x = findAssignment(params.id);
     teacherOnly(access(user, x.sectionId));
-    data().assignments.splice(data().assignments.indexOf(x), 1);
-    data().submissions = data().submissions.filter((s) => s.assignmentId !== x.id);
-    data().attempts = data().attempts.filter((t) => t.assignmentId !== x.id);
+    removeAssignment(data(), x.id, ctx.files); // with students' work and its files, the access code and the page-leave log
     save();
     return { ok: true };
   }, { module: 'assignments' });
@@ -529,10 +528,22 @@ export function registerClassroomRoutes(route, ctx) {
         : `The grade sheet for this class is ${sheet.status}. Final grades can change only if the sheet is returned to you.`);
     }
     const pass = data().settings.passingGrade;
+    // Every row is checked before anything changes: a refused batch leaves every grade as it was and tells no one.
+    const todo = [];
     for (const g of Array.isArray(body.grades) ? body.grades : []) {
       const e = data().enrollments.find((x) => x.id === g.enrollmentId && x.sectionId === a.section.id && IN_CLASS.includes(x.status));
       if (!e) fail('A student in the list is not in this class.');
       if (g.grade === '' || g.grade == null) {
+        todo.push({ e, grade: null });
+        continue;
+      }
+      const grade = Number(g.grade);
+      if (!(grade >= 0 && grade <= 100)) fail('Final grades must be between 0 and 100.');
+      todo.push({ e, grade });
+    }
+    const tell = [];
+    for (const { e, grade } of todo) {
+      if (grade === null) {
         if (e.status === 'completed') {
           Object.assign(e, { finalGrade: null, passed: null });
           e.history.push({ at: iso(), status: 'enrolled', by: user.name, note: 'Final grade removed.' });
@@ -541,14 +552,13 @@ export function registerClassroomRoutes(route, ctx) {
         }
         continue;
       }
-      const grade = Number(g.grade);
-      if (!(grade >= 0 && grade <= 100)) fail('Final grades must be between 0 and 100.');
       if (e.finalGrade === grade && e.status === 'completed') continue;
       const changed = e.status === 'completed';
       Object.assign(e, { finalGrade: grade, passed: grade >= pass, status: 'completed', gradedAt: iso(), updatedAt: iso() });
-      tellFinalGrade(e, a.section, user, changed);
       e.history.push({ at: iso(), status: 'completed', by: user.name, note: `Final grade ${grade} (${grade >= pass ? 'passed' : 'failed'}).` });
+      tell.push([e, changed]);
     }
+    for (const [e, changed] of tell) tellFinalGrade(e, a.section, user, changed);
     save();
     return { ok: true };
   }, { module: 'grades' });
