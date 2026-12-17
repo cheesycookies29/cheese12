@@ -50,7 +50,7 @@ test('the banner is gone; the home\'s head has the greeting and one clock action
   assert.match(hub, /<h1 id="today-greeting">\$\{greetingAt\(now\)\}/, 'the greeting in Philippine time');
   assert.doesNotMatch(hub, /new Date\(\)\.getHours\(\)/);
   assert.match(hub, /clockFromButton/, 'Clock in and Clock out through the shared clock');
-  assert.match(read('public/js/hris/views/self.js'), /import \{ clockFromButton \} from '\.\.\/\.\.\/account\/clock\.js';[\s\S]*clockFromButton\(btnEl, action\)/, 'My day clocks through the home\'s clock');
+  assert.match(read('public/js/hris/views/self.js'), /import \{ clockFromButton, confirmEarlyOut \} from '\.\.\/\.\.\/account\/clock\.js';[\s\S]*clockFromButton\(btnEl, action[,)]/, 'My day clocks through the home\'s clock');
   assert.match(read('public/js/hris/views/day-words.js'), /greetingAt\(new Date\(\)\)/, 'My day and the People dashboards greet in Philippine time too');
   const css = read('public/css/styles.css');
   assert.doesNotMatch(css, /\.hub-hero|\.today-line/);

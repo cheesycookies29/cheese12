@@ -29,10 +29,10 @@ A first tour with the demo school, about fifteen minutes.
 ### The Payroll dashboard
 
 1. Sign in as `payroll.demo` and open **People**. The **Payroll dashboard** opens on one white sheet, **Waiting for you**, with the amount of each item in the margin.
-2. Read **Late** first: the year-end bonus run is still a draft 32 days after its pay date, and two remittances are past their due date (the 10th of the month after the run).
+2. Read **Late** first. A run nobody has been paid from yet is late from its pay date on: the year-end bonus run is still a draft 32 days after its pay date, and three finalized runs are not sent to Finance although their pay date has passed (the figure on the right counts the days since the pay date, shown under it). Two remittances are past their due date (the 10th of the month after the run).
 3. Choose the year-end bonus line. A panel opens with its net and gross pay, where it stands on its way to Finance (**Computed**, **Finalized**, **Obligation request**, **Voucher**, **Paid**), what it owes each agency and what to check in it. **Check and finalize** opens the run. Press `Esc` or choose **Close** to close the panel.
 4. A remittance line (the mid-year bonus tax, the November contributions) opens its own panel: the amount for each agency, its due date, and the run it comes from. **Open the run** opens the run; its **Remittances** tab has the lists by agency.
-5. Under **Waiting** are the finalized runs not yet sent to Finance (each says how long ago it was finalized).
+5. Under **Waiting** are the runs and remittances whose date is still to come, with their pay or due date: amber within 7 days ("in 5 days"), as on every dashboard. The same rule colours the dates under **Deadlines**.
 6. The last part is not yours yet: the open pay period, its work day, and what HR still has to settle before you compute it (leave not decided, scheduled days with no record). Each line opens **Leave & approvals** or **Attendance (DTR)**.
 7. On the right: **Deadlines** (the end of the period and the next remittance, with the holidays in the period), **Latest payroll** compared with the one before, with **To check in it** folded under it (open it for deductions held back to keep an employee's net pay above the floor, absences without pay, overtime not approved, employees with no bank account and time charged to vacation leave), and **To remit**, one fold per run with the amount for each agency. Under the sheet, **Payrolls this year** compares the runs' net pay.
 

@@ -58,6 +58,8 @@ test('Payroll dashboard: drafts past their date, runs not sent to Finance, remit
   assert.equal(p.canEdit, true);
   assert.deepEqual(p.drafts.map((r) => [r.name, r.daysPast, r.totals.netPay]), [['Year-end bonus and cash gift 2026', 32, 1062463.06]]);
   assert.deepEqual(p.notSent.map((r) => r.daysSince), [216, 17, 2]);
+  // Nobody is paid from a run Finance has not had: late from its pay date on, as a draft is (the one rule for dates).
+  assert.deepEqual(p.notSent.map((r) => [r.payDate, r.daysPast]), [['2026-05-15', 216], ['2026-11-30', 17], ['2026-12-15', 2]]);
   assert.deepEqual(p.remit.map((x) => [x.due, x.daysLeft, x.total]), [['2026-06-10', -190, 6075.25], ['2026-12-10', -7, 183224.41], ['2027-01-10', 24, 179061.93]]);
   for (const x of p.remit) assert.equal(Math.round(x.agencies.reduce((n, g) => n + g.total, 0) * 100) / 100, x.total, 'the agencies add up to the total');
   assert.deepEqual(p.latest.checks.held.map((h) => [h.name, h.deduction, h.amount]), [['Manalo, Teresita', 'Cooperative', 7000]]);
@@ -138,8 +140,40 @@ test('People day sheets: one caption for late work, a confirm before a record ch
   assert.match(pay, /id: `remit-\$\{x\.runId\}`,\s+fig: money\(x\.total\)/);
   // My day: Clock out before the shift's end asks first, and the focus goes to what the press did.
   assert.match(me, /'Clock out…'/);
-  assert.match(me, /title: 'Clock out before your shift ends'/);
+  assert.match(me, /await confirmEarlyOut\(/, 'the one early clock-out question (account/clock.js), as on the home');
   assert.match(me, /focusResult\(el\)/);
   const myDay = me.slice(me.indexOf('export async function meHomeView'), me.indexOf('export async function meAttendanceView'));
   assert.doesNotMatch(myDay.replace(/merf[A-Za-z]*|'merf'|MERF_REASON_MAX/g, ''), /MERF/, 'My day says "missing time entries", not MERF');
+});
+
+test('People day sheets: one rule for dates, ages that name what they count from, one announcement per clock press', async () => {
+  const fs = await import('node:fs');
+  const read = (f) => fs.readFileSync(new URL(`../public/js/${f}`, import.meta.url), 'utf8');
+  const hr = read('hris/views/dashboard.js');
+  const pay = read('hris/views/payroll-dashboard.js');
+  const me = read('hris/views/self.js');
+  // Amber means "soon" (dash.js dueTone, 7 days), never "old"; gold dates follow the same rule.
+  assert.doesNotMatch(pay, /daysSince > 7|<= 2 \? 'soon'/, 'Payroll: no amber for an old run, no 2-day window');
+  assert.doesNotMatch(hr, /<= [23] \? 'soon'/, 'HR: no private soon windows');
+  assert.doesNotMatch(`${pay}${hr}`, /<span class="t-soon">\$\{dueWords/, 'a gold date is gold only within 7 days');
+  for (const [name, src] of [['HR', hr], ['Payroll', pay], ['My day', me]]) assert.match(src, /dueTone\(/, `${name} uses dueTone`);
+  // Ages are "13 days" with what they count from, never "N days ago".
+  const myDay = me.slice(me.indexOf('export async function meHomeView'), me.indexOf('export async function meAttendanceView'));
+  for (const [name, src] of [['HR', hr], ['Payroll', pay], ['My day', myDay]]) assert.doesNotMatch(src, /'day'\)\} ago|days ago|since it was finalized/, name);
+  assert.match(myDay, /whenNote: `since \$\{dm\(x\.date\)\}`/);
+  assert.match(myDay, /'paid'\} \$\{dm\(L\.payDate\)\}/);
+  // The passed-on intro: a full sentence in bold, then a lead-in; or the lead-in alone.
+  assert.match(hr, /passedOn\('Set-up, whenever there is time:'/);
+  assert.doesNotMatch(pay, /<strong>[^<]*:<\/strong>/, 'Payroll: the bold part is a sentence, not a lead-in');
+  // My day: the loading sheet has the loaded page's title and context; "Now" is a group caption (h3).
+  assert.match(myDay, /sheetTitle: 'Your day'/);
+  assert.match(myDay, /loadingSheet\(.*, waitHead\)/);
+  assert.match(myDay, /failedSheet\(.*, waitHead\)/);
+  assert.match(myDay, /group\('Now', /);
+  assert.doesNotMatch(myDay, /<p class="t-cap">/);
+  // One clock press, one announcement: the result line, not a toast as well.
+  assert.match(myDay, /clockFromButton\(btnEl, action, \{ quiet: true \}\)/);
+  assert.match(read('account/clock.js'), /if \(!quiet\) toast\(/);
+  // A zero is said in words, not shown as a headline figure.
+  assert.match(myDay, /No class time missed so far\./);
 });

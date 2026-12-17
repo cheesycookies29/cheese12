@@ -19,7 +19,8 @@ export function readClockLocation() {
 }
 
 // action: 'in', 'out', 'lunchOut' or 'lunchIn'. The button is busy while it works; true when it was recorded.
-export async function clockFromButton(btn, action) {
+// quiet: the page says what happened itself (My day's result line), so the toast only says a location not read.
+export async function clockFromButton(btn, action, { quiet = false } = {}) {
   const label = btn.innerHTML;
   btn.disabled = true;
   try {
@@ -27,7 +28,8 @@ export async function clockFromButton(btn, action) {
     if (action === 'in') btn.textContent = 'Getting location…';
     const where = action === 'in' ? await readClockLocation() : {};
     const res = await api.post('/api/hris/me/clock', { action, ...where });
-    toast(clockMessage(res.message, where.locationError));
+    if (!quiet) toast(clockMessage(res.message, where.locationError));
+    else if (where.locationError) toast(clockMessage('', where.locationError).trim());
     return true;
   } catch (err) {
     toast(err.message, 'error');

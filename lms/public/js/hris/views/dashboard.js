@@ -6,12 +6,17 @@ import { ctx } from '../../shell.js';
 import { html, mount, fmtTime, toast, confirmDialog } from '../../ui.js';
 import { can } from '../state.js';
 import { viewAttachment } from '../attachments.js';
-import { dash, head, grid, col, rail, sheet, group, line, empty, passedOn, undoLine, block, say, stats, rows, row, dates, meter, bars, fold, btn, kv, panel, wireLayers, redraw, loadingSheet, failedSheet, plural, ageWords, dueWords, daysBetween } from '../../dash.js';
+import { dash, head, grid, col, rail, sheet, group, line, empty, passedOn, undoLine, block, say, stats, rows, row, dates, meter, bars, fold, btn, kv, panel, wireLayers, redraw, loadingSheet, failedSheet, plural, ageWords, dueWords, dueTone, daysBetween } from '../../dash.js';
 import { payrollDashboardView, isPayrollDesk } from './payroll-dashboard.js';
 
 import { dm, wdm, range, greeting, firstName, minutes, listWords, typeWords, ukDates } from './day-words.js';
 
-const asked = (days) => (days <= 0 ? 'asked today' : days === 1 ? 'asked yesterday' : `asked ${plural(days, 'day')} ago`);
+// When it was asked, as the side sheet says it: "asked 13 December", or "asked today" (a request is never filed
+// on a day still to come).
+const asked = (r, today) => (r.filedOn && r.filedOn < today ? `asked ${dm(r.filedOn)}` : 'asked today');
+// A leave starts on a date: late from that day on, soon within 7 days (dash.js dueTone, the one rule for dates).
+// A correction (MERF) has no date to meet; it is late only once it has been escalated for waiting.
+const requestTone = (r, today) => (r.kind === 'merf' ? (r.escalatedAt ? 'late' : '') : dueTone(daysBetween(today, r.startDate)));
 
 // One leave, remote-work or attendance-correction (MERF) request: its line and its side sheet, which repeats
 // the line's figure and title ("4" · "Days of sick leave for Cecilia Navarro").
@@ -32,16 +37,16 @@ function requestLine(r, today) {
     title: requestTitle(r),
     where: 'Leave & approvals',
     detail: [r.office, r.kind === 'merf' ? `${r.no ? `${r.no}, ` : ''}${dm(r.startDate)}` : range(r.startDate, r.endDate), r.attachment ? 'medical certificate attached' : r.certificateRequired ? 'no medical certificate yet' : ''].filter(Boolean).join(' · '),
-    when: r.kind === 'merf' ? (r.waitingDays ? ageWords(r.waitingDays) : 'today') : startsIn < 0 ? `started ${plural(-startsIn, 'day')} ago` : startsIn === 0 ? 'starts today' : startsIn === 1 ? 'starts tomorrow' : dueWords(startsIn),
-    whenNote: asked(r.waitingDays),
-    tone: r.kind !== 'merf' && startsIn <= 0 ? 'late' : r.kind !== 'merf' && startsIn <= 2 ? 'soon' : r.escalatedAt ? 'late' : '',
+    when: r.kind === 'merf' ? (r.waitingDays ? ageWords(r.waitingDays) : 'today') : startsIn < 0 ? `started ${dm(r.startDate)}` : startsIn === 0 ? 'starts today' : startsIn === 1 ? 'starts tomorrow' : dueWords(startsIn),
+    whenNote: asked(r, today),
+    tone: requestTone(r, today),
     opens: `req-${r.id}`,
   });
 }
 function requestPanel(r, today) {
   const startsIn = daysBetween(today, r.startDate);
   const own = r.employeeId && r.employeeId === ctx.info?.employee?.id;
-  const when = r.kind === 'merf' ? '' : startsIn < 0 ? `It started ${plural(-startsIn, 'day')} ago.` : startsIn === 0 ? 'It starts today.' : startsIn === 1 ? 'Starts tomorrow.' : `Starts ${dueWords(startsIn)}.`;
+  const when = r.kind === 'merf' ? (r.waitingDays ? `Waiting ${ageWords(r.waitingDays)}.` : '') : startsIn < 0 ? `It started on ${dm(r.startDate)}.` : startsIn === 0 ? 'It starts today.' : startsIn === 1 ? 'It starts tomorrow.' : `It starts ${dueWords(startsIn)}.`;
   const reminded = r.escalatedAt ? ' It has been escalated for waiting.' : r.remindedAt ? `; a reminder reached you ${r.remindedAt.slice(0, 10) === today ? 'today' : `on ${dm(r.remindedAt.slice(0, 10))}`}.` : '.';
   // "Asked today" also when the record's date is later than today (a request is never filed in the future).
   const why = `${when ? `${when} ` : ''}Asked ${r.filedOn && r.filedOn < today ? `on ${dm(r.filedOn)}` : 'today'}${reminded}`.replace('..', '.');
@@ -74,7 +79,7 @@ function requestPanel(r, today) {
     fig: requestFig(r),
     title: requestTitle(r),
     why,
-    whyLate: r.kind !== 'merf' ? startsIn <= 1 : Boolean(r.escalatedAt),
+    whyLate: requestTone(r, today) === 'late',
     context: [r.position, r.office].filter(Boolean).join(' · '),
     body,
     foot: html`${own ? '' : btn('Approve…', { attrs: `data-approve="${r.id}"` })}${btn('Open in Leave & approvals', { href: '#/leave', second: !own })}`,
@@ -86,6 +91,8 @@ export async function dashboardView(el, params, query) {
   if (isPayrollDesk()) return payrollDashboardView(el, params, query);
   let layers = null;
   const title = `${greeting()}, ${firstName()}`;
+  // While the page reads (or when it cannot), the head already says what the loaded one starts with.
+  const context = ['Human resources', ctx.info?.campusName, ctx.info?.branding?.termName].filter(Boolean).join(' · ');
   async function load(q) {
     let d;
     try {
@@ -93,7 +100,7 @@ export async function dashboardView(el, params, query) {
     } catch (err) {
       layers?.();
       layers = null;
-      mount(el, failedSheet(title, err.message, { context: 'Human resources' }));
+      mount(el, failedSheet(title, err.message, { context }));
       return;
     }
     layers?.();
@@ -129,13 +136,13 @@ export async function dashboardView(el, params, query) {
         fig: '1', title: `Clearance to complete for ${c.name}`, where: 'Clearances',
         detail: `${c.reason ? `${c.reason.toLowerCase()} on ${dm(c.separationDate)}` : `leaving on ${dm(c.separationDate)}`} · ${c.cleared} of ${c.total} offices have cleared${c.files ? '' : ' · no signed clearance attached'}`,
         when: daysBetween(today, c.separationDate) < 0 ? `${plural(-daysBetween(today, c.separationDate), 'day')} past` : `${plural(daysBetween(today, c.separationDate), 'day')} left`,
-        whenNote: 'to the last day', tone: daysBetween(today, c.separationDate) < 0 ? 'late' : daysBetween(today, c.separationDate) <= 3 ? 'soon' : '', href: '#/clearances',
+        whenNote: 'to the last day', tone: dueTone(daysBetween(today, c.separationDate)), href: '#/clearances',
       })),
       inProgress ? line({
         fig: inProgress, title: `${inProgress === 1 ? 'Applicant' : 'Applicants'} to move forward`, where: 'Recruitment',
         detail: recruit.map((o) => `${o.inProgress} for ${o.title}${Object.keys(o.byStage).length === 1 ? ` (${Object.keys(o.byStage)[0].toLowerCase()})` : ''}`).join(' · '),
         when: recruit[0].closingDate ? `closes ${dm(recruit[0].closingDate)}` : 'no closing date', whenNote: recruit[0].closingDate ? recruit[0].title : '',
-        tone: recruit[0].closingDate && daysBetween(today, recruit[0].closingDate) <= 3 ? 'soon' : '', href: '#/recruitment',
+        tone: recruit[0].closingDate ? dueTone(daysBetween(today, recruit[0].closingDate)) : '', href: '#/recruitment',
       }) : '',
       ld?.total ? line({
         fig: ld.total, title: 'Learning and development to review', where: 'Learning & development',
@@ -174,7 +181,7 @@ export async function dashboardView(el, params, query) {
     const coming = [
       ...(d.upcoming || []).map((u) => ({ date: u.startDate, title: `${u.name} away`, detail: `${typeWords(u.typeName)}, ${plural(u.days, 'day')} · approved` })),
       ...(w.clearances || []).filter((c) => daysBetween(today, c.separationDate) >= 0 && daysBetween(today, c.separationDate) <= 30).map((c) => ({ date: c.separationDate, title: `${c.name}'s last day`, detail: `${c.reason || 'Separation'} · clearance ${c.cleared} of ${c.total}` })),
-      ...(w.dueSoon || []).map((x) => ({ date: x.due, title: `${x.employee.name}, ${x.ruleName.toLowerCase()}`, detail: html`${ukDates(x.detail)} · <span class="t-soon">${dueWords(x.daysLeft)}</span>` })),
+      ...(w.dueSoon || []).map((x) => ({ date: x.due, title: `${x.employee.name}, ${x.ruleName.toLowerCase()}`, detail: html`${ukDates(x.detail)} · ${dueTone(x.daysLeft) ? html`<span class="${dueTone(x.daysLeft) === 'late' ? 't-flag' : 't-soon'}">${dueWords(x.daysLeft)}</span>` : dueWords(x.daysLeft)}` })),
     ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
     const comingUp = block({ title: 'Coming up', link: can('hris.due') ? { href: '#/due-dates', label: 'All due dates' } : null },
       coming.length ? dates(coming) : say('Nothing in the next two weeks: no approved leave, last days or due dates.'));
@@ -210,7 +217,7 @@ export async function dashboardView(el, params, query) {
             group('Late', lateLines, { late: true }),
             group(lateLines.length ? 'Waiting' : '', waitLines),
             items ? '' : empty('Nothing waits for you.', next ? ` The next thing is ${next.text}.` : ' No request, due date, clearance or application is waiting.'),
-            passedOn(html`<strong>Set-up, whenever there is time:</strong>`, setup ? [setup] : [])),
+            passedOn('Set-up, whenever there is time:', setup ? [setup] : [])),
           officesBlock),
         rail(inToday, comingUp, plantillaBlock)),
       requests.map((r) => requestPanel(r, today))));
@@ -240,7 +247,7 @@ export async function dashboardView(el, params, query) {
     }));
     el.querySelectorAll('[data-cert]').forEach((b) => b.addEventListener('click', () => viewAttachment(`/api/hris/requests/${b.dataset.cert}/attachment`).catch((err) => toast(err.message, 'error'))));
   }
-  mount(el, loadingSheet(title, { context: 'Human resources' }));
+  mount(el, loadingSheet(title, { context }));
   await load(query);
   return () => layers?.();
 }

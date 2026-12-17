@@ -29,7 +29,7 @@ Every dashboard now opens on one white sheet, **Waiting for you**: the work that
 
 **People**
 - **HR:** one sheet of HR's work; approve a leave request from its side sheet, with the certificate, the balance after the leave and who else is away. See [HR](hr).
-- **Payroll officers** land on a new **Payroll dashboard**: drafts and remittances past their date, runs to send to Finance, and where each run stands on its way. See [Payroll](payroll).
+- **Payroll officers** land on a new **Payroll dashboard**: drafts and runs not sent to Finance once their pay date has passed, remittances past their due date, and where each run stands on its way. See [Payroll](payroll).
 - **My day:** the clock (lunch in a **Lunch or clock out** menu), days with no record that cost you pay, and your latest payslip on one sheet; teachers see today's classes first. See [Employee](employee).
 
 **Finance**
