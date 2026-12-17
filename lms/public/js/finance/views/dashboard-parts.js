@@ -4,20 +4,23 @@
 // shared day-sheet kit (/js/dash.js, css/dashboard.css).
 import { html } from '../../ui.js';
 import {
-  sheet, group, line, empty, note, block, val, say, rows, row, dates, meter, splitMeter, weight, key, bars, fold, kv, btn, panel,
+  sheet, group, line, empty, note, passedOn, layerHref, block, val, say, rows, row, dates, meter, splitMeter, weight, key, bars, fold, kv, btn, panel,
 } from '../../dash.js';
 
 // ----- The sheet -----
 const lineOf = (i) => line({ fig: i.fig, title: i.title, where: i.where, detail: i.detail, when: i.when, whenNote: i.whenNote, tone: i.tone, href: i.href, opens: i.panel || '', quiet: i.quiet, one: i.one });
+const BUCKETS = ['late', 'today', 'waiting', 'plans', 'close'];
+const groupsOf = (s, list, lineFn) => BUCKETS.map((b) => group(s.caps[b] || '', list.filter((i) => i.bucket === b).map(lineFn), { late: b === 'late' }));
 
 export function daySheet(s) {
-  const by = (b) => s.items.filter((i) => i.bucket === b);
-  const groups = ['late', 'today', 'waiting', 'plans', 'close'].map((b) => group(s.caps[b] || '', by(b).map(lineOf), { late: b === 'late' }));
-  const passedOn = s.passed.map((p, n) => html`
-    <hr class="t-sheet-rule" />
-    <p class="t-sub">${p.strong ? html`<strong>${p.strong}</strong> ` : ''}${p.intro}</p>
-    ${p.lines.map(lineOf)}${n < s.passed.length - 1 ? '' : ''}`);
-  const link = (n) => (n.link ? html` <a class="t-link" href="${n.link.href}">${n.link.label}</a>` : '');
+  const shown = s.items.filter((i) => !i.folded);
+  const groups = groupsOf(s, shown, lineOf);
+  // The lines not shown: "All N in <office>", each a side sheet with that office's lines (moreSheet).
+  const more = s.more?.length
+    ? html`<p class="t-clear t-mores">More: ${s.more.map((m, n) => html`${n ? ' · ' : ''}<a class="t-more" href="${layerHref(m.id)}" data-opens="${m.id}" aria-haspopup="dialog">${m.label}</a>`)}</p>`
+    : '';
+  const passed = s.passed.map((p) => passedOn(html`${p.strong ? html`<strong>${p.strong}</strong> ` : ''}${p.intro}`, p.lines.map(lineOf)));
+  const link = (n) => (n.link ? html` <a class="t-more" href="${n.link.href}">${n.link.label}</a>` : '');
   const notes = s.notes.map((n) => (n.late
     ? note(html`<strong>${n.strong}</strong> ${n.text}${link(n)}`)
     : n.rule
@@ -28,7 +31,21 @@ export function daySheet(s) {
     : !s.items.length
     ? empty(s.passed.length ? 'Nothing waits for you now.' : 'Nothing waits for you.', s.next ? ` ${s.next}` : ' New work shows here as it reaches your office.')
     : '';
-  return sheet({ title: s.title, sum: s.sum, amounts: s.amounts, id: 'wait-h', span: '' }, nothing, groups, passedOn, notes);
+  return sheet({ title: s.title, sum: s.sum, amounts: s.amounts, wide: s.wide, id: 'wait-h', span: '' }, nothing, groups, more, passed, notes);
+}
+
+// "All N in <office>": every line of one office (or of the whole sheet), grouped by time as on the sheet. The lines
+// go to their record (a side sheet does not open another).
+export function moreSheet(s, m) {
+  const list = s.items.filter((i) => !m.office || i.office === m.office);
+  const wide = list.some((i) => Math.abs(Number(i.amount) || 0) >= 1e6);
+  const lineFn = (i) => line({ fig: i.fig, title: i.title, detail: i.detail, when: i.when, whenNote: i.whenNote, tone: i.tone, href: i.href, quiet: i.quiet, one: i.one });
+  return panel({
+    id: m.id, fig: String(m.n), title: m.title,
+    why: m.late ? `${m.n} waiting; ${m.late} ${m.late === 1 ? 'is' : 'are'} late.` : `${m.n} waiting; none is late.`, whyLate: m.late > 0,
+    body: html`<div class="t-panel-lines ${s.amounts ? 't-amounts' : ''} ${wide ? 't-wide' : ''}">${groupsOf(s, list, lineFn)}</div>`,
+    foot: html`<button type="button" class="t-btn second" data-close>Close</button>`,
+  });
 }
 
 // ----- Desk blocks -----
@@ -66,6 +83,16 @@ function foldOf(f) {
 }
 
 export const deskBlock = (b, span = '') => block({ title: b.title, total: b.total || '', link: b.link || null, span, id: `blk-${b.id}-h` }, b.parts.map(part));
+// Someone with several offices gets the first office's block under the sheet, and the others' folded into one block:
+// a row each, which opens in place (the page stays short on a phone).
+export function deskBelow(blocks, several) {
+  if (!several || blocks.length < 3) return blocks.map((b) => deskBlock(b));
+  const [first, ...rest] = blocks;
+  return [deskBlock(first), block({ title: 'More from your offices', id: 'blk-more-h' }, rest.map((b) => fold(
+    { label: b.title, detail: b.total || '', id: `blk-${b.id}` },
+    html`${b.parts.map(part)}${b.link ? html`<p class="t-say"><a class="t-more" href="${b.link.href}">${b.link.label}</a></p>` : ''}`,
+  )))];
+}
 
 // ----- Side sheets -----
 export function sidePanel(p) {
