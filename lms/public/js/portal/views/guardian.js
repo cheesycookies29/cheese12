@@ -3,13 +3,14 @@
 // Also the students' side: who is linked to them and what each can see.
 import { api } from '../../api.js';
 import { html, mount, empty, fmtDate, fmtDateTime, timeAgo, dueText, initials, badge, statusBadge, option } from '../../ui.js';
-import { pageHead, ctx } from '../../shell.js';
+import { pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { GUARDIAN_VIEWS } from '/shared/guardians.js';
 import { classLabel, gradeText, has } from '../common.js';
 import { timetable } from './schedule.js';
 import { dash, head, grid, rail, sheet, group, line, empty as nothingWaits, note, block, say, rows, dates, bars, btn, kv, panel, layerHref, wireLayers, ageWords, dueWords, dueTone, plural, daysBetween, loadingSheet, failedSheet } from '../../dash.js';
-import { greeting, shortId, pct as percent, times, listWords, groupBy, localDay, addDaysTo, noClassRuns, noClassRow, dayWord, dayMonth, longDate, shortDay, time, timeRange, meets, monthTotal, learnContext } from './home.js';
+import { shortId, pct as percent, times, listWords, groupBy, localDay, addDaysTo, noClassRuns, noClassRow, dayWord, dayMonth, longDate, shortDay, time, timeRange, meets, monthTotal, learnHead } from './home.js';
+import { clearWords, attendanceWhy } from './home-words.js';
 
 const VIEW = Object.fromEntries(GUARDIAN_VIEWS.map((v) => [v.id, v]));
 const TAB_ICON = { overview: 'home', enrollment: 'clipboard', schedule: 'calendar', grades: 'chart', attendance: 'check', activities: 'task' };
@@ -38,29 +39,24 @@ function figures(c) {
 // led by the student's name; each student's figures on the desk; grades by class below. Only what each link shares.
 export async function guardianHomeView(el, params, query) {
   // While the page reads (after a moment, so a quick read does not flicker), and when it cannot be read: the head
-  // stays and the sheet says so.
-  const hour = new Date().getHours();
-  const title0 = `${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}, ${ctx.user.name.split(' ')[0]}`;
-  const context0 = learnContext('Parent or guardian');
-  const slow = setTimeout(() => !el.childElementCount && mount(el, loadingSheet(title0, { context: context0, sheetTitle: 'Worth a look' })), 150);
+  // stays and the sheet says so. The head is the same line in every state, built before the read (learnHead).
+  const top = learnHead('Parent or guardian');
+  const slow = setTimeout(() => !el.childElementCount && mount(el, loadingSheet(top.title, { context: top.context, sheetTitle: 'Worth a look' })), 150);
   let d;
   try {
     d = await api.get('/api/guardian/home');
   } catch (err) {
     if (err?.status === 401) throw err; // signed out: the app frame asks to sign in again
-    mount(el, failedSheet(title0, err?.status ? err.message : 'ATLAS could not reach the server', { context: context0, sheetTitle: 'Worth a look' }));
+    // Plain words only: a server's own message is not for a parent.
+    mount(el, failedSheet(top.title, err?.status ? '' : 'ATLAS could not reach the server', { context: top.context, sheetTitle: 'Worth a look' }));
     return () => {};
   } finally {
     clearTimeout(slow);
   }
   const T = d.today;
-  const now = d.now;
   const kids = d.children;
   const firstOf = (c) => c.student.name.split(' ')[0];
-  const head0 = head({
-    title: `${greeting(now)}, ${ctx.user.name.split(' ')[0]}`,
-    context: learnContext('Parent or guardian', d.term?.name, now),
-  });
+  const head0 = head(top);
   if (!kids.length) {
     mount(el, dash(head0, grid(sheet({ title: 'Worth a look', id: 'look-h' },
       nothingWaits('No students are linked to your account yet.', ' The registrar\u2019s office links your account to your student and chooses what you can follow. Contact them if you expected to see someone here.')))));
@@ -114,9 +110,10 @@ export async function guardianHomeView(el, params, query) {
         const days = Object.entries(byDay).map(([day, list], i) => `${listWords(list.map((a) => a.title.split(':')[0]))}${i ? '' : ` ${verb(list)}`} ${dayWord(T, day)}`);
         dueSoon.push(line({
           fig: due.length, title: due.length === 1 ? 'Activity to hand in' : 'Activities to hand in', where: who, opens: hasPanel(c) ? clsId(c, k.class.id, 'due', String(due.length), `${due.length === 1 ? 'Activity' : 'Activities'} to hand in`) : '', href: `#/children/${c.student.id}/activities`,
-          detail: `${label(k.class)} · ${due.length === 1 ? `${due[0].title}, ${due[0].kind === 'quiz' ? 'closes' : 'due'} ${longDate(due[0].dueAt)}` : days.join('; ')}`,
+          detail: `${label(k.class)} · ${due.length === 1 ? due[0].title : days.join('; ')}`,
           // One rule for due dates on every dashboard (dueTone): within a week is amber, as on the student's own page.
-          when: dueWords(daysBetween(T, due[0].dueAt.slice(0, 10))), whenNote: due.length > 1 ? `${due[0].kind === 'quiz' ? 'closes' : 'due'} ${dayWord(T, due[0].dueAt).replace(/^on /, '')}` : '',
+          // The age first, then its note ("in 7 days", "due Thursday 24 December"), as on the ATLAS home.
+          when: dueWords(daysBetween(T, due[0].dueAt.slice(0, 10))), whenNote: `${due[0].kind === 'quiz' ? 'closes' : 'due'} ${dayWord(T, due[0].dueAt).replace(/^on /, '')}`,
           tone: dueTone(daysBetween(T, due[0].dueAt.slice(0, 10))),
         }));
       }
@@ -148,17 +145,12 @@ export async function guardianHomeView(el, params, query) {
   }
   const count = longWait.length + behind.length + withSchool.length + dueSoon.length + goodToKnow.length;
   const names = listWords(kids.map(firstOf));
-  // What is clear, said once, only about what is shared.
-  const whose = (view) => {
-    const shared = kids.filter((c) => c.views.includes(view));
-    return { shared, all: shared.length === kids.length };
-  };
-  const okWork = whose('activities');
-  const okAtt = whose('attendance');
-  const clearBits = [];
-  if (okWork.shared.length && !okWork.shared.some((c) => c.activities.some((k) => k.items.some((a) => a.state === 'missing' || a.state === 'overdue')))) clearBits.push(`nothing is missing or late${okWork.all ? '' : ` for ${listWords(okWork.shared.map(firstOf))}`}`);
-  if (okAtt.shared.length && !okAtt.shared.some((c) => c.attendance.absent)) clearBits.push(`${okAtt.all ? (kids.length > 1 ? 'nobody was absent' : `${firstOf(kids[0])} was never absent`) : `${listWords(okAtt.shared.map(firstOf))} ${okAtt.shared.length > 1 ? 'were' : 'was'} never absent`}`);
-  const clearLine = clearBits.length ? `${clearBits.join(' and ').replace(/^./, (x) => x.toUpperCase())}.` : '';
+  // What is clear, said once, only about what is shared (clearWords). Hand-ins and absences only: "late to class" is not late work, so the sentence never denies a line above it.
+  const clearLine = clearWords(kids.map((c) => ({
+    who: firstOf(c),
+    late: c.activities ? c.activities.reduce((n, k) => n + k.items.filter((a) => a.state === 'missing' || a.state === 'overdue').length, 0) : null,
+    absent: c.attendance ? c.attendance.absent : null,
+  })));
   const nextDate = (d.events || [])[0];
   const look = sheet({ title: 'Worth a look', id: 'look-h', sum: count ? `${plural(count, 'thing')} about ${names}` : '' },
     group('Waiting on the school more than two weeks', longWait, { late: true }),
@@ -178,7 +170,7 @@ export async function guardianHomeView(el, params, query) {
       const scored = g.classes.reduce((n, x) => n + x.scored, 0);
       const total = g.classes.reduce((n, x) => n + x.total, 0);
       const diff = g.average != null && g.lastTerm ? Math.round((g.average - g.lastTerm.average) * 10) / 10 : null;
-      figs.push(html`<div><span class="t-val">${g.average == null ? '—' : percent(g.average)}</span><p class="t-say">${g.average == null ? 'running grade: nothing scored yet' : diff != null ? `running grade, ${diff === 0 ? 'the same as' : `${diff > 0 ? 'up' : 'down'} ${Math.abs(diff)} from`} last term` : `running grade, on ${scored} of ${plural(total, 'activity', 'activities')}`}</p></div>`);
+      figs.push(html`<div><span class="t-val">${g.average == null ? '—' : percent(g.average)}</span><p class="t-say">${g.average == null ? 'running grade: nothing scored yet' : diff != null ? `running grade, ${diff === 0 ? 'the same as' : `${diff > 0 ? 'up' : 'down'} ${plural(Math.abs(diff), 'point')} from`} last term` : `running grade, on ${scored} of ${plural(total, 'activity', 'activities')}`}</p></div>`);
     }
     if (c.attendance) {
       const a = c.attendance;
@@ -268,15 +260,33 @@ export async function guardianHomeView(el, params, query) {
           ${c.activities ? html`<h3>To hand in</h3>${todo.length ? rows(todo.map((x) => ({ title: x.title, detail: `${[x.type, plural(x.points, 'point')].filter(Boolean).join(', ')} · ${x.kind === 'quiz' ? 'closes' : 'due'} ${longDate(x.dueAt)}`, n: x.state === 'due' ? dueWords(daysBetween(T, x.dueAt.slice(0, 10))) : x.state === 'overdue' ? 'late, still accepted' : 'missing', tone: x.state === 'due' ? dueTone(daysBetween(T, x.dueAt.slice(0, 10))) : 'late' }))) : say('Nothing to hand in now.')}` : ''}
           ${c.activities && scored.length ? html`<h3>Scored so far</h3>${bars(scored.map((x) => ({ label: x.title, value: x.points ? (x.score / x.points) * 100 : 0, shown: `${x.score} of ${x.points}` })), { max: 100 })}` : ''}
           ${c.activities && checking.length ? say(`Handed in and being checked: ${listWords(checking.map((x) => x.title))}.`) : ''}`;
-      const attendance = html`
-          ${a ? html`<h3>Attendance</h3>${say(!(a.present + a.late + a.absent + a.excused) ? 'No attendance taken yet in this class.' : `${a.absent ? `Present at ${a.present + a.late} of ${a.present + a.late + a.absent} meetings; absent ${times(a.absent)}` : `Present at all ${a.present + a.late} meetings`}${a.excused ? `, excused ${times(a.excused)}` : ''}. ${a.late ? `Late ${times(a.late)}: ${listWords(att.days.filter((x) => x.status === 'late').map((x) => longDate(x.date)).reverse())}.` : 'Never late.'}`)}` : ''}`;
+      // (On the attendance sheet the reason above already gives the days late, so they are not said twice.)
+      const attendance = (days = true) => html`
+          ${a ? html`<h3>Attendance</h3>${say(!(a.present + a.late + a.absent + a.excused) ? 'No attendance taken yet in this class.' : `${a.absent ? `Present at ${a.present + a.late} of ${a.present + a.late + a.absent} meetings; absent ${times(a.absent)}` : `Present at all ${a.present + a.late} meetings`}${a.excused ? `, excused ${times(a.excused)}` : ''}.${days ? ` ${a.late ? `Late ${times(a.late)}: ${listWords(att.days.filter((x) => x.status === 'late').map((x) => longDate(x.date)).reverse())}.` : 'Never late.'}` : ''}`)}` : ''}`;
       const laterHtml = html`
           ${c.activities && later.length ? html`<h3>Later</h3>${later.map((x) => say(`${x.title} opens on ${longDate(x.opensAt)}, ${x.dueAt ? timeRange(x.opensAt.slice(11, 16), x.dueAt.slice(11, 16)) : time(x.opensAt.slice(11, 16))}.`))}` : ''}`;
-      // One sheet per kind of line that opens it: the figure is that line's; the running grade is in the context.
+      // One sheet per kind of line that opens it: the figure is that line's, the reason says why that line is there
+      // (the work past its date, the work due, the days absent or late); the running grade is in the context.
+      const late = todo.filter((x) => x.state !== 'due');
+      const due = todo.filter((x) => x.state === 'due');
+      const absentN = att ? att.days.filter((x) => x.status === 'absent').length : 0;
+      const whyOf = {
+        late: () => {
+          if (!late.length) return '';
+          const w = late[0];
+          return `${late.length === 1 ? w.title : `${late.length} are past the due date. ${w.title}`} ${w.kind === 'quiz' ? 'closed' : 'was due'} ${longDate(w.dueAt)} and is not handed in${w.state === 'overdue' ? '; late work is still accepted' : ''}.`;
+        },
+        due: () => {
+          if (!due.length) return '';
+          const w = due[0];
+          return `${due.length === 1 ? w.title : `${due.length} are due in the next week. The first, ${w.title},`} ${w.kind === 'quiz' ? 'closes' : 'is due'} ${longDate(w.dueAt)}, ${dueWords(daysBetween(T, w.dueAt.slice(0, 10)))}.`;
+        },
+        abs: () => (att ? attendanceWhy(label(s), att.days) : ''),
+      };
       const make = (id, fig, title, kind) => panel({
-        id, fig, title,
+        id, fig, title, why: whyOf[kind]?.() || '', whyLate: kind === 'late' || (kind === 'abs' && absentN >= d.absenceAlert),
         context: [g ? (g.percent != null ? `Running grade ${percent(g.percent)} on ${g.scored} of ${g.total} activities; passing is ${d.passingGrade}%.` : `Nothing is scored yet; passing is ${d.passingGrade}%.`) : '', [s.teacher?.name, [meets(s), s.room].filter(Boolean).join(', ')].filter(Boolean).join(' · ')].filter(Boolean).join(' '),
-        body: kind === 'abs' ? html`${attendance}${work}${laterHtml}` : html`${work}${attendance}${laterHtml}`,
+        body: kind === 'abs' ? html`${attendance(false)}${work}${laterHtml}` : html`${work}${attendance()}${laterHtml}`,
         foot: html`${btn(`${who}\u2019s ${c.views.includes('grades') ? 'grades' : c.views.includes('activities') ? 'activities' : 'attendance'}`, { href: `#/children/${c.student.id}/${c.views.includes('grades') ? 'grades' : c.views.includes('activities') ? 'activities' : 'attendance'}` })}${btn('Close', { second: true, attrs: 'data-close' })}`,
       });
       const more = [...wanted].filter(([, w]) => w.c === c && w.sectionId === s.id && w.kind !== 'cls')

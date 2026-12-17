@@ -72,8 +72,16 @@ export const postedWords = (today, ymd) => {
 export const meets = (s) => (s?.meetings?.length ? meetsWords(s.meetings) : s?.schedule || '');
 // The month a block's gold dates fall in, said once in its head ("Coming up · December"): the numerals show the weekday.
 export const monthTotal = (rows) => monthsWords(rows.map((r) => r.date));
-// The head's context line, the same while the page reads and once it has: role · campus · term (· as of, when read).
-export const learnContext = (role, term = '', now = '') => [role, ctx.info?.campusName, term || ctx.info?.branding?.termName, now ? asOf(now) : ''].filter(Boolean).join(' · ');
+// The head, the same line while the page reads, when it cannot be read and once it has (as Admin's dashboard):
+// built before the read from what the browser knows, role · campus · term · as of the time it was drawn.
+export const learnHead = (role) => {
+  const t = new Date();
+  const now = `${localDay(t)}T${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+  return {
+    title: `${greeting(now)}, ${ctx.user.name.split(' ')[0]}`,
+    context: [role, ctx.info?.campusName, ctx.info?.branding?.termName, asOf(now)].filter(Boolean).join(' · '),
+  };
+};
 const numberWord = (n) => (['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][n] || String(n));
 export const pct = (n) => `${Number(n).toLocaleString('en-PH', { maximumFractionDigits: 1 })}%`;
 export const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
@@ -125,7 +133,8 @@ export async function homeView(el) {
     const d = await api.get('/api/home');
     layers?.();
     unwire?.();
-    const view = isTeacher() ? teacherHome(d, flash) : studentHome(d);
+    const top = learnHead(isTeacher() ? 'Teacher' : 'Student');
+    const view = isTeacher() ? teacherHome(d, flash, top) : studentHome(d, top);
     mount(el, view.page);
     layers = wireLayers(el, {
       query: Object.fromEntries(new URLSearchParams(location.hash.split('?')[1] || '')),
@@ -144,16 +153,15 @@ export async function homeView(el) {
     unwire = view.wire?.(el, { refresh: render, setFlash: (f) => (flash = f), closeThen }) || null;
   }
   // While the page reads (after a moment, so a quick read does not flicker), and when it cannot be read: the head
-  // stays and the sheet says so.
-  const hour = new Date().getHours();
-  const title = `${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}, ${ctx.user.name.split(' ')[0]}`;
-  const context = learnContext(isTeacher() ? 'Teacher' : 'Student');
+  // stays (the same line as once the page is read, learnHead) and the sheet says so.
+  const { title, context } = learnHead(isTeacher() ? 'Teacher' : 'Student');
   const slow = setTimeout(() => !el.childElementCount && mount(el, loadingSheet(title, { context, sheetTitle: isTeacher() ? 'Waiting for you' : 'To do' })), 150);
   try {
     await render();
   } catch (err) {
     if (err?.status === 401) throw err; // signed out: the app frame asks to sign in again
-    mount(el, failedSheet(title, err?.status ? err.message : 'ATLAS could not reach the server', { context, sheetTitle: isTeacher() ? 'Waiting for you' : 'To do' }));
+    // Plain words only: a server's own message is not for a student or a teacher.
+    mount(el, failedSheet(title, err?.status ? '' : 'ATLAS could not reach the server', { context, sheetTitle: isTeacher() ? 'Waiting for you' : 'To do' }));
     return () => {};
   } finally {
     clearTimeout(slow);
@@ -165,11 +173,10 @@ export async function homeView(el) {
 }
 
 // ================= Student =================
-function studentHome(d) {
+function studentHome(d, top) {
   const T = d.today;
   const now = d.now;
   const cls = (id) => d.classes.find((c) => c.id === id);
-  const first = ctx.user.name.split(' ')[0];
   const me = d.me || {};
 
   // The head: where to be next.
@@ -271,7 +278,7 @@ function studentHome(d) {
     if (d.average == null) words.push('No work is scored yet.');
     else if (d.lastTerm) {
       const diff = Math.round((d.average - d.lastTerm.average) * 10) / 10;
-      words.push(diff === 0 ? `The same as last term's ${pct(d.lastTerm.average).slice(0, -1)}.` : `${diff > 0 ? 'Up' : 'Down'} ${Math.abs(diff)} points from last term's ${pct(d.lastTerm.average).slice(0, -1)}.`);
+      words.push(diff === 0 ? `The same as last term's ${pct(d.lastTerm.average)}.` : `${diff > 0 ? 'Up' : 'Down'} ${plural(Math.abs(diff), 'point')} from last term's ${pct(d.lastTerm.average)}.`);
     }
   }
   if (d.attendance) {
@@ -331,7 +338,7 @@ function studentHome(d) {
   const panels = d.due.map((a) => activityPanel(a, d, panelId(a)));
 
   const page = dash(
-    head({ title: `${greeting(now)}, ${first}`, context: learnContext('Student', d.term?.name, now), actions: nextLine ? html`<span class="t-clock">${nextLine}</span>` : '' }),
+    head({ ...top, actions: nextLine ? html`<span class="t-clock">${nextLine}</span>` : '' }),
     grid(col(todo, classBars), rail(how, comingBlock, teachers)),
     panels);
   return { page };
@@ -370,12 +377,11 @@ function activityPanel(a, d, id) {
 }
 
 // ================= Teacher =================
-function teacherHome(d, flash) {
+function teacherHome(d, flash, top) {
   const T = d.today;
   const now = d.now;
   const hhmm = now.slice(11, 16);
   const cls = (id) => d.classes.find((c) => c.id === id);
-  const first = ctx.user.name.split(' ')[0];
   const minutes = (a, b) => (Number(b.slice(0, 2)) * 60 + Number(b.slice(3, 5))) - (Number(a.slice(0, 2)) * 60 + Number(a.slice(3, 5)));
 
   // ----- Submissions to grade, by class -----
@@ -401,19 +407,29 @@ function teacherHome(d, flash) {
   // ----- Today's rolls -----
   const rollId = (r) => `roll-${shortId(r.sectionId)}`;
   const untaken = (d.rolls || []).filter((r) => !r.taken && r.students);
-  const rollLine = (r, i) => {
+  const rollTone = (r) => {
+    const before = minutes(hhmm, r.start);
+    return (r.start <= hhmm && r.end > hhmm) || (before > 0 && before <= 60) ? 'soon' : before <= 0 ? 'late' : '';
+  };
+  const rollLine = (r) => {
     const c = cls(r.sectionId);
     const before = minutes(hhmm, r.start);
     const during = r.start <= hhmm && r.end > hhmm;
     const when = during ? 'now' : before > 0 ? (before <= 90 ? `in ${plural(before, 'minute')}` : `at ${time(r.start)}`) : `ended at ${time(r.end)}`;
     return line({
       fig: r.students, title: 'Students to mark on the roll', where: classLabel(c),
-      detail: `${c.course.title}, ${timeRange(r.start, r.end)}${c.room ? ` in ${c.room}` : ''}${r.lastDate ? ` · last taken ${dayWord(T, r.lastDate)}` : ' · not taken yet this term'}`,
-      when, tone: during || (before > 0 && before <= 60) ? 'soon' : before <= 0 ? 'late' : '',
-      action: btn('Take attendance', { href: layerHref(rollId(r)), second: i > 0, attrs: `data-opens="${rollId(r)}" aria-haspopup="dialog"` }),
+      // Dates in full ("last taken 15 December"), as on the ATLAS home.
+      detail: `${c.course.title}, ${timeRange(r.start, r.end)}${c.room ? ` in ${c.room}` : ''}${r.lastDate ? ` · last taken ${dayMonth(r.lastDate)}` : ' · not taken yet this term'}`,
+      when, tone: rollTone(r),
+      // The first roll on the sheet is the primary button; the others are secondary.
+      action: btn('Take attendance', { href: layerHref(rollId(r)), second: untaken.indexOf(r) > 0, attrs: `data-opens="${rollId(r)}" aria-haspopup="dialog"` }),
     });
   };
-  const soonRoll = untaken.some((r) => (r.start <= hhmm && r.end > hhmm) || (minutes(hhmm, r.start) > 0 && minutes(hhmm, r.start) <= 60));
+  // A roll whose class has ended is late (under "Late", as on the ATLAS home); one starting within the hour or
+  // running is "Now"; later today, "Today".
+  const lateRolls = untaken.filter((r) => rollTone(r) === 'late');
+  const dayRolls = untaken.filter((r) => rollTone(r) !== 'late');
+  const soonRoll = dayRolls.some((r) => rollTone(r) === 'soon');
 
   // ----- Missed rolls this week, scores to enter, drafts -----
   const missed = Object.entries(groupBy(d.missedRolls || [], (m) => m.sectionId)).map(([id, list]) => line({
@@ -422,14 +438,27 @@ function teacherHome(d, flash) {
   }));
   const toScore = (d.activities || []).filter((a) => a.inClass && a.dueAt && a.dueAt <= now && a.scored < a.students).map((a) => line({
     fig: a.students - a.scored, title: 'Scores to enter for work done in class', where: classLabel(cls(a.sectionId)), href: activityHref(a),
-    detail: `${a.title} · ${a.scored} of ${plural(a.students, 'student')} ${a.scored === 1 ? 'has' : 'have'} a score`, when: ageWords(daysBetween(a.dueAt.slice(0, 10), T)), whenNote: `done ${dayWord(T, a.dueAt)}`,
+    detail: `${a.title} · ${a.scored} of ${plural(a.students, 'student')} ${a.scored === 1 ? 'has' : 'have'} a score`, when: ageWords(daysBetween(a.dueAt.slice(0, 10), T)), whenNote: `done ${dayMonth(a.dueAt)}`,
   }));
-  const drafts = Object.entries(groupBy(d.drafts || [], (x) => x.sectionId)).map(([id, list]) => line({
-    fig: list.length, title: list.length === 1 ? 'Draft to publish' : 'Drafts to publish', where: classLabel(cls(id)),
-    href: list.length === 1 ? (list[0].kind === 'quiz' ? `#/quizzes/${list[0].id}/edit` : `#/assignments/${list[0].id}`) : `#/classes/${id}/activities`,
-    detail: `${list.length === 1 ? `${list[0].title}, ${plural(list[0].points, 'point')}` : listWords(list.map((x) => x.title))} · students cannot see ${list.length === 1 ? 'it' : 'them'} yet`,
-    when: list[0].dueAt ? `due ${dayMonth(list[0].dueAt)}` : '',
-  }));
+  // Drafts: the due words first, the date under them ("in 20 days", "due 6 January"); the one due-date rule
+  // (dueTone) colours them, and one due today or past goes under "Late" ("3 days", "due 14 December").
+  const draftList = Object.entries(groupBy(d.drafts || [], (x) => x.sectionId)).map(([id, all]) => {
+    const list = all.slice().sort((a, b) => String(a.dueAt || '9').localeCompare(String(b.dueAt || '9')));
+    const left = list[0].dueAt ? daysBetween(T, list[0].dueAt.slice(0, 10)) : null;
+    const tone = left == null ? '' : dueTone(left);
+    return {
+      tone,
+      line: line({
+        fig: list.length, title: list.length === 1 ? 'Draft to publish' : 'Drafts to publish', where: classLabel(cls(id)),
+        href: list.length === 1 ? (list[0].kind === 'quiz' ? `#/quizzes/${list[0].id}/edit` : `#/assignments/${list[0].id}`) : `#/classes/${id}/activities`,
+        detail: `${list.length === 1 ? `${list[0].title}, ${plural(list[0].points, 'point')}` : listWords(list.map((x) => x.title))} · students cannot see ${list.length === 1 ? 'it' : 'them'} yet`,
+        when: left == null ? '' : left < 0 ? ageWords(-left) : left === 0 ? 'due today' : dueWords(left),
+        whenNote: left == null || left === 0 ? '' : `due ${dayMonth(list[0].dueAt)}`, tone,
+      }),
+    };
+  });
+  const drafts = draftList.filter((x) => x.tone !== 'late').map((x) => x.line);
+  const lateDrafts = draftList.filter((x) => x.tone === 'late').map((x) => x.line);
 
   // ----- Grade sheets -----
   const sheets = d.gradeSheets || [];
@@ -438,18 +467,24 @@ function teacherHome(d, flash) {
   const sheetLine = open.length ? line({
     fig: open.length, title: open.length === 1 ? 'Grade sheet to submit' : 'Grade sheets to submit', quiet: !termEnded, one: true, href: '/academic/#/grade-sheets',
     detail: `${listWords(open.map((s) => classLabel(cls(s.sectionId))))} · ${sheets.length - open.length ? `${sheets.length - open.length} of ${sheets.length} submitted` : 'none submitted'}`,
-    when: d.term?.endDate ? `term ${termEnded ? 'ended' : 'ends'} ${dayMonth(d.term.endDate)}` : '',
+    // The due words first, the date under them ("in 100 days", "term ends 27 March").
+    when: d.term?.endDate ? (termEnded ? ageWords(daysBetween(d.term.endDate, T)) : dueWords(daysBetween(T, d.term.endDate))) : '',
+    whenNote: d.term?.endDate ? `term ${termEnded ? 'ended' : 'ends'} ${dayMonth(d.term.endDate)}` : '',
   }) : '';
 
   const waiting = [...otherGrading.map(gradeLine), ...missed, ...toScore, ...drafts];
-  const nothing = !lateGrading.length && !untaken.length && !waiting.length && !(termEnded && sheetLine);
+  const nothing = !lateGrading.length && !untaken.length && !lateDrafts.length && !waiting.length && !(termEnded && sheetLine);
   const next = d.meetings.find((m) => m.date > T || m.start > hhmm);
   const toGradeTotal = d.toGrade.reduce((n, a) => n + a.waiting, 0);
   const sum = [toGradeTotal ? `${plural(toGradeTotal, 'submission')} to grade` : '', `${d.todays.length ? plural(d.todays.length, 'class', 'classes') : 'no class'} today`].filter(Boolean).join(' · ');
   const flashLine = flash ? undoLine(flash.text, raw('<button type="button" class="t-link" data-undo>Undo</button>')) : '';
+  // Captions as on the ATLAS home: "Late" (a roll whose class has ended, a draft past its date) and "Late: waiting
+  // more than two weeks" (submissions, with the rule); a saved roll's result line sits at the top of the sheet.
   const body = sheet({ title: 'Waiting for you', sum },
-    group('Waiting more than two weeks', lateGrading.map(gradeLine), { late: true }),
-    group(soonRoll ? 'Now' : 'Today', [...(flash ? [flashLine] : []), ...untaken.map(rollLine)]),
+    flash ? group('', [flashLine]) : '',
+    group('Late', [...lateRolls.map(rollLine), ...lateDrafts], { late: true }),
+    group('Late: waiting more than two weeks', lateGrading.map(gradeLine), { late: true }),
+    group(soonRoll ? 'Now' : 'Today', dayRolls.map(rollLine)),
     group('Waiting', waiting),
     nothing ? empty('Nothing waits for you.', next ? ` Your next class is ${classLabel(cls(next.sectionId))}, ${dayWord(T, next.date)} at ${time(next.start)}.` : d.classes.length ? ' No class is coming up this term.' : ' You teach no class this term. The registrar assigns teachers to classes.') : '',
     sheetLine && !termEnded ? passedOn(html`<strong>No grade sheet is due yet.</strong> The term ends on ${longDate(d.term.endDate)}:`, [sheetLine]) : '',
@@ -501,7 +536,7 @@ function teacherHome(d, flash) {
   // ----- Handed in so far -----
   const handedBars = (d.activities || []).length ? block({ title: 'Handed in so far', total: `by activity${d.standing ? ` · passing is ${d.passingGrade}%` : ''}`, id: 'in-h', span: 't-s8', link: { href: '#/classes', label: 'My classes' } },
     // One bar list for every class, a caption per class, so the bars line up; the first three activities of each
-    // class by date, and "All N activities" in the caption opens the class's list (a phone page stays short).
+    // class by date, and "All N" beside the caption opens the class's list (a phone page stays short).
     bars(d.classes.filter((c) => d.activities.some((a) => a.sectionId === c.id)).flatMap((c) => {
       const st = (d.standing || []).find((s) => s.sectionId === c.id);
       const list = d.activities.filter((a) => a.sectionId === c.id && (a.open || a.handedIn || (a.dueAt && a.dueAt < now)));
@@ -509,12 +544,14 @@ function teacherHome(d, flash) {
       const bar = (a) => {
         const closedNow = a.dueAt && a.dueAt < now;
         const missing = a.students - a.handedIn;
-        const note = a.inClass ? `in class, ${dayName(a.dueAt)}` : closedNow ? `${a.open ? 'was due' : 'closed'} ${dayWord(T, a.dueAt).replace(/^on /, '')}` : a.dueAt ? `${a.kind === 'quiz' ? 'closes' : 'due'} ${dayWord(T, a.dueAt).replace(/^on /, '')}` : 'no due date';
+        // Past dates in full ("was due 16 December"); a date to come by its day within the week ("due Monday").
+        const note = a.inClass ? `in class, ${dayMonth(a.dueAt)}` : closedNow ? `${a.open ? 'was due' : 'closed'} ${dayMonth(a.dueAt)}` : a.dueAt ? `${a.kind === 'quiz' ? 'closes' : 'due'} ${dueDay(T, a.dueAt)}` : 'no due date';
         // a share of the class: the bar is handed in out of the class's students
         return { label: a.title, detail: html`· ${note}${closedNow && missing > 0 && !a.inClass ? html`, <span class="t-flag">${missing} did not hand in</span>` : ''}`, value: a.students ? (a.handedIn / a.students) * 100 : 0, shown: `${a.handedIn} of ${a.students}` };
       };
       return [
-        { caption: html`${classLabel(c)} · ${plural(c.taken, 'student')}${st?.average != null ? ` · class average ${pct(st.average)} across the ${plural(st.scored, 'student')} with a score` : ''}${list.length > 3 ? html` · <a class="t-link" href="#/classes/${c.id}/activities">All ${list.length} activities</a>` : ''}` },
+        // "All N" set apart at the right, in the block head's link style, with a 44 px target on a phone.
+        { caption: html`<span style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px"><span>${classLabel(c)} · ${plural(c.taken, 'student')}${st?.average != null ? ` · class average ${pct(st.average)} across the ${plural(st.scored, 'student')} with a score` : ''}</span>${list.length > 3 ? html`<a class="t-more" href="#/classes/${c.id}/activities" aria-label="All ${list.length} activities in ${classLabel(c)}" style="text-decoration:none;padding-block:14px;margin-block:-14px">All ${list.length}</a>` : ''}</span>` },
         ...list.slice(0, 3).map(bar),
       ];
     }), { max: 100 })) : '';
@@ -533,9 +570,9 @@ function teacherHome(d, flash) {
         ${rows(g.list.map((a) => {
           const act = (d.activities || []).find((x) => x.id === a.id);
           const closedNow = a.dueAt && a.dueAt < now;
-          return { title: a.title, href: href(a), n: `${a.waiting} to grade`, detail: html`${[a.typeName, plural(a.points, 'point')].filter(Boolean).join(', ')} · ${closedNow ? html`<span class="t-flag">closed ${dayWord(T, a.dueAt).replace(/^on /, '')}</span>` : `${a.kind === 'quiz' ? 'closes' : 'due'} ${dayWord(T, a.dueAt || T).replace(/^on /, '')}`}${act?.scored ? ` · ${act.scored} already scored` : ''}` };
+          return { title: a.title, href: href(a), n: `${a.waiting} to grade`, detail: html`${[a.typeName, plural(a.points, 'point')].filter(Boolean).join(', ')} · ${closedNow ? html`<span class="t-flag">closed ${dayMonth(a.dueAt)}</span>` : `${a.kind === 'quiz' ? 'closes' : 'due'} ${dueDay(T, a.dueAt || T)}`}${act?.scored ? ` · ${act.scored} already scored` : ''}` };
         }))}
-        ${inClass.length ? html`<h3>Also waiting in this class</h3>${inClass.map((a) => html`<p class="t-say">${plural(a.students - a.scored, 'score')} to enter for ${a.title}, done in class ${dayWord(T, a.dueAt)}. <a class="t-link" href="${activityHref(a)}">Enter them</a></p>`)}` : ''}`,
+        ${inClass.length ? html`<h3>Also waiting in this class</h3>${inClass.map((a) => html`<p class="t-say">${plural(a.students - a.scored, 'score')} to enter for ${a.title}, done in class on ${dayMonth(a.dueAt)}. <a class="t-link" href="${activityHref(a)}">Enter them</a></p>`)}` : ''}`,
       foot: html`${btn('Start grading', { href: href(g.list[0]) })}${btn('Close', { second: true, attrs: 'data-close' })}`,
     });
   });
@@ -592,8 +629,8 @@ function teacherHome(d, flash) {
           await api.put(`/api/classes/${id}/attendance/${T}`, { records });
           const counts = groupBy(Object.values(records), (v) => v);
           const c = cls(id);
-          const at = new Date().toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' });
-          setFlash({ text: `Attendance for ${classLabel(c)} saved at ${at}: ${['present', 'late', 'absent', 'excused'].filter((k) => counts[k]).map((k) => `${counts[k].length} ${k}`).join(', ')}.`, sectionId: id, before: rolls[id].before });
+          // "<Verb> <item> · <effect>." as after every action on a dashboard.
+          setFlash({ text: `Saved attendance for ${classLabel(c)} · ${['present', 'late', 'absent', 'excused'].filter((k) => counts[k]).map((k) => `${counts[k].length} ${k}`).join(', ')}.`, sectionId: id, before: rolls[id].before });
           // The side sheet closes first (its step in the history goes), then the page is drawn again with the
           // saved line, which takes the focus.
           closeThen(async () => {
@@ -623,7 +660,7 @@ function teacherHome(d, flash) {
   }
 
   const page = dash(
-    head({ title: `${greeting(now)}, ${first}`, context: learnContext('Teacher', d.term?.name, now) }),
+    head(top),
     grid(col(body, handedBars), rail(todayBlock, studentsBlock, closingBlock)),
     gradePanels, rollPanels);
   return { page, load, wire };

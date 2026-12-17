@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup } from './support.js';
-import { rollWords, meetsWords, monthsWords } from '../public/js/portal/views/home-words.js';
+import { rollWords, meetsWords, monthsWords, clearWords, attendanceWhy } from '../public/js/portal/views/home-words.js';
 
 const TODAY = '2026-12-17'; // a Thursday: IT210 A meets today; 24 December is a no-class day in the demo school
 const status = (code) => (err) => err.status === code;
@@ -153,4 +153,26 @@ test('class times and the month of a date list read in words on the Learn home',
   assert.equal(monthsWords(['2026-12-30', '2027-01-04']), 'December and January');
   assert.equal(monthsWords(['2026-11-30', '2026-12-10', '2027-01-04']), 'November to January');
   assert.equal(monthsWords([]), '');
+});
+
+test('the parent\'s closing sentence says only what is true and shared, and never denies a line above it', () => {
+  // Times late to class are not late work: with nothing missing and nobody absent, the sentence holds beside them.
+  assert.equal(clearWords([{ who: 'Carlo', late: 0, absent: 0 }, { who: 'Kevin', late: 0, absent: 0 }]), 'Every activity due so far is handed in, and nobody was absent.');
+  assert.doesNotMatch(clearWords([{ who: 'Kevin', late: 0, absent: 0 }]), /late/);
+  assert.equal(clearWords([{ who: 'Kevin', late: 0, absent: 0 }]), 'Kevin has handed in every activity due so far and was never absent.');
+  // Work past its date or an absence: that part is left out, the true part stays.
+  assert.equal(clearWords([{ who: 'Carlo', late: 2, absent: 0 }, { who: 'Kevin', late: 0, absent: 0 }]), 'Nobody was absent.');
+  assert.equal(clearWords([{ who: 'Carlo', late: 0, absent: 1 }, { who: 'Kevin', late: 0, absent: 0 }]), 'Every activity due so far is handed in.');
+  assert.equal(clearWords([{ who: 'Carlo', late: 1, absent: 1 }]), '');
+  // Not shared: said only of those whose records are shared.
+  assert.equal(clearWords([{ who: 'Carlo', late: 0, absent: null }, { who: 'Kevin', late: null, absent: 0 }]), 'Carlo has handed in every activity due so far, and Kevin was never absent.');
+  assert.equal(clearWords([{ who: 'Carlo', late: null, absent: null }]), '');
+});
+
+test('a class\'s attendance side sheet gives its own reason: how often, where and on which days', () => {
+  const late = [{ date: '2026-12-05', status: 'late' }, { date: '2026-11-28', status: 'late' }, { date: '2026-12-12', status: 'present' }];
+  assert.equal(attendanceWhy('PE101 A', late), 'Late twice in PE101 A, on Saturday 28 November and Saturday 5 December; never absent.');
+  assert.equal(attendanceWhy('IT201 A', [{ date: '2026-12-02', status: 'absent' }]), 'Absent once in IT201 A, on Wednesday 2 December; never late.');
+  assert.equal(attendanceWhy('IT201 A', [...late, { date: '2026-12-02', status: 'absent' }, { date: '2026-12-09', status: 'absent' }, { date: '2026-12-16', status: 'absent' }]),
+    'Absent 3 times in IT201 A, on Wednesday 2 December, Wednesday 9 December and Wednesday 16 December; late twice, on Saturday 28 November and Saturday 5 December.');
 });
