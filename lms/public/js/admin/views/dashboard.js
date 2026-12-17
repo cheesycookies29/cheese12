@@ -11,7 +11,7 @@ import {
   redraw, loadingSheet, failedSheet,
 } from '../../dash.js';
 import { lookups } from '../common.js';
-import { sectionDialog } from './sections.js';
+import { sectionDialog, capacityDialog } from './sections.js';
 import { userDialog } from './people.js';
 
 const can = (p) => userCan(ctx.user, p);
@@ -282,7 +282,7 @@ export async function dashboardView(el, _params, query = {}) {
   const layers = wireLayers(el, { query, load, onClose: () => changed && ((changed = false), redraw()) });
   lastDone = ''; // said once, on the page drawn after the change
 
-  // Head actions and the side sheet's "Add seats": the Admin panel's own dialogs (same endpoints and permission checks).
+  // Head actions and the side sheet's "Add seats": the Admin panel's own dialogs and endpoints (same permission checks).
   // Add seats opens over the side sheet: Cancel or Esc keeps the sheet open, with the focus back on the button.
   el.onclick = async (e) => { // assigned, not added: one handler however often the page is drawn
     const add = e.target.closest('[data-add]');
@@ -296,9 +296,9 @@ export async function dashboardView(el, _params, query = {}) {
         const { terms, courses, teachers } = await lookups('terms', 'courses', 'teachers');
         sectionDialog({ terms, courses, teachers, termId: t.id }, (s) => (location.hash = `#/sections/${s.id}`));
       } else if (seats) {
-        const [s, { terms, courses, teachers }] = await Promise.all([api.get(`/api/admin/sections/${seats.dataset.seats}`), lookups('terms', 'courses', 'teachers')]);
-        // The same Edit dialog as Sections, titled for the one change and opened on Capacity, its number selected.
-        sectionDialog({ section: s, terms, courses, teachers, title: `Add seats to ${s.course.code} ${s.name}`, focus: 'capacity', quiet: true }, (saved) => {
+        const s = await api.get(`/api/admin/sections/${seats.dataset.seats}`);
+        // Capacity alone, its number selected (sections.js capacityDialog): the rest of the section stays as it is.
+        capacityDialog(s, (saved) => {
           lastDone = seatsDoneWords(s, saved);
           changed = true;
           layers.close(); // onClose draws the page again once the side sheet's step has gone

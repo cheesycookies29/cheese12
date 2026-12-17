@@ -29,6 +29,7 @@ import { registerCashReportRoutes, bankKind, MDS_CODES } from './finance-cash-re
 import { registerPlanningRoutes } from './finance-planning.js';
 import { registerRoutingRoutes } from './finance-routing.js';
 import { dashboardFor } from './finance-dashboard.js';
+import { withExpected, expectFor } from './finance-expect.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -105,6 +106,9 @@ const LIST_MAX = 10000;
 
 export function registerFinanceRoutes(route, ctx) {
   const data = () => ctx.db.data;
+  // An action on a voucher, request, order, plan, realignment or disposal report checks what the person saw
+  // (body.expect, sent by the dashboard's side sheets) before it changes anything (finance-expect.js).
+  route = withExpected(route, data);
   const save = () => ctx.db.save();
   const S = () => data().finSettings;
   const today = () => ctx.today();
@@ -939,6 +943,8 @@ export function registerFinanceRoutes(route, ctx) {
     const t = today();
     const year = fy();
     const day = dashboardFor(fx, user, { campusId });
+    // Each side sheet's action carries the record as the page shows it, sent back with the action (finance-expect.js).
+    for (const p of day.panels || []) for (const a of p.actions || []) if (a.post) a.expect = expectFor(d, a.post) || undefined;
     const budget = ctx.financeBudget.utilization(year);
     const queue = {
       orsToObligate: d.finObligations.filter((o) => o.status === 'draft' && o.submitted).length,

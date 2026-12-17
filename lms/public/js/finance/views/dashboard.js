@@ -28,6 +28,9 @@ const onlyApproves = () => {
 // The result of the last action made in a side sheet: said on the sheet, with the focus on it, once the page is drawn
 // again (convention: the sheet closes, the page is redrawn, the result line takes the focus).
 let lastDone = '';
+// An action refused because the record changed since the page was read (409, finance-expect.js): { layer, text }.
+// The page is drawn again, and the side sheet opens again on the record as it is now, the sentence at its head.
+let lastStale = null;
 
 // The head of the page, the same while it reads, if it cannot be read, and once it is read: the greeting and the line
 // under it (role · campus · fiscal year · as of the time), all from what the browser knows before it asks the server.
@@ -51,6 +54,8 @@ export async function dashboardView(el, _params, query = {}) {
   }
   const done = lastDone;
   lastDone = '';
+  const stale = lastStale;
+  lastStale = null;
   const d = res.day;
   const action = d.head ? btn(d.head.label, { href: d.head.href, second: !d.head.primary }) : '';
   mount(el, dash(
@@ -82,13 +87,15 @@ export async function dashboardView(el, _params, query = {}) {
     if (spec) {
       act(p, b, spec).then((text) => {
         if (!text) return;
-        lastDone = text;
+        if (text.stale) lastStale = { layer: p.dataset.layer, text: text.stale };
+        else lastDone = text;
         changed = true;
         layers.close();
       });
     }
   };
   el.addEventListener('click', onAct);
+  if (stale) showStale(el, layers, stale);
   return () => {
     el.removeEventListener('click', onAct);
     layers();
@@ -98,7 +105,11 @@ export async function dashboardView(el, _params, query = {}) {
 // An action in a side sheet: one POST to the module's endpoint (its own checks apply). It asks first, over the open
 // side sheet: one that changes the record at once (Approve…, Certify and obligate…) names the document and the
 // amount; one that needs a reason (Return with a note…, Do not approve…) asks for it in the same question. Cancel or
-// Esc leaves the side sheet as it was. Resolves to the words of the result, or '' when nothing was done.
+// Esc leaves the side sheet as it was. Resolves to the words of the result, or '' when nothing was done, or
+// { stale: sentence } when the endpoint refused because the record is no longer what the side sheet showed: the
+// action sends `expect` (the record as the page was read, server/finance-expect.js) and the endpoint checks it.
+const bodyOf = (spec, more = {}) => ({ ...(spec.body || {}), ...more, ...(spec.expect ? { expect: spec.expect } : {}) });
+const isStale = (e) => e?.status === 409;
 async function act(p, b, spec) {
   const err = p.querySelector('.t-act-error');
   err.hidden = true;
@@ -110,15 +121,31 @@ async function act(p, b, spec) {
   const buttons = [...p.querySelectorAll('.t-panel-foot button, .t-panel-foot a')];
   buttons.forEach((x) => (x.disabled = true));
   try {
-    const res = await api.post(spec.post, spec.body || {});
+    const res = await api.post(spec.post, bodyOf(spec));
     return doneWords(spec, res);
   } catch (e) {
+    if (isStale(e)) return { stale: e.message };
     buttons.forEach((x) => (x.disabled = false));
     err.textContent = e.message || 'That did not go through.';
     err.hidden = false;
     b.focus();
     return '';
   }
+}
+
+// After a refusal because the record changed: the side sheet opens again on the record as the server now gives it,
+// the sentence at its head (read out); if the record no longer waits for this person, the sentence stands at the top
+// of the sheet, where the result line goes, with the focus on it.
+function showStale(el, layers, stale) {
+  const p = el.querySelector(`.t-panel[data-layer="${CSS.escape(stale.layer)}"]`);
+  if (p && layers.open(stale.layer)) {
+    p.querySelector('.t-panel-head').insertAdjacentHTML('beforeend', String(html`<p class="late t-stale" role="alert">${stale.text}</p>`));
+    return;
+  }
+  const head = el.querySelector('#wait-h')?.closest('.t-sheet-head') || el.querySelector('.t-sheet-head');
+  if (!head) return;
+  head.insertAdjacentHTML('afterend', String(html`<p class="t-say late t-stale" role="alert" tabindex="-1">${stale.text}</p>`));
+  el.querySelector('.t-stale').focus();
 }
 
 // The result line: "{form} {no}" in it are the document's number as the endpoint gives it back once the record is
@@ -144,8 +171,13 @@ function askNote(spec) {
       async onSubmit(f) {
         const note = f.querySelector('textarea').value.trim();
         if (!note) throw new Error('Write the note first: it goes back with the document.');
-        await api.post(spec.post, { ...(spec.body || {}), [spec.ask.name]: note });
-        done = spec.done;
+        try {
+          await api.post(spec.post, bodyOf(spec, { [spec.ask.name]: note }));
+          done = spec.done;
+        } catch (e) {
+          if (!isStale(e)) throw e; // shown under the note: the endpoint's own refusal
+          done = { stale: e.message }; // the question closes; the side sheet shows the record as it is now
+        }
         resolve(done);
       },
     });

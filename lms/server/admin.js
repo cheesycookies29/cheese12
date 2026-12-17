@@ -610,6 +610,31 @@ export function registerAdminRoutes(route, ctx) {
     return adminSection(s);
   });
 
+  // Capacity alone (the dashboard's "Add seats"): nothing else of the section is read from the request, so its
+  // meeting times, teacher, course, room and status stay as they are. The waitlist moves up as after any edit
+  // (promoteWaitlist). expect.capacity: the capacity the person saw; when it has changed meanwhile, nothing is done.
+  route('PUT', '/api/admin/sections/:id/capacity', 'admin:catalog.manage', ({ user, params, body, campusId, ip, agent }) => {
+    const s = sectionHere(params.id, campusId);
+    const label = `${findById(data().courses, s.courseId)?.code || '?'} ${s.name}`;
+    if (s.status === 'cancelled') fail(`${label} is cancelled: its seats cannot change.`);
+    const seen = body.expect?.capacity;
+    if (seen != null && Number(seen) !== s.capacity) fail(`${label} changed since you opened it: it now has ${s.capacity} seats. Check it before you decide.`, 409);
+    const capacity = Number(body.capacity);
+    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 1000) fail('Capacity must be a whole number between 1 and 1000.');
+    const taken = seatsTaken(data(), s.id);
+    if (capacity < taken) fail(`${taken} students already hold seats. Capacity cannot go below that; drop students first.`);
+    const before = s.capacity;
+    Object.assign(s, { capacity, updatedAt: now() });
+    const moved = promoteWaitlist(data(), s.id);
+    ctx.audit({
+      kind: 'change', system: 'admin', action: 'Changed a section\'s capacity', actor: user, target: { id: s.id, name: label }, ip, agent,
+      changes: [{ field: 'Capacity', from: String(before), to: String(capacity) }],
+      detail: moved.length ? `${moved.length} moved up from the waitlist: ${moved.map((e) => findById(data().users, e.studentId)?.name || '?').join(', ')}`.slice(0, 400) : 'Nobody moved up from the waitlist',
+    });
+    save();
+    return { ...adminSection(s), moved: moved.length };
+  }, { audit: false });
+
   route('DELETE', '/api/admin/sections/:id', 'admin:catalog.manage', ({ params, campusId }) => {
     const s = sectionHere(params.id, campusId);
     if (data().enrollments.some((e) => e.sectionId === s.id)) fail('This section has enrollment records. Cancel it instead.');
