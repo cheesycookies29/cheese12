@@ -2,7 +2,10 @@
    One white sheet holds the person's waiting work ("Waiting for you"); everything else lies on the desk (the page
    ground) as text. Brand values (maroon, gold, DM Sans, status colours, dark set) are styles.css's own tokens; this
    file only adds the dashboard tokens and components. Shared markup helpers: /js/dash.js.
-   Loaded after styles.css (and the module CSS) on every app page. */
+   Loaded after styles.css (and the module CSS) on every app page.
+
+   This file is the whole system. A module does not restyle a .t-* component in its own CSS: a new need becomes a
+   component or a variant here (test/dashboard-system.test.js keeps it so). One phone block, at the end. */
 
 /* ---------- 1. Tokens ---------- */
 :root {
@@ -14,16 +17,33 @@
   --t-float-shadow: 0 24px 48px -12px rgba(16, 24, 40, 0.28), 0 0 0 1px rgba(16, 24, 40, 0.06);
   --t-scrim: rgba(15, 15, 20, 0.22);
   /* states */
-  --t-hover: color-mix(in srgb, var(--brand) 4%, var(--surface));   /* hover / open line on the sheet */
-  --t-press: color-mix(in srgb, var(--brand) 8%, var(--surface));
+  --t-hover: color-mix(in srgb, var(--brand) 4%, var(--t-sheet));   /* hover / open line on the sheet */
+  --t-press: color-mix(in srgb, var(--brand) 8%, var(--t-sheet));
   --t-hover-desk: rgba(0, 0, 0, 0.05);                               /* hover on the desk */
-  --t-quiet: #ebebeb;                                                /* secondary button on the desk */
-  /* ink */
-  --t-gold-ink: color-mix(in srgb, var(--accent) 60%, #000);         /* gold as text: dates only (6:1) */
+  --t-quiet: color-mix(in srgb, var(--bg) 96%, #000);                /* secondary button on the desk */
+  /* ink. Gold marks dates only: a true gold, kept apart from the amber of "soon" (--warn), 5.2:1 on the desk.
+     A school's own accent replaces it (shell.js applyBranding sets --t-gold-light/-dark by contrast, 4.5:1). */
+  --t-gold-ink: var(--t-gold-light, #7c6400);
   --t-bar: var(--brand-fill);                                        /* the one chart hue */
   --t-track: color-mix(in srgb, var(--brand-fill) 14%, var(--surface));
   --t-step-2: color-mix(in srgb, var(--brand-fill) 58%, var(--surface));
   --t-step-3: color-mix(in srgb, var(--brand-fill) 32%, var(--surface));
+  /* type: one size per role (DM Sans) */
+  --t-fs-greet: 28px;      /* the greeting or page title (h1) */
+  --t-fs-panel-fig: 40px;  /* a side sheet's figure */
+  --t-fs-val: 26px;        /* a figure on the desk */
+  --t-fs-fig: 24px;        /* the margin figure: a count */
+  --t-fs-fig-long: 20px;   /* a count of six characters or more */
+  --t-fs-day: 22px;        /* a date's numeral; three figures across */
+  --t-fs-time: 19px;       /* a time in the date column (longer than a day) */
+  --t-fs-title: 18px;      /* the sheet's and a side sheet's title */
+  --t-fs-amount: 18px;     /* the margin figure: an amount */
+  --t-fs-line: 15px;       /* a line's title, a desk heading */
+  --t-fs-lead: 16px;       /* the one sentence of an empty sheet */
+  --t-fs-body: 14px;       /* base text: rows, buttons, fields, the context line, side-sheet details */
+  --t-fs-detail: 13px;     /* detail, caption, age, a sentence on the desk, notes, bar lists */
+  --t-fs-note: 12.5px;     /* the note under an age or a row, a label under a figure, chips */
+  --t-fs-mark: 11.5px;     /* the month or weekday under a date's numeral */
   /* corners */
   --t-r-sheet: 16px; --t-r-ctl: 10px; --t-r-chip: 6px; --t-r-bar: 3px;
   /* space with meanings */
@@ -36,15 +56,17 @@
 }
 @media screen {
   :root[data-theme='dark'] {
-    --t-float: var(--surface-2);
+    /* the sheet stands one step off the desk, the floats one step off the sheet */
+    --t-sheet: var(--surface-2);
+    --t-float: color-mix(in srgb, var(--surface-2) 96%, #fff);
     --t-ring: 0 1px 2px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.07);
     --t-float-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.09);
     --t-scrim: rgba(0, 0, 0, 0.45);
-    --t-hover: color-mix(in srgb, var(--brand) 16%, var(--surface));
-    --t-press: color-mix(in srgb, var(--brand) 24%, var(--surface));
+    --t-hover: color-mix(in srgb, var(--brand) 16%, var(--t-sheet));
+    --t-press: color-mix(in srgb, var(--brand) 24%, var(--t-sheet));
     --t-hover-desk: rgba(255, 255, 255, 0.05);
-    --t-quiet: #1a2436;
-    --t-gold-ink: color-mix(in srgb, var(--accent) 78%, #fff);
+    --t-quiet: color-mix(in srgb, var(--surface-2) 98%, #fff);
+    --t-gold-ink: var(--t-gold-dark, #c4ad66);
     /* charts in dark: the lighter maroon ink, so bars and meters stand 3:1 off their track and the desk */
     --t-bar: var(--brand-text);
     --t-track: color-mix(in srgb, var(--brand-fill) 22%, var(--surface));
@@ -55,49 +77,65 @@
 
 /* ---------- 2. The page a dashboard sits on ----------
    Every dashboard view renders <div class="t-dash"> as the only child of main#app. The sidebar's look (desk ground,
-   maroon ink for the current item) is app-wide and lives in styles.css. */
+   maroon ink for the current item) is app-wide and lives in styles.css. styles.css underlines links in sentences
+   and lists, but not the .t-* components (rows, lines, buttons are links shown as such). */
 main:has(> .t-dash) { padding: 24px 32px 64px; max-width: none; }
 main:has(> .t-dash > .t-wrap) { padding: 0; }
-/* the app underlines links inside lists and paragraphs; desk rows and lines are links already shown as rows */
-#app .t-dash :is(a.t-row, a.t-line, a.t-sys, a.t-btn, .t-block-head a, .t-pop a, .t-file) { text-decoration: none; }
+body.t-layer-open { overflow: hidden; }   /* while a side sheet is open the page under it does not scroll */
 
 /* ---------- 3. Layout grid ---------- */
 .t-wrap { max-width: 1200px; margin: 0 auto; padding: 24px 24px 56px; }            /* pages without a sidebar */
 .t-body { container-type: inline-size; }                                          /* wraps .t-grid */
 .t-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--t-region) 24px; align-items: start; }
-.t-s12 { grid-column: 1 / -1; } .t-s8 { grid-column: span 8; } .t-s4 { grid-column: span 4; } .t-s6 { grid-column: span 6; }
+.t-s12 { grid-column: 1 / -1; } .t-s8 { grid-column: span 8; } .t-s4 { grid-column: span 4; }
 .t-rail { display: grid; gap: var(--t-block); align-content: start; }
+/* The left column (dash.js col()): the sheet with the below-the-window blocks under it, so a tall rail leaves no
+   hole under a short sheet. Under 860 px of main area it dissolves and the order becomes sheet, rail, then the
+   blocks (charts last). */
+.t-col { display: grid; gap: var(--t-region); align-content: start; min-width: 0; }
+.t-col > .t-block { margin-top: 4px; }
+.t-col > :is(.t-s8, .t-s12, .t-s4) { grid-column: auto; }   /* a sheet (or block) given a span keeps the column's one track */
 /* the main area, not the window, decides when the rail drops under the sheet */
 @container (max-width: 860px) {
-  .t-s8, .t-s4, .t-s6 { grid-column: 1 / -1; }
+  .t-s8, .t-s4 { grid-column: 1 / -1; }
   /* two balanced columns, no holes: blocks flow down then across */
   .t-rail { display: block; columns: 2; column-gap: 24px; }
   .t-rail > * { break-inside: avoid; margin: 0 0 var(--t-block); }
   .t-rail > :last-child { margin-bottom: 0; }
+  .t-col { display: contents; }
+  .t-col > *, .t-col > :is(.t-s8, .t-s12, .t-s4) { grid-column: 1 / -1; }
+  .t-col > .t-block { order: 2; margin-top: 0; }
 }
 @container (max-width: 560px) { .t-rail { columns: 1; } }
 
 /* ---------- 4. Head ---------- */
 .t-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; margin: 0 0 18px; }
-.t-head h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.15; margin: 0; }
-.t-context { margin: 6px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
-.t-context .t-today { color: var(--t-gold-ink); font-weight: 600; }
+.t-head h1 { font-size: var(--t-fs-greet); font-weight: 700; letter-spacing: -0.015em; line-height: 1.15; margin: 0; }
+.t-context { margin: 6px 0 0; color: var(--muted); font-size: var(--t-fs-body); line-height: 1.5; }
 .t-head-act { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.t-clock { color: var(--text-2); font-size: 14px; }
+.t-clock { color: var(--text-2); font-size: var(--t-fs-body); }
 .t-clock b { color: var(--text); font-variant-numeric: tabular-nums; }
 
 /* ---------- 5. The sheet (Waiting for you) ---------- */
 .t-sheet { background: var(--t-sheet); border-radius: var(--t-r-sheet); box-shadow: var(--t-ring); padding: 20px 24px 24px; min-width: 0; }
-.t-sheet.t-amounts { --t-mcol: 112px; }
+/* amounts: the margin figures are pesos (a wider column); wide: a million pesos or more (payroll). The same lines
+   laid out in a side sheet ("All N in <office>") are .t-panel-lines with the same variants. */
+:is(.t-sheet, .t-panel-lines).t-amounts { --t-mcol: 112px; }
+:is(.t-sheet, .t-panel-lines).t-amounts.t-wide { --t-mcol: 134px; }
+.t-panel-lines .t-group:first-child { margin-top: 4px; }
 .t-sheet-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; margin: 0 0 6px; }
-.t-sheet-head h2 { font-size: 18px; font-weight: 700; margin: 0; }
-.t-sum { color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.t-sheet-head h2 { font-size: var(--t-fs-title); font-weight: 700; margin: 0; }
+.t-sum { color: var(--muted); font-size: var(--t-fs-detail); font-variant-numeric: tabular-nums; }
 .t-group { margin-top: var(--t-group); }
 .t-sheet-head + .t-group { margin-top: 14px; }
 /* captions align with the line titles, past the margin column */
-.t-cap { margin: 0 0 var(--t-in); padding-left: calc(var(--t-mcol) + 16px); font-size: 13px; font-weight: 600; color: var(--muted); }
+.t-cap { margin: 0 0 var(--t-in); padding-left: calc(var(--t-mcol) + 16px); font-size: var(--t-fs-detail); font-weight: 600; color: var(--muted); }
 .t-cap.late { color: var(--danger); }
 h3.t-cap { text-transform: none; letter-spacing: 0; line-height: 1.45; }
+/* group captions on the desk (bar lists split by class or by student) and in a side sheet start at the edge */
+.t-block .t-cap, .t-panel .t-cap { padding-left: 0; margin-bottom: 8px; }
+:is(.t-bars, .t-rows, .t-fold) + .t-cap { margin-top: var(--t-group); }
+/* a line */
 .t-line { display: grid; grid-template-columns: var(--t-mcol) minmax(0, 1fr) auto 18px; column-gap: 16px; align-items: center; min-height: 60px; padding: 9px 12px; margin: 0 -12px var(--t-in); border-radius: var(--t-r-ctl); color: var(--text); text-decoration: none; }
 .t-line.one { min-height: 52px; }
 a.t-line:hover, a.t-line:focus-visible { background: var(--t-hover); text-decoration: none; }
@@ -105,89 +143,142 @@ a.t-line:active { background: var(--t-press); }
 a.t-line:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 0; }
 .t-line.is-open { background: var(--t-hover); }
 .t-line.is-open .t-fig { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 7px; }
-.t-fig { text-align: right; font-size: 24px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; color: var(--brand-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.t-amounts .t-fig { font-size: 18px; }
+.t-fig { text-align: right; font-size: var(--t-fs-fig); font-weight: 700; line-height: 1; letter-spacing: -0.01em; color: var(--brand-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.t-amounts .t-fig { font-size: var(--t-fs-amount); }
 /* a count of six characters or more (12,345) stays clear of the title; amounts keep their own size */
-.t-sheet:not(.t-amounts) .t-fig.long { font-size: 20px; }
+.t-sheet:not(.t-amounts) .t-fig.long { font-size: var(--t-fs-fig-long); }
 .t-line.quiet .t-fig { color: var(--muted); }
 .t-what { min-width: 0; }
-.t-what strong { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; }
-.t-what small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.t-what strong { display: block; font-size: var(--t-fs-line); font-weight: 600; line-height: 1.3; }
+.t-what small { display: block; margin-top: 3px; color: var(--muted); font-size: var(--t-fs-detail); line-height: 1.45; }
 .t-what .t-where { color: var(--text-2); font-weight: 600; }
-.t-when { text-align: right; font-size: 13.5px; font-weight: 600; white-space: nowrap; color: var(--muted); }
-.t-when small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 400; color: var(--muted); }
+.t-when { text-align: right; font-size: var(--t-fs-detail); font-weight: 600; white-space: nowrap; color: var(--muted); }
+.t-when small { display: block; margin-top: 2px; font-size: var(--t-fs-note); font-weight: 400; color: var(--muted); }
 .t-when.late { color: var(--danger); }
 .t-when.soon { color: var(--warn); }
 .t-go { color: var(--muted); transition: transform 0.14s ease, color 0.14s ease; }
 a.t-line:hover .t-go { transform: translateX(2px); color: var(--brand-text); }
+/* a line that carries its own action (Take attendance, Clock in): the one primary of the window may sit on the
+   line it belongs to instead of in the head. The line is a <div>, not a link: the button is its only control. */
+.t-line.has-act { grid-template-columns: var(--t-mcol) minmax(0, 1fr) auto auto; }
+.t-line.has-act > .t-btn, .t-line.has-act > .t-pop-wrap { margin-left: 4px; }
+/* the result line a record-changing button leaves behind ("Clocked out at 10:02 AM · Undo") */
+.t-undo { margin: 0 0 var(--t-in); padding-left: calc(var(--t-mcol) + 16px); font-size: var(--t-fs-detail); color: var(--text-2); }
+.t-undo .t-check { color: var(--brand-text); vertical-align: -3px; margin-right: 6px; }
 /* work not yet the person's, inside the same sheet: a rule, then quieter lines */
 .t-sheet-rule { border: 0; border-top: 1px solid var(--border); margin: 20px 0 14px; }
-.t-sheet .t-sub { margin: 0 0 6px; font-size: 14px; color: var(--text-2); }
+.t-sheet .t-sub { margin: 0 0 6px; font-size: var(--t-fs-body); color: var(--text-2); }
 .t-sheet .t-sub strong { color: var(--text); }
-.t-note { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--text-2); }
+/* closing notes: a warning where money or a right is lost (the one warning icon), amber within 7 days, or plain */
+.t-note { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; font-size: var(--t-fs-detail); line-height: 1.5; color: var(--text-2); }
 .t-note svg { flex: none; margin-top: 1px; }
-.t-note.late svg { color: var(--danger); }
-.t-note.late strong { color: var(--danger); }
+.t-note.late svg, .t-note.late strong { color: var(--danger); }
+.t-note.soon strong { color: var(--warn); }
+.t-note.plain { padding-left: calc(var(--t-mcol) + 16px); color: var(--muted); }
+/* the sheet's closing sentence: what is clear, said once, aligned with the line titles */
+.t-clear { margin: 14px 0 0; padding-left: calc(var(--t-mcol) + 16px); font-size: var(--t-fs-detail); line-height: 1.5; color: var(--muted); }
+.t-clear strong { color: var(--text-2); font-weight: 600; }
+.t-mores a { white-space: nowrap; }   /* "More: All 4 in Supply · All 2 in Accounting" */
 .t-empty { padding: 24px 0 8px calc(var(--t-mcol) + 16px); color: var(--text-2); }
-.t-empty strong { display: block; font-size: 16px; color: var(--text); }
+.t-empty strong { display: block; font-size: var(--t-fs-lead); color: var(--text); }
 
 /* ---------- 6. Desk blocks (text on the desk, no boxes) ---------- */
 .t-block { min-width: 0; }
 .t-block-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; margin: 0 0 12px; }
-.t-block-head h2 { font-size: 15px; font-weight: 700; margin: 0; }
+.t-block-head h2 { font-size: var(--t-fs-line); font-weight: 700; margin: 0; }
 .t-tot { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.t-block-head a, .t-more { font-size: 13.5px; font-weight: 600; color: var(--brand-text); }
-.t-val { display: block; font-size: 26px; font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; color: var(--text); font-variant-numeric: tabular-nums; }
-.t-val small { font-size: 14px; font-weight: 500; color: var(--muted); margin-left: 6px; letter-spacing: 0; }
-.t-say { margin: 6px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--text-2); }
+.t-block-head a, .t-more { font-size: var(--t-fs-detail); font-weight: 600; color: var(--brand-text); }
+.t-val { display: block; font-size: var(--t-fs-val); font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; color: var(--text); font-variant-numeric: tabular-nums; }
+.t-val small { font-size: var(--t-fs-body); font-weight: 500; color: var(--muted); margin-left: 6px; letter-spacing: 0; }
+.t-say { margin: 6px 0 0; font-size: var(--t-fs-detail); line-height: 1.5; color: var(--text-2); }
 .t-say.late { color: var(--danger); font-weight: 600; }
 .t-say.soon { color: var(--warn); font-weight: 600; }
-/* two or three figures read across: one hairline between them */
+/* a desk caption (the desk's .t-cap: sentence case, space above), and a caption with a link at its end */
+.t-subcap { margin: var(--t-group) 0 8px; font-size: var(--t-fs-detail); font-weight: 600; color: var(--muted); }
+.t-block-head + .t-subcap, .t-say + .t-subcap { margin-top: 14px; }
+.t-bars + .t-subcap { margin-top: var(--t-group); }
+.t-split { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; }
+.t-subcap .t-more { padding-block: 14px; margin-block: -14px; }   /* "All 6": a finger-high target */
+/* two or three figures read across: one hairline between them, the name under each */
 .t-stats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .t-stats > * + * { border-left: 1px solid var(--border); padding-left: 24px; }
 .t-stats > * { padding-right: 16px; }
+.t-stats .t-lab { display: block; margin-top: 4px; font-size: var(--t-fs-note); line-height: 1.35; color: var(--muted); }
+.t-stats.three > * + * { padding-left: 16px; }
+.t-stats.three > * { padding-right: 10px; }
+.t-stats.three .t-val { font-size: var(--t-fs-day); }
+.t-stats + .t-say { margin-top: 12px; }
 /* a short list on the desk */
 .t-rows { list-style: none; margin: 0; padding: 0; }
 .t-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 0; color: var(--text); text-decoration: none; }
 a.t-row { margin: 0 -8px; padding: 7px 8px; border-radius: 8px; }
 a.t-row:hover { background: var(--t-hover-desk); text-decoration: none; }
 .t-row > span:first-child { min-width: 0; }
-.t-row strong { font-weight: 600; font-size: 14px; }
-.t-row small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.45; margin-top: 1px; }
+.t-row strong { font-weight: 600; font-size: var(--t-fs-body); }
+.t-row small { display: block; color: var(--muted); font-size: var(--t-fs-note); line-height: 1.45; margin-top: 1px; }
+.t-row strong small.t-inline { display: inline; margin: 0; font-weight: 400; }   /* a quieter note on the title's line */
 .t-n { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .t-n.late, .t-flag { color: var(--danger); font-weight: 600; }      /* a late value inside a row: always with words */
+.t-n.soon, .t-flag.soon { color: var(--warn); }
+/* a row whose right side is a state in words with its age under it ("To release / 4 days") */
+.t-row .t-n.t-state { text-align: right; font-weight: 600; font-size: var(--t-fs-detail); }
+.t-row .t-n.t-state small { font-weight: 400; }
+/* steps of one record, read down: done ones grey, the next one in ink */
+.t-row.done strong, .t-row.done .t-n { color: var(--muted); font-weight: 500; }
+.t-row.next .t-n { color: var(--brand-text); }
 .t-say + .t-rows { margin-top: 10px; }
 .t-row.has-meter { padding-bottom: 0; }                              /* a row with a .t-meter under it */
 .t-meter + .t-row, .t-meter + .t-say + .t-row { margin-top: 10px; }
-/* dates (gold numerals) */
+/* dates: gold numerals with the month under them, or the weekday when the block's head names the month (dates()).
+   "Soon" on a date list is amber with its word, as everywhere: gold says "a date", never "soon". */
 .t-date { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; align-items: start; padding: 6px 0; }
-.t-day { text-align: right; font-size: 22px; font-weight: 700; line-height: 1; color: var(--t-gold-ink); font-variant-numeric: tabular-nums; }
-.t-day small { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
-.t-date strong { display: block; font-size: 14px; font-weight: 600; }
-.t-date span small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 1px; }
-.t-date .t-soon { color: var(--t-gold-ink); font-weight: 600; }
+.t-day { text-align: right; font-size: var(--t-fs-day); font-weight: 700; line-height: 1; color: var(--t-gold-ink); font-variant-numeric: tabular-nums; }
+.t-day small { display: block; margin-top: 3px; font-size: var(--t-fs-mark); font-weight: 600; color: var(--muted); }
+.t-date strong { display: block; font-size: var(--t-fs-body); font-weight: 600; }
+.t-date span small { display: block; color: var(--muted); font-size: var(--t-fs-note); margin-top: 1px; }
+.t-date .t-soon { color: var(--warn); font-weight: 600; }
+/* times in the date column (today's classes, the shift): the column is wider, a time being longer than a day */
+.t-date.t-time { grid-template-columns: 58px minmax(0, 1fr); }
+.t-time .t-day { font-size: var(--t-fs-time); line-height: 1.1; white-space: nowrap; }
+.t-time.done .t-day, .t-time.done strong { color: var(--muted); }
 
 /* ---------- 7. Charts: meters, weight bar, bar list, folding rows ---------- */
 .t-meter { height: 6px; border-radius: var(--t-r-bar); background: var(--t-track); overflow: hidden; margin-top: 6px; }
 .t-meter > i { display: block; height: 100%; background: var(--t-bar); border-radius: var(--t-r-bar); }
+/* a split meter: part of a limit, and what this document adds to it (budget: obligated so far + this request) */
+.t-meter.t-split { display: flex; gap: 2px; }
+.t-meter.t-split > i { flex: none; min-width: 3px; }
+.t-meter.t-split > i.s2 { background: var(--t-step-2); }
+.t-stats + .t-meter { margin-top: 14px; }
 .t-weight { display: flex; gap: 2px; height: 6px; margin: 0 0 14px; }
 .t-weight > i { display: block; height: 100%; border-radius: var(--t-r-bar); background: var(--t-bar); min-width: 3px; }
 .t-weight > i.s2 { background: var(--t-step-2); } .t-weight > i.s3 { background: var(--t-step-3); }
+.t-val + .t-weight { margin-top: 12px; }
 .t-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--t-bar); margin-right: 8px; vertical-align: 0; }
 .t-key.s2 { background: var(--t-step-2); } .t-key.s3 { background: var(--t-step-3); }
 /* the lightest steps cannot reach 3:1 on their own: an edge in the bar colour carries them (5:1 and more) */
 .t-weight > i.s3, .t-key.s3, .t-meter.t-split > i.s2 { box-shadow: inset 0 0 0 1px var(--t-bar); }
 /* bars on one scale; the row is its own table (label, bar, number) */
-.t-bars { display: grid; grid-template-columns: minmax(0, 11fr) minmax(80px, 9fr) auto; gap: 10px 14px; align-items: center; font-size: 13.5px; }
+.t-bars { display: grid; grid-template-columns: minmax(0, 11fr) minmax(80px, 9fr) auto; gap: 10px 14px; align-items: center; font-size: var(--t-fs-detail); }
+.t-say + .t-bars { margin-top: 14px; }
+.t-bars + .t-say { margin-top: 14px; }   /* the sentence that explains a bar list sits a step further from it */
 .t-bar-row { display: contents; }
 .t-bar-row small { color: var(--muted); }
 .t-bars .t-bar { height: 10px; border-radius: var(--t-r-bar); background: var(--t-track); overflow: hidden; }
 .t-bars .t-bar > i { display: block; height: 100%; background: var(--t-bar); }
 .t-bars .t-n { text-align: right; min-width: 4.5em; }
-/* every bar list labels its rows at one weight, whatever the module passes in */
+.t-bars .t-n.none { color: var(--muted); font-weight: 500; }   /* nothing to measure yet: the track stays, the value is words */
+/* every bar list labels its rows at one weight, whatever the module passes in; a label that opens a layer reads
+   as text (the bar says the size, the link only opens) */
 .t-bar-row > span:first-child { font-weight: 600; }
 .t-bar-row > span:first-child :is(strong, b) { font-weight: inherit; }
 .t-bar-row > span:first-child small { font-weight: 400; }
+.t-bars .t-bar-row a, .t-bars a.t-link { color: var(--text); }
+/* a link inside a row's detail ("2 on the waitlist") is underlined, being in text ink, with a finger-high target */
+.t-bar-row small a.t-link { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; padding-block: 14px; margin-block: -14px; }
+/* a caption between two groups of one bar list (one grid, so the bars of both groups line up) */
+.t-bars > .t-subcap { grid-column: 1 / -1; margin: 12px 0 0; }
+.t-bars > .t-subcap:first-child { margin-top: 0; }
 /* a row that expands in place */
 .t-fold > summary { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 52px; padding: 8px 10px; margin: 0 -10px; border-radius: var(--t-r-ctl); cursor: pointer; list-style: none; }
 .t-fold > summary::-webkit-details-marker { display: none; }
@@ -195,264 +286,96 @@ a.t-row:hover { background: var(--t-hover-desk); text-decoration: none; }
 .t-fold > summary:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 0; }
 .t-fold > summary .t-chev { color: var(--muted); transition: transform 0.16s ease; }
 .t-fold[open] > summary .t-chev { transform: rotate(90deg); color: var(--brand-text); }
-.t-fold > summary strong { font-size: 14.5px; font-weight: 600; }
-.t-fold > summary small { color: var(--muted); font-size: 13px; margin-left: 6px; }
+.t-fold > summary strong { font-size: var(--t-fs-body); font-weight: 600; }
+.t-fold > summary small { color: var(--muted); font-size: var(--t-fs-detail); margin-left: 6px; }
 .t-fold-body { padding: 2px 0 10px 28px; }
 .t-fold-body .t-row { padding: 6px 0; }
+.t-fold-body .t-fold-meter { list-style: none; margin: -2px 0 8px; }   /* a meter under a row in a fold */
+.t-fold-body .t-fold-meter .t-meter { margin-top: 0; }
 
-/* ---------- 8. Buttons, links, chips, fields ---------- */
-.t-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 18px; border: 0; border-radius: var(--t-r-ctl); background: var(--brand-fill); color: var(--brand-fill-ink); font: 600 14.5px/1 'DM Sans', system-ui, sans-serif; cursor: pointer; white-space: nowrap; text-decoration: none; }
+/* ---------- 8. Buttons, links, segmented choice, roll ---------- */
+.t-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 18px; border: 0; border-radius: var(--t-r-ctl); background: var(--brand-fill); color: var(--brand-fill-ink); font: 600 var(--t-fs-body)/1 'DM Sans', system-ui, sans-serif; cursor: pointer; white-space: nowrap; text-decoration: none; }
 .t-btn:hover { background: var(--brand-fill-hover); text-decoration: none; }
 .t-btn.second { background: var(--t-quiet); color: var(--text); }
 .t-btn.second:hover { background: color-mix(in srgb, var(--t-quiet) 88%, var(--text)); }
 :is(.t-sheet, .t-panel, .t-pop) .t-btn.second { background: var(--bg); }
-.t-btn:focus-visible, .t-link:focus-visible, .t-sys:focus-visible, .t-close:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
 .t-btn[disabled] { opacity: 0.5; cursor: default; }
 .t-link { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--brand-text); cursor: pointer; }
 .t-link:hover { text-decoration: underline; }
-.t-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: var(--t-r-chip); background: var(--t-hover-desk); color: var(--text-2); font-size: 12.5px; font-weight: 600; }
-.t-field { height: 40px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--t-r-ctl); background: var(--surface-2); color: var(--text); font: inherit; font-size: 14.5px; }
-.t-field:hover { border-color: var(--border-strong); }
-.t-field:focus { outline: 2px solid var(--brand-text); outline-offset: 0; }
-.t-field[aria-invalid='true'] { border-color: var(--danger); }
+/* segmented choice (attendance roll: Present / Late / Absent): grey track, the chosen segment a raised piece in the
+   sheet's colour with the sheet's ring; maroon ink says which */
+.t-seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; padding: 2px; border-radius: var(--t-r-ctl); background: var(--bg); }
+.t-seg label { position: relative; display: block; cursor: pointer; }
+.t-seg input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.t-seg span { display: flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 12px; border-radius: 8px; font-size: var(--t-fs-detail); font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.t-seg input:checked + span { background: var(--t-sheet); color: var(--brand-text); box-shadow: var(--t-ring); }
+.t-seg input:focus-visible + span { outline: 2px solid var(--brand-text); outline-offset: 0; }
+/* a roll: one person per row, the choice at the end */
+.t-roll { list-style: none; margin: 0; padding: 0; }
+.t-roll > li { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding: 8px 0; }
+.t-roll strong { display: block; font-size: var(--t-fs-body); font-weight: 600; }
+.t-roll small { display: block; color: var(--muted); font-size: var(--t-fs-note); margin-top: 1px; }
 
 /* ---------- 9. Systems strip (ATLAS home) ---------- */
 .t-systems { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 -8px 20px; }
-.t-sys { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px 6px 8px; border-radius: var(--t-r-ctl); color: var(--text); font-size: 14.5px; font-weight: 600; text-decoration: none; }
+.t-sys { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px 6px 8px; border-radius: var(--t-r-ctl); color: var(--text); font-size: var(--t-fs-body); font-weight: 600; text-decoration: none; }
 .t-sys:hover { background: var(--t-hover-desk); text-decoration: none; }
+.t-sys > span { min-width: 0; }
 .t-sys .ic-duo { color: var(--brand-text); }
-.t-sys-note { color: var(--muted); font-size: 13px; margin-left: 8px; }
+.t-sys-note { color: var(--muted); font-size: var(--t-fs-detail); margin-left: 8px; }
 
 /* ---------- 10. Layers: side sheet, popover ---------- */
 .t-scrim { position: fixed; inset: var(--topbar) 0 0 0; z-index: 60; background: var(--t-scrim); }
 .t-panel:focus { outline: none; }
 .t-panel { position: fixed; top: calc(var(--topbar) + 8px); right: 8px; bottom: 8px; z-index: 61; width: min(512px, calc(100vw - 16px)); display: flex; flex-direction: column; overflow: hidden; background: var(--t-float); border-radius: var(--t-r-sheet); box-shadow: var(--t-float-shadow); }
 .t-panel-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 20px 24px 16px; }
-.t-panel-fig { font-size: 40px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; color: var(--brand-text); font-variant-numeric: tabular-nums; }
-.t-panel-head h2 { grid-column: 1; font-size: 18px; font-weight: 700; margin: 8px 0 0; }
-.t-panel-head p { grid-column: 1; margin: 2px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.t-panel-fig { font-size: var(--t-fs-panel-fig); font-weight: 700; line-height: 1; letter-spacing: -0.02em; color: var(--brand-text); font-variant-numeric: tabular-nums; }
+.t-panel-head h2 { grid-column: 1; font-size: var(--t-fs-title); font-weight: 700; margin: 8px 0 0; }
+.t-panel-head p { grid-column: 1; margin: 2px 0 0; color: var(--muted); font-size: var(--t-fs-detail); line-height: 1.5; }
 .t-panel-head p.late { color: var(--danger); font-weight: 600; }
 .t-panel-head p.soon { color: var(--warn); font-weight: 600; }
 .t-panel-head p a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-.t-close { grid-column: 2; grid-row: 1; justify-self: end; display: inline-flex; align-items: center; gap: 6px; height: 40px; min-width: 40px; padding: 0 10px; border: 0; border-radius: var(--t-r-ctl); background: transparent; color: var(--text-2); font: 600 14px/1 'DM Sans', system-ui, sans-serif; cursor: pointer; }
+.t-close { grid-column: 2; grid-row: 1; justify-self: end; display: inline-flex; align-items: center; gap: 6px; height: 40px; min-width: 40px; padding: 0 10px; border: 0; border-radius: var(--t-r-ctl); background: transparent; color: var(--text-2); font: 600 var(--t-fs-body)/1 'DM Sans', system-ui, sans-serif; cursor: pointer; }
 .t-close:hover { background: var(--t-hover-desk); color: var(--text); }
 .t-close .t-back { display: none; }
 .t-panel-body { flex: 1; overflow-y: auto; padding: 8px 24px 24px; }
-.t-panel-body h3 { margin: 20px 0 8px; font-size: 14px; font-weight: 700; color: var(--text); text-transform: none; letter-spacing: 0; }
+.t-panel-body h3 { margin: 20px 0 8px; font-size: var(--t-fs-body); font-weight: 700; color: var(--text); text-transform: none; letter-spacing: 0; }
 .t-panel-body h3:first-child { margin-top: 4px; }
+.t-panel-body .t-say.t-act-error { margin-top: 14px; }   /* an action the module refused, under the side sheet's parts */
+.t-panel-body .t-say.t-to-record { margin-top: 14px; }   /* the link to the whole record, at the end of a side sheet */
 .t-panel-foot { display: flex; gap: 10px; align-items: center; padding: 14px 24px; border-top: 1px solid var(--border); }  /* fixed bar over a scrolling body: the one line */
-.t-kv { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: 14px; }
+.t-kv { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: var(--t-fs-body); }
 .t-kv dt { color: var(--muted); }
 .t-kv dd { margin: 0; color: var(--text); font-weight: 500; }
+/* in a side sheet: a quoted reason (the requester's own words) and the old-to-new value of a change */
+.t-quote { margin: 0; font-size: var(--t-fs-body); line-height: 1.5; color: var(--text); }
+.t-change { display: flex; align-items: baseline; gap: 12px; margin: 0 0 4px; font-variant-numeric: tabular-nums; }
+.t-change b { font-size: var(--t-fs-val); font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
+.t-change .from { color: var(--muted); }
+.t-change span { color: var(--muted); font-size: var(--t-fs-detail); }
+/* a popover for a small choice; .end hangs it from a control at the right edge of the sheet */
 .t-pop-wrap { position: relative; display: inline-block; }
 .t-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; min-width: 248px; padding: 6px; background: var(--t-float); border-radius: 12px; box-shadow: var(--t-float-shadow); }
-.t-pop-title { margin: 6px 10px 4px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
-.t-pop :is(a, button) { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font: 500 14px/1.3 'DM Sans', system-ui, sans-serif; text-align: left; cursor: pointer; text-decoration: none; }
+.t-pop.end { left: auto; right: 0; }
+.t-pop-title { margin: 6px 10px 4px; font-size: var(--t-fs-note); font-weight: 600; color: var(--muted); }
+.t-pop :is(a, button) { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font: 500 var(--t-fs-body)/1.3 'DM Sans', system-ui, sans-serif; text-align: left; cursor: pointer; text-decoration: none; }
 .t-pop :is(a, button):hover { background: var(--bg); }
+.t-pop :is(a, button) small { display: block; color: var(--muted); font-size: var(--t-fs-note); font-weight: 400; margin-top: 1px; }
+.t-pop :is(a, button) > span { min-width: 0; }
 .t-pop [aria-checked='true'] { color: var(--brand-text); font-weight: 700; }
+.t-pop [aria-disabled='true'] { color: var(--muted); cursor: default; }
+.t-pop [aria-disabled='true']:hover { background: none; }
 .t-pop .t-check { margin-left: auto; color: var(--brand-text); }
 @media (prefers-reduced-motion: no-preference) {
   .t-panel:not([hidden]) { animation: t-in 0.22s cubic-bezier(0.2, 0.7, 0.2, 1); }
   @keyframes t-in { from { transform: translateX(24px); opacity: 0; } }
 }
 
-/* ---------- 11. Phone (390 px and up to 760) ---------- */
-@media (max-width: 760px) {
-  main:has(> .t-dash), .t-wrap { padding: 16px 12px 48px; }
-  .t-head { margin-bottom: 16px; align-items: stretch; flex-direction: column; }
-  .t-head h1 { font-size: 22px; }
-  .t-head-act .t-btn { flex: 1 1 auto; height: 44px; }
-  .t-sheet { padding: 14px 14px 16px; border-radius: 14px; --t-mcol: 40px; }
-  .t-sheet.t-amounts { --t-mcol: 0px; }
-  .t-cap { padding-left: calc(var(--t-mcol) + 12px); }
-  .t-amounts .t-cap, .t-amounts .t-empty { padding-left: 0; }
-  .t-line { grid-template-columns: var(--t-mcol) minmax(0, 1fr) 16px; column-gap: 12px; padding: 10px 8px; margin: 0 -8px var(--t-in); min-height: 56px; }
-  .t-fig { font-size: 20px; grid-row: 1 / span 2; align-self: start; padding-top: 2px; }
-  .t-when { grid-column: 2; grid-row: 2; text-align: left; white-space: normal; margin-top: 4px; }
-  .t-when small { display: inline; margin-left: 6px; }
-  .t-go { grid-column: 3; grid-row: 1 / span 2; }
-  /* amounts: the amount moves to the right of the title */
-  .t-amounts .t-line { grid-template-columns: minmax(0, 1fr) auto 16px; }
-  .t-amounts .t-fig { grid-column: 2; grid-row: 1; font-size: 15.5px; padding-top: 1px; }
-  .t-amounts .t-what { grid-column: 1; grid-row: 1; }
-  .t-amounts .t-when { grid-column: 1 / span 2; }
-  .t-stats { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 0; }
-  .t-stats > :nth-child(odd) { border-left: 0; padding-left: 0; }
-  .t-systems { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0 0 20px; }
-  .t-sys { flex-direction: column; gap: 4px; padding: 10px 4px; min-height: 64px; font-size: 13px; text-align: center; }
-  .t-sys-note { grid-column: 1 / -1; margin: 4px 0 0; }
-  .t-btn { height: 44px; }
-  /* layers: the side sheet covers the screen under the top bar; Close reads Back */
-  .t-panel { inset: var(--topbar) 0 0 0; width: auto; border-radius: 0; box-shadow: none; }
-  .t-panel-head { padding: 8px 16px 12px; }
-  .t-close { grid-column: 1; grid-row: 1; justify-self: start; padding-left: 4px; height: 44px; }
-  .t-close .t-x { display: none; }
-  .t-close .t-back { display: inline; }
-  .t-panel-fig { grid-row: 2; font-size: 32px; }
-  .t-panel-body { padding: 4px 16px 20px; }
-  .t-panel-foot { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
-  .t-panel-foot .t-btn { flex: 1; }
-  .t-kv { grid-template-columns: 112px minmax(0, 1fr); }
-  .t-pop { position: fixed; top: auto; left: 0; right: 0; bottom: 0; border-radius: 16px 16px 0 0; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
-  .t-pop :is(a, button) { min-height: 48px; }
-  .t-bars { display: block; }
-  .t-bar-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; margin: 0 0 12px; }
-  .t-bar-row .t-bar { grid-column: 1 / -1; grid-row: 2; }
-}
-
-/* ---------- 12. More pieces: closing sentence, desk captions, figures across, quotes, left column ---------- */
-/* 1. The sheet's closing sentence: what is clear, said once, aligned with the line titles (admin: "every section has
-      a teacher"; student: "nothing is overdue"). Text only, 13.5 px, like .t-note without the warning triangle. */
-.t-clear { margin: 14px 0 0; padding-left: calc(var(--t-mcol) + 16px); font-size: 13.5px; line-height: 1.5; color: var(--muted); }
-.t-clear strong { color: var(--text-2); font-weight: 600; }
-
-/* 2. A caption inside a desk block or a bar list (the desk's version of .t-cap: 13/600, sentence case, space above). */
-.t-subcap { margin: var(--t-group) 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.t-block-head + .t-subcap, .t-say + .t-subcap { margin-top: 14px; }
-.t-bars + .t-subcap { margin-top: var(--t-group); }
-
-/* 3. A row whose right side is a state in words with its age under it ("To release / 4 days"). */
-.t-row .t-n.t-state { text-align: right; font-weight: 600; font-size: 13.5px; }
-.t-row .t-n.t-state small { font-weight: 400; }
-.t-n.soon { color: var(--warn); }
-
-/* 4. Figures read across in the rail with their name under each (three fit in 4 columns): value, then a 12.5 px label. */
-.t-stats .t-lab { display: block; margin-top: 4px; font-size: 12.5px; line-height: 1.35; color: var(--muted); }
-.t-stats.three > * + * { padding-left: 16px; }
-.t-stats.three > * { padding-right: 10px; }
-.t-stats.three .t-val { font-size: 22px; }
-.t-stats + .t-say { margin-top: 12px; }
-
-/* 5. A bar-list row with nothing to measure yet (a class not enrolled, a section with no seats taken): the track stays,
-      the value is words in muted ink. */
-.t-bars .t-n.none { color: var(--muted); font-weight: 500; }
-
-/* 6. In a side sheet: a quoted reason (the requester's own words) and the old-to-new value of a change. */
-.t-quote { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--text); }
-.t-change { display: flex; align-items: baseline; gap: 12px; margin: 0 0 4px; font-variant-numeric: tabular-nums; }
-.t-change b { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
-.t-change .from { color: var(--muted); }
-.t-change span { color: var(--muted); font-size: 13.5px; }
-
-@media (max-width: 760px) {
-  .t-clear { padding-left: calc(var(--t-mcol) + 12px); }
-  .t-amounts .t-clear { padding-left: 0; }
-  .t-stats.three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
-  .t-stats.three > :nth-child(odd) { border-left: 1px solid var(--border); padding-left: 12px; }
-  .t-stats.three > :first-child { border-left: 0; padding-left: 0; }
-  .t-stats.three > * + * { padding-left: 12px; }
-}
-
-/* 7. The left column: the sheet with the below-the-window blocks under it, so a tall rail leaves no hole under a short
-      sheet. Under 860 px of main area it dissolves and the order becomes sheet, rail, then the blocks (charts last). */
-.t-col { display: grid; gap: var(--t-region); align-content: start; min-width: 0; }
-.t-col > .t-block { margin-top: 4px; }
-/* a sheet (or block) given a column span keeps the left column's one track */
-.t-col > :is(.t-s8, .t-s12, .t-s6, .t-s4) { grid-column: auto; }
-@container (max-width: 860px) {
-  .t-col { display: contents; }
-  .t-col > *, .t-col > :is(.t-s8, .t-s12, .t-s6, .t-s4) { grid-column: 1 / -1; }
-  .t-col > .t-block { order: 2; margin-top: 0; }
-}
-/* a caption between two groups of one bar list (one grid, so the bars of both groups line up) */
-.t-bars > .t-subcap { grid-column: 1 / -1; margin: 12px 0 0; }
-.t-bars > .t-subcap:first-child { margin-top: 0; }
-@media (max-width: 760px) {
-  .t-bars > .t-subcap { margin: 18px 0 10px; }
-  .t-bars > .t-subcap:first-child { margin: 4px 0 10px; }
-}
-
-/* ---------- 13. Lines with their own action, times, segmented choice, rolls, small fits ---------- */
-/* ---------- A. A sheet line that carries its own action (Take attendance, Clock in) ----------
-   The one primary of the window may sit on the line it belongs to instead of in the head.
-   The line is a <div>, not a link: the button is the only control on it. */
-.t-line.has-act { grid-template-columns: var(--t-mcol) minmax(0, 1fr) auto auto; }
-.t-line.has-act > .t-btn, .t-line.has-act > .t-pop-wrap { margin-left: 4px; }
-/* the undo line a record-changing button leaves behind */
-.t-undo { margin: 0 0 var(--t-in); padding-left: calc(var(--t-mcol) + 16px); font-size: 13.5px; color: var(--text-2); }
-.t-undo .t-check { color: var(--brand-text); vertical-align: -3px; margin-right: 6px; }
-/* a popover that hangs from a control at the right edge of the sheet */
-.t-pop.end { left: auto; right: 0; }
-.t-pop [aria-disabled='true'] { color: var(--muted); cursor: default; }
-.t-pop [aria-disabled='true']:hover { background: none; }
-.t-pop :is(a, button) small { display: block; color: var(--muted); font-size: 12.5px; font-weight: 400; margin-top: 1px; }
-.t-pop :is(a, button) > span { min-width: 0; }
-
-/* ---------- B. Times in the date column (today's classes, the shift) ----------
-   Same gold numerals as .t-date; the column is wider because a time is longer than a day number. */
-.t-date.t-time { grid-template-columns: 58px minmax(0, 1fr); }
-.t-time .t-day { font-size: 19px; line-height: 1.1; white-space: nowrap; }
-.t-time.done .t-day, .t-time.done strong { color: var(--muted); }
-
-/* ---------- C. Segmented choice (attendance roll: Present / Late / Absent) ----------
-   Grey track, the chosen segment a raised white piece with the sheet's ring; maroon ink says which. */
-.t-seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; padding: 2px; border-radius: var(--t-r-ctl); background: var(--bg); }
-.t-seg label { position: relative; display: block; cursor: pointer; }
-.t-seg input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-.t-seg span { display: flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 12px; border-radius: 8px; font-size: 13.5px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
-.t-seg input:checked + span { background: var(--t-sheet); color: var(--brand-text); box-shadow: var(--t-ring); }
-.t-seg input:focus-visible + span { outline: 2px solid var(--brand-text); outline-offset: 0; }
-:root[data-theme='dark'] .t-seg input:checked + span { background: var(--surface); }
-/* a roll: one person per row, the choice at the end */
-.t-roll { list-style: none; margin: 0; padding: 0; }
-.t-roll > li { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding: 8px 0; }
-.t-roll strong { display: block; font-size: 14.5px; font-weight: 600; }
-.t-roll small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 1px; }
-
-/* ---------- D. Small fits ---------- */
-/* group captions used on the desk (bar lists split by class or by student) start at the block's edge */
-.t-block .t-cap, .t-panel .t-cap { padding-left: 0; margin-bottom: 8px; }
-.t-bars + .t-cap, .t-rows + .t-cap { margin-top: var(--t-group); }
-/* a bar with nothing to show yet keeps its track only; its value is said in words */
-.t-bars .t-n.none { color: var(--muted); font-weight: 500; }
-/* a row label in a bar list that opens a layer */
-.t-bars a.t-link { text-decoration: none; }
-.t-bars a.t-link:hover { text-decoration: underline; }
-/* steps of one record, read down: done ones grey, the next one in ink */
-.t-row.done strong, .t-row.done .t-n { color: var(--muted); font-weight: 500; }
-.t-row.next .t-n { color: var(--brand-text); }
-/* amounts of a million pesos or more need a wider margin column than .t-amounts gives (payroll) */
-.t-sheet.t-amounts.t-wide { --t-mcol: 134px; }
-/* an attachment named in a record */
-.t-file { display: inline-flex; align-items: center; gap: 6px; color: var(--brand-text); font-weight: 600; text-decoration: none; }
-.t-file:hover { text-decoration: underline; }
-/* a plain (not late) closing note on the sheet keeps the note's indent without the warning icon */
-.t-note.plain { padding-left: calc(var(--t-mcol) + 16px); color: var(--muted); }
-
-@media (max-width: 760px) {
-  .t-line.has-act { grid-template-columns: var(--t-mcol) minmax(0, 1fr); }
-  .t-amounts .t-line.has-act { grid-template-columns: minmax(0, 1fr) auto; }
-  .t-line.has-act > .t-btn, .t-line.has-act > .t-pop-wrap { grid-column: 1 / -1; grid-row: 3; margin: 10px 0 2px; }
-  .t-pop.end { left: 0; right: 0; }
-  .t-line.has-act > .t-pop-wrap { display: block; }
-  .t-line.has-act > .t-pop-wrap > .t-btn { width: 100%; }
-  .t-undo, .t-note.plain { padding-left: calc(var(--t-mcol) + 12px); }
-  .t-amounts .t-undo, .t-amounts .t-note.plain { padding-left: 0; }
-  .t-sheet.t-amounts.t-wide { --t-mcol: 0px; }
-  .t-seg { display: grid; width: 100%; }
-  .t-seg span { min-height: 44px; }
-  .t-roll > li { padding: 10px 0; }
-}
-
-/* ---------- 14. Split meter ---------- */
-/* Split meter: "part of a limit, and what this document adds to it" (budget: obligated so far + this request).
-   Same 6 px track and 3 px corners as .t-meter; the second part is the second step, 2 px apart like .t-weight. */
-.t-meter.t-split { display: flex; gap: 2px; }
-.t-meter.t-split > i { flex: none; min-width: 3px; }
-.t-meter.t-split > i.s2 { background: var(--t-step-2); }
-
-/* A sentence that explains a bar list sits one step further from it than from a figure (.t-say is 6 px under a .t-val). */
-.t-bars + .t-say { margin-top: 14px; }
-
-/* While a side sheet is open the page under it does not scroll. */
-body.t-layer-open { overflow: hidden; }
-
-/* ---------- 15. Focus, touch, motion ---------- */
+/* ---------- 11. Focus, touch, motion ---------- */
 /* one focus ring everywhere on a dashboard: 2 px of maroon ink */
+.t-btn:focus-visible, .t-link:focus-visible, .t-sys:focus-visible, .t-close:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
 .t-dash a:focus-visible, .t-dash button:focus-visible, .t-dash summary:focus-visible, .t-pop :is(a, button):focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
 .t-dash a.t-row:focus-visible, .t-dash a.t-line:focus-visible, .t-pop :is(a, button):focus-visible { outline-offset: 0; }
-/* labels in a bar list read as text; the bar says the size, the link only opens */
-.t-bars .t-bar-row a, .t-bars a.t-link { color: var(--text); }
 /* a result line and a sheet title take the focus after an action (dash.js), without a ring of their own */
 .t-undo:focus, .t-sheet-head h2:focus { outline: none; }
 /* on a touch screen the tint does not stay on the row under the finger after a tap */
@@ -464,17 +387,72 @@ body.t-layer-open { overflow: hidden; }
   .t-go, .t-fold > summary .t-chev { transition: none; }
   a.t-line:hover .t-go { transform: none; }
 }
+
+/* ---------- 12. Phone (390 px and up to 760) ---------- */
 @media (max-width: 760px) {
-  /* small links get a 44 px hit area without moving anything */
-  .t-block-head a, .t-bars a.t-link, .t-context :is(a, button):not(.t-pop *), .t-more { display: inline-block; padding-block: 13px; margin-block: -13px; }
-  a.t-row { min-height: 44px; align-items: center; }
+  :root { --t-fs-greet: 22px; --t-fs-fig: 20px; --t-fs-fig-long: 16px; --t-fs-amount: 15px; --t-fs-panel-fig: 32px; }
+  main:has(> .t-dash), .t-wrap { padding: 16px 12px 48px; }
+  .t-head { margin-bottom: 16px; align-items: stretch; flex-direction: column; }
+  .t-head-act .t-btn { flex: 1 1 auto; height: 44px; }
+  .t-btn { height: 44px; }
+  /* the sheet: a narrower margin column; on an amounts sheet the amount moves to the right of the title */
+  .t-sheet { padding: 14px 14px 16px; border-radius: 14px; --t-mcol: 40px; }
+  :is(.t-sheet, .t-panel-lines).t-amounts, :is(.t-sheet, .t-panel-lines).t-amounts.t-wide { --t-mcol: 0px; }
+  .t-cap, .t-clear, .t-undo, .t-note.plain { padding-left: calc(var(--t-mcol) + 12px); }
+  .t-amounts :is(.t-cap, .t-empty, .t-clear, .t-undo, .t-note.plain) { padding-left: 0; }
+  .t-line { grid-template-columns: var(--t-mcol) minmax(0, 1fr) 16px; column-gap: 12px; padding: 10px 8px; margin: 0 -8px var(--t-in); min-height: 56px; }
+  .t-fig { grid-row: 1 / span 2; align-self: start; padding-top: 2px; }
+  .t-when { grid-column: 2; grid-row: 2; text-align: left; white-space: normal; margin-top: 4px; }
+  .t-when small { display: inline; margin-left: 6px; }
+  .t-go { grid-column: 3; grid-row: 1 / span 2; }
+  .t-amounts .t-line { grid-template-columns: minmax(0, 1fr) auto 16px; }
+  .t-amounts .t-fig { grid-column: 2; grid-row: 1; padding-top: 1px; }
+  .t-amounts .t-what { grid-column: 1; grid-row: 1; }
+  .t-amounts .t-when { grid-column: 1 / span 2; }
+  /* a line with its own action: the button goes under the line, full width; on an amounts sheet the line keeps
+     an empty chevron column, so its figure lines up with the amounts under it */
+  .t-line.has-act { grid-template-columns: var(--t-mcol) minmax(0, 1fr); }
+  .t-amounts .t-line.has-act { grid-template-columns: minmax(0, 1fr) auto 16px; }
+  .t-line.has-act > .t-btn, .t-line.has-act > .t-pop-wrap { grid-column: 1 / -1; grid-row: 3; margin: 10px 0 2px; }
+  .t-line.has-act > .t-pop-wrap { display: block; }
+  .t-line.has-act > .t-pop-wrap > .t-btn { width: 100%; }
+  /* figures across: two by two; three stay across */
+  .t-stats { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 0; }
+  .t-stats > :nth-child(odd) { border-left: 0; padding-left: 0; }
+  .t-stats.three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+  .t-stats.three > :nth-child(odd) { border-left: 1px solid var(--border); padding-left: 12px; }
+  .t-stats.three > :first-child { border-left: 0; padding-left: 0; }
+  .t-stats.three > * + * { padding-left: 12px; }
+  /* bar lists: the bar under its label */
+  .t-bars { display: block; }
+  .t-bar-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; margin: 0 0 12px; }
+  .t-bar-row .t-bar { grid-column: 1 / -1; grid-row: 2; }
+  .t-bars > .t-subcap { margin: 18px 0 10px; }
+  .t-bars > .t-subcap:first-child { margin: 4px 0 10px; }
+  .t-seg { display: grid; width: 100%; }
+  .t-seg span { min-height: 44px; }
+  .t-roll > li { padding: 10px 0; }
+  .t-systems { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0 0 20px; }
+  .t-sys { flex-direction: column; gap: 4px; padding: 10px 4px; min-height: 64px; font-size: var(--t-fs-detail); text-align: center; }
+  .t-sys-note { grid-column: 1 / -1; margin: 4px 0 0; }
+  /* layers: the side sheet covers the screen under the top bar; Close reads Back */
+  .t-panel { inset: var(--topbar) 0 0 0; width: auto; border-radius: 0; box-shadow: none; }
+  .t-panel-head { padding: 8px 16px 12px; }
+  .t-close { grid-column: 1; grid-row: 1; justify-self: start; padding-left: 4px; height: 44px; }
+  .t-close .t-x { display: none; }
+  .t-close .t-back { display: inline; }
+  .t-panel-fig { grid-row: 2; }
+  .t-panel-body { padding: 4px 16px 20px; }
+  .t-panel-foot { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .t-panel-foot .t-btn { flex: 1; }
+  .t-kv { grid-template-columns: 112px minmax(0, 1fr); }
   /* a popover as a bottom sheet: the page dims behind it, and a grab bar says it is a sheet */
+  .t-pop, .t-pop.end { position: fixed; top: auto; left: 0; right: 0; bottom: 0; border-radius: 16px 16px 0 0; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
+  .t-pop :is(a, button) { min-height: 48px; }
   .t-pop:not([hidden]) { box-shadow: 0 0 0 100vmax var(--t-scrim), var(--t-float-shadow); }
   .t-pop::before { content: ''; display: block; width: 36px; height: 4px; margin: 2px auto 8px; border-radius: 2px; background: var(--border-strong); }
-}
-@media (max-width: 760px) {
-  .t-sheet:not(.t-amounts) .t-fig.long { font-size: 16px; }
-}
-@media (max-width: 760px) {
-  .t-block-head a { min-width: 44px; text-align: end; } /* a short link ("All 3") is still a finger wide */
+  /* small links get a 44 px hit area without moving anything; a short link ("All 3") is still a finger wide */
+  .t-block-head a, .t-bars a.t-link, .t-context :is(a, button):not(.t-pop *), .t-more { display: inline-block; padding-block: 13px; margin-block: -13px; }
+  .t-block-head a { min-width: 44px; text-align: end; }
+  a.t-row { min-height: 44px; align-items: center; }
 }

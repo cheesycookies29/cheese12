@@ -8,8 +8,8 @@ import { icon } from '../../icons.js';
 import { GUARDIAN_VIEWS } from '/shared/guardians.js';
 import { classLabel, gradeText, has } from '../common.js';
 import { timetable } from './schedule.js';
-import { dash, head, grid, rail, sheet, group, line, empty as nothingWaits, note, block, say, rows, dates, bars, btn, kv, panel, layerHref, wireLayers, ageWords, dueWords, dueTone, plural, daysBetween, loadingSheet, failedSheet } from '../../dash.js';
-import { shortId, pct as percent, times, listWords, groupBy, localDay, addDaysTo, noClassRuns, noClassRow, dayWord, dayMonth, longDate, shortDay, time, timeRange, meets, monthTotal, learnHead } from './home.js';
+import { dash, head, grid, col, rail, sheet, group, line, empty as nothingWaits, note, block, say, rows, dates, bars, btn, kv, panel, layerHref, wireLayers, ageWords, dueWords, dueTone, plural, daysBetween, loadingSheet, failedSheet } from '../../dash.js';
+import { shortId, pct as percent, times, listWords, groupBy, localDay, addDaysTo, noClassRuns, noClassRow, dayWord, dayMonth, longDate, time, timeRange, meets, monthTotal, learnHead } from './home.js';
 import { clearWords, attendanceWhy } from './home-words.js';
 
 const VIEW = Object.fromEntries(GUARDIAN_VIEWS.map((v) => [v.id, v]));
@@ -191,7 +191,7 @@ export async function guardianHomeView(el, params, query) {
 
   // ----- Running grade by class -----
   const withGrades = kids.filter((c) => c.grades || c.enrollment?.requests?.length);
-  const gradeBlock = withGrades.some((c) => c.grades) ? block({ title: 'Running grade by class', total: `passing is ${d.passingGrade}%`, id: 'grade-h', span: 't-s8 lp-grades' },
+  const gradeBlock = withGrades.some((c) => c.grades) ? block({ title: 'Running grade by class', total: `passing is ${d.passingGrade}%`, id: 'grade-h' },
     // One bar list with a caption per student, so the bars of every student line up.
     bars(withGrades.flatMap((c) => {
       const items = [
@@ -209,8 +209,8 @@ export async function guardianHomeView(el, params, query) {
   const comingRows = [];
   for (const r of noClassRuns(d.events || [], T)) comingRows.push(noClassRow(r));
   for (const e of (d.events || []).filter((x) => !x.noClasses)) comingRows.push({ date: e.startDate < T ? T : e.startDate, title: e.title, detail: [e.endDate && e.endDate !== e.startDate ? `to ${longDate(e.endDate)}` : '', e.startTime ? timeRange(e.startTime, e.endTime || e.startTime) : '', e.location].filter(Boolean).join(' · ') });
-  const coming = comingRows.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4).map((x) => ({ ...x, sub: shortDay(x.date) }));
-  const comingBlock = coming.length ? block({ title: 'Coming up at school', total: monthTotal(coming), id: 'up-h', span: 't-s4 lp-coming', link: has('calendar') ? { href: '#/calendar', label: 'School calendar' } : has('news') ? { href: '#/news', label: 'News & events' } : null }, dates(coming)) : '';
+  const coming = comingRows.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
+  const comingBlock = coming.length ? block({ title: 'Coming up at school', total: monthTotal(coming), id: 'up-h', link: has('calendar') ? { href: '#/calendar', label: 'School calendar' } : has('news') ? { href: '#/news', label: 'News & events' } : null }, dates(coming, { monthInHead: true })) : '';
 
   // ----- Side sheets: each request, each class -----
   const reqPanels = kids.flatMap((c) => (c.enrollment?.requests || []).map((r) => {
@@ -295,9 +295,9 @@ export async function guardianHomeView(el, params, query) {
     });
   });
 
-  // Charts last: the dates come before the bars, so a phone shows them first; on a wide screen they still sit
-  // beside the bars (css/styles.css, .lp-coming and .lp-grades).
-  mount(el, dash(head0, grid(look, rail(...studentBlocks), comingBlock, gradeBlock), reqPanels, classPanels));
+  // Charts last: the grade bars run under the sheet in its column (col()), the dates end the rail, so a phone shows
+  // the dates first and the bars last.
+  mount(el, dash(head0, grid(col(look, gradeBlock), rail(...studentBlocks, comingBlock)), reqPanels, classPanels));
   return wireLayers(el, { query });
 }
 

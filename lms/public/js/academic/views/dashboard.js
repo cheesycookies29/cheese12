@@ -211,7 +211,7 @@ export async function dashboardView(el, _params, query = {}) {
   const officeRail = [
     reg && regTotal ? block({ title: 'Registration', total: `${n(regTotal)} enlisted`, link: { href: '#/assessments', label: 'Assessments' }, id: 'reg-h' },
       val(n(reg.enrolled), 'officially enrolled'),
-      html`<div style="margin-top:12px">${weight([{ value: reg.enrolled }, { value: reg.assessed }, { value: reg.enlisted }], `${n(reg.enrolled)} officially enrolled, ${n(reg.assessed)} assessed, ${n(reg.enlisted)} enlisted only`)}</div>`,
+      weight([{ value: reg.enrolled }, { value: reg.assessed }, { value: reg.enlisted }], `${n(reg.enrolled)} officially enrolled, ${n(reg.assessed)} assessed, ${n(reg.enlisted)} enlisted only`),
       rows([
         { title: html`${key(0)}Officially enrolled`, n: n(reg.enrolled), href: '#/assessments?status=enrolled' },
         { title: html`${key(1)}Assessed <small class="t-inline">· have not paid or confirmed</small>`, n: n(reg.assessed), href: '#/assessments?status=assessed' },
@@ -245,7 +245,7 @@ export async function dashboardView(el, _params, query = {}) {
   const officeBelow = [
     reg && progs.length ? block({ title: 'Officially enrolled, by program', total: `${n(officialTotal)} of ${n(d.students)} students`, link: { href: '#/reports', label: 'Reports' }, id: 'prog-h' },
       progs.length > 1 ? say(`${progs.at(-1).code} is furthest behind, with ${progs.at(-1).official} of ${progs.at(-1).students}. ${progs[0].code} is furthest along, with ${progs[0].official} of ${progs[0].students}.`) : '',
-      html`<div style="margin-top:14px">${bars(progs.map((p) => ({ label: p.code, detail: p.name ? `· ${p.name}` : '', value: (p.official / p.students) * 100, shown: `${p.official} of ${p.students}`, none: !p.official })), { max: 100 })}</div>`) : '',
+      bars(progs.map((p) => ({ label: p.code, detail: p.name ? `· ${p.name}` : '', value: (p.official / p.students) * 100, shown: `${p.official} of ${p.students}`, none: !p.official })), { max: 100 })) : '',
     d.sheets.total ? block({ title: 'Grade sheets this term', total: `${n(d.sheets.posted)} of ${n(d.sheets.total)} posted`, link: { href: '#/grade-sheets', label: 'Grade sheets' }, id: 'sheets-h' },
       meter(d.sheets.posted, d.sheets.total, `${d.sheets.posted} of ${d.sheets.total} grade sheets posted`),
       say([
@@ -257,7 +257,7 @@ export async function dashboardView(el, _params, query = {}) {
   const deanBelow = [
     deps.length ? block({ title: 'Grade sheets due this term, by department', total: `${n(sheetsIn)} of ${n(d.sheets.total)} in`, link: { href: '#/grade-sheets', label: 'Grade sheets' }, id: 'dep-h' },
       say(sheetsIn ? `${n(sheetsIn)} of ${n(d.sheets.total)} are in. This is how many come to you from each department.` : `None is in yet${t?.endDate && t.endDate > today ? `: classes end on ${dayMonth(t.endDate)}` : ''}. This is how many will reach you from each department.`),
-      html`<div style="margin-top:14px">${bars(deps.map((x) => ({ label: x.department, detail: x.teachers ? `· ${plural(x.teachers, 'teacher')}, ${n(x.enrolled)} enrolled` : '', value: x.sections, shown: `${x.sections} due` })))}</div>`) : '',
+      bars(deps.map((x) => ({ label: x.department, detail: x.teachers ? `· ${plural(x.teachers, 'teacher')}, ${n(x.enrolled)} enrolled` : '', value: x.sections, shown: `${x.sections} due` })))) : '',
   ];
 
   // ---------- side sheets ----------
@@ -294,7 +294,7 @@ export async function dashboardView(el, _params, query = {}) {
             ['Term', c.termName],
             ['Asked by', c.requestedBy],
           ])}
-          <p class="t-say" style="margin-top:14px"><a class="t-link" href="#/students/${c.student.id}?tab=grades">Open the student record</a></p>`,
+          <p class="t-say t-to-record"><a class="t-link" href="#/students/${c.student.id}?tab=grades">Open the student record</a></p>`,
         foot: html`${btn('Approve…', { attrs: `data-change="${c.id}" data-decision="approve" data-label="${c.student.name}, ${c.courseCode}"` })}${btn('Reject…', { second: true, attrs: `data-change="${c.id}" data-decision="reject" data-label="${c.student.name}, ${c.courseCode}"` })}`,
       }));
     }
@@ -352,7 +352,7 @@ export async function dashboardView(el, _params, query = {}) {
           ${f.failed && f.near ? say(html`<strong>All ${n(f.failed)} failing grade${f.failed === 1 ? ' is' : 's are'} within 2 points of passing.</strong> You may want to ask the teacher about ${f.failed === 1 ? 'it' : 'them'}.`) : ''}
           ${f.failed ? rows(f.failingByPercent.map(([p, names]) => ({ title: p != null ? `${p}%` : 'No percentage', detail: list(names), n: `${names.length} at 5.00`, tone: 'late' }))) : ''}
           ${f.notOfficial ? say(html`<strong>${n(f.notOfficial)} of the ${n(full.rows.length)} ${f.notOfficial === 1 ? 'is' : 'are'} not officially enrolled.</strong> ${full.postOnlyOfficial ? 'Their grades stay off the record until they are.' : ''}`) : ''}
-          <p class="t-say" style="margin-top:14px"><a class="t-link" href="#/grade-sheets/${s.sectionId}">Open the sheet with all ${n(full.rows.length)} rows</a></p>`);
+          <p class="t-say t-to-record"><a class="t-link" href="#/grade-sheets/${s.sectionId}">Open the sheet with all ${n(full.rows.length)} rows</a></p>`);
       };
     }
   }

@@ -45,11 +45,6 @@
 .balance strong { font-weight: 800; font-size: 28px; color: var(--brand-text); line-height: 1.1; }
 .balance.low { border-left-color: var(--danger); }
 .balance.low strong { color: var(--danger); }
-.balance-chips { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-.balance-chips div { background: var(--accent-soft); border-radius: var(--radius-sm); padding: 8px 12px; display: flex; flex-direction: column; min-width: 92px; }
-.balance-chips strong { font-weight: 800; font-size: 22px; color: var(--brand-text); line-height: 1.1; }
-.balance-chips strong .unit { font-size: 12px; font-weight: 600; color: var(--muted); }
-.balance-chips span { font-size: 11.5px; color: var(--muted); }
 .balances th small { display: block; font-weight: 500; color: var(--muted); }
 .cell-btn { background: none; border: 1px solid transparent; border-radius: var(--radius-sm); padding: 6px 10px; cursor: pointer; font: inherit; color: var(--text); min-width: 72px; }
 .cell-btn:hover { border-color: var(--border-strong); background: var(--surface-2); }
@@ -60,9 +55,6 @@
 .cell-btn.low strong { color: var(--danger); }
 .emp-leave tr.not-offered td { background: var(--surface-2); }
 .emp-leave tr.not-offered strong { color: var(--muted); }
-.latest-run { display: flex; flex-direction: column; gap: 4px; color: var(--text); }
-.latest-run:hover { text-decoration: none; }
-.latest-run strong { font-weight: 800; font-size: 30px; color: var(--brand-text); }
 .att-preview { display: block; width: 100%; height: min(70vh, 720px); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); object-fit: contain; }
 img.att-preview { height: auto; max-height: 70vh; }
 
@@ -83,14 +75,6 @@ img.att-preview { height: auto; max-height: 70vh; }
 
 /* Dashboard */
 .stats .card > span.muted { display: block; margin-top: 4px; }
-.bar-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.bar-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; font-size: 13px; }
-.bar-list .bar { grid-column: 1 / -1; height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
-.bar-list .bar span { display: block; height: 100%; background: var(--brand-fill); border-radius: 999px; }
-.today-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
-.today-strip div { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; }
-.today-strip small { display: block; color: var(--muted); font-size: 12px; font-weight: 600; }
-.today-strip strong { font-size: 22px; font-variant-numeric: tabular-nums; }
 
 /* Payslip: a white paper document in both themes */
 .payslips { display: flex; flex-direction: column; gap: 24px; }
@@ -654,8 +638,6 @@ img.att-preview { height: auto; max-height: 70vh; }
 .board-edit input { min-width: 0; }
 .board-pick { width: 100%; text-align: left; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); cursor: pointer; }
 .board-pick:hover, .board-pick:focus-visible { border-color: var(--brand); }
-.board-todo { color: var(--text); }
-.board-todo:hover { text-decoration: none; border-color: var(--brand-line); }
 .board-apps td { vertical-align: top; }
 /* ----- Applicants' documents (PL-022) ----- */
 .docs-card .card-head { gap: 8px; }
@@ -907,8 +889,6 @@ img.att-preview { height: auto; max-height: 70vh; }
 .ap-blockers p, .ap-signing p { margin: 0; }
 .ap-signing p + p { margin-top: 6px; }
 #ap-signing .notice { margin: 12px 0 0; }
-/* HR dashboard: the overdue due dates, counted apart from "Due in the next 30 days". */
-.stats .card .due-overdue { color: var(--danger); font-weight: 700; }
 
 /* MERF (missing time entries, PL-040) and waiting requests (PL-041) */
 .merf-entries { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; margin: 0; display: grid; gap: 8px; min-width: 0; }
@@ -934,14 +914,3 @@ td.merf-fixed { box-shadow: inset 3px 0 0 var(--warn); }
 /* Learning & development: the items of an IDP in its form (public/js/hris/views/development.js). */
 .idp-item { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--border); }
 .idp-item .actions { margin-top: 6px; }
-
-/* Day sheets (HR dashboard, Payroll dashboard, My day): styles.css underlines every "#app li a", which outranks
-   dashboard.css's ".t-dash a.t-row { text-decoration: none }", so rows and popover items in lists were underlined. */
-#app .t-dash :is(a.t-row, a.t-line, a.t-sys, a.t-btn, .t-pop a, .t-file) { text-decoration: none; }
-
-/* My day on a phone: the clock line's figure ("1:40 PM") lines up with the amounts below it. That line has a
-   button instead of a chevron, so it keeps an empty 16 px chevron column like the lines under it (dashboard.css
-   loads after this file: the selector is one class stronger than its own rule). */
-@media (max-width: 760px) {
-  .t-dash .t-sheet.t-amounts .t-line.has-act { grid-template-columns: minmax(0, 1fr) auto 16px; }
-}
