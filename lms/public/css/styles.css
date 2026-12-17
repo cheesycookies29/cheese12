@@ -214,7 +214,7 @@ body:not(.auth-mode) #auth { display: none; }
 #nav a { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 8px; color: var(--text-2); font-weight: 500; margin-bottom: 1px; white-space: nowrap; position: relative; }
 #nav a:hover { background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text); text-decoration: none; }
 /* The current page: maroon ink and an icon that fills in; nothing drawn behind it. */
-#nav a.active { background: transparent; color: var(--brand-text); font-weight: 700; }
+#nav a.active { background: transparent; color: var(--brand-text); font-weight: 600; }
 #nav a.active svg { color: var(--brand-text); fill: color-mix(in srgb, var(--brand-text) 18%, transparent); }
 #nav .label { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .nav-heading { margin: 18px 10px 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
@@ -852,6 +852,9 @@ body.hub .topbar { padding-left: 24px; }
   body.nav-mini .nav-heading { max-height: 40px; margin: 16px 12px 6px; }
   body.nav-mini #nav a { padding: 9px 12px; }
   .nav-scrim { display: block; position: fixed; inset: var(--topbar) 0 0 0; z-index: 50; background: rgba(15, 23, 42, 0.45); }
+  /* dark: the open drawer is a raised sheet with an edge, over a darker page */
+  :root[data-theme='dark'] .sidebar { background: var(--surface); box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.09); }
+  :root[data-theme='dark'] .nav-scrim { background: rgba(0, 0, 0, 0.55); }
   .nav-scrim[hidden] { display: none; }
   main { padding: 16px 16px 48px; }
   h1 { font-size: 22px; }

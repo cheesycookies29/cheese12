@@ -20,9 +20,10 @@
   --t-quiet: #ebebeb;                                                /* secondary button on the desk */
   /* ink */
   --t-gold-ink: color-mix(in srgb, var(--accent) 60%, #000);         /* gold as text: dates only (6:1) */
+  --t-bar: var(--brand-fill);                                        /* the one chart hue */
   --t-track: color-mix(in srgb, var(--brand-fill) 14%, var(--surface));
-  --t-step-2: color-mix(in srgb, var(--brand-fill) 48%, var(--surface));
-  --t-step-3: color-mix(in srgb, var(--brand-fill) 24%, var(--surface));
+  --t-step-2: color-mix(in srgb, var(--brand-fill) 58%, var(--surface));
+  --t-step-3: color-mix(in srgb, var(--brand-fill) 32%, var(--surface));
   /* corners */
   --t-r-sheet: 16px; --t-r-ctl: 10px; --t-r-chip: 6px; --t-r-bar: 3px;
   /* space with meanings */
@@ -44,9 +45,11 @@
     --t-hover-desk: rgba(255, 255, 255, 0.05);
     --t-quiet: #1a2436;
     --t-gold-ink: color-mix(in srgb, var(--accent) 78%, #fff);
+    /* charts in dark: the lighter maroon ink, so bars and meters stand 3:1 off their track and the desk */
+    --t-bar: var(--brand-text);
     --t-track: color-mix(in srgb, var(--brand-fill) 22%, var(--surface));
-    --t-step-2: color-mix(in srgb, var(--brand-fill) 62%, var(--surface));
-    --t-step-3: color-mix(in srgb, var(--brand-fill) 40%, var(--surface));
+    --t-step-2: color-mix(in srgb, var(--brand-text) 60%, var(--bg));
+    --t-step-3: color-mix(in srgb, var(--brand-text) 40%, var(--bg));
   }
 }
 
@@ -94,6 +97,7 @@ main:has(> .t-dash > .t-wrap) { padding: 0; }
 /* captions align with the line titles, past the margin column */
 .t-cap { margin: 0 0 var(--t-in); padding-left: calc(var(--t-mcol) + 16px); font-size: 13px; font-weight: 600; color: var(--muted); }
 .t-cap.late { color: var(--danger); }
+h3.t-cap { text-transform: none; letter-spacing: 0; line-height: 1.45; }
 .t-line { display: grid; grid-template-columns: var(--t-mcol) minmax(0, 1fr) auto 18px; column-gap: 16px; align-items: center; min-height: 60px; padding: 9px 12px; margin: 0 -12px var(--t-in); border-radius: var(--t-r-ctl); color: var(--text); text-decoration: none; }
 .t-line.one { min-height: 52px; }
 a.t-line:hover, a.t-line:focus-visible { background: var(--t-hover); text-decoration: none; }
@@ -129,7 +133,7 @@ a.t-line:hover .t-go { transform: translateX(2px); color: var(--brand-text); }
 .t-block { min-width: 0; }
 .t-block-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; margin: 0 0 12px; }
 .t-block-head h2 { font-size: 15px; font-weight: 700; margin: 0; }
-.t-tot { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.t-tot { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .t-block-head a, .t-more { font-size: 13.5px; font-weight: 600; color: var(--brand-text); }
 .t-val { display: block; font-size: 26px; font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; color: var(--text); font-variant-numeric: tabular-nums; }
 .t-val small { font-size: 14px; font-weight: 500; color: var(--muted); margin-left: 6px; letter-spacing: 0; }
@@ -163,18 +167,18 @@ a.t-row:hover { background: var(--t-hover-desk); text-decoration: none; }
 
 /* ---------- 7. Charts: meters, weight bar, bar list, folding rows ---------- */
 .t-meter { height: 6px; border-radius: var(--t-r-bar); background: var(--t-track); overflow: hidden; margin-top: 6px; }
-.t-meter > i { display: block; height: 100%; background: var(--brand-fill); border-radius: var(--t-r-bar); }
+.t-meter > i { display: block; height: 100%; background: var(--t-bar); border-radius: var(--t-r-bar); }
 .t-weight { display: flex; gap: 2px; height: 6px; margin: 0 0 14px; }
-.t-weight > i { display: block; height: 100%; border-radius: var(--t-r-bar); background: var(--brand-fill); min-width: 3px; }
+.t-weight > i { display: block; height: 100%; border-radius: var(--t-r-bar); background: var(--t-bar); min-width: 3px; }
 .t-weight > i.s2 { background: var(--t-step-2); } .t-weight > i.s3 { background: var(--t-step-3); }
-.t-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--brand-fill); margin-right: 8px; vertical-align: 0; }
+.t-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--t-bar); margin-right: 8px; vertical-align: 0; }
 .t-key.s2 { background: var(--t-step-2); } .t-key.s3 { background: var(--t-step-3); }
 /* bars on one scale; the row is its own table (label, bar, number) */
 .t-bars { display: grid; grid-template-columns: minmax(0, 11fr) minmax(80px, 9fr) auto; gap: 10px 14px; align-items: center; font-size: 13.5px; }
 .t-bar-row { display: contents; }
 .t-bar-row small { color: var(--muted); }
 .t-bars .t-bar { height: 10px; border-radius: var(--t-r-bar); background: var(--t-track); overflow: hidden; }
-.t-bars .t-bar > i { display: block; height: 100%; background: var(--brand-fill); }
+.t-bars .t-bar > i { display: block; height: 100%; background: var(--t-bar); }
 .t-bars .t-n { text-align: right; }
 /* a row that expands in place */
 .t-fold > summary { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 52px; padding: 8px 10px; margin: 0 -10px; border-radius: var(--t-r-ctl); cursor: pointer; list-style: none; }
@@ -431,3 +435,29 @@ a.t-row:hover { background: var(--t-hover-desk); text-decoration: none; }
 
 /* While a side sheet is open the page under it does not scroll. */
 body.t-layer-open { overflow: hidden; }
+
+/* ---------- 15. Focus, touch, motion ---------- */
+/* one focus ring everywhere on a dashboard: 2 px of maroon ink */
+.t-dash a:focus-visible, .t-dash button:focus-visible, .t-dash summary:focus-visible, .t-pop :is(a, button):focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.t-dash a.t-row:focus-visible, .t-dash a.t-line:focus-visible, .t-pop :is(a, button):focus-visible { outline-offset: 0; }
+/* labels in a bar list read as text; the bar says the size, the link only opens */
+.t-bars .t-bar-row a, .t-bars a.t-link { color: var(--text); }
+/* a result line and a sheet title take the focus after an action (dash.js), without a ring of their own */
+.t-undo:focus, .t-sheet-head h2:focus { outline: none; }
+/* on a touch screen the tint does not stay on the row under the finger after a tap */
+@media (hover: none) {
+  a.t-line:not(.is-open):hover, a.t-row:hover, .t-fold > summary:hover, .t-sys:hover, .t-pop :is(a, button):hover { background: transparent; }
+  a.t-line:hover .t-go { transform: none; color: var(--muted); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-go, .t-fold > summary .t-chev { transition: none; }
+  a.t-line:hover .t-go { transform: none; }
+}
+@media (max-width: 760px) {
+  /* small links get a 44 px hit area without moving anything */
+  .t-block-head a, .t-bars a.t-link, .t-context :is(a, button), .t-more { display: inline-block; padding-block: 12px; margin-block: -12px; }
+  a.t-row { min-height: 44px; align-items: center; }
+  /* a popover as a bottom sheet: the page dims behind it, and a grab bar says it is a sheet */
+  .t-pop:not([hidden]) { box-shadow: 0 0 0 100vmax var(--t-scrim), var(--t-float-shadow); }
+  .t-pop::before { content: ''; display: block; width: 36px; height: 4px; margin: 2px auto 8px; border-radius: 2px; background: var(--border-strong); }
+}

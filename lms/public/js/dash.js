@@ -15,6 +15,8 @@ import { iconSvg } from './icons.js';
 const svg = (name, size, cls) => raw(iconSvg(name, size).replace('class="ic"', `class="ic ${cls}"`));
 export const chevron = () => svg('chevronRight', 18, 't-go');
 export const warning = () => svg('alert', 16, 't-warn');
+// Words only a screen reader hears: they keep the parts of a line apart when it is read as one link.
+const sr = (text) => html`<span class="sr-only">${text}</span>`;
 const pct = (part, whole) => (whole > 0 ? Math.max(0, Math.min(100, (part / whole) * 100)) : 0);
 const width = (n) => `width:${Math.round(n * 10) / 10}%`;
 
@@ -44,24 +46,27 @@ export const sheet = ({ title = 'Waiting for you', sum = '', amounts = false, wi
   </section>`;
 
 // A group of lines under a caption. late: the caption is red ("Past the office's promise", "Late or due today").
+// Captions are headings (h3 under the sheet's h2), so a screen reader can move from group to group.
 export const group = (caption, lines, { late = false } = {}) =>
-  lines?.length ? html`<div class="t-group">${caption ? html`<p class="t-cap ${late ? 'late' : ''}">${caption}</p>` : ''}${lines}</div>` : '';
+  lines?.length ? html`<div class="t-group">${caption ? html`<h3 class="t-cap ${late ? 'late' : ''}">${caption}</h3>` : ''}${lines}</div>` : '';
 
 // One line of waiting work.
 //   fig: the margin figure (a count or an amount); title; where: the system or office it lives in; detail: one line;
 //   when: the age in words ("25 days", "in 6 days"), whenNote: the reason under it ("promise: 2 working days");
 //   tone: 'late' | 'soon'; href: where a click goes; opens: the id of the panel a click opens (href is then its link);
 //   quiet: work not yet the person's (grey figure); one: a one-line item; action: a control that replaces the chevron.
-export function line({ fig = '', title, where = '', detail = '', when = '', whenNote = '', tone = '', href = '', opens = '', quiet = false, one = false, action = '', label = '' }) {
+// Read aloud, a line says its parts in order with pauses, and says "Late" or "Soon" in words (the colour is not read).
+export function line({ fig = '', title, where = '', detail = '', when = '', whenNote = '', tone = '', href = '', opens = '', quiet = false, one = false, action = '' }) {
   const cls = `t-line ${quiet ? 'quiet' : ''} ${one ? 'one' : ''} ${action ? 'has-act' : ''}`;
+  const toneWord = tone === 'late' ? 'Late: ' : tone === 'soon' ? 'Soon: ' : '';
   const inner = html`
     <span class="t-fig">${fig}</span>
-    <span class="t-what"><strong>${title}</strong>${where || detail ? html`<small>${where ? html`<span class="t-where">${where}</span>${detail ? ' · ' : ''}` : ''}${detail}</small>` : ''}</span>
-    <span class="t-when ${tone}">${when}${whenNote ? html`<small>${whenNote}</small>` : ''}</span>
+    <span class="t-what">${fig !== '' ? sr(' ') : ''}<strong>${title}</strong>${where || detail ? html`<small>${sr('. ')}${where ? html`<span class="t-where">${where}</span>${detail ? ' · ' : ''}` : ''}${detail}</small>` : ''}</span>
+    <span class="t-when ${tone}">${when || whenNote ? sr(`. ${toneWord}`) : ''}${when}${whenNote ? html`<small>${when ? sr(', ') : ''}${whenNote}</small>` : ''}</span>
     ${action || chevron()}`;
   if (action) return html`<div class="${cls}">${inner}</div>`;
   const target = opens ? layerHref(opens) : href;
-  return html`<a class="${cls}" href="${target}" ${opens ? html`data-opens="${opens}" aria-haspopup="dialog"` : ''} ${label ? html`aria-label="${label}"` : ''}>${inner}</a>`;
+  return html`<a class="${cls}" href="${target}" ${opens ? html`data-opens="${opens}" aria-haspopup="dialog"` : ''}>${inner}</a>`;
 }
 
 // Nothing waiting: say so, and always name the next thing.
@@ -74,7 +79,7 @@ export const note = (text, { late = true } = {}) =>
 // Work that is not yet the person's, under a rule in the same sheet.
 export const passedOn = (intro, lines) => (lines?.length ? html`<hr class="t-sheet-rule" /><p class="t-sub">${intro}</p>${lines}` : '');
 // The line a record-changing button leaves behind ("Clocked out at 10:02 AM · Undo").
-export const undoLine = (text, undo = '') => html`<p class="t-undo" role="status">${svg('check', 16, 't-check')}${text}${undo ? html` · ${undo}` : ''}</p>`;
+export const undoLine = (text, undo = '') => html`<p class="t-undo" role="status" tabindex="-1">${svg('check', 16, 't-check')}${text}${undo ? html` · ${undo}` : ''}</p>`;
 
 // ---------- desk blocks ----------
 export const block = ({ title, total = '', link = null, span = '', id = '' }, ...content) => html`
@@ -93,7 +98,7 @@ export const stats = (items, { three = items.length === 3 } = {}) => html`
 // A short list on the desk: [{ title, detail, n, tone, href, state }] (state: right side in words with its age under it)
 export const rows = (items) => html`<ul class="t-rows">${items.map(row)}</ul>`;
 export function row({ title, detail = '', n = '', nNote = '', tone = '', href = '', opens = '', cls = '' }) {
-  const inner = html`<span><strong>${title}</strong>${detail ? html`<small>${detail}</small>` : ''}</span>${n !== '' ? html`<span class="t-n ${tone} ${nNote ? 't-state' : ''}">${n}${nNote ? html`<small>${nNote}</small>` : ''}</span>` : ''}`;
+  const inner = html`<span><strong>${title}</strong>${detail ? html`<small>${sr('. ')}${detail}</small>` : ''}</span>${n !== '' ? html`<span class="t-n ${tone} ${nNote ? 't-state' : ''}">${sr(': ')}${n}${nNote ? html`<small>${sr(', ')}${nNote}</small>` : ''}</span>` : ''}`;
   const target = opens ? layerHref(opens) : href;
   return html`<li>${target ? html`<a class="t-row ${cls}" href="${target}" ${opens ? html`data-opens="${opens}" aria-haspopup="dialog"` : ''}>${inner}</a>` : html`<div class="t-row ${cls}">${inner}</div>`}</li>`;
 }
@@ -102,7 +107,7 @@ export function row({ title, detail = '', n = '', nNote = '', tone = '', href = 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const dates = (items) => html`${items.map((d) => {
   const [, m, day] = d.date ? d.date.split('-').map(Number) : [];
-  return html`<div class="t-date ${d.time ? 't-time' : ''} ${d.done ? 'done' : ''}"><span class="t-day">${d.day ?? day}<small>${d.sub ?? (m ? MON[m - 1] : '')}</small></span><span><strong>${d.title}</strong>${d.detail ? html`<small>${d.detail}</small>` : ''}</span></div>`;
+  return html`<div class="t-date ${d.time ? 't-time' : ''} ${d.done ? 'done' : ''}"><span class="t-day">${d.day ?? day}<small>${sr(' ')}${d.sub ?? (m ? MON[m - 1] : '')}</small></span><span>${sr(': ')}<strong>${d.title}</strong>${d.detail ? html`<small>${d.detail}</small>` : ''}</span></div>`;
 })}`;
 
 // ---------- charts (one hue, the value always written) ----------
@@ -123,7 +128,7 @@ export function bars(items, { max } = {}) {
     if (b.caption) return html`<p class="t-subcap">${b.caption}</p>`;
     const target = b.opens ? layerHref(b.opens) : b.href;
     const label = target ? html`<a class="t-link" href="${target}" ${b.opens ? html`data-opens="${b.opens}" aria-haspopup="dialog"` : ''}>${b.label}</a>` : b.label;
-    return html`<div class="t-bar-row"><span>${label}${b.detail ? html` <small>${b.detail}</small>` : ''}</span><span class="t-bar" aria-hidden="true"><i style="${width(pct(b.value, top))}"></i></span><span class="t-n ${b.none ? 'none' : ''} ${b.tone || ''}">${b.shown ?? b.value}</span></div>`;
+    return html`<div class="t-bar-row"><span>${label}${b.detail ? html` <small>${b.detail}</small>` : ''}</span><span class="t-bar" aria-hidden="true"><i style="${width(pct(b.value, top))}"></i></span><span class="t-n ${b.none ? 'none' : ''} ${b.tone || ''}">${sr(': ')}${b.shown ?? b.value}</span></div>`;
   })}</div>`;
 }
 // A row that opens in place, for detail the person rarely needs.
@@ -139,13 +144,15 @@ export const kv = (pairs) => html`<dl class="t-kv">${pairs.filter(Boolean).map((
 export const popover = ({ id, label, title = '', items, end = false, button = '' }) => html`
   <div class="t-pop-wrap">
     ${button || html`<button type="button" class="t-btn second" data-toggle="${id}" aria-haspopup="menu" aria-expanded="false" aria-controls="pop-${id}">${label}</button>`}
-    <div class="t-pop ${end ? 'end' : ''}" id="pop-${id}" data-pop="${id}" role="menu" hidden>
-      ${title ? html`<p class="t-pop-title">${title}</p>` : ''}
+    <div class="t-pop ${end ? 'end' : ''}" id="pop-${id}" data-pop="${id}" hidden>
+      ${title ? html`<p class="t-pop-title" id="pop-${id}-t">${title}</p>` : ''}
+      <div role="menu" ${title ? html`aria-labelledby="pop-${id}-t"` : html`aria-label="${label}"`}>
       ${items.map((it) => {
         const inner = html`<span>${it.label}${it.detail ? html`<small>${it.detail}</small>` : ''}</span>${it.checked ? svg('check', 16, 't-check') : ''}`;
         const role = it.checked != null ? html`role="menuitemradio" aria-checked="${it.checked ? 'true' : 'false'}"` : html`role="menuitem"`;
         return it.href ? html`<a href="${it.href}" ${role} ${raw(it.attrs || '')}>${inner}</a>` : html`<button type="button" ${role} ${raw(it.attrs || '')}>${inner}</button>`;
       })}
+      </div>
     </div>
   </div>`;
 
@@ -161,12 +168,12 @@ export function layerHref(id) {
 // A side sheet: the line's figure again, its title, why (in one sentence, red when late), one line of context,
 // the body, and the one next action in the footer. body may be '' when the dashboard loads it on open (wireLayers' load).
 export const panel = ({ id, fig = '', title, why = '', whyLate = false, context = '', body = '', foot = '' }) => html`
-  <aside class="t-panel" data-layer="${id}" role="dialog" aria-modal="true" aria-labelledby="layer-${id}-h" tabindex="-1" hidden>
+  <aside class="t-panel" data-layer="${id}" role="dialog" aria-modal="true" aria-labelledby="layer-${id}-h" ${why ? html`aria-describedby="layer-${id}-why"` : ''} tabindex="-1" hidden>
     <div class="t-panel-head">
       <span class="t-panel-fig">${fig}</span>
       <button type="button" class="t-close" data-close aria-label="Close">${svg('chevronLeft', 18, 't-back-ic t-back')}<span class="t-back">Back</span>${svg('x', 18, 't-x')}</button>
       <h2 id="layer-${id}-h">${title}</h2>
-      ${why ? html`<p class="${whyLate ? 'late' : ''}">${why}</p>` : ''}${context ? html`<p>${context}</p>` : ''}
+      ${why ? html`<p id="layer-${id}-why" class="${whyLate ? 'late' : ''}">${why}</p>` : ''}${context ? html`<p>${context}</p>` : ''}
     </div>
     <div class="t-panel-body">${body}</div>
     ${foot ? html`<div class="t-panel-foot">${foot}</div>` : ''}
@@ -201,8 +208,8 @@ export function wireLayers(root, { query = {}, load = {}, onClose = null } = {})
     closePops();
     panels().forEach((x) => (x.hidden = x !== p));
     if (scrimEl) scrimEl.hidden = false;
-    root.querySelectorAll('[data-opens]').forEach((el) => el.classList.toggle('is-open', el.dataset.opens === id));
     opener = from || root.querySelector(`[data-opens="${CSS.escape(id)}"]`);
+    root.querySelectorAll('[data-opens]').forEach((el) => el.classList.toggle('is-open', el === opener)); // only the line that opened it
     if (openInUrl() !== id) setUrl(id, { push });
     document.body.classList.add('t-layer-open');
     p.focus({ preventScroll: true });
@@ -267,6 +274,19 @@ export function wireLayers(root, { query = {}, load = {}, onClose = null } = {})
     if (!e.target.closest('.t-pop')) closePops();
   }
   function onKey(e) {
+    const openPop = root.querySelector('.t-pop[data-pop]:not([hidden])');
+    if (openPop && openPop.contains(document.activeElement) && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+      const items = [...openPop.querySelectorAll('[role^="menuitem"]:not([aria-disabled="true"])')];
+      const i = items.indexOf(document.activeElement);
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      e.preventDefault();
+      items[next]?.focus();
+      return;
+    }
+    if (openPop && e.key === 'Tab' && openPop.contains(document.activeElement)) {
+      closePops(); // Tab leaves the menu, as in any menu
+      return;
+    }
     if (e.key === 'Escape') {
       const pop = root.querySelector('.t-pop[data-pop]:not([hidden])');
       if (pop) {
@@ -312,6 +332,8 @@ export function wireLayers(root, { query = {}, load = {}, onClose = null } = {})
   document.addEventListener('keydown', onKey);
   window.addEventListener('popstate', onPop);
   if (query.open) open(query.open, null, { push: false });
+  else if (focusAfterRedraw) focusResult(root);
+  focusAfterRedraw = false;
   return Object.assign(
     () => {
       root.removeEventListener('click', onClick);
@@ -325,7 +347,25 @@ export function wireLayers(root, { query = {}, load = {}, onClose = null } = {})
 
 // Draws the dashboard again from the server (after an action made in a side sheet), through the router so the
 // sidebar's counts follow. Call it once the side sheet is closed (wireLayers' onClose), or the panel reopens.
-export const redraw = () => window.dispatchEvent(new Event('dash:redraw'));
+let focusAfterRedraw = false;
+export const redraw = () => {
+  focusAfterRedraw = true; // the page drawn again puts the focus on its result (focusResult)
+  window.dispatchEvent(new Event('dash:redraw'));
+};
+// After an action: the focus goes to its result line (undoLine), or else to the sheet's title, so a keyboard or
+// screen-reader user is not left on a button that has gone.
+export function focusResult(root) {
+  const target = root.querySelector('.t-undo') || root.querySelector('.t-sheet-head h2');
+  if (!target) return;
+  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+  target.focus({ preventScroll: false });
+}
+
+// The sheet while the page reads, and when it could not be read: the head stays, so the page never looks broken.
+export const loadingSheet = (title, { context = '' } = {}) =>
+  dash(head({ title, context }), grid(sheet({}, html`<p class="t-empty" role="status"><strong>Reading what waits for you…</strong></p>`)));
+export const failedSheet = (title, message = '', { context = '' } = {}) =>
+  dash(head({ title, context }), grid(sheet({}, html`<p class="t-empty" role="alert"><strong>This page could not be read just now.</strong>Reload the page to try again.${message ? html` (${message})` : ''}</p>`)));
 
 // ---------- words ----------
 // An age or a due date in words: ageWords(25) → '25 days'; dueWords(6) → 'in 6 days'; dueWords(0) → 'today'.
