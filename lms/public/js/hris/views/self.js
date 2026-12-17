@@ -16,7 +16,7 @@ import { entryFields, entryLabel, merfWindowStart, MERF_REASON_MAX } from '/shar
 import { ACCEPT, prepareUpload, viewAttachment } from '../attachments.js';
 import { payslipCard } from './payroll.js';
 import { LOCATION_NOTICE } from '../geo.js';
-import { clockFromButton } from '../../account/clock.js';
+import { clockFromButton, confirmEarlyOut } from '../../account/clock.js';
 import { workExperienceCard } from '../work-experience.js';
 import { myAppointmentPapersCard } from './appointment.js';
 import { myDueDatesCard } from './due-dates.js';
@@ -349,9 +349,7 @@ export async function meHomeView(el, _params, query = {}) {
         const at = n.hour * 60 + n.minute;
         const early = !s.faculty && !s.flex && at < toMin(s.shiftEnd) ? toMin(s.shiftEnd) - at : 0;
         const nextClass = s.faculty ? blocks.find((b) => toMin(b.start) > at) : null;
-        const nowWords = fmtTime(`${String(n.hour).padStart(2, '0')}:${String(n.minute).padStart(2, '0')}`);
-        if (early && !(await confirmDialog(`Clock out now, at ${nowWords}? Your shift ends at ${fmtTime(s.shiftEnd)}: the ${fmtMinutes(early)} until then counts as undertime and is charged to your vacation leave or your pay.`, { confirmLabel: 'Clock out', danger: false, title: 'Clock out before your shift ends' }))) return;
-        if (nextClass && !(await confirmDialog(`Clock out now, at ${nowWords}? Your ${nextClass.label || 'next class'} at ${fmtTime(nextClass.start)} would be missed, and its class time is charged.`, { confirmLabel: 'Clock out', danger: false, title: 'Clock out before your classes end' }))) return;
+        if (!(await confirmEarlyOut({ endWords: fmtTime(s.shiftEnd), early, nextClass: nextClass && { label: nextClass.label, startWords: fmtTime(nextClass.start) } }))) return;
       }
       if (await clockFromButton(btnEl, action)) {
         if ((await render()) !== false) focusResult(el);

@@ -55,12 +55,16 @@ export const group = (caption, lines, { late = false } = {}) =>
 //   when: the age in words ("25 days", "in 6 days"), whenNote: the reason under it ("promise: 2 working days");
 //   tone: 'late' | 'soon'; href: where a click goes; opens: the id of the panel a click opens (href is then its link);
 //   quiet: work not yet the person's (grey figure); one: a one-line item; action: a control that replaces the chevron.
+//   said: the word a screen reader says for the tone when "Late"/"Soon" would be wrong ("Over the limit", "Needs a look");
+//   '' says nothing (the words in `when` already say it).
 // Read aloud, a line says its parts in order with pauses, and says "Late" or "Soon" in words (the colour is not read).
-export function line({ fig = '', title, where = '', detail = '', when = '', whenNote = '', tone = '', href = '', opens = '', quiet = false, one = false, action = '' }) {
+// Amber ('soon') means due within SOON_DAYS; red ('late') means past due or due today. Use dueTone(days) for dates.
+export function line({ fig = '', title, where = '', detail = '', when = '', whenNote = '', tone = '', said = null, href = '', opens = '', quiet = false, one = false, action = '' }) {
   const cls = `t-line ${quiet ? 'quiet' : ''} ${one ? 'one' : ''} ${action ? 'has-act' : ''}`;
-  const toneWord = tone === 'late' ? 'Late: ' : tone === 'soon' ? 'Soon: ' : '';
+  const toneWord = said != null ? (said ? `${said}: ` : '') : tone === 'late' ? 'Late: ' : tone === 'soon' ? 'Soon: ' : '';
+  const long = String(fig).replace(/<[^>]*>/g, '').length > 5;
   const inner = html`
-    <span class="t-fig">${fig}</span>
+    <span class="t-fig ${long ? 'long' : ''}">${fig}</span>
     <span class="t-what">${fig !== '' ? sr(' ') : ''}<strong>${title}</strong>${where || detail ? html`<small>${sr('. ')}${where ? html`<span class="t-where">${where}</span>${detail ? ' · ' : ''}` : ''}${detail}</small>` : ''}</span>
     <span class="t-when ${tone}">${when || whenNote ? sr(`. ${toneWord}`) : ''}${when}${whenNote ? html`<small>${when ? sr(', ') : ''}${whenNote}</small>` : ''}</span>
     ${action || chevron()}`;
@@ -68,6 +72,11 @@ export function line({ fig = '', title, where = '', detail = '', when = '', when
   const target = opens ? layerHref(opens) : href;
   return html`<a class="${cls}" href="${target}" ${opens ? html`data-opens="${opens}" aria-haspopup="dialog"` : ''}>${inner}</a>`;
 }
+
+// One rule for dates across every dashboard: due within SOON_DAYS is amber ("soon", gold on a date list),
+// due today or past is red ("late"), anything later is plain.
+export const SOON_DAYS = 7;
+export const dueTone = (daysLeft) => (daysLeft == null || Number.isNaN(daysLeft) ? '' : daysLeft <= 0 ? 'late' : daysLeft <= SOON_DAYS ? 'soon' : '');
 
 // Nothing waiting: say so, and always name the next thing.
 export const empty = (strong, next = '') => html`<p class="t-empty"><strong>${strong}</strong>${next}</p>`;
@@ -167,6 +176,7 @@ export function layerHref(id) {
 
 // A side sheet: the line's figure again, its title, why (in one sentence, red when late), one line of context,
 // the body, and the one next action in the footer. body may be '' when the dashboard loads it on open (wireLayers' load).
+// The reason under the title takes the tone of the line that opened it (wireLayers), so a red line opens a red reason.
 export const panel = ({ id, fig = '', title, why = '', whyLate = false, context = '', body = '', foot = '' }) => html`
   <aside class="t-panel" data-layer="${id}" role="dialog" aria-modal="true" aria-labelledby="layer-${id}-h" ${why ? html`aria-describedby="layer-${id}-why"` : ''} tabindex="-1" hidden>
     <div class="t-panel-head">
@@ -210,6 +220,10 @@ export function wireLayers(root, { query = {}, load = {}, onClose = null } = {})
     if (scrimEl) scrimEl.hidden = false;
     opener = from || root.querySelector(`[data-opens="${CSS.escape(id)}"]`);
     root.querySelectorAll('[data-opens]').forEach((el) => el.classList.toggle('is-open', el === opener)); // only the line that opened it
+    // the reason under the title says it in the line's colour
+    const whyEl = p.querySelector(`#layer-${CSS.escape(id)}-why`);
+    const tone = opener?.querySelector('.t-when.late, .t-n.late') ? 'late' : opener?.querySelector('.t-when.soon, .t-n.soon') ? 'soon' : null;
+    if (whyEl && opener) { whyEl.classList.toggle('late', tone === 'late'); whyEl.classList.toggle('soon', tone === 'soon'); }
     if (openInUrl() !== id) setUrl(id, { push });
     document.body.classList.add('t-layer-open');
     p.focus({ preventScroll: true });

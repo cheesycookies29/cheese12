@@ -597,7 +597,11 @@ export function startApp(config) {
     const path = location.hash.replace(/^#/, '').split('?')[0] || config.home();
     const query = Object.fromEntries(new URLSearchParams(location.hash.split('?')[1] || ''));
     const match = routes.find((r) => r.re.test(path));
-    if (!match || !match.allowed(ctx.user, ctx.info)) return (location.hash = `#${config.home()}`);
+    if (!match || !match.allowed(ctx.user, ctx.info)) {
+      // replace, not add: Back from the home must not land on the address that only redirected here
+      history.replaceState(history.state, '', `${location.pathname}${location.search}#${config.home()}`);
+      return path === config.home() ? undefined : navigate();
+    }
     const params = Object.fromEntries(match.keys.map((k, i) => [k, decodeURIComponent(path.match(match.re)[i + 1])]));
 
     highlightNav(path);
@@ -665,7 +669,8 @@ export function startApp(config) {
     renderTop();
     renderNav();
     renderUserBox();
-    if (fresh || !location.hash || location.hash === '#/') location.hash = `#${config.home()}`;
+    // the home address replaces the bare one, so the first Back leaves the module instead of showing it again
+    if (fresh || !location.hash || location.hash === '#/') history.replaceState(history.state, '', `${location.pathname}${location.search}#${config.home()}`);
     navigate();
   }
 

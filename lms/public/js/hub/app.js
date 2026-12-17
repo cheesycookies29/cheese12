@@ -17,7 +17,7 @@ import { NAME_MAX, EMAIL_MAX, PASSWORDS_DIFFER, formatMobile, ADDRESS_MAX as REG
 import { formsCss, formGroups, wireSearch, formLink } from '../forms.js';
 import { greetingAt, dateLabel, attendanceToday, attendanceText, manilaClock } from '/shared/home-today.js';
 import { dash, wrap, grid, rail, sheet, group, line, empty, passedOn, block, say, rows, dates, bars, fold, btn, popover, panel, scrim, wireLayers, daysBetween } from '../dash.js';
-import { clockFromButton } from '../account/clock.js';
+import { clockFromButton, confirmEarlyOut } from '../account/clock.js';
 
 const authEl = document.getElementById('auth');
 const appEl = document.getElementById('app');
@@ -697,7 +697,7 @@ async function homeView(status) {
       busy = true;
       try {
         const early = b.dataset.action === 'out' ? earlyBy(end) : 0;
-        if (early && !(await confirmDialog(`Your work day ends at ${timeWords(end)}. Clocking out now counts ${fmtMinutes(early)} as undertime.`, { title: 'Clock out before the end of your day?', confirmLabel: 'Clock out', cancelLabel: 'Stay clocked in', danger: false }))) {
+        if (early && !(await confirmEarlyOut({ endWords: timeWords(end), early }))) {
           b.focus({ preventScroll: true });
           return;
         }

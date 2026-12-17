@@ -302,13 +302,16 @@ export function showFormError(form, errorEl, message, { mark = [] } = {}) {
 // subtitle: a line under the title; submitLabel null = a read-only window with only a close button.
 // Closing a form that has been typed in (Escape, ×, Cancel) asks first; guard: false
 // switches the question off (a search or filter window, where nothing is lost).
-export function modal({ title, subtitle = '', body, submitLabel = 'Save', cancelLabel = 'Cancel', onSubmit, wide = false, className = '', guard = true }) {
+let modalSeq = 0;
+// describe: the dialog's body is its question (confirmDialog), so a screen reader says it on opening.
+export function modal({ title, subtitle = '', body, submitLabel = 'Save', cancelLabel = 'Cancel', onSubmit, wide = false, className = '', guard = true, describe = false }) {
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
+  const mid = `modal-${++modalSeq}`;
   backdrop.innerHTML = render(html`
-    <form class="modal ${wide ? 'wide' : ''} ${className}" novalidate role="dialog" aria-modal="true" aria-label="${title}">
-      <header><div class="modal-title"><h2>${title}</h2>${subtitle ? html`<p>${subtitle}</p>` : ''}</div><button type="button" class="icon-btn" data-close aria-label="Close">×</button></header>
-      <div class="modal-body">${body}</div>
+    <form class="modal ${wide ? 'wide' : ''} ${className}" novalidate role="dialog" aria-modal="true" aria-labelledby="${mid}-t" ${describe || subtitle ? html`aria-describedby="${describe ? `${mid}-b` : `${mid}-s`}"` : ''}>
+      <header><div class="modal-title"><h2 id="${mid}-t">${title}</h2>${subtitle ? html`<p id="${mid}-s">${subtitle}</p>` : ''}</div><button type="button" class="icon-btn" data-close aria-label="Close">×</button></header>
+      <div class="modal-body" id="${mid}-b">${body}</div>
       <p role="alert" class="form-error" hidden></p>
       <footer>
         <button type="button" class="btn" data-close>${submitLabel === null && cancelLabel === 'Cancel' ? 'Close' : cancelLabel}</button>
@@ -401,6 +404,7 @@ export function confirmDialog(message, { confirmLabel = 'Delete', cancelLabel = 
     const { form } = modal({
       title,
       body: html`<p>${message}</p>`,
+      describe: true,
       submitLabel: confirmLabel,
       cancelLabel,
       onSubmit: () => {

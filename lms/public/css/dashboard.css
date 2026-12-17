@@ -107,6 +107,7 @@ a.t-line:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 0
 .t-line.is-open .t-fig { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 7px; }
 .t-fig { text-align: right; font-size: 24px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; color: var(--brand-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .t-amounts .t-fig { font-size: 18px; }
+.t-fig.long { font-size: 20px; } /* a figure of six characters or more (12,345) stays clear of the title */
 .t-line.quiet .t-fig { color: var(--muted); }
 .t-what { min-width: 0; }
 .t-what strong { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; }
@@ -173,13 +174,19 @@ a.t-row:hover { background: var(--t-hover-desk); text-decoration: none; }
 .t-weight > i.s2 { background: var(--t-step-2); } .t-weight > i.s3 { background: var(--t-step-3); }
 .t-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--t-bar); margin-right: 8px; vertical-align: 0; }
 .t-key.s2 { background: var(--t-step-2); } .t-key.s3 { background: var(--t-step-3); }
+/* the lightest steps cannot reach 3:1 on their own: an edge in the bar colour carries them (5:1 and more) */
+.t-weight > i.s3, .t-key.s3, .t-meter.t-split > i.s2 { box-shadow: inset 0 0 0 1px var(--t-bar); }
 /* bars on one scale; the row is its own table (label, bar, number) */
 .t-bars { display: grid; grid-template-columns: minmax(0, 11fr) minmax(80px, 9fr) auto; gap: 10px 14px; align-items: center; font-size: 13.5px; }
 .t-bar-row { display: contents; }
 .t-bar-row small { color: var(--muted); }
 .t-bars .t-bar { height: 10px; border-radius: var(--t-r-bar); background: var(--t-track); overflow: hidden; }
 .t-bars .t-bar > i { display: block; height: 100%; background: var(--t-bar); }
-.t-bars .t-n { text-align: right; }
+.t-bars .t-n { text-align: right; min-width: 4.5em; }
+/* every bar list labels its rows at one weight, whatever the module passes in */
+.t-bar-row > span:first-child { font-weight: 600; }
+.t-bar-row > span:first-child :is(strong, b) { font-weight: inherit; }
+.t-bar-row > span:first-child small { font-weight: 400; }
 /* a row that expands in place */
 .t-fold > summary { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 52px; padding: 8px 10px; margin: 0 -10px; border-radius: var(--t-r-ctl); cursor: pointer; list-style: none; }
 .t-fold > summary::-webkit-details-marker { display: none; }
@@ -224,6 +231,7 @@ a.t-row:hover { background: var(--t-hover-desk); text-decoration: none; }
 .t-panel-head h2 { grid-column: 1; font-size: 18px; font-weight: 700; margin: 8px 0 0; }
 .t-panel-head p { grid-column: 1; margin: 2px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
 .t-panel-head p.late { color: var(--danger); font-weight: 600; }
+.t-panel-head p.soon { color: var(--warn); font-weight: 600; }
 .t-panel-head p a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .t-close { grid-column: 2; grid-row: 1; justify-self: end; display: inline-flex; align-items: center; gap: 6px; height: 40px; min-width: 40px; padding: 0 10px; border: 0; border-radius: var(--t-r-ctl); background: transparent; color: var(--text-2); font: 600 14px/1 'DM Sans', system-ui, sans-serif; cursor: pointer; }
 .t-close:hover { background: var(--t-hover-desk); color: var(--text); }
@@ -455,7 +463,7 @@ body.t-layer-open { overflow: hidden; }
 }
 @media (max-width: 760px) {
   /* small links get a 44 px hit area without moving anything */
-  .t-block-head a, .t-bars a.t-link, .t-context :is(a, button), .t-more { display: inline-block; padding-block: 12px; margin-block: -12px; }
+  .t-block-head a, .t-bars a.t-link, .t-context :is(a, button):not(.t-pop *), .t-more { display: inline-block; padding-block: 12px; margin-block: -12px; }
   a.t-row { min-height: 44px; align-items: center; }
   /* a popover as a bottom sheet: the page dims behind it, and a grab bar says it is a sheet */
   .t-pop:not([hidden]) { box-shadow: 0 0 0 100vmax var(--t-scrim), var(--t-float-shadow); }
