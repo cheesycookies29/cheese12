@@ -335,8 +335,6 @@ a.t-row:hover { background: var(--t-hover-desk); text-decoration: none; }
 
 @media (max-width: 760px) {
   .t-clear { padding-left: calc(var(--t-mcol) + 12px); }
-  .t-bars > .t-subcap { margin: 18px 0 10px; }
-  .t-bars > .t-subcap:first-child { margin: 4px 0 10px; }
   .t-amounts .t-clear { padding-left: 0; }
   .t-stats.three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
   .t-stats.three > :nth-child(odd) { border-left: 1px solid var(--border); padding-left: 12px; }
@@ -358,6 +356,10 @@ a.t-row:hover { background: var(--t-hover-desk); text-decoration: none; }
 /* a caption between two groups of one bar list (one grid, so the bars of both groups line up) */
 .t-bars > .t-subcap { grid-column: 1 / -1; margin: 12px 0 0; }
 .t-bars > .t-subcap:first-child { margin-top: 0; }
+@media (max-width: 760px) {
+  .t-bars > .t-subcap { margin: 18px 0 10px; }
+  .t-bars > .t-subcap:first-child { margin: 4px 0 10px; }
+}
 
 /* ---------- 13. Lines with their own action, times, segmented choice, rolls, small fits ---------- */
 /* ---------- A. A sheet line that carries its own action (Take attendance, Clock in) ----------
