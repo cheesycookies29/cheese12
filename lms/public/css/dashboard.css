@@ -336,9 +336,11 @@ a.t-row:hover { background: var(--t-hover-desk); text-decoration: none; }
       sheet. Under 860 px of main area it dissolves and the order becomes sheet, rail, then the blocks (charts last). */
 .t-col { display: grid; gap: var(--t-region); align-content: start; min-width: 0; }
 .t-col > .t-block { margin-top: 4px; }
+/* a sheet (or block) given a column span keeps the left column's one track */
+.t-col > :is(.t-s8, .t-s12, .t-s6, .t-s4) { grid-column: auto; }
 @container (max-width: 860px) {
   .t-col { display: contents; }
-  .t-col > * { grid-column: 1 / -1; }
+  .t-col > *, .t-col > :is(.t-s8, .t-s12, .t-s6, .t-s4) { grid-column: 1 / -1; }
   .t-col > .t-block { order: 2; margin-top: 0; }
 }
 /* a caption between two groups of one bar list (one grid, so the bars of both groups line up) */
