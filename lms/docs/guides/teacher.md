@@ -29,11 +29,11 @@ The registrar assigns your sections. If you teach at more than one campus, open 
 
 Try this with the demo school: sign in as `teacher.demo` (password `demo1234`). You are Maria Santos, who teaches IT201 A, Computer Programming 2.
 
-1. Open **Learn**. **Home** is your day on one page. **Waiting for you** lists, oldest first, the submissions to grade in each class (with how long the oldest has waited), today's roll, scores to enter for work done in class, drafts students cannot see yet, and your grade sheets. On the right: **Today**'s classes, with whether attendance is in for every meeting this week (or how many rolls are missing, and today's still to take), **Your students** (attendance this month and who is below the passing grade) and **Closing in your classes**. **Handed in so far** below shows, for each activity, how many students have handed it in.
+1. Open **Learn**. **Home** is your day on one page. **Waiting for you** lists, longest waiting first, the submissions to grade in each class (with how many days they have waited and the date the first was handed in, *since 23 November*), today's roll, scores to enter for work done in class, drafts students cannot see yet, and your grade sheets. On the right: **Today**'s classes, with whether attendance is in for every meeting this week (or how many rolls are missing, and today's still to take), **Your students** (attendance this month and who is below the passing grade) and **Closing in your classes**. **Handed in so far** below shows, for the first three activities of each class, how many students have handed it in; **All 6 activities** beside a class opens its full list.
 
 ![Learn's Home for a teacher: Waiting for you, Today and Your students](teacher-home.jpg)
 
-2. In **Waiting for you**, choose **Submissions to grade** for IT201 A. A side sheet lists the work waiting, oldest first. **Start with the oldest** opens it to grade; the **×** (**Back** on a phone) or `Esc` closes the sheet.
+2. In **Waiting for you**, choose **Submissions to grade** for IT201 A. A side sheet lists the work waiting, longest waiting first. **Start grading** opens the first to grade; the **×** (**Back** on a phone) or `Esc` closes the sheet.
 
 3. Open **IT201 A**. The tabs are **Announcements**, **Lessons**, **Resources**, **Activities**, **Attendance**, **Grades** and **Class list**.
 4. Choose **Activities**. Each row shows the type, the window, the points and how many students are done, with how many are waiting to be graded.
@@ -114,7 +114,7 @@ Students hand in text, a file or a link. Use **Edit** or **Delete** at the top o
 
 ### Grade handed-in work
 
-1. On **Home**, choose **Submissions to grade** in **Waiting for you**, then the work (or **Start with the oldest**). Or open the assignment from the class's **Activities**.
+1. On **Home**, choose **Submissions to grade** in **Waiting for you**, then the work (or **Start grading**). Or open the assignment from the class's **Activities**.
 2. Choose **Grade** next to a student (or **Change** to change a score).
 3. Read the work: text, the file (PDFs and images show in the window) or the link.
 4. Enter the **Score (out of …)** and your **Feedback**. Leave **Then open the next one to grade** ticked to move straight on.
