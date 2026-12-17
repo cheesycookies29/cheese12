@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup } from './support.js';
-import { sheetFindings, averageWords } from '../public/js/academic/views/dashboard-sheet.js';
+import { sheetFindings, averageWords, doneWords } from '../public/js/academic/views/dashboard-sheet.js';
 
 const localToday = () => {
   const d = new Date();
@@ -118,8 +118,16 @@ test('the dean\'s grade-sheet side sheet: bands, pass count, average, how close 
   assert.equal(sheetFindings(rows.map((r) => (r.name === 'D' ? { ...r, percent: 60 } : r)), 75).near, false);
 });
 
-test('students in trouble: 5.00 is failing in red, a worse-than-passing average in amber, both in words', () => {
+test('students in trouble: 5.00 is failing in red, a worse-than-passing average in plain ink (amber is only for soon), both in words', () => {
   assert.deepEqual(averageWords(5), { n: '5.00, failing', tone: 'late' });
-  assert.deepEqual(averageWords(4), { n: '4.00, below passing', tone: 'soon' });
-  assert.deepEqual(averageWords(3.25), { n: '3.25, below passing', tone: 'soon' });
+  assert.deepEqual(averageWords(4), { n: '4.00, below passing', tone: '' });
+  assert.deepEqual(averageWords(3.25), { n: '3.25, below passing', tone: '' });
+});
+
+test('the dean\'s result lines read "<Verb, past> <item> · <figure or effect>."', () => {
+  assert.equal(doneWords.approveSheet('GE101 A', 63), 'Approved the grade sheet of GE101 A · 63 students. The registrar can now post it.');
+  assert.equal(doneWords.approveSheet('IT210 A', 1), 'Approved the grade sheet of IT210 A · 1 student. The registrar can now post it.');
+  assert.equal(doneWords.returnSheet('GE101 A', 'Ana Ramos'), 'Returned the grade sheet of GE101 A to Ana Ramos · with your note.');
+  assert.equal(doneWords.change(true, 'INC completion', 'Ivan Ramirez, BA101', 'INC', '2.25'), 'Approved the INC completion for Ivan Ramirez, BA101 · INC to 2.25.');
+  assert.equal(doneWords.change(false, 'grade change', 'Ivan Ramirez, BA101', '3.00', '2.75'), 'Rejected the grade change for Ivan Ramirez, BA101 · the record stays 3.00.');
 });

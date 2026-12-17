@@ -24,12 +24,35 @@ const n = (x) => Number(x).toLocaleString('en-PH');
 // A date's distance in words on the term's dates, gold within SOON_DAYS (dash.js dueTone), as on every dashboard.
 const inDaysWords = (days) => (dueTone(days) ? html`<span class="t-soon">${dueWords(days)}</span>` : dueWords(days));
 // What the last Add seats did, said at the top of the sheet once the page is drawn again (and focused there,
-// dash.js focusResult): "IT210 A now has 7 seats; 4 students moved up from the waitlist."
+// dash.js focusResult), in the one result form "<Verb, past> <item> · <figure or effect>.": "Added 3 seats to IT210 A ·
+// 3 students moved up from the waitlist, and 1 still waits."
 let lastDone = '';
 export function seatsDoneWords(before, after) {
   const label = `${after.course?.code || before.course?.code} ${after.name}`;
+  const added = (after.capacity || 0) - (before.capacity || 0);
   const moved = Math.max(0, (before.waitlisted || 0) - (after.waitlisted || 0));
-  return `${label} now has ${plural(after.capacity, 'seat')}; ${moved ? `${plural(moved, 'student')} moved up from the waitlist` : 'nobody moved up from the waitlist'}${after.waitlisted ? `, and ${n(after.waitlisted)} still ${after.waitlisted === 1 ? 'waits' : 'wait'}` : ''}.`;
+  const what = added > 0 ? `Added ${plural(added, 'seat')} to ${label}` : added < 0 ? `Took ${plural(-added, 'seat')} from ${label}` : `Kept ${label} at ${plural(after.capacity, 'seat')}`;
+  return `${what} · ${moved ? `${plural(moved, 'student')} moved up from the waitlist` : 'nobody moved up from the waitlist'}${after.waitlisted ? `, and ${n(after.waitlisted)} still ${after.waitlisted === 1 ? 'waits' : 'wait'}` : ''}.`;
+}
+
+// A section's meeting times in words: "Tuesday and Thursday, 9:00 to 10:30 AM"; "Monday, 11:00 AM to 12:30 PM".
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const clock = (hhmm) => {
+  const [h, m] = String(hhmm).split(':').map(Number);
+  return { t: `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}`, half: h < 12 ? 'AM' : 'PM' };
+};
+export function meetingsWords(meetings = []) {
+  const groups = new Map();
+  for (const m of [...meetings].sort((a, b) => a.day - b.day)) {
+    const k = `${m.start}-${m.end}`;
+    if (!groups.has(k)) groups.set(k, { start: m.start, end: m.end, days: [] });
+    groups.get(k).days.push(DAY_NAMES[m.day]);
+  }
+  return [...groups.values()].map((g) => {
+    const a = clock(g.start);
+    const b = clock(g.end);
+    return `${list(g.days)}, ${`${a.half === b.half ? a.t : `${a.t} ${a.half}`} to ${b.t} ${b.half}`.replace(/ /g, '\u00a0')}`; // the time on one line
+  }).join('; ');
 }
 
 // "Good morning, Ada" and "Administrator · Main Campus · 1st Semester, AY 2026–2027 · as of 8:40 AM, Thursday 17 December"
@@ -77,7 +100,8 @@ export async function dashboardView(el, _params, query = {}) {
   // While the page reads (after a moment, so a quick read does not flicker), and when it cannot be read: the head
   // stays and the sheet says so.
   const title = greeting(ctx.user, now);
-  // The same line under the greeting as once the page is read: role, campus, term, time.
+  // The line under the greeting, the same while the page reads, when it cannot be read and once it is read: only what
+  // the browser already knows (role, campus, term, time); what only the server knows goes in the sheet.
   const context0 = [role, ctx.info?.campusName, ctx.info?.branding?.termName, asOf(now)].filter(Boolean).join(' · ');
   // Drawn again after an action: the sheet is there at once, so the router's own step (the side sheet's Back) finds
   // the page and does not draw it a second time, which would lose the result line.
@@ -88,7 +112,7 @@ export async function dashboardView(el, _params, query = {}) {
     d = await api.get('/api/admin/dashboard');
   } catch (err) {
     if (err?.status === 401) throw err; // signed out: the app frame asks to sign in again
-    mount(el, failedSheet(title, err?.status ? err.message : 'ATLAS could not reach the server', { context: context0 }));
+    mount(el, failedSheet(title, err?.status ? '' : 'ATLAS could not reach the server', { context: context0 }));
     return () => {};
   } finally {
     clearTimeout(slow);
@@ -103,6 +127,14 @@ export async function dashboardView(el, _params, query = {}) {
   // Nothing in the app sets a time limit for these queues; what makes them late is that classes have begun while
   // the student still has no confirmed seat.
   const lateFrom = (iso) => Boolean(began && iso && localYmd(iso) < t.startDate);
+  const closes = t?.open ? daysBetween(today, t.enrollEnd) : null;
+  // The waitlist side sheet's reason, age first: "The student has waited 15 days, since 2 December." (one student) or
+  // "Students have waited up to 15 days, since 2 December." (several).
+  const waitedWords = (w) => {
+    const age = ageWords(daysBetween(localYmd(w.since), today));
+    if (age === 'today') return w.waitlisted === 1 ? 'The student joined the waitlist today' : 'The students joined the waitlist today';
+    return `${w.waitlisted === 1 ? 'The student has waited' : 'Students have waited up to'} ${age}, since ${dayMonth(localYmd(w.since))}`;
+  };
   const pendingLate = lateFrom(d.pendingOldestAt);
   const pendingLine = pending && line({
     fig: n(d.pending),
@@ -138,8 +170,9 @@ export async function dashboardView(el, _params, query = {}) {
       fig: n(d.noSection),
       title: `${d.noSection === 1 ? 'Student' : 'Students'} not in any section yet`,
       detail: `${list(d.noSectionNames.map((s) => s.name).concat(d.noSection > d.noSectionNames.length ? [`${d.noSection - d.noSectionNames.length} more`] : []))} · no class, request or waitlist place this term`,
-      when: t.open ? `by ${dayMonth(t.enrollEnd)}` : '',
-      whenNote: t.open ? 'enrollment closes' : '',
+      when: t.open ? dueWords(closes) : '',
+      whenNote: t.open ? `enrollment closes ${dayMonth(t.enrollEnd)}` : '',
+      tone: t.open ? dueTone(closes) : '',
       href: d.noSection === 1 ? `#/people/${d.noSectionNames[0].id}` : '#/students',
       one: true,
     }),
@@ -152,7 +185,6 @@ export async function dashboardView(el, _params, query = {}) {
     }),
   ].filter(Boolean);
   const items = (pending ? d.pending : 0) + waitlists.reduce((s, w) => s + w.waitlisted, 0) + (can('students.manage') ? d.applicants + (t ? d.noSection : 0) : 0) + (can('catalog.manage') ? d.unassigned : 0);
-  const closes = t?.open ? daysBetween(today, t.enrollEnd) : null;
 
   // ---------- the term's dates, soonest first ----------
   const termDates = t ? [
@@ -184,7 +216,7 @@ export async function dashboardView(el, _params, query = {}) {
   mount(el, dash(
     head({
       title,
-      context: [role, d.campus, t?.name, asOf(now)].filter(Boolean).join(' · '),
+      context: context0,
       actions: html`${can('students.manage') ? btn('Add a student', { second: true, attrs: 'data-add="student"' }) : ''}${can('catalog.manage') && t ? btn('Add a section', { second: true, attrs: 'data-add="section"' }) : ''}`,
     }),
     grid(
@@ -219,7 +251,7 @@ export async function dashboardView(el, _params, query = {}) {
       id: waitId(w),
       fig: n(w.waitlisted),
       title: `On the waitlist for ${w.code}\u00a0${w.name}`,
-      why: `${w.waitlisted === 1 ? 'The student has' : 'They have'} waited since ${dayMonth(localYmd(w.since))}, ${ageWords(daysBetween(localYmd(w.since), today))}. ${w.taken >= w.capacity ? 'The section is full' : 'The section has seats held by requests'}${w.otherSections ? '.' : ` and ${w.code} has no other section.`}`,
+      why: `${waitedWords(w)}. ${w.taken >= w.capacity ? 'The section is full' : 'The section has seats held by requests'}${w.otherSections ? '.' : ` and ${w.code} has no other section.`}`,
       whyLate: lateFrom(w.since),
       context: '',
       foot: html`${can('catalog.manage') ? btn(`Add seats to ${w.code} ${w.name}`, { attrs: `data-seats="${w.id}"` }) : ''}${btn('Open the section', { href: `#/sections/${w.id}`, second: can('catalog.manage') })}`,
@@ -232,7 +264,7 @@ export async function dashboardView(el, _params, query = {}) {
     const holding = s.roster.filter((e) => ['enrolled', 'pending'].includes(e.status));
     const queue = s.roster.filter((e) => e.status === 'waitlisted').sort((a, b) => a.position - b.position);
     const ctxLine = p.querySelector('.t-panel-head');
-    ctxLine.insertAdjacentHTML('beforeend', String(html`<p>${[s.course.title, s.teacher?.name, [s.schedule, s.room].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</p>`));
+    ctxLine.insertAdjacentHTML('beforeend', String(html`<p>${[s.course.title, s.teacher?.name, s.meetings?.length ? meetingsWords(s.meetings) : '', s.room].filter(Boolean).join(' · ')}</p>`));
     const free = Math.max(0, s.capacity - s.taken);
     mount(body, html`
       <h3>Seats</h3>

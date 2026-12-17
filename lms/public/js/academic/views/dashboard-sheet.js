@@ -30,7 +30,21 @@ export function sheetFindings(rowsIn, passPercent) {
 }
 
 // A student's general average in "Students in trouble": 5.00 is failing (red); worse than passing but better than
-// 5.00 is below passing (amber). The words say it, not only the colour.
+// 5.00 is below passing, in plain ink (amber means only "due within 7 days"). The words say it, not only the colour.
 export function averageWords(gwa, fmt = (g) => Number(g).toFixed(2)) {
-  return Number(gwa) >= 5 ? { n: `${fmt(gwa)}, failing`, tone: 'late' } : { n: `${fmt(gwa)}, below passing`, tone: 'soon' };
+  return Number(gwa) >= 5 ? { n: `${fmt(gwa)}, failing`, tone: 'late' } : { n: `${fmt(gwa)}, below passing`, tone: '' };
 }
+
+// The result line after a decision from a side sheet, in the one form of every dashboard: "<Verb, past> <item> ·
+// <figure or effect>." and, only when useful, one sentence on what happens next.
+const plural = (n, one) => `${Number(n).toLocaleString('en-PH')} ${n === 1 ? one : `${one}s`}`;
+export const doneWords = {
+  // "Approved the grade sheet of GE101 A · 63 students. The registrar can now post it."
+  approveSheet: (label, students) => `Approved the grade sheet of ${label} · ${plural(students, 'student')}. The registrar can now post it.`,
+  // "Returned the grade sheet of GE101 A to Ana Ramos · with your note." (the question said what follows)
+  returnSheet: (label, teacher) => `Returned the grade sheet of ${label} to ${teacher || 'the teacher'} · with your note.`,
+  // "Approved the INC completion for Ivan Ramirez, BA101 · INC to 2.25." / "Rejected … · the record stays INC."
+  change: (approve, what, label, from, to) => (approve
+    ? `Approved the ${what} for ${label} · ${from && to ? `${from} to ${to}` : 'the new grade is on the record'}.`
+    : `Rejected the ${what} for ${label} · the record stays ${from || 'as it was'}.`),
+};
