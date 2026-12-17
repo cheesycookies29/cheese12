@@ -14,7 +14,7 @@ This guide is for the Cashier: the school's disbursing and collecting officer in
 - **Disbursing.** You prepare disbursement vouchers (DV) against obligations, pay them once approved (MDS or agency check, or LDDAP-ADA), grant cash advances, record Box E, and remit the taxes withheld to BIR.
 - **Collecting.** You issue official receipts (O.R.) from your booklet, including for students' orders of payment, report them on the Report of Collections and Deposits (RCD) and record the deposit.
 
-**Signing in.** Sign in on the ATLAS home page with your Finance account and open **Finance**. Only an administrator creates or changes Finance accounts.
+**Signing in.** Sign in on the ATLAS home page with your Finance account and open **Finance**. Only an administrator creates or changes Finance accounts. **Waiting for you** on the home page already shows your late work as the Finance dashboard does, with the same amounts: a collection report to deposit and a cash advance past its liquidation date (*₱18,500.00*, *15 days*, *due 2 December*). Choose a line to open its side sheet in Finance.
 
 **Your sidebar.** **Your work**, at the top, lists the screens your office uses: the **Dashboard**, **Find a document**, **Document tracking**, the **Card file**, **Obligations**, the disbursement screens and the revenue screens. Every other Finance screen is still there to open and read, in the groups below (**Accounts**, **Budget**, **Procurement planning**, **Inventory**, **Property**, **Setup**): choose a group's name to unfold it. ATLAS remembers the groups you keep open, and a number beside a folded group counts what is waiting inside it. **Find a document** opens any document by its number.
 

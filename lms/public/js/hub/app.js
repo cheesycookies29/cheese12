@@ -453,13 +453,13 @@ const timeWords = (hhmm) => {
 // Minutes of undertime if the person clocked out now (0 at or after the end, or with no end).
 const earlyBy = (end) => (end ? Math.max(0, toMinutes(end) - nowMinutes()) : 0);
 // The attendance in words, with its time in bold ("In since **8:42 AM** · 3h 10m"). Not clocked in yet on a work
-// day, it says what My day's clock line says: when the day starts ("class started 5 hours ago", red; "starts in 40
-// minutes", amber), with Late or Soon in words for a screen reader.
+// day, it says what My day's clock line says, in its words: "7 hours · since 8:00 AM" once the day has begun (the age
+// red), "in 40 minutes · starts 8:00 AM" before (amber), with Late or Soon in words for a screen reader.
 const attWords = (att, day = null) => {
   const text = att.state === 'in' && att.minutesIn ? `${attendanceText({ ...att, minutesIn: 0 })} · ${fmtMinutes(att.minutesIn)}` : attendanceText(att);
   const [before, time, after] = text.split(/(\d{1,2}:\d{2} [AP]M)/);
   const start = att.state === 'out' ? startWords(day) : null;
-  const tail = start ? html` · <span class="t-when ${start.tone}"><span class="sr-only">${start.tone === 'late' ? 'Late: ' : 'Soon: '}</span>${start.when}</span>` : '';
+  const tail = start ? html` · <span class="t-when ${start.tone}"><span class="sr-only">${start.tone === 'late' ? 'Late: ' : 'Soon: '}</span>${start.when}</span> · ${start.whenNote}` : '';
   return time ? html`${before}<b>${time}</b>${after}${tail}` : html`${before}${tail}`;
 };
 // The clock: what the attendance is, and the one button that can be pressed now (Clock in is the page's primary).
@@ -537,8 +537,16 @@ const noBreak = (name) => String(name).replace(/-/g, '\u2011');
 
 // Which system a line belongs to, to say "in 3 systems" (a class or a child counts as Learn).
 const SYSTEM_OF = { 'Admin panel': 'lms', Learn: 'lms', Academic: 'uis', People: 'hris', Finance: 'fmis', Documents: 'dms' };
-// The groups, in order (server/home-wait.js): late, costing pay (My day's red group), due, waiting, new.
-const CAPTION = { late: ['Late', true], pay: ['Costing you pay', true], due: ['Due', false], waiting: ['Waiting', false], new: ['New', false] };
+// The groups, in order (server/home-wait.js): late, costing pay (My day's red group), due, waiting, last month's
+// closing (Finance's "To close November"), new.
+const CAPTION = { late: ['Late', true], pay: ['Costing you pay', true], due: ['Due', false], waiting: ['Waiting', false], close: ['To close', false], new: ['New', false] };
+// The lines under their captions, in order: a line whose module states its rule in the caption ("Late: waiting more
+// than two weeks", "To close November") goes under that caption, as in the module, after the group's plain lines.
+const captioned = (list) => Object.entries(CAPTION).flatMap(([g, [caption, late]]) => {
+  const mine = list.filter((x) => x.group === g);
+  const names = [...new Set([...mine.filter((x) => !x.caption).map(() => caption), ...mine.map((x) => x.caption || caption)])];
+  return names.map((name) => [name, late, mine.filter((x) => (x.caption || caption) === name)]);
+});
 // The sheet ends inside a laptop's screen (1440×900): it shows what fits in about nine lines' height, late first (a
 // group's caption costs most of a line, the rule over work passed on a line), and past that "All N" opens a
 // side sheet with every line. So at most eight lines of work show, and the phone's page stays short too.
@@ -578,10 +586,12 @@ function upcoming(feed) {
   });
 }
 
-// The lines the sheet shows, in the server's order (late first), and the work passed on, within SHEET_ROOM; when not
-// all fit, one line's room is kept for "All N".
-function shownLines(wait, passed) {
-  const cost = (list) => list.reduce((a, x, i) => a + 1 + (i === 0 || list[i - 1].group !== x.group ? CAPTION_ROOM : 0), 0);
+// The lines the sheet shows, in the sheet's order (late first, each caption's lines together), and the work passed
+// on, within SHEET_ROOM; when not all fit, one line's room is kept for "All N".
+const capKey = (x) => `${x.group}|${x.caption || ''}`;
+function shownLines(all, passed) {
+  const wait = captioned(all).flatMap(([, , list]) => list);
+  const cost = (list) => list.reduce((a, x, i) => a + 1 + (i === 0 || capKey(list[i - 1]) !== capKey(x) ? CAPTION_ROOM : 0), 0);
   const passedCost = (n) => (n ? 1 + n : 0);
   if (cost(wait) + passedCost(Math.min(2, passed.length)) <= SHEET_ROOM && passed.length <= 2) return { shown: wait, passedShown: passed };
   if (cost(wait) + 1 <= SHEET_ROOM) {
@@ -609,15 +619,19 @@ function waitSheet(fig, feed, u) {
   const passedRest = itemsOf(passed) - itemsOf(passedShown);
   // "All N": the link to every line, set apart from the groups and quiet (it is not one more piece of work). N counts
   // the items behind it, as the sheet's head does (the work passed on when nothing waits for the person).
-  return sheet({ sum },
+  // A line whose module's figure is an amount (Finance's ₱18,500.00) keeps it; the margin then takes amounts, as on
+  // Finance's own sheet, and the wider one from a million pesos.
+  const pesos = [...shown, ...passedShown].map((x) => String(x.fig ?? '')).filter((f) => /^[−-]?₱/.test(f));
+  return sheet({ sum, amounts: pesos.length > 0, wide: pesos.some((f) => f.replace(/[^\d.]/g, '') >= 1e6) },
     wait.length
-      ? Object.entries(CAPTION).map(([g, [caption, late]]) => group(caption, shown.filter((x) => x.group === g).map((x) => sheetLine(x)), { late }))
+      ? captioned(shown).map(([caption, late, list]) => group(caption, list.map((x) => sheetLine(x)), { late }))
       : empty('Nothing waits for you.', nextThing(feed, fig.next)),
     more ? group('', [line({
       title: allTitle(fig), opens: 'w-all', quiet: true,
       detail: [hidden.length ? `${num(itemsOf(hidden))} more for you${hiddenSystems.length ? `, in ${listOf(hiddenSystems)}` : ''}` : '', passedRest ? `${num(passedRest)} with ${school ? 'the school' : 'others'}` : ''].filter(Boolean).join(' · '),
     })]) : '',
-    passedOn(html`<strong>Nothing here is yours to do yet.</strong> With ${school ? 'the school' : 'others'}:`, passedShown.map((x) => sheetLine(x, true))));
+    // The full sentence only when nothing above is the person's; under their own lines, just the lead-in.
+    passedOn(wait.length ? html`With ${school ? 'the school' : 'others'}:` : html`<strong>Nothing here is yours to do yet.</strong> With ${school ? 'the school' : 'others'}:`, passedShown.map((x) => sheetLine(x, true))));
 }
 const num = (n) => Number(n).toLocaleString('en-PH');
 // The items in a list of lines (each line counts its own: 57 enrollment requests are 57 items).
@@ -642,7 +656,7 @@ function allPanel(fig) {
   const wait = fig?.wait || [];
   const passed = fig?.passed || [];
   const asRow = (x) => ({ title: x.title, detail: [x.system, x.detail].filter(Boolean).join(' · '), n: figOf(x), nNote: [x.when, x.whenNote].filter(Boolean).join(', '), tone: x.tone || '', href: x.href });
-  const groups = Object.entries(CAPTION).map(([g, [caption]]) => [caption, wait.filter((x) => x.group === g)]).filter(([, list]) => list.length);
+  const groups = captioned(wait).map(([caption, , list]) => [caption, list]);
   const others = ['student', 'guardian'].includes(ctx.user?.role) ? 'the school' : 'others';
   return panel({
     id: 'w-all', title: allTitle(fig),
@@ -665,7 +679,7 @@ function homeRail(fig, feed, forms, u) {
   return rail(
     fig?.children?.length ? block({ title: 'Your children', id: 'kids-h' }, rows(fig.children.map((c) => ({
       title: c.name, href: `/lms/#/children/${c.id}`,
-      detail: [c.program, c.average != null ? `running grade ${c.average}` : '', c.attendance != null ? `attendance ${c.attendance}%` : ''].filter(Boolean).join(' · '),
+      detail: [c.program, c.average != null ? `running grade ${c.average}%` : '', c.attendance != null ? `attendance ${c.attendance}%` : ''].filter(Boolean).join(' · '),
     })))) : '',
     block({ title: 'Coming up', id: 'up-h', link: feed?.links?.calendar ? { href: feed.links.calendar, label: 'Calendar' } : null },
       !feed ? say('The calendar and news could not be read just now. Reload the page to try again.') : soon.length ? dates(soon) : say('Nothing is on the school calendar yet.')),

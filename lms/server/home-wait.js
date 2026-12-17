@@ -1,5 +1,5 @@
 // The ATLAS home's day sheet ("Waiting for you"): every queue this person has in any system, in one list,
-// grouped by time (late, costing pay, due, waiting, new), each with its count, where it lives, and how long the oldest
+// grouped by time (late, costing pay, due, waiting, last month's closing, new), each with its count, where it lives, and how long the oldest
 // has waited. Worked out through each system's own routes, as the person (ask = ctx.invoke), so every permission and
 // campus rule applies unchanged; a source that cannot be read is left out, never an error.
 //
@@ -7,9 +7,12 @@
 // (named at each part below), the age counts from the same date, and the note under it says which ("since 30
 // September"). Where no rule is stored, the age is said in words and the line stays under "Waiting".
 //
-// An item: { id, group: 'late' | 'pay' | 'due' | 'waiting' | 'new', system, count, fig?, title, detail, href, when,
-//   whenNote, tone, panel?: { why, whyLate, context, bars?: { title, items: [{ label, detail, value }] }, rows?: { title,
+// An item: { id, group: 'late' | 'pay' | 'due' | 'waiting' | 'close' | 'new', caption?, system, count, fig?, title,
+//   detail, href, when, whenNote, tone, said?, panel?: { why, whyLate, context, bars?: { title, items: [{ label, detail, value }] }, rows?: { title,
 //   items: [{ title, detail, n, nNote, tone, href }] }, action: { label, href } } } (bars.more: what the bars leave out)
+// caption: the module's own caption for its group, where it states a rule ("Late: waiting more than two weeks",
+// "To close November"); the home shows those lines under it. fig: the module's figure where it is not the count
+// (an amount, "4 accounts", 63 students' grades).
 // passed: work that is not yet the person's (with the school, with HR): same shape, shown under a rule, quiet.
 // next (a parent): the children's next activity due, for the empty sheet ("Nothing waits for you").
 
@@ -65,9 +68,10 @@ const dayWord = (from, v) => {
 const since = (v) => `since ${dayMonth(v)}`;
 // "Transcript of Records, 2 copies" (as Learn says it).
 const copiesOf = (x) => `${x.typeLabel}${x.copies > 1 ? `, ${num(x.copies)} copies` : ''}`;
+const lowerFirst = (t) => String(t || '').replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
 const peso = (n) => `₱${Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 // Learn's rule for the teacher's grading and a student's enrollment request: late once it has waited two weeks
-// (public/js/portal/views/home.js and guardian.js, "Waiting more than two weeks").
+// (public/js/portal/views/home.js: the caption "Late: waiting more than two weeks"; a request's "more than two weeks").
 export const LEARN_LATE_DAYS = 14;
 // "A, B and C"; past max: "A, B and 3 more".
 export function listWords(items, max = 3) {
@@ -78,6 +82,13 @@ export function listWords(items, max = 3) {
 }
 // The most frequent values first: [[value, count], …].
 const tally = (values) => [...values.reduce((m, v) => m.set(v, (m.get(v) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
+// A side sheet's reason names the one item when there is one ("The request has waited 6 days"); "the oldest" only of several.
+const theOne = (n, noun) => (n === 1 ? `The ${noun}` : 'The oldest');
+// "Mar 3, 2024" in a stored detail as the dashboards write dates: "3 March 2024" (People's ukDates).
+const MON3 = MONTHS.map((m) => m.slice(0, 3));
+const fullDates = (text = '') => String(text).replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}), (\d{4})\b/g, (_, m, d, y) => `${Number(d)} ${MONTHS[MON3.indexOf(m)]} ${y}`);
+// Academic's id for a side sheet ("sheet-ge101-a").
+const slug = (...parts) => parts.join('-').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const oldestFirst = (list, at) => list.slice().sort((a, b) => String(at(a)).localeCompare(String(at(b))));
 
 export async function homeWait(user, { ask, may, data, today, reminders = { remindDays: 3 }, depositDays = 1 }) {
@@ -89,7 +100,8 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
   const term = d.terms?.find((t) => t.id === d.settings?.currentTermId) || null;
   const termOf = (id) => d.terms?.find((t) => t.id === id) || null;
   // One source that cannot be read (a route refused, a record of an unexpected shape) leaves its lines out only.
-  // "Tuesday" within the week, "Tuesday 22 December" further (Learn's dueDay), for "closes Tuesday", "was due Monday".
+  // "Tuesday" within the week, "Tuesday 22 December" further (Learn's dueDay), for a date to come ("closes Tuesday");
+  // a past date is said in full ("was due 16 December").
   const dueDay = (v) => dayWord(today, v).replace(/^on /, '');
   const part = async (fn) => {
     try {
@@ -129,7 +141,7 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
           detail: began ? `from ${plural(students, 'student')}; classes began on ${dayMonth(began)}` : `from ${plural(students, 'student')}${subjects.length ? `, most for ${listWords(subjects.slice(0, 2).map(([c]) => c), 2)}` : ''}`,
           href: '/admin#/enrollment', when: ageWords(age), whenNote: since(sorted[0].createdAt), tone: began ? 'late' : '',
           panel: {
-            why: began ? `The oldest has waited ${ageWords(age)}. Classes began on ${dayMonth(began)}: ${begun.length === list.length ? 'these students go' : `${plural(new Set(begun.map((e) => e.studentId)).size, 'student')} ${new Set(begun.map((e) => e.studentId)).size === 1 ? 'goes' : 'go'}`} to class without a confirmed section.` : `The oldest has waited ${ageWords(age)}.`,
+            why: began ? `${theOne(list.length, 'request')} has waited ${ageWords(age)}. Classes began on ${dayMonth(began)}: ${begun.length === list.length ? 'these students go' : `${plural(new Set(begun.map((e) => e.studentId)).size, 'student')} ${new Set(begun.map((e) => e.studentId)).size === 1 ? 'goes' : 'go'}`} to class without a confirmed section.` : `${theOne(list.length, 'request')} has waited ${ageWords(age)}.`,
             whyLate: Boolean(began),
             context: ymd(sorted[0].createdAt) === ymd(sorted.at(-1).createdAt) ? `From ${plural(students, 'student')}, all sent on ${dayMonth(sorted[0].createdAt)}.` : `From ${plural(students, 'student')}, sent between ${dayMonth(sorted[0].createdAt)} and ${dayMonth(sorted.at(-1).createdAt)}.`,
             bars: {
@@ -164,7 +176,7 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
           detail: programs.length ? `for ${listWords(programs)}` : 'admit or decline each application',
           href: '/admin#/applicants', when: ageWords(age), whenNote: since(sorted[0].appliedAt || sorted[0].createdAt), tone: '',
           panel: {
-            why: age <= 0 ? 'The oldest applied today.' : `The oldest has waited ${ageWords(age)}, since ${dayMonth(sorted[0].appliedAt || sorted[0].createdAt)}.`,
+            why: age <= 0 ? `${theOne(list.length, 'applicant')} applied today.` : `${theOne(list.length, list.length === 1 ? 'application' : '')} has waited ${ageWords(age)}, since ${dayMonth(sorted[0].appliedAt || sorted[0].createdAt)}.`,
             context: 'Each applicant waits for you to admit or decline the application; once admitted, they get a student number and can sign in.',
             rows: { title: 'Oldest first', items: sorted.slice(0, 5).map((u) => ({ title: u.name, detail: [u.program, u.registrationDetails?.studentType === 'new' ? 'new student' : u.registrationDetails?.studentType].filter(Boolean).join(' · '), n: ageWords(days(u.appliedAt || u.createdAt, today)), nNote: since(u.appliedAt || u.createdAt) })) },
             action: { label: 'Open Applicants', href: '/admin#/applicants' },
@@ -177,6 +189,8 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
   // ----- Academic: grade sheets, grade changes, document requests, assessments -----
   await part(async () => {
     if (may('academic.view')) {
+      // Academic's captions for late grade sheets: the registrar's office sheet, or the dean's.
+      const lateCaption = may('academic.records') ? 'Late: from a term that has ended' : 'Late: the registrar cannot post until you decide';
       const sheetLine = (sheets, { id, title, at, by, href, verb }) => {
         if (!sheets.length) return;
         const sorted = oldestFirst(sheets, at);
@@ -184,11 +198,11 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
         const ended = sorted.find((s) => { const t = termOf(s.termId); return t?.endDate && t.endDate < today; });
         const endedOn = ended ? termOf(ended.termId).endDate : null;
         wait.push({
-          id, group: endedOn ? 'late' : 'waiting', system: 'Academic', count: sheets.length, title: title(sheets.length),
+          id, group: endedOn ? 'late' : 'waiting', caption: endedOn ? lateCaption : '', system: 'Academic', count: sheets.length, title: title(sheets.length),
           detail: sheets.length === 1 ? `${sorted[0].code} ${sorted[0].section}, ${by(sorted[0])}` : listWords(sorted.map((s) => `${s.code} ${s.section}`)),
           href, when: ageWords(age), whenNote: since(at(sorted[0])), tone: endedOn ? 'late' : '',
           panel: {
-            why: endedOn ? `The oldest has waited ${ageWords(age)}, ${verb} on ${dayMonth(at(sorted[0]))}, and its term (${ended.termName}) ended on ${dayMonth(endedOn)}.` : age <= 0 ? `The oldest was ${verb} today.` : `The oldest has waited ${ageWords(age)}, ${verb} on ${dayMonth(at(sorted[0]))}.`,
+            why: endedOn ? `${theOne(sheets.length, 'grade sheet')} has waited ${ageWords(age)}, ${verb} on ${dayMonth(at(sorted[0]))}, and its term (${ended.termName}) ended on ${dayMonth(endedOn)}.` : age <= 0 ? `${theOne(sheets.length, 'grade sheet')} was ${verb} today.` : `${theOne(sheets.length, 'grade sheet')} has waited ${ageWords(age)}, ${verb} on ${dayMonth(at(sorted[0]))}.`,
             whyLate: Boolean(endedOn),
             context: 'Students see these grades on their record once they are posted.',
             rows: { title: 'Oldest first', items: sorted.slice(0, 5).map((s) => ({ title: `${s.code} ${s.section} · ${s.title}`, detail: [s.termName, `${plural(s.students, 'student')}`, by(s)].filter(Boolean).join(' · '), n: ageWords(days(at(s), today)), nNote: since(at(s)), tone: termOf(s.termId)?.endDate < today ? 'late' : '', href: `/academic/#/grade-sheets/${s.sectionId}` })) },
@@ -197,8 +211,20 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
         });
       };
       if (may('grades.approve')) {
+        // As on Academic's dashboard: one line per grade sheet, its figure the students whose grades wait on the
+        // decision, opening Academic's own side sheet (Approve… there) for the first three it shows, the grade sheet
+        // itself after them. Late once its term has ended.
         const r = await ask('/api/academic/grade-sheets?status=submitted');
-        sheetLine(r?.sheets || [], { id: 'sheets-approve', title: (n) => (n === 1 ? 'Grade sheet to approve' : 'Grade sheets to approve'), at: (s) => s.submittedAt, by: (s) => `from ${s.submittedBy || s.teacher}`, href: '/academic/#/grade-sheets?status=submitted', verb: 'sent' });
+        oldestFirst(r?.sheets || [], (s) => s.submittedAt).forEach((s, i) => {
+          const ended = termOf(s.termId)?.endDate < today;
+          wait.push({
+            id: `sheet-${s.sectionId}`, group: ended ? 'late' : 'waiting', caption: ended ? lateCaption : '', system: 'Academic', count: s.students || 1, fig: num(s.students || 0),
+            title: `Students' grades to approve: ${s.code}\u00a0${s.section}`,
+            detail: `${[s.title, s.teacher || s.submittedBy].filter(Boolean).join(', ')} · ${s.termName || termOf(s.termId)?.name || ''}`.replace(/ · $/, ''),
+            href: i < 3 ? `/academic/#/dashboard?open=${slug('sheet', s.code, s.section)}` : `/academic/#/grade-sheets/${s.sectionId}`,
+            when: ageWords(days(s.submittedAt, today)), whenNote: since(s.submittedAt), tone: ended ? 'late' : '',
+          });
+        });
         // A change the person asked for is decided by someone else (the Academic dashboard leaves it out too).
         const changes = ((await ask('/api/academic/changes')) || []).filter((c) => c.status === 'pending' && c.requestedById !== user.id);
         if (changes.length) {
@@ -208,6 +234,18 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
             id: 'changes', group: 'waiting', system: 'Academic', count: changes.length, title: changes.length === 1 ? 'Grade change to decide' : 'Grade changes to decide',
             detail: listWords(sorted.map((c) => `${c.courseCode}${c.kind === 'inc' ? ' (INC completion)' : ''}`)),
             href: '/academic/#/changes', when: ageWords(age), whenNote: since(sorted[0].createdAt), tone: '',
+          });
+        }
+      }
+      // Old-records batches to check (Academic's rule: a second person, not one who prepared it, checks it; the
+      // administrator's account does not).
+      if ((may('grades.approve') || may('academic.records')) && user.role !== 'admin') {
+        const a = await Promise.resolve(ask('/api/academic/dashboard')).catch(() => null); // unread: these lines only
+        for (const b of (a?.oldRecords || []).filter((x) => !(x.preparedByIds || []).includes(user.id))) {
+          wait.push({
+            id: `old-${b.id}`, group: 'waiting', system: 'Academic', count: b.rows || 1, fig: num(b.rows || 0), title: `Old-records batch ${b.no} to check`,
+            detail: `${plural(b.rows, 'row')} for ${plural(b.students, 'student')}${b.note ? ` · ${b.note.charAt(0).toLowerCase()}${b.note.slice(1)}` : ''}`,
+            href: `/academic/#/old-records/${b.id}`, when: ageWords(days(b.createdAt, today)), whenNote: since(b.createdAt), tone: '',
           });
         }
       }
@@ -226,7 +264,7 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
             id: 'requests', group: 'waiting', system: 'Academic', count: work.length, title: work.length === 1 ? 'Document request to work on' : 'Document requests to work on',
             detail: parts.join(', '), href: '/academic/#/requests', when: ageWords(age), whenNote: since(sorted[0].createdAt), tone: '',
             panel: {
-              why: age <= 0 ? 'The oldest was asked for today.' : `The oldest has waited ${ageWords(age)}, asked for on ${dayMonth(sorted[0].createdAt)}.`,
+              why: age <= 0 ? `${theOne(work.length, 'request')} was asked for today.` : `${theOne(work.length, 'request')} has waited ${ageWords(age)}, asked for on ${dayMonth(sorted[0].createdAt)}.`,
               context: unpaid.length ? `${plural(unpaid.length, 'more request')} ${unpaid.length === 1 ? 'waits' : 'wait'} for the student to pay at the cashier.` : '',
               rows: { title: 'Oldest first', items: sorted.slice(0, 5).map((x) => ({ title: copiesOf(x), detail: `${x.student?.name || ''} · ${x.refNo}`, n: { ready: 'To release', processing: 'Being prepared', paid: 'Paid' }[x.status], nNote: `${ageWords(days(x.createdAt, today))}, ${since(x.createdAt)}` })) },
               action: { label: 'Open Document requests', href: '/academic/#/requests' },
@@ -246,7 +284,7 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
           wait.push({
             id: 'assess', group: tone === 'late' ? 'late' : 'waiting', system: 'Academic', count: enlisted, title: enlisted === 1 ? 'Enlisted student to assess' : 'Enlisted students to assess',
             detail: 'fees from the approved fee schedule', href: '/academic/#/assessments?status=enlisted',
-            when: left < 0 ? ageWords(-left) : left === 0 ? 'today' : `by ${dayMonth(term.enrollEnd)}`, whenNote: left < 0 ? `enrollment closed ${dayMonth(term.enrollEnd)}` : left === 0 ? 'enrollment closes' : `enrollment closes ${dueWords(left)}`, tone,
+            when: left < 0 ? ageWords(-left) : dueWords(left), whenNote: `enrollment ${left < 0 ? 'closed' : 'closes'} ${dayMonth(term.enrollEnd)}`, tone,
           });
         }
       }
@@ -278,12 +316,25 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
           detail: listWords(sorted.map((r) => `${what(r)} for ${name(r)}`), 2),
           href: '/hris/#/leave?tab=requests', when: startWords(first), whenNote: asked(first), tone,
           panel: {
-            why: late.length ? `${late.length === 1 ? 'One request is' : `${num(late.length)} requests are`} for leave that has already begun${late.some((r) => r.waiting?.escalatedAt) ? ' or was escalated for waiting' : ''}, and still waiting for a decision.` : first.kind === 'merf' ? `The oldest has waited ${ageWords(first.waiting?.days || 0)}, ${asked(first)}.` : `The first leave ${startSentence(first)}.`,
+            why: late.length ? `${late.length === 1 ? 'One request is' : `${num(late.length)} requests are`} for leave that has already begun${late.some((r) => r.waiting?.escalatedAt) ? ' or was escalated for waiting' : ''}, and still waiting for a decision.` : first.kind === 'merf' ? `${theOne(list.length, 'request')} has waited ${ageWords(first.waiting?.days || 0)}, ${asked(first)}.` : `The first leave ${startSentence(first)}.`,
             whyLate: Boolean(late.length),
             context: 'Approving or returning a request is done in People, with the leave balance beside it.',
             rows: { title: 'Earliest first', items: sorted.slice(0, 5).map((r) => ({ title: name(r), detail: `${r.kind === 'merf' ? 'Time correction' : r.typeName} · ${start(r) === (r.endDate || start(r)) ? dayMonth(start(r)) : `${dayMonth(start(r))} to ${dayMonth(r.endDate)}`}${r.days ? ` · ${plural(r.days, 'day')}` : ''}`, n: startWords(r), nNote: asked(r), tone: toneOf(r), href: may('hris.dashboard') ? `/hris/#/dashboard?open=req-${r.id}` : '' })) },
             action: { label: 'Decide in People', href: '/hris/#/leave?tab=requests' },
           },
+        });
+      }
+    }
+  });
+  // Due dates already past (People's dashboard, its "Late" group): one line each, as there.
+  await part(async () => {
+    if (may('hris.due') && may('hris.dashboard')) {
+      const hr = await ask('/api/hris/dashboard');
+      for (const x of hr?.work?.overdue || []) {
+        wait.push({
+          id: `due-${x.key}`, group: 'late', system: 'People', count: 1, title: `${x.ruleName} to prepare`,
+          detail: `${x.employee?.name || ''} · ${fullDates(x.detail)}`.replace(/^ · /, ''), href: '/hris/#/due-dates',
+          when: ageWords(-x.daysLeft), whenNote: `due ${dayMonth(x.due)}`, tone: 'late',
         });
       }
     }
@@ -325,7 +376,7 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
         wait.push({ id: `req-${r.id}`, group: 'late', system: 'People', count: 1, title: reqTitle(r), detail: 'returned to you: correct it and send it again, or withdraw it', href: `/hris/#/me?open=req-${r.id}`, when: 'returned', whenNote: r.decidedOn ? `on ${dayMonth(r.decidedOn)}` : '', tone: 'late' });
       }
       for (const r of (day.pending || []).filter((x) => x.status === 'pending')) {
-        passed.push({ id: `req-${r.id}`, group: 'passed', system: 'People', count: 1, title: reqTitle(r), detail: 'waiting for HR to decide', href: `/hris/#/me?open=req-${r.id}`, when: r.waitingDays ? ageWords(r.waitingDays) : 'today', whenNote: r.filedOn ? `filed ${dayMonth(r.filedOn)}` : 'with HR', tone: '' });
+        passed.push({ id: `req-${r.id}`, group: 'passed', system: 'People', count: 1, title: reqTitle(r), detail: 'waiting for HR to decide', href: `/hris/#/me?open=req-${r.id}`, when: r.waitingDays ? ageWords(r.waitingDays) : 'today', whenNote: r.filedOn ? `filed ${dayMonth(r.filedOn)}` : '', tone: '' });
       }
       // Applicants to rate on a selection board the person sits on (My day's "Applicants to rate").
       const board = await ask('/api/hris/assess');
@@ -334,30 +385,36 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
         wait.push({
           id: `rate-${o.id}`, group: 'due', system: 'People', count: o.toDo, title: o.toDo === 1 ? 'Applicant to rate' : 'Applicants to rate',
           detail: `you are on the selection board for ${o.title}${o.office ? `, ${o.office}` : ''}`, href: `/hris/#/assess/${o.id}`,
-          when: o.closingDate ? `closes ${dayMonth(o.closingDate)}` : '', whenNote: left != null ? dueWords(left) : '', tone: dueTone(left),
+          when: left == null ? '' : left < 0 ? ageWords(-left) : dueWords(left), whenNote: o.closingDate ? `${left < 0 ? 'closed' : 'closes'} ${dayMonth(o.closingDate)}` : '', tone: dueTone(left),
         });
       }
     }
   });
 
-  // ----- Finance: vouchers, purchase requests, collections to deposit -----
+  // ----- Finance: vouchers, purchase requests, collections to deposit, and the Finance dashboard's own lines -----
   await part(async () => {
     if (may('finance.view')) {
       // The Finance dashboard's own lines (server/finance-dashboard.js) say how long each document has been with the
-      // person's office and whether it is past the routing limit; the home reads its age and lateness from there.
+      // person's office, whether it is past the routing limit, and its figure (the cashier's is what is paid out, the
+      // other offices' the full amount); the home reads them from there.
       const fin = (await ask('/api/finance/dashboard').catch(() => null))?.day || null; // without it, ages by date
       const limitDays = fin?.limitDays ?? null;
       const finItem = new Map(); // document id → the Finance dashboard's line for it
       for (const it of fin?.sheet?.items || []) finItem.set(String(it.id).slice(-36), it);
       const ageIn = (it) => (it?.days != null && limitDays != null ? it.days + limitDays : null); // days with the office
+      // Where a line opens: Finance's own side sheet when it has one, else its page.
+      const finHref = (it, fallback) => (it?.panel ? `/finance/#/dashboard?open=${it.panel}` : fallback);
       const steps = [['finance.accounts', (x) => x.status === 'draft' && x.submitted, 'to certify'], ['finance.approve', (x) => x.status === 'certified', 'to approve'], ['finance.disburse', (x) => x.status === 'approved', 'to pay']].filter(([p]) => may(p));
-      // One Finance line for a list of documents: late when any is past the limit; the age of the one held longest.
+      // One Finance line for a list of documents: late when any is past the limit; the age of the one held longest,
+      // and the day it came (Finance's own "since …", or the day its age counts from).
       const finLine = (docs) => {
         const known = docs.map((x) => finItem.get(x.id)).filter(Boolean);
         const held = known.slice().sort((a, b) => (ageIn(b) ?? 0) - (ageIn(a) ?? 0))[0] || null;
         const late = known.filter((it) => it.tone === 'late');
-        return { held, late, when: held?.when || '', whenNote: held ? (late.length ? `past the ${limitDays}-day limit` : 'with you') : '' };
+        const note = !held ? '' : /^since /.test(held.whenNote || '') ? held.whenNote : /day/.test(held.when || '') && ageIn(held) != null ? since(addDays(today, -Math.floor(ageIn(held)))) : '';
+        return { held, late, when: held?.when || '', whenNote: note };
       };
+      const pastLimit = limitDays != null ? `Late: past the ${limitDays}-day limit` : '';
       if (steps.length) {
         const dvs = (await ask('/api/finance/dvs?status=open&limit=10000')) || [];
         const mine = dvs.filter((x) => steps.some(([, is]) => is(x)));
@@ -366,15 +423,23 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
           const age = days(sorted[0].date || sorted[0].createdAt, today);
           const verbs = steps.filter(([, is]) => mine.some(is)).map(([, , v]) => v);
           const f = finLine(mine);
+          // The amount as Finance gives it: net only where the step is paying it out.
+          const paying = (x) => steps.find(([, is]) => is(x))?.[2] === 'to pay';
+          const amountOf = (x) => finItem.get(x.id)?.amount ?? Number((paying(x) ? x.net : x.gross ?? x.net) || 0);
+          const total = mine.reduce((a, x) => a + amountOf(x), 0);
+          const one = mine.length === 1 ? sorted[0] : null;
           wait.push({
-            id: 'vouchers', group: f.late.length ? 'late' : 'waiting', system: 'Finance', count: mine.length, title: `${mine.length === 1 ? 'Voucher' : 'Vouchers'} ${listWords(verbs)}`,
-            detail: `${peso(mine.reduce((a, x) => a + (Number(x.net) || 0), 0))} net${mine.length <= 2 ? `, to ${listWords(mine.map((x) => x.payee?.name))}` : ''}`,
-            href: '/finance/#/dvs', when: f.held ? f.when : ageWords(age), whenNote: f.held ? f.whenNote : since(sorted[0].date || sorted[0].createdAt), tone: f.late.length ? 'late' : '',
-            panel: {
-              why: f.late.length ? `${f.late.length === 1 ? 'One voucher has' : `${num(f.late.length)} vouchers have`} been with you longer than the ${limitDays}-day limit.` : f.held ? `The one held longest has been with you ${f.held.when}${limitDays != null ? `, of the ${limitDays}-day limit` : ''}.` : `The oldest has waited ${ageWords(age)}, dated ${dayMonth(sorted[0].date || sorted[0].createdAt)}.`,
+            id: 'vouchers', group: f.late.length ? 'late' : 'waiting', caption: f.late.length ? pastLimit : '', system: 'Finance', count: mine.length,
+            fig: one ? finItem.get(one.id)?.fig || peso(total) : undefined,
+            title: `${mine.length === 1 ? 'Voucher' : 'Vouchers'} ${listWords(verbs)}`,
+            detail: one ? `${one.no ? `DV ${one.no}, ` : ''}to ${one.payee?.name || 'the payee'}${paying(one) ? ', net' : ''}` : `${peso(total)}${mine.every(paying) ? ' net' : ''} in all${mine.length <= 2 ? `, to ${listWords(mine.map((x) => x.payee?.name))}` : ''}`,
+            href: one ? finHref(finItem.get(one.id), `/finance/#/dvs/${one.id}`) : '/finance/#/dvs', when: f.held ? f.when : ageWords(age), whenNote: f.held ? f.whenNote : since(sorted[0].date || sorted[0].createdAt), tone: f.late.length ? 'late' : '',
+            // One voucher opens Finance's own side sheet (the step to take is there); several, this list of them.
+            panel: one && finItem.get(one.id)?.panel ? undefined : {
+              why: f.late.length ? `${f.late.length === 1 ? (mine.length === 1 ? 'It has' : 'One voucher has') : `${num(f.late.length)} vouchers have`} been with you longer than the ${limitDays}-day limit.` : f.held ? `${theOne(mine.length, 'voucher').replace('The oldest', 'The one held longest')} has been with you ${f.held.when}${limitDays != null ? `, of the ${limitDays}-day limit` : ''}.` : `${theOne(mine.length, 'voucher')} has waited ${ageWords(age)}, dated ${dayMonth(sorted[0].date || sorted[0].createdAt)}.`,
               whyLate: Boolean(f.late.length),
               context: 'Each voucher opens in Finance with its supporting documents and the step that is yours.',
-              rows: { title: 'Oldest first', items: sorted.slice(0, 5).map((x) => ({ title: x.payee?.name || 'Payee', detail: `${x.no || 'No number yet'} · ${String(x.particulars || '').slice(0, 80)}`, n: peso(x.net), nNote: [steps.find(([, is]) => is(x))?.[2], finItem.get(x.id)?.when].filter(Boolean).join(', '), tone: finItem.get(x.id)?.tone === 'late' ? 'late' : '', href: `/finance/#/dvs/${x.id}` })) },
+              rows: { title: 'Oldest first', items: sorted.slice(0, 5).map((x) => ({ title: x.payee?.name || 'Payee', detail: `${x.no || 'No number yet'} · ${String(x.particulars || '').slice(0, 80)}`, n: peso(amountOf(x)), nNote: [steps.find(([, is]) => is(x))?.[2], finItem.get(x.id)?.when].filter(Boolean).join(', '), tone: finItem.get(x.id)?.tone === 'late' ? 'late' : '', href: `/finance/#/dvs/${x.id}` })) },
               action: { label: 'Open Vouchers', href: '/finance/#/dvs' },
             },
           });
@@ -386,7 +451,12 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
           const sorted = oldestFirst(prs, (x) => x.date || x.createdAt);
           const age = days(sorted[0].date || sorted[0].createdAt, today);
           const f = finLine(prs);
-          wait.push({ id: 'prs', group: f.late.length ? 'late' : 'waiting', system: 'Finance', count: prs.length, title: prs.length === 1 ? 'Purchase request to approve' : 'Purchase requests to approve', detail: prs.length === 1 ? `${sorted[0].purpose}, ${peso(sorted[0].total)}` : `${peso(prs.reduce((a, x) => a + (Number(x.total) || 0), 0))} in all`, href: prs.length === 1 ? `/finance/#/prs/${sorted[0].id}` : '/finance/#/prs', when: f.held ? f.when : ageWords(age), whenNote: f.held ? f.whenNote : since(sorted[0].date || sorted[0].createdAt), tone: f.late.length ? 'late' : '' });
+          const one = prs.length === 1 ? sorted[0] : null;
+          wait.push({
+            id: 'prs', group: f.late.length ? 'late' : 'waiting', caption: f.late.length ? pastLimit : '', system: 'Finance', count: prs.length, fig: one ? peso(one.total) : undefined,
+            title: prs.length === 1 ? 'Purchase request to approve' : 'Purchase requests to approve', detail: one ? `${one.no ? `PR ${one.no}, ` : ''}${lowerFirst(one.purpose)}` : `${peso(prs.reduce((a, x) => a + (Number(x.total) || 0), 0))} in all`,
+            href: one ? finHref(finItem.get(one.id), `/finance/#/prs/${one.id}`) : '/finance/#/prs', when: f.held ? f.when : ageWords(age), whenNote: f.held ? f.whenNote : since(sorted[0].date || sorted[0].createdAt), tone: f.late.length ? 'late' : '',
+          });
         }
       }
       if (may('finance.collect')) {
@@ -396,13 +466,28 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
           // due today is late.
           const sorted = oldestFirst(rcds, (r) => r.date);
           const due = depositDue(sorted[0].date, depositDays, today);
+          const sum = rcds.reduce((a, r) => a + (Number(r.total) || 0), 0);
           wait.push({
-            id: 'deposit', group: due.late ? 'late' : 'waiting', system: 'Finance', count: rcds.length, title: rcds.length === 1 ? 'Collection report to deposit' : 'Collection reports to deposit',
-            detail: `${peso(rcds.reduce((a, r) => a + (Number(r.total) || 0), 0))}${rcds.length === 1 ? `, report ${sorted[0].no}` : ''} · deposited intact ${depositDays === 1 ? 'by the next day' : `within ${plural(depositDays, 'day')}`}`,
-            href: rcds.length === 1 ? `/finance/#/rcds/${sorted[0].id}` : '/finance/#/rcds',
+            id: 'deposit', group: due.late ? 'late' : 'waiting', system: 'Finance', count: rcds.length, fig: rcds.length === 1 ? peso(sum) : undefined,
+            title: rcds.length === 1 ? 'Collection report to deposit' : 'Collection reports to deposit',
+            detail: `${rcds.length === 1 ? `report ${sorted[0].no}` : `${peso(sum)} in all`} · deposited intact ${depositDays === 1 ? 'by the next day' : `within ${plural(depositDays, 'day')}`}`,
+            href: rcds.length === 1 ? finHref(finItem.get(sorted[0].id), `/finance/#/rcds/${sorted[0].id}`) : '/finance/#/rcds',
             when: due.when, whenNote: due.whenNote, tone: due.tone,
           });
         }
+      }
+      // The Finance dashboard's other lines that are the person's to settle, as Finance says them: cash advances past
+      // their liquidation date (the cashier and the accounting office), draft journal entries to post, and the steps
+      // to close last month (under Finance's own caption, "To close November").
+      for (const it of fin?.sheet?.items || []) {
+        const close = it.bucket === 'close';
+        if (!(it.kind === 'advance' || it.kind === 'journal' || close)) continue;
+        const counted = it.amount == null ? Number(String(it.fig || '').replace(/,/g, '').match(/^\d+/)?.[0]) || 1 : 1;
+        wait.push({
+          id: `fin-${it.id}`, group: close ? 'close' : it.bucket === 'late' || it.tone === 'late' ? 'late' : 'waiting', caption: close ? fin.sheet.caps?.close || '' : '',
+          system: 'Finance', count: counted, fig: it.fig, title: it.title, detail: it.detail, href: finHref(it, `/finance/${it.href || '#/dashboard'}`),
+          when: it.when || '', whenNote: it.whenNote || '', tone: it.tone || '', ...(it.said != null ? { said: it.said } : {}),
+        });
       }
     }
   });
@@ -445,7 +530,7 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
       const label = (c) => (c ? `${c.course.code} ${c.name}` : 'Learn');
       const learnId = (id) => String(id).replace(/[^a-z0-9]/gi, '').slice(0, 10); // Learn's shortId
       const bySection = (list, key) => [...list.reduce((m, x) => m.set(key(x), [...(m.get(key(x)) || []), x]), new Map())];
-      // Submissions to grade, one line per class (Learn's "Waiting more than two weeks" and "Waiting").
+      // Submissions to grade, one line per class (Learn's "Late: waiting more than two weeks" and "Waiting").
       // Longest waiting first, as Learn lists them.
       const grading = bySection((h.toGrade || []).filter((a) => a.waiting > 0), (a) => a.sectionId || a.class?.id)
         .map(([id, list]) => [id, list, list.map((a) => a.since).filter(Boolean).sort()[0] || '9'])
@@ -459,9 +544,9 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
         const late = age != null && age >= LEARN_LATE_DAYS;
         const learn = `/lms/#/home?open=grade-${learnId(id)}`;
         wait.push({
-          id: `grade-${id}`, group: late ? 'late' : 'waiting', system: label(c), count: n, title: n === 1 ? 'Submission to grade' : 'Submissions to grade',
+          id: `grade-${id}`, group: late ? 'late' : 'waiting', caption: late ? 'Late: waiting more than two weeks' : '', system: label(c), count: n, title: n === 1 ? 'Submission to grade' : 'Submissions to grade',
           detail: list.length === 1 ? sorted[0].title : `in ${plural(list.length, 'activity', 'activities')}${oldest ? `, ${oldest.title} waiting longest` : ''}`,
-          href: learn, when: age == null ? '' : ageWords(age), whenNote: age == null ? '' : since(oldest.since), tone: late ? 'late' : '',
+          href: learn, when: age == null ? '' : ageWords(age), whenNote: age == null ? '' : since(oldest.since), tone: late ? 'late' : '', said: late ? '' : null, // the caption says it
           panel: {
             why: age == null ? `${plural(n, 'submission')} ${n === 1 ? 'waits' : 'wait'} for your grade.` : age <= 0 ? `${oldest.title} was handed in today.` : `${oldest.title} has waited ${ageWords(age)}, since ${dayMonth(oldest.since)}.${late ? ' Learn counts work waiting more than two weeks as late.' : ''}`,
             whyLate: late,
@@ -483,7 +568,7 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
         const tone = during || (before > 0 && before <= 60) ? 'soon' : before <= 0 ? 'late' : '';
         wait.push({
           id: `roll-${r.sectionId}`, group: tone === 'late' ? 'late' : 'due', system: label(c), count: r.students, title: 'Students to mark on the roll',
-          detail: `${c.course.title}, ${timeRange(r.start, r.end)}${c.room ? ` in ${c.room}` : ''}${r.lastDate ? ` · last taken ${dayWord(today, r.lastDate)}` : ' · not taken yet this term'}`,
+          detail: `${c.course.title}, ${timeRange(r.start, r.end)}${c.room ? ` in ${c.room}` : ''}${r.lastDate ? ` · last taken ${dayMonth(r.lastDate)}` : ' · not taken yet this term'}`,
           href: `/lms/#/home?open=roll-${learnId(r.sectionId)}`, when, whenNote: '', tone,
         });
       }
@@ -512,7 +597,7 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
           id: `drafts-${id}`, group: tone === 'late' ? 'late' : 'waiting', system: label(cls(id)), count: list.length, title: list.length === 1 ? 'Draft to publish' : 'Drafts to publish',
           detail: `${list.length === 1 ? `${first.title}, ${plural(first.points, 'point')}` : listWords(sorted.map((x) => x.title))} · students cannot see ${list.length === 1 ? 'it' : 'them'} yet`,
           href: list.length === 1 ? (first.kind === 'quiz' ? `/lms/#/quizzes/${first.id}/edit` : `/lms/#/assignments/${first.id}`) : `/lms/#/classes/${id}/activities`,
-          when: first.dueAt ? `due ${dayMonth(first.dueAt)}` : '', whenNote: left != null && tone ? (left <= 0 ? '' : dueWords(left)) : '', tone,
+          when: left == null ? '' : left < 0 ? ageWords(-left) : left === 0 ? 'due today' : dueWords(left), whenNote: left != null && left !== 0 ? `due ${dayMonth(first.dueAt)}` : '', tone,
         });
       }
       // Grade sheets still to submit once the term has ended (before then, Learn shows them as not due yet).
@@ -520,7 +605,7 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
       if (open.length && h.term?.endDate && today > h.term.endDate) {
         wait.push({
           id: 'grade-sheets', group: 'waiting', system: 'Academic', count: open.length, title: open.length === 1 ? 'Grade sheet to submit' : 'Grade sheets to submit',
-          detail: listWords(open.map((g) => label(cls(g.sectionId)))), href: '/academic/#/grade-sheets', when: `term ended ${dayMonth(h.term.endDate)}`, whenNote: '', tone: '',
+          detail: listWords(open.map((g) => label(cls(g.sectionId)))), href: '/academic/#/grade-sheets', when: ageWords(days(h.term.endDate, today)), whenNote: `term ended ${dayMonth(h.term.endDate)}`, tone: '',
         });
       }
     }
@@ -544,8 +629,8 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
         // figure is how long past the date ("3 days", "due 14 December"), never "3 days late".
         const toneOf = (a) => (a.overdue ? 'late' : dueTone(a.dueAt ? days(today, a.dueAt) : null));
         const late = sorted.filter((a) => toneOf(a) === 'late');
-        // Learn's notes: "closes Tuesday", "due Tuesday 22 December"; past the date, "was due Monday".
-        const dueOn = (a) => `${toneOf(a) === 'late' && days(today, a.dueAt) < 0 ? 'was due' : a.kind === 'quiz' ? 'closes' : 'due'} ${dueDay(a.dueAt)}`;
+        // Learn's notes: "closes Tuesday", "due Tuesday 22 December"; past the date, in full: "was due 16 December".
+        const dueOn = (a) => (toneOf(a) === 'late' && days(today, a.dueAt) < 0 ? `was due ${dayMonth(a.dueAt)}` : `${a.kind === 'quiz' ? 'closes' : 'due'} ${dueDay(a.dueAt)}`);
         const whenOf = (a, d) => (d == null ? '' : d < 0 ? ageWords(-d) : d === 0 ? 'due today' : dueWords(d));
         wait.push({
           id: `class-${first.sectionId}`, group: late.length ? 'late' : 'due', system: c ? `${c.code}` : 'Learn', count: list.length,
@@ -616,7 +701,7 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
             wait.push({
               id: `child-late-${sid}-${k.class.id}`, group: 'late', system: who, count: late.length, title: late.length === 1 ? 'Activity past the due date' : 'Activities past the due date',
               detail: `${label(k.class)} · ${listWords(late.map((a) => a.title), 2)} · ${late.some((a) => a.state === 'overdue') ? 'late work is still accepted' : 'not handed in'}`,
-              href: `/lms/#/children/${sid}/activities`, when: ageWords(days(worst.dueAt, today)), whenNote: `${worst.kind === 'quiz' ? 'closed' : 'was due'} ${dueDay(worst.dueAt)}`, tone: 'late',
+              href: `/lms/#/children/${sid}/activities`, when: ageWords(days(worst.dueAt, today)), whenNote: `${worst.kind === 'quiz' ? 'closed' : 'due'} ${dayMonth(worst.dueAt)}`, tone: 'late',
             });
           }
           const due = k.items.filter((a) => a.state === 'due' && a.dueAt && days(today, a.dueAt) <= 7);
@@ -654,7 +739,7 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
     }
   });
 
-  const order = { late: 0, pay: 1, due: 2, waiting: 3, new: 4 };
+  const order = { late: 0, pay: 1, due: 2, waiting: 3, close: 4, new: 5 };
   wait.sort((a, b) => order[a.group] - order[b.group]);
   return user.role === 'guardian' ? { wait, passed, children, next: nextDue } : { wait, passed };
 }

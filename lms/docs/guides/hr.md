@@ -11,7 +11,7 @@ order: 55
 
 This guide is for **HR managers**: the people who keep employee records and the plantilla, watch attendance, approve leave, give employees their sign-in accounts and post job openings. Payroll is prepared by the payroll officer (see [the payroll officer's guide](payroll)); you can view it and change payroll setup. Your own time clock, leave and payslips are in [the employee guide](employee).
 
-- Sign in on the ATLAS home page and open the **People** tile. You land on the **HR dashboard**.
+- Sign in on the ATLAS home page and open the **People** tile. You land on the **HR dashboard**. **Waiting for you** on the home page shows the same work: due dates already past under **Late** (*Step increment to prepare*, *5 days*, *due 12 December*), then the requests to decide (*filed 13 December*).
 - Everything you see is for **one campus at a time**: the one named under your name at the top right. If you work at more than one campus, switch from that menu (see [Switch campus](#switch-campus)).
 - HR settings, payroll setup and leave types are shared by every campus. Employees, attendance, requests, clock-in locations and payroll runs belong to a campus.
 - To try things out, use the demo school: sign in as `hr.demo` (password `demo1234`). Josefina Dimaculangan is HR manager for Main Campus and Sipocot Campus.

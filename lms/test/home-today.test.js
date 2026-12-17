@@ -46,10 +46,10 @@ test('the server\'s clock message in the person\'s words', () => {
 test('not clocked in yet: the head says when the day starts, as My day\'s clock line does', () => {
   const day = (faculty, blocks = [{ start: '09:00', end: '10:30' }], extra = {}) => ({ schedule: { workDay: true, faculty, flex: false, ...extra }, today: { blocks, start: { time: '09:00' } } });
   const at2pm = at('2026-12-17T06:42:00Z'); // 2:42 PM Manila
-  assert.deepEqual(startWords(day(true), at2pm), { when: 'class started 5 hours ago', tone: 'late' });
-  assert.deepEqual(startWords(day(false), at2pm), { when: 'shift started 5 hours ago', tone: 'late' });
-  assert.deepEqual(startWords(day(true), at('2026-12-17T00:20:00Z')), { when: 'class starts in 40 minutes', tone: 'soon' }); // 8:20 AM
-  assert.deepEqual(startWords(day(true), at('2026-12-17T01:00:00Z')), { when: 'class starts now', tone: 'soon' });
+  assert.deepEqual(startWords(day(true), at2pm), { when: '5 hours', whenNote: 'since 9:00 AM', tone: 'late' });
+  assert.deepEqual(startWords(day(false), at2pm), { when: '5 hours', whenNote: 'since 9:00 AM', tone: 'late' }, 'as My day says it');
+  assert.deepEqual(startWords(day(true), at('2026-12-17T00:20:00Z')), { when: 'in 40 minutes', whenNote: 'starts 9:00 AM', tone: 'soon' }); // 8:20 AM
+  assert.deepEqual(startWords(day(true), at('2026-12-17T01:00:00Z')), { when: 'now', whenNote: 'starts 9:00 AM', tone: 'soon' });
   assert.equal(startWords(day(true, []), at2pm), null, 'a teacher with no class today');
   assert.equal(startWords(day(false, [], { workDay: false }), at2pm), null, 'a day off');
   assert.equal(startWords(null, at2pm), null, 'My day could not be read');

@@ -16,7 +16,7 @@ This guide is for deans and program chairs. Your work is in **ATLAS Academic**:
 - building each program's curriculum and posting it;
 - looking up students' records, evaluations and reports.
 
-Sign in on the ATLAS home page with your username and password, then choose **Academic** in the row of systems. If you work at more than one campus, choose your name at the top right and pick the campus under **Switch campus**; every list follows the campus you are on.
+Sign in on the ATLAS home page with your username and password, then choose **Academic** in the row of systems. **Waiting for you** on the home page already lists what Academic's dashboard lists for you, in the same words: each grade sheet to approve with the students whose grades wait on it (*63 · Students' grades to approve: GE101 A*, under **Late: the registrar cannot post until you decide** once its term has ended; the line opens Academic's side sheet with **Approve…**), grade changes, and old-records batches to check. If you work at more than one campus, choose your name at the top right and pick the campus under **Switch campus**; every list follows the campus you are on.
 
 You see every class and student at your campus, not only your college's. Student records are read-only for you: the registrar's office edits them, posts grades and issues documents (see [the registrar's guide](registrar)).
 
