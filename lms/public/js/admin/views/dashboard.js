@@ -8,7 +8,7 @@ import { userCan, ROLES } from '/shared/roles.js';
 import {
   dash, head, grid, col, rail, sheet, group, line, empty, clear, block, stats, say, meter, rows, dates, bars, panel, btn,
   wireLayers, layerHref, ageWords, dueWords, plural, daysBetween,
-  redraw,
+  redraw, loadingSheet, failedSheet,
 } from '../../dash.js';
 import { lookups } from '../common.js';
 import { sectionDialog } from './sections.js';
@@ -62,10 +62,24 @@ export function activityRows(recent) {
 const waitId = (w) => `waitlist-${`${w.code}-${w.name}`.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
 export async function dashboardView(el, _params, query = {}) {
-  const d = await api.get('/api/admin/dashboard');
+  const now = new Date();
+  const role = ROLES[ctx.user.role]?.label || '';
+  // While the page reads (after a moment, so a quick read does not flicker), and when it cannot be read: the head
+  // stays and the sheet says so.
+  const title = greeting(ctx.user, now);
+  const slow = setTimeout(() => !el.childElementCount && mount(el, loadingSheet(title, { context: [role, asOf(now)].filter(Boolean).join(' · ') })), 150);
+  let d;
+  try {
+    d = await api.get('/api/admin/dashboard');
+  } catch (err) {
+    if (err?.status === 401) throw err; // signed out: the app frame asks to sign in again
+    mount(el, failedSheet(title, err?.status ? err.message : 'ATLAS could not reach the server', { context: [role, asOf(now)].filter(Boolean).join(' · ') }));
+    return () => {};
+  } finally {
+    clearTimeout(slow);
+  }
   const t = d.term;
   const today = d.today;
-  const now = new Date();
   const began = t && t.startDate <= today;
   const pending = can('enrollment.manage') && d.pending > 0 ? d : null;
   const waitlists = can('enrollment.manage') ? d.waitlists || [] : [];
@@ -151,11 +165,10 @@ export async function dashboardView(el, _params, query = {}) {
 
   const sumWords = [items ? plural(items, 'item') : '', closes != null && closes >= 0 ? `enrollment closes ${dueWords(closes)}` : ''].filter(Boolean).join(' · ');
   const nextDate = termDates[0];
-  const role = ROLES[ctx.user.role]?.label || '';
 
   mount(el, dash(
     head({
-      title: greeting(ctx.user, now),
+      title,
       context: [role, d.campus, t?.name, asOf(now)].filter(Boolean).join(' · '),
       actions: html`${can('students.manage') ? btn('Add a student', { second: true, attrs: 'data-add="student"' }) : ''}${can('catalog.manage') && t ? btn('Add a section', { second: true, attrs: 'data-add="section"' }) : ''}`,
     }),
@@ -233,7 +246,8 @@ export async function dashboardView(el, _params, query = {}) {
       } else if (seats) {
         layers.close();
         const [s, { terms, courses, teachers }] = await Promise.all([api.get(`/api/admin/sections/${seats.dataset.seats}`), lookups('terms', 'courses', 'teachers')]);
-        sectionDialog({ section: s, terms, courses, teachers }, () => { toast('Section saved.'); reload(); });
+        // The same Edit dialog as Sections, titled for the one change and opened on Capacity.
+        sectionDialog({ section: s, terms, courses, teachers, title: `Add seats to ${s.course.code} ${s.name}`, focus: 'capacity' }, reload);
       }
     } catch (err) {
       toast(err.message, 'error');

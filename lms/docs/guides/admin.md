@@ -35,7 +35,7 @@ This tour uses the demo school, signed in as `admin`.
 ![The Dashboard: what waits for you, the fullest and emptiest sections, seats and term dates](admin-dashboard.jpg)
 
 2. Read the line under your greeting: your role, the campus and the current term. **Waiting for you** lists what needs someone: enrollment requests to review, the waitlist of a full section, applicants to admit, students not in any section yet and sections without a teacher. What has waited since before classes began is under **Late**, with how long it has waited. Choose a line to open the list behind it.
-3. Choose **Students on the waitlist for IT210 A**. A side sheet shows the section's seats and the students in line, in order. Adding seats moves the waitlist up by itself, in that order; opening another section does not. Choose **Add seats to IT210 A** to change its capacity, or press **Esc** to close the sheet.
+3. Choose **Students on the waitlist for IT210 A**. A side sheet shows the section's seats and the students in line, in order. Adding seats moves the waitlist up by itself, in that order; opening another section does not. Choose **Add seats to IT210 A**: the section's form opens on **Capacity**, with the number selected, so you type the new number of seats and choose **Save**. Or press **Esc** to close the sheet.
 
 ![The waitlist of IT210 A in a side sheet, with Add seats](admin-dashboard-waitlist.jpg)
 

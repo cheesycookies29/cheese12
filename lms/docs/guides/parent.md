@@ -27,11 +27,11 @@ Your name at the top right opens a menu with **Change password** and **Sign out*
 
 Try this with the demo school: sign in as `parent.demo` (password `demo1234`). You are Lorna Reyes, the mother of Carlo Reyes and the aunt of Kevin Navarro.
 
-1. Open **Learn**. **Your students** starts with **Worth a look**: what needs your attention for all your students at once, the most pressing first. For example an enrollment request that has waited long with the registrar, work past its due date, a class below the passing grade, absences, and the activities due in the next week. On the right, each student has their running grade and attendance, with what is not shared with you. **Running grade by class** below shows each class of each student.
+1. Open **Learn**. **Your students** starts with **Worth a look**: what needs your attention for all your students at once, the most pressing first. For example an enrollment request that has waited long with the registrar, work past its due date, a class below the passing grade, absences, and the activities due in the next week. On the right, each student has their running grade and attendance, with what is not shared with you. Below, **Coming up at school** (on a phone, before the charts) and **Running grade by class**, each class of each student.
 
 ![Your students: Worth a look, each student's figures and the running grade by class](parent-home.jpg)
 
-2. In **Worth a look**, choose **Request to enroll in PE101 A**. A side sheet shows what has happened to Carlo's request and what you can do. The **×** (**Back** on a phone) or `Esc` closes it. Under **Running grade by class**, choosing a class opens the same kind of sheet: what is to hand in, the scores so far and the attendance in that class.
+2. In **Worth a look**, choose **Request to enroll in PE101 A**. A side sheet shows what has happened to Carlo's request and what you can do. The **×** (**Back** on a phone) or `Esc` closes it. Each side sheet starts with the figure of the line you chose (the *3* of three activities to hand in); the running grade is under its title. Under **Running grade by class**, choosing a class opens the same kind of sheet: what is to hand in, the scores so far and the attendance in that class.
 3. Choose **Carlo's page** (or **Carlo Reyes** in the sidebar). His page opens on **Overview**: the same figures, **Worth a look**, his **Classes this term**, and **What you can see**.
 
 ![A student's Overview](parent-child-overview.jpg)

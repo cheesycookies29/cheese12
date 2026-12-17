@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup } from './support.js';
+import { rollWords } from '../public/js/portal/views/home-words.js';
 
 const TODAY = '2026-12-17'; // a Thursday: IT210 A meets today; 24 December is a no-class day in the demo school
 const status = (code) => (err) => err.status === code;
@@ -84,6 +85,11 @@ test('a teacher\'s home: today\'s roll, saved with the attendance screen\'s own 
   const records = Object.fromEntries(students.map((s) => [s.id, 'present']));
   await teacher.put(`/api/classes/${roll.sectionId}/attendance/${TODAY}`, { records });
   const after = await teacher.get('/api/home');
+  // The Today block never says "all in" while the sheet still asks for today's roll.
+  const words = (x) => rollWords({ ...x, untaken: x.rolls.filter((r) => !r.taken && r.students) });
+  assert.match(words(h), /today\u2019s roll is still to take/);
+  assert.doesNotMatch(words(h), /in for every meeting this week/);
+  assert.doesNotMatch(words(after), /still to take/);
   assert.equal(after.rolls[0].taken, true);
   assert.equal(after.rolls[0].lastDate, TODAY);
   await assert.rejects(teacher.put(`/api/classes/${roll.sectionId}/attendance/2026-12-18`, { records }), status(400));
@@ -125,4 +131,13 @@ test('a parent\'s home: one entry per linked student, with only the views that l
   // Only guardians have this home.
   await assert.rejects((await as('student.demo')).get('/api/guardian/home'), status(403));
   await assert.rejects((await as('teacher.demo')).get('/api/guardian/home'), status(403));
+});
+
+test('the teacher\'s Today words: missing rolls earlier this week and today\'s, said together', () => {
+  const base = { classes: [{}], rolls: [] };
+  assert.equal(rollWords({ ...base }), 'Attendance is in for every meeting this week.');
+  assert.equal(rollWords({ ...base, untaken: [{}] }), 'Attendance is in for every meeting before today; today\u2019s roll is still to take.');
+  assert.equal(rollWords({ ...base, missedRolls: [{}, {}], untaken: [{}, {}] }), 'Attendance is missing for 2 meetings earlier this week, and today\u2019s rolls are still to take.');
+  assert.equal(rollWords({ ...base, missedRolls: [{}] }), 'Attendance is missing for 1 meeting earlier this week.');
+  assert.equal(rollWords({ classes: [], rolls: [] }), '', 'no class, no words');
 });

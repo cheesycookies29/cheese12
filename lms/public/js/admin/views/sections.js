@@ -26,9 +26,11 @@ function meetingFields(meetings = []) {
     <label class="field"><span>To</span><input type="time" name="end" value="${first.end}" /></label>`;
 }
 
-export function sectionDialog({ section = null, terms, courses, teachers, termId }, onDone) {
-  modal({
-    title: section ? `Edit ${section.course.code} ${section.name}` : 'Add a section',
+// title and focus: opened for one change (the dashboard's "Add seats to IT210 A"), the dialog says so and the
+// field to change has the focus, its value selected; the rest of the form is the same.
+export function sectionDialog({ section = null, terms, courses, teachers, termId, title = '', focus = '' }, onDone) {
+  const { form } = modal({
+    title: title || (section ? `Edit ${section.course.code} ${section.name}` : 'Add a section'),
     wide: true,
     body: html`<div class="grid">
       <label class="field span-2"><span>Course<em>*</em></span><select name="courseId" required>${option('', 'Choose…')}${courses.filter((c) => c.status !== 'retired' || c.id === section?.courseId).map((c) => option(c.id, `${c.code} · ${c.title} (${c.units} units)`, c.id === section?.courseId))}</select></label>
@@ -58,6 +60,11 @@ export function sectionDialog({ section = null, terms, courses, teachers, termId
       onDone(saved);
     },
   });
+  const field = focus && form.querySelector(`[name="${focus}"]`);
+  if (field) {
+    field.focus();
+    field.select?.();
+  }
 }
 
 export async function sectionsView(el, params, query) {

@@ -26,7 +26,7 @@ Sign in as `dean.demo` (password `demo1234`). You are Elena Cruz, Dean of the Co
 
 ### 1. See what is waiting
 
-1. Open the **Academic** tile. The **Dashboard** shows, under **Waiting for you**, the grade sheet of **GE101 A** to approve (under **Late**: its term has ended, and the registrar cannot post it until you decide), an INC completion and an old-records batch to decide, and the draft BSED curriculum to finish. Beside it are the students in trouble, the faculty load and the dates coming up.
+1. Open the **Academic** tile. The **Dashboard** shows, under **Waiting for you**, the grade sheet of **GE101 A** to approve (under **Late**: its term has ended, and the registrar cannot post it until you decide), an INC completion and an old-records batch to decide, and the draft BSED curriculum to finish. Beside it are the students in trouble (a general average of 5.00 reads *failing*, in red; one worse than passing but better than 5.00 reads *below passing*, in amber), the faculty load and the dates coming up.
 
 ![The dean's dashboard](dean-dashboard.jpg)
 

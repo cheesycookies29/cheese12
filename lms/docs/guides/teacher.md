@@ -29,7 +29,7 @@ The registrar assigns your sections. If you teach at more than one campus, open 
 
 Try this with the demo school: sign in as `teacher.demo` (password `demo1234`). You are Maria Santos, who teaches IT201 A, Computer Programming 2.
 
-1. Open **Learn**. **Home** is your day on one page. **Waiting for you** lists, oldest first, the submissions to grade in each class (with how long the oldest has waited), today's roll, scores to enter for work done in class, drafts students cannot see yet, and your grade sheets. On the right: **Today**'s classes, **Your students** (attendance this month and who is below the passing grade) and **Closing in your classes**. **Handed in so far** below shows, for each activity, how many students have handed it in.
+1. Open **Learn**. **Home** is your day on one page. **Waiting for you** lists, oldest first, the submissions to grade in each class (with how long the oldest has waited), today's roll, scores to enter for work done in class, drafts students cannot see yet, and your grade sheets. On the right: **Today**'s classes, with whether attendance is in for every meeting this week (or how many rolls are missing, and today's still to take), **Your students** (attendance this month and who is below the passing grade) and **Closing in your classes**. **Handed in so far** below shows, for each activity, how many students have handed it in.
 
 ![Learn's Home for a teacher: Waiting for you, Today and Your students](teacher-home.jpg)
 
@@ -253,7 +253,7 @@ You can copy only between classes you teach or taught. To take over a class from
 3. Choose **Mark everyone present**, then change the students who were **Late**, **Absent** or **Excused**.
 4. Choose **Save attendance**.
 
-On a day a class meets, **Home** shows it under **Waiting for you → Today** with **Take attendance**. Choose it to mark the roll in a side sheet: everyone starts as **Present**, so change only who was **Late** or **Absent**, then choose **Save attendance**. **Home** says how many were present, late and absent, with **Undo** if you saved by mistake. Use the class's **Attendance** page for another day or to mark someone **Excused**.
+On a day a class meets, **Home** shows it under **Waiting for you → Today** with **Take attendance**. Choose it to mark the roll in a side sheet: everyone starts as **Present**, so change only who was **Late** or **Absent**, then choose **Save attendance**. The side sheet closes and **Home** says how many were present, late and absent, with **Undo** if you saved by mistake. Use the class's **Attendance** page for another day or to mark someone **Excused**.
 
 For an **Excused** day, **Get the form** under the list downloads the excuse letter a parent or guardian fills in. Saving again for the same day replaces it. Below, the month's grid shows every day taken; use **Previous** and **Next** to change month and **Export CSV** to download it.
 
