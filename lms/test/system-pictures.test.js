@@ -37,9 +37,11 @@ test('clean tiles: no edge stripes or colours of their own; one hover and focus;
     assert.ok(!css.includes(`\n${sel}::before`), `${sel}::before`);
   }
   assert.doesNotMatch(css, /data-system='rex'|--int-deep|\.int-red|\.int-blue/);
-  assert.match(css, /a\.sys-card:hover, a\.sys-card:focus-visible[\s\S]{0,300}border-color: var\(--tile-hover-line\)/);
-  assert.match(css, /a\.sys-card:focus-visible, a\.sys-mini:focus-visible, a\.admin-tile:focus-visible[^{]*\{ outline: 2px solid var\(--brand-text\)/);
-  assert.match(css, /prefers-reduced-motion: reduce\) \{\n {2}\.sys-card, \.sys-mini, \.admin-tile[\s\S]{0,300}transform: none/);
+  // The home's row of systems (css/dashboard.css .t-sys): one hover, a focus ring, no lift.
+  const dash = read('../public/css/dashboard.css');
+  assert.match(dash, /\.t-sys:hover \{ background: var\(--t-hover-desk\);/);
+  assert.match(dash, /\.t-sys:focus-visible[^{]*\{ outline: 2px solid var\(--brand-text\)/);
+  assert.doesNotMatch(dash, /\.t-sys[^{]*\{[^}]*transform/);
   assert.match(css, /\.ic-duo \.t \{ fill: var\(--ic-tone\); opacity: var\(--ic-tone-o\); \}/);
   assert.match(css, /--ic-tone: var\(--accent\);/);
   // Light and dark both set the tile tokens.

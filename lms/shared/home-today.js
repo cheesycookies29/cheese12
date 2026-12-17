@@ -87,13 +87,6 @@ export function attendanceText(a, { leaveName = () => 'leave' } = {}) {
   return 'Not clocked in';
 }
 
-// The links to what is due: the server lists what this person may see ({ id, label, count, late, href, title },
-// most pressing first; server/api.js figuresFor); the band shows at most three, each only above zero.
-export const DUE_MAX = 3;
-export function dueLinks(items = []) {
-  return items.filter((x) => x && Number(x.count) > 0 && x.href).slice(0, DUE_MAX).map((x) => ({ ...x, countText: x.late ? `${x.count} late` : String(x.count) }));
-}
-
 // The server says "Juan clocked in at 08:42."; the person reads "You clocked in at 8:42 AM." (My day and the Today
 // line say it the same way), and is told when the location could not be read.
 export const clockMessage = (message, locationError) =>

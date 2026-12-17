@@ -1,7 +1,7 @@
 // Choosing a system, after CORE's home (docs/home-systems.md): the order (pinned first, then the
 // others, then coming soon), pinning with the star (only systems you can open, saved on the
-// account, kept through backup and restore), and the live figures on each card, worked out as the
-// person through each system's own routes.
+// account, kept through backup and restore). What waits in each system is the home's day sheet
+// (test/home-wait.test.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup } from './support.js';
@@ -53,27 +53,4 @@ test('pinning: only systems you can open, saved on the account, kept through a r
   // Unpinning everything removes the field.
   assert.deepEqual(await (await as('student.demo')).put('/api/me/favorite-systems', { systems: [] }), { favoriteSystems: [] });
   assert.ok(!('favoriteSystems' in by('student.demo')));
-});
-
-test('figures: each person sees numbers from their own work only', async () => {
-  const { env, as } = await demoSchool();
-  const fig = async (u) => (await as(u)).get('/api/hub/figures');
-  const teacher = await fig('teacher.demo');
-  assert.match(teacher.lms[0], /^\d+ sections? you teach$/);
-  assert.ok(teacher.lms.some((x) => /to grade$/.test(x)));
-  const student = await fig('student.demo');
-  assert.match(student.lms[0], /class(es)? this term$/);
-  assert.ok(student.fmis.some((x) => /official receipt|No receipts/.test(x)));
-  assert.deepEqual(student.hris, [], 'no People for students');
-  const registrar = await fig('registrar.demo');
-  assert.ok(registrar.lms.some((x) => /enrollment requests? to review/.test(x)));
-  assert.ok(registrar.uis.some((x) => /document requests? open/.test(x)));
-  const hr = await fig('hr.demo');
-  assert.ok(hr.hris.some((x) => /leave requests? waiting/.test(x)));
-  assert.deepEqual(hr.fmis, [], 'HR cannot see Finance\'s queues');
-  const parent = await fig('parent.demo');
-  assert.match(parent.lms[0], /child(ren)? linked/);
-  assert.deepEqual([parent.uis, parent.hris, parent.fmis], [[], [], []]);
-  for (const f of [teacher, student, registrar, hr, parent]) for (const list of Object.values(f)) assert.ok(list.length <= 3);
-  await assert.rejects(env.client().get('/api/hub/figures'), status(401));
 });

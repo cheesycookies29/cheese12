@@ -25,22 +25,27 @@ This guide is for everyone. The guides for your own job are listed on the **Help
 This tour uses the demo school. Sign in as `teacher.demo` with the password `demo1234`.
 
 1. Open the ATLAS home page. Type `teacher.demo` under **Username or email** and `demo1234` under **Password**, then choose **Sign in**.
-2. The **Today** line at the top greets you by name, with today's date (in Philippine time), the term and your campus. If you are an employee, it shows your attendance (*Not clocked in*, *In since 7:54 AM · 1 h 30 min*) with **Clock in** or **Clock out**, the same as **My day** in People. On the right are up to three links to what is waiting for you, only when there is something: *To grade 8* for a teacher, *To do 2* (or *Work due 1 late*) for a student, *Approvals*, *Enrollment*, *Grade sheets* or *Vouchers* for the offices. Below that, **Your systems** shows every system your account may use as a small tile (**Compact**, the default), with how many are available and the first figure from your own work under each name (for example *8 to grade*; figures can be up to a minute old). Choose **Cards** for large cards with more figures, in a row: choose the arrows beside *… available to you* or the dots under the cards, swipe the row on a phone or tablet, or press `Tab` until the row itself is selected and then the left and right arrow keys.
+2. The top of the page greets you by name, with today's date (in Philippine time), the term and your campus (**Switch campus** for an account at more than one). If you are an employee, your attendance is on the right (*Not clocked in*, *In since 7:54 AM · 1 h 30 min*) with one button, **Clock in** or **Clock out**, the same as **My day** in People. Under it, your systems in one row: choose one to open it. The ones coming soon are named after them.
+3. **Waiting for you** is everything waiting for you in any system, in one list: **Late or due today** first, then **Due**, **Waiting** and **New**. Each line shows how many on the left, what it is and the system it is in, and on the right how long it has waited or when it is due, with the reason when it is late (*classes began 23 Nov*, *past the 3-day reminder*). A teacher sees *Submissions to grade*; a student, the activities to do in each class and a document to pay for; the registrar, enrollment requests and grade sheets; HR, requests to decide; the cashier, collections to deposit. Under **With the school** (or **With others**) are your own requests that wait for someone else, so you know where they stand. When nothing waits, it says *Nothing waits for you.* and gives the next date on the calendar. The list can be up to a minute old.
 
-![The ATLAS home page after signing in](getting-started-home.jpg)
+![The ATLAS home page after signing in: the greeting and Clock in, the systems, Waiting for you, and Coming up, Announcements and Forms](getting-started-home.jpg)
 
-3. Scroll down: **Announcements** and **Upcoming events** show the school's latest news and events for your campus.
-4. Choose **Open People** on the People tile. People opens straight away; you do not sign in again.
+4. Choose *Submissions to grade*. A panel opens on the right (the whole screen on a phone): how long the oldest has waited, the work by activity, and **Grade in Learn**, which opens the screen where you do it. Choose **Close**, press **Esc** or choose outside the panel to close it (on a phone, **Back** at the top).
+
+![A line opened: Submissions to grade, by activity, with Grade in Learn](getting-started-home-panel.jpg)
+
+5. On the right (below the list on a phone) are **Coming up** (the school's next dates: holidays, events, the day enrollment closes), the latest **Announcements** with **All** for the rest, and school-wide **Forms** to download. A parent sees **Your children** first, with each child's running grade and attendance.
+6. Choose **People** in the row of systems. People opens straight away; you do not sign in again.
 
 ![A system: the menu button on the left, and Systems, Quick access, Chat, Notifications, Help and your name on the right](getting-started-system.jpg)
 
-5. Look at the top bar: it is dark, in light mode too, so it stands apart from the page. On the left is the **menu** button (three lines), which folds the side menu. On the right, each button says what it does: **Systems**, **Quick access**, **Chat**, **Notifications** and **Help**, then your name with your picture. Pointing at one (or reaching it with the Tab key) underlines it in the school's colour. On a narrower screen only their icons show; pointing at one still shows its name. With a mouse, resting the pointer on **Systems**, **Quick access**, **Chat**, **Notifications** or your name opens it, and moving away closes it; click the button to keep it open. **Esc** closes it. On a phone or tablet, tap as before.
-6. Choose **Systems**. It shows every ATLAS system as a tile: the ones you can open first (the one you are in is highlighted, and pinned ones lead with a star), then the ones coming soon, greyed. Below are **ATLAS home** and **Help & guides**. Choose **ATLAS home**: you are back on the home page.
-7. Choose your name at the top right. The menu shows your picture, name and title, then **My profile**, **Add my picture**, **My security**, **Change password**, **Dark mode** and **Sign out** (on a phone, **Help & guides** too). An account that works at more than one campus also sees **Switch campus** here.
+7. Look at the top bar: it is dark, in light mode too, so it stands apart from the page. On the left is the **menu** button (three lines), which folds the side menu. On the right, each button says what it does: **Systems**, **Quick access**, **Chat**, **Notifications** and **Help**, then your name with your picture. Pointing at one (or reaching it with the Tab key) underlines it in the school's colour. On a narrower screen only their icons show; pointing at one still shows its name. With a mouse, resting the pointer on **Systems**, **Quick access**, **Chat**, **Notifications** or your name opens it, and moving away closes it; click the button to keep it open. **Esc** closes it. On a phone or tablet, tap as before.
+8. Choose **Systems**. It shows every ATLAS system as a tile: the ones you can open first (the one you are in is highlighted, and pinned ones lead with a star), then the ones coming soon, greyed. Below are **ATLAS home** and **Help & guides**. Choose **ATLAS home**: you are back on the home page.
+9. Choose your name at the top right. The menu shows your picture, name and title, then **My profile**, **Add my picture**, **My security**, **Change password**, **Dark mode** and **Sign out** (on a phone, **Help & guides** too). An account that works at more than one campus also sees **Switch campus** here.
 
 ![The menu under your name, with Switch campus for an account at two campuses](getting-started-user-menu.jpg)
 
-8. Choose **Sign out**. You are signed out of every ATLAS system at once.
+10. Choose **Sign out**. You are signed out of every ATLAS system at once.
 
 ## How to…
 
@@ -57,7 +62,7 @@ Your email works only when no other ATLAS account has the same one; if it is ref
 
 **Help & guides** and **Dark mode** are at the top right of the sign-in page, so you can read this guide or switch to dark mode before you sign in; the other guides open once you are signed in. On a phone they are the question mark and the moon.
 
-The home page opens with the tiles for your account. If you opened a system's address directly (for example `/hris/`) while signed out, ATLAS asks you to sign in on the home page and then takes you back to that system.
+The home page opens with what is waiting for you and the systems your account may use. If you opened a system's address directly (for example `/hris/`) while signed out, ATLAS asks you to sign in on the home page and then takes you back to that system.
 
 > **Note:** Administrators and registrars can also sign in on the admin panel's own sign-in page at `/admin`. Teachers, students and parents always sign in on the ATLAS home page.
 
@@ -75,28 +80,31 @@ If your school has also kept ATLAS passwords, the card says **or with your ATLAS
 
 ### Open a system and come back
 
-1. On the ATLAS home page, choose the tile, for example **Open Learn**.
+1. On the ATLAS home page, choose the system in the row under your name, for example **Learn**.
 2. To go to another system, choose **Systems** (the grid of squares) in the top bar, then the system, or **ATLAS home** to come back here.
 
-Administrators and registrars also have **Administration** below their systems: the **Admin panel**, and shortcuts to the pages in it they use most. Their Learn tile says **Manage Learn**, because they run Learn instead of taking classes. A tile marked **Coming soon** cannot be opened yet.
+Administrators and registrars open the **Admin panel** from the same row; for them Learn is run from there.
 
 ### Pin a system to the front
 
-1. On the ATLAS home page, choose the star at the top right of a system's card (or of its tile in **Compact**).
-2. The system moves to the front of **Your systems**, and leads in the **Systems** menu at the top of every system, with a star.
+1. On the ATLAS home page, choose **Pin** (the star) at the end of the row of systems.
+2. Choose the system. It moves to the front of the row, and leads in the **Systems** menu at the top of every system, with a star; *Pinned to the front.* says it is done.
 
-![Your systems in Compact, with People pinned to the front](getting-started-compact.jpg)
-
-Pinned systems come first in the order you pinned them, and follow you to any computer or phone. Choose the star again to unpin. Only a system you can open can be pinned.
+Pinned systems come first in the order you pinned them, and follow you to any computer or phone. Under **Pin**, a tick shows the pinned ones; choose one again to unpin it. Only a system you can open can be pinned.
 
 ### See every system at once
 
-ATLAS starts in **Compact**: every system shows as a small tile, with its first figure (or what it is for) under its name. Each system and tool has a two-tone picture in your school's colours (a graduation cap for Academic, a teacher at a board for Learn, people for People, a calculator for Finance), the same in the **Systems** menu. Pointing at a tile, or moving to it with the Tab key, outlines it in the school's colour and lifts it slightly.
+The row under your name on the ATLAS home page is every system and tool your account may use, all at once: pinned ones first, then the others, then the tools (**PDF Studio**, and **Document circulation** for the people who keep forms). The ones coming soon are named after the row. Each has a two-tone picture in your school's colours (a graduation cap for Academic, a teacher at a board for Learn, people for People, a calculator for Finance), the same in the **Systems** menu. On a phone the row is a grid of three.
 
-1. Beside **Your systems**, choose **Cards** for large cards with more figures from your work, in a sliding row.
-2. Choose **Compact** to see every system at once again.
+What waits for you in each system is not on the row: it is all in **Waiting for you**, below it (see [See what is waiting for you](#see-what-is-waiting-for-you)).
 
-ATLAS remembers your choice in this browser.
+### See what is waiting for you
+
+1. On the ATLAS home page, look at **Waiting for you**. The lines are grouped by time: **Late or due today**, **Due**, **Waiting** and **New**.
+2. Choose a line to see why: how long it has waited, the rule that makes it late (the term's dates, HR's reminder days, Finance's days to deposit, a due date) and the items, oldest first. Choose an item, or the button at the bottom of the panel, to open the screen where you do the work.
+3. Choose **Close**, press **Esc** or choose outside the panel to go back to the list.
+
+A line is *late* only by a rule your school keeps in ATLAS; otherwise it says how long it has waited, in days. You see only what your account may see: the registrar's enrollment requests are not on a teacher's home, and a student sees only their own classes and requests. Each system's own pages have the full lists.
 
 ### See your profile
 
@@ -222,7 +230,7 @@ Only accounts that work at more than one campus can do this, such as a teacher w
 1. Choose your name at the top right.
 2. Under **Switch campus**, choose the campus. A tick shows the one you are looking at.
 
-The page reloads and says *Switched to …*. Every list in every system now shows that campus: its sections, students, news and events. On the home page you can also choose **switch campus** on the Today line.
+The page reloads and says *Switched to …*. Every list in every system now shows that campus: its sections, students, news and events. On the home page you can also choose **Switch campus** beside your campus, under your name.
 
 ### Turn dark mode on or off
 
@@ -312,7 +320,7 @@ The forms and files the school gives you to download (a leave application, a cle
 2. In the side menu, choose **Forms & downloads**. The forms for your account type are listed by category, each with its form code, what it is for, when it was last updated and its size.
 3. Type in **Search forms** to find one, then choose **Download**.
 
-School-wide forms are on the ATLAS home page itself, under **Forms & downloads** below your systems. Without an account, choose **Forms** at the top of the sign-in page (it shows only when the school has forms for everyone), then **Download**.
+School-wide forms are on the ATLAS home page itself, under **Forms** on the right (choose *… more forms* for the rest). Without an account, choose **Forms** at the top of the sign-in page (it shows only when the school has forms for everyone), then **Download**.
 
 ![Forms & downloads in Learn: the forms for teachers, by category, with Download](forms-downloads.jpg)
 
@@ -337,13 +345,13 @@ Fill the form in and hand it in where it says. A form you cannot find may not be
 | Notifications | The full list, by system and unread, with **Show more** |
 | Chat (top bar) | Beside Notifications: unread messages, the latest conversations, **New** and **Open chat** |
 | Chat | A page of its own (`/chat/`, its own tab): your conversations on the left (one to one, class chats, groups and offices, with **Find a conversation**), the open one on the right with the **paper clip** for files; **New chat**; the smiley on a message for reactions; the gear for **Mute**, **People** and, for a class's teacher, **Only I can post** |
-| ATLAS home page | The **Today** line (your greeting, the date, term and campus, your attendance with **Clock in** or **Clock out**, and links to what is waiting for you), **Your systems** (all at once in **Compact**, the default, or as **Cards** with figures from your work in a row with arrows and dots; a star to pin), **Tools** (PDF Studio, for the account types that have it), **Administration** (administrators and registrars: the Admin panel and shortcuts into it), **Announcements** and **Upcoming events** |
+| ATLAS home page | Your greeting, the date, term and campus (**Switch campus**), your attendance with **Clock in** or **Clock out**; your systems in one row (**Pin** to put one first); **Waiting for you** (everything waiting for you in any system, late first; choose a line for why, and the button to the screen where you do it; **With the school** for your own requests on their way); **Coming up**, **Announcements**, **Forms**, and **Your children** for parents |
 | Academic tile | Academic records: student records, registration, grades and registrar services. For students, teachers, registrars, deans and administrators |
 | Learn tile | Classes, lessons, quizzes, attendance, grades and enrollment. For students, parents and guardians, and teachers; registrars and administrators open its admin panel |
 | People tile | HR: employee records, time clock, attendance, leave and payslips. For every employee; not for students or parents |
 | Finance tile | The school's accounts for the finance offices, and self-service for employees and students (for example, receipts). Not for parents |
-| Documents tile | Your files, the school's folders and what people share with you. Its figures are from your own files: received through your upload links and not reviewed, checked out to you, and shared with you this week. For every employee and student; not for parents. See [the Documents guide](documents) |
-| Tools | Under your systems: **PDF Studio**, to make PDFs from documents and pictures, put PDFs together, change text and sign. For the school's employees (an administrator chooses who); also in the **Systems** menu. See [the PDF Studio guide](pdf-studio). The people who keep the school's forms also see **Document circulation** there |
+| Documents tile | Your files, the school's folders and what people share with you. Files received through your upload links and not reviewed yet show under **Waiting for you** on the home page. For every employee and student; not for parents. See [the Documents guide](documents) |
+| Tools | In the row of systems on the home page: **PDF Studio**, to make PDFs from documents and pictures, put PDFs together, change text and sign. For the school's employees (an administrator chooses who); also in the **Systems** menu. See [the PDF Studio guide](pdf-studio). The people who keep the school's forms also see **Document circulation** there |
 | Forms & downloads | The forms and files a system gives you, latest version only: in the side menu of Learn, Academic, People, Finance and Tools, and on the ATLAS home page for school-wide forms. See [Get a form](#get-a-form) |
 | Facilities tile | Rooms, bookings, maintenance and property. Shown as **Coming soon** until your school switches it on |
 | REX Bookstore e-Reader tile | E-books for your subjects from the REX Bookstore app's library. For students, teachers, registrars, deans and administrators; shown as **Coming soon** for now |

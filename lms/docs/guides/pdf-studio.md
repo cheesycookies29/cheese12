@@ -9,7 +9,7 @@ order: 15
 
 ## Before you start
 
-**PDF Studio** is in **ATLAS Tools**: open it from its card under **Tools** on the ATLAS home page (**Open PDF Studio**), or from the **Systems** menu (the grid in the top bar) in any system. It is for the school's employees (teachers, registrars, deans, HR, payroll, Finance offices and staff) and administrators. An administrator chooses which account types may use it, under **Admin panel → Home page & systems → Tools**; students and parents get it only if the school switches it on for them.
+**PDF Studio** is in **ATLAS Tools**: open it from the row of systems on the ATLAS home page (**PDF Studio**), or from the **Systems** menu (the grid in the top bar) in any system. It is for the school's employees (teachers, registrars, deans, HR, payroll, Finance offices and staff) and administrators. An administrator chooses which account types may use it, under **Admin panel → Home page & systems → Tools**; students and parents get it only if the school switches it on for them.
 
 Beside PDF Studio, the people who keep the school's forms (administrators, and by default the registrar, HR and the Chief Accountant) also see **Document circulation** under **Tools**: where they upload and keep the forms each system offers for download. It is the same screen as **System → Document circulation** in their systems; see [Keep the school's forms](admin#keep-the-school-s-forms-document-circulation). **Forms & downloads** in the Tools sidebar is different: it lists the files Tools gives you to download, such as a scanning guide.
 
@@ -30,7 +30,7 @@ Your files are yours only: nobody else sees them, not even administrators. They 
 
 ## Walkthrough
 
-1. Sign in on the ATLAS home page and, under **Tools**, choose **PDF Studio**.
+1. Sign in on the ATLAS home page and, in the row of systems, choose **PDF Studio**.
 2. Drag a few files from your computer onto the page, or choose **choose files** (**Choose files** on a phone). Each one is converted as it arrives (*Converting report.docx…*), then its pages appear under **Pages** and the file under **Files**.
 3. In **Pages**, every page of every file is a card, in rows that wrap to fit your screen: the first page of a picture or a scanned PDF shows the picture itself; a typed page shows its first words. Drag a card to another place, or use its arrows. **Turn left** and **Turn right** turn it; the bin removes it from the PDF (the file stays under **Files**, with **Add all pages** to put its pages back).
 4. Tick several cards to change them together: turn them, move them **To the start** or **To the end**, or **Remove** them.

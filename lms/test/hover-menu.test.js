@@ -46,8 +46,11 @@ test("reopening the bell from the keyboard keeps the focus in it when its list r
   assert.match(src, /if \(focusFirst \|\| \(hadFocus && !pop\.contains\(document\.activeElement\)\)\)/);
 });
 
-test("the home page's switch campus opens the menu as its button does (so Escape closes it)", () => {
-  assert.match(read('public/js/hub/app.js'), /if \(document\.getElementById\('user-pop'\)\.hidden\) document\.getElementById\('user-btn'\)\.click\(\);/);
+test("the home page's switch campus is a menu of its own that Escape closes (the dashboards' popover)", () => {
+  const hub = read('public/js/hub/app.js');
+  assert.match(hub, /data-toggle="campus" aria-haspopup="menu" aria-expanded="false" aria-controls="pop-campus"/);
+  assert.match(hub, /wireLayers\(appEl, /);
+  assert.match(read('public/js/dash.js'), /if \(e\.key === 'Escape'\)/);
 });
 
 test('Escape closes an open popover wherever the focus is', () => {

@@ -296,12 +296,14 @@ test('the home page\'s Finance and Academic counts are the dashboards\' own', as
   const q = (await acc.get('/api/finance/dashboard')).queue;
   const dv = (may(accUser, 'finance.accounts') ? q.dvToCertify : 0) + (may(accUser, 'finance.approve') ? q.dvToApprove : 0) + (may(accUser, 'finance.disburse') ? q.dvToPay : 0);
   assert.ok(dv > 0);
-  assert.equal((await acc.get('/api/hub/figures')).due.find((x) => x.id === 'vouchers')?.count, dv);
+  assert.equal((await acc.get('/api/hub/figures')).wait.find((x) => x.id === 'vouchers')?.count, dv);
   const reg = await signIn('registrar.demo');
   const regUser = d.users.find((u) => u.username === 'registrar.demo');
   const a = await reg.get('/api/academic/dashboard');
   const figures = await reg.get('/api/hub/figures');
   const sheets = (may(regUser, 'grades.approve') ? a.queue.submitted : 0) + (may(regUser, 'academic.records') ? a.queue.approved : 0);
-  assert.equal(figures.due.find((x) => x.id === 'sheets')?.count || 0, sheets);
-  if (may(regUser, 'academic.records') && a.requestsOpen) assert.ok(figures.uis.some((x) => x.startsWith(`${a.requestsOpen} document request`)));
+  const n = (id) => figures.wait.find((x) => x.id === id)?.count || 0;
+  assert.equal(n('sheets-approve') + n('sheets-post'), sheets);
+  // Open document requests: the registrar's to work on, and those waiting for the student's payment.
+  if (may(regUser, 'academic.records')) assert.equal(n('requests') + (figures.passed.find((x) => x.id === 'requests-unpaid')?.count || 0), a.requestsOpen);
 });

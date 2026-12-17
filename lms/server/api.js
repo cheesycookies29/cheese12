@@ -72,6 +72,8 @@ import { registerHrisRoutes } from './hris.js';
 import { registerGuardianRoutes, guardianChildren } from './guardian.js';
 import { HRIS_PERMISSION_LABELS } from '../shared/roles.js';
 import { registerAcademicRoutes, ACADEMIC_ROLES } from './academic.js';
+import { homeWait } from './home-wait.js';
+import { mergeReminders } from '../shared/merf.js';
 import { registerFeeRoutes, removeFeesDemo } from './fees.js';
 import { addFeesDemo } from './fees-demo.js';
 import { FEES_PERMISSION_LABELS } from '../shared/fees.js';
@@ -689,9 +691,21 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     if (user.role === 'applicant') return { news: [], events: [] }; // the school's news is for its people
     const campusId = activeCampusId(db.data, user);
     const here = (x) => x.campusId == null || x.campusId === campusId;
-    const news = db.data.news.filter(here).sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.createdAt.localeCompare(a.createdAt)).slice(0, 4)
+    const all = db.data.news.filter(here);
+    const news = all.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.createdAt.localeCompare(a.createdAt)).slice(0, 4)
       .map(({ reactions, comments, ...n }) => ({ ...n, body: n.body.slice(0, 280), comments: comments?.length || 0 }));
-    return { news, events: ctx.upcomingEvents(campusId, portalUser ? user.role : null).slice(0, 5) };
+    // The home's "Coming up": the school calendar, and the term's enrollment dates for those they concern
+    // (students, and the registrar's office, who review the requests), from the term record.
+    const term = db.data.terms.find((t) => t.id === db.data.settings.currentTermId);
+    const today = ctx.today();
+    const dates = term && (user.role === 'student' || userCan(user, 'enrollment.manage'))
+      ? [['enrollEnd', 'Enrollment closes'], ['dropDeadline', 'Last day to drop a class']].filter(([k]) => term[k] && term[k] >= today && (k !== 'dropDeadline' || user.role === 'student')).map(([k, title]) => ({ id: k, title, date: term[k], termName: term.name }))
+      : [];
+    // Where "All" goes: the news and the calendar pages of the person's own side (none on People's side).
+    const side = ROLES[user.role]?.side;
+    const links = side === 'portal' ? { news: '/lms/#/news', calendar: moduleOn(db.data.modules, 'calendar', user.role) ? '/lms/#/calendar' : '' }
+      : side === 'admin' ? { news: userCan(user, 'news.manage') ? '/admin#/news' : '', calendar: userCan(user, 'dashboard') ? '/admin#/calendar' : '' } : {};
+    return { news, newsTotal: all.length, events: ctx.upcomingEvents(campusId, portalUser ? user.role : null).slice(0, 5), dates, links };
   });
 
   // ----- Admin panel: sign-in -----
@@ -1006,98 +1020,27 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   // ----- System → Users & Access and Audit log (administrators, in any system's sidebar) -----
   ctx.tidyAvatars = () => tidyAvatars(db.data, avatars);
   registerSystemRoutes(route, ctx, { sides, throttle });
-  // ----- The ATLAS home: a few live figures on each system's card (after CORE's home) -----
+  // ----- The ATLAS home: what waits for this person in every system (the day sheet; server/home-wait.js) -----
   // Worked out through each system's own routes, as the person (ctx.invoke), so every permission and
-  // campus rule applies unchanged. A figure that cannot be worked out is left out, never an error.
-  const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+  // campus rule applies unchanged. A queue that cannot be worked out is left out, never an error.
   async function figuresFor(user) {
-    if (user.role === 'applicant') return { uis: [], lms: [], hris: [], fmis: [], dms: [], due: [] }; // the jobs area only
+    if (user.role === 'applicant') return { wait: [], passed: [] }; // the jobs area only
     const ask = async (path) => {
       try {
-        return await ctx.invoke(user, 'GET', path);
+        const out = await ctx.invoke(user, 'GET', path);
+        return out && Array.isArray(out.data) && out.headers ? out.data : out; // a long list's page (finance's fx.page)
       } catch {
         return null;
       }
     };
-    const may = (p) => userCan(user, p);
-    // Counts worked out directly (not through a whole dashboard), with the same care: none on an error.
-    const count = (fn) => {
-      try {
-        return fn();
-      } catch {
-        return null;
-      }
-    };
-    const out = { uis: [], lms: [], hris: [], fmis: [], dms: [] };
-    // The Today line's links to what is due (shared/home-today.js; as CORE 0.80): most pressing first, each
-    // from what this person may see; the band shows at most three, only above zero.
-    const due = [];
-    const s = (n) => (n === 1 ? '' : 's');
-    // Learn
-    if (['teacher', 'student'].includes(user.role)) {
-      const d = await ask('/api/home');
-      if (d && user.role === 'teacher') {
-        out.lms.push(plural(d.classes.length, 'section') + ' you teach');
-        const waiting = d.toGrade.reduce((a, x) => a + x.waiting, 0);
-        if (waiting) out.lms.push(`${waiting} to grade`);
-        due.push({ id: 'grade', label: 'To grade', count: waiting, href: '/lms/#/home', title: `${waiting} submission${s(waiting)} waiting for your grade` });
-      } else if (d) {
-        out.lms.push(plural(d.classes.length, 'class', 'classes') + ' this term');
-        if (d.due.length) out.lms.push(`${d.due.length} to do${d.due.some((x) => x.overdue) ? `, ${d.due.filter((x) => x.overdue).length} overdue` : ''}`);
-        const late = d.due.filter((x) => x.overdue).length;
-        due.push(late
-          ? { id: 'due', label: 'Work due', count: late, late: true, href: '/lms/#/home', title: `${late} of your activities ${late === 1 ? 'is' : 'are'} past the due date` }
-          : { id: 'due', label: 'To do', count: d.due.length, href: '/lms/#/home', title: `${d.due.length} activit${d.due.length === 1 ? 'y' : 'ies'} to do` });
-        if (d.requests?.length) out.lms.push(plural(d.requests.length, 'enrollment request') + ' waiting');
-      }
-    } else if (user.role === 'guardian') {
-      const n = guardianChildren(db.data, user.id).length;
-      out.lms.push(n ? `${plural(n, 'child', 'children')} linked` : 'No child linked yet');
-    } else if (may('enrollment.manage')) {
-      const e = await ask('/api/admin/enrollments/summary');
-      if (e?.pending) out.lms.push(plural(e.pending, 'enrollment request') + ' to review');
-      due.push({ id: 'enrollment', label: 'Enrollment', count: e?.pending || 0, href: '/admin#/enrollment', title: `${e?.pending || 0} enrollment request${s(e?.pending || 0)} to review` });
-      if (e?.applicants) out.lms.push(plural(e.applicants, 'applicant') + ' to admit');
-    }
-    // Academic
-    if (ACADEMIC_ROLES.includes(user.role) && may('academic.view')) {
-      const a = count(() => academic.queueCounts(user, activeCampusId(db.data, user))); // the dashboard's queue counts only
-      if (a && may('grades.approve') && a.queue.submitted) out.uis.push(plural(a.queue.submitted, 'grade sheet') + ' to approve');
-      const sheets = a ? (may('grades.approve') ? a.queue.submitted || 0 : 0) + (may('academic.records') ? a.queue.approved || 0 : 0) : 0;
-      due.push({ id: 'sheets', label: 'Grade sheets', count: sheets, href: '/academic/#/grade-sheets', title: `${sheets} grade sheet${s(sheets)} waiting for you` });
-      if (a && may('academic.records') && a.queue.approved) out.uis.push(plural(a.queue.approved, 'grade sheet') + ' to post');
-      if (a && may('academic.records') && a.requestsOpen) out.uis.push(plural(a.requestsOpen, 'document request') + ' open');
-      if (a && may('grades.approve') && a.changesPending) out.uis.push(plural(a.changesPending, 'grade change') + ' to decide');
-    }
-    // People
-    if (!['student', 'guardian'].includes(user.role)) {
-      if (may('leave.manage')) {
-        const r = await ask('/api/hris/requests/summary');
-        if (r?.pending) out.hris.push(plural(r.pending, 'leave request') + ' waiting');
-        if (may('leave.approve')) due.unshift({ id: 'approvals', label: 'Approvals', count: r?.pending || 0, href: '/hris/#/leave?tab=requests', title: `${r?.pending || 0} request${s(r?.pending || 0)} waiting for your decision` });
-      }
-      const me = hris.employeeSummary(user);
-      if (me?.position) out.hris.push(me.position);
-    }
-    // Finance
-    if (user.role !== 'guardian') {
-      if (may('finance.view')) {
-        const q = count(() => finance.queueCounts()); // the dashboard's queue counts only
-        const dv = q ? (may('finance.accounts') ? q.dvToCertify : 0) + (may('finance.approve') ? q.dvToApprove : 0) + (may('finance.disburse') ? q.dvToPay : 0) : 0;
-        if (dv) out.fmis.push(plural(dv, 'voucher') + ' waiting for you');
-        due.push({ id: 'vouchers', label: 'Vouchers', count: dv, href: '/finance/#/dvs', title: `${dv} disbursement voucher${s(dv)} waiting for you` });
-        if (q && may('finance.approve') && q.prToApprove) out.fmis.push(plural(q.prToApprove, 'purchase request') + ' to approve');
-        if (q && may('finance.collect') && q.undeposited) out.fmis.push(plural(q.undeposited, 'collection report') + ' to deposit');
-      } else if (user.role === 'student') {
-        const m = await ask('/api/finance/my');
-        if (m) out.fmis.push(m.receipts.length ? plural(m.receipts.length, 'official receipt') : 'No receipts yet');
-      }
-    }
-    // Documents: employees and students (one pass over the documents, no route)
-    if (user.role !== 'guardian') out.dms = documents.figures(user);
-    for (const k of Object.keys(out)) out[k] = out[k].slice(0, 3);
-    out.due = due.filter((x) => x.count > 0);
-    return out;
+    return homeWait(user, {
+      ask,
+      may: (p) => userCan(user, p),
+      data: db.data,
+      today: ctx.today(),
+      reminders: mergeReminders(db.data.hrSettings?.requestReminders),
+      depositDays: Number(db.data.finSettings?.depositDays ?? 1),
+    });
   }
   // Cached for a minute per person and campus: each home page load would otherwise work out every
   // card again through several routes, and at 8:00 thousands of people open the home page at once
