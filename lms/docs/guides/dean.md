@@ -26,14 +26,17 @@ Sign in as `dean.demo` (password `demo1234`). You are Elena Cruz, Dean of the Co
 
 ### 1. See what is waiting
 
-1. Open the **Academic** tile. The **Dashboard** shows, under **Waiting for you**, *1 grade sheet to approve* and *1 grade change to decide*.
+1. Open the **Academic** tile. The **Dashboard** shows, under **Waiting for you**, the grade sheet of **GE101 A** to approve (under **Late**: its term has ended, and the registrar cannot post it until you decide), an INC completion and an old-records batch to decide, and the draft BSED curriculum to finish. Beside it are the students in trouble, the faculty load and the dates coming up.
 
 ![The dean's dashboard](dean-dashboard.jpg)
 
 ### 2. Approve a grade sheet
 
-1. Choose **1 grade sheet to approve**, then open **GE101 A** (last term, Ana Ramos's class).
-2. Check the final percentages, the grades, and the counts of passed, failed and INC at the top.
+1. Choose **Students' grades to approve: GE101 A** (last term, Ana Ramos's class). A side sheet shows the grades given, how many passed and failed, and what is worth a look before you approve. You can **Approve…** or **Return to the teacher…** from here. To check every row first, choose **Open the sheet with all 63 rows**.
+
+![The grades given in GE101 A, in a side sheet with Approve and Return](dean-dashboard-grade-sheet.jpg)
+
+2. On the full sheet, check the final percentages, the grades, and the counts of passed, failed and INC at the top.
 3. Choose **Approve**. The sheet is now *Approved, waiting to be posted*, and the registrar posts it.
 
 ![A submitted grade sheet with Approve and Return](dean-grade-sheets.jpg)
@@ -144,7 +147,7 @@ To stop a curriculum from being assigned to new students, choose **Retire**. Stu
 
 | Screen | What it is for |
 |---|---|
-| **Dashboard** | What is waiting for you, this term's grade sheets by status, students by program, recent activity |
+| **Dashboard** | What waits for you to decide or finish, students in trouble, faculty load, the dates coming up, this term's grade sheets by department |
 | **Students** | Student records (read-only): overview, evaluation, grades, documents, profile, history |
 | **Grade sheets** | Every class's grade sheet; approve or return submitted ones |
 | **Grade changes** | Rectifications and INC completions to approve or reject |

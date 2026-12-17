@@ -32,24 +32,28 @@ This tour uses the demo school, signed in as `admin`.
 
 1. On the ATLAS home page, under **Administration**, choose **Admin panel**. The **Dashboard** opens.
 
-![The Dashboard: enrollment numbers, the fullest sections and recent activity](admin-dashboard.jpg)
+![The Dashboard: what waits for you, the fullest and emptiest sections, seats and term dates](admin-dashboard.jpg)
 
-2. Read the line under **Dashboard**: the campus, the current term, whether enrollment is open and the class dates. The boxes count requests **Pending approval**, **Waitlisted** students, **Applicants** and more. Choose any box to open the list behind it.
-3. In the sidebar, under **System**, choose **Users & Access**. Every account in ATLAS is here, with what each account type can do below.
+2. Read the line under your greeting: your role, the campus and the current term. **Waiting for you** lists what needs someone: enrollment requests to review, the waitlist of a full section, applicants to admit, students not in any section yet and sections without a teacher. What has waited since before classes began is under **Late**, with how long it has waited. Choose a line to open the list behind it.
+3. Choose **Students on the waitlist for IT210 A**. A side sheet shows the section's seats and the students in line, in order. Adding seats moves the waitlist up by itself, in that order; opening another section does not. Choose **Add seats to IT210 A** to change its capacity, or press **Esc** to close the sheet.
+
+![The waitlist of IT210 A in a side sheet, with Add seats](admin-dashboard-waitlist.jpg)
+
+4. In the sidebar, under **System**, choose **Users & Access**. Every account in ATLAS is here, with what each account type can do below.
 
 ![System → Users & Access](system-users.jpg)
 
-4. Choose **Campuses**. The demo school has a main campus and three smaller ones. On **Sipocot Campus**, choose **Switch to it**. The page reloads; the campus under your name and on the Dashboard is now Sipocot. Switch back to **Main Campus** the same way.
+5. Choose **Campuses**. The demo school has a main campus and three smaller ones. On **Sipocot Campus**, choose **Switch to it**. The page reloads; the campus under your name and on the Dashboard is now Sipocot. Switch back to **Main Campus** the same way.
 
 ![Campuses, with their students, teachers and sections](admin-campuses.jpg)
 
-5. Choose **Modules**. Each row is a part of Learn; each column is who gets it. Leave everything on for now.
+6. Choose **Modules**. Each row is a part of Learn; each column is who gets it. Leave everything on for now.
 
 ![Modules for students, teachers and parents & guardians](admin-modules.jpg)
 
-6. Choose **Settings & branding**. Look at the school name, the current term, the enrollment rules and the colour themes. Do not save anything yet.
-7. Choose **Settings center**. Every setting of every system is listed here by module. Type *password* in **Find a setting**: the sign-in rules appear, each with its value now and its default.
-8. Choose **Demo data & backup**. This is where the demo school is added and removed, and where backups are made.
+7. Choose **Settings & branding**. Look at the school name, the current term, the enrollment rules and the colour themes. Do not save anything yet.
+8. Choose **Settings center**. Every setting of every system is listed here by module. Type *password* in **Find a setting**: the sign-in rules appear, each with its value now and its default.
+9. Choose **Demo data & backup**. This is where the demo school is added and removed, and where backups are made.
 
 ## How to…
 
@@ -60,7 +64,7 @@ This tour uses the demo school, signed in as `admin`.
 3. Type the **School name**, the **Campus name**, **Your full name**, a **Username** and a password (at least 8 characters), twice.
 4. Choose **Create account and sign in**.
 
-The Dashboard opens with a *Getting started* note. Add a term, courses and sections, then students and teachers. To look around first, add the demo data (see [Add or remove the demo school](#add-or-remove-the-demo-school)).
+The Dashboard opens. Until there is a term, **Waiting for you** says what to add first: a term, courses and sections, then students and teachers, with a link to each. To look around first, add the demo data (see [Add or remove the demo school](#add-or-remove-the-demo-school)).
 
 ### Add an administrator, registrar, dean or other staff account
 
@@ -827,7 +831,7 @@ When someone reports a message, you are told on the bell and it waits under **Re
 
 | Sidebar group | Screen | What it is for |
 |---|---|---|
-| (top) | Dashboard | The campus's current term, enrollment numbers, the fullest sections and recent activity |
+| (top) | Dashboard | What waits for you (requests, waitlists, applicants, students without a section, sections without a teacher), the fullest and emptiest sections, seats taken, the term's dates and the latest enrollment activity |
 | Enrollment | Enrollment requests | Approve or reject requests, manage waitlists, add or drop students |
 | Enrollment | Applicants | Admit or decline new students who registered from the sign-in page (title, name parts, email, mobile number, campus) |
 | Enrollment | Students | Student accounts at this campus; each row opens the student's record |

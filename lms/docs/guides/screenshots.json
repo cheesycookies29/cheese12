@@ -214,6 +214,12 @@
   "wait": 1200
  },
  {
+  "file": "admin-dashboard-waitlist.jpg",
+  "user": "admin",
+  "url": "/admin#/dashboard?open=waitlist-it210-a",
+  "wait": 1500
+ },
+ {
   "file": "admin-campuses.jpg",
   "user": "admin",
   "url": "/admin#/campuses",
@@ -1098,6 +1104,12 @@
   "user": "dean.demo",
   "url": "/academic/#/dashboard",
   "wait": 1200
+ },
+ {
+  "file": "dean-dashboard-grade-sheet.jpg",
+  "user": "dean.demo",
+  "url": "/academic/#/dashboard?open=sheet-ge101-a",
+  "wait": 1500
  },
  {
   "file": "dean-grade-sheets.jpg",

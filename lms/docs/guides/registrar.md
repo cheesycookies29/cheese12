@@ -26,7 +26,7 @@ Use the demo school to try the whole job once. Sign in as `registrar.demo` (pass
 
 ### 1. Approve a request
 
-1. On the ATLAS home page, under **Administration**, choose **Admin panel**. The **Dashboard** shows the current term, whether its enrollment window is open, and counts of pending requests, waitlisted students and applicants.
+1. On the ATLAS home page, under **Administration**, choose **Admin panel**. The **Dashboard** lists under **Waiting for you** the enrollment requests to review, the waitlist of IT210 A and the applicants to admit, each with how long it has waited. Beside it are the seats taken this term and the term's dates.
 2. Open **Enrollment requests**. The **Pending approval** tab lists every request waiting for you.
 3. Type `Carlo` in the search box. Carlo Reyes has asked for a seat in PE101 A. Choose **Approve**. He is now enrolled.
 
@@ -52,13 +52,14 @@ Use the demo school to try the whole job once. Sign in as `registrar.demo` (pass
 
 ### 5. Open ATLAS Academic
 
-1. Choose **ATLAS home** in the sidebar and open the **Academic** tile. The **Dashboard** lists your work under **Waiting for you**.
+1. Choose **ATLAS home** in the sidebar and open the **Academic** tile. The **Dashboard** lists the office's work under **Waiting for you**: grade sheets to post, document requests, students to assess, students to give a curriculum or missing requirements. **With others** shows what you sent and wait for (a grade sheet with the dean, a grade change for a second person). Beside it are this term's registration and the dates coming up.
+2. Choose **Document requests to work on**. A side sheet lists the open requests, what each waits for, and those still waiting for payment at the cashier. Press **Esc** to close it.
 
 ![The Academic dashboard](registrar-academic-dashboard.jpg)
 
 ### 6. Post a grade sheet
 
-1. Choose **1 approved grade sheet to post** and open **ED101 P**: the dean has approved it. Under each name is the student's registration for that term; the sheet says *5 students are not officially enrolled*.
+1. Choose **Approved grade sheet to post**. **ED101 P** opens: the dean has approved it. Under each name is the student's registration for that term; the sheet says *5 students are not officially enrolled*.
 2. Choose **Post to records**. The window says 5 grades go to the record and lists the 5 students who are not officially enrolled, left out. Leave them unticked and choose **Post**.
 3. The 5 grades are on the students' permanent records and locked; the other 5 rows say **Not posted**. **Post the rest (5)** posts them later, once they are officially enrolled (or now, ticked, with a reason).
 
@@ -528,7 +529,7 @@ To write first to a student, parent or teacher at your campus, choose **New**, t
 
 | Screen | What it is for |
 |---|---|
-| **Dashboard** | The current term and its enrollment window, pending requests, waitlists, applicants, the fullest sections, recent enrollment activity |
+| **Dashboard** | What waits for you (requests, waitlists, applicants, students without a section), the fullest and emptiest sections, seats taken, the term's dates, the latest enrollment activity |
 | **Enrollment requests** | Approve or reject requests, handle waitlists, drop students, add a student to a section, each request's history |
 | **Applicants** | New students who registered from the sign-in page, with their title, name parts, email, mobile number and campus: admit or decline |
 | **Students** | Student accounts, each with their enrollment record, final grades and linked parents |
@@ -553,7 +554,7 @@ To write first to a student, parent or teacher at your campus, choose **New**, t
 
 | Screen | What it is for |
 |---|---|
-| **Dashboard** | What is waiting for you, this term's grade sheets by status, students by program, recent activity |
+| **Dashboard** | What waits for the office and what is with others, registration this term, the dates coming up, officially enrolled students by program, this term's grade sheets |
 | **Students** | Student records: overview, evaluation, grades, fees, documents, profile, history; the registration status; export to CSV |
 | **Grade sheets** | Every class's grade sheet from submission to posting; post approved sheets |
 | **Grade changes** | Rectifications and INC completions and whether each was approved |
