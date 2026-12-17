@@ -9,6 +9,32 @@ order: 2
 
 ## December 2026
 
+### Dashboards that start with your work (17 December)
+Every dashboard now opens on one white sheet, **Waiting for you**: the work that is yours, late first, each line with how many or how much, where it lives and how long it has waited, in words. Choose a line to open a side sheet that says why it waits and what is inside it, with the next step at the bottom; on a phone the side sheet fills the screen and **Back** closes it. Everything else (figures, dates, announcements, charts) sits beside or below the sheet. Only what ATLAS stores is shown: a line is late when a stored date has passed (a term date, a reminder, a deposit or due date).
+
+**Everywhere**
+- **The sidebar** sits on the page ground, and the page you are on is marked in the school colour. Counts are quiet grey numbers. See [Getting started](getting-started).
+- **The ATLAS home page** is **Waiting for you** across all your systems, with your own requests that wait on others under **With the school**. Your systems are one row under your greeting (**Pin** puts one first), **Clock in** and **Clock out** stay beside it, and **Coming up**, **Announcements** and **Forms** sit beside the sheet. See [Getting started](getting-started).
+
+**Learn**
+- **Students:** what to do by due date, what waits on the school, how you're doing and what's coming up; choose an activity for its details. See [Student](student).
+- **Teachers:** what waits for you, oldest first; take today's attendance in a side sheet, with **Undo**; **Handed in so far** shows how many handed in each activity. See [Teacher](teacher).
+- **Parents:** **Worth a look** for all your students at once, then one block per student; only what the school shares with you. See [Parent](parent).
+
+**Admin panel and Academic**
+- **Admin panel:** enrollment requests, a full section's waitlist (**Add seats** from its side sheet), applicants, students in no section and sections without a teacher; the fullest and emptiest sections below. See [Administrator](admin) and [Registrar](registrar).
+- **Registrar:** the office's work first, then **With others** for what the dean or a second person still has to decide. See [Registrar](registrar).
+- **Dean:** approve or return a grade sheet, or decide a grade change, from a side sheet that shows the grades given and what is worth a look. See [Dean](dean).
+
+**People**
+- **HR:** one sheet of HR's work; approve a leave request from its side sheet, with the certificate, the balance after the leave and who else is away. See [HR](hr).
+- **Payroll officers** land on a new **Payroll dashboard**: drafts and remittances past their date, runs to send to Finance, and where each run stands on its way. See [Payroll](payroll).
+- **My day:** the clock (lunch in a **Lunch or clock out** menu), days with no record that cost you pay, and your latest payslip on one sheet; teachers see today's classes first. See [Employee](employee).
+
+**Finance**
+- **One sheet in the order work is due**, for every office; a person with several offices gets one sheet, each line naming its office. Work you passed on shows under a line, with the office that has it now and for how long. See [Cashier](cashier), [Accountant](accountant), [Budget officer](budget-officer) and [Supply officer](supply-officer).
+- **The approving officer** approves, or returns with a note, from the dashboard, on a phone as well as a desk. See [Approving officer](approver).
+
 ### Easier to use: the usability and design review (16 December)
 A review of every screen, for every kind of user, on computers and phones, in light and dark, with a keyboard and a screen reader.
 
