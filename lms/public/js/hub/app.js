@@ -2,7 +2,7 @@
 // People, Finance, Documents), the systems as a strip of names, and the school's dates, news and forms on the desk.
 // Systems that are not built yet are named as "Coming soon".
 import { api } from '../api.js';
-import { html, mount, option, timeAgo, fmtDate, fmtMinutes, toast, money, today, modal, confirmDialog } from '../ui.js';
+import { html, mount, option, fmtDate, fmtMinutes, toast, money, today, modal, confirmDialog } from '../ui.js';
 import { ctx, applyBranding, failureNotice, authPlate, toastOnNextPage, atlasWord, markSrc, BYLINE, poweredBy, ssoBlock, passwordFields, showSsoError, passwordField, onFormSubmit, forcePasswordView, openChangePassword, setTheme, isDark, renderThemeButton, campusMenu, wireCampusMenu } from '../shell.js';
 import { icon, iconSvg, glyph } from '../icons.js';
 import { mountUserMenu, mountQuick, mountSystems, accountHref } from '../account/topbar.js';
@@ -15,8 +15,8 @@ import { SEXES, EDUCATION_LEVELS, ADDRESS_MAX, EARLIEST_BIRTH_DATE, listInWords 
 import { poolTickText, poolPrivacyText } from '/shared/recruitment-assess.js';
 import { NAME_MAX, EMAIL_MAX, PASSWORDS_DIFFER, formatMobile, ADDRESS_MAX as REG_ADDRESS_MAX } from '/shared/registration.js';
 import { formsCss, formGroups, wireSearch, formLink } from '../forms.js';
-import { greetingAt, dateLabel, attendanceToday, attendanceText, manilaClock } from '/shared/home-today.js';
-import { dash, wrap, grid, rail, sheet, group, line, empty, passedOn, block, say, rows, dates, bars, fold, btn, popover, panel, scrim, wireLayers, daysBetween } from '../dash.js';
+import { greetingAt, dateLabel, attendanceToday, attendanceText, manilaClock, startWords } from '/shared/home-today.js';
+import { dash, wrap, grid, rail, sheet, group, line, empty, passedOn, block, say, rows, dates, bars, fold, btn, popover, panel, scrim, wireLayers, daysBetween, SOON_DAYS } from '../dash.js';
 import { clockFromButton, confirmEarlyOut } from '../account/clock.js';
 
 const authEl = document.getElementById('auth');
@@ -432,13 +432,15 @@ const recentEntries = () => {
   const from = new Date(Date.now() - 35 * 86400000).toISOString().slice(0, 10);
   return api.get(`/api/hris/me/time-entries?from=${from}`).catch(() => null);
 };
-// When today's work ends, from My day's schedule (GET /api/hris/me/day): the shift's end, or a teacher's last class;
-// none on flexible time or a day off. Clocking out before it counts as undertime, so Clock out asks first then.
-const workEnds = () => api.get('/api/hris/me/day').then((d) => {
-  const s = d.schedule;
-  if (s.flex || !s.workDay) return null;
+// My day's schedule (GET /api/hris/me/day), for when today's work starts and ends.
+const myDay = () => api.get('/api/hris/me/day').catch(() => null);
+// When today's work ends: the shift's end, or a teacher's last class; none on flexible time or a day off. Clocking
+// out before it counts as undertime, so Clock out asks first then.
+const workEnds = (d) => {
+  const s = d?.schedule;
+  if (!s || s.flex || !s.workDay) return null;
   return s.faculty ? (d.today.blocks || []).map((b) => b.end).sort().at(-1) || null : s.shiftEnd || null;
-}).catch(() => null);
+};
 const nowMinutes = () => {
   const n = manilaClock(new Date());
   return n.hour * 60 + n.minute;
@@ -450,21 +452,25 @@ const timeWords = (hhmm) => {
 };
 // Minutes of undertime if the person clocked out now (0 at or after the end, or with no end).
 const earlyBy = (end) => (end ? Math.max(0, toMinutes(end) - nowMinutes()) : 0);
-// The attendance in words, with its time in bold ("In since **8:42 AM** · 3h 10m").
-const attWords = (att) => {
+// The attendance in words, with its time in bold ("In since **8:42 AM** · 3h 10m"). Not clocked in yet on a work
+// day, it says what My day's clock line says: when the day starts ("class started 5 hours ago", red; "starts in 40
+// minutes", amber), with Late or Soon in words for a screen reader.
+const attWords = (att, day = null) => {
   const text = att.state === 'in' && att.minutesIn ? `${attendanceText({ ...att, minutesIn: 0 })} · ${fmtMinutes(att.minutesIn)}` : attendanceText(att);
   const [before, time, after] = text.split(/(\d{1,2}:\d{2} [AP]M)/);
-  return time ? html`${before}<b>${time}</b>${after}` : before;
+  const start = att.state === 'out' ? startWords(day) : null;
+  const tail = start ? html` · <span class="t-when ${start.tone}"><span class="sr-only">${start.tone === 'late' ? 'Late: ' : 'Soon: '}</span>${start.when}</span>` : '';
+  return time ? html`${before}<b>${time}</b>${after}${tail}` : html`${before}${tail}`;
 };
 // The clock: what the attendance is, and the one button that can be pressed now (Clock in is the page's primary).
 // Clock out before the end of the work day asks first, so its label ends with "…".
-function clockPart(entries, end = null) {
+function clockPart(entries, end = null, day = null) {
   const att = entries ? attendanceToday(entries, new Date()) : null;
   if (!att) return html`<span class="t-clock" id="home-att" tabindex="-1">Reading your attendance…</span>`;
   const button = att.canOut
     ? btn(earlyBy(end) ? 'Clock out…' : 'Clock out', { second: true, attrs: 'id="home-clock-btn" data-action="out"' })
     : att.canIn ? btn('Clock in', { attrs: 'id="home-clock-btn" data-action="in"' }) : '';
-  return html`<span class="t-clock" id="home-att" tabindex="-1" data-state="${att.state}">${attWords(att)}</span>${button}`;
+  return html`<span class="t-clock" id="home-att" tabindex="-1" data-state="${att.state}">${attWords(att, day)}</span>${button}`;
 }
 
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -534,14 +540,14 @@ const SYSTEM_OF = { 'Admin panel': 'lms', Learn: 'lms', Academic: 'uis', People:
 // The groups, in order (server/home-wait.js): late, costing pay (My day's red group), due, waiting, new.
 const CAPTION = { late: ['Late', true], pay: ['Costing you pay', true], due: ['Due', false], waiting: ['Waiting', false], new: ['New', false] };
 // The sheet ends inside a laptop's screen (1440×900): it shows what fits in about nine lines' height, late first (a
-// group's caption costs most of a line, the rule over work passed on a line), and past that "All N waiting" opens a
+// group's caption costs most of a line, the rule over work passed on a line), and past that "All N" opens a
 // side sheet with every line. So at most eight lines of work show, and the phone's page stays short too.
 const SHEET_ROOM = 9;
 const CAPTION_ROOM = 0.8;
 const layerId = (item) => `w-${item.id}`;
 const figOf = (item) => item.fig ?? (item.count != null ? Number(item.count).toLocaleString('en-PH') : '');
 const sheetLine = (item, quiet = false) => line({
-  fig: figOf(item), title: item.title, where: item.system, detail: item.detail, when: item.when, whenNote: item.whenNote, tone: item.tone,
+  fig: figOf(item), title: item.title, where: item.system, detail: item.detail, when: item.when, whenNote: item.whenNote, tone: item.tone, said: item.said ?? null,
   href: item.href, opens: item.panel ? layerId(item) : '', quiet, one: !item.detail && !item.whenNote,
 });
 
@@ -553,7 +559,8 @@ function nextThing(feed, next) {
   const first = upcoming(feed)[0];
   return first ? ` The next date on the calendar is ${first.title}, on ${dayMonth(first.date)}.` : ' Nothing is on the school calendar yet.';
 }
-// Coming up: the school calendar and the term's dates, soonest first.
+// Coming up: the school calendar and the term's dates, soonest first. "in N days" is gold within SOON_DAYS (the one
+// rule for dates), plain after.
 function upcoming(feed) {
   const today = manilaClock().date;
   const list = [
@@ -562,16 +569,17 @@ function upcoming(feed) {
   ].sort((a, b) => a.date.localeCompare(b.date));
   return list.map((x) => {
     const left = daysBetween(today, x.date);
-    const when = left === 0 ? 'today' : left === 1 ? 'tomorrow' : left <= 14 ? `in ${left} days` : '';
+    const words = left === 0 ? 'today' : left === 1 ? 'tomorrow' : left <= 14 ? `in ${left} days` : '';
+    const when = words && left <= SOON_DAYS ? html`<span class="t-soon">${words}</span>` : words;
     const parts = x.due
-      ? [when ? html`<span class="t-soon">${when}</span>` : '', x.term]
-      : [x.end && x.end !== x.date ? `${dayMonth(x.date).split(' ')[0]} to ${dayMonth(x.end)}` : [weekday(x.date), when].filter(Boolean).join(', '), x.location, x.noClasses ? 'no classes' : ''];
+      ? [when, x.term]
+      : [x.end && x.end !== x.date ? `${dayMonth(x.date).split(' ')[0]} to ${dayMonth(x.end)}` : html`${weekday(x.date)}${when ? html`, ${when}` : ''}`, x.location, x.noClasses ? 'no classes' : ''];
     return { ...x, detail: html`${parts.filter(Boolean).map((p, i) => html`${i ? ' · ' : ''}${p}`)}` };
   });
 }
 
 // The lines the sheet shows, in the server's order (late first), and the work passed on, within SHEET_ROOM; when not
-// all fit, one line's room is kept for "All N waiting".
+// all fit, one line's room is kept for "All N".
 function shownLines(wait, passed) {
   const cost = (list) => list.reduce((a, x, i) => a + 1 + (i === 0 || list[i - 1].group !== x.group ? CAPTION_ROOM : 0), 0);
   const passedCost = (n) => (n ? 1 + n : 0);
@@ -598,16 +606,23 @@ function waitSheet(fig, feed, u) {
   const hidden = wait.filter((x) => !shown.includes(x));
   const more = hidden.length || passed.length > passedShown.length;
   const hiddenSystems = [...new Set(hidden.map((x) => x.system))];
+  const passedRest = itemsOf(passed) - itemsOf(passedShown);
+  // "All N": the link to every line, set apart from the groups and quiet (it is not one more piece of work). N counts
+  // the items behind it, as the sheet's head does (the work passed on when nothing waits for the person).
   return sheet({ sum },
     wait.length
       ? Object.entries(CAPTION).map(([g, [caption, late]]) => group(caption, shown.filter((x) => x.group === g).map((x) => sheetLine(x)), { late }))
       : empty('Nothing waits for you.', nextThing(feed, fig.next)),
-    more ? line({
-      title: `All ${Number(wait.length + passed.length).toLocaleString('en-PH')} waiting`, opens: 'w-all',
-      detail: [hidden.length ? `${Number(hidden.length).toLocaleString('en-PH')} more for you${hiddenSystems.length ? `, in ${listOf(hiddenSystems)}` : ''}` : '', passed.length > passedShown.length ? `${Number(passed.length - passedShown.length).toLocaleString('en-PH')} with ${school ? 'the school' : 'others'}` : ''].filter(Boolean).join(' · '),
-    }) : '',
-    passedOn(school ? html`<strong>With the school.</strong> Nothing for you to do; this is where things stand:` : html`<strong>With others.</strong> Nothing for you to do yet; this is where things stand:`, passedShown.map((x) => sheetLine(x, true))));
+    more ? group('', [line({
+      title: allTitle(fig), opens: 'w-all', quiet: true,
+      detail: [hidden.length ? `${num(itemsOf(hidden))} more for you${hiddenSystems.length ? `, in ${listOf(hiddenSystems)}` : ''}` : '', passedRest ? `${num(passedRest)} with ${school ? 'the school' : 'others'}` : ''].filter(Boolean).join(' · '),
+    })]) : '',
+    passedOn(html`<strong>Nothing here is yours to do yet.</strong> With ${school ? 'the school' : 'others'}:`, passedShown.map((x) => sheetLine(x, true))));
 }
+const num = (n) => Number(n).toLocaleString('en-PH');
+// The items in a list of lines (each line counts its own: 57 enrollment requests are 57 items).
+const itemsOf = (list) => list.reduce((a, x) => a + (Number(x.count) || 0), 0);
+const allTitle = (fig) => `All ${num(itemsOf(fig?.wait || []) || itemsOf(fig?.passed || []))}`;
 const listOf = (items) => (items.length <= 1 ? items[0] || '' : items.length > 3 ? `${items.slice(0, 2).join(', ')} and ${items.length - 2} more` : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
 // The side sheet of a line: why, then what is inside it, and the one next action. Rows that are records of their own
@@ -622,16 +637,17 @@ function waitPanel(item) {
     foot: html`${btn(p.action.label, { href: p.action.href })}${btn('Close', { second: true, attrs: 'data-close' })}`,
   });
 }
-// "All N waiting": every line of the sheet, by group, each row going where its line goes.
+// "All N": every line of the sheet, by group, each row going where its line goes.
 function allPanel(fig) {
   const wait = fig?.wait || [];
   const passed = fig?.passed || [];
-  const asRow = (x) => ({ title: x.title, detail: [x.system, x.detail].filter(Boolean).join(' · '), n: figOf(x), nNote: [x.when, x.whenNote].filter(Boolean).join(', '), tone: x.tone === 'late' ? 'late' : '', href: x.href });
+  const asRow = (x) => ({ title: x.title, detail: [x.system, x.detail].filter(Boolean).join(' · '), n: figOf(x), nNote: [x.when, x.whenNote].filter(Boolean).join(', '), tone: x.tone || '', href: x.href });
   const groups = Object.entries(CAPTION).map(([g, [caption]]) => [caption, wait.filter((x) => x.group === g)]).filter(([, list]) => list.length);
+  const others = ['student', 'guardian'].includes(ctx.user?.role) ? 'the school' : 'others';
   return panel({
-    id: 'w-all', title: `All ${Number(wait.length + passed.length).toLocaleString('en-PH')} waiting`,
-    context: 'Each row opens where the work is done.',
-    body: html`${groups.map(([caption, list]) => html`<h3>${caption}</h3>${rows(list.map(asRow))}`)}${passed.length ? html`<h3>${['student', 'guardian'].includes(ctx.user?.role) ? 'With the school' : 'With others'}</h3>${rows(passed.map(asRow))}` : ''}`,
+    id: 'w-all', title: allTitle(fig),
+    context: `${wait.length ? `${plural(itemsOf(wait), 'item')} for you, in ${plural(wait.length, 'kind of work', 'kinds of work')}` : ''}${passed.length ? `${wait.length ? ', and ' : ''}${plural(itemsOf(passed), 'item')} with ${others}` : ''}. Each row opens where the work is done.`,
+    body: html`${groups.map(([caption, list]) => html`<h3>${caption}</h3>${rows(list.map(asRow))}`)}${passed.length ? html`<h3>With ${others}</h3>${rows(passed.map(asRow))}` : ''}`,
     foot: btn('Close', { second: true, attrs: 'data-close' }),
   });
 }
@@ -655,12 +671,18 @@ function homeRail(fig, feed, forms, u) {
       !feed ? say('The calendar and news could not be read just now. Reload the page to try again.') : soon.length ? dates(soon) : say('Nothing is on the school calendar yet.')),
     news.length ? block({ title: 'Announcements', id: 'news-h', link: feed.links?.news ? { href: feed.links.news, label: `All ${feed.newsTotal || news.length}` } : null }, rows(news.map((n) => ({
       title: n.title, href: feed.links?.news || '',
-      detail: [n.authorName === u.name ? 'You' : n.authorName, n.pinned ? 'pinned' : timeAgo(n.createdAt), firstLine(n.body)].filter(Boolean).join(' · '),
+      detail: [n.authorName === u.name ? 'You' : n.authorName, n.pinned ? 'pinned' : postedWords(n.createdAt), firstLine(n.body)].filter(Boolean).join(' · '),
     })))) : '',
     formList.length ? block({ title: 'Forms', id: 'forms-h' }, rows(formList.slice(0, 3).map(formRow)),
       formList.length > 3 ? fold({ label: `${plural(formList.length - 3, 'more form')}` }, rows(formList.slice(3).map(formRow))) : '') : '',
   );
 }
+// When an announcement was posted, as Learn says it: "posted today", "posted yesterday", "posted 13 December".
+const postedWords = (iso) => {
+  const on = manilaClock(new Date(iso)).date;
+  const n = daysBetween(on, manilaClock().date);
+  return n <= 0 ? 'posted today' : n === 1 ? 'posted yesterday' : `posted ${dayMonth(on)}`;
+};
 const plural = (n, one, many = `${one}s`) => `${Number(n).toLocaleString('en-PH')} ${n === 1 ? one : many}`;
 
 async function homeView(status) {
@@ -679,16 +701,18 @@ async function homeView(status) {
   const clockEl = appEl.querySelector('#home-clock');
   let latest = null;
   let end = null; // when today's work ends ("17:00"), or null
+  let day = null; // My day's schedule for today, or null
   let busy = false;
   const drawClock = () => {
     if (!clockEl?.isConnected) return;
     const focused = clockEl.contains(document.activeElement);
-    mount(clockEl, clockPart(latest || [], end));
+    mount(clockEl, clockPart(latest || [], end, day));
     if (focused) (clockEl.querySelector('#home-clock-btn') || clockEl.querySelector('#home-att'))?.focus({ preventScroll: true });
   };
-  if (clockEl) Promise.all([recentEntries(), workEnds()]).then(([e, w]) => {
+  if (clockEl) Promise.all([recentEntries(), myDay()]).then(([e, d]) => {
     latest = e || [];
-    end = w;
+    day = d;
+    end = workEnds(d);
     drawClock();
   });
   appEl.addEventListener('click', async (e) => {
@@ -760,7 +784,7 @@ async function homeView(status) {
     const d = appEl.querySelector('#today-date');
     if (d) d.textContent = dateLabel(now);
     const att = latest ? attendanceToday(latest, now) : null;
-    if (att && appEl.querySelector('#home-att')) mount(appEl.querySelector('#home-att'), attWords(att));
+    if (att && appEl.querySelector('#home-att')) mount(appEl.querySelector('#home-att'), attWords(att, day));
     const out = appEl.querySelector('#home-clock-btn[data-action="out"]');
     if (out && !busy) out.textContent = earlyBy(end) ? 'Clock out…' : 'Clock out';
   }, 30000);

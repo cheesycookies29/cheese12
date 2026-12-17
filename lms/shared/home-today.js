@@ -87,6 +87,23 @@ export function attendanceText(a, { leaveName = () => 'leave' } = {}) {
   return 'Not clocked in';
 }
 
+// For someone not clocked in yet: when today's work starts, as My day's clock line says it (public/js/hris/views/
+// self.js), from GET /api/hris/me/day: "shift starts in 40 minutes" (soon), "shift started 5 hours ago" (late); a
+// teacher's day starts with a class ("class started 5 hours ago", as My day says it). Null on a day off, a teacher's
+// day without classes, or a day with no start time.
+export function startWords(day, now = new Date()) {
+  const s = day?.schedule;
+  const start = day?.today?.start?.time;
+  if (!s?.workDay || !start || (s.faculty && !(day.today.blocks || []).length)) return null;
+  const c = manilaClock(now);
+  const gap = Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5)) - (c.hour * 60 + c.minute);
+  const span = (m) => (m < 60 ? `${m} minute${m === 1 ? '' : 's'}` : `${Math.floor(m / 60)} hour${Math.floor(m / 60) === 1 ? '' : 's'}`);
+  let when = gap > 0 ? `starts in ${span(gap)}` : gap === 0 ? 'starts now' : `started ${span(-gap)} ago`;
+  // My day says it beside the shift's hours; alone on the home's head, it names what starts.
+  when = `${s.faculty ? 'class' : 'shift'} ${when}`;
+  return { when, tone: gap >= 0 ? 'soon' : 'late' };
+}
+
 // The server says "Juan clocked in at 08:42."; the person reads "You clocked in at 8:42 AM." (My day and the Today
 // line say it the same way), and is told when the location could not be read.
 export const clockMessage = (message, locationError) =>

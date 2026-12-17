@@ -32,7 +32,7 @@ A teacher paid by teaching load (sign in as `teacher.demo`) sees **Your teaching
 
 ![My day: the clock, this pay period, leave and the latest payslip](employee-my-day.jpg)
 
-On a phone, **My day** shows the same sheet, with the panels in full screen (choose **Back** to close one). It works the same way. You can also clock in and out at the top of the ATLAS home page, beside your greeting: it shows whether you are in, since when and for how long.
+On a phone, **My day** shows the same sheet, with the panels in full screen (choose **Back** to close one). It works the same way. You can also clock in and out at the top of the ATLAS home page, beside your greeting: it shows whether you are in, since when and for how long, and before you clock in, when your shift or first class starts (as **My day** says it).
 
 ![My day on a phone](employee-my-day-phone.jpg)
 
