@@ -445,9 +445,16 @@ test('demo data: openings (one Internal only), the demo applicant with an applic
   const s = await school();
   await s.admin.post('/api/admin/demo');
   const demo = s.env.db.data.jobOpenings.filter((o) => o.demo);
-  assert.equal(demo.length, 4);
-  assert.equal(demo.filter((o) => o.audience === 'internal').length, 1);
-  assert.equal(demo.filter((o) => o.status === 'closed').length, 1, 'a closed opening, decided weeks ago');
+  // Main Campus: three open, one closed weeks ago, five promotions earlier in the year (internal, closed) and a
+  // draft; an opening at Sipocot with its own selection board.
+  assert.equal(demo.length, 11);
+  assert.equal(demo.filter((o) => o.audience === 'internal').length, 6);
+  assert.equal(demo.filter((o) => o.status === 'closed').length, 6, 'a closed opening, decided weeks ago, and the promotions');
+  assert.deepEqual(demo.filter((o) => o.status === 'draft').map((o) => o.title), ['Guidance Counselor I']);
+  const sipocot = demo.find((o) => o.plantillaItem === 'ASP1-0215-2026');
+  assert.equal(sipocot.status, 'open');
+  assert.equal(s.env.db.data.jobApplications.filter((a) => a.openingId === sipocot.id).length, 2);
+  assert.ok(s.user('kdelosreyes.demo')?.demo && s.user('jsalazar.demo')?.demo);
   const c = s.env.client();
   await c.post('/api/hub/login', { username: 'applicant.demo', password: 'demo1234' });
   const mine = (await c.get('/api/hris/my-applications')).applications;
@@ -459,6 +466,8 @@ test('demo data: openings (one Internal only), the demo applicant with an applic
   assert.equal(s.env.db.data.jobOpenings.length, 0);
   assert.equal(s.env.db.data.jobApplications.length, 0);
   assert.equal(s.user('applicant.demo'), undefined);
+  assert.equal(s.user('kdelosreyes.demo'), undefined);
+  assert.equal(s.user('jsalazar.demo'), undefined);
 });
 
 test('a selected outsider is never removed automatically: their details may become a personnel record', async () => {

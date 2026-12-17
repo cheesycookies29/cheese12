@@ -73,7 +73,7 @@ The demo school records the lunch break: four entries a day. Nestor forgot to cl
 
 ### Your work experience
 
-1. Open **My HR record** and go down to **Work experience**. Nestor Abello's position as *College Librarian* is **Verified** by HR; his earlier work as *Librarian I* is not verified yet.
+1. Open **My HR record** and go down to **Work experience**. Nestor Abello's position as *College Librarian*, and *Librarian II* before his promotion, are **Verified** by HR; his earlier work as *Librarian I* is not verified yet.
 2. Choose **Add another entry** at the bottom of the list to add a position, or **Work Experience Sheet** to see the sheet as it prints.
 
 ![Your work experience in My HR record](employee-work-experience.jpg)

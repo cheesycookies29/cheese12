@@ -734,7 +734,7 @@ export function addDemo(data, today, files = null) {
   // ----- Performance and rewards: last period's IPCR ratings (one below Satisfactory, with its development need), awards -----
   addPerfDemo(data, today);
   // ----- Offboarding: an open clearance for a resignation -----
-  addClearanceDemo(data, today);
+  addClearanceDemo(data, today, { files, demoPdf });
 
   // ----- Academic: colleges, curricula, student records, last term's grade sheets, documents -----
   addAcademicDemo(data, { P, C, past, S, crowd, person, main, rand });

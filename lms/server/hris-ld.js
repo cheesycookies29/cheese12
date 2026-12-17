@@ -909,6 +909,13 @@ export function addLdDemo(data, today) {
     Mark: [['Assessment', 'Write fair and valid tests', 'Training on test construction']],
     Rhea: [['Instructional technology', 'Use the learning management system in every class', 'Coaching by the ICT office']],
     Paulo: [['E-learning design', 'Design online modules', 'An e-learning conference']],
+    Rosa: [['Records and data privacy', 'Keep the students\' records as the Data Privacy Act requires', 'Training on records management and data privacy'], ['Leading a team', 'Lead the registrar\'s staff through the enrollment peaks', 'Training for first-level supervisors']],
+    Josefina: [['Leading a team', 'Coach the HR staff', 'Training for first-level supervisors'], ['Strategic HR', 'Write the school\'s HR plan for the next three years', 'A course on strategic HR management']],
+    Benjamin: [['Customer service', 'Answer employees\' payroll questions promptly', 'Training on customer service'], ['Tax rules', 'Withhold tax as the new rules require', 'BIR seminar on withholding tax']],
+    Teresita: [['Public financial management', 'Prepare the financial statements under the revised chart of accounts', 'COA seminar on the revised chart of accounts']],
+    Lorna: [['Records and data privacy', 'Keep payors\' records as the law requires', 'Training on records management and data privacy']],
+    Ramil: [['Budgeting', 'Prepare the budget proposal on the new forms', 'DBM training on the budget forms']],
+    Edgar: [['Procurement', 'Run procurement under the new procurement law', 'Training on the New Government Procurement Act']],
   };
   const idpOf = (e, y, status, note = '') => {
     if (!e) return null;
@@ -942,26 +949,28 @@ export function addLdDemo(data, today) {
     return formatSerial(format, { date, serial: ++serials[y] });
   };
   const recList = rows(data, 'ldRecords');
-  const apply = (e, course, status, { item = 0, reason = 'It serves my IDP and my work.', note = '', filedDaysBefore = 20, hours = null } = {}) => {
+  // decider: who decides, when not HR (HR's own application; by(), with another name).
+  const apply = (e, course, status, { item = 0, reason = 'It serves my IDP and my work.', note = '', filedDaysBefore = 20, hours = null, decider = null } = {}) => {
     if (!e) return null;
     const x = course.id ? course : null;
     const start = course.startDate;
     const idp = idpOf(e, year(start), 'approved');
     const filed = addDays(start < today ? start : today, -filedDaysBefore);
-    const decided = ['approved', 'returned', 'disapproved', 'attended', 'not-attended', 'completed'].includes(status) ? by(addDays(filed, 2)) : null;
+    const stampOf = (ymd) => (decider ? { ...by(ymd), by: decider.by, byName: decider.byName } : by(ymd));
+    const decided = ['approved', 'returned', 'disapproved', 'attended', 'not-attended', 'completed'].includes(status) ? stampOf(addDays(filed, 2)) : null;
     const a = {
       id: randomUUID(), demo: true, no: numberFor(filed), employeeId: e.id, trainingId: x?.id || null, outside: x ? null : course,
       idpId: idp.id, idpItemId: idp.items[Math.min(item, idp.items.length - 1)].id, reason, status, filedAt: at(filed), submittedAt: at(filed), filedBy: null, filedByName: `${e.firstName} ${e.lastName}`,
-      decided, decisionNote: note, attendance: ['attended', 'not-attended', 'completed'].includes(status) ? by(course.endDate) : null, completion: null, recordId: null,
-      history: [{ action: 'filed', at: at(filed), by: null, byName: `${e.firstName} ${e.lastName}`, note: '' }, ...(decided ? [{ action: status === 'returned' || status === 'disapproved' ? status : 'approved', at: decided.at, by: decided.by, byName: hrName, note }] : [])],
+      decided, decisionNote: note, attendance: ['attended', 'not-attended', 'completed'].includes(status) ? stampOf(course.endDate) : null, completion: null, recordId: null,
+      history: [{ action: 'filed', at: at(filed), by: null, byName: `${e.firstName} ${e.lastName}`, note: '' }, ...(decided ? [{ action: status === 'returned' || status === 'disapproved' ? status : 'approved', at: decided.at, by: decided.by, byName: decided.byName, note }] : [])],
     };
     if (status === 'completed') {
       const h = hours ?? course.hours;
-      const done = by(course.endDate);
-      const rec = { id: randomUUID(), demo: true, employeeId: e.id, title: course.title, type: course.type, provider: course.provider, mode: course.mode, venue: course.venue || '', startDate: course.startDate, endDate: course.endDate, hours: h, cost: course.cost || 0, source: 'atlas', applicationId: a.id, trainingId: x?.id || null, certificate: null, verified: done, createdAt: done.at, createdBy: done.by, createdByName: hrName };
+      const done = stampOf(course.endDate);
+      const rec = { id: randomUUID(), demo: true, employeeId: e.id, title: course.title, type: course.type, provider: course.provider, mode: course.mode, venue: course.venue || '', startDate: course.startDate, endDate: course.endDate, hours: h, cost: course.cost || 0, source: 'atlas', applicationId: a.id, trainingId: x?.id || null, certificate: null, verified: done, createdAt: done.at, createdBy: done.by, createdByName: done.byName };
       recList.push(rec);
       Object.assign(a, { completion: { ...done, hours: h }, recordId: rec.id });
-      a.history.push({ action: 'completed', at: done.at, by: done.by, byName: hrName, note: `${h} hours` });
+      a.history.push({ action: 'completed', at: done.at, by: done.by, byName: done.byName, note: `${h} hours` });
     }
     appList.push(a);
     return a;
@@ -979,11 +988,41 @@ export function addLdDemo(data, today) {
   apply(people.Leo, { title: 'Philippine e-Learning Society national conference', type: 'Technical', provider: 'Philippine e-Learning Society', mode: 'in-person', venue: 'Manila', startDate: addDays(today, 30), endDate: addDays(today, 31), hours: 16, cost: 4500 }, 'pending', { item: 1, reason: 'Learn how other schools supervise their laboratory assistants online.' });
 
   // Records the employees added themselves: one verified, one waiting for HR.
-  const past = (e, f, verified) => {
+  const past = (e, f, verified, verifier = null) => {
     if (!e) return;
-    recList.push({ id: randomUUID(), demo: true, employeeId: e.id, mode: 'in-person', venue: '', cost: 0, source: 'employee', applicationId: null, trainingId: null, certificate: null, verified: verified ? by(addDays(f.endDate, 5)) : null, createdAt: at(addDays(f.endDate, 2)), createdBy: null, createdByName: `${e.firstName} ${e.lastName}`, ...f });
+    recList.push({ id: randomUUID(), demo: true, employeeId: e.id, mode: 'in-person', venue: '', cost: 0, source: 'employee', applicationId: null, trainingId: null, certificate: null, verified: verified ? { ...by(addDays(f.endDate, 5)), ...(verifier || {}) } : null, createdAt: at(addDays(f.endDate, 2)), createdBy: null, createdByName: `${e.firstName} ${e.lastName}`, ...f });
   };
   past(people.Maria, { title: 'Writeshop on research proposals', type: 'Technical', provider: 'University research office', startDate: addDays(today, -95), endDate: addDays(today, -94), hours: 16 }, true);
   past(people.Nestor, { title: 'Basic first aid and life support', type: 'Foundation', provider: 'Philippine Red Cross, Camarines Sur chapter', startDate: addDays(today, -20), endDate: addDays(today, -19), hours: 16 }, false);
   past(people.Ana, { title: 'Gender and development sensitivity', type: 'Foundation', provider: 'Gender and Development office', startDate: `${thisYear - 1}-09-15`, endDate: `${thisYear - 1}-09-15`, hours: 8 }, true);
+
+  // The registrar, HR, payroll and the officials (their own My development): an approved IDP, trainings
+  // completed through ATLAS, one waiting, one approved to come, and records they added. HR's own are
+  // decided by an administrator (HR does not decide their own).
+  const admin = data.users.find((u) => u.role === 'admin' && u.status === 'active');
+  const notHr = { by: admin?.id || null, byName: admin?.name || 'Administrator' };
+  const rosa = emp('Rosa', 'Villanueva');
+  const josefina = emp('Josefina', 'Dimaculangan');
+  const benjamin = emp('Benjamin', 'Soriano');
+  const outside = (f) => ({ mode: 'in-person', venue: '', cost: 0, ...f });
+  apply(rosa, privacy, 'completed');
+  apply(rosa, lead, 'pending', { item: 1, reason: 'I lead the registrar\'s staff: this serves my IDP item on leading a team.' });
+  past(rosa, { title: 'Annual convention of registrars', type: 'Technical', provider: 'Philippine Association of Collegiate Registrars', startDate: addDays(today, -150), endDate: addDays(today, -148), hours: 24 }, true);
+  apply(josefina, lead, 'approved', { decider: notHr });
+  apply(josefina, outside({ title: 'Strategic human resource management in the public sector', type: 'Managerial', provider: 'Civil Service Commission Regional Office V', venue: 'Legazpi City', startDate: addDays(today, -120), endDate: addDays(today, -118), hours: 24, cost: 3500 }), 'completed', { item: 1, decider: notHr });
+  past(josefina, { title: 'Orientation on the Revised Omnibus Rules on Appointments', type: 'Technical', provider: 'Civil Service Commission Field Office', startDate: `${thisYear - 1}-08-12`, endDate: `${thisYear - 1}-08-12`, hours: 8 }, true, notHr);
+  apply(benjamin, service, 'approved');
+  apply(benjamin, outside({ title: 'Withholding tax on compensation: the new rules', type: 'Technical', provider: 'Bureau of Internal Revenue, Revenue District Office 66', venue: 'Naga City', startDate: addDays(today, -75), endDate: addDays(today, -75), hours: 8 }), 'completed', { item: 1 });
+  past(benjamin, { title: 'Government accounting for non-accountants', type: 'Technical', provider: 'Commission on Audit Regional Office V', startDate: `${thisYear - 1}-05-20`, endDate: `${thisYear - 1}-05-22`, hours: 24 }, true);
+  apply(emp('Lorna', 'Esguerra'), privacy, 'completed');
+  apply(emp('Teresita', 'Lopez'), outside({ title: 'The revised chart of accounts for government', type: 'Technical', provider: 'Commission on Audit Regional Office V', venue: 'Legazpi City', startDate: addDays(today, -95), endDate: addDays(today, -94), hours: 16, cost: 2500 }), 'completed');
+  apply(emp('Ramil', 'Ortega'), outside({ title: 'Budget preparation on the new forms', type: 'Technical', provider: 'Department of Budget and Management Regional Office V', venue: 'Legazpi City', startDate: addDays(today, -110), endDate: addDays(today, -109), hours: 16 }), 'completed');
+  apply(emp('Edgar', 'Manalo'), outside({ title: 'The New Government Procurement Act and its rules', type: 'Technical', provider: 'Government Procurement Policy Board', mode: 'online', venue: 'Video conference', startDate: addDays(today, -60), endDate: addDays(today, -58), hours: 24 }), 'completed');
+  apply(emp('Elena', 'Cruz'), obtl, 'approved');
+  // HR's own IDP was approved by an administrator too.
+  for (const i of idpList.filter((x) => x.demo && x.employeeId === josefina?.id && x.decided)) {
+    Object.assign(i.decided, notHr);
+    for (const h of i.history) if (h.action === 'approved') Object.assign(h, notHr);
+  }
+  past(emp('Alicia', 'Bautista'), { title: 'Executive course on higher education governance', type: 'Managerial', provider: 'Development Academy of the Philippines', startDate: `${thisYear - 1}-10-06`, endDate: `${thisYear - 1}-10-10`, hours: 40 }, true);
 }

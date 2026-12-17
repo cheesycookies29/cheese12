@@ -58,7 +58,7 @@ A first tour with the demo school. It takes about ten minutes.
 ### The plantilla register
 
 1. Open **Plantilla**. Each row is one position (item) as DBM issued it: the item number, position title and salary grade, the office, campus and fund source, the status, the incumbent and the authorized and actual salaries a year. The cards at the top count the **Filled**, **Vacant** and **Unfunded** items and add up the salaries: **Authorized a year, funded** counts the filled and vacant items, and says what it comes to with the unfunded ones, which is the table's **Total, all items** and the PSIPOP's total.
-2. Under **Filled, vacant and unfunded**, pick **Vacant**. Four items are left, three of them with a job opening already.
+2. Under **Filled, vacant and unfunded**, pick **Vacant**. Five items are left: four with a job opening already (one of them at Sipocot), and *Guidance Counselor I*, whose opening is still a draft.
 3. Choose **ADOF2-0107-2026** (Administrative Officer II). It has no incumbent, the authorized annual salary comes from the salary schedule (SG 11, step 1, × 12), and its job opening is listed. **Post a job opening** starts another from it.
 4. Go back and choose a filled item. The **Incumbent** card shows the person's name, sex, date of birth, TIN, GSIS no., status of appointment and actual salary, read from their employee record.
 
@@ -80,7 +80,7 @@ A first tour with the demo school. It takes about ten minutes.
 
 ### Job openings and applications
 
-1. Open **Recruitment → Manage job openings**. Main Campus has three open openings: *Instructor I* and *Laboratory Technician I* are **Open to all**, *Administrative Officer II* is **Internal only**. *Administrative Assistant III* is closed: it was decided weeks ago.
+1. Open **Recruitment → Manage job openings**. Main Campus has three open openings: *Instructor I* and *Laboratory Technician I* are **Open to all**, *Administrative Officer II* is **Internal only**. *Administrative Assistant III* is closed: it was decided weeks ago. The other closed ones were promotions earlier in the year, open only to employees; *Guidance Counselor I* is a **Draft**, not posted yet.
 2. Choose **Instructor I**. **Applications by stage** shows how many applications are at each stage, and the list is grouped by stage: Hazel Ordonez at *Application received*, Paolo Quimbo at *Initial screening*, Carla Mendiola at *Assessment (examination or interview)*, Diego Lumbres and Teresa Malabanan at *Deliberation*, and Bianca Yap *Not qualified*. The **Rating** column shows each applicant's weighted total and rank, how many assessors have rated (*Rated by 2 of 3*), and whether their documents are complete (*Complete* or *Missing 2 required*).
 3. On Paolo Quimbo's row, choose **Move**. Pick **Assessment (examination or interview)**, type a **Note to the applicant** such as *Your examination and interview are on Monday, 9:00, at the HR office.*, and choose **Save and tell the applicant**. Paolo is told on the bell, and the move is in his history and the audit log.
 4. Tick Carla Mendiola and Paolo Quimbo, choose **Move chosen…**, pick **Deliberation** and choose **Move and tell the applicants**: both move with one note.
@@ -115,7 +115,7 @@ A first tour with the demo school. It takes about ten minutes.
 
 ### Work experience and an appointment
 
-1. Open **Employees** and choose **Nestor Abello**. Go down to **Work experience**: his position as *College Librarian* is **Verified**; his earlier work as *Librarian I* is *Not verified*.
+1. Open **Employees** and choose **Nestor Abello**. Go down to **Work experience**: his position as *College Librarian* (since his promotion) and as *Librarian II* before it are **Verified**; his earlier work as *Librarian I* is *Not verified*.
 2. On *Librarian I*, choose **Verify**. It shows *Verified*, with your name, and the change is in the audit log.
 3. Choose **Work Experience Sheet** to see the sheet as it prints on A4, newest first.
 4. Open **Recruitment → Manage job openings** and choose **Administrative Assistant III**. Ramon Esguerra was **Selected** and is **Appointed**.

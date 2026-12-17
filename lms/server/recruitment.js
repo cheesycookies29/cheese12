@@ -47,7 +47,7 @@ import { salaryFor } from '../shared/gov-pay.js';
 import { brandName } from '../shared/brand.js';
 import { registerAssessmentRoutes, addAssessmentDemo, removeAssessmentDemo } from './recruitment-assess.js';
 import { registerApplicantDocs } from './recruitment-docs.js';
-import { registerAppointmentRoutes, addAppointmentDemo, removeAppointmentDemo, addAppointmentSettingsDemo } from './appointment.js';
+import { registerAppointmentRoutes, addAppointmentDemo, addPromotionDemo, removeAppointmentDemo, addAppointmentSettingsDemo } from './appointment.js';
 import { forgetEntries, addWorkExperienceDemo, removeWorkExperienceDemo } from './work-experience.js';
 import { POOL_MONTHS, mergeAssessment } from '../shared/recruitment-assess.js';
 import { mergeApplicantDocs } from '../shared/recruitment-docs.js';
@@ -1042,25 +1042,103 @@ export function addRecruitmentDemo(data, today, { main, person, userByName, now 
     return u?.employeeId ? data.employees.find((e) => e.id === u.employeeId) : null;
   };
   const ramonUser = data.users.find((x) => x.id === ramon.userId);
-  // The position each holds now comes from their record (its date hired, grade and office).
-  const heldNow = (emp, duties, accomplishments = []) => ({
-    from: emp.hireDate, present: true, position: emp.position.replace(/\s*\(.*\)$/, ''), office: emp.department || '', agency: data.settings.schoolName, location: campusName(data, emp.campusId),
+  // The position each holds now comes from their record (its date hired, or the promotion to it, grade and office).
+  const heldNow = (emp, duties, accomplishments = [], from = emp.hireDate) => ({
+    from, present: true, position: emp.position.replace(/\s*\(.*\)$/, ''), office: emp.department || '', agency: data.settings.schoolName, location: campusName(data, emp.campusId),
     supervisor: '', appointmentStatus: emp.appointment || emp.employmentStatus || '', government: true, salaryGrade: emp.salaryGrade || '', step: emp.salaryGrade ? emp.step || 1 : '', duties, accomplishments,
   });
   const staffEmp = empOf('staff.demo');
   const teacherEmp = empOf('teacher.demo');
   const hrEmp = empOf('hr.demo');
+  const registrarEmp = empOf('registrar.demo');
+  const payrollEmp = empOf('payroll.demo');
   const before = (emp, years) => `${Number(emp.hireDate.slice(0, 4)) - years}${emp.hireDate.slice(4)}`;
   const dayBefore = (ymd) => localDate(new Date(new Date(`${ymd}T00:00:00`).getTime() - DAY_MS));
+
+  // ----- Promotions decided on internal openings earlier this year, confirmed in ATLAS with their papers (the
+  // appointment form, the oath and the certificate of assumption): each employee's Appointment papers and
+  // appointment history. HR's own was processed by an administrator. -----
+  const admin = data.users.find((u) => u.role === 'admin' && u.status === 'active');
+  const tplFor = (category) => {
+    const tpls = mergeAssessment(data.settings?.assessment).templates;
+    if (category === 'non-teaching' && tpls.some((x) => x.id === 'promotion-example' && !x.retired)) return 'promotion-example';
+    return category === 'faculty' ? 'faculty-example' : 'non-teaching-example';
+  };
+  const PROMOTIONS = [
+    // [account, days ago it took effect, the position before], oldest first so the papers' numbers follow the dates
+    ['hr.demo', 300, { position: 'HR Management Officer II', salaryGrade: 15 }],
+    ['staff.demo', 280, { position: 'Librarian II', salaryGrade: 12 }],
+    ['registrar.demo', 260, { position: 'Registrar III', salaryGrade: 18 }],
+    ['payroll.demo', 230, { position: 'Accountant I', salaryGrade: 12 }],
+    ['teacher.demo', 200, { position: 'Assistant Professor I', salaryGrade: 15 }],
+  ];
+  const promotedOn = new Map();
+  const promotionOpenings = [];
+  for (const [username, daysAgo, previous] of PROMOTIONS) {
+    const u = userByName(username);
+    const e = empOf(username);
+    if (!u || !e?.salaryGrade || plus(-daysAgo - 60) <= e.hireDate) continue;
+    const category = e.category === 'teaching' ? 'faculty' : 'non-teaching';
+    const o = opening({
+      title: e.position.replace(/\s*\(.*\)$/, ''), plantillaItem: e.plantillaItem || '', salaryGrade: e.salaryGrade, office: e.department || '', vacancies: 1,
+      education: 'As the qualification standards of the position require', training: 'As the qualification standards of the position require', experience: 'As the qualification standards of the position require', eligibility: 'As the qualification standards of the position require',
+      description: 'Open to the school\'s employees for promotion.', closingDate: plus(-daysAgo - 40), audience: 'internal', status: 'closed', createdAt: at(daysAgo + 70),
+      categoryId: category, templateId: tplFor(category),
+    });
+    const a = application({ openingId: o.id, userId: u.id, internal: true, employeeId: e.id, note: `I would like to be considered for the promotion to ${o.title}.` }, [
+      ['received', daysAgo + 60], ['screening', daysAgo + 55], ['assessment', daysAgo + 45], ['deliberation', daysAgo + 30], ['final-decision', daysAgo + 25],
+      ['selected', daysAgo + 20, 'Congratulations: the selection board chose you. HR will prepare your appointment papers.'],
+    ]);
+    addPromotionDemo(data, { application: a, opening: o, emp: e, previous: { ...previous, step: e.step, status: e.appointment || 'Permanent' }, effective: plus(-daysAgo), by: username === 'hr.demo' ? admin?.name || 'Administrator' : HR });
+    promotedOn.set(e.id, plus(-daysAgo));
+    promotionOpenings.push(o);
+  }
+  // A promoted employee's work experience: the position now since the promotion, and the one before it.
+  const promotedRows = (emp, duties, accomplishments, earlier) => {
+    const on = promotedOn.get(emp.id);
+    if (!on) return [heldNow(emp, duties, accomplishments)];
+    return [
+      heldNow(emp, duties, accomplishments, on),
+      { ...heldNow(emp, earlier.duties, [], emp.hireDate), present: false, to: dayBefore(on), position: earlier.position, salaryGrade: earlier.salaryGrade, step: emp.step || 1 },
+    ];
+  };
+  const officialRow = (first, last, duties, supervisor) => {
+    const e = data.employees.find((x) => x.demo && x.firstName === first && x.lastName === last);
+    return [e, e && [{ ...heldNow(e, duties), supervisor }]];
+  };
+  // The President: in her term since five years ago; a professor of the university before it.
+  const presidentRows = () => {
+    const [e] = officialRow('Alicia', 'Bautista', '', '');
+    if (!e) return [null, null];
+    const since = `${Number(today.slice(0, 4)) - 5}-07-01`;
+    return [e, [
+      { ...heldNow(e, 'Heads the university: its plans, budget, academic programs and its relations with CHED and the Board of Regents.', [], since), supervisor: 'Chairperson, Board of Regents' },
+      { ...heldNow(e, 'Taught graduate courses in education and headed the research office.', [], e.hireDate), present: false, to: dayBefore(since), position: 'Professor IV', office: 'College of Education', salaryGrade: 27, supervisor: 'Vice President for Academic Affairs' },
+    ]];
+  };
   addWorkExperienceDemo(data, today, {
     applicant,
     employees: [
       [staffEmp, staffEmp && [
-        { ...heldNow(staffEmp, 'Runs the library\'s collection, circulation and reference services; supervises the library aides and prepares the monthly report.', ['Set up the barcode check-out of the reserve section', 'Kept the personnel files of the library complete']), supervisor: 'Vice President for Academic Affairs' },
+        ...promotedRows(staffEmp, 'Runs the library\'s collection, circulation and reference services; supervises the library aides and prepares the monthly report.', ['Set up the barcode check-out of the reserve section', 'Kept the personnel files of the library complete'], { position: 'Librarian II', salaryGrade: 12, duties: 'Catalogued the collection and ran the reference desk.' }).map((r) => ({ ...r, supervisor: 'Vice President for Academic Affairs' })),
         { from: before(staffEmp, 4), to: dayBefore(staffEmp.hireDate), position: 'Librarian I', office: 'Municipal Library', agency: 'Municipality of San Isidro', location: 'Camarines Sur', supervisor: 'Municipal Administrator', appointmentStatus: 'Casual', government: true, salaryGrade: 11, step: 1, monthlySalary: 27000, duties: 'Catalogued new books and ran the reading programs for schools.', accomplishments: [], verified: false },
       ]],
-      [teacherEmp, teacherEmp && [heldNow(teacherEmp, 'Teaches programming and database courses; advises capstone projects.', ['Prepared the course syllabi for the curriculum review'])]],
-      [hrEmp, hrEmp && [heldNow(hrEmp, 'Heads recruitment, appointments and personnel records.')], ''],
+      [teacherEmp, teacherEmp && promotedRows(teacherEmp, 'Teaches programming and database courses; advises capstone projects.', ['Prepared the course syllabi for the curriculum review'], { position: 'Assistant Professor I', salaryGrade: 15, duties: 'Taught programming courses and coordinated the laboratory schedule.' })],
+      [hrEmp, hrEmp && promotedRows(hrEmp, 'Heads recruitment, appointments and personnel records.', [], { position: 'HR Management Officer II', salaryGrade: 15, duties: 'Kept the personnel records and prepared appointments and service records.' }), ''],
+      [registrarEmp, registrarEmp && [
+        ...promotedRows(registrarEmp, 'Heads the registrar\'s office at the Main and Sipocot campuses: enrollment, student records, transcripts and graduation.', ['Moved the student records and grade sheets to ATLAS'], { position: 'Registrar III', salaryGrade: 18, duties: 'Supervised enrollment and the evaluation of student records.' }).map((r) => ({ ...r, supervisor: 'Vice President for Academic Affairs' })),
+        { from: before(registrarEmp, 5), to: dayBefore(registrarEmp.hireDate), position: 'Registrar', office: 'Registrar\'s Office', agency: 'Example Private College', location: 'Naga City, Camarines Sur', supervisor: 'School Director', appointmentStatus: 'Regular', government: false, monthlySalary: 22000, duties: 'Kept the students\' records and issued transcripts and certifications.', accomplishments: [] },
+      ]],
+      [payrollEmp, payrollEmp && [
+        ...promotedRows(payrollEmp, 'Prepares the payroll, the remittances to GSIS, PhilHealth, Pag-IBIG and BIR, and the payroll vouchers.', ['Moved the payroll to ATLAS People'], { position: 'Accountant I', salaryGrade: 12, duties: 'Prepared the payroll and the remittance lists.' }).map((r) => ({ ...r, supervisor: 'Chief Accountant' })),
+        { from: before(payrollEmp, 3), to: dayBefore(payrollEmp.hireDate), position: 'Bookkeeper', office: 'Accounting', agency: 'Example Multi-Purpose Cooperative', location: 'Pili, Camarines Sur', supervisor: 'General Manager', appointmentStatus: 'Regular', government: false, monthlySalary: 18000, duties: 'Kept the cooperative\'s books and prepared the monthly financial reports.', accomplishments: [] },
+      ]],
+      presidentRows(),
+      officialRow('Elena', 'Cruz', 'Leads the College of Computing: its programs, faculty, accreditation and research.', 'Vice President for Academic Affairs'),
+      officialRow('Teresita', 'Lopez', 'Heads the accounting office: the books, the financial statements and the certification of vouchers.', 'Vice President for Administration'),
+      officialRow('Lorna', 'Esguerra', 'Collects and deposits the school\'s income, pays by check and LDDAP-ADA, and keeps the cash book.', 'Chief Accountant'),
+      officialRow('Ramil', 'Ortega', 'Prepares the budget proposal, the allotments and the obligation requests, and monitors the budget.', 'Vice President for Administration'),
+      officialRow('Edgar', 'Manalo', 'Keeps the supplies and property, issues them on RIS, PAR and ICS, and runs the year-end physical count.', 'Vice President for Administration'),
     ].filter(([emp, rows]) => emp && rows),
   });
   if (ramonUser) {
@@ -1069,8 +1147,56 @@ export function addRecruitmentDemo(data, today, { main, person, userByName, now 
     ].map((e, i) => ({ id: randomUUID(), demo: true, ownerKind: 'applicant', ownerId: ramonUser.id, order: i + 1, present: false, ...e, verified: { at: at(55), by: HR, byId: hrId }, createdAt: at(74), createdBy: ramonUser.name })));
     // Appointed (PL-025): the appointment form and the oath issued, made an employee; the
     // assumption is still to be recorded.
-    addAppointmentDemo(data, today, { application: ramon, opening: assistant, user: ramonUser, by: HR, at });
+    const appointed = addAppointmentDemo(data, today, { application: ramon, opening: assistant, user: ramonUser, by: HR, at });
+    // His date of birth, as he gave it on his Personal Data Sheet (Due dates needs it for retirement).
+    if (appointed?.emp && !appointed.emp.birthDate) appointed.emp.birthDate = `${Number(today.slice(0, 4)) - 31}-03-14`;
   }
+
+  // ----- At Sipocot Campus: Assistant Professor I, open to all, with its own selection board (Maria Santos,
+  // who also teaches there, still has an applicant to rate). And a draft at Main Campus, not posted yet. -----
+  const elenaB = userByName('ebonifacio.demo');
+  const sipocotId = elenaB?.employeeId ? data.employees.find((e) => e.id === elenaB.employeeId)?.campusId : null;
+  const more = [];
+  // These two applicants' accounts are made here like the others, but without person(): it draws from the demo's
+  // sequence of numbers, which the rest of the demo (made after this) must find as it was.
+  const quietOutsider = (username, name, daysAgo) => {
+    const made = now - daysAgo * DAY_MS;
+    const u = {
+      id: randomUUID(), demo: true, role: 'applicant', username: data.users.some((x) => x.username === username) ? `${username}2` : username, name, email: `${username.replace('.demo', '')}@example.com`,
+      status: 'active', mustChangePassword: false, passwordHash: applicant.passwordHash, lastLoginAt: new Date(made + DAY_MS / 3).toISOString(), campusIds: [],
+      createdAt: new Date(made).toISOString(), expiresAt: new Date(made + days * DAY_MS).toISOString(), consentAt: new Date(made).toISOString(),
+    };
+    data.users.push(u);
+    return u;
+  };
+  if (sipocotId) {
+    const asp = opening({
+      campusId: sipocotId, title: 'Assistant Professor I', plantillaItem: 'ASP1-0215-2026', salaryGrade: 15, office: 'Faculty', vacancies: 1,
+      education: "Master's degree in Agriculture, Education or a related field", training: 'None required', experience: '1 year of college teaching', eligibility: 'None required (RA 1080 for a licensed profession, where it applies)',
+      description: 'Teaches general education and agriculture courses at the Sipocot campus and takes part in its extension work.', closingDate: plus(26), audience: 'all', status: 'open', createdAt: at(9),
+      categoryId: 'faculty', templateId: 'faculty-example',
+    });
+    const kristine = application({ openingId: asp.id, userId: quietOutsider('kdelosreyes.demo', 'Kristine Delos Reyes', 9).id, note: 'I teach general education courses part-time and finished my master\'s in education last year.' }, [
+      ['received', 9], ['screening', 6], ['assessment', 3, `Your teaching demonstration and interview are on ${fmt(-1)} at 9:00 at the Sipocot campus.`],
+    ]);
+    application({ openingId: asp.id, userId: quietOutsider('jsalazar.demo', 'Jerome Salazar', 3).id, note: 'Agriculturist with four years in the municipal agriculture office.' }, [['received', 3]]);
+    more.push(asp);
+    addAssessmentDemo(data, {
+      now, stagesCfg: mergeRecruitmentStages(data.settings?.recruitmentStages), months: mergePeopleSettings(data.settings?.people).applicantPoolMonths, rate: [], pooled: [],
+      panel: {
+        opening: asp, by: HR,
+        members: [[elenaB, 'Chairperson'], [userByName('teacher.demo'), 'Member'], [userByName('rabad.demo'), 'Member']],
+        ratings: [[kristine, elenaB, [86, 80, 75, 100, 84, 82], 1, true], [kristine, userByName('rabad.demo'), [82, 78, 75, 100, 80, 80], 1, true]],
+      },
+    });
+  }
+  more.push(opening({
+    title: 'Guidance Counselor I', plantillaItem: 'GC1-0118-2026', salaryGrade: 11, office: 'Guidance Office', vacancies: 1,
+    education: "Master's degree in Guidance and Counseling", training: 'None required', experience: 'None required', eligibility: 'RA 1080 (Guidance Counselor)',
+    description: 'Counsels students, runs the testing program and keeps the guidance records.', closingDate: plus(40), audience: 'all', status: 'draft', createdAt: at(1),
+    categoryId: 'non-teaching', templateId: 'non-teaching-example',
+  }));
+  for (const o of [...promotionOpenings, ...more]) o.requirements = structuredClone(lists[o.categoryId] || []);
 }
 
 // Demo documents: small generated PDFs (no real documents) for the demo applicant and two others at

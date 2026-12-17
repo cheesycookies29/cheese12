@@ -327,12 +327,22 @@ test('the demo school: last period\'s ratings (one with a development need in th
   await admin.post('/api/admin/auth/setup', { name: 'Ada Admin', username: 'admin', password: PW });
   await admin.post('/api/admin/demo');
   const d = env.db.data;
-  assert.ok(d.perfRatings.length >= 5 && d.perfRatings.every((x) => x.demo && x.period === '2026-1'));
+  // The last period for everyone on a plantilla appointment (two still to come), and the period before.
+  assert.ok(d.perfRatings.length >= 5 && d.perfRatings.every((x) => x.demo && ['2026-1', '2025-2'].includes(x.period)));
+  assert.ok(d.perfRatings.filter((x) => x.period === '2026-1').length >= 20);
+  const hrEmpId = d.users.find((u) => u.username === 'hr.demo').employeeId;
+  assert.ok(d.perfRatings.filter((x) => x.employeeId === hrEmpId).every((x) => x.recorded.byName === 'Ada Admin'), 'HR does not record their own rating');
   const low = d.perfRatings.find((x) => x.need);
   const idp = d.ldIdps.find((i) => i.id === low.need.idpId);
   assert.equal(idp.items.find((it) => it.id === low.need.itemId).fromRating, low.id);
   assert.ok(d.rewards.length >= 3 && d.rewards.every((x) => x.demo && x.date <= '2026-12-01'));
   assert.equal(d.clearances.filter((x) => x.demo && x.status === 'open').length, 1);
+  // A retiree's completed clearance, with the signed form, and a cancelled one (the resignation withdrawn).
+  const done = d.clearances.find((x) => x.status === 'completed');
+  assert.equal(d.employees.find((e) => e.id === done.employeeId).status, 'Inactive');
+  assert.equal(done.files.length, 1);
+  assert.ok(d.files.some((f) => f.id === done.files[0].id), 'the signed clearance is in the file store');
+  assert.equal(d.clearances.filter((x) => x.status === 'cancelled').length, 1);
   const hr = env.client();
   await hr.post('/api/hub/login', { username: 'hr.demo', password: 'demo1234' });
   const list = await hr.get('/api/hris/perf/ratings?period=2026-1');
@@ -340,6 +350,7 @@ test('the demo school: last period\'s ratings (one with a development need in th
   assert.equal((await hr.get('/api/hris/clearances')).counts.open, 1);
   await admin.del('/api/admin/demo');
   assert.deepEqual([d.perfRatings.length, d.rewards.length, d.clearances.length], [0, 0, 0]);
+  assert.equal(d.files.some((f) => f.id === done.files[0].id), false, 'and its file goes with it');
 });
 
 test('PL-058 loyalty award due date: 10 years of service, then every 5; the next milestone or the last for a year; off by default', async () => {

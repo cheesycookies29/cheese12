@@ -9,6 +9,9 @@ order: 2
 
 ## December 2026
 
+### A fuller demo school (17 December)
+- **People:** the dean, the accountant, the budget officer, the cashier, the supply officer and the President now have their own employee records in the demo (office, position, schedule, leave credits, attendance and payslips), so People opens on their day instead of *Getting started*. The demo also has promotions earlier in the year with their appointment papers (registrar, teacher, HR, payroll and staff), IPCR ratings for two periods for everyone on a plantilla item, training applications and records, loyalty awards, leave requests that were rejected, withdrawn or returned, a retiree's completed clearance and a cancelled one, an opening at Sipocot with its own selection board, and a draft opening for Guidance Counselor I. See [HR](hr) and [Employee](employee).
+
 ### Dashboards, after review: one rule for dates, your whole day on the home page, actions on what you saw (17 December)
 **Dates and words**
 - **One rule for dates on every dashboard:** amber when something is due today or in the next 7 days, red once its date has passed; work due today is not late yet (it says *due today*, in amber). Work that is only old, a plan over its allocation or collections short of the target are plain. Every line says how long first, then what it counts from (*25 days · since 22 November*, *in 21 days · closes 7 January*, *filed 13 December*), and its side sheet says the same. Dates and times are Philippine time, whatever your computer is set to.

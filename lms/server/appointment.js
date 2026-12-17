@@ -766,6 +766,40 @@ export function addAppointmentDemo(data, today, { application, opening, user, by
   appt.confirmed = { at: at(28), by, byId: null, created: true, role: 'staff', employeeId: emp.id, employeeNo: emp.employeeNo, itemNo: item?.itemNo || '', releasedItem: null, unlinkedVice: '' };
   return { appt, emp };
 }
+// ----- Demo: an employee's promotion, decided on a closed internal opening and confirmed in ATLAS earlier this
+// year: the appointment form, the oath and the certificate of assumption issued, and the appointment history (the
+// record's earlier position, then this one). previous: { position, salaryGrade, step, status }. -----
+export function addPromotionDemo(data, { application, opening, emp, previous, effective, nature = 'promotion', by }) {
+  if (!emp?.salaryGrade) return null;
+  const s = appointmentSettings(data);
+  const day = (n) => new Date(Date.parse(`${effective}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+  const atOf = (ymd, h = 9) => new Date(`${ymd}T${String(h).padStart(2, '0')}:00:00`).toISOString();
+  const position = emp.position.replace(/\s*\(.*\)$/, '');
+  const fields = {
+    lastName: emp.lastName, firstName: emp.firstName, middleName: emp.middleName || '', suffix: '', address: emp.address || '',
+    position, plantillaItemId: '', itemNo: emp.plantillaItem || '', salaryGrade: emp.salaryGrade, step: emp.step || 1, monthlySalary: salaryFor(emp.salaryGrade, emp.step || 1, effective),
+    nature, status: emp.appointment || 'Permanent', vice: '', viceEmployeeId: '', viceReason: '',
+    campusId: emp.campusId, campusName: campusName(data, emp.campusId), office: emp.department || '', agency: s.agency || data.settings.schoolName, place: s.place || data.hrSettings?.employerAddress || 'Pili, Camarines Sur',
+    dateSigned: day(-3), effectiveDate: effective, assumptionDate: effective,
+    publicationFrom: localDate(new Date(opening.createdAt)), publicationTo: opening.closingDate, publicationPlace: 'the school\'s bulletin boards and website', deliberationDate: day(-20),
+    signatories: Object.fromEntries(Object.entries(DEMO_SIGNATORIES).map(([k, v]) => [k, { name: s.signatories[k].name || v.name, title: s.signatories[k].title || v.title }])),
+  };
+  const appt = { id: randomUUID(), demo: true, applicationId: application.id, openingId: opening.id, userId: application.userId, internal: true, employeeId: emp.id, campusId: emp.campusId, fields, papers: [], confirmed: null, createdAt: atOf(day(-10)), createdBy: by };
+  appointments(data).push(appt);
+  issuePaper(data, appt, 'appointment', { by, at: atOf(day(-3)), date: day(-3) });
+  issuePaper(data, appt, 'oath-fil', { by, at: atOf(effective, 8), date: effective });
+  issuePaper(data, appt, 'assumption', { by, at: atOf(effective, 15), date: effective });
+  const confirmedAt = atOf(effective, 16);
+  emp.appointmentHistory = [
+    { ...historyRow(null, { effectiveDate: emp.hireDate, position: previous.position, salaryGrade: previous.salaryGrade, step: previous.step || 1, monthlySalary: salaryFor(previous.salaryGrade, previous.step || 1, day(-1)), status: previous.status || 'Permanent', nature: '', itemNo: '', office: emp.department || '', campusId: emp.campusId }, { by, at: confirmedAt, source: 'record' }), to: day(-1) },
+    historyRow(appt, fields, { by, at: confirmedAt }),
+  ];
+  appt.confirmed = { at: confirmedAt, by, byId: null, created: false, role: null, employeeId: emp.id, employeeNo: emp.employeeNo, itemNo: fields.itemNo, releasedItem: null, unlinkedVice: '' };
+  application.employeeId = emp.id;
+  application.appointedAt = confirmedAt;
+  return appt;
+}
+
 // Demo appointments, and appointments made of demo people (their records go with the demo).
 // Demo signatories in HR settings go too, unless HR has changed them since.
 export function removeAppointmentDemo(data, { users = new Set(), employees = new Set() } = {}) {
