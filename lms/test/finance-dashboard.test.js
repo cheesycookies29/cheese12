@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, TODAY } from './support.js';
-import { ageWords, dueWords, dayWord, plural, officesOf } from '../server/finance-dashboard.js';
+import { ageWords, dueWords, dayWord, plural, officesOf, depositDue } from '../server/finance-dashboard.js';
 
 const PW = 'password123';
 const status = (code) => (err) => err.status === code;
@@ -16,7 +16,7 @@ async function office(env) {
   const mk = (role, username, name) => admin.post('/api/finance/users', { role, username, name, password: PW, mustChangePassword: false });
   await mk('accountant', 'acct', 'Alma Accountant');
   await mk('budget', 'budget', 'Ben Budget');
-  await mk('cashier', 'cash', 'Cora Cashier');
+  const cashUser = await mk('cashier', 'cash', 'Cora Cashier');
   await mk('supply', 'supply', 'Sam Supply');
   await mk('approver', 'head', 'Hector Head');
   await admin.post('/api/admin/users', { role: 'teacher', username: 'teach', name: 'Tina Teacher', password: PW, mustChangePassword: false });
@@ -32,7 +32,7 @@ async function office(env) {
   const al = await budget.post('/api/finance/allotments', { fund: '01', pap: '310100100001000', cls: 'MOOE', ref: 'GARO-2026-001', amount: 600000, appropriationId: ap.id, date: '2026-01-05' });
   const item = await supply.post('/api/finance/items', { stockNo: 'OS-001', description: 'Bond paper, A4', unit: 'ream', code: '10404010' });
   const plan = await supply.post('/api/finance/ppmps', { office: 'CCS', fy: 2026, type: 'final', submit: true, items: [{ description: 'Bond paper, A4', unit: 'ream', qty: 100, unitCost: 250, mode: 'Small Value Procurement', quarter: 3, fund: '01', code: '50203010' }] });
-  return { admin, acct, budget, cash, supply, head, teach, supplier, al, item, plan };
+  return { admin, acct, budget, cash, supply, head, teach, supplier, al, item, plan, cashUser };
 }
 const dayOf = async (c) => (await c.get('/api/finance/dashboard')).day;
 
@@ -48,6 +48,18 @@ test('words: ages, due dates and days are said in words', () => {
   assert.equal(plural(1, 'order'), '1 order');
   assert.equal(plural(1200, 'receipt'), '1,200 receipts');
   assert.deepEqual(officesOf({ role: 'approver', permissions: ['finance.view', 'finance.approve'] }).includes('cash'), false);
+});
+
+test('deposit rule: a collection report due today is late, in words (the ATLAS home uses the same rule)', () => {
+  const today = '2026-12-17';
+  assert.deepEqual(depositDue('2026-12-16', 1, today), { due: '2026-12-17', left: 0, late: true, when: 'due today', whenNote: '', tone: 'late' });
+  const late = depositDue('2026-12-14', 1, today);
+  assert.equal(late.late, true);
+  assert.equal(late.when, '2 days late');
+  assert.equal(late.whenNote, 'due 15 December');
+  const soon = depositDue('2026-12-17', 1, today);
+  assert.equal(soon.late, false);
+  assert.equal(soon.when, 'due tomorrow');
 });
 
 test('approver: only documents to approve, the 3-day limit, an approval from the side sheet, then the empty state', async () => {
@@ -71,6 +83,10 @@ test('approver: only documents to approve, the 3-day limit, an approval from the
   assert.deepEqual(panel.actions.map((a) => a.post), [`/api/finance/ppmps/${f.plan.id}/approve`, `/api/finance/ppmps/${f.plan.id}/return`]);
   assert.equal(panel.actions[1].ask.name, 'reason', 'returning asks for the note the endpoint requires');
   assert.equal(panel.actions.filter((a) => a.primary).length, 1, 'one primary action');
+  // Approving changes the record at once: the button asks first, naming the plan and its amount.
+  assert.ok(panel.actions[0].label.endsWith('…'));
+  assert.match(panel.actions[0].confirm.text, /₱25,000\.00/);
+  assert.ok(!panel.actions[1].confirm, 'returning asks for its note instead');
 
   // Five days on, the plan is past the limit: the late group, red, the limit said once.
   now = new Date('2026-08-15T09:00:00');
@@ -134,8 +150,40 @@ test('budget: Box B with its coverage in the side sheet; a person with every off
   const order = { late: 0, today: 1, waiting: 2, plans: 3, close: 4 };
   const buckets = all.sheet.items.map((i) => order[i.bucket]);
   assert.deepEqual(buckets, [...buckets].sort((a, b) => a - b), 'grouped by time, not by office');
+  assert.equal(all.sheet.caps.late, 'Late');
+  // The sheet stays short: at most five lines, two from an office; "All N in <office>" for every office with more.
+  const shown = all.sheet.items.filter((i) => !i.folded);
+  assert.ok(shown.length <= 5);
+  for (const o of all.offices) assert.ok(shown.filter((i) => i.office === o).length <= 2, o);
+  for (const o of all.offices) {
+    const m = all.sheet.more.find((x) => x.office === o);
+    const n = all.sheet.items.filter((i) => i.office === o).length;
+    if (all.sheet.items.some((i) => i.office === o && i.folded)) assert.equal(m?.n, n, `All ${n} in ${o}`);
+    else assert.ok(!m);
+  }
   assert.ok(all.rail.length <= 3);
   // A document on the sheet is not said again as work passed on.
   const ids = new Set(all.sheet.items.map((i) => i.id.slice(-36)));
   assert.ok(all.sheet.passed.every((p) => p.lines.every((l) => !ids.has(l.id.slice(-36)))));
+});
+
+test('several collectors: "Collected today" is the office\'s total, with the person\'s own share under it; amounts of a million widen the margin', async () => {
+  const env = setup({ clock: () => new Date(`${TODAY}T10:00:00`) });
+  const f = await office(env);
+  await f.cash.post('/api/finance/booklets', { from: 2001, to: 2050, fund: '05', collectorId: f.cashUser.id, date: TODAY });
+  await f.cash.post('/api/finance/receipts', { fund: '05', payorName: 'Walk-in', date: TODAY, lines: [{ code: '40202010', amount: 150 }] });
+  const block = (day) => day.rail.find((b) => b.id === 'collected');
+  const mine = block(await dayOf(f.cash));
+  assert.equal(mine.parts[0].val.value, '₱150.00');
+  assert.ok(!mine.parts.some((p) => p.say?.text.startsWith('By you')), 'the only collector: no share to say');
+  const admin = block(await dayOf(f.admin));
+  assert.equal(admin.parts[0].val.value, '₱150.00', 'the office\'s total, not the administrator\'s own receipts');
+  assert.ok(admin.parts.some((p) => p.say?.text === 'By you: none yet.'));
+
+  // A plan of a million pesos: the approver's sheet takes the wide margin column.
+  assert.equal((await dayOf(f.head)).sheet.wide, false);
+  const stored = env.db.data.finPpmps.find((p) => p.id === f.plan.id);
+  Object.assign(stored.items[0], { qty: 5000, amount: 1250000 }); // a plan of 5,000 reams: ₱1,250,000.00
+  stored.total = 1250000;
+  assert.equal((await dayOf(f.head)).sheet.wide, true);
 });

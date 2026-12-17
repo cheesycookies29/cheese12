@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup } from './support.js';
-import { sheetFindings } from '../public/js/academic/views/dashboard-sheet.js';
+import { sheetFindings, averageWords } from '../public/js/academic/views/dashboard-sheet.js';
 
 const localToday = () => {
   const d = new Date();
@@ -113,4 +113,10 @@ test('the dean\'s grade-sheet side sheet: bands, pass count, average, how close 
   assert.equal(f.near, true, 'both failing grades are within 2 points of 75%');
   assert.deepEqual(f.failingByPercent, [[73, ['E']], [74, ['D']]]);
   assert.equal(sheetFindings(rows.map((r) => (r.name === 'D' ? { ...r, percent: 60 } : r)), 75).near, false);
+});
+
+test('students in trouble: 5.00 is failing in red, a worse-than-passing average in amber, both in words', () => {
+  assert.deepEqual(averageWords(5), { n: '5.00, failing', tone: 'late' });
+  assert.deepEqual(averageWords(4), { n: '4.00, below passing', tone: 'soon' });
+  assert.deepEqual(averageWords(3.25), { n: '3.25, below passing', tone: 'soon' });
 });

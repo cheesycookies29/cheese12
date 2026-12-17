@@ -53,6 +53,19 @@ export const ageWords = (hours) => {
 };
 // In days from today: "in 14 days", "tomorrow", "today", "3 days late".
 export const dueWords = (days) => (days < 0 ? `${plural(-days, 'day')} late` : days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${plural(days, 'day')}`);
+// When a collection report must be at the bank: deposited intact within the setting's days of the report. Due
+// today counts as late, as on every dashboard ("due today", red). The ATLAS home says the same line with this rule:
+// depositDue('2026-12-16', 1, '2026-12-17') → { due: '2026-12-17', left: 0, late: true, when: 'due today', tone: 'late' }.
+export function depositDue(reportDate, depositDays, today) {
+  const due = addDays(reportDate, depositDays);
+  const left = daysBetween(today, due);
+  return {
+    due, left, late: left <= 0,
+    when: left < 0 ? `${plural(-left, 'day')} late` : left === 0 ? 'due today' : `due ${dayWord(due, today)}`,
+    whenNote: left < 0 ? `due ${dayMonth(due)}` : '',
+    tone: left <= 0 ? 'late' : 'soon',
+  };
+}
 // A unit in the plural: "boxes", "reams", "pieces".
 const units = (u) => (/(s|x|z|ch|sh)$/.test(u) ? `${u}es` : `${u}s`);
 const monthOf = (ym) => MONTHS[Number(ym.slice(5, 7)) - 1];
@@ -175,22 +188,22 @@ export function dashboardFor(fx, user, { campusId = null } = {}) {
     if (may('finance.collect')) {
       // Collection reports not yet deposited: deposited intact within the setting's days.
       for (const c of D.finRcds.filter((x) => !x.deposit).sort((a, b) => a.date.localeCompare(b.date))) {
-        const due = addDays(c.date, S.depositDays);
-        const left = daysBetween(t, due);
+        const rule = depositDue(c.date, S.depositDays, t);
+        const { due, left } = rule;
         const bank = S.bankAccounts.find((b) => b.fund === c.fund);
         toSettle += c.total;
         const receipts = D.finReceipts.filter((r) => r.rcdId === c.id).sort((a, b) => a.no.localeCompare(b.no));
         const later = D.finReceipts.filter((r) => r.status === 'issued' && !r.rcdId && r.fund === c.fund && r.collectorId === c.collectorId);
         const jev = fx.byId(D.finJournals, c.journalId)?.jevNo || '';
         add({
-          id: `rcd-${c.id}`, office: 'cash', kind: 'deposit', bucket: left <= 0 ? 'late' : 'today', sort: left - 1000, // the bank first: collections go in intact
-          amount: c.total, fig: peso(c.total), title: `Deposit collection report ${c.no}`,
-          detail: `Reported ${dayWord(c.date, t)}${bank ? ` · goes to ${bank.name} intact` : ' · deposited intact'} ${S.depositDays === 1 ? 'by the next day' : `within ${plural(S.depositDays, 'day')}`}`,
-          when: left < 0 ? `${plural(-left, 'day')} late` : left === 0 ? 'due today' : `due ${dayWord(due, t)}`, whenNote: left < 0 ? `due ${dayMonth(due)}` : '', tone: left <= 0 ? 'late' : 'soon',
+          id: `rcd-${c.id}`, office: 'cash', kind: 'deposit', bucket: rule.late ? 'late' : 'today', sort: left - 1000, // the bank first: collections go in intact
+          amount: c.total, fig: peso(c.total), title: 'Collection report to deposit',
+          detail: `Report ${c.no}, made ${dayWord(c.date, t)}${bank ? ` · goes to ${bank.name} intact` : ' · deposited intact'} ${S.depositDays === 1 ? 'by the next day' : `within ${plural(S.depositDays, 'day')}`}`,
+          when: rule.when, whenNote: rule.whenNote, tone: rule.tone,
           href: `#/rcds/${c.id}`, panel: `rcd-${c.id}`,
         });
         panels.push({
-          id: `rcd-${c.id}`, fig: peso(c.total), title: `Deposit collection report ${c.no}`,
+          id: `rcd-${c.id}`, fig: peso(c.total), title: `Collection report ${c.no} to deposit`,
           why: left < 0 ? `${plural(-left, 'day')} late: collections are deposited intact within ${plural(S.depositDays, 'day')} of the report.` : left === 0 ? `Due at the bank today: collections are deposited intact within ${plural(S.depositDays, 'day')} of the report.` : `Due at the bank ${dayWord(due, t)}.`,
           whyLate: left <= 0,
           parts: [
@@ -249,7 +262,7 @@ export function dashboardFor(fx, user, { campusId = null } = {}) {
             return { id: `incoming-${d.id}`, quiet: true, one: true, amount: d.net, fig: peso(d.net), title: d.no ? `DV ${d.no}` : 'Voucher not yet numbered', detail: `${fx.cardName(d.payeeId)} · ${d.mode === 'ada' ? 'LDDAP-ADA' : d.mode === 'check' || d.mode === 'bank' ? `${fx.cashAccount(d.fund, d.mode, d.bankId) === ACCT.cashMds ? 'MDS check' : 'check'}` : d.mode}`, when: w ? withWhom(w.office) : d.status === 'certified' ? 'for approval' : 'for certification', whenNote: w ? ageWords(w.hours) : '', href: `#/dvs/${d.id}` };
           }),
         });
-      } else if (!toPay.length) {
+      } else if (!toPay.length && offices.length === 1) {
         notes.push({ office: 'cash', text: 'No approved voucher is waiting to be paid, and none is on its way.' });
       }
       if (lapseSoon) notes.push({ office: 'cash', late: true, strong: lapseWords, text: 'Checks and ADAs paid from it must be issued before then.', key: 'nca' });
@@ -337,7 +350,7 @@ export function dashboardFor(fx, user, { campusId = null } = {}) {
     const out = D.finDvs.filter((d) => d.status === 'certified' || d.status === 'approved');
     if (out.length) {
       passed.push({
-        office: 'accounts', strong: 'Certified by your office, not yet paid:', intro: '',
+        office: 'accounts', strong: '', intro: 'Certified by your office, not yet paid:',
         lines: out.map((d) => {
           const w = where('dv', d);
           return { id: `out-${d.id}`, quiet: true, one: true, amount: d.gross, fig: peso(d.gross), title: `DV ${d.no}`, detail: `${fx.cardName(d.payeeId)} · certified ${dayMonth(leftOffice('dv', d, 'ACCOUNTING', d.certifiedBy?.at || d.date).slice(0, 10))}`, when: w ? withWhom(w.office) : d.status === 'approved' ? 'to pay' : 'for approval', whenNote: w ? ageWords(w.hours) : '', href: `#/dvs/${d.id}` };
@@ -408,7 +421,7 @@ export function dashboardFor(fx, user, { campusId = null } = {}) {
     const sent = D.finRealignments.filter((r) => r.status === 'submitted' && r.preparedBy?.userId === user.id);
     if (sent.length) {
       passed.push({
-        office: 'budget', strong: 'Sent by you, not yet approved:', intro: '',
+        office: 'budget', strong: '', intro: 'Sent by you, not yet approved:',
         lines: sent.map((r) => ({ id: `sent-${r.id}`, quiet: true, one: true, amount: r.amount, fig: peso(r.amount), title: `Realignment ${r.no}`, detail: `To ${r.to.papName} ${r.to.cls}, for ${lower1(r.reason)}`, when: withWhom('HEAD'), whenNote: ageWords(ageOf(r.createdAt, r.date)), href: `#/realignments/${r.id}` })),
       });
     }
@@ -443,7 +456,7 @@ export function dashboardFor(fx, user, { campusId = null } = {}) {
       context: `Prepared by ${o.createdBy}${o.requestedBy?.name ? `, requested by ${o.requestedBy.name}` : ''}.`,
       parts,
       actions: ok
-        ? [{ label: 'Certify and obligate', post: `/api/finance/obligations/${o.id}/obligate`, body: {}, primary: true, done: 'Obligated' }, { label: 'Open the request', href: `#/obligations/${o.id}` }]
+        ? [{ label: 'Certify and obligate…', post: `/api/finance/obligations/${o.id}/obligate`, body: {}, primary: true, done: 'Obligated', confirm: { title: 'Certify and obligate', ok: 'Certify and obligate', text: `Certify Box B and obligate ${peso(o.amount)} for ${fx.cardName(o.payeeId)}? It is charged against the allotment at once.` } }, { label: 'Open the request', href: `#/obligations/${o.id}` }]
         : [{ label: 'Open the request', href: `#/obligations/${o.id}`, primary: true }, { label: 'Close', close: true }],
     };
   }
@@ -541,7 +554,7 @@ export function dashboardFor(fx, user, { campusId = null } = {}) {
     }
     if (up.length) {
       passed.push({
-        office: 'supply', strong: 'Sent up, not yet approved,', introSum: '{sum}:',
+        office: 'supply', strong: '', introSum: 'Sent up, not yet approved, {sum} in all:',
         lines: up.sort((a, b) => b.h - a.h).map((u) => ({ id: u.id, quiet: true, one: true, amount: u.amount, fig: peso(u.amount), title: u.title, detail: u.detail, when: u.w && u.w.office !== 'SUPPLY' ? withWhom(u.w.office) : withWhom('HEAD'), whenNote: ageWords(u.h), href: u.href })),
       });
     }
@@ -569,10 +582,8 @@ export function dashboardFor(fx, user, { campusId = null } = {}) {
         { say: { text: `${peso(ld.amount)} if the rest came today: one tenth of 1% of ${peso(value)}, ${peso(ld.perDay)} a day for ${plural(late, 'day')}${ld.capReached ? ', which reaches the 10% limit of the order' : ''}. It is deducted when the rest is accepted.`, tone: 'late' } },
         ...(dvs.length ? [{ h: 'Paid on the delivered part' }, { rows: dvs.map((d) => { const w = where('dv', d); return { title: d.no ? `DV ${d.no}` : 'Voucher not yet numbered', detail: `${d.status === 'paid' ? `paid ${dayMonth(d.paidDate)}` : w ? `${withWhom(w.office)} for ${ageWords(w.hours)}` : d.status}`, n: peso(d.gross) }; }) }] : []),
       ],
-      actions: [
-        ...(may('finance.inventory') ? [{ label: 'Receive the delivery', href: `#/pos/${o.id}`, primary: true }] : []),
-        { label: 'Open the order', href: `#/pos/${o.id}`, primary: !may('finance.inventory') },
-      ],
+      // One way in: the order's screen, where the delivery is inspected and accepted (it has no link straight to that form).
+      actions: [{ label: may('finance.inventory') ? 'Receive the delivery' : 'Open the order', href: `#/pos/${o.id}`, primary: true }, { label: 'Close', close: true }],
     };
   }
 
@@ -664,7 +675,7 @@ export function dashboardFor(fx, user, { campusId = null } = {}) {
           ...(owed.length ? [{ h: 'Not in this voucher' }, { say: { text: `${owed.map((l) => `${plural(l.left, l.unit)} of ${lower1(l.description.split(',')[0])}, ${peso(round2(l.left * l.unitCost))}`).join('; ')}, ${owed.length === 1 && owed[0].left !== 1 ? 'are' : 'is'} still owed by the supplier and will be paid on a later voucher.` } }] : []),
           ...(mds && lapseSoon ? [{ h: 'If it waits' }, { say: { text: `It is paid from the NCA that lapses on ${dayMonth(lapse.until)}, ${dueWords(lapse.days)}; what is not paid by then goes back to the Treasury.`, tone: 'late' } }] : []),
         ],
-        actions: [{ label: 'Approve for payment', post: `/api/finance/dvs/${d.id}/approve`, body: {}, primary: true, done: 'Approved for payment' }, { label: 'Open the voucher', href: `#/dvs/${d.id}` }],
+        actions: [{ label: 'Approve for payment…', post: `/api/finance/dvs/${d.id}/approve`, body: {}, primary: true, done: 'Approved for payment', confirm: { title: 'Approve for payment', ok: 'Approve for payment', text: `Approve DV ${d.no} for payment: ${peso(d.gross)} to ${fx.cardName(d.payeeId)}${d.net !== d.gross ? `, ${peso(d.net)} net` : ''}? The cashier can then ${d.mode === 'ada' ? 'pay it' : 'issue the check'}.` } }, { label: 'Open the voucher', href: `#/dvs/${d.id}` }],
       };
     }
     if (x.kind === 'pr') {
@@ -679,7 +690,7 @@ export function dashboardFor(fx, user, { campusId = null } = {}) {
           { rows: d.items.map((i) => ({ title: i.description, detail: `${i.qty} ${i.unit} at ${peso(i.unitCost)}`, n: peso(i.amount) })) },
           ...(over ? [{ h: 'The office\'s plan' }, { say: { text: `The whole plan of ${officeName(d.office)}, ${peso(pv.planned)}, is ${peso(over)} over its allocation of ${peso(pv.allocated)}. This request is within its approved PPMP.`, tone: 'soon' } }] : []),
         ],
-        actions: [{ label: 'Approve the request', post: `/api/finance/prs/${d.id}/approve`, body: {}, primary: true, done: 'Approved' }, { label: 'Open the request', href: `#/prs/${d.id}` }],
+        actions: [{ label: 'Approve the request…', post: `/api/finance/prs/${d.id}/approve`, body: {}, primary: true, done: 'Approved', confirm: { title: 'Approve the purchase request', ok: 'Approve', text: `Approve PR ${d.no}, ${peso(d.total)} for ${officeName(d.office)}? The supply office can then buy what it asks for.` } }, { label: 'Open the request', href: `#/prs/${d.id}` }],
       };
     }
     if (x.kind === 'ppmp') {
@@ -695,7 +706,7 @@ export function dashboardFor(fx, user, { campusId = null } = {}) {
           { h: 'If it waits' },
           { say: { text: 'The office cannot raise purchase requests against this plan, and the supply office cannot put it in the annual procurement plan, until you approve it.' } },
         ],
-        actions: [{ label: 'Approve the plan', post: `/api/finance/ppmps/${d.id}/approve`, body: {}, primary: true, done: 'Approved' }, { label: 'Return with a note', post: `/api/finance/ppmps/${d.id}/return`, ask: { name: 'reason', label: 'What is to be corrected?' }, done: 'Returned to the office' }],
+        actions: [{ label: 'Approve the plan…', post: `/api/finance/ppmps/${d.id}/approve`, body: {}, primary: true, done: 'Approved', confirm: { title: 'Approve the procurement plan', ok: 'Approve', text: `Approve ${d.no} of ${d.officeName}, ${peso(d.total)}? The office can then raise purchase requests against it.` } }, { label: 'Return with a note', post: `/api/finance/ppmps/${d.id}/return`, ask: { name: 'reason', label: 'What is to be corrected?' }, done: 'Returned to the office' }],
       };
     }
     if (x.kind === 'realignment') {
@@ -703,14 +714,14 @@ export function dashboardFor(fx, user, { campusId = null } = {}) {
         ...base, why,
         context: `Prepared by ${d.preparedBy?.name || 'the budget office'}.`,
         parts: [{ kv: [['From', `${d.from.ref} · ${d.from.papName}, ${d.from.cls}`], ['To', `${d.to.ref} · ${d.to.papName}, ${d.to.cls}`], ['Amount', peso(d.amount)], ['Why', d.reason], d.basis?.label ? ['Basis', d.authority || d.basis.label] : null].filter(Boolean) }],
-        actions: [{ label: 'Approve the realignment', post: `/api/finance/realignments/${d.id}/approve`, body: {}, primary: true, done: 'Approved' }, { label: 'Open it', href: `#/realignments/${d.id}` }],
+        actions: [{ label: 'Approve the realignment…', post: `/api/finance/realignments/${d.id}/approve`, body: {}, primary: true, done: 'Approved', confirm: { title: 'Approve the realignment', ok: 'Approve', text: `Approve realignment ${d.no}? ${peso(d.amount)} moves from ${d.from.papName} ${d.from.cls} to ${d.to.papName} ${d.to.cls}.` } }, { label: 'Open it', href: `#/realignments/${d.id}` }],
       };
     }
     if (x.kind === 'po') {
       return {
         ...base, why,
         parts: [{ kv: [['Supplier', fx.cardName(d.supplierId)], ['For', officeName(d.office)], ['Mode', d.mode], ['Delivery', d.deliveryDate ? `by ${dayMonth(d.deliveryDate)}` : 'not set']] }, { h: 'What is ordered' }, { rows: d.items.map((i) => ({ title: i.description, detail: `${i.qty} ${i.unit} at ${peso(i.unitCost)}`, n: peso(i.amount) })) }],
-        actions: [{ label: 'Approve the order', post: `/api/finance/pos/${d.id}/approve`, body: {}, primary: true, done: 'Approved' }, { label: 'Open the order', href: `#/pos/${d.id}` }],
+        actions: [{ label: 'Approve the order…', post: `/api/finance/pos/${d.id}/approve`, body: {}, primary: true, done: 'Approved', confirm: { title: 'Approve the purchase order', ok: 'Approve', text: `Approve PO ${d.no}, ${peso(d.total)} to ${fx.cardName(d.supplierId)}? The order can then be served on the supplier.` } }, { label: 'Open the order', href: `#/pos/${d.id}` }],
       };
     }
     if (x.kind === 'iirusp') {
@@ -719,7 +730,7 @@ export function dashboardFor(fx, user, { campusId = null } = {}) {
         ...base, why,
         context: `Reported by ${d.reportedBy || 'the supply office'}; inspected by ${d.inspectedBy || 'the inspection committee'}${d.inspectedOn ? ` on ${dayMonth(d.inspectedOn)}` : ''}.`,
         parts: [{ say: { text: d.reason } }, { h: 'The items' }, { rows: its.map((i) => ({ title: `${i.propertyNo} · ${i.description}`, detail: `${i.modeLabel}${i.appraised ? `, appraised ${peso(i.appraised)}` : ''} · ${i.remarks || `acquired ${dayMonth(i.acquired)}`}`, n: peso(i.cost) })) }],
-        actions: [{ label: 'Approve the disposal', post: `/api/finance/iirusps/${d.id}/approve`, body: {}, primary: true, done: 'Approved' }, { label: 'Do not approve', post: `/api/finance/iirusps/${d.id}/reject`, ask: { name: 'reason', label: 'Why is it not approved?' }, done: 'Not approved' }],
+        actions: [{ label: 'Approve the disposal…', post: `/api/finance/iirusps/${d.id}/approve`, body: {}, primary: true, done: 'Approved', confirm: { title: 'Approve the disposal', ok: 'Approve', text: `Approve IIRUSP ${d.no}: ${plural(its.length, 'item')}, ${peso(round2(sum(its, (i) => i.cost)))} at cost, to be disposed of? They leave the property records once disposed.` } }, { label: 'Do not approve', post: `/api/finance/iirusps/${d.id}/reject`, ask: { name: 'reason', label: 'Why is it not approved?' }, done: 'Not approved' }],
       };
     }
     return { ...base, why, parts: [{ say: { text: x.detail } }], actions: [{ label: 'Open it', href: x.href, primary: true }, { label: 'Close', close: true }] };
@@ -735,17 +746,23 @@ export function dashboardFor(fx, user, { campusId = null } = {}) {
 
   if (offices.includes('cash')) {
     if (may('finance.collect')) {
-      const today = D.finReceipts.filter((r) => r.date === t && r.status === 'issued' && r.collectorId === user.id).sort((a, b) => b.no.localeCompare(a.no));
-      const prevDay = D.finReceipts.filter((r) => r.status === 'issued' && r.collectorId === user.id && r.date < t).map((r) => r.date).sort().at(-1);
-      const prev = prevDay ? D.finReceipts.filter((r) => r.date === prevDay && r.status === 'issued' && r.collectorId === user.id) : [];
+      // The office's collections (every collector's receipts, as All receipts lists them); when others collect too,
+      // the person's own share is said under it, so "Collected today" is never read as one person's figure.
+      const issued = D.finReceipts.filter((r) => r.status === 'issued');
+      const today = issued.filter((r) => r.date === t).sort((a, b) => b.no.localeCompare(a.no));
+      const mineToday = today.filter((r) => r.collectorId === user.id);
+      const others = today.some((r) => r.collectorId !== user.id);
+      const prevDay = issued.filter((r) => r.date < t).map((r) => r.date).sort().at(-1);
+      const prev = prevDay ? issued.filter((r) => r.date === prevDay) : [];
       const modes = [...new Set(today.map((r) => r.mode))];
       rail.push({
         office: 'cash', rank: 1, block: {
           id: 'collected', title: 'Collected today', link: { href: '#/receipts', label: 'All receipts' },
           parts: [
             { val: { value: peso(sum(today, (r) => r.total)), unit: today.length ? `${plural(today.length, 'receipt')}${modes.length === 1 ? `, ${modes[0] === 'cash' ? 'cash' : modes[0]}` : ''}` : 'no receipts yet' } },
+            others ? { say: { text: mineToday.length ? `By you: ${peso(sum(mineToday, (r) => r.total))} on ${plural(mineToday.length, 'receipt')}.` : 'By you: none yet.' } } : null,
             prevDay ? { say: { text: `${prevDay === addDays(t, -1) ? 'Yesterday' : `On ${dayMonth(prevDay)}`} ${peso(sum(prev, (r) => r.total))} on ${plural(prev.length, 'receipt')}.` } } : null,
-            today.length ? { rows: today.slice(0, 5).map((r) => ({ title: `O.R. ${r.no}`, detail: `${r.payorName} · ${feeWords(r.lines[0]?.description || '')}`, n: peso(r.total), href: `#/print/or/${r.id}` })) } : null,
+            today.length ? { rows: today.slice(0, offices.length > 1 ? 3 : 5).map((r) => ({ title: `O.R. ${r.no}`, detail: `${r.payorName} · ${feeWords(r.lines[0]?.description || '')}`, n: peso(r.total), href: `#/print/or/${r.id}` })) } : null,
           ].filter(Boolean),
         },
       });
@@ -984,16 +1001,38 @@ export function dashboardFor(fx, user, { campusId = null } = {}) {
     return { ...p, lines, intro: p.introSum ? p.introSum.replace('{sum}', peso(round2(sum(lines, (l) => l.amount)))) : p.intro };
   }).filter((p) => {
     if (p.lines.length) return true;
-    if (p.strong && p.office === 'cash') notes.unshift({ office: 'cash', text: p.strong });
+    // "No approved voucher is waiting to be paid." is the cashier's own sheet's sentence (not said on a sheet of several offices).
+    if (p.strong && p.office === 'cash' && !several) notes.unshift({ office: 'cash', text: p.strong });
     return false;
   });
   const OFFICE_WHERE = { cash: 'Cashier', accounts: 'Accounting', budget: 'Budget', supply: 'Supply', approve: 'To approve' };
+  const OFFICE_TITLE = { cash: 'Waiting at the cashier', accounts: 'Waiting in accounting', budget: 'Waiting in the budget office', supply: 'Waiting in supply and property', approve: 'Waiting for your approval' };
   if (several) for (const i of items) i.where = OFFICE_WHERE[i.office];
+  // The sheet stays short enough to read in one window: the most urgent lines (late first), at most two from each
+  // office when there are several, and "All N in <office>" for the rest (a side sheet lists each office's lines).
+  const MAX_LINES = several ? 5 : 8;
+  const PER_OFFICE = several ? 2 : Infinity;
+  const shownOf = {};
+  let shownN = 0;
+  for (const i of items) {
+    const k = shownOf[i.office] || 0;
+    i.folded = !(shownN < MAX_LINES && k < PER_OFFICE);
+    if (!i.folded) {
+      shownN++;
+      shownOf[i.office] = k + 1;
+    }
+  }
+  const more = !items.some((i) => i.folded) ? [] : several
+    ? offices.filter((o) => items.some((i) => i.office === o && i.folded)).map((o) => {
+      const mine = items.filter((i) => i.office === o);
+      return { id: `more-${o}`, office: o, n: mine.length, late: mine.filter((i) => i.bucket === 'late').length, label: o === 'approve' ? `All ${mine.length} to approve` : `All ${mine.length} in ${OFFICE_WHERE[o]}`, title: OFFICE_TITLE[o] };
+    })
+    : [{ id: 'more-all', office: '', n: items.length, late: items.filter((i) => i.bucket === 'late').length, label: `All ${items.length} waiting`, title: 'Waiting for you' }];
   const onlyApprove = offices.length === 1 && offices[0] === 'approve';
   const caps = onlyApprove
     ? { late: `Past the ${limitDays}-day limit`, waiting: 'Within the limit' }
     : {
-      late: items.some((i) => i.bucket === 'late' && i.when === 'due today') ? 'Late or due today' : items.filter((i) => i.bucket === 'late').every((i) => i.office === 'accounts') ? 'Past due' : 'Late',
+      late: 'Late', // due today included (the deposit says "due today" in red)
       today: 'Today',
       waiting: items.filter((i) => i.bucket === 'waiting').every((i) => i.kind === 'obligate') ? 'To certify' : 'Waiting',
       plans: 'Plans above their allocation',
@@ -1021,7 +1060,9 @@ export function dashboardFor(fx, user, { campusId = null } = {}) {
     head: headAction(offices, may),
     sheet: {
       title: onlyApprove ? 'Waiting for your approval' : 'Waiting for you', sum: sum2, amounts: items.some((i) => i.amount != null) || passed.some((p) => p.lines.length),
-      caps, items, passed: passedOut.map(({ introSum, ...p }) => p), notes: sheetNotes, next: nextThing,
+      caps, items, more, passed: passedOut.map(({ introSum, ...p }) => p), notes: sheetNotes, next: nextThing,
+      // Amounts of a million pesos or more need the wider margin column.
+      wide: [...items.filter((i) => !i.folded), ...passedOut.flatMap((p) => p.lines)].some((i) => Math.abs(Number(i.amount) || 0) >= 1e6),
       empty: onlyApprove ? { title: 'Nothing waits for your approval.', text: nextThing || 'When an office sends you a document to approve, it shows here, oldest first.' } : null,
     },
     rail: railBlocks, below: belowBlocks, panels,

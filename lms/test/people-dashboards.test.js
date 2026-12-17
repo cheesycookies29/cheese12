@@ -37,6 +37,10 @@ test('HR dashboard: the work waiting for HR, with the facts its panels show', as
   assert.equal(p.filled + p.vacant + p.unfunded, p.items, 'every item is filled, vacant or unfunded');
   assert.ok(p.vacancies.every((v) => v.itemNo && 'posted' in v));
   assert.ok(d.work.notIn.every((x) => x.name && x.why));
+  // A request is never filed on a day still to come (the side sheet says "Asked on …").
+  assert.ok(d.work.requests.every((r) => !r.filedOn || r.filedOn <= '2026-12-17'), 'no request is filed after today');
+  const mark = d.work.requests.find((r) => r.name === 'Mark Torres');
+  assert.equal(mark.filedOn, '2026-12-17');
 });
 
 test('HR dashboard: an account sees only the parts its permissions open', async () => {
@@ -57,6 +61,7 @@ test('Payroll dashboard: drafts past their date, runs not sent to Finance, remit
   assert.deepEqual(p.remit.map((x) => [x.due, x.daysLeft, x.total]), [['2026-06-10', -190, 6075.25], ['2026-12-10', -7, 183224.41], ['2027-01-10', 24, 179061.93]]);
   for (const x of p.remit) assert.equal(Math.round(x.agencies.reduce((n, g) => n + g.total, 0) * 100) / 100, x.total, 'the agencies add up to the total');
   assert.deepEqual(p.latest.checks.held.map((h) => [h.name, h.deduction, h.amount]), [['Manalo, Teresita', 'Cooperative', 7000]]);
+  assert.ok(p.latest.checks.held.every((h) => h.reason && !/GAA/.test(h.reason)), 'the reason is in plain words, without the law\'s acronym');
   assert.deepEqual([p.period.start, p.period.end, p.period.workDays, p.period.workDayNo], ['2026-12-16', '2026-12-31', 10, 2]);
   assert.deepEqual(p.period.holidays.map((h) => h.date), ['2026-12-25', '2026-12-30']);
   assert.equal(p.period.pendingRequests.length, 2);
@@ -110,4 +115,31 @@ test('My day: right after clocking in, the open day counts minutes, not a whole 
   now = new Date('2026-12-17T14:19:00');
   s = await staff.get('/api/hris/me/day');
   assert.equal(s.period.workedMinutes - before, 60);
+});
+
+test('People day sheets: one caption for late work, a confirm before a record changes, plain words', async () => {
+  const fs = await import('node:fs');
+  const read = (f) => fs.readFileSync(new URL(`../public/js/hris/views/${f}`, import.meta.url), 'utf8');
+  const hr = read('dashboard.js');
+  const pay = read('payroll-dashboard.js');
+  const me = read('self.js');
+  for (const [name, src] of [['HR', hr], ['Payroll', pay]]) {
+    assert.match(src, /group\('Late', /, `${name}: the late group's caption is "Late"`);
+    assert.doesNotMatch(src, /'Overdue'|Past their date/, name);
+    assert.match(src, /loadingSheet\(/, `${name}: the sheet says it is reading`);
+    assert.match(src, /failedSheet\(/, `${name}: and says when it could not be read`);
+  }
+  // HR Approve asks first and its label says so; the side sheet repeats the line's figure and title.
+  assert.match(hr, /btn\('Approve…'/);
+  assert.match(hr, /confirmDialog\(`Approve /);
+  assert.match(hr, /fig: requestFig\(r\),\s+title: requestTitle\(r\),[\s\S]+fig: requestFig\(r\),\s+title: requestTitle\(r\),/);
+  // Payroll: a remittance line opens its own side sheet (its own figure), not the run's.
+  assert.match(pay, /opens: `remit-\$\{x\.runId\}`/);
+  assert.match(pay, /id: `remit-\$\{x\.runId\}`,\s+fig: money\(x\.total\)/);
+  // My day: Clock out before the shift's end asks first, and the focus goes to what the press did.
+  assert.match(me, /'Clock out…'/);
+  assert.match(me, /title: 'Clock out before your shift ends'/);
+  assert.match(me, /focusResult\(el\)/);
+  const myDay = me.slice(me.indexOf('export async function meHomeView'), me.indexOf('export async function meAttendanceView'));
+  assert.doesNotMatch(myDay.replace(/merf[A-Za-z]*|'merf'|MERF_REASON_MAX/g, ''), /MERF/, 'My day says "missing time entries", not MERF');
 });

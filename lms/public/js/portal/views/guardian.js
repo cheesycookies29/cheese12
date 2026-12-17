@@ -8,7 +8,7 @@ import { icon } from '../../icons.js';
 import { GUARDIAN_VIEWS } from '/shared/guardians.js';
 import { classLabel, gradeText, has } from '../common.js';
 import { timetable } from './schedule.js';
-import { dash, head, grid, rail, sheet, group, line, empty as nothingWaits, note, block, say, rows, dates, bars, btn, kv, panel, layerHref, wireLayers, ageWords, dueWords, plural, daysBetween } from '../../dash.js';
+import { dash, head, grid, rail, sheet, group, line, empty as nothingWaits, note, block, say, rows, dates, bars, btn, kv, panel, layerHref, wireLayers, ageWords, dueWords, plural, daysBetween, loadingSheet, failedSheet } from '../../dash.js';
 import { greeting, asOf, shortId, pct as percent, times, listWords, groupBy, localDay, addDaysTo, noClassRuns, noClassRow, dayWord, daysAgo, dayMonth, longDate, shortDay, time, timeRange } from './home.js';
 
 const VIEW = Object.fromEntries(GUARDIAN_VIEWS.map((v) => [v.id, v]));
@@ -37,7 +37,22 @@ function figures(c) {
 // Your students (the guardian's home): the day sheet. One "Worth a look" sheet across every linked student, each line
 // led by the student's name; each student's figures on the desk; grades by class below. Only what each link shares.
 export async function guardianHomeView(el, params, query) {
-  const d = await api.get('/api/guardian/home');
+  // While the page reads (after a moment, so a quick read does not flicker), and when it cannot be read: the head
+  // stays and the sheet says so.
+  const hour = new Date().getHours();
+  const title0 = `${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}, ${ctx.user.name.split(' ')[0]}`;
+  const context0 = ctx.info.branding.schoolName;
+  const slow = setTimeout(() => !el.childElementCount && mount(el, loadingSheet(title0, { context: context0, sheetTitle: 'Worth a look' })), 150);
+  let d;
+  try {
+    d = await api.get('/api/guardian/home');
+  } catch (err) {
+    if (err?.status === 401) throw err; // signed out: the app frame asks to sign in again
+    mount(el, failedSheet(title0, err?.status ? err.message : 'ATLAS could not reach the server', { context: context0, sheetTitle: 'Worth a look' }));
+    return () => {};
+  } finally {
+    clearTimeout(slow);
+  }
   const T = d.today;
   const now = d.now;
   const school = ctx.info.branding.schoolName;
@@ -53,7 +68,14 @@ export async function guardianHomeView(el, params, query) {
     return () => {};
   }
 
-  const clsId = (c, sectionId) => `cls-${shortId(c.student.id)}-${shortId(sectionId)}`;
+  // A class's side sheet, per kind of line that opens it, so the sheet repeats that line's figure: 'cls' (the running
+  // grade), 'late' (work past the due date), 'due' (work due this week), 'abs' (absences or times late).
+  const wanted = new Map(); // id → { c, sectionId, kind, fig, title }
+  const clsId = (c, sectionId, kind = 'cls', fig = '', title = '') => {
+    const id = `${kind}-${shortId(c.student.id)}-${shortId(sectionId)}`;
+    if (!wanted.has(id)) wanted.set(id, { c, sectionId, kind, fig, title });
+    return id;
+  };
   const reqId = (r) => `req-${shortId(r.id)}`;
   const label = (s) => `${s.course.code} ${s.name}`;
   const hasPanel = (c) => ['grades', 'activities', 'attendance'].some((v) => c.views.includes(v));
@@ -81,7 +103,7 @@ export async function guardianHomeView(el, params, query) {
       if (late.length) {
         const worst = late[0];
         behind.push(line({
-          fig: late.length, title: late.length === 1 ? 'Activity past the due date' : 'Activities past the due date', where: who, opens: clsId(c, k.class.id),
+          fig: late.length, title: late.length === 1 ? 'Activity past the due date' : 'Activities past the due date', where: who, opens: clsId(c, k.class.id, 'late', String(late.length), `${late.length === 1 ? 'Activity' : 'Activities'} past the due date`),
           detail: `${label(k.class)} · ${listWords(late.map((a) => a.title))} · ${late.some((a) => a.state === 'overdue') ? 'late work is still accepted' : 'not handed in'}`,
           when: `${plural(daysBetween(worst.dueAt.slice(0, 10), T), 'day')} late`, whenNote: late.length > 1 ? 'the first' : '', tone: 'late',
         }));
@@ -92,7 +114,7 @@ export async function guardianHomeView(el, params, query) {
         const verb = (list) => (list.every((a) => a.kind === 'quiz') ? (list.length > 1 ? 'close' : 'closes') : list.length > 1 ? 'are due' : 'is due');
         const days = Object.entries(byDay).map(([day, list], i) => `${listWords(list.map((a) => a.title.split(':')[0]))}${i ? '' : ` ${verb(list)}`} ${dayWord(T, day)}`);
         dueSoon.push(line({
-          fig: due.length, title: due.length === 1 ? 'Activity to hand in' : 'Activities to hand in', where: who, opens: hasPanel(c) ? clsId(c, k.class.id) : '', href: `#/children/${c.student.id}/activities`,
+          fig: due.length, title: due.length === 1 ? 'Activity to hand in' : 'Activities to hand in', where: who, opens: hasPanel(c) ? clsId(c, k.class.id, 'due', String(due.length), `${due.length === 1 ? 'Activity' : 'Activities'} to hand in`) : '', href: `#/children/${c.student.id}/activities`,
           detail: `${label(k.class)} · ${due.length === 1 ? `${due[0].title}, ${due[0].kind === 'quiz' ? 'closes' : 'due'} ${longDate(due[0].dueAt)}` : days.join('; ')}`,
           when: dueWords(daysBetween(T, due[0].dueAt.slice(0, 10))), whenNote: due.length > 1 ? 'the first' : '',
         }));
@@ -106,17 +128,17 @@ export async function guardianHomeView(el, params, query) {
       const lates = marks.filter((x) => x.status === 'late');
       const absents = marks.filter((x) => x.status === 'absent');
       const sections = [...new Set(marks.map((x) => x.sectionId))];
-      const target = sections.length === 1 ? { opens: clsId(c, sections[0]) } : { href: `#/children/${c.student.id}/attendance` };
+      const target = (n, title) => (sections.length === 1 ? { opens: clsId(c, sections[0], 'abs', String(n), title) } : { href: `#/children/${c.student.id}/attendance` });
       const when = (list) => list.map((x) => x.date).sort().at(-1);
       if (absents.length) {
         (absents.length >= d.absenceAlert ? behind : goodToKnow).push(line({
-          fig: absents.length, title: absents.length === 1 ? 'Absence from class' : 'Absences from class', where: who, ...target,
+          fig: absents.length, title: absents.length === 1 ? 'Absence from class' : 'Absences from class', where: who, ...target(absents.length, absents.length === 1 ? 'Absence from class' : 'Absences from class'),
           detail: `${sections.length === 1 ? `${label(absents[0].cls)} · ` : ''}${listWords(absents.map((x) => longDate(x.date)).reverse())}${lates.length ? `. Late ${times(lates.length)}.` : '.'}`,
           when: daysAgo(T, when(absents)), whenNote: absents.length > 1 ? 'the last' : '', tone: absents.length >= d.absenceAlert ? 'late' : '',
         }));
       } else if (lates.length) {
         goodToKnow.push(line({
-          fig: lates.length, title: 'Times late to class', where: who, ...target,
+          fig: lates.length, title: 'Times late to class', where: who, ...target(lates.length, 'Times late to class'),
           detail: `${sections.length === 1 ? `${label(lates[0].cls)} · ` : ''}${listWords(lates.map((x) => longDate(x.date)).reverse())}. No absences.`,
           when: daysAgo(T, when(lates)), whenNote: lates.length > 1 ? 'the last' : '',
         }));
@@ -138,7 +160,7 @@ export async function guardianHomeView(el, params, query) {
   const clearLine = clearBits.length ? `${clearBits.join(' and ').replace(/^./, (x) => x.toUpperCase())}.` : '';
   const nextDate = (d.events || [])[0];
   const look = sheet({ title: 'Worth a look', id: 'look-h', sum: count ? `${plural(count, 'thing')} about ${names}` : '' },
-    group('Waiting on the school for a long time', longWait, { late: true }),
+    group('Waiting on the school more than two weeks', longWait, { late: true }),
     group('Behind in class', behind, { late: true }),
     group('Waiting on the school', withSchool),
     group('Due in the next week', dueSoon),
@@ -176,7 +198,7 @@ export async function guardianHomeView(el, params, query) {
 
   // ----- Running grade by class -----
   const withGrades = kids.filter((c) => c.grades || c.enrollment?.requests?.length);
-  const gradeBlock = withGrades.some((c) => c.grades) ? block({ title: 'Running grade by class', total: `passing is ${d.passingGrade}%`, id: 'grade-h', span: 't-s8' },
+  const gradeBlock = withGrades.some((c) => c.grades) ? block({ title: 'Running grade by class', total: `passing is ${d.passingGrade}%`, id: 'grade-h', span: 't-s8 lp-grades' },
     withGrades.map((c) => {
       const items = [
         ...(c.grades?.classes || []).map((g) => {
@@ -194,7 +216,7 @@ export async function guardianHomeView(el, params, query) {
   for (const r of noClassRuns(d.events || [], T)) comingRows.push(noClassRow(r));
   for (const e of (d.events || []).filter((x) => !x.noClasses)) comingRows.push({ date: e.startDate < T ? T : e.startDate, title: e.title, detail: [e.endDate && e.endDate !== e.startDate ? `to ${longDate(e.endDate)}` : '', e.startTime ? timeRange(e.startTime, e.endTime || e.startTime) : '', e.location].filter(Boolean).join(' · ') });
   const coming = comingRows.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4).map((x) => ({ ...x, sub: shortDay(x.date) }));
-  const comingBlock = coming.length ? block({ title: 'Coming up at school', id: 'up-h', span: 't-s4', link: has('calendar') ? { href: '#/calendar', label: 'School calendar' } : has('news') ? { href: '#/news', label: 'News & events' } : null }, dates(coming)) : '';
+  const comingBlock = coming.length ? block({ title: 'Coming up at school', id: 'up-h', span: 't-s4 lp-coming', link: has('calendar') ? { href: '#/calendar', label: 'School calendar' } : has('news') ? { href: '#/news', label: 'News & events' } : null }, dates(coming)) : '';
 
   // ----- Side sheets: each request, each class -----
   const reqPanels = kids.flatMap((c) => (c.enrollment?.requests || []).map((r) => {
@@ -204,8 +226,8 @@ export async function guardianHomeView(el, params, query) {
     const age = daysBetween(asked, T);
     const closes = d.term?.enrollEnd;
     return panel({
-      id: reqId(r), fig: ageWords(age), title: `${who}\u2019s request to enroll in ${label(s)}`,
-      why: r.status === 'waitlisted' ? `On the waitlist, number ${r.position}, since ${dayMonth(asked)}.` : `Asked on ${dayMonth(asked)}. The registrar has not decided it yet.`, whyLate: age >= 14,
+      id: reqId(r), fig: '1', title: `${who}\u2019s request to enroll in ${label(s)}`,
+      why: r.status === 'waitlisted' ? `On the waitlist, number ${r.position}, for ${ageWords(age)}, since ${dayMonth(asked)}.` : `Asked ${age ? `${ageWords(age)} ago, on ${dayMonth(asked)}` : 'today'}. The registrar has not decided it yet.`, whyLate: age >= 14,
       context: `${who} is not in this class until the registrar approves the request.`,
       body: html`${kv([
         ['Class', `${label(s)}, ${s.course.title} · ${plural(s.course.units, 'unit')}`],
@@ -231,7 +253,7 @@ export async function guardianHomeView(el, params, query) {
     for (const g of c.grades?.classes || []) sections.set(g.class.id, g.class);
     for (const k of c.activities || []) sections.set(k.class.id, k.class);
     for (const k of c.attendance?.classes || []) sections.set(k.class.id, k.class);
-    return [...sections.values()].map((s) => {
+    return [...sections.values()].flatMap((s) => {
       const g = c.grades?.classes.find((x) => x.class.id === s.id);
       const items = activitiesIn(c, s.id);
       const att = c.attendance?.classes.find((x) => x.class.id === s.id);
@@ -240,21 +262,30 @@ export async function guardianHomeView(el, params, query) {
       const checking = items.filter((a) => a.state === 'to-grade' || a.state === 'handed-in');
       const later = items.filter((a) => a.state === 'not-open');
       const a = att?.summary;
-      return panel({
-        id: clsId(c, s.id), fig: g?.percent != null ? percent(g.percent) : todo.length ? String(todo.length) : '', title: `${who} in ${label(s)}, ${s.course.title}`,
-        context: [g ? (g.percent != null ? `Running grade on ${g.scored} of ${g.total} activities; passing is ${d.passingGrade}%.` : `Nothing is scored yet; passing is ${d.passingGrade}%.`) : '', [s.teacher?.name, [s.schedule, s.room].filter(Boolean).join(', ')].filter(Boolean).join(' · ')].filter(Boolean).join(' '),
-        body: html`
+      const work = html`
           ${c.activities ? html`<h3>To hand in</h3>${todo.length ? rows(todo.map((x) => ({ title: x.title, detail: `${[x.type, plural(x.points, 'point')].filter(Boolean).join(', ')} · ${x.kind === 'quiz' ? 'closes' : 'due'} ${longDate(x.dueAt)}`, n: x.state === 'due' ? dueWords(daysBetween(T, x.dueAt.slice(0, 10))) : x.state === 'overdue' ? 'late, still accepted' : 'missing', tone: x.state === 'due' ? '' : 'late' }))) : say('Nothing to hand in now.')}` : ''}
           ${c.activities && scored.length ? html`<h3>Scored so far</h3>${bars(scored.map((x) => ({ label: x.title, value: x.points ? (x.score / x.points) * 100 : 0, shown: `${x.score} of ${x.points}` })), { max: 100 })}` : ''}
-          ${c.activities && checking.length ? say(`Handed in and being checked: ${listWords(checking.map((x) => x.title))}.`) : ''}
-          ${a ? html`<h3>Attendance</h3>${say(!(a.present + a.late + a.absent + a.excused) ? 'No attendance taken yet in this class.' : `${a.absent ? `Present at ${a.present + a.late} of ${a.present + a.late + a.absent} meetings; absent ${times(a.absent)}` : `Present at all ${a.present + a.late} meetings`}${a.excused ? `, excused ${times(a.excused)}` : ''}. ${a.late ? `Late ${times(a.late)}: ${listWords(att.days.filter((x) => x.status === 'late').map((x) => longDate(x.date)).reverse())}.` : 'Never late.'}`)}` : ''}
-          ${c.activities && later.length ? html`<h3>Later</h3>${later.map((x) => say(`${x.title} opens on ${longDate(x.opensAt)}, ${x.dueAt ? timeRange(x.opensAt.slice(11, 16), x.dueAt.slice(11, 16)) : time(x.opensAt.slice(11, 16))}.`))}` : ''}`,
+          ${c.activities && checking.length ? say(`Handed in and being checked: ${listWords(checking.map((x) => x.title))}.`) : ''}`;
+      const attendance = html`
+          ${a ? html`<h3>Attendance</h3>${say(!(a.present + a.late + a.absent + a.excused) ? 'No attendance taken yet in this class.' : `${a.absent ? `Present at ${a.present + a.late} of ${a.present + a.late + a.absent} meetings; absent ${times(a.absent)}` : `Present at all ${a.present + a.late} meetings`}${a.excused ? `, excused ${times(a.excused)}` : ''}. ${a.late ? `Late ${times(a.late)}: ${listWords(att.days.filter((x) => x.status === 'late').map((x) => longDate(x.date)).reverse())}.` : 'Never late.'}`)}` : ''}`;
+      const laterHtml = html`
+          ${c.activities && later.length ? html`<h3>Later</h3>${later.map((x) => say(`${x.title} opens on ${longDate(x.opensAt)}, ${x.dueAt ? timeRange(x.opensAt.slice(11, 16), x.dueAt.slice(11, 16)) : time(x.opensAt.slice(11, 16))}.`))}` : ''}`;
+      // One sheet per kind of line that opens it: the figure is that line's; the running grade is in the context.
+      const make = (id, fig, title, kind) => panel({
+        id, fig, title,
+        context: [g ? (g.percent != null ? `Running grade ${percent(g.percent)} on ${g.scored} of ${g.total} activities; passing is ${d.passingGrade}%.` : `Nothing is scored yet; passing is ${d.passingGrade}%.`) : '', [s.teacher?.name, [s.schedule, s.room].filter(Boolean).join(', ')].filter(Boolean).join(' · ')].filter(Boolean).join(' '),
+        body: kind === 'abs' ? html`${attendance}${work}${laterHtml}` : html`${work}${attendance}${laterHtml}`,
         foot: html`${btn(`${who}\u2019s ${c.views.includes('grades') ? 'grades' : c.views.includes('activities') ? 'activities' : 'attendance'}`, { href: `#/children/${c.student.id}/${c.views.includes('grades') ? 'grades' : c.views.includes('activities') ? 'activities' : 'attendance'}` })}${btn('Close', { second: true, attrs: 'data-close' })}`,
       });
+      const more = [...wanted].filter(([, w]) => w.c === c && w.sectionId === s.id && w.kind !== 'cls')
+        .map(([id, w]) => make(id, w.fig, `${w.title}, ${who} in ${label(s)}`, w.kind));
+      return [make(clsId(c, s.id), g?.percent != null ? percent(g.percent) : todo.length ? String(todo.length) : '', `${who} in ${label(s)}, ${s.course.title}`, 'cls'), ...more];
     });
   });
 
-  mount(el, dash(head0, grid(look, rail(...studentBlocks), gradeBlock, comingBlock), reqPanels, classPanels));
+  // Charts last: the dates come before the bars, so a phone shows them first; on a wide screen they still sit
+  // beside the bars (css/styles.css, .lp-coming and .lp-grades).
+  mount(el, dash(head0, grid(look, rail(...studentBlocks), comingBlock, gradeBlock), reqPanels, classPanels));
   return wireLayers(el, { query });
 }
 

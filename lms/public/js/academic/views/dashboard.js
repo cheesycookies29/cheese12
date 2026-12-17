@@ -11,10 +11,10 @@ import { fmtGrade } from '/shared/academic.js';
 import {
   dash, head, grid, col, rail, sheet, group, line, empty, passedOn, block, val, say, stats, rows, dates, weight, key, bars,
   meter, panel, btn, kv, wireLayers, ageWords, dueWords, plural, daysBetween,
-  redraw,
+  redraw, loadingSheet, failedSheet,
 } from '../../dash.js';
 import { ac, can } from '../state.js';
-import { sheetFindings } from './dashboard-sheet.js';
+import { sheetFindings, averageWords } from './dashboard-sheet.js';
 
 const ymdOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const localYmd = (iso) => ymdOf(new Date(iso)); // a timestamp's day where the school is
@@ -34,11 +34,26 @@ const asOf = (now) => `as of ${now.toLocaleTimeString('en-US', { hour: 'numeric'
 const gradeWord = (g) => (g.remark === 'inc' ? 'INC' : g.remark === 'dropped' ? 'Dropped' : fmtGrade(g.grade));
 
 export async function dashboardView(el, _params, query = {}) {
-  const d = await api.get('/api/academic/dashboard');
   const now = new Date();
+  const me = ctx.user;
+  const role = me.title || ROLES[me.role]?.label || '';
+  // While the page reads (after a moment, so a quick read does not flicker), and when it cannot be read: the head
+  // stays and the sheet says so.
+  const title = greeting(me, now);
+  const context0 = [role, ctx.info.campusName, asOf(now)].filter(Boolean).join(' · ');
+  const slow = setTimeout(() => !el.childElementCount && mount(el, loadingSheet(title, { context: context0 })), 150);
+  let d;
+  try {
+    d = await api.get('/api/academic/dashboard');
+  } catch (err) {
+    if (err?.status === 401) throw err; // signed out: the app frame asks to sign in again
+    mount(el, failedSheet(title, err?.status ? err.message : 'ATLAS could not reach the server', { context: context0 }));
+    return () => {};
+  } finally {
+    clearTimeout(slow);
+  }
   const today = d.today;
   const t = d.term;
-  const me = ctx.user;
   const records = can('academic.records'); // the registrar's office
   const decides = can('grades.approve'); // the dean
   const curricula = can('academic.curricula');
@@ -57,7 +72,7 @@ export async function dashboardView(el, _params, query = {}) {
       when: ageOf(s.submittedAt), whenNote: since(s.submittedAt), tone: s.termEnded ? 'late' : '', opens: slug('sheet', s.code, s.section),
     }),
   })) : [];
-  const moreSheets = decides && d.submittedSheets.length > 3 ? line({ fig: n(d.submittedSheets.length - 3), title: `More grade sheets to approve`, href: '#/grade-sheets?status=submitted', one: true, label: 'All grade sheets waiting for approval' }) : '';
+  const moreSheets = decides && d.submittedSheets.length > 3 ? line({ fig: n(d.submittedSheets.length - 3), title: `More grade sheet${d.submittedSheets.length - 3 === 1 ? '' : 's'} to approve`, detail: 'All of them under Grade sheets, oldest first', href: '#/grade-sheets?status=submitted', one: true }) : '';
   const approved = d.approvedSheets;
   const toPost = records && approved.length ? {
     late: approved.some((s) => s.termEnded),
@@ -70,19 +85,23 @@ export async function dashboardView(el, _params, query = {}) {
   } : null;
   const myChange = (c) => c.requestedById === me.id;
   const changesToDecide = decides ? d.changes.filter((c) => !myChange(c)).slice(0, 3).map((c) => line({
-    fig: '1', title: `${c.kind === 'inc' ? 'INC completion' : 'Grade change'}: ${c.courseCode}, ${c.student.name}`, where: 'Grade change',
-    detail: `from ${gradeWord(c.from)} to ${gradeWord(c.to)}${c.to.remark === 'passed' ? ', passed' : c.to.remark === 'failed' ? ', failed' : ''} · asked by ${c.requestedBy}`,
-    when: ageOf(c.createdAt), opens: slug('change', c.id.slice(0, 8)), label: `${c.kind === 'inc' ? 'INC completion' : 'Grade change'} for ${c.student.name}, ${c.courseCode}`,
+    fig: '1', title: `${c.kind === 'inc' ? 'INC completion' : 'Grade change'}: ${c.courseCode}, ${c.student.name}`,
+    detail: `From ${gradeWord(c.from)} to ${gradeWord(c.to)}${c.to.remark === 'passed' ? ', passed' : c.to.remark === 'failed' ? ', failed' : ''} · asked by ${c.requestedBy}`,
+    when: ageOf(c.createdAt), whenNote: 'since it was asked', opens: slug('change', c.id.slice(0, 8)),
   })) : [];
   const batchesToCheck = d.oldRecords.filter(deciderOf).slice(0, 2).map((b) => line({
     fig: n(b.rows), title: `Old-records batch ${b.no} to check`, where: 'Old records',
     detail: `${plural(b.rows, 'row')} for ${plural(b.students, 'student')}${b.note ? ` · ${b.note.charAt(0).toLowerCase()}${b.note.slice(1)}` : ''}`,
     when: ageOf(b.createdAt), href: `#/old-records/${b.id}`,
   }));
+  // A curriculum still in draft is the dean's to finish: on the dean's sheet it is theirs; on the registrar's office
+  // sheet it waits with others (under the rule, grey), and its students are not counted as the office's work.
+  const draftsWithOthers = records && !decides;
   const draftLines = curricula ? d.drafts.slice(0, 2).map((c) => line({
-    fig: n(c.students), title: `${c.program} students wait for the ${c.code} ${c.series} curriculum`, where: 'Curricula',
-    detail: `still a draft${c.filled.length ? `, with subjects only for ${list(c.filled)}` : ', with no subjects yet'}`,
-    when: 'draft', href: `#/curricula/${c.id}`,
+    quiet: draftsWithOthers, one: draftsWithOthers,
+    fig: n(c.students), title: `${c.program} students wait for the ${c.code} ${c.series} curriculum`,
+    detail: `Still a draft${c.filled.length ? `, with subjects only for ${list(c.filled)}` : ', with no subjects yet'}`,
+    when: 'draft', whenNote: draftsWithOthers ? 'the dean finishes it' : '', href: `#/curricula/${c.id}`,
   })) : [];
   const r = d.requests;
   const requestLine = records && r.office ? line({
@@ -116,28 +135,29 @@ export async function dashboardView(el, _params, query = {}) {
     detail: cap(sent.map((x) => x.text).join(' · ')), when: ageOf(sent.map((x) => x.at).sort()[0]), whenNote: sent.length === 1 ? 'a second person decides' : 'the oldest',
     href: sentChanges.length ? '#/changes' : '#/old-records',
   }) : '';
-  const others = [...withDean, sentLine].filter(Boolean);
+  const others = [...(draftsWithOthers ? draftLines : []), ...withDean, sentLine].filter(Boolean);
+  const draftStudents = d.drafts.slice(0, draftLines.length).reduce((s, c) => s + c.students, 0);
 
   // ---------- the sheet ----------
   let sheetContent;
   let sum;
   if (officeLayout) {
     const late = [toPost?.late && toPost.html, ...sheetsToApprove.filter((x) => x.late).map((x) => x.html)].filter(Boolean);
-    const waiting = [toPost && !toPost.late && toPost.html, ...sheetsToApprove.filter((x) => !x.late).map((x) => x.html), moreSheets, ...changesToDecide, ...batchesToCheck, ...officeLines, ...draftLines].filter(Boolean);
-    const mine = (toPost ? approved.length : 0) + sheetsToApprove.length + changesToDecide.length + batchesToCheck.length + (records ? r.office + (fees.enlisted || 0) + (fees.stale || 0) + (fees.review || 0) + d.noCurriculumReady + d.requirementsMissing : 0) + d.drafts.slice(0, draftLines.length).reduce((s, c) => s + c.students, 0);
-    const theirs = withDean.length + sent.length;
+    const waiting = [toPost && !toPost.late && toPost.html, ...sheetsToApprove.filter((x) => !x.late).map((x) => x.html), moreSheets, ...changesToDecide, ...batchesToCheck, ...officeLines, ...(draftsWithOthers ? [] : draftLines)].filter(Boolean);
+    const mine = (toPost ? approved.length : 0) + sheetsToApprove.length + changesToDecide.length + batchesToCheck.length + (records ? r.office + (fees.enlisted || 0) + (fees.stale || 0) + (fees.review || 0) + d.noCurriculumReady + d.requirementsMissing : 0) + (draftsWithOthers ? 0 : draftStudents);
+    const theirs = withDean.length + sent.length + (draftsWithOthers ? draftStudents : 0);
     sum = [mine ? `${n(mine)} for the office` : '', theirs ? `${n(theirs)} more with others` : ''].filter(Boolean).join(' · ');
     sheetContent = [
       group('Late', late, { late: true }),
       group(late.length ? 'Waiting' : '', waiting),
       !late.length && !waiting.length ? empty('Nothing waits for you.', nextThing()) : '',
-      passedOn(html`<strong>With others: nothing for you to do yet.</strong> You get these back once they decide.`, others),
+      passedOn(html`<strong>Nothing here is yours to do yet.</strong> With others, until they finish or decide:`, others),
     ];
   } else {
     const late = sheetsToApprove.filter((x) => x.late).map((x) => x.html);
     const decide = [...sheetsToApprove.filter((x) => !x.late).map((x) => x.html), moreSheets, ...changesToDecide, ...batchesToCheck].filter(Boolean);
     const decisions = sheetsToApprove.length + changesToDecide.length + batchesToCheck.length;
-    const held = d.submittedSheets.slice(0, 3).reduce((s, x) => s + x.students, 0) + changesToDecide.length + d.oldRecords.filter(deciderOf).slice(0, 2).reduce((s, b) => s + b.students, 0) + d.drafts.slice(0, draftLines.length).reduce((s, c) => s + c.students, 0);
+    const held = d.submittedSheets.slice(0, 3).reduce((s, x) => s + x.students, 0) + changesToDecide.length + d.oldRecords.filter(deciderOf).slice(0, 2).reduce((s, b) => s + b.students, 0) + draftStudents;
     sum = [decisions ? `${n(decisions)} to decide` : '', draftLines.length ? `${draftLines.length} to finish` : ''].filter(Boolean).join(', ') + (held ? ` · ${plural(held, 'student')} wait on them` : '');
     sheetContent = [
       group('Late: the registrar cannot post until you decide', late, { late: true }),
@@ -190,7 +210,7 @@ export async function dashboardView(el, _params, query = {}) {
         { value: n(d.inc), unit: '', label: d.inc === 1 ? 'student with an INC' : 'students with an INC' },
       ]),
       risk.count ? say(`${cap(word(risk.atWorst))} ${risk.atWorst === 1 ? 'is' : 'are'} failing at 5.00${risk.count - risk.atWorst ? ` and ${word(risk.count - risk.atWorst)} ${risk.count - risk.atWorst === 1 ? 'is' : 'are'} between ${fmtGrade(risk.passingGrade)} and 5.00` : ''}.${risk.years.length === 1 ? ` ${risk.count === 1 ? 'The student is' : `All ${word(risk.count)} are`} in ${['', '1st', '2nd', '3rd'][risk.years[0]] || `${risk.years[0]}th`} year.` : ''}`) : say('No student\'s general average is below passing.'),
-      risk.rows.length ? rows(risk.rows.map((s) => ({ title: s.name, detail: [`${s.program} ${s.yearLevel || ''}`.trim(), s.studentNo].filter(Boolean).join(' · '), n: `${fmtGrade(s.gwa)}${s.gwa >= 5 ? ', failing' : ''}`, tone: 'late', href: `#/students/${s.id}` }))) : ''),
+      risk.rows.length ? rows(risk.rows.map((s) => ({ title: s.name, detail: [`${s.program} ${s.yearLevel || ''}`.trim(), s.studentNo].filter(Boolean).join(' · '), ...averageWords(s.gwa, fmtGrade), href: `#/students/${s.id}` }))) : ''),
     load ? block({ title: 'Faculty load', id: 'load-h' },
       val(n(load.average), `units each on average, ${plural(load.teachers, 'teacher')}`),
       say(`${load.most.name} carries the most, ${plural(load.most.units, 'unit')}: ${word(load.most.sections)} sections and ${plural(load.most.students, 'student')}.`),
@@ -262,10 +282,9 @@ export async function dashboardView(el, _params, query = {}) {
     }
   }
 
-  const role = me.title || ROLES[me.role]?.label || '';
   mount(el, dash(
     head({
-      title: greeting(me, now),
+      title,
       context: [role, ctx.info.campusName, d.termName, asOf(now)].filter(Boolean).join(' · '),
       actions: btn('Find a student', { second: true, href: '#/students' }),
     }),

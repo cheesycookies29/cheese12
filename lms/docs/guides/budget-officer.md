@@ -34,7 +34,7 @@ Try this with the demo school: sign in as `budget.demo` (password `demo1234`).
 
 ![The budget officer's dashboard](budget-officer-dashboard.jpg)
 
-2. Choose the obligation request. A side sheet shows whether the allotment covers it (the bar is what is obligated, then this request), and the Library's share. **Certify and obligate** would do it from here; for this tour choose **Open the request**: the Library's ORS (subscription to online journals and databases) opens.
+2. Choose the obligation request. A side sheet shows whether the allotment covers it (the bar is what is obligated, then this request), and the Library's share. **Certify and obligate…** would do it from here, after asking you to confirm the amount; for this tour choose **Open the request**: the Library's ORS (subscription to online journals and databases) opens.
 3. Read it. **Box A: requested by** is the Chief Librarian. The **Status of obligation** table shows each line's PAP, UACS object code, the allotment it is charged to and the amount requested. The demo's MOOE is distributed to the offices, so **The office's allocation** shows the Library's share: ₱800,000.00 allocated, nothing obligated yet, and this request's ₱185,000.00.
 
 ![An ORS waiting for Box B](budget-officer-ors.jpg)
@@ -57,10 +57,12 @@ Try this with the demo school: sign in as `budget.demo` (password `demo1234`).
 ### Work from your dashboard
 
 1. Open **Finance**. **Waiting for you** lists the obligation requests to certify (Box B), the oldest first and any past the 3-day limit at the top, then the offices whose plans are above their allocation.
-2. Choose an obligation request. The side sheet shows, for each allotment it is charged to, what is obligated, this request and what is left, and the office's share. When the allotment covers it, choose **Certify and obligate**: it is obligated today, as on the request's own screen. When it does not, the sheet says by how much, and **Open the request** is the next step.
+2. Choose an obligation request. The side sheet shows, for each allotment it is charged to, what is obligated, this request and what is left, and the office's share. When the allotment covers it, choose **Certify and obligate…**: ATLAS asks first, with the amount and the payee, then it is obligated today, as on the request's own screen. When it does not, the sheet says by how much, and **Open the request** is the next step.
 3. Choose an office's plan to open **Plan vs budget** for that office: realign, or ask the office to trim its plan.
 4. Below the line, **Sent by you, not yet approved** shows your realignments and who has them. **What can still be paid**, in the NCA note, opens the NCAs.
 5. On the right: **Obligated this year** against the share of the year gone, **Still free to obligate** by class, and **Obligated, not yet paid**. Under the sheet, each allotment's bar shows how much of it is obligated.
+
+If you work in more than one finance office, the sheet holds the most urgent lines of all of them, at most two from each office, and **More** links to **All** of each office's lines (a side sheet). The other offices' figures under the sheet fold into **More from your offices**.
 
 ### Record an appropriation
 

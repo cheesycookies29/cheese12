@@ -7,9 +7,10 @@ import { ctx } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { formatTime } from '/shared/schedule.js';
 import { has, isTeacher, classLabel } from '../common.js';
+import { rollWords as rollWordsFor } from './home-words.js';
 import {
   dash, head, grid, col, rail, sheet, group, line, empty, clear, passedOn, undoLine, block, say, stats, rows, dates, bars, fold, btn, kv, panel,
-  layerHref, wireLayers, ageWords, dueWords, plural, daysBetween,
+  layerHref, wireLayers, ageWords, dueWords, plural, daysBetween, focusResult, loadingSheet, failedSheet,
 } from '../../dash.js';
 
 export const activityHref = (a) => (a.kind === 'quiz' ? `#/quizzes/${a.id}` : `#/assignments/${a.id}`);
@@ -44,7 +45,8 @@ export const dayName = (ymd) => DAYS[dow(ymd)];
 export const shortDay = (ymd) => DAYS[dow(ymd)].slice(0, 3);
 export const dayMonth = (ymd) => `${dayNo(ymd)} ${monthOf(ymd)}`; // 22 November
 export const longDate = (ymd) => `${dayName(ymd)} ${dayMonth(ymd)}`; // Tuesday 22 December
-const shortDate = (ymd) => `${shortDay(ymd)} ${dayNo(ymd)} ${monthOf(ymd).slice(0, 3)}`; // Tue 22 Dec
+// The day of a due date or an opening in words: "Tuesday" within the week, else "Tuesday 22 December".
+const dueDay = (today, ymd) => dayWord(today, ymd).replace(/^on /, '');
 export const time = (hhmm) => formatTime(hhmm);
 // 9:00 to 10:30 AM; 11:00 AM to 1:00 PM
 export const timeRange = (a, b) => {
@@ -111,16 +113,44 @@ export async function homeView(el) {
   let layers = null;
   let unwire = null;
   let flash = null; // the undo line a saved roll leaves on the sheet
+  let afterClose = null; // what to do once a side sheet has closed (and the address has caught up)
   async function render() {
     const d = await api.get('/api/home');
     layers?.();
     unwire?.();
     const view = isTeacher() ? teacherHome(d, flash) : studentHome(d);
     mount(el, view.page);
-    layers = wireLayers(el, { query: Object.fromEntries(new URLSearchParams(location.hash.split('?')[1] || '')), load: view.load || {} });
-    unwire = view.wire?.(el, { refresh: render, setFlash: (f) => (flash = f) }) || null;
+    layers = wireLayers(el, {
+      query: Object.fromEntries(new URLSearchParams(location.hash.split('?')[1] || '')),
+      load: view.load || {},
+      onClose: () => {
+        const next = afterClose;
+        afterClose = null;
+        next?.();
+      },
+    });
+    // After an action in a side sheet: close it first (Back's step is taken back), then draw the page again.
+    const closeThen = (fn) => {
+      afterClose = fn;
+      layers.close();
+    };
+    unwire = view.wire?.(el, { refresh: render, setFlash: (f) => (flash = f), closeThen }) || null;
   }
-  await render();
+  // While the page reads (after a moment, so a quick read does not flicker), and when it cannot be read: the head
+  // stays and the sheet says so.
+  const hour = new Date().getHours();
+  const title = `${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}, ${ctx.user.name.split(' ')[0]}`;
+  const context = [isTeacher() ? 'Teacher' : '', ctx.info?.campusName].filter(Boolean).join(' · ');
+  const slow = setTimeout(() => !el.childElementCount && mount(el, loadingSheet(title, { context, sheetTitle: isTeacher() ? 'Waiting for you' : 'To do' })), 150);
+  try {
+    await render();
+  } catch (err) {
+    if (err?.status === 401) throw err; // signed out: the app frame asks to sign in again
+    mount(el, failedSheet(title, err?.status ? err.message : 'ATLAS could not reach the server', { context, sheetTitle: isTeacher() ? 'Waiting for you' : 'To do' }));
+    return () => {};
+  } finally {
+    clearTimeout(slow);
+  }
   return () => {
     layers?.();
     unwire?.();
@@ -155,19 +185,20 @@ function studentHome(d) {
   const soonest = dated[0];
   const dueLine = (a) => line({
     fig: `${a.points} pts`, title: a.title, where: classLabel(a.class), detail: what(a), opens: panelId(a),
-    when: a.overdue ? `${plural(-until(a), 'day')} late` : a.dueAt ? dueWords(until(a)) : 'open now',
-    whenNote: a.dueAt ? `${a.overdue ? 'was due' : a.kind === 'quiz' ? 'closes' : 'due'} ${shortDate(a.dueAt)}, ${time(a.dueAt.slice(11, 16))}` : 'no due date',
-    tone: a.overdue ? 'late' : a === soonest && until(a) <= 7 ? 'soon' : '',
+    // Due today counts as late (red, in words), as on every dashboard.
+    when: a.overdue ? `${plural(-until(a), 'day')} late` : a.dueAt ? (until(a) === 0 ? 'due today' : dueWords(until(a))) : 'open now',
+    whenNote: a.dueAt ? `${a.overdue ? 'was due' : a.kind === 'quiz' ? 'closes' : 'due'} ${until(a) === 0 && !a.overdue ? 'at' : `${dueDay(T, a.dueAt)},`} ${time(a.dueAt.slice(11, 16))}` : 'no due date',
+    tone: a.overdue || (a.dueAt && until(a) === 0) ? 'late' : a === soonest && until(a) <= 7 ? 'soon' : '',
   });
   const notOpen = d.upcoming.map((a) => line({
     fig: `${a.points} pts`, title: a.title, where: classLabel(a.class), quiet: true, one: true, href: activityHref(a),
     detail: [...(a.kind === 'quiz' ? quizBits(a) : [(a.typeName || 'activity').toLowerCase()]), 'not open yet'].join(', ').replace(/, not open yet$/, ' · not open yet'),
-    when: dueWords(daysBetween(T, a.opensAt.slice(0, 10))), whenNote: `opens ${shortDate(a.opensAt)}, ${time(a.opensAt.slice(11, 16))}`,
+    when: dueWords(daysBetween(T, a.opensAt.slice(0, 10))), whenNote: `opens ${dueDay(T, a.opensAt)}, ${time(a.opensAt.slice(11, 16))}`,
   }));
   const week = dated.filter((a) => until(a) <= 7);
   const later = [...d.due.filter((a) => !a.overdue && (!a.dueAt || until(a) > 7))];
   const points = d.due.reduce((s, a) => s + (Number(a.points) || 0), 0);
-  const sum = d.due.length ? `${plural(d.due.length, 'activity', 'activities')}, ${plural(points, 'point')} · ${late.length ? `${late.length} past the due date` : 'nothing is overdue'}` : '';
+  const sum = d.due.length ? `${plural(d.due.length, 'activity', 'activities')}, ${plural(points, 'point')} · ${late.length ? `${late.length} late` : 'nothing is late'}` : '';
 
   // ----- With the school -----
   const toPay = [];
@@ -210,14 +241,14 @@ function studentHome(d) {
     }));
   }
   const schoolIntro = toPay.length && waitFor.length
-    ? html`<strong>With the school.</strong> ${numberWord(toPay.length)} thing${toPay.length === 1 ? '' : 's'} for you to do; the rest you only wait for.`
-    : toPay.length ? html`<strong>With the school.</strong> ${numberWord(toPay.length)} thing${toPay.length === 1 ? '' : 's'} for you to do.`
-      : html`<strong>With the school.</strong> You only wait for these.`;
+    ? html`<strong>${numberWord(toPay.length)} thing${toPay.length === 1 ? ' is' : 's are'} yours to do; the rest you only wait for.</strong> With the school:`
+    : toPay.length ? html`<strong>${numberWord(toPay.length)} thing${toPay.length === 1 ? ' is' : 's are'} yours to do.</strong> With the school:`
+      : html`<strong>Nothing here is yours to do.</strong> With the school:`;
 
   const nothing = !d.due.length && !d.upcoming.length;
   const nextThing = next ? ` Your next class is ${classLabel(cls(next.sectionId))}, ${dayWord(T, next.date)} at ${time(next.start)}.` : '';
   const todo = sheet({ title: 'To do', sum, amounts: true },
-    group('Past the due date, still accepted', late.map(dueLine), { late: true }),
+    group('Late: still accepted', late.map(dueLine), { late: true }),
     group('Due in the next week', week.map(dueLine)),
     group(week.length || late.length ? 'Later' : 'Coming up', [...later.map(dueLine), ...notOpen]),
     nothing && !d.classes.length ? empty('You are not in a class this term.', has('enrollment') ? html` <a href="#/enroll">Enrollment</a> shows the classes you can ask for.` : ' The registrar enrolls you in your classes.') : '',
@@ -421,8 +452,7 @@ function teacherHome(d, flash) {
     const t = time(m.start);
     return { day: t.slice(0, -3), sub: t.slice(-2), time: true, done: m.end <= hhmm, title: `${classLabel(c)} · ${c.course.title}`, detail: [`until ${time(m.end)}`, c.room, plural(c.taken, 'student')].filter(Boolean).join(' · ') };
   });
-  const missedCount = (d.missedRolls || []).length;
-  const rollWords = d.rolls && d.classes.length ? (missedCount ? `Attendance is missing for ${plural(missedCount, 'meeting')} this week.` : 'Attendance is in for every meeting this week.') : '';
+  const rollWords = rollWordsFor({ classes: d.classes, rolls: d.rolls, missedRolls: d.missedRolls || [], untaken });
   const todayBlock = block({ title: 'Today', id: 'today-h', link: has('schedule') ? { href: '#/schedule', label: 'Schedule' } : null },
     todayRows.length ? dates(todayRows) : next ? dates([{ date: next.date, sub: shortDay(next.date), title: `${classLabel(cls(next.sectionId))} · ${cls(next.sectionId).course.title}`, detail: `${dayWord(T, next.date).replace(/^on /, '')} · ${timeRange(next.start, next.end)}${cls(next.sectionId).room ? `, ${cls(next.sectionId).room}` : ''}` }]) : '',
     say(`${todayRows.length ? (todayRows.length === 1 ? 'Your only class today.' : `${plural(todayRows.length, 'class', 'classes')} today.`) : next ? 'No classes today; your next one is above.' : 'No classes today.'} ${rollWords}`.trim()));
@@ -455,7 +485,7 @@ function teacherHome(d, flash) {
   });
   for (const r of noClassRuns(d.events || [], T, horizon)) closeRows.push(noClassRow(r));
   for (const a of (d.activities || []).filter((x) => !x.open && x.opensAt && x.opensAt >= now && x.opensAt.slice(0, 10) <= horizon)) closeRows.push({ date: a.opensAt.slice(0, 10), title: `${a.title} opens`, detail: `${classLabel(cls(a.sectionId))} · ${a.dueAt ? timeRange(a.opensAt.slice(11, 16), a.dueAt.slice(11, 16)) : time(a.opensAt.slice(11, 16))}` });
-  const closeList = closeRows.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5).map((x) => ({ ...x, sub: shortDay(x.date) }));
+  const closeList = closeRows.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4).map((x) => ({ ...x, sub: shortDay(x.date) }));
   const closingBlock = closeList.length ? block({ title: 'Closing in your classes', id: 'due-h', link: has('calendar') ? { href: '#/calendar', label: 'Calendar' } : null }, dates(closeList)) : '';
 
   // ----- Handed in so far -----
@@ -470,11 +500,11 @@ function teacherHome(d, flash) {
         const note = a.inClass ? `in class, ${dayName(a.dueAt)}` : closedNow ? `${a.open ? 'was due' : 'closed'} ${dayWord(T, a.dueAt).replace(/^on /, '')}` : a.dueAt ? `${a.kind === 'quiz' ? 'closes' : 'due'} ${dayWord(T, a.dueAt).replace(/^on /, '')}` : 'no due date';
         return { label: a.title, detail: html`· ${note}${closedNow && missing > 0 && !a.inClass ? html`, <span class="t-flag">${missing} did not hand in</span>` : ''}`, value: a.handedIn, shown: `${a.handedIn} of ${a.students}` };
       };
-      // The first four by date; the rest fold away (a phone page stays short).
+      // The first three by date; the rest fold away (a phone page stays short).
       const max = { max: Math.max(1, ...list.map((a) => a.students)) };
       return html`<p class="t-cap">${classLabel(c)} · ${plural(c.taken, 'student')}${st?.average != null ? ` · class average ${pct(st.average)} across the ${plural(st.scored, 'student')} with a score` : ''}</p>
-        ${bars(list.slice(0, 4).map(bar), max)}
-        ${list.length > 4 ? fold({ label: `${plural(list.length - 4, 'more activity', 'more activities')}`, detail: `in ${classLabel(c)}` }, bars(list.slice(4).map(bar), max)) : ''}`;
+        ${bars(list.slice(0, 3).map(bar), max)}
+        ${list.length > 3 ? fold({ label: `${plural(list.length - 3, 'more activity', 'more activities')}`, detail: `in ${classLabel(c)}` }, bars(list.slice(3).map(bar), max)) : ''}`;
     })) : '';
 
   // ----- Side sheets -----
@@ -537,7 +567,7 @@ function teacherHome(d, flash) {
       <p class="t-say late" data-roll-error hidden></p>`);
   }]));
 
-  function wire(root, { refresh, setFlash }) {
+  function wire(root, { refresh, setFlash, closeThen }) {
     const onClick = async (e) => {
       const save = e.target.closest('[data-save-roll]');
       if (save) {
@@ -552,9 +582,12 @@ function teacherHome(d, flash) {
           const c = cls(id);
           const at = new Date().toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' });
           setFlash({ text: `Attendance for ${classLabel(c)} saved at ${at}: ${['present', 'late', 'absent', 'excused'].filter((k) => counts[k]).map((k) => `${counts[k].length} ${k}`).join(', ')}.`, sectionId: id, before: rolls[id].before });
-          history.replaceState(history.state, '', location.href.replace(/([?&])open=[^&]*&?/, '$1').replace(/[?&]$/, ''));
-          await refresh();
-          document.querySelector('[data-undo]')?.focus();
+          // The side sheet closes first (its step in the history goes), then the page is drawn again with the
+          // saved line, which takes the focus.
+          closeThen(async () => {
+            await refresh();
+            focusResult(root);
+          });
         } catch (err) {
           save.disabled = false;
           const box = p.querySelector('[data-roll-error]');
@@ -570,6 +603,7 @@ function teacherHome(d, flash) {
         await api.put(`/api/classes/${flash.sectionId}/attendance/${T}`, { records: flash.before || {} });
         setFlash(null);
         await refresh();
+        focusResult(root);
       }
     };
     root.addEventListener('click', onClick);

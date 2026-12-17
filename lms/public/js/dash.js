@@ -274,6 +274,7 @@ export function wireLayers(root, { query = {}, load = {}, onClose = null } = {})
     if (!e.target.closest('.t-pop')) closePops();
   }
   function onKey(e) {
+    if (document.querySelector('.modal-backdrop')) return; // a question asked over the side sheet answers its own keys
     const openPop = root.querySelector('.t-pop[data-pop]:not([hidden])');
     if (openPop && openPop.contains(document.activeElement) && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
       const items = [...openPop.querySelectorAll('[role^="menuitem"]:not([aria-disabled="true"])')];
@@ -362,10 +363,11 @@ export function focusResult(root) {
 }
 
 // The sheet while the page reads, and when it could not be read: the head stays, so the page never looks broken.
-export const loadingSheet = (title, { context = '' } = {}) =>
-  dash(head({ title, context }), grid(sheet({}, html`<p class="t-empty" role="status"><strong>Reading what waits for you…</strong></p>`)));
-export const failedSheet = (title, message = '', { context = '' } = {}) =>
-  dash(head({ title, context }), grid(sheet({}, html`<p class="t-empty" role="alert"><strong>This page could not be read just now.</strong>Reload the page to try again.${message ? html` (${message})` : ''}</p>`)));
+// sheetTitle: the sheet's own title when it is not "Waiting for you" ("To do", "Worth a look").
+export const loadingSheet = (title, { context = '', sheetTitle = 'Waiting for you' } = {}) =>
+  dash(head({ title, context }), grid(sheet({ title: sheetTitle }, html`<p class="t-empty" role="status"><strong>Reading what waits for you…</strong></p>`)));
+export const failedSheet = (title, message = '', { context = '', sheetTitle = 'Waiting for you' } = {}) =>
+  dash(head({ title, context }), grid(sheet({ title: sheetTitle }, html`<p class="t-empty" role="alert"><strong>This page could not be read just now.</strong>Reload the page to try again.${message ? html` (${message})` : ''}</p>`)));
 
 // ---------- words ----------
 // An age or a due date in words: ageWords(25) → '25 days'; dueWords(6) → 'in 6 days'; dueWords(0) → 'today'.

@@ -33,7 +33,7 @@ Try this with the demo school: sign in as `head.demo` (password `demo1234`).
 
 ![The approving officer's dashboard](approver-dashboard.jpg)
 
-2. Choose the voucher. A side sheet shows why it waits, who signed before you, and what is not in this voucher, with **Approve for payment** at the bottom. On a phone the sheet fills the screen; **Back** returns to the list. For this tour, choose **Open the voucher**: the Agri-Pinoy Farm Supply voucher opens.
+2. Choose the voucher. A side sheet shows why it waits, who signed before you, and what is not in this voucher, with **Approve for payment…** at the bottom. On a phone the sheet fills the screen; **Back** returns to the list. For this tour, choose **Open the voucher**: the Agri-Pinoy Farm Supply voucher opens.
 3. Read it before signing. In the boxes across the top, Box A (the requesting office) and Box C (the accountant) are done; Box D is yours. Choose the **Obligation** number to see the ORS and what is left on it. **Delivery** is the IAR that accepted the supplies, and **Amount** shows the gross, the taxes withheld and the net the supplier will receive.
 
 ![A voucher waiting for Box D](approver-dv-approve.jpg)
@@ -56,7 +56,7 @@ Made for a phone as much as a desk.
 
 1. Open **Finance**. **Waiting for your approval** lists every document waiting for you: vouchers (Box D), purchase requests, PPMPs, the APP, realignments, purchase orders, abstracts and disposals. **Past the 3-day limit** comes first, the longest held at the top.
 2. Choose a line. The side sheet says how long it has been with you and what it is; for a voucher, who signed before you; and, where it matters, what happens if it waits.
-3. Choose **Approve** at the bottom (its label names the document). The sheet says *Approved at* the time; choose **Close**, and the line is gone from your list.
+3. Choose **Approve…** at the bottom (its label names the document). ATLAS asks first, naming the document and its amount: choose **Approve** (for a voucher, **Approve for payment**), or **Cancel** to leave it. The sheet says *Approved at* the time; choose **Close**, and the line is gone from your list.
 4. To send a PPMP back, choose **Return with a note**, write what is to be corrected, and choose **Send**. For a disposal report, **Do not approve** asks why in the same way.
 5. To read the whole document first, choose **Open the voucher** (or the request, the order) and approve on its screen.
 

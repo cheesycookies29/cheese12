@@ -6,10 +6,10 @@
 import { api } from '../../api.js';
 import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
-import { html, mount, fmtDate, escape } from '../../ui.js';
+import { html, mount, fmtDate, escape, confirmDialog } from '../../ui.js';
 import { clickableRows } from '../state.js';
-import { dash, head, grid, col, rail, btn, undoLine, wireLayers, redraw } from '../../dash.js';
-import { daySheet, deskBlock, sidePanel } from './dashboard-parts.js';
+import { dash, head, grid, col, rail, btn, undoLine, wireLayers, redraw, loadingSheet, failedSheet } from '../../dash.js';
+import { daySheet, moreSheet, deskBlock, deskBelow, sidePanel } from './dashboard-parts.js';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -17,7 +17,16 @@ const clock = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2
 const greeting = (d) => (d.getHours() < 12 ? 'Good morning' : d.getHours() < 18 ? 'Good afternoon' : 'Good evening');
 
 export async function dashboardView(el, _params, query = {}) {
-  const res = await api.get('/api/finance/dashboard');
+  // While the page reads, and if it cannot be read: the greeting and the sheet stay, with words in it.
+  const title = (name) => `${greeting(new Date())}, ${String(name || '').split(/\s+/)[0]}`;
+  mount(el, loadingSheet(title(ctx.user?.name), { context: 'Finance' }));
+  let res;
+  try {
+    res = await api.get('/api/finance/dashboard');
+  } catch (e) {
+    mount(el, failedSheet(title(ctx.user?.name), e.message || '', { context: 'Finance' }));
+    return () => {};
+  }
   const d = res.day;
   const now = new Date(d.now);
   const first = String(d.who.name || ctx.user?.name || '').split(/\s+/)[0];
@@ -26,10 +35,11 @@ export async function dashboardView(el, _params, query = {}) {
   mount(el, dash(
     head({ title: `${greeting(new Date())}, ${first}`, context, actions: action }),
     grid(
-      col(daySheet(d.sheet), d.below.map((b) => deskBlock(b))),
+      col(daySheet(d.sheet), deskBelow(d.below, d.offices.length > 1)),
       d.rail.length ? rail(d.rail.map((b) => deskBlock(b))) : '',
     ),
     d.panels.map(sidePanel),
+    (d.sheet.more || []).map((m) => moreSheet(d.sheet, m)),
   ));
   let changed = false;
   const layers = wireLayers(el, {
@@ -55,8 +65,13 @@ export async function dashboardView(el, _params, query = {}) {
 }
 
 // An action in a side sheet: one POST to the module's endpoint (its own checks apply). An action that needs a
-// reason ("Return with a note") first opens a field for it; the second press sends it.
+// reason ("Return with a note") first opens a field for it; the second press sends it. One that changes the
+// record at once (Approve…, Certify and obligate…) asks first, naming the document and the amount.
 async function act(p, b, spec) {
+  if (spec.confirm && !(await askFirst(spec.confirm))) {
+    b.focus();
+    return false;
+  }
   const err = p.querySelector('.t-act-error');
   const ask = p.querySelector('.t-act-ask');
   err.hidden = true;
@@ -97,6 +112,19 @@ async function act(p, b, spec) {
   mount(foot, html`${undoLine(`${spec.done} at ${clock(new Date())}.`)}<button type="button" class="t-btn second" data-close>Close</button>`);
   foot.querySelector('[data-close]').focus();
   return true;
+}
+
+// The question before a one-tap approval. Esc answers "Cancel" and leaves the side sheet open: the side sheet's
+// own Esc (dash.js wireLayers) would close both, so it is kept from seeing that key while the question is open.
+function askFirst({ title, text, ok }) {
+  const onKey = (e) => {
+    if (e.key !== 'Escape' || !document.querySelector('.modal-backdrop')) return;
+    e.stopPropagation();
+    e.preventDefault();
+    [...document.querySelectorAll('.modal-backdrop')].at(-1).querySelector('footer [data-close]')?.click();
+  };
+  document.addEventListener('keydown', onKey, true);
+  return confirmDialog(text, { title, confirmLabel: ok, danger: false }).finally(() => document.removeEventListener('keydown', onKey, true));
 }
 
 // Find a document by its number: DV, JEV, ORS/BURS, PR, PO, IAR, RIS, O.R., RCD, LDDAP-ADA, property, or a payee.

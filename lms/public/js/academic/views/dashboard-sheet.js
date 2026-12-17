@@ -28,3 +28,9 @@ export function sheetFindings(rowsIn, passPercent) {
     notOfficial: rowsIn.filter((r) => r.official === false && !r.posted).length,
   };
 }
+
+// A student's general average in "Students in trouble": 5.00 is failing (red); worse than passing but better than
+// 5.00 is below passing (amber). The words say it, not only the colour.
+export function averageWords(gwa, fmt = (g) => Number(g).toFixed(2)) {
+  return Number(gwa) >= 5 ? { n: `${fmt(gwa)}, failing`, tone: 'late' } : { n: `${fmt(gwa)}, below passing`, tone: 'soon' };
+}
