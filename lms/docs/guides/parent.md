@@ -18,7 +18,7 @@ What you need:
 
 To sign in:
 
-1. Open the ATLAS home page and sign in. **Your children**, on the right, gives each one's running grade (*91.9%*) and attendance; **Waiting for you** lists what Learn's **Worth a look** lists.
+1. Open the ATLAS home page and sign in. **Your children**, on the right, gives each one's running grade (*91.9%*) and attendance; The sheet beside them is **Worth a look**, as in Learn, with Learn's captions (*Behind in class*, *Due in the next week*); your children's requests that wait for the school are below the line, under *With the school:*.
 2. Under **Your systems**, choose **Learn**.
 
 Your name at the top right opens a menu with **Change password** and **Sign out**. The **?** button opens these guides.

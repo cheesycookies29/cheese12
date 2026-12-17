@@ -876,3 +876,67 @@ export function registerAdminRoutes(route, ctx) {
     return s;
   });
 }
+
+// ---------- The Admin panel's day sheet lines (for the ATLAS home, server/home-wait.js) ----------
+// The lines of the Admin panel's "Waiting for you" (public/js/admin/views/dashboard.js), from the response it reads
+// (GET /api/admin/dashboard), with its rules and words: late when it has waited since before classes began and classes
+// have begun (nothing else in the app sets a time limit). A line: { id, bucket: 'late' | 'waiting', fig, count, title,
+// detail, when, whenNote, tone, href ('#/…' in the Admin panel), opens (the dashboard's side sheet, or '') }.
+const AD_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const adManila = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' });
+const adYmd = (v) => (/(Z|[+-]\d\d:?\d\d)$/.test(String(v || '')) ? adManila.format(Date.parse(v)) : String(v || '').slice(0, 10));
+const adDm = (v) => `${Number(adYmd(v).slice(8, 10))} ${AD_MONTHS[Number(adYmd(v).slice(5, 7)) - 1]}`;
+const adDays = (a, b) => Math.round((Date.parse(`${adYmd(b)}T00:00:00Z`) - Date.parse(`${adYmd(a)}T00:00:00Z`)) / 86400000);
+const adN = (x) => Number(x).toLocaleString('en-PH');
+const adPlural = (x, one) => `${adN(x)} ${x === 1 ? one : `${one}s`}`;
+const adAge = (d) => (d <= 0 ? 'today' : adPlural(d, 'day'));
+const adDue = (d) => (d < 0 ? `${adPlural(-d, 'day')} late` : d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${adPlural(d, 'day')}`);
+const adTone = (d) => (d == null || Number.isNaN(d) ? '' : d <= 0 ? 'late' : d <= 7 ? 'soon' : '');
+const adList = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
+
+export function adminSheet(d, { can }) {
+  const t = d.term;
+  const today = d.today;
+  const began = t && t.startDate <= today;
+  const lateFrom = (iso) => Boolean(began && iso && adYmd(iso) < t.startDate);
+  const out = [];
+  if (can('enrollment.manage') && d.pending > 0) {
+    const late = lateFrom(d.pendingOldestAt);
+    out.push({
+      id: 'enrollment', bucket: late ? 'late' : 'waiting', fig: adN(d.pending), count: d.pending, title: `Enrollment request${d.pending === 1 ? '' : 's'} to review`,
+      detail: `From ${adPlural(d.pendingStudents, 'student')}${d.pendingTop?.length ? `, most for ${adList(d.pendingTop.map((c) => `${c.code} (${c.n})`))}` : ''} · approving confirms the seat`,
+      when: adAge(adDays(d.pendingOldestAt, today)), whenNote: `since ${adDm(d.pendingOldestAt)}`, tone: late ? 'late' : '', href: '#/enrollment?status=pending', opens: '',
+    });
+  }
+  // Full sections with a waitlist (the dashboard shows the two longest, each opening its side sheet).
+  for (const w of can('enrollment.manage') ? (d.waitlists || []).slice(0, 2) : []) {
+    const late = lateFrom(w.since);
+    out.push({
+      id: `waitlist-${w.id}`, bucket: late ? 'late' : 'waiting', fig: adN(w.waitlisted), count: w.waitlisted, title: `${w.waitlisted === 1 ? 'Student' : 'Students'} on the waitlist for ${w.code}\u00a0${w.name}`,
+      detail: `${w.title}${w.teacher ? `, ${w.teacher}` : ''} · ${w.taken >= w.capacity ? `full at ${w.taken} of ${w.capacity} seats` : `${w.taken} of ${w.capacity} seats taken`}${w.otherSections ? `; ${w.code} has ${adPlural(w.otherSections, 'other section')}` : `, and the only section of ${w.code}`}`,
+      when: adAge(adDays(w.since, today)), whenNote: `since ${adDm(w.since)}`, tone: late ? 'late' : '', href: '#/enrollment?status=waitlisted',
+      opens: `waitlist-${`${w.code}-${w.name}`.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+    });
+  }
+  if (can('students.manage') && d.applicants > 0) {
+    const o = d.applicantsOldest;
+    out.push({
+      id: 'applicants', bucket: 'waiting', fig: adN(d.applicants), count: d.applicants, title: `Applicant${d.applicants === 1 ? '' : 's'} to admit`,
+      detail: o ? `${o.name}${o.program ? ` for ${o.program}` : ''}${d.applicants > 1 ? ` and ${adN(d.applicants - 1)} more` : ''} · admitting opens the account and tells them` : '',
+      when: o ? adAge(adDays(o.appliedAt, today)) : '', whenNote: o ? `since ${adDm(o.appliedAt)}` : '', tone: '', href: '#/applicants', opens: '',
+    });
+  }
+  if (can('students.manage') && t && d.noSection > 0) {
+    const closes = t.open ? adDays(today, t.enrollEnd) : null;
+    out.push({
+      id: 'no-section', bucket: 'waiting', fig: adN(d.noSection), count: d.noSection, title: `${d.noSection === 1 ? 'Student' : 'Students'} not in any section yet`,
+      detail: `${adList(d.noSectionNames.map((s) => s.name).concat(d.noSection > d.noSectionNames.length ? [`${d.noSection - d.noSectionNames.length} more`] : []))} · no class, request or waitlist place this term`,
+      when: t.open ? adDue(closes) : '', whenNote: t.open ? `enrollment closes ${adDm(t.enrollEnd)}` : '', tone: t.open ? adTone(closes) : '',
+      href: d.noSection === 1 ? `#/people/${d.noSectionNames[0].id}` : '#/students', opens: '',
+    });
+  }
+  if (can('catalog.manage') && d.unassigned > 0) {
+    out.push({ id: 'unassigned', bucket: 'waiting', fig: adN(d.unassigned), count: d.unassigned, title: `Section${d.unassigned === 1 ? '' : 's'} without a teacher`, detail: 'Assign one under Sections so the class can start', when: '', whenNote: '', tone: '', href: '#/sections', opens: '' });
+  }
+  return out;
+}

@@ -11,7 +11,7 @@ order: 56
 
 This guide is for **payroll officers**. You prepare payroll for the campus you are looking at: compute a run for each pay period, check and adjust it, finalize it, print payslips and the General Payroll, and send it to ATLAS Finance to be obligated and paid. You can view employees, attendance and leave; HR keeps those records (see [the HR guide](hr)). Your own time clock, leave and payslips are in [the employee guide](employee).
 
-- Sign in on the ATLAS home page and open the **People** tile. You land on the **Payroll dashboard**: what is waiting for you in payroll. **Payroll** in the sidebar has every run.
+- Sign in on the ATLAS home page and open the **People** tile. You land on the **Payroll dashboard**: what is waiting for you in payroll. **Waiting for you** on the home page lists the same lines (runs still a draft, taxes and contributions to remit, runs not sent to Finance), with their amounts; a line opens the run's side sheet. **Payroll** in the sidebar has every run.
 - Payroll runs belong to a campus. If you work at more than one, switch campus from your name at the top right. **Payroll setup** is shared by every campus.
 - The school runs **government payroll** (a state university or college) unless **Payroll setup** says *Private school*. This guide describes government payroll; private payroll works the same way with SSS instead of GSIS and no bonus runs or Finance tab.
 - To try things out, use the demo school: sign in as `payroll.demo` (password `demo1234`). Benjamin Soriano is the payroll officer at Main Campus.

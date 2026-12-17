@@ -5,8 +5,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { homeWait, ageWords, dueWords, dueTone, listWords, dayMonth, LEARN_LATE_DAYS, SOON_DAYS } from '../server/home-wait.js';
+import { hrSheet, payrollSheet, isPayrollDesk } from '../server/hris-dashboard.js';
+import { academicSheet } from '../server/academic.js';
+import { adminSheet } from '../server/admin.js';
+import { userCan } from '../shared/roles.js';
 import { setup } from './support.js';
-import { depositDue } from '../server/finance-dashboard.js';
 
 const status = (code) => (e) => e.status === code;
 const data = {
@@ -19,7 +22,6 @@ const asker = (routes) => async (path) => {
   if (!(path in routes)) throw Object.assign(new Error('Not allowed'), { status: 403 });
   return routes[path];
 };
-const section = (code, name, capacity, taken) => ({ name, capacity, taken, course: { code } });
 
 test('words: ages, due dates, lists and dates as people say them', () => {
   assert.deepEqual([ageWords(0), ageWords(1), ageWords(25)], ['today', '1 day', '25 days']);
@@ -31,52 +33,53 @@ test('words: ages, due dates, lists and dates as people say them', () => {
   assert.deepEqual([-3, 0, 1, 7, 8, null].map(dueTone), ['late', 'late', 'soon', 'soon', '', '']);
 });
 
-test('enrollment requests sent before classes began are late once they begin (the Admin panel\'s rule), and the panel says why', async () => {
-  const list = [
-    { studentId: 's1', termId: 't1', createdAt: '2026-11-22T08:00:00Z', section: section('GE102', 'A', 40, 40), student: { name: 'Student One', program: 'BSIT', yearLevel: 2 } },
-    { studentId: 's1', termId: 't1', createdAt: '2026-11-22T09:00:00Z', section: section('PE101', 'B', 40, 39), student: { name: 'Student One' } },
-    { studentId: 's2', termId: 't1', createdAt: '2026-11-22T10:00:00Z', section: section('GE102', 'B', 40, 10), student: { name: 'Student Two' } },
-  ];
-  const out = await homeWait({ role: 'registrar' }, { ask: asker({ '/api/admin/enrollments?status=pending': list }), may: (p) => p === 'enrollment.manage', data, today: '2026-12-17' });
-  const e = out.wait.find((x) => x.id === 'enrollment');
-  assert.deepEqual([e.group, e.count, e.when, e.whenNote, e.tone], ['late', 3, '25 days', 'since 22 November', 'late']);
-  assert.equal(e.detail, 'from 2 students; classes began on 23 November');
-  assert.ok(e.panel.rows.items.every((r) => !r.href), 'no record of its own: plain rows');
-  assert.match(e.panel.why, /^The oldest has waited 25 days\. Classes began on 23 November: these students go to class without a confirmed section\.$/);
-  assert.equal(e.panel.context, 'From 2 students, all sent on 22 November.');
-  assert.deepEqual(e.panel.bars.items.map((b) => [b.label, b.value, b.detail]), [['GE102', 2, 'A is full'], ['PE101', 1, 'B has 1 seat left']]);
-  assert.equal(e.panel.action.href, '/admin#/enrollment');
-  // Before classes begin, the same queue only waits.
-  const early = await homeWait({ role: 'registrar' }, { ask: asker({ '/api/admin/enrollments?status=pending': list }), may: (p) => p === 'enrollment.manage', data, today: '2026-11-22' });
-  assert.deepEqual([early.wait[0].group, early.wait[0].tone], ['waiting', '']);
+test('the Admin panel\'s own lines: enrollment requests late once classes began while they waited, waitlists, applicants', async () => {
+  const dash = (pendingOldestAt, extra = {}) => ({
+    today: '2026-12-17', term: { ...data.terms[0], open: true }, pending: 3, pendingStudents: 2, pendingOldestAt, pendingTop: [{ code: 'GE102', n: 2 }, { code: 'PE101', n: 1 }],
+    waitlists: [{ id: 'sec9', code: 'IT210', name: 'A', title: 'Web Development', teacher: 'Ana Ramos', taken: 40, capacity: 40, waitlisted: 4, since: '2026-11-22T08:00:00Z', otherSections: 0 }],
+    applicants: 2, applicantsOldest: { name: 'Mae Javier', program: 'BSIT', appliedAt: '2026-12-11T01:00:00Z' }, noSection: 0, noSectionNames: [], unassigned: 0, ...extra,
+  });
+  const may = (p) => ['dashboard', 'enrollment.manage', 'students.manage'].includes(p);
+  const run = async (d) => (await homeWait({ role: 'registrar' }, { ask: asker({ '/api/admin/dashboard': d }), may, data, today: d.today })).wait;
+  const out = await run(dash('2026-11-22T08:00:00Z'));
+  const e = out.find((x) => x.id === 'admin-panel-enrollment');
+  assert.deepEqual([e.group, e.count, e.fig, e.when, e.whenNote, e.tone, e.href], ['late', 3, '3', '25 days', 'since 22 November', 'late', '/admin#/enrollment?status=pending']);
+  assert.equal(e.detail, 'From 2 students, most for GE102 (2) and PE101 (1) · approving confirms the seat');
+  const w = out.find((x) => x.id === 'admin-panel-waitlist-sec9');
+  assert.deepEqual([w.group, w.count, w.title, w.href], ['late', 4, 'Students on the waitlist for IT210\u00a0A', '/admin#/dashboard?open=waitlist-it210-a'], 'the Admin panel\'s own side sheet');
+  const a = out.find((x) => x.id === 'admin-panel-applicants');
+  assert.deepEqual([a.group, a.count, a.when, a.whenNote], ['waiting', 2, '6 days', 'since 11 December']);
+  // The same lines as the Admin panel's own (server/admin.js adminSheet): one source of the rules.
+  assert.deepEqual(out.map((x) => x.title), adminSheet(dash('2026-11-22T08:00:00Z'), { can: may }).map((l) => l.title));
   // Sent after classes began: only waiting, as on the Admin panel.
-  const after = list.map((e) => ({ ...e, createdAt: '2026-11-30T08:00:00Z' }));
-  assert.equal((await homeWait({ role: 'registrar' }, { ask: asker({ '/api/admin/enrollments?status=pending': after }), may: (p) => p === 'enrollment.manage', data, today: '2026-12-17' })).wait[0].group, 'waiting');
+  assert.equal((await run(dash('2026-11-30T08:00:00Z'))).find((x) => x.id === 'admin-panel-enrollment').group, 'waiting');
 });
 
-test('ages count from a day in Philippine time, and the note names it', async () => {
+test('ages count from a day in Philippine time, and the note names it; a grade sheet is one decision whatever its students', async () => {
   // Sent at 7 AM on 30 September in Manila (23:00 UTC the day before).
-  const sheet = { code: 'GE101', section: 'A', title: 'Purposive Communication', termId: 't0', termName: '1st Semester', students: 40, submittedAt: '2026-09-29T23:00:00Z', submittedBy: 'Ana Ramos', sectionId: 'sec1' };
-  const d = { ...data, terms: [...data.terms, { id: 't0', name: 'Summer', startDate: '2026-06-01', endDate: '2026-09-28' }] };
-  const out = await homeWait({ role: 'dean' }, { ask: asker({ '/api/academic/grade-sheets?status=submitted': { sheets: [sheet] }, '/api/academic/changes': [] }), may: (p) => ['academic.view', 'grades.approve'].includes(p), data: d, today: '2026-12-17' });
-  const s = out.wait.find((x) => x.id === 'sheet-sec1');
+  const sheet = { code: 'GE101', section: 'A', title: 'Purposive Communication', teacher: 'Ana Ramos', termName: '1st Semester', termEnded: true, students: 40, submittedAt: '2026-09-29T23:00:00Z', sectionId: 'sec1' };
+  const d = { today: '2026-12-17', term: null, submittedSheets: [sheet], approvedSheets: [], changes: [], oldRecords: [], drafts: [], requests: { office: 0 }, fees: null };
+  const out = await homeWait({ id: 'dean', role: 'dean' }, { ask: asker({ '/api/academic/dashboard': d }), may: (p) => ['academic.view', 'grades.approve'].includes(p), data, today: '2026-12-17' });
+  const s = out.wait.find((x) => x.id === 'academic-sheet-sec1');
   assert.deepEqual([s.group, s.when, s.whenNote, s.tone], ['late', '78 days', 'since 30 September', 'late']);
-  // As on Academic's dashboard: the students whose grades wait, its caption, and Academic's own side sheet.
-  assert.deepEqual([s.fig, s.count, s.title, s.caption, s.href], ['40', 40, 'Students\' grades to approve: GE101\u00a0A', 'Late: the registrar cannot post until you decide', '/academic/#/dashboard?open=sheet-ge101-a']);
+  // As on Academic's dashboard: the students whose grades wait as the figure, one decision as the count, its caption,
+  // and Academic's own side sheet.
+  assert.deepEqual([s.fig, s.count, s.title, s.caption, s.href], ['40', 1, 'Students\' grades to approve: GE101\u00a0A', 'Late: the registrar cannot post until you decide', '/academic/#/dashboard?open=sheet-ge101-a']);
   assert.equal(s.detail, 'Purposive Communication, Ana Ramos · 1st Semester');
 });
 
-test('requests to decide read as on the HR dashboard: late once the leave began, soon within seven days; the note says when it was filed', async () => {
-  const req = (start, days, extra = {}) => ({ id: start, kind: 'leave', typeName: 'Sick Leave', employeeName: 'Cruz, Ana', startDate: start, endDate: start, days: 1, waiting: { days }, ...extra });
-  const run = (list) => homeWait({ role: 'hr' }, { ask: asker({ '/api/hris/requests?status=pending': list }), may: (p) => p === 'leave.approve', data, today: '2026-12-17' });
-  const late = (await run([req('2026-12-20', 1), req('2026-12-16', 4, { filedAt: '2026-12-12T23:00:00Z' })])).wait[0];
-  assert.deepEqual([late.group, late.when, late.whenNote, late.tone, late.panel.whyLate], ['late', 'began 16 December', 'filed 13 December', 'late', true], 'filed at 7 AM on 13 December in Manila');
-  const soon = (await run([req('2026-12-18', 1)])).wait[0];
-  assert.deepEqual([soon.group, soon.when, soon.whenNote, soon.tone], ['waiting', 'starts tomorrow', 'filed 16 December', 'soon']);
-  assert.equal((await run([req('2026-12-23', 0)])).wait[0].tone, 'soon', 'six days away');
-  const later = (await run([req('2026-12-28', 0)])).wait[0];
-  assert.deepEqual([later.when, later.whenNote, later.tone, later.panel.why], ['in 11 days', 'filed today', '', 'The first leave starts in 11 days, on Monday 28 December.']);
-  assert.equal((await run([req('2026-12-28', 9, { waiting: { days: 9, escalatedAt: '2026-12-15' } })])).wait[0].tone, 'late', 'escalated');
+test('requests to decide read as on the HR dashboard: one line each, no leave type, late once the leave began, soon within seven days; not one\'s own', async () => {
+  const req = (id, start, extra = {}) => ({ id, kind: 'leave', typeName: 'Sick Leave', employeeId: `e-${id}`, name: 'Ana Cruz', office: 'Guidance Office', startDate: start, endDate: start, days: 1, filedOn: '2026-12-13', ...extra });
+  const run = async (requests, user = { role: 'hr' }) => (await homeWait(user, { ask: asker({ '/api/hris/dashboard': { date: '2026-12-17', work: { requests } } }), may: (p) => p === 'hris.dashboard', data, today: '2026-12-17' })).wait;
+  const out = await run([req('a', '2026-12-16'), req('b', '2026-12-18', { days: 4, endDate: '2026-12-23' }), req('c', '2026-12-28')]);
+  const by = (id) => out.find((x) => x.id === `people-req-${id}`);
+  assert.deepEqual([by('a').group, by('a').when, by('a').whenNote, by('a').tone], ['late', 'began 16 December', 'filed 13 December', 'late']);
+  assert.deepEqual([by('b').group, by('b').fig, by('b').count, by('b').title, by('b').when, by('b').tone], ['waiting', '4', 1, 'Days of leave for Ana Cruz', 'starts tomorrow', 'soon'], 'one decision; the figure its days');
+  for (const x of out) assert.doesNotMatch(`${x.title} ${x.detail}`, /sick/i, 'the leave type only in the side sheet of the request');
+  assert.deepEqual([by('c').when, by('c').tone, by('c').href], ['in 11 days', '', '/hris/#/dashboard?open=req-c'], 'opens HR\'s own side sheet');
+  assert.equal((await run([req('d', '2026-12-28', { kind: 'merf', escalatedAt: '2026-12-15', waitingDays: 9 })]))[0].tone, 'late', 'escalated');
+  // One's own request is decided by someone else: not on one's own home.
+  assert.deepEqual((await run([req('a', '2026-12-16')], { role: 'hr', employeeId: 'e-a' })), []);
 });
 
 test('Learn: grading late after two weeks from the oldest submission; a student\'s request late after two weeks; copies in words', async () => {
@@ -130,12 +133,12 @@ test('a teacher: Learn\'s own list on the home, by the same rules and in the sam
   assert.deepEqual([by('grade-sec-1').panel.action.label, by('grade-sec-1').panel.action.href], ['Start grading', '/lms/#/assignments/a1'], 'Learn\'s own button: the work waiting longest');
   // Today's roll, not taken and the class over: late, "ended at 10:30 AM", opening Learn's roll side sheet.
   const roll = by('roll-sec-2');
-  assert.deepEqual([roll.group, roll.count, roll.system, roll.title, roll.when, roll.tone, roll.href], ['late', 3, 'IT210 A', 'Students to mark on the roll', 'ended at 10:30 AM', 'late', '/lms/#/home?open=roll-sec2']);
+  assert.deepEqual([roll.group, roll.count, roll.fig, roll.system, roll.title, roll.when, roll.tone, roll.href], ['late', 1, '3', 'IT210 A', 'Students to mark on the roll', 'ended at 10:30 AM', 'late', '/lms/#/home?open=roll-sec2']);
   assert.equal(roll.detail, 'Web Development, 9:00 to 10:30 AM in Lab 3 · last taken 15 December');
   assert.ok(!by('roll-sec-1'), 'a roll already taken is not on the list');
   // The rest of Learn's "Waiting": this week's rolls, scores for work done in class (only once it is done), drafts.
   assert.deepEqual([by('missed-sec-1').count, by('missed-sec-1').title, by('missed-sec-1').detail, by('missed-sec-1').when, by('missed-sec-1').whenNote], [2, 'Rolls not taken', 'Monday 14 December and Wednesday 16 December', '3 days', 'since 14 December']);
-  assert.deepEqual([by('scores-l1').count, by('scores-l1').title, by('scores-l1').detail, by('scores-l1').when, by('scores-l1').whenNote, by('scores-l1').href], [7, 'Scores to enter for work done in class', 'Lab 1 · 3 of 10 students have a score', '2 days', 'done 15 December', '/lms/#/assignments/l1']);
+  assert.deepEqual([by('scores-l1').fig, by('scores-l1').title, by('scores-l1').detail, by('scores-l1').when, by('scores-l1').whenNote, by('scores-l1').href], ['7', 'Scores to enter for work done in class', 'Lab 1 · 3 of 10 students have a score', '2 days', 'done 15 December', '/lms/#/assignments/l1']);
   assert.ok(!by('scores-l2') && !by('scores-l3'), 'not done yet, or every score in');
   assert.deepEqual([by('drafts-sec-1').title, by('drafts-sec-1').detail, by('drafts-sec-1').when, by('drafts-sec-1').tone], ['Draft to publish', 'Project proposal, 50 points · students cannot see it yet', 'in 20 days', '']);
   assert.equal(by('drafts-sec-1').whenNote, 'due 6 January', 'the days first, then the date');
@@ -182,16 +185,18 @@ test('a student\'s and a parent\'s due dates: soon within seven days (as Learn),
   const week = out.wait.find((x) => x.id.startsWith('child-due'));
   assert.deepEqual([week.when, week.tone], ['in 7 days', 'soon']);
   const absent = out.wait.find((x) => x.id === 'child-absent-k1');
-  assert.deepEqual([absent.count, absent.when, absent.whenNote], [3, '12 days', 'absent on 5 December']);
+  assert.deepEqual([absent.count, absent.fig, absent.caption, absent.when, absent.whenNote], [1, '3', 'Behind in class', '12 days', 'absent on 5 December'], 'one thing to look at; its figure the absences');
 });
 
-test('enlisted students to assess: by the date enrollment closes (soon within seven days); past it, the days since under "Late"', async () => {
-  const run = async (today) => (await homeWait({ role: 'registrar' }, { ask: asker({ '/api/academic/assessments': { counts: { enlisted: 16 } }, '/api/academic/requests': [], '/api/academic/grade-sheets?status=approved': { sheets: [] } }), may: (p) => ['academic.view', 'academic.records'].includes(p), data, today })).wait.find((x) => x.id === 'assess');
-  const early = await run('2026-12-17');
-  assert.deepEqual([early.group, early.when, early.whenNote, early.tone], ['waiting', 'in 20 days', 'enrollment closes 6 January', '']);
-  assert.equal((await run('2027-01-01')).tone, 'soon');
-  const past = await run('2027-01-10');
-  assert.deepEqual([past.group, past.when, past.whenNote, past.tone], ['late', '4 days', 'enrollment closed 6 January', 'late']);
+test('the registrar\'s Academic lines: enlisted students by the date enrollment closes; records waiting for the dean under the rule', async () => {
+  const term = { name: '1st Semester', startDate: '2026-11-23', endDate: '2027-03-20', enrollStart: '2026-11-01', enrollEnd: '2027-01-06' };
+  const dash = (today) => ({ today, term, submittedSheets: [{ code: 'GE101', section: 'A', title: 'Purposive Communication', teacher: 'Ana Ramos', termName: '2nd Semester', termEnded: true, students: 63, submittedAt: '2026-09-29T23:00:00Z', sectionId: 's1' }], approvedSheets: [], changes: [], oldRecords: [], drafts: [{ id: 'c1', code: 'BSED', series: '2027', program: 'BSED', students: 22, filled: [] }], requests: { office: 0 }, requestsUnpaid: 0, fees: { enlisted: 16 }, noCurriculumReady: 0, requirementsMissing: 0, graduationsPending: 0 });
+  const run = async (today) => homeWait({ id: 'reg', role: 'registrar' }, { ask: asker({ '/api/academic/dashboard': dash(today) }), may: (p) => ['academic.view', 'academic.records', 'academic.curricula'].includes(p), data, today });
+  const early = (await run('2026-12-17')).wait.find((x) => x.id === 'academic-assess');
+  assert.deepEqual([early.group, early.count, early.when, early.whenNote, early.tone], ['waiting', 16, 'in 20 days', 'enrollment closes 6 January', '']);
+  assert.equal((await run('2027-01-01')).wait.find((x) => x.id === 'academic-assess').tone, 'soon');
+  const out = await run('2026-12-17');
+  assert.deepEqual(out.passed.map((x) => x.title), ['BSED students wait for the BSED 2027 curriculum', 'GE101\u00a0A grade sheet, waiting for the dean\'s approval'], 'with others, as on Academic');
 });
 
 test('My day\'s items on the home: days with no record cost pay, returned requests are late, applicants to rate are due', async () => {
@@ -217,90 +222,66 @@ test('My day\'s items on the home: days with no record cost pay, returned reques
   assert.deepEqual(two.wait[0].panel.rows.items.map((r) => r.href), ['/hris/#/me?open=norec-2026-12-04', '/hris/#/me?open=norec-2026-12-08']);
 });
 
-test('Finance: a deposit reads as on Finance (depositDue: due today is late); vouchers read their age and limit from the Finance dashboard', async () => {
-  const rcd = (date) => ({ id: 'c1', no: '05-1', date, total: 200, collectorId: 'u1' });
-  const fin = (rcds, extra = {}) => homeWait({ id: 'u1', role: 'cashier' }, { ask: asker({ '/api/finance/rcds': rcds, ...extra }), may: (p) => ['finance.view', 'finance.collect'].includes(p), data, today: '2026-12-17', depositDays: 1 });
-  const today = (await fin([rcd('2026-12-16')])).wait[0];
-  assert.deepEqual([today.group, today.when, today.tone], ['late', 'due today', 'late']);
-  const past = (await fin([rcd('2026-12-14')])).wait[0];
-  assert.deepEqual([past.when, past.whenNote], ['2 days late', 'due 15 December']);
-  const next = (await fin([rcd('2026-12-17')])).wait[0];
-  assert.deepEqual([next.group, next.when, next.tone], ['waiting', 'due tomorrow', 'soon']);
-  assert.deepEqual([past.when, past.whenNote, past.tone], [depositDue('2026-12-14', 1, '2026-12-17').when, depositDue('2026-12-14', 1, '2026-12-17').whenNote, 'late'], 'the Finance dashboard\'s own words');
+test('Finance: every line of the Finance dashboard\'s sheet, with its captions, figure and side sheet; one document is one item', async () => {
   const id = '11111111-2222-3333-4444-555555555555';
-  const dv = { id, status: 'certified', net: 1000, date: '2026-11-19', no: 'DV-1', payee: { name: 'Supplier' } };
-  const out = await homeWait({ id: 'u2', role: 'head' }, {
-    ask: asker({ '/api/finance/dashboard': { day: { limitDays: 3, sheet: { items: [{ id: `ap-dv-${id}`, when: '25 days', days: 22, tone: 'late' }] } } }, '/api/finance/dvs?status=open&limit=10000': [dv], '/api/finance/prs': [] }),
+  const day = (caps, items) => ({ day: { limitDays: 3, sheet: { caps, items } } });
+  const items = [
+    { id: `adv-${id}`, kind: 'advance', bucket: 'late', amount: 18500, fig: '₱18,500.00', title: 'Cash advance to liquidate', detail: 'Juan Dela Cruz · travel', when: '15 days', whenNote: 'due 2 December', tone: 'late', panel: `adv-${id}`, href: '#/advances' },
+    { id: 'unreported', kind: 'receipts', bucket: 'today', amount: 3100, fig: '₱3,100.00', title: '6 receipts not yet reported', when: '1 day', whenNote: 'since 16 December', href: '#/rcds', panel: '' },
+    { id: 'orders', kind: 'orders', bucket: 'today', amount: null, fig: '6 orders', title: 'Orders of payment to receive', href: '#/orders', panel: '' },
+    { id: 'jev-1', kind: 'journal', bucket: 'waiting', amount: 18250, fig: '₱18,250.00', title: 'Draft journal entry to post', when: '1 day', whenNote: 'since 16 December', panel: '', href: '#/journals/1' },
+    { id: 'over-ADM', kind: 'plan', bucket: 'plans', amount: 180300, fig: '₱180,300.00', title: 'Administrative Services plans more than it was given', panel: '', href: '#/plan-budget?office=ADM' },
+    { id: 'recon', kind: 'recon', bucket: 'close', amount: null, fig: '4 accounts', title: 'Bank accounts to reconcile', when: '0 of 4 done', panel: '', href: '#/bank-recon?month=2026-11' },
+  ];
+  const caps = { late: 'Late', today: 'Today', waiting: 'Waiting', plans: 'Plans above their allocation', close: 'To close November' };
+  const out = await homeWait({ id: 'u3', role: 'cashier' }, { ask: asker({ '/api/finance/dashboard': day(caps, items) }), may: (p) => p === 'finance.view', data, today: '2026-12-17' });
+  const by = (x) => out.wait.find((w) => w.id === `fin-${x}`);
+  assert.equal(out.wait.length, items.length, 'every line, not a chosen few');
+  assert.deepEqual([by(`adv-${id}`).group, by(`adv-${id}`).caption, by(`adv-${id}`).fig, by(`adv-${id}`).count, by(`adv-${id}`).href], ['late', '', '₱18,500.00', 1, `/finance/#/dashboard?open=adv-${id}`]);
+  assert.deepEqual([by('unreported').group, by('unreported').caption, by('unreported').count, by('unreported').href], ['due', 'Today', 1, '/finance/#/rcds'], 'six receipts make one report');
+  assert.deepEqual([by('orders').count, by('orders').fig], [6, '6 orders'], 'each order is received on its own');
+  assert.deepEqual([by('over-ADM').group, by('over-ADM').caption], ['waiting', 'Plans above their allocation']);
+  assert.deepEqual([by('recon').group, by('recon').caption, by('recon').count], ['close', 'To close November', 1]);
+  assert.deepEqual(out.wait.map((x) => x.group), ['late', 'due', 'due', 'waiting', 'waiting', 'close']);
+  // The approving head's own captions: "Past the 3-day limit" and "Within the limit".
+  const head = await homeWait({ id: 'u2', role: 'approver' }, {
+    ask: asker({ '/api/finance/dashboard': day({ late: 'Past the 3-day limit', waiting: 'Within the limit' }, [{ id: `ap-dv-${id}`, kind: 'approve-dv', bucket: 'late', fig: '₱124,300.00', title: 'Voucher DV 01-2026-11-0001, Box D', when: '25 days', whenNote: 'since 22 November', tone: 'late', panel: `ap-dv-${id}` }]) }),
     may: (p) => ['finance.view', 'finance.approve'].includes(p), data, today: '2026-12-17',
   });
-  const v = out.wait.find((x) => x.id === 'vouchers');
-  // The age first, then the day it counts from; the limit is the caption's rule, as on Finance.
-  assert.deepEqual([v.group, v.when, v.whenNote, v.tone, v.caption], ['late', '25 days', 'since 22 November', 'late', 'Late: past the 3-day limit']);
-  assert.equal(v.panel.why, 'It has been with you longer than the 3-day limit.', 'one voucher: said of it, not of "the oldest"');
+  assert.deepEqual([head.wait[0].caption, head.wait[0].when, head.wait[0].whenNote], ['Past the 3-day limit', '25 days', 'since 22 November']);
 });
 
-test('Finance: the figure Finance shows (the full amount, net only to the cashier), and its late cash advances, draft entries and month-end steps', async () => {
-  const id = '11111111-2222-3333-4444-555555555555';
-  const dv = { id, status: 'draft', submitted: true, gross: 34000, net: 32300, date: '2026-12-16', no: '', payee: { name: 'Kalinisan Cooperative' } };
-  const day = {
-    limitDays: 3,
-    sheet: {
-      caps: { late: 'Late', waiting: 'Waiting', close: 'To close November' },
-      items: [
-        { id: `adv-${'9'.repeat(8)}-2222-3333-4444-555555555555`, kind: 'advance', bucket: 'late', office: 'accounts', amount: 18500, fig: '₱18,500.00', title: 'Cash advance to liquidate', detail: 'Juan Dela Cruz · travel', when: '15 days', whenNote: 'due 2 December', tone: 'late', panel: 'adv-x', href: '#/advances' },
-        { id: `boxc-${id}`, kind: 'certify', bucket: 'waiting', amount: 34000, fig: '₱34,000.00', when: '1 day', whenNote: 'limit: 3 days', days: -1.9, tone: '', panel: `boxc-${id}` },
-        { id: 'jev-1', kind: 'journal', bucket: 'waiting', amount: 18250, fig: '₱18,250.00', title: 'Draft journal entry to post', detail: 'Water, dated 16 December', when: '1 day', whenNote: 'since 16 December', tone: '', panel: '', href: '#/journals/1' },
-        { id: 'recon', kind: 'recon', bucket: 'close', amount: null, fig: '4 accounts', title: 'Bank accounts to reconcile', detail: 'November', when: '0 of 4 done', tone: '', panel: '', href: '#/bank-recon?month=2026-11' },
-        { id: 'orders', kind: 'orders', bucket: 'today', amount: null, fig: '6 orders', title: 'Orders of payment to receive', href: '#/orders' },
-      ],
-    },
-  };
-  const out = await homeWait({ id: 'u3', role: 'accountant' }, {
-    ask: asker({ '/api/finance/dashboard': { day }, '/api/finance/dvs?status=open&limit=10000': [dv] }),
-    may: (p) => ['finance.view', 'finance.accounts'].includes(p), data, today: '2026-12-17',
-  });
-  const by = (x) => out.wait.find((w) => w.id === x);
-  const v = by('vouchers');
-  assert.deepEqual([v.fig, v.count, v.detail, v.when, v.whenNote, v.href], ['₱34,000.00', 1, 'to Kalinisan Cooperative', '1 day', 'since 16 December', `/finance/#/dashboard?open=boxc-${id}`], 'Finance\'s figure, not the net; the age with its day');
-  const adv = out.wait.find((w) => w.title === 'Cash advance to liquidate');
-  assert.deepEqual([adv.group, adv.fig, adv.when, adv.whenNote, adv.tone, adv.href], ['late', '₱18,500.00', '15 days', 'due 2 December', 'late', '/finance/#/dashboard?open=adv-x']);
-  assert.deepEqual([by('fin-jev-1').group, by('fin-jev-1').fig, by('fin-jev-1').href], ['waiting', '₱18,250.00', '/finance/#/journals/1']);
-  assert.deepEqual([by('fin-recon').group, by('fin-recon').caption, by('fin-recon').fig, by('fin-recon').count], ['close', 'To close November', '4 accounts', 4]);
-  assert.ok(!by('fin-orders'), 'only the lines that are late, to decide or to close the month');
-  assert.deepEqual(out.wait.map((x) => x.group), ['late', 'waiting', 'waiting', 'close']);
-  // The cashier pays the net amount: that is the figure there.
-  const pay = await homeWait({ id: 'u4', role: 'cashier' }, {
-    ask: asker({ '/api/finance/dashboard': { day: { limitDays: 3, sheet: { items: [] } } }, '/api/finance/dvs?status=open&limit=10000': [{ ...dv, status: 'approved' }, { ...dv, id: 'x', status: 'approved', payee: { name: 'Other' } }] }),
-    may: (p) => ['finance.view', 'finance.disburse'].includes(p), data, today: '2026-12-17',
-  });
-  assert.equal(pay.wait[0].detail, '₱64,600.00 net in all, to Kalinisan Cooperative and Other');
-});
-
-test('People: due dates already past, one line each, as on the HR dashboard', async () => {
-  const hr = { work: { overdue: [{ key: 'step:e1:2026-12-12', ruleName: 'Step increment', due: '2026-12-12', daysLeft: -5, detail: '3 years from Dec 12, 2023', employee: { name: 'Arlene Sarmiento' } }] } };
-  const out = await homeWait({ role: 'hr' }, { ask: asker({ '/api/hris/dashboard': hr }), may: (p) => ['hris.due', 'hris.dashboard'].includes(p), data, today: '2026-12-17' });
+test('People: HR\'s due dates, clearances, applicants and training to review; the payroll desk\'s late runs and remittances', async () => {
+  const hr = { date: '2026-12-17', work: { overdue: [{ key: 'step:e1:2026-12-12', ruleName: 'Step increment', due: '2026-12-12', daysLeft: -5, detail: '3 years from Dec 12, 2023', employee: { name: 'Arlene Sarmiento' } }], clearances: [{ id: 'c1', name: 'Paulo Sison', reason: 'Resignation', separationDate: '2026-12-31', cleared: 4, total: 8, files: 0 }], recruitment: [{ id: 'o1', title: 'Instructor I', closingDate: '2026-12-31', inProgress: 5, byStage: { Screening: 5 } }], ld: { total: 4, applications: 2, idps: 1, records: 1 } } };
+  const out = await homeWait({ role: 'hr' }, { ask: asker({ '/api/hris/dashboard': hr }), may: (p) => ['hris.due', 'hris.dashboard', 'leave.approve'].includes(p), data, today: '2026-12-17' });
   const x = out.wait[0];
   assert.deepEqual([x.group, x.title, x.detail, x.when, x.whenNote, x.tone, x.href], ['late', 'Step increment to prepare', 'Arlene Sarmiento · 3 years from 12 December 2023', '5 days', 'due 12 December', 'late', '/hris/#/due-dates']);
+  assert.deepEqual(out.wait.map((w) => w.title), hrSheet(hr).map((l) => l.title), 'the HR dashboard\'s lines, all of them');
+  assert.deepEqual(out.wait.map((w) => w.title).slice(1), ['Clearance to complete for Paulo Sison', 'Applicants to move forward', 'Learning and development to review']);
+  // The payroll desk (prepares payroll, does not run HR): the payroll dashboard's lines.
+  const run = { id: 'r1', kind: 'bonus', name: 'Year-end bonus and cash gift 2026', payDate: '2026-11-15', periodStart: '2026-11-01', periodEnd: '2026-11-15', totals: { netPay: 1062463.06, employees: 28 } };
+  const pay = { date: '2026-12-17', drafts: [run], remit: [], notSent: [], period: { start: '2026-12-16', end: '2026-12-31', pendingRequests: [], noRecord: [], openEntries: 0 } };
+  const desk = await homeWait({ role: 'payroll' }, { ask: asker({ '/api/hris/payroll/dashboard': pay }), may: (p) => ['hris.dashboard', 'payroll.edit', 'payroll.view'].includes(p), data, today: '2026-12-17' });
+  assert.deepEqual(desk.wait.map((w) => [w.group, w.fig, w.title, w.when, w.whenNote, w.href]), [['late', '₱1,062,463.06', 'Year-end bonus and cash gift 2026, still a draft', '32 days', 'pay date 15 November', '/hris/#/dashboard?open=run-r1']]);
+  assert.deepEqual(payrollSheet(pay).map((l) => l.title), desk.wait.map((w) => w.title));
 });
 
-test('Academic: old-records batches to check, by someone who did not prepare them, as on Academic', async () => {
+test('Academic: old-records batches to check, by someone who did not prepare them; the dean\'s curriculum to finish; the administrator sees System work', async () => {
   const batch = { id: 'b1', no: 'OR-2026-0002', note: 'Paper transcript on file', rows: 1, students: 1, createdAt: '2026-12-16T07:45:00Z', preparedByIds: ['reg'] };
-  const run = (user) => homeWait(user, { ask: asker({ '/api/academic/dashboard': { oldRecords: [batch] }, '/api/academic/grade-sheets?status=submitted': { sheets: [] }, '/api/academic/changes': [] }), may: (p) => ['academic.view', 'grades.approve'].includes(p), data, today: '2026-12-17' });
-  const x = (await run({ id: 'dean', role: 'dean' })).wait[0];
-  assert.deepEqual([x.group, x.fig, x.title, x.detail, x.when, x.whenNote, x.href], ['waiting', '1', 'Old-records batch OR-2026-0002 to check', '1 row for 1 student · paper transcript on file', '1 day', 'since 16 December', '/academic/#/old-records/b1']);
-  assert.equal((await run({ id: 'reg', role: 'dean' })).wait.length, 0, 'not by the one who prepared it');
-  assert.equal((await run({ id: 'adm', role: 'admin' })).wait.length, 0, 'not by the administrator\'s account');
-});
-
-test('a side sheet of one item says it has waited, not "the oldest"', async () => {
-  const one = [{ studentId: 's1', termId: 't1', createdAt: '2026-11-30T08:00:00Z', section: section('GE102', 'A', 40, 10), student: { name: 'Student One' } }];
-  const e = (await homeWait({ role: 'registrar' }, { ask: asker({ '/api/admin/enrollments?status=pending': one }), may: (p) => p === 'enrollment.manage', data, today: '2026-12-17' })).wait[0];
-  assert.equal(e.panel.why, 'The request has waited 17 days.');
-  const apps = [{ name: 'A', appliedAt: '2026-12-11T01:00:00Z' }];
-  const a = (await homeWait({ role: 'registrar' }, { ask: asker({ '/api/admin/users?role=student&status=pending': apps }), may: (p) => p === 'students.manage', data, today: '2026-12-17' })).wait[0];
-  assert.equal(a.panel.why, 'The application has waited 6 days, since 11 December.');
-  const two = [...apps, { name: 'B', appliedAt: '2026-12-12T01:00:00Z' }];
-  assert.match((await homeWait({ role: 'registrar' }, { ask: asker({ '/api/admin/users?role=student&status=pending': two }), may: (p) => p === 'students.manage', data, today: '2026-12-17' })).wait[0].panel.why, /^The oldest has waited 6 days/);
+  const d = { today: '2026-12-17', term: null, submittedSheets: [], approvedSheets: [], changes: [], oldRecords: [batch], drafts: [{ id: 'c1', code: 'BSED', series: '2027', program: 'BSED', students: 22, filled: ['1st Year, First Semester'] }], requests: { office: 0 } };
+  const may = (p) => ['academic.view', 'grades.approve', 'academic.curricula'].includes(p);
+  const run = (user) => homeWait(user, { ask: asker({ '/api/academic/dashboard': d }), may, data, today: '2026-12-17' });
+  const out = (await run({ id: 'dean', role: 'dean' })).wait;
+  const x = out.find((w) => w.id === 'academic-old-b1');
+  assert.deepEqual([x.group, x.caption, x.fig, x.count, x.title, x.detail, x.when, x.whenNote, x.href], ['waiting', 'To decide', '1', 1, 'Old-records batch OR-2026-0002 to check', '1 row for 1 student · paper transcript on file', '1 day', 'since 16 December', '/academic/#/old-records/b1']);
+  const c = out.find((w) => w.id === 'academic-curriculum-c1');
+  assert.deepEqual([c.caption, c.fig, c.count, c.title], ['Yours to finish', '22', 1, 'BSED students wait for the BSED 2027 curriculum'], 'the dean\'s curriculum, with the students who wait for it');
+  assert.ok(!(await run({ id: 'reg', role: 'dean' })).wait.some((w) => w.id === 'academic-old-b1'), 'not by the one who prepared it');
+  assert.deepEqual(academicSheet(d, { userId: 'dean', role: 'dean', can: may }).map((l) => l.title), out.map((w) => w.title));
+  // The administrator's account: System work only, not the offices' queues (each still opens from the strip).
+  const admin = await homeWait({ id: 'adm', role: 'admin' }, { ask: asker({ '/api/academic/dashboard': d, '/api/system/monitor': { status: { checks: [{ id: 'backup', label: 'Backup', state: 'bad', detail: 'No backup in 7 days.', href: '/admin#/data' }, { id: 'ok', label: 'Fine', state: 'ok' }] } }, '/api/system/locks': [] }), may: () => true, data, today: '2026-12-17' });
+  assert.deepEqual(admin.wait.map((w) => [w.system, w.title, w.group, w.href]), [['System', 'Backup', 'late', '/admin#/data']]);
+  assert.equal(admin.scope, 'system');
 });
 
 test('a parent: the children\'s requests, late and due activities, and the next one due for the empty sheet', async () => {
@@ -314,17 +295,20 @@ test('a parent: the children\'s requests, late and due activities, and the next 
     }],
   };
   const out = await homeWait({ role: 'guardian' }, { ask: asker({ '/api/guardian/home': home }), may: () => false, data, today: '2026-12-17' });
-  const req = out.wait.find((x) => x.id === 'child-req-e1');
-  assert.deepEqual([req.group, req.when, req.whenNote, req.tone], ['late', '25 days', 'since 22 November', 'late']);
+  // Learn's parent sheet: "Worth a look"; a request to enroll is with the school (under the rule), red after two weeks.
+  assert.equal(out.title, 'Worth a look');
+  assert.ok(!out.wait.some((x) => x.id === 'child-req-e1'));
+  const req = out.passed.find((x) => x.id === 'child-req-e1');
+  assert.deepEqual([req.title, req.when, req.whenNote, req.tone, req.said], ['Request to enroll in PE101 A', '25 days', 'since 22 November', 'late', 'Waiting on the school more than two weeks']);
   const due = out.wait.find((x) => x.group === 'due');
-  assert.deepEqual([due.count, due.when, due.whenNote, due.tone], [1, 'in 5 days', 'closes Tuesday', 'soon'], 'within seven days: soon, as on Learn');
+  assert.deepEqual([due.count, due.caption, due.when, due.whenNote, due.tone], [1, 'Due in the next week', 'in 5 days', 'closes Tuesday', 'soon'], 'within seven days: soon, under Learn\'s caption');
   assert.deepEqual(out.next, { title: 'Quiz 1', child: 'Carlo', date: '2026-12-22', when: 'in 5 days', verb: 'closes' });
   assert.deepEqual(out.children.map((c) => [c.name, c.classes, c.due]), [['Carlo Reyes', 4, 2]]);
 });
 
 test('only what the person may see: a source refused or not permitted leaves its lines out, never an error', async () => {
   const out = await homeWait({ role: 'hr' }, { ask: asker({}), may: () => true, data, today: '2026-12-17' });
-  assert.deepEqual(out, { wait: [], passed: [] });
+  assert.deepEqual(out, { wait: [], passed: [], unread: [] }, 'refused is not "could not be read"');
   let asked = 0;
   await homeWait({ role: 'staff' }, { ask: async () => { asked++; return []; }, may: () => false, data, today: '2026-12-17' });
   assert.equal(asked, 0, 'no permission, no question asked');
@@ -342,32 +326,129 @@ test('the demo school: each person gets their own lines, every one opening a scr
   };
   const ids = (f) => f.wait.map((x) => x.id.replace(/-[0-9a-f-]{36}$/, ''));
   const registrar = await fig('registrar.demo');
-  assert.ok(ids(registrar).includes('enrollment'), 'the registrar: enrollment requests');
+  assert.ok(ids(registrar).includes('admin-panel-enrollment'), 'the registrar: enrollment requests');
   const teacher = await fig('teacher.demo');
-  assert.ok(ids(teacher).includes('grade') && !ids(teacher).includes('enrollment'), 'a teacher: work to grade, no enrollment');
+  assert.ok(ids(teacher).includes('grade') && !ids(teacher).includes('admin-panel-enrollment'), 'a teacher: work to grade, no enrollment');
   assert.ok(ids(teacher).includes('scores') && ids(teacher).includes('drafts'), 'a teacher: Learn\'s scores to enter and drafts to publish too');
   const student = await fig('student.demo');
   assert.ok(student.wait.some((x) => x.id.startsWith('class-')), 'a student: their classes\' activities');
-  assert.ok(!ids(student).some((id) => ['enrollment', 'leave', 'grade', 'vouchers'].includes(id)), 'a student: their own work only');
+  assert.ok(!student.wait.some((x) => /^(admin-panel|academic|people|fin)-/.test(x.id)), 'a student: their own work only, no office\'s queue');
   const staff = await fig('staff.demo');
   assert.ok(staff.wait.some((x) => x.group === 'pay'), 'an employee: My day\'s days with no record, not "nothing waits"');
   const hr = await fig('hr.demo');
-  assert.ok(ids(hr).includes('leave') && !hr.wait.some((x) => x.system === 'Finance'), 'HR: requests to decide, nothing of Finance');
-  // What the modules show as late or to decide is on the home too (Finance, People, Academic).
+  assert.ok(hr.wait.some((x) => x.id.startsWith('people-req-')) && !hr.wait.some((x) => x.system === 'Finance'), 'HR: requests to decide, nothing of Finance');
   const cashier = await fig('cashier.demo');
   const accountant = await fig('accountant.demo');
   const dean = await fig('dean.demo');
   for (const f of [cashier, accountant]) assert.ok(f.wait.some((x) => x.title === 'Cash advance to liquidate' && x.group === 'late'), 'a late cash advance');
   assert.ok(accountant.wait.some((x) => x.group === 'close') && accountant.wait.some((x) => x.title === 'Draft journal entry to post'), 'the accountant: a draft entry and the steps to close the month');
-  assert.ok(hr.wait.some((x) => x.id.startsWith('due-') && x.group === 'late'), 'HR: a due date already past');
+  assert.ok(hr.wait.some((x) => x.system === 'People' && x.group === 'late' && x.href === '/hris/#/due-dates'), 'HR: a due date already past');
   assert.ok(dean.wait.some((x) => x.title.startsWith('Old-records batch')) && dean.wait.some((x) => x.title.startsWith('Students\' grades to approve')), 'the dean: an old-records batch, and grades by students');
+  assert.ok(dean.wait.some((x) => x.title === 'BSED students wait for the BSED 2027 curriculum'), 'the dean: the curriculum to finish');
   const parent = await fig('parent.demo');
   assert.ok(parent.children.length > 0 && parent.children.every((k) => k.name && k.id), 'a parent: their children');
+  assert.equal(parent.title, 'Worth a look');
   assert.ok(!('children' in registrar));
   const order = { late: 0, pay: 1, due: 2, waiting: 3, close: 4, new: 5 };
   for (const f of [registrar, teacher, student, hr, parent, cashier, accountant, dean]) {
     for (const x of [...f.wait, ...f.passed]) assert.ok(x.count > 0 && x.title && x.href.startsWith('/'), x.id);
     assert.deepEqual(f.wait.map((x) => order[x.group]), f.wait.map((x) => order[x.group]).sort((a, b) => a - b), 'late first');
+    assert.deepEqual(f.unread, []);
   }
   await assert.rejects(env.client().get('/api/hub/figures'), status(401));
+
+  // Every line of a person's module dashboards is on their home: Finance's sheet, People's (HR or payroll), Academic's
+  // and the Admin panel's, read as that person.
+  const roles = ['registrar', 'dean', 'teacher', 'student', 'parent', 'staff', 'cashier', 'accountant', 'budget', 'supply', 'head', 'hr', 'payroll'];
+  let checked = 0;
+  for (const role of roles) {
+    const c = env.client();
+    await c.post('/api/hub/login', { username: `${role}.demo`, password: 'demo1234' });
+    const home = await c.get('/api/hub/figures');
+    const user = env.db.data.users.find((u) => u.username === `${role}.demo`);
+    const can = (p) => userCan(user, p);
+    const read = (path) => c.get(path).catch((e) => { if (e.status >= 400 && e.status < 500) return null; throw e; });
+    const expect = [];
+    if (can('finance.view')) {
+      const d = await read('/api/finance/dashboard');
+      for (const l of d?.day?.sheet?.items || []) expect.push(['Finance', l.title, false]);
+    }
+    if (can('hris.dashboard')) {
+      const desk = isPayrollDesk(can);
+      const d = await read(desk ? '/api/hris/payroll/dashboard' : '/api/hris/dashboard');
+      if (d) for (const l of desk ? payrollSheet(d) : hrSheet(d, { employeeId: user.employeeId || null })) expect.push(['People', l.title, l.bucket === 'passed']);
+    }
+    if (can('academic.view') && (can('grades.approve') || can('academic.records') || can('academic.curricula'))) {
+      const d = await read('/api/academic/dashboard');
+      if (d) for (const l of academicSheet(d, { userId: user.id, role: user.role, can })) expect.push(['Academic', l.title, l.bucket === 'passed']);
+    }
+    if (can('dashboard')) {
+      const d = await read('/api/admin/dashboard');
+      if (d) for (const l of adminSheet(d, { can })) expect.push(['Admin panel', l.title, false]);
+    }
+    for (const [system, title, under] of expect) {
+      const list = under ? home.passed : home.wait;
+      assert.ok(list.some((x) => x.system === system && x.title === title), `${role}: ${system} "${title}" on the home`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 40, `the demo's module lines were checked (${checked})`);
+  // The administrator's account: System work, not every office's queue.
+  const adm = env.client();
+  await adm.post('/api/hub/login', { username: 'admin', password: 'password123' });
+  const sys = await adm.get('/api/hub/figures');
+  assert.equal(sys.scope, 'system');
+  assert.ok(sys.wait.every((x) => x.system === 'System'), 'only System work');
+});
+
+test('a module that cannot be read is named, not taken for "nothing waits"; a broken record leaves out only itself', async (t) => {
+  const errors = t.mock.method(console, 'error', () => {});
+  const fin = { day: { sheet: { caps: { late: 'Late' }, items: [null, { id: 'jev-1', bucket: 'late', fig: '₱18,250.00', title: 'Draft journal entry to post', href: '#/journals/1' }] } } };
+  const broken = { date: '2026-12-17', work: { requests: [null] } };
+  const may = (p) => ['finance.view', 'hris.dashboard', 'leave.approve'].includes(p);
+  const out = await homeWait({ id: 'u1', username: 'hr.one', role: 'hr' }, { ask: asker({ '/api/finance/dashboard': fin, '/api/hris/dashboard': broken }), may, data, today: '2026-12-17' });
+  assert.deepEqual(out.wait.map((x) => x.title), ['Draft journal entry to post'], 'the line that could be read stays');
+  assert.deepEqual(out.unread.sort(), ['Finance', 'People']);
+  assert.ok(errors.mock.calls.some((c) => /ATLAS home: People could not be read/.test(c.arguments[0])), 'logged, with the module named');
+  // A route that fails (not a refusal) is unread too; a refusal is only "not yours".
+  const failing = async (path) => { if (path === '/api/finance/dashboard') throw new Error('disk'); return null; };
+  assert.deepEqual((await homeWait({ id: 'u1', role: 'cashier' }, { ask: failing, may, data, today: '2026-12-17' })).unread, ['Finance']);
+  const refusing = async () => { throw Object.assign(new Error('no'), { status: 403 }); };
+  assert.deepEqual((await homeWait({ id: 'u1', role: 'cashier' }, { ask: refusing, may, data, today: '2026-12-17' })).unread, []);
+});
+
+test('the home follows a change of access at once, and a person\'s own decision leaves their home straight away', async () => {
+  const env = setup({ today: '2026-12-17', options: { rateLimits: 'off' } });
+  const admin = env.client();
+  await admin.post('/api/admin/auth/setup', { name: 'Ada Admin', username: 'admin', password: 'password123' });
+  await admin.post('/api/admin/demo');
+  const signIn = async (username) => {
+    const c = env.client();
+    await c.post('/api/hub/login', { username, password: 'demo1234' });
+    return c;
+  };
+  // A guardian's link paused by the school: the next read of their home no longer shows that child.
+  const parent = await signIn('parent.demo');
+  const before = await parent.get('/api/hub/figures');
+  const me = env.db.data.users.find((u) => u.username === 'parent.demo');
+  const links = env.db.data.guardianLinks.filter((l) => l.guardianId === me.id && l.status !== 'paused');
+  assert.ok(before.children.length > 0 && links.length > 0);
+  for (const l of links) await admin.put(`/api/admin/guardian-links/${l.id}`, { status: 'paused' });
+  const after = await parent.get('/api/hub/figures');
+  assert.ok(after.children.length < before.children.length, 'the paused child is gone at once');
+  // HR decides a request: it leaves HR's own home on the next read.
+  const hr = await signIn('hr.demo');
+  const lines = (await hr.get('/api/hub/figures')).wait.filter((x) => x.id.startsWith('people-req-'));
+  assert.ok(lines.length > 0);
+  let decided = null;
+  for (const x of lines) {
+    const id = x.id.slice('people-req-'.length);
+    try {
+      await hr.post(`/api/hris/requests/${id}/approve`, { note: '' });
+      decided = x.id;
+      break;
+    } catch { /* one the rules hold back (a balance, a document): try the next */ }
+  }
+  assert.ok(decided, 'one request could be approved');
+  assert.ok(!(await hr.get('/api/hub/figures')).wait.some((x) => x.id === decided), 'gone from the home at once');
 });
