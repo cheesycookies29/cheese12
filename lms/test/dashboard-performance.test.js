@@ -107,7 +107,7 @@ test('at 40 times the demo, the pending requests, the dashboards and the registr
   const t = performance.now();
   const home = await registrar.get('/api/hub/figures');
   const homeMs = Math.round(performance.now() - t);
-  assert.equal(home.wait.find((w) => w.id === 'enrollment')?.count, d.enrollments.filter((e) => e.status === 'pending' && d.sections.find((s) => s.id === e.sectionId)?.campusId === d.users.find((u) => u.username === 'registrar.demo').campusIds[0]).length);
+  assert.equal(home.wait.find((w) => w.id === 'admin-panel-enrollment')?.count, d.enrollments.filter((e) => e.status === 'pending' && d.sections.find((s) => s.id === e.sectionId)?.campusId === d.users.find((u) => u.username === 'registrar.demo').campusIds[0]).length);
   // Before: 3 to 4 s for the list and 4.5 s for the home; now some tens of milliseconds. A second (two for the home,
   // which reads every module) leaves room for a slow machine and still fails the old way of counting.
   const reads = [

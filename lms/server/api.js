@@ -32,7 +32,7 @@ import {
 } from './auth.js';
 import { checkStructure, checkBody, t } from './validate.js';
 import { clientIp, createRateLimiter, networkMatcher, networkOf, parseNetwork } from './ratelimit.js';
-import { ROLES, can, userCan, setRoleOverrides } from '../shared/roles.js';
+import { ROLES, can, userCan, setRoleOverrides, permissionsOfUser } from '../shared/roles.js';
 import { MODULES, moduleOn, enabledModules } from '../shared/modules.js';
 import { registerEnrollmentRoutes } from './enrollment.js';
 import { registerAdminRoutes, validateUserFields } from './admin.js';
@@ -291,6 +291,8 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
 
   // Profile pictures (server/account.js): data/avatars/ beside the data, or in memory in tests.
   const avatars = createAvatarStore(db.dir);
+  // Clears a person's cached home figures (set with the cache, below the home's route).
+  let forgetFigures = () => {};
   const ctx = {
     db,
     files: createFileStore(db),
@@ -300,7 +302,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     signOutEverywhere(userId) {
       for (const side of Object.values(sides)) side.destroyForUser(userId);
       // Their home figures were worked out under the access they had: not shown again.
-      for (const k of figuresCache.keys()) if (k.startsWith(`${userId}|`)) figuresCache.delete(k);
+      forgetFigures(userId);
     },
     audit: (e) => audit.record(e),
     auditLog: audit, // entries() and verify(), for Control
@@ -1022,15 +1024,17 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   registerSystemRoutes(route, ctx, { sides, throttle });
   // ----- The ATLAS home: what waits for this person in every system (the day sheet; server/home-wait.js) -----
   // Worked out through each system's own routes, as the person (ctx.invoke), so every permission and
-  // campus rule applies unchanged. A queue that cannot be worked out is left out, never an error.
+  // campus rule applies unchanged. A queue the person may not see is left out; one whose route fails is named on
+  // the sheet as not read just now (home-wait.js unread), never taken for an empty queue.
   async function figuresFor(user) {
     if (user.role === 'applicant') return { wait: [], passed: [] }; // the jobs area only
     const ask = async (path) => {
       try {
         const out = await ctx.invoke(user, 'GET', path);
         return out && Array.isArray(out.data) && out.headers ? out.data : out; // a long list's page (finance's fx.page)
-      } catch {
-        return null;
+      } catch (err) {
+        if (err instanceof HttpError && err.status < 500) return null; // refused, or not there: not this person's
+        throw err;
       }
     };
     return homeWait(user, {
@@ -1045,10 +1049,22 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   // Cached for a minute per person and campus: each home page load would otherwise work out every
   // card again through several routes, and at 8:00 thousands of people open the home page at once
   // (council 2026-11: "cached figures"). A figure up to a minute old is fine on a card.
+  // The key carries what the person may see (access follows a change at once, not a minute later): their account
+  // type's and their own permissions, campuses, and, for a parent, each link to a child with its status and what it
+  // shares; and the modules switched on. And a person's own entry is cleared by any change they make (the
+  // dispatcher's forgetFigures), so an item they just approved is not listed again.
   const FIGURES_MS = 60 * 1000;
-  const figuresCache = new Map(); // `${userId}|${campusId}` → { at, value }
+  const figuresCache = new Map(); // `${userId}|${campusId}|${access}` → { at, value }
+  const accessOf = (user) => createHash('sha256').update(JSON.stringify([
+    user.role, user.status, permissionsOfUser(user), user.campusIds || [], user.employeeId || null,
+    user.role === 'guardian' ? (db.data.guardianLinks || []).filter((l) => l.guardianId === user.id).map((l) => [l.id, l.studentId, l.status, l.views]) : null,
+    db.data.modules || null,
+  ])).digest('base64url').slice(0, 22);
+  forgetFigures = (userId) => {
+    for (const k of figuresCache.keys()) if (k.startsWith(`${userId}|`)) figuresCache.delete(k);
+  };
   route('GET', '/api/hub/figures', 'me', async ({ user, campusId }) => {
-    const key = `${user.id}|${campusId || ''}`;
+    const key = `${user.id}|${campusId || ''}|${accessOf(user)}`;
     const hit = figuresCache.get(key);
     if (hit && Date.now() - hit.at < FIGURES_MS) return hit.value;
     const value = await figuresFor(user);
@@ -1378,6 +1394,9 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
           result = r.handler({ params, body: accepted, query: Object.fromEntries(url.searchParams), user, token, portalUser: seen(portalUser), adminUser: seen(adminUser), hrisUser: seen(hrisUser), portalToken, adminToken, tokens, campusId, origin, cookies, ip, agent, headers: req.headers || {} });
           if (finSnap && typeof result?.then === 'function') console.error(`ATLAS: ${req.method} ${r.pattern} waited partway; a Finance change should not (see route() in server/api.js).`);
           result = await result;
+          // A change the person made: their home is worked out again on its next load (what they just did is not
+          // listed as still waiting).
+          if (req.method !== 'GET' && user) forgetFigures(user.id);
         } catch (err) {
           // Put back only if nothing was saved since this request started: otherwise the copy would
           // also erase what other people saved meanwhile (it is kept, and the error is logged).

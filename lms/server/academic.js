@@ -1458,3 +1458,106 @@ export function registerAcademicRoutes(route, ctx) {
 
   return { evaluation, queueCounts, permissionsFor: (user) => [...ACADEMIC_PERMISSION_LABELS, ...FEES_PERMISSION_LABELS].map(([p]) => p).filter((p) => userCan(user, p)) };
 }
+
+// ---------- Academic's day sheet lines (for the ATLAS home, server/home-wait.js) ----------
+// The lines of Academic's "Waiting for you" (public/js/academic/views/dashboard.js), worked out from the response it
+// reads (GET /api/academic/dashboard) with its rules and words, so the home takes Academic's own lines. A line:
+// { id, bucket: 'late' | 'waiting' | 'finish' | 'passed', caption, fig, count, title, detail, when, whenNote, tone,
+// href ('#/…' in Academic), opens (the dashboard's side sheet, or '') }. count is the decisions in the line: a grade
+// sheet is one decision whatever its students (its figure stays the students whose grades wait on it).
+const AC_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const acManila = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' });
+const acYmd = (v) => (/(Z|[+-]\d\d:?\d\d)$/.test(String(v || '')) ? acManila.format(Date.parse(v)) : String(v || '').slice(0, 10));
+const acDm = (v) => (acYmd(v) ? `${Number(acYmd(v).slice(8, 10))} ${AC_MONTHS[Number(acYmd(v).slice(5, 7)) - 1]}` : '');
+const acDays = (a, b) => Math.round((Date.parse(`${acYmd(b)}T00:00:00Z`) - Date.parse(`${acYmd(a)}T00:00:00Z`)) / 86400000);
+const acN = (x) => Number(x).toLocaleString('en-PH');
+const acPlural = (x, one) => `${acN(x)} ${x === 1 ? one : `${one}s`}`;
+const acAge = (d) => (d <= 0 ? 'today' : acPlural(d, 'day'));
+const acDue = (d) => (d < 0 ? `${acPlural(-d, 'day')} late` : d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${acPlural(d, 'day')}`);
+const acTone = (d) => (d == null || Number.isNaN(d) ? '' : d <= 0 ? 'late' : d <= 7 ? 'soon' : '');
+const acList = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
+const acSlug = (...parts) => parts.join('-').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const acGrade = (g) => (g.remark === 'inc' ? 'INC' : g.remark === 'dropped' ? 'Dropped' : g.grade == null || g.grade === '' ? '' : Number(g.grade).toFixed(2));
+
+export function academicSheet(d, { userId, role, can }) {
+  const today = d.today;
+  const t = d.term;
+  const records = can('academic.records');
+  const decides = can('grades.approve');
+  const curricula = can('academic.curricula');
+  const officeLayout = records || !decides;
+  const lateCaption = officeLayout ? 'Late: from a term that has ended' : 'Late: the registrar cannot post until you decide';
+  const ageOf = (iso) => acAge(acDays(iso, today));
+  const since = (iso) => `since ${acDm(iso)}`;
+  const out = [];
+  const add = (x) => out.push({ caption: '', detail: '', when: '', whenNote: '', tone: '', href: '', opens: '', ...x });
+  if (decides) {
+    d.submittedSheets.forEach((s, i) => add({
+      id: `sheet-${s.sectionId}`, bucket: s.termEnded ? 'late' : 'waiting', caption: s.termEnded ? lateCaption : officeLayout ? '' : 'To decide', fig: acN(s.students), count: 1,
+      title: `Students' grades to approve: ${s.code}\u00a0${s.section}`, detail: `${[s.title, s.teacher].filter(Boolean).join(', ')} · ${s.termName}`,
+      when: ageOf(s.submittedAt), whenNote: since(s.submittedAt), tone: s.termEnded ? 'late' : '',
+      href: `#/grade-sheets/${s.sectionId}`, opens: i < 3 ? acSlug('sheet', s.code, s.section) : '', // the dashboard's side sheets: the first three
+    }));
+    d.changes.filter((c) => c.requestedById !== userId).forEach((c, i) => add({
+      id: `change-${c.id}`, bucket: 'waiting', caption: officeLayout ? '' : 'To decide', fig: '1', count: 1,
+      title: `${c.kind === 'inc' ? 'INC completion' : 'Grade change'}: ${c.courseCode}, ${c.student.name}`,
+      detail: `From ${acGrade(c.from)} to ${acGrade(c.to)}${c.to.remark === 'passed' ? ', passed' : c.to.remark === 'failed' ? ', failed' : ''} · asked by ${c.requestedBy}`,
+      when: ageOf(c.createdAt), whenNote: since(c.createdAt), href: '#/changes', opens: i < 3 ? acSlug('change', c.id.slice(0, 8)) : '',
+    }));
+  }
+  if (records && d.approvedSheets.length) {
+    const a = d.approvedSheets;
+    const late = a.some((s) => s.termEnded);
+    add({
+      id: 'sheets-post', bucket: late ? 'late' : 'waiting', caption: late ? lateCaption : '', fig: acN(a.length), count: a.length, title: `Approved grade sheet${a.length === 1 ? '' : 's'} to post`,
+      detail: a.length === 1 ? `${a[0].code} ${a[0].section}, ${a[0].title} · ${[acPlural(a[0].students, 'student'), a[0].approvedBy && `approved by ${a[0].approvedBy}`].filter(Boolean).join(', ')}` : `${acList(a.slice(0, 3).map((s) => `${s.code} ${s.section}`))}${a.length > 3 ? ' and more' : ''} · posting puts the grades on each student's record`,
+      when: ageOf(a[0].approvedAt), whenNote: since(a[0].approvedAt), tone: late ? 'late' : '', href: a.length === 1 ? `#/grade-sheets/${a[0].sectionId}` : '#/grade-sheets?status=approved',
+    });
+  }
+  // Old-records batches: a second person checks each (not one who prepared it; not the administrator's account).
+  for (const b of d.oldRecords.filter((x) => role !== 'admin' && (decides || records) && !x.preparedByIds.includes(userId))) {
+    add({
+      id: `old-${b.id}`, bucket: 'waiting', caption: officeLayout ? '' : 'To decide', fig: acN(b.rows), count: 1, title: `Old-records batch ${b.no} to check`,
+      detail: `${acPlural(b.rows, 'row')} for ${acPlural(b.students, 'student')}${b.note ? ` · ${b.note.charAt(0).toLowerCase()}${b.note.slice(1)}` : ''}`,
+      when: ageOf(b.createdAt), whenNote: since(b.createdAt), href: `#/old-records/${b.id}`,
+    });
+  }
+  if (records) {
+    const r = d.requests;
+    const fees = d.fees || {};
+    const enrollOpen = t && t.enrollEnd >= today && t.enrollStart <= today;
+    if (r.office) add({ id: 'requests', bucket: 'waiting', fig: acN(r.office), count: r.office, title: `Document request${r.office === 1 ? '' : 's'} to work on`, detail: `${[r.ready && `${r.ready} to release`, r.processing && `${r.processing} being prepared`, r.paid && `${r.paid} just paid`].filter(Boolean).join(', ')}${d.requestsUnpaid ? ` · ${d.requestsUnpaid} more wait for the student to pay` : ''}`, when: ageOf(r.oldestAt), whenNote: since(r.oldestAt), href: '#/requests', opens: 'requests' });
+    if (fees.enlisted) add({ id: 'assess', bucket: 'waiting', fig: acN(fees.enlisted), count: fees.enlisted, title: `Enlisted student${fees.enlisted === 1 ? '' : 's'} to assess`, detail: 'Assess each one, then give the order of payment', when: enrollOpen ? acDue(acDays(today, t.enrollEnd)) : '', whenNote: enrollOpen ? `enrollment closes ${acDm(t.enrollEnd)}` : '', tone: enrollOpen ? acTone(acDays(today, t.enrollEnd)) : '', href: '#/assessments?status=enlisted' });
+    if (fees.stale) add({ id: 'stale', bucket: 'waiting', fig: acN(fees.stale), count: fees.stale, title: `Assessment${fees.stale === 1 ? '' : 's'} out of date`, detail: 'Subjects, free higher education or scholarships changed since: assess again', href: '#/assessments?status=stale' });
+    if (fees.review) add({ id: 'fhe-review', bucket: 'waiting', fig: acN(fees.review), count: fees.review, title: `Student${fees.review === 1 ? '' : 's'} to review for free higher education`, detail: 'ATLAS cannot decide from the record: decide, with the reason', href: '#/assessments?status=fhe-review' });
+    if (d.noCurriculumReady) add({ id: 'no-curriculum', bucket: 'waiting', fig: acN(d.noCurriculumReady), count: d.noCurriculumReady, title: `Student${d.noCurriculumReady === 1 ? '' : 's'} to give a curriculum`, detail: 'Their programs\' curricula are posted: assign each one', href: '#/students?filter=no-curriculum' });
+    if (d.requirementsMissing) add({ id: 'requirements', bucket: 'waiting', fig: acN(d.requirementsMissing), count: d.requirementsMissing, title: `Student${d.requirementsMissing === 1 ? '' : 's'} missing requirements`, detail: 'PSA, Form 138, good moral and the rest, by student type', href: '#/students?filter=requirements' });
+    if (role !== 'admin' && d.graduationsPending) add({ id: 'graduations', bucket: 'waiting', fig: acN(d.graduationsPending), count: d.graduationsPending, title: `Graduation record${d.graduationsPending === 1 ? '' : 's'} to confirm`, detail: 'A second person confirms each one', href: '#/reports' });
+  }
+  // A curriculum still in draft is the dean's to finish ("Yours to finish"); on the registrar's office sheet it waits
+  // with others. Its figure is the students who wait for it; it is one thing to finish.
+  const withOthers = records && !decides;
+  if (curricula) {
+    for (const c of d.drafts.slice(0, 2)) {
+      add({
+        id: `curriculum-${c.id}`, bucket: withOthers ? 'passed' : officeLayout ? 'waiting' : 'finish', caption: withOthers || officeLayout ? '' : 'Yours to finish', fig: acN(c.students), count: 1,
+        title: `${c.program} students wait for the ${c.code} ${c.series} curriculum`, detail: `Still a draft${c.filled.length ? `, with subjects only for ${acList(c.filled)}` : ', with no subjects yet'}`,
+        when: 'draft', whenNote: withOthers ? 'the dean finishes it' : '', href: `#/curricula/${c.id}`,
+      });
+    }
+  }
+  // With others (the registrar's sheet, under the rule): grade sheets with the dean, records sent for approval.
+  if (!decides) {
+    for (const s of d.submittedSheets.slice(0, 2)) {
+      add({ id: `with-dean-${s.sectionId}`, bucket: 'passed', fig: '1', count: 1, title: `${s.code}\u00a0${s.section} grade sheet, waiting for the dean's approval`, detail: `${[s.teacher, acPlural(s.students, 'student')].filter(Boolean).join(', ')} · ${s.termEnded ? `${s.termName}, which has ended` : 'you post it once approved'}`, when: ageOf(s.submittedAt), whenNote: since(s.submittedAt), tone: s.termEnded ? 'late' : '', href: `#/grade-sheets/${s.sectionId}` });
+    }
+  }
+  const sentChanges = d.changes.filter((c) => c.requestedById === userId);
+  const sent = [...sentChanges.map((c) => ({ text: `${c.kind === 'inc' ? 'INC completion' : 'grade change'}, ${c.courseCode}, ${c.student.name}`, at: c.createdAt })), ...d.oldRecords.filter((b) => b.preparedByIds.includes(userId)).map((b) => ({ text: `old records ${b.no}`, at: b.createdAt }))];
+  if (sent.length) {
+    const first = sent.map((x) => x.at).sort()[0];
+    const words = sent.map((x) => x.text).join(' · ');
+    add({ id: 'sent', bucket: 'passed', fig: acN(sent.length), count: sent.length, title: `Record${sent.length === 1 ? '' : 's'} you sent for approval`, detail: `${words.charAt(0).toUpperCase()}${words.slice(1)}${sent.length === 1 ? ' · a second person decides' : ''}`, when: ageOf(first), whenNote: since(first), href: sentChanges.length ? '#/changes' : '#/old-records' });
+  }
+  return out;
+}

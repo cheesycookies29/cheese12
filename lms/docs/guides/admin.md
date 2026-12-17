@@ -16,7 +16,7 @@ The **Admin panel** is the school side of ATLAS Learn. Administrators and regist
 To open it:
 
 1. Sign in on the ATLAS home page.
-2. In the row of systems under your name, choose **Admin panel**. What waits for you there (enrollment requests, applicants) is also under **Waiting for you** on the home page; choose a line to see why, then **Review in Admin panel**.
+2. In the row of systems under your name, choose **Admin panel**. **Waiting for you** on the home page lists the System's own work for the administrator's account (checks that failed, things to set up), not every office's queue: enrollment requests, applicants and the rest wait on the **Admin panel** dashboard, and each office's work on its own dashboard, all opened from the row of systems.
 
 ![The ATLAS home page for an administrator: Admin panel in the row of systems, and what waits in every system](home-administration.jpg)
 

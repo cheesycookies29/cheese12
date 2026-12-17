@@ -10,6 +10,7 @@ import { setup, tempDir } from './support.js';
 import { openDb, writeJsonFile, readJsonFile, emptyData } from '../server/db.js';
 import { readPass, changePass, rowsWith, findById, appendIndex } from '../server/util.js';
 import { userCan } from '../shared/roles.js';
+import { academicSheet } from '../server/academic.js';
 
 const PW = 'password123';
 const tmpDir = () => tempDir('atlas-speed-');
@@ -285,25 +286,21 @@ test('the statement of cash flows sends a line\'s entries when that line is aske
   assert.equal(Math.abs(sumOf), Math.abs(line.amount), 'the entries add up to the line');
 });
 
-test('the home page\'s Finance and Academic counts are the dashboards\' own', async () => {
+test('the home page\'s Finance and Academic lines are the dashboards\' own', async () => {
   const { signIn, env } = await demoSchool();
   const d = env.db.data;
-  // Some work waiting, so the counts are not all zero.
+  // Some work waiting, so the sheets are not empty.
   for (const x of d.finDvs.slice(0, 3)) Object.assign(x, { status: 'draft', submitted: true });
-  const may = (u, p) => userCan(u, p);
   const acc = await signIn('accountant.demo');
-  const accUser = d.users.find((u) => u.username === 'accountant.demo');
-  const q = (await acc.get('/api/finance/dashboard')).queue;
-  const dv = (may(accUser, 'finance.accounts') ? q.dvToCertify : 0) + (may(accUser, 'finance.approve') ? q.dvToApprove : 0) + (may(accUser, 'finance.disburse') ? q.dvToPay : 0);
-  assert.ok(dv > 0);
-  assert.equal((await acc.get('/api/hub/figures')).wait.find((x) => x.id === 'vouchers')?.count, dv);
+  const sheet = (await acc.get('/api/finance/dashboard')).day.sheet.items;
+  assert.ok(sheet.length > 0);
+  const home = (await acc.get('/api/hub/figures')).wait.filter((x) => x.system === 'Finance');
+  assert.deepEqual(home.map((x) => x.title).sort(), sheet.map((x) => x.title).sort(), 'every line of Finance\'s sheet, no other');
   const reg = await signIn('registrar.demo');
   const regUser = d.users.find((u) => u.username === 'registrar.demo');
   const a = await reg.get('/api/academic/dashboard');
   const figures = await reg.get('/api/hub/figures');
-  const sheets = (may(regUser, 'grades.approve') ? a.queue.submitted : 0) + (may(regUser, 'academic.records') ? a.queue.approved : 0);
-  const n = (id) => figures.wait.find((x) => x.id === id)?.count || 0;
-  assert.equal(n('sheets-approve') + n('sheets-post'), sheets);
-  // Open document requests: the registrar's to work on, and those waiting for the student's payment.
-  if (may(regUser, 'academic.records')) assert.equal(n('requests') + (figures.passed.find((x) => x.id === 'requests-unpaid')?.count || 0), a.requestsOpen);
+  const lines = academicSheet(a, { userId: regUser.id, role: regUser.role, can: (p) => userCan(regUser, p) });
+  const homeLines = [...figures.wait, ...figures.passed].filter((x) => x.system === 'Academic');
+  assert.deepEqual(homeLines.map((x) => x.title).sort(), lines.map((l) => l.title).sort(), 'Academic\'s own lines');
 });

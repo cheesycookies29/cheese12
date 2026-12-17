@@ -385,3 +385,111 @@ export function myDay(data, { emp, today, now, settings, assessor = null }) {
     assessor,
   };
 }
+
+// ---------- The day sheets' lines (for the ATLAS home, server/home-wait.js) ----------
+// The HR and payroll dashboards' "Waiting for you" lines, worked out from the same response each dashboard reads
+// (GET /api/hris/dashboard, GET /api/hris/payroll/dashboard), with the rules and words of
+// public/js/hris/views/dashboard.js and payroll-dashboard.js, so the home takes the module's lines instead of a
+// second copy of its rules. A line: { id, bucket: 'late' | 'waiting' | 'passed', fig, count, title, where, detail,
+// when, whenNote, tone, href ('#/…' in People), opens (the dashboard's side sheet, or '') }.
+// count is the decisions in the line (a leave request is one, whatever its days; the figure says the days).
+const SHEET_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const sPlural = (n, one, many = `${one}s`) => `${Number(n).toLocaleString('en-PH')} ${n === 1 ? one : many}`;
+const sDm = (ymd) => (ymd ? `${Number(String(ymd).slice(8, 10))} ${SHEET_MONTHS[Number(String(ymd).slice(5, 7)) - 1]}` : '');
+const sRange = (a, b) => (!b || a === b ? sDm(a) : a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))} to ${sDm(b)}` : `${sDm(a)} to ${sDm(b)}`);
+const sAge = (d) => (d <= 0 ? 'today' : sPlural(d, 'day'));
+const sDue = (d) => (d < 0 ? `${sPlural(-d, 'day')} late` : d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${sPlural(d, 'day')}`);
+const sTone = (d) => (d == null || Number.isNaN(d) ? '' : d <= 0 ? 'late' : d <= 7 ? 'soon' : '');
+const sList = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
+const S_MON3 = SHEET_MONTHS.map((m) => m.slice(0, 3));
+const sUkDates = (text = '') => String(text).replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}), (\d{4})\b/g, (_, m, d, y) => `${Number(d)} ${SHEET_MONTHS[S_MON3.indexOf(m)]} ${y}`);
+const sMoney = (n) => `₱${(Number(n) || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+// The HR dashboard's lines. employeeId: the reader's own employee record, whose own requests are left out (another
+// person decides them: the approval refuses one's own).
+export function hrSheet(d, { employeeId = null } = {}) {
+  const w = d?.work || {};
+  const today = d.date;
+  const out = [];
+  for (const x of w.overdue || []) {
+    out.push({ id: `due-${x.key}`, bucket: 'late', fig: '1', count: 1, title: `${x.ruleName} to prepare`, where: 'Due dates', detail: `${x.employee?.name || ''} · ${sUkDates(x.detail)}`.replace(/^ · /, ''), when: sPlural(-x.daysLeft, 'day'), whenNote: `due ${sDm(x.due)}`, tone: 'late', href: '#/due-dates', opens: '' });
+  }
+  for (const r of (w.requests || []).filter((x) => !employeeId || x.employeeId !== employeeId)) {
+    const startsIn = daysFrom(today, r.startDate);
+    // The leave type (sick, maternity, …) is said only in the side sheet of the request being decided, as in People.
+    const what = r.kind === 'remote' ? 'remote work' : 'leave';
+    out.push({
+      id: `req-${r.id}`, bucket: r.kind !== 'merf' && startsIn <= 0 ? 'late' : 'waiting', fig: r.kind === 'merf' ? '1' : String(r.days ?? ''), count: 1,
+      title: r.kind === 'merf' ? `Attendance correction for ${r.name}` : `${r.days === 1 ? 'Day' : 'Days'} of ${what} for ${r.name}`, where: 'Leave & approvals',
+      detail: [r.office, r.kind === 'merf' ? `${r.no ? `${r.no}, ` : ''}${sDm(r.startDate)}` : sRange(r.startDate, r.endDate), r.attachment ? 'medical certificate attached' : r.certificateRequired ? 'no medical certificate yet' : ''].filter(Boolean).join(' · '),
+      when: r.kind === 'merf' ? (r.waitingDays ? sAge(r.waitingDays) : 'today') : startsIn < 0 ? `began ${sDm(r.startDate)}` : startsIn === 0 ? 'starts today' : startsIn === 1 ? 'starts tomorrow' : sDue(startsIn),
+      whenNote: r.filedOn && r.filedOn < today ? `filed ${sDm(r.filedOn)}` : 'filed today',
+      tone: r.kind === 'merf' ? (r.escalatedAt ? 'late' : '') : sTone(startsIn), href: '#/leave', opens: `req-${r.id}`,
+    });
+  }
+  for (const c of w.clearances || []) {
+    const left = daysFrom(today, c.separationDate);
+    out.push({
+      id: `clearance-${c.id}`, bucket: left <= 0 ? 'late' : 'waiting', fig: '1', count: 1, title: `Clearance to complete for ${c.name}`, where: 'Clearances',
+      detail: `${c.reason ? `${c.reason.toLowerCase()} on ${sDm(c.separationDate)}` : `leaving on ${sDm(c.separationDate)}`} · ${c.cleared} of ${c.total} offices have cleared${c.files ? '' : ' · no signed clearance attached'}`,
+      when: left < 0 ? sAge(-left) : sDue(left), whenNote: `last day ${sDm(c.separationDate)}`, tone: sTone(left), href: '#/clearances', opens: '',
+    });
+  }
+  const recruit = w.recruitment || [];
+  const inProgress = recruit.reduce((a, o) => a + o.inProgress, 0);
+  if (inProgress) {
+    const closing = recruit[0].closingDate;
+    out.push({
+      id: 'recruitment', bucket: 'waiting', fig: String(inProgress), count: inProgress, title: `${inProgress === 1 ? 'Applicant' : 'Applicants'} to move forward`, where: 'Recruitment',
+      detail: recruit.map((o) => `${o.inProgress} for ${o.title}${Object.keys(o.byStage).length === 1 ? ` (${Object.keys(o.byStage)[0].toLowerCase()})` : ''}`).join(' · '),
+      when: closing ? sDue(daysFrom(today, closing)) : 'no closing date', whenNote: closing ? `closes ${sDm(closing)}` : '', tone: closing ? sTone(daysFrom(today, closing)) : '', href: '#/recruitment', opens: '',
+    });
+  }
+  if (w.ld?.total) {
+    const ld = w.ld;
+    out.push({
+      id: 'ld', bucket: 'waiting', fig: String(ld.total), count: ld.total, title: 'Learning and development to review', where: 'Learning & development',
+      detail: [ld.applications && sPlural(ld.applications, 'training application'), ld.idps && sPlural(ld.idps, 'development plan'), ld.records && `${sPlural(ld.records, 'training record')} to verify`].filter(Boolean).join(', '),
+      when: 'no deadline', whenNote: '', tone: '', href: '#/ld', opens: '',
+    });
+  }
+  return out;
+}
+
+// The payroll desk (public/js/hris/views/payroll-dashboard.js isPayrollDesk): prepares payroll and does not run HR;
+// People's dashboard is the payroll dashboard for it.
+export const isPayrollDesk = (can) => can('payroll.edit') && !can('leave.approve') && !can('employees.edit');
+
+// The payroll dashboard's lines: runs nobody is paid from yet (late from their pay date), remittances due within 7
+// days, and, passed on (with HR), what HR still owes for the open period.
+export function payrollSheet(d) {
+  const today = d.date;
+  const out = [];
+  const bonus = (r) => r.kind && r.kind !== 'regular';
+  const runTitle = (r) => (bonus(r) ? r.name : sRange(r.periodStart, r.periodEnd));
+  const payDate = (r) => {
+    const left = daysFrom(today, r.payDate);
+    return { late: left <= 0, when: left < 0 ? sAge(-left) : sDue(left), whenNote: `pay date ${sDm(r.payDate)}`, tone: sTone(left) };
+  };
+  for (const r of d.drafts || []) {
+    const due = payDate(r);
+    out.push({ id: `run-${r.id}`, bucket: due.late ? 'late' : 'waiting', fig: sMoney(r.totals?.netPay), count: 1, title: `${runTitle(r)}${due.late ? ', still a draft' : ' to finalize'}`, where: '', detail: `${sPlural(r.totals?.employees ?? 0, 'employee')}, net · check its notice, then finalize it`, when: due.when, whenNote: due.whenNote, tone: due.tone, href: `#/payroll/${r.id}`, opens: `run-${r.id}` });
+  }
+  for (const x of (d.remit || []).filter((g) => g.daysLeft <= 7)) {
+    const title = x.name ? `${x.name} ${x.agencies.length === 1 && x.agencies[0].agency === 'BIR' ? 'tax' : 'contributions and taxes'} to remit` : `${SHEET_MONTHS[Number(x.periodEnd.slice(5, 7)) - 1]} contributions and taxes to remit`;
+    out.push({ id: `remit-${x.runId}`, bucket: x.daysLeft <= 0 ? 'late' : 'waiting', fig: sMoney(x.total), count: 1, title, where: '', detail: `${x.name ? `To ${sList(x.agencies.map((g) => g.agency))}` : `From ${sRange(x.periodStart, x.periodEnd)}`}${x.paid ? '' : ', once the run has gone through Finance'}`, when: x.daysLeft < 0 ? sAge(-x.daysLeft) : sDue(x.daysLeft), whenNote: `due ${sDm(x.due)}`, tone: sTone(x.daysLeft), href: `#/payroll/${x.runId}`, opens: `remit-${x.runId}` });
+  }
+  for (const r of d.notSent || []) {
+    const due = payDate(r);
+    out.push({ id: `sent-${r.id}`, bucket: due.late ? 'late' : 'waiting', fig: sMoney(r.totals?.netPay), count: 1, title: `${bonus(r) ? r.name : `${runTitle(r)} payroll`}${due.late ? ', not sent to Finance' : ' to send to Finance'}`, where: '', detail: `Finalized${r.finalizedAt ? ` on ${sDm(r.finalizedAt)}` : ''} · next: prepare the obligation request`, when: due.when, whenNote: due.whenNote, tone: due.tone, href: `#/payroll/${r.id}`, opens: `run-${r.id}` });
+  }
+  // With HR (the dashboard's lines under the rule): what HR still owes before the open period can be paid.
+  const p = d.period || {};
+  const oldest = (dates) => dates.filter(Boolean).sort()[0] || '';
+  const aged = (from, word) => (from ? { when: sAge(daysFrom(from, today)), whenNote: `${word} ${sDm(from)}` } : { when: '', whenNote: '' });
+  const filed = oldest((p.pendingRequests || []).map((x) => x.filedOn));
+  if (p.pendingRequests?.length) out.push({ id: 'hr-leave', bucket: 'passed', fig: sPlural(p.pendingRequests.length, 'request'), count: p.pendingRequests.length, title: 'Leave inside the period, not decided', where: '', detail: `With HR · ${p.pendingRequests.map((x) => `${x.name}, ${sRange(x.startDate, x.endDate)}`).join(' · ')}`, ...(filed && filed >= today ? { when: 'today', whenNote: 'filed today' } : aged(filed, 'filed')), tone: '', href: '#/leave', opens: '' });
+  if (p.noRecord?.length) out.push({ id: 'hr-norecord', bucket: 'passed', fig: sPlural(p.noRecord.length, 'day'), count: p.noRecord.length, title: 'Scheduled days with no record', where: '', detail: `With HR · ${[...p.noRecord.reduce((m, x) => m.set(x.date, [...(m.get(x.date) || []), x.name]), new Map())].sort(([a], [b]) => a.localeCompare(b)).map(([day, ns]) => `${sList(ns)}, ${sDm(day)}`).join(' · ')} · unpaid unless corrected`, ...aged(oldest(p.noRecord.map((x) => x.date)), 'since'), tone: '', href: `#/dtr?from=${p.start}&to=${today}`, opens: '' });
+  if (p.openEntries) out.push({ id: 'hr-open', bucket: 'passed', fig: sPlural(p.openEntries, 'day'), count: p.openEntries, title: 'Days still clocked in, with no clock out', where: '', detail: 'With HR · counted once the time out is recorded', ...aged(p.openSince, 'since'), tone: '', href: `#/dtr?from=${p.start}&to=${today}`, opens: '' });
+  return out;
+}

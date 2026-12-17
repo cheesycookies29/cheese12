@@ -432,8 +432,9 @@ const recentEntries = () => {
   const from = new Date(Date.now() - 35 * 86400000).toISOString().slice(0, 10);
   return api.get(`/api/hris/me/time-entries?from=${from}`).catch(() => null);
 };
-// My day's schedule (GET /api/hris/me/day), for when today's work starts and ends.
-const myDay = () => api.get('/api/hris/me/day').catch(() => null);
+// My day's schedule (GET /api/hris/me/day), for when today's work starts and ends; false when it could not be read
+// (then Clock out still asks first: the end of the day is not known, so clocking out might count as undertime).
+const myDay = () => api.get('/api/hris/me/day').catch(() => false);
 // When today's work ends: the shift's end, or a teacher's last class; none on flexible time or a day off. Clocking
 // out before it counts as undertime, so Clock out asks first then.
 const workEnds = (d) => {
@@ -452,6 +453,9 @@ const timeWords = (hhmm) => {
 };
 // Minutes of undertime if the person clocked out now (0 at or after the end, or with no end).
 const earlyBy = (end) => (end ? Math.max(0, toMinutes(end) - nowMinutes()) : 0);
+// Clock out asks first before the end of the work day, and also when My day could not be read (day === false): the
+// end is not known then, so it never clocks out without a word.
+const asksFirst = (end, day) => day === false || earlyBy(end) > 0;
 // The attendance in words, with its time in bold ("In since **8:42 AM** · 3h 10m"). Not clocked in yet on a work
 // day, it says what My day's clock line says, in its words: "7 hours · since 8:00 AM" once the day has begun (the age
 // red), "in 40 minutes · starts 8:00 AM" before (amber), with Late or Soon in words for a screen reader.
@@ -468,7 +472,7 @@ function clockPart(entries, end = null, day = null) {
   const att = entries ? attendanceToday(entries, new Date()) : null;
   if (!att) return html`<span class="t-clock" id="home-att" tabindex="-1">Reading your attendance…</span>`;
   const button = att.canOut
-    ? btn(earlyBy(end) ? 'Clock out…' : 'Clock out', { second: true, attrs: 'id="home-clock-btn" data-action="out"' })
+    ? btn(asksFirst(end, day) ? 'Clock out…' : 'Clock out', { second: true, attrs: 'id="home-clock-btn" data-action="out"' })
     : att.canIn ? btn('Clock in', { attrs: 'id="home-clock-btn" data-action="in"' }) : '';
   return html`<span class="t-clock" id="home-att" tabindex="-1" data-state="${att.state}">${attWords(att, day)}</span>${button}`;
 }
@@ -604,13 +608,23 @@ function shownLines(all, passed) {
   return { shown: wait.slice(0, k), passedShown: [] };
 }
 
+// A module that could not be read just now is named, never taken for an empty queue: "People could not be read just
+// now." (server/home-wait.js unread).
+function unreadNote(unread, nothingElse) {
+  if (!unread?.length) return '';
+  const names = listOf(unread);
+  return html`<p class="t-empty" role="status"><strong>${names} could not be read just now.</strong> ${nothingElse ? 'Nothing else waits for you; ' : 'What waits there is not on this list; '}open ${unread.length === 1 ? 'it' : 'each'} from the strip above, or reload the page to try again.</p>`;
+}
 function waitSheet(fig, feed, u) {
-  if (!fig) return sheet({ sum: '' }, html`<p class="t-empty" role="alert"><strong>What waits for you could not be read just now.</strong> Reload the page to try again; each system still opens from the strip above.</p>`);
+  const title = fig?.title || 'Waiting for you'; // a parent's: "Worth a look", as on Learn
+  if (!fig) return sheet({ title, sum: '' }, html`<p class="t-empty" role="alert"><strong>What waits for you could not be read just now.</strong> Reload the page to try again; each system still opens from the strip above.</p>`);
   const wait = fig.wait || [];
   const passed = fig.passed || [];
+  const unread = fig.unread || [];
   const total = wait.reduce((a, x) => a + (Number(x.count) || 0), 0);
   const systems = new Set(wait.map((x) => SYSTEM_OF[x.system] || 'lms')).size;
-  const sum = wait.length ? `${plural(total, 'item')}${systems > 1 ? ` in ${systems} systems` : ''}` : '';
+  // A parent's sheet counts things to look at, as Learn's ("3 things"); the others, decisions ("4 items").
+  const sum = wait.length ? `${plural(total, u.role === 'guardian' ? 'thing' : 'item')}${systems > 1 ? ` in ${systems} systems` : ''}` : '';
   const school = ['student', 'guardian'].includes(u.role);
   const { shown, passedShown } = shownLines(wait, passed);
   const hidden = wait.filter((x) => !shown.includes(x));
@@ -622,10 +636,13 @@ function waitSheet(fig, feed, u) {
   // A line whose module's figure is an amount (Finance's ₱18,500.00) keeps it; the margin then takes amounts, as on
   // Finance's own sheet, and the wider one from a million pesos.
   const pesos = [...shown, ...passedShown].map((x) => String(x.fig ?? '')).filter((f) => /^[−-]?₱/.test(f));
-  return sheet({ sum, amounts: pesos.length > 0, wide: pesos.some((f) => f.replace(/[^\d.]/g, '') >= 1e6) },
+  return sheet({ title, sum, amounts: pesos.length > 0, wide: pesos.some((f) => f.replace(/[^\d.]/g, '') >= 1e6) },
     wait.length
       ? captioned(shown).map(([caption, late, list]) => group(caption, list.map((x) => sheetLine(x)), { late }))
-      : empty('Nothing waits for you.', nextThing(feed, fig.next)),
+      : unread.length ? '' : empty(u.role === 'guardian' ? 'Nothing needs a look.' : 'Nothing waits for you.', nextThing(feed, fig.next)),
+    unreadNote(unread, !wait.length),
+    // The administrator's home: System work only; each office's own queue stays on its dashboard.
+    fig.scope === 'system' ? html`<p class="t-sub">Each office's own work is on its dashboard: open Finance, People, Academic or the Admin panel from the strip above.</p>` : '',
     more ? group('', [line({
       title: allTitle(fig), opens: 'w-all', quiet: true,
       detail: [hidden.length ? `${num(itemsOf(hidden))} more for you${hiddenSystems.length ? `, in ${listOf(hiddenSystems)}` : ''}` : '', passedRest ? `${num(passedRest)} with ${school ? 'the school' : 'others'}` : ''].filter(Boolean).join(' · '),
@@ -634,7 +651,9 @@ function waitSheet(fig, feed, u) {
     passedOn(wait.length ? html`With ${school ? 'the school' : 'others'}:` : html`<strong>Nothing here is yours to do yet.</strong> With ${school ? 'the school' : 'others'}:`, passedShown.map((x) => sheetLine(x, true))));
 }
 const num = (n) => Number(n).toLocaleString('en-PH');
-// The items in a list of lines (each line counts its own: 57 enrollment requests are 57 items).
+// The items in a list of lines: each line counts the decisions in it (count), not the records behind its figure (fig).
+// 57 enrollment requests are 57 items (each is decided on its own); a grade sheet of 63 students is 1 item, its
+// figure 63; a leave request is 1 item, its figure its days.
 const itemsOf = (list) => list.reduce((a, x) => a + (Number(x.count) || 0), 0);
 const allTitle = (fig) => `All ${num(itemsOf(fig?.wait || []) || itemsOf(fig?.passed || []))}`;
 const listOf = (items) => (items.length <= 1 ? items[0] || '' : items.length > 3 ? `${items.slice(0, 2).join(', ')} and ${items.length - 2} more` : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
@@ -735,7 +754,12 @@ async function homeView(status) {
       busy = true;
       try {
         const early = b.dataset.action === 'out' ? earlyBy(end) : 0;
+        const unknown = b.dataset.action === 'out' && day === false;
         if (early && !(await confirmEarlyOut({ endWords: timeWords(end), early }))) {
+          b.focus({ preventScroll: true });
+          return;
+        }
+        if (unknown && !(await confirmDialog('ATLAS could not read when your work day ends just now. If it has not ended yet, clocking out now counts the rest as undertime, charged to your vacation leave or your pay.', { title: 'Clock out now?', confirmLabel: 'Clock out', cancelLabel: 'Stay clocked in', danger: false }))) {
           b.focus({ preventScroll: true });
           return;
         }
@@ -800,7 +824,7 @@ async function homeView(status) {
     const att = latest ? attendanceToday(latest, now) : null;
     if (att && appEl.querySelector('#home-att')) mount(appEl.querySelector('#home-att'), attWords(att, day));
     const out = appEl.querySelector('#home-clock-btn[data-action="out"]');
-    if (out && !busy) out.textContent = earlyBy(end) ? 'Clock out…' : 'Clock out';
+    if (out && !busy) out.textContent = asksFirst(end, day) ? 'Clock out…' : 'Clock out';
   }, 30000);
 
   // What waits (cached a minute on the server), the news and the forms, together.
@@ -812,7 +836,8 @@ async function homeView(status) {
   if (!appEl.contains(clockEl || appEl.querySelector('.t-head'))) return;
   mount(appEl.querySelector('#home-body'), grid(waitSheet(fig, feed, u), homeRail(fig, feed, forms, u)));
   mount(appEl.querySelector('#home-layers'), html`${(fig?.wait || []).filter((x) => x.panel).map(waitPanel)}${fig ? allPanel(fig) : ''}`);
-  if (query.open) layers.open(query.open);
+  // A link to a side sheet that is no longer here (its work was done, or the list changed since): said, not silent.
+  if (query.open && !layers.open(query.open)) toast('That is no longer waiting for you. The list shows what waits now.');
 }
 
 async function signOut() {
