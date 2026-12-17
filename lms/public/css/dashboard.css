@@ -45,6 +45,8 @@
     --t-quiet: #1a2436;
     --t-gold-ink: color-mix(in srgb, var(--accent) 78%, #fff);
     --t-track: color-mix(in srgb, var(--brand-fill) 22%, var(--surface));
+    --t-step-2: color-mix(in srgb, var(--brand-fill) 62%, var(--surface));
+    --t-step-3: color-mix(in srgb, var(--brand-fill) 40%, var(--surface));
   }
 }
 
