@@ -274,6 +274,7 @@ export function wireLayers(root, { query = {}, load = {}, onClose = null } = {})
     if (!e.target.closest('.t-pop')) closePops();
   }
   function onKey(e) {
+    if (document.querySelector('.modal-backdrop')) return; // a question asked over the side sheet answers its own keys
     const openPop = root.querySelector('.t-pop[data-pop]:not([hidden])');
     if (openPop && openPop.contains(document.activeElement) && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
       const items = [...openPop.querySelectorAll('[role^="menuitem"]:not([aria-disabled="true"])')];
