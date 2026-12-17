@@ -21,13 +21,18 @@ This guide is for **everyone with an employee record**: teachers, registrars, de
 
 ### Clock in
 
-1. Sign in as `staff.demo` and open **People**. **My day** opens, with the time, today's status and your schedule.
-2. Choose **Clock in**. The first time, your browser asks whether ATLAS may use your location; your answer does not stop the clock-in.
-3. At the end of the day, choose **Clock out**.
+1. Sign in as `staff.demo` and open **People**. **My day** opens on one white sheet, **Your day**. The first line, under **Now**, is the clock: the time, whether you are clocked in, and when your shift starts or started.
+2. Choose **Clock in**. The first time, your browser asks whether ATLAS may use your location; your answer does not stop the clock-in. The line now says since when you have been working, and a line under it says when you clocked in.
+3. When you go to lunch or leave, choose **Lunch or clock out** and pick **Lunch out**, **Lunch in** or **Clock out**. (If your school does not record the lunch break, the button is **Clock out**.)
+4. Under **Costing you pay**, Nestor has a day with no attendance record that was taken from his last payslip. Choose it: the panel says how much it cost and offers **File leave for** that day, or **Ask HR to correct it** (a MERF) while the day is still in the window for MERFs.
+5. Under **Latest pay**, choose the payslip line to open it. The last part of the sheet shows what waits for someone else's approval, or your latest request.
+6. On the right: **Today** (your shift and break, and yesterday's times), **Leave left** and **This pay period** (work days done, hours worked and minutes late). Under the sheet, **Charged to your vacation leave** shows late and undertime taken from your vacation leave instead of your pay.
+
+A teacher paid by teaching load (sign in as `teacher.demo`) sees **Your teaching load today** on the right instead: each class and consultation hour with its time, which are done and which is now, and the next class. The clock line says when the first class starts, and **This pay period** counts the class time missed. A teacher on a selection board also sees **Applicants to rate** under **Waiting**.
 
 ![My day: the clock, this pay period, leave and the latest payslip](employee-my-day.jpg)
 
-On a phone, **My day** shows the same clock. It works the same way. You can also clock in and out from the **Today** line at the top of the ATLAS home page: it shows whether you are in, since when and for how long.
+On a phone, **My day** shows the same sheet, with the panels in full screen (choose **Back** to close one). It works the same way. You can also clock in and out from the **Today** line at the top of the ATLAS home page: it shows whether you are in, since when and for how long.
 
 ![My day on a phone](employee-my-day-phone.jpg)
 
@@ -85,8 +90,11 @@ The demo school records the lunch break: four entries a day. Nestor forgot to cl
 ### Clock in and out
 
 1. Open **My day**.
-2. Choose **Clock in** when you start and **Clock out** when you leave.
-3. If your school records the lunch break, choose **Lunch out** when you go to lunch and **Lunch in** when you come back.
+2. Choose **Clock in** when you start.
+3. When you leave, choose **Lunch or clock out**, then **Clock out**. If your school does not record the lunch break, choose **Clock out**.
+4. If your school records the lunch break, choose **Lunch or clock out**, then **Lunch out** when you go to lunch and **Lunch in** when you come back.
+
+A clock-in or clock-out cannot be undone from **My day**: if you pressed it by mistake, ask HR to correct your time record.
 
 Times are the server's, not your device's. Your location is recorded when you clock in; only HR and administrators can see it. If the location cannot be read (you said no, or the address is not secure), you are clocked in without it. Late, undertime and overtime are worked out from your schedule, shown under the clock.
 
@@ -98,7 +106,7 @@ When the lunch break is recorded and you record both lunch entries, the break yo
 
 ### File leave or remote work
 
-1. Open **Leave & requests** and choose **File a request** (or **File a request** on **My day**).
+1. Open **Leave & requests** and choose **File a request** (or, on **My day**, **File leave or remote work** or **File a request**).
 2. Under **Request**, choose a leave type, or *Remote work (work from home)* under **Work arrangement**.
 3. Pick **From** and **To**. Rest days are not counted.
 4. Write a reason. It is optional, but helps your approver.
@@ -361,7 +369,7 @@ Groups are for employees only. See [Chat with someone](getting-started#chat-with
 
 | Screen | What it is for |
 |---|---|
-| My day | Clock in and out, today's status, this pay period, your leave balances and latest payslip |
+| My day | Your day on one sheet: clock in and out (lunch too), days with no record that cost you pay, ratings to do, requests waiting, your latest payslip; today's shift or classes, leave left, this pay period, time charged to your leave |
 | My attendance | Your daily time record: time in and out (and lunch out and in, when your school records the lunch break), late, undertime, overtime and leave; entries given by a MERF carry its number; **File a MERF** |
 | Leave & requests | Your leave balances; file leave, remote work or a MERF (missing time entries); attach a medical certificate or a file; correct and resubmit a returned MERF; withdraw a pending request |
 | My payslips | Your finalized payslips, including bonuses, to print or save as PDF |

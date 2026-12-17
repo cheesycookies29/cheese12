@@ -934,3 +934,7 @@ td.merf-fixed { box-shadow: inset 3px 0 0 var(--warn); }
 /* Learning & development: the items of an IDP in its form (public/js/hris/views/development.js). */
 .idp-item { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--border); }
 .idp-item .actions { margin-top: 6px; }
+
+/* Day sheets (HR dashboard, Payroll dashboard, My day): styles.css underlines every "#app li a", which outranks
+   dashboard.css's ".t-dash a.t-row { text-decoration: none }", so rows and popover items in lists were underlined. */
+#app .t-dash :is(a.t-row, a.t-line, a.t-sys, a.t-btn, .t-pop a, .t-file) { text-decoration: none; }

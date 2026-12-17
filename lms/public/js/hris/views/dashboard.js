@@ -1,67 +1,215 @@
-// HR dashboard: headcount, who is in today, requests waiting, upcoming leave, the latest payroll.
+// HR dashboard, the day sheet: what people wait on HR for, by person and age ("Waiting for you"); who is in
+// today and who is not, by name; what is coming up; employees by office and the plantilla below.
+// The payroll staff's dashboard (same route, chosen by permission) is payroll-dashboard.js.
 import { api } from '../../api.js';
-import { ctx, pageHead } from '../../shell.js';
-import { icon } from '../../icons.js';
-import { html, mount, money, fmtDate, fmtTime, fmtMinutes, badge } from '../../ui.js';
-import { can, leaveName } from '../state.js';
+import { ctx } from '../../shell.js';
+import { html, mount, fmtTime, toast } from '../../ui.js';
+import { can } from '../state.js';
+import { viewAttachment } from '../attachments.js';
+import { dash, head, grid, col, rail, sheet, group, line, empty, passedOn, block, say, stats, rows, row, dates, meter, bars, fold, btn, kv, panel, wireLayers, plural, ageWords, dueWords, daysBetween } from '../../dash.js';
+import { payrollDashboardView, isPayrollDesk } from './payroll-dashboard.js';
 
-// Today's status of one employee (from the ERP dashboard).
-const STATUS = {
-  in: () => badge('Working', 'green'),
-  done: () => badge('Done', 'gray'),
-  remote: () => badge('Remote work', 'blue'),
-  leave: (r) => badge(leaveName(r), 'blue'),
-  'not-in': (r) => badge(r.flex ? 'Not in (flexible)' : `Not in · shift ${fmtTime(r.shiftStart)}`, 'amber'),
-};
+import { dm, wdm, range, greeting, firstName, minutes, listWords, typeWords, ukDates } from './day-words.js';
 
-const bars = (rows, total) => html`<ul class="bar-list">${rows.slice(0, 6).map(([label, n]) => html`<li><span>${label}</span><strong>${n}</strong><span class="bar"><span style="width:${Math.round((n / (total || 1)) * 100)}%"></span></span></li>`)}</ul>`;
+const asked = (days) => (days <= 0 ? 'asked today' : days === 1 ? 'asked yesterday' : `asked ${plural(days, 'day')} ago`);
 
-export async function dashboardView(el) {
-  const d = await api.get('/api/hris/dashboard');
-  const t = d.today;
-  mount(el, html`
-    ${pageHead('HR dashboard', `${ctx.info.campusName || ''}${ctx.info.campusName ? ' · ' : ''}${fmtDate(d.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}`,
-      html`${can('clock.kiosk') ? html`<a class="btn" href="#/clock">${icon('grid', 16)} Open time clock</a>` : ''}${can('employees.edit') ? html`<a class="btn primary" href="#/employees/new">${icon('userPlus', 16)} Add employee</a>` : ''}`)}
-    <div class="stats">
-      <a class="card" href="#/employees"><small>Active employees</small><strong>${d.headcount}</strong><span class="muted small">${d.teaching} teaching · ${d.headcount - d.teaching} non-teaching</span></a>
-      <a class="card" href="#/dtr?from=${d.date}&to=${d.date}"><small>In today</small><strong>${t.present} / ${t.scheduled}</strong><span class="muted small">${t.late} late · ${t.onLeave} on leave</span></a>
-      ${can('leave.approve') ? html`<a class="card ${d.pendingRequests ? 'accent' : ''}" href="#/leave"><small>Requests to review</small><strong>${d.pendingRequests}</strong><span class="muted small">leave and remote work</span></a>` : ''}
-      ${d.due ? html`<a class="card ${d.due.overdue ? 'accent' : ''}" href="#/due-dates?window=30${ctx.info.activeCampusId ? `&campusId=${ctx.info.activeCampusId}` : ''}"><small>Due in the next 30 days</small><strong>${d.due.soon}</strong><span class="muted small">${d.due.overdue ? html`<b class="due-overdue">and ${d.due.overdue} overdue</b> · ` : 'None overdue · '}renewals, evaluations, steps, retirements</span></a>` : ''}
-      ${d.latestRun ? html`<a class="card" href="#/payroll/${d.latestRun.id}"><small>Latest payroll · ${d.latestRun.status}</small><strong>${money(d.latestRun.totals.netPay)}</strong><span class="muted small">net pay, ${fmtDate(d.latestRun.periodStart, { month: 'short', day: 'numeric' })} – ${fmtDate(d.latestRun.periodEnd)}</span></a>` : ''}
-    </div>
-    ${d.unlinked && can('hris.accounts') ? html`<div class="notice info">${icon('key')}<p><strong>${d.unlinked} active employee${d.unlinked === 1 ? ' has' : 's have'} no sign-in account</strong>, so no self-service yet. Open a record under <a href="#/employees">Employees</a> to link their Learn account or create a sign-in account.</p></div>` : ''}
-    <div class="cols">
-      <section class="card">
-        <div class="card-head"><h2>${icon('clock')} Today at a glance</h2><a href="#/dtr?from=${d.date}&to=${d.date}">Attendance ${icon('chevronRight', 14)}</a></div>
-        <div class="today-strip">
-          <div><small>Scheduled</small><strong>${t.scheduled}</strong></div>
-          <div><small>Clocked in</small><strong>${t.clockedIn}</strong></div>
-          <div><small>Late</small><strong>${t.late}</strong></div>
-          <div><small>On leave</small><strong>${t.onLeave}</strong></div>
-          <div><small>Remote</small><strong>${t.remote}</strong></div>
-        </div>
-        ${t.notIn.length ? '' : html`<p class="hint-line">${icon('checkCircle', 16)} Everyone scheduled today has a record.</p>`}
-      </section>
-      <section class="card">
-        <div class="card-head"><h2>${icon('calendar')} Leave in the next two weeks</h2>${can('leave.manage') ? html`<a href="#/leave?tab=requests&status=approved">All approved ${icon('chevronRight', 14)}</a>` : ''}</div>
-        ${d.upcoming.length ? html`<ul class="link-list">${d.upcoming.map((r) => html`<li><strong>${r.name}</strong> ${badge(r.typeName, r.kind === 'remote' ? 'blue' : 'brand')}<br /><span class="muted small">${fmtDate(r.startDate)}${r.endDate !== r.startDate ? ` – ${fmtDate(r.endDate)}` : ''} · ${r.days} day${r.days === 1 ? '' : 's'}</span></li>`)}</ul>` : html`<p class="muted">No approved leave coming up.</p>`}
-      </section>
-      <section class="card span-all">
-        <div class="card-head"><h2>${icon('users')} Today's attendance</h2><span class="muted small">${t.rows.length} employee${t.rows.length === 1 ? '' : 's'} scheduled or with a record</span></div>
-        ${t.rows.length ? html`<div class="table-scroll today-table"><table class="table compact"><thead><tr><th>Employee</th><th>Status</th><th>In</th><th>Out</th><th class="num">Late</th></tr></thead>
-          <tbody>${t.rows.map((r) => html`<tr><td><a href="#/employees/${r.id}"><strong>${r.name}</strong></a><small>${[r.position, r.department].filter(Boolean).join(' · ')}</small></td>
-            <td>${STATUS[r.status](r)}</td><td class="nowrap">${r.timeIn ? fmtTime(r.timeIn) : '—'}</td><td class="nowrap">${r.timeOut ? fmtTime(r.timeOut) : '—'}</td>
-            <td class="num ${r.lateMinutes ? 'warn' : ''}">${r.lateMinutes ? fmtMinutes(r.lateMinutes) : ''}</td></tr>`)}</tbody></table></div>`
-          : html`<p class="muted">No one is scheduled today.</p>`}
-      </section>
-      <section class="card">
-        <h2>${icon('users')} By department</h2>
-        ${d.byDepartment.length ? bars(d.byDepartment, d.headcount) : html`<p class="muted">No employees yet.</p>`}
-      </section>
-      <section class="card">
-        <h2>${icon('clipboard')} By employment status</h2>
-        ${d.byStatus.length ? bars(d.byStatus, d.headcount) : html`<p class="muted">No employees yet.</p>`}
-        ${d.birthdays.length ? html`<h3 style="margin-top:18px">${icon('party', 16)} Birthdays this month</h3><ul class="link-list">${d.birthdays.map((b) => html`<li>${b.name} <span class="muted small">${fmtDate(`2000-${b.day}`, { month: 'short', day: 'numeric' })}</span></li>`)}</ul>` : ''}
-      </section>
-    </div>`);
+// One leave, remote-work or MERF request: its line and its side sheet.
+function requestTitle(r) {
+  if (r.kind === 'merf') return `Attendance correction for ${r.name}`;
+  const what = r.kind === 'remote' ? 'remote work' : typeWords(r.typeName, true);
+  return `${r.days === 1 ? 'Day' : 'Days'} of ${what} for ${r.name}`;
+}
+function requestLine(r, today) {
+  const startsIn = daysBetween(today, r.startDate);
+  return line({
+    fig: r.kind === 'merf' ? '1' : r.days ?? '',
+    title: requestTitle(r),
+    where: 'Leave & approvals',
+    detail: [r.office, r.kind === 'merf' ? `${r.no ? `${r.no}, ` : ''}${dm(r.startDate)}` : range(r.startDate, r.endDate), r.attachment ? 'medical certificate attached' : r.certificateRequired ? 'no medical certificate yet' : ''].filter(Boolean).join(' · '),
+    when: r.kind === 'merf' ? (r.waitingDays ? ageWords(r.waitingDays) : 'today') : startsIn < 0 ? `started ${plural(-startsIn, 'day')} ago` : startsIn === 0 ? 'starts today' : startsIn === 1 ? 'starts tomorrow' : dueWords(startsIn),
+    whenNote: asked(r.waitingDays),
+    tone: r.kind !== 'merf' && startsIn <= 0 ? 'late' : r.kind !== 'merf' && startsIn <= 2 ? 'soon' : r.escalatedAt ? 'late' : '',
+    opens: `req-${r.id}`,
+  });
+}
+function requestPanel(r, today) {
+  const startsIn = daysBetween(today, r.startDate);
+  const own = r.employeeId && r.employeeId === ctx.info?.employee?.id;
+  const when = r.kind === 'merf' ? '' : startsIn < 0 ? `It started ${plural(-startsIn, 'day')} ago.` : startsIn === 0 ? 'It starts today.' : startsIn === 1 ? 'Starts tomorrow.' : `Starts ${dueWords(startsIn)}.`;
+  const reminded = r.escalatedAt ? ' It has been escalated for waiting.' : r.remindedAt ? `; a reminder reached you ${r.remindedAt.slice(0, 10) === today ? 'today' : `on ${dm(r.remindedAt.slice(0, 10))}`}.` : '.';
+  const why = `${when ? `${when} ` : ''}Asked ${r.filedOn ? `on ${dm(r.filedOn)}` : 'today'}${reminded}`.replace('..', '.');
+  const b = r.balance;
+  const balance = b && r.kind === 'leave'
+    ? html`<h3>${typeWords(r.typeName)} balance</h3>
+      ${rows([{ title: 'After this leave', detail: `${plural(+(b.remaining + r.days).toFixed(3), 'day')} left now`, n: `${+b.remaining.toFixed(3)} of ${+b.credits.toFixed(3)} left`, cls: 'has-meter' }])}
+      ${meter(Math.max(0, b.remaining), b.credits, `${+b.remaining.toFixed(3)} of ${+b.credits.toFixed(3)} days left after this leave`)}
+      ${say(b.remaining >= 0 ? `The balance covers all ${plural(r.days, 'day')}${b.paid ? ', so the leave is with pay' : ''}.` : `The balance is short by ${plural(+(-b.remaining).toFixed(3), 'day')}: those days would be without pay.`, b.remaining >= 0 ? '' : 'late')}`
+    : '';
+  const office = r.office
+    ? r.colleagues === 0
+      ? `${r.firstName} is the only employee in the ${r.office}: it has nobody else on ${r.days === 1 ? 'that day' : `those ${plural(r.days, 'day')}`}.`
+      : `${plural(r.colleagues, 'other employee')} in the ${r.office}; ${r.away.filter((a) => a.sameOffice).length || 'none'} of them away then.`
+    : '';
+  const body = html`
+    ${kv([
+      [r.kind === 'merf' ? 'Day' : 'Dates', r.kind === 'merf' ? wdm(r.startDate) : r.startDate === r.endDate ? wdm(r.startDate) : `${wdm(r.startDate)} to ${wdm(r.endDate)}`],
+      r.kind !== 'merf' && r.days != null && ['Working days', String(r.days)],
+      r.reason && ['Reason', r.reason],
+      r.kind === 'merf' && r.no && ['Number', r.no],
+      r.attachment ? ['Certificate', html`<button type="button" class="t-link" data-cert="${r.id}">${r.attachment.name}</button>`] : r.certificateRequired ? ['Certificate', 'Required for this many days, not attached yet'] : null,
+    ])}
+    ${balance}
+    ${r.kind !== 'merf' ? html`<h3>Others away then</h3>
+      ${r.away.length ? rows(r.away.map((a) => ({ title: a.name, detail: `${a.office || 'No office'} · ${typeWords(a.typeName, true)}, approved`, n: range(a.startDate, a.endDate) }))) : say('Nobody else at the campus is on approved leave or remote work on those days.')}
+      ${office ? say(office) : ''}` : ''}`;
+  return panel({
+    id: `req-${r.id}`,
+    fig: r.kind === 'merf' ? '' : plural(r.days, 'day'),
+    title: r.kind === 'merf' ? `Attendance correction for ${r.name}` : `${r.kind === 'remote' ? 'Remote work' : typeWords(r.typeName)} for ${r.name}`,
+    why,
+    whyLate: r.kind !== 'merf' ? startsIn <= 1 : Boolean(r.escalatedAt),
+    context: [r.position, r.office].filter(Boolean).join(' · '),
+    body,
+    foot: html`${own ? '' : btn('Approve', { attrs: `data-approve="${r.id}"` })}${btn('Open in Leave & approvals', { href: '#/leave', second: !own })}`,
+  });
+}
+
+export async function dashboardView(el, params, query) {
+  // Payroll staff get their own dashboard on the same route (payroll-dashboard.js).
+  if (isPayrollDesk()) return payrollDashboardView(el, params, query);
+  let layers = null;
+  async function load(q) {
+    const d = await api.get('/api/hris/dashboard');
+    layers?.();
+    render(d);
+    layers = wireLayers(el, { query: q, onClose: null });
+  }
+  function render(d) {
+    const w = d.work || {};
+    const t = d.today;
+    const today = d.date;
+    const requests = w.requests || [];
+    const overdue = w.overdue || [];
+    const lateReq = requests.filter((r) => r.kind !== 'merf' && daysBetween(today, r.startDate) <= 0);
+    const waitReq = requests.filter((r) => !lateReq.includes(r));
+    const recruit = w.recruitment || [];
+    const inProgress = recruit.reduce((a, o) => a + o.inProgress, 0);
+    const ld = w.ld;
+    const lateLines = [
+      ...overdue.map((x) => line({
+        fig: '1', title: `${x.ruleName} to prepare`, where: 'Due dates',
+        detail: `${x.employee.name}${x.employee.position ? `, ${x.employee.position}` : ''} · ${ukDates(x.detail)}`,
+        when: plural(-x.daysLeft, 'day'), whenNote: `due ${dm(x.due)}`, tone: 'late', href: '#/due-dates',
+      })),
+      ...lateReq.map((r) => requestLine(r, today)),
+    ];
+    const waitLines = [
+      ...waitReq.map((r) => requestLine(r, today)),
+      ...(w.clearances || []).map((c) => line({
+        fig: '1', title: `Clearance to complete for ${c.name}`, where: 'Clearances',
+        detail: `${c.reason ? `${c.reason.toLowerCase()} on ${dm(c.separationDate)}` : `leaving on ${dm(c.separationDate)}`} · ${c.cleared} of ${c.total} offices have cleared${c.files ? '' : ' · no signed clearance attached'}`,
+        when: daysBetween(today, c.separationDate) < 0 ? `${plural(-daysBetween(today, c.separationDate), 'day')} past` : `${plural(daysBetween(today, c.separationDate), 'day')} left`,
+        whenNote: 'to the last day', tone: daysBetween(today, c.separationDate) < 0 ? 'late' : daysBetween(today, c.separationDate) <= 3 ? 'soon' : '', href: '#/clearances',
+      })),
+      inProgress ? line({
+        fig: inProgress, title: `${inProgress === 1 ? 'Applicant' : 'Applicants'} to move forward`, where: 'Recruitment',
+        detail: recruit.map((o) => `${o.inProgress} for ${o.title}${Object.keys(o.byStage).length === 1 ? ` (${Object.keys(o.byStage)[0].toLowerCase()})` : ''}`).join(' · '),
+        when: recruit[0].closingDate ? `closes ${dm(recruit[0].closingDate)}` : 'no closing date', whenNote: recruit[0].closingDate ? recruit[0].title : '',
+        tone: recruit[0].closingDate && daysBetween(today, recruit[0].closingDate) <= 3 ? 'soon' : '', href: '#/recruitment',
+      }) : '',
+      ld?.total ? line({
+        fig: ld.total, title: 'Learning and development to review', where: 'Learning & development',
+        detail: [ld.applications && plural(ld.applications, 'training application'), ld.idps && plural(ld.idps, 'development plan'), ld.records && plural(ld.records, 'training record') + ' to verify'].filter(Boolean).join(', '),
+        when: 'no deadline', href: '#/ld',
+      }) : '',
+    ].filter(Boolean);
+    const setup = d.unlinkedSetup && d.unlinked
+      ? line({ fig: d.unlinked, title: `${d.unlinked === 1 ? 'Employee' : 'Employees'} without a sign-in account`, detail: 'No self-service for them yet: link a Learn account or create one from the record', quiet: true, href: '#/employees' })
+      : '';
+    const items = lateLines.length + waitLines.length;
+    const sum = [items ? `${plural(items, 'item')}${lateLines.length ? `, ${lateLines.length} overdue` : ''}` : '', setup ? `${plural(d.unlinked, 'account')} to set up` : ''].filter(Boolean).join(' · ');
+    const next = [...(w.dueSoon || []).map((x) => ({ date: x.due, text: `${x.employee.name}'s ${x.ruleName.toLowerCase()} on ${dm(x.due)}` })), ...(d.upcoming || []).map((u) => ({ date: u.startDate, text: `${u.name} away from ${dm(u.startDate)}` }))].sort((a, b) => a.date.localeCompare(b.date))[0];
+
+    // In today: who is not in yet past their start, who came in late, and who is not expected yet.
+    const past = (w.notIn || []).filter((x) => x.minutesPast > 0);
+    const later = (w.notIn || []).filter((x) => !x.minutesPast);
+    const laterWords = (() => {
+      if (!later.length) return '';
+      const cls = later.filter((x) => x.why === 'class' || x.why === 'shift');
+      const flex = later.filter((x) => x.why === 'flex');
+      const parts = [
+        ...cls.map((x) => `${x.name} ${x.why === 'class' ? 'teaches' : 'starts'} at ${fmtTime(x.start)}`),
+        flex.length ? `${listWords(flex.map((x) => x.name))} ${flex.length === 1 ? 'is' : 'are'} on flexible time` : '',
+      ].filter(Boolean);
+      return `${later.length === (w.notIn || []).length ? `The ${plural(later.length, 'person')} not in yet ${later.length === 1 ? 'is' : 'are'}` : `The other ${later.length} ${later.length === 1 ? 'is' : 'are'}`} not expected yet: ${parts.join('; ')}.`;
+    })();
+    const leaveWords = t.onLeave ? `${plural(t.onLeave, 'person is', 'people are')} on leave.` : 'Nobody is on leave.';
+    const remoteWords = t.remote ? ` ${plural(t.remote, 'person works', 'people work')} remotely.` : '';
+    const inToday = block({ title: 'In today', total: `${t.scheduled} scheduled`, link: can('attendance.view') ? { href: `#/dtr?from=${today}&to=${today}`, label: 'Attendance' } : null },
+      stats([{ value: t.present, label: 'clocked in' }, { value: t.late, label: 'of them late' }, { value: t.notIn.length, label: 'not in yet' }]),
+      past.length ? fold({ label: `Past their start`, n: html`<span class="t-flag">${past.length} not in</span>` }, rows(past.map((x) => ({ title: x.name, detail: `${x.position}${x.position ? ' · ' : ''}${x.why === 'class' ? 'first class' : 'shift'} at ${fmtTime(x.start)}`, n: minutes(x.minutesPast), tone: 'late', href: can('employees.view') ? `#/employees/${x.id}` : '' })))) : '',
+      d.lateToday?.length ? fold({ label: 'Came in late', n: plural(d.lateToday.length, 'person', 'people') }, rows(d.lateToday.map((x) => ({ title: x.name, detail: `${x.position}${x.position ? ' · ' : ''}in at ${fmtTime(x.timeIn)}`, n: minutes(x.lateMinutes), href: can('employees.view') ? `#/employees/${x.id}` : '' })))) : '',
+      say(`${laterWords} ${leaveWords}${remoteWords}`.trim()));
+
+    const coming = [
+      ...(d.upcoming || []).map((u) => ({ date: u.startDate, title: `${u.name} away`, detail: `${typeWords(u.typeName)}, ${plural(u.days, 'day')} · approved` })),
+      ...(w.clearances || []).filter((c) => daysBetween(today, c.separationDate) >= 0 && daysBetween(today, c.separationDate) <= 30).map((c) => ({ date: c.separationDate, title: `${c.name}'s last day`, detail: `${c.reason || 'Separation'} · clearance ${c.cleared} of ${c.total}` })),
+      ...(w.dueSoon || []).map((x) => ({ date: x.due, title: `${x.employee.name}, ${x.ruleName.toLowerCase()}`, detail: html`${ukDates(x.detail)} · <span class="t-soon">${dueWords(x.daysLeft)}</span>` })),
+    ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
+    const comingUp = block({ title: 'Coming up', link: can('hris.due') ? { href: '#/due-dates', label: 'All due dates' } : null },
+      coming.length ? dates(coming) : say('Nothing in the next two weeks: no approved leave, last days or due dates.'));
+
+    const offices = d.byDepartment || [];
+    const top = offices.slice(0, 5);
+    const rest = offices.slice(5);
+    const restWords = (() => {
+      if (!rest.length) return '';
+      const byN = new Map();
+      for (const [name, n] of rest) byN.set(n, [...(byN.get(n) || []), name]);
+      return [...byN].map(([n, names]) => (names.length <= 2 ? `${listWords(names)} ${names.length === 1 ? 'has' : 'have'} ${n}${names.length > 1 ? ' each' : ''}` : `${names.length} more offices have ${n}`)).join(', and ') + '.';
+    })();
+    const hired = d.hiredSince || [];
+    const officesBlock = offices.length ? block({ title: 'Employees by office', total: `${d.headcount} active, ${d.teaching} teaching`, link: can('employees.view') ? { href: '#/employees', label: 'Employees' } : null },
+      bars(top.map(([label, n]) => ({ label, value: n }))),
+      say([restWords, hired.length ? `${hired.length === 1 ? `${hired[0].name} was hired` : `${hired.length} people were hired`} in the last 30 days${hired.length === 1 ? `, on ${dm(hired[0].hireDate)}` : ''}.` : ''].filter(Boolean).join(' '))) : '';
+    const p = d.plantilla;
+    const plantillaBlock = p ? block({ title: 'Plantilla', link: { href: '#/plantilla', label: 'Plantilla' } },
+      rows([{ title: 'Items filled', n: `${p.filled} of ${p.items}`, cls: 'has-meter' }]),
+      meter(p.filled, p.items, `${p.filled} of ${p.items} plantilla items filled`),
+      say([
+        p.vacant ? `${plural(p.vacant, 'item is', 'items are')} vacant${p.vacancies.every((v) => v.posted) ? `, and ${p.vacant === 1 ? 'it has' : 'all have'} an opening posted` : p.vacancies.some((v) => v.posted) ? ` and ${p.vacancies.filter((v) => v.posted).length} of those have an opening posted; ${listWords(p.vacancies.filter((v) => !v.posted).map((v) => v.title))} ${p.vacancies.filter((v) => !v.posted).length === 1 ? 'has' : 'have'} none yet` : ', with no opening posted'}.` : 'No item is vacant.',
+        p.unfunded ? `${plural(p.unfunded, 'item is', 'items are')} unfunded.` : '',
+      ].filter(Boolean).join(' '))) : '';
+
+    mount(el, dash(
+      head({ title: `${greeting()}, ${firstName()}`, context: ['Human resources', ctx.info?.campusName, ctx.info?.branding?.termName, `as of ${fmtTime(d.asOf)}, ${wdm(today)}`].filter(Boolean).join(' · ') }),
+      grid(
+        col(
+          sheet({ title: 'Waiting for you', sum, span: '' },
+            group('Overdue', lateLines, { late: true }),
+            group(lateLines.length ? 'Waiting' : '', waitLines),
+            items ? '' : empty('Nothing waits for you.', next ? ` The next thing is ${next.text}.` : ' No request, due date, clearance or application is waiting.'),
+            passedOn(html`<strong>Set-up, whenever there is time:</strong>`, setup ? [setup] : [])),
+          officesBlock),
+        rail(inToday, comingUp, plantillaBlock)),
+      requests.map((r) => requestPanel(r, today))));
+
+    // Approve from the side sheet (the Leave & approvals rule and check: POST /api/hris/requests/:id/approve).
+    el.querySelectorAll('[data-approve]').forEach((b) => b.addEventListener('click', async () => {
+      const r = requests.find((x) => x.id === b.dataset.approve);
+      b.disabled = true;
+      try {
+        await api.post(`/api/hris/requests/${r.id}/approve`, {});
+        toast(`Approved: ${requestTitle(r).toLowerCase().replace(/^./, (c) => c.toUpperCase())}. ${r.firstName || r.name} is told.`);
+        layers?.close();
+        await load({});
+      } catch (err) {
+        toast(err.message, 'error');
+        b.disabled = false;
+      }
+    }));
+    el.querySelectorAll('[data-cert]').forEach((b) => b.addEventListener('click', () => viewAttachment(`/api/hris/requests/${b.dataset.cert}/attachment`).catch((err) => toast(err.message, 'error'))));
+  }
+  await load(query);
+  return () => layers?.();
 }

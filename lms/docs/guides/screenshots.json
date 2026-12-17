@@ -1139,6 +1139,12 @@
   "wait": 1000
  },
  {
+  "file": "payroll-dashboard.jpg",
+  "user": "payroll.demo",
+  "url": "/hris/#/dashboard",
+  "wait": 1000
+ },
+ {
   "file": "hr-employee.jpg",
   "user": "hr.demo",
   "url": "/hris/#/employees",

@@ -73,7 +73,8 @@ test('the banner is gone; the Today line is in its place; the home and My day sh
   assert.match(hub, /<section class="today-line" id="today-line" aria-labelledby="today-greeting">/);
   assert.match(hub, /greetingAt\(now\)/, 'the greeting in Philippine time');
   assert.doesNotMatch(hub, /new Date\(\)\.getHours\(\)/);
-  assert.match(read('public/js/hris/views/self.js'), /clockFromButton\(el\.querySelector\(`#btn-\$\{action\}`\), action\)/);
+  assert.match(read('public/js/hris/views/self.js'), /import \{ clockFromButton \} from '\.\.\/\.\.\/account\/clock\.js';[\s\S]*clockFromButton\(btnEl, action\)/, 'My day clocks through the home\'s clock');
+  assert.match(read('public/js/hris/views/day-words.js'), /greetingAt\(new Date\(\)\)/, 'My day and the People dashboards greet in Philippine time too');
   const css = read('public/css/styles.css');
   assert.doesNotMatch(css, /\.hub-hero/);
   assert.match(css, /\.today-line \{ background: var\(--surface\); border-bottom: 1px solid var\(--border\);/);

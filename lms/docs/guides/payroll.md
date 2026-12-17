@@ -11,7 +11,7 @@ order: 56
 
 This guide is for **payroll officers**. You prepare payroll for the campus you are looking at: compute a run for each pay period, check and adjust it, finalize it, print payslips and the General Payroll, and send it to ATLAS Finance to be obligated and paid. You can view employees, attendance and leave; HR keeps those records (see [the HR guide](hr)). Your own time clock, leave and payslips are in [the employee guide](employee).
 
-- Sign in on the ATLAS home page and open the **People** tile. You land on the **HR dashboard**; open **Payroll** from the sidebar.
+- Sign in on the ATLAS home page and open the **People** tile. You land on the **Payroll dashboard**: what is waiting for you in payroll. **Payroll** in the sidebar has every run.
 - Payroll runs belong to a campus. If you work at more than one, switch campus from your name at the top right. **Payroll setup** is shared by every campus.
 - The school runs **government payroll** (a state university or college) unless **Payroll setup** says *Private school*. This guide describes government payroll; private payroll works the same way with SSS instead of GSIS and no bonus runs or Finance tab.
 - To try things out, use the demo school: sign in as `payroll.demo` (password `demo1234`). Benjamin Soriano is the payroll officer at Main Campus.
@@ -25,6 +25,17 @@ This guide is for **payroll officers**. You prepare payroll for the campus you a
 ## Walkthrough
 
 A first tour with the demo school, about fifteen minutes.
+
+### The Payroll dashboard
+
+1. Sign in as `payroll.demo` and open **People**. The **Payroll dashboard** opens on one white sheet, **Waiting for you**, with the amount of each item in the margin.
+2. Read **Past their date** first: the year-end bonus run is still a draft 32 days after its pay date, and two remittances are past their due date (the 10th of the month after the run).
+3. Choose the year-end bonus line. A panel opens with its net and gross pay, where it stands on its way to Finance (**Computed**, **Finalized**, **Obligation request**, **Voucher**, **Paid**), what it owes each agency and what to check in it. **Check and finalize** opens the run. Press `Esc` or choose **Close** to close the panel.
+4. Under **Waiting** are the finalized runs not yet sent to Finance (each says how long ago it was finalized) and any deduction held back to keep an employee's net pay above the floor.
+5. The last part is not yours yet: the open pay period, its work day, and what HR still has to settle before you compute it (leave not decided, scheduled days with no record). Each line opens **Leave & approvals** or **Attendance (DTR)**.
+6. On the right: **Deadlines** (the end of the period and the next remittance, with the holidays in the period), **Latest payroll** compared with the one before, **To check in it**, and **To remit**, one fold per run with the amount for each agency. Under the sheet, **Payrolls this year** compares the runs' net pay.
+
+![The Payroll dashboard](payroll-dashboard.jpg)
 
 ### The payroll runs
 
@@ -199,7 +210,7 @@ The buttons under **On this page** jump to each section. Changes apply to new ru
 
 | Screen | What it is for |
 |---|---|
-| HR dashboard | Headcount, today's attendance and the latest payroll for the campus |
+| Payroll dashboard | What waits for you in payroll: drafts and remittances past their date, runs to send to Finance, deductions held back, what HR still owes the open period; deadlines, the latest payroll and what to remit |
 | Employees | Employee records (view only) and each employee's **Loans and deductions** and recent payslips |
 | Plantilla | The plantilla register (view only; HR keeps it): items, incumbents, authorized and actual salaries, fund sources, CSV export and the printable PSIPOP |
 | Attendance (DTR) | Daily time records for the period (view only) |
