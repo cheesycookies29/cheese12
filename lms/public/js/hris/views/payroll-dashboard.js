@@ -6,7 +6,7 @@ import { api } from '../../api.js';
 import { ctx } from '../../shell.js';
 import { html, mount, money, fmtTime, fmtMinutes } from '../../ui.js';
 import { can } from '../state.js';
-import { dash, head, grid, col, rail, sheet, group, line, empty, passedOn, note, block, val, say, rows, dates, bars, fold, btn, kv, panel, wireLayers, loadingSheet, failedSheet, plural, dueWords, daysBetween } from '../../dash.js';
+import { dash, head, grid, col, rail, sheet, group, line, empty, passedOn, note, block, val, say, rows, dates, bars, fold, btn, kv, panel, wireLayers, loadingSheet, failedSheet, plural, ageWords, dueWords, dueTone, daysBetween } from '../../dash.js';
 import { dm, wdm, range, dayList, listWords, greeting, firstName } from './day-words.js';
 
 // The payroll desk: prepares payroll and does not run HR (approve leave, edit records). Administrators and HR
@@ -43,11 +43,18 @@ function runPanel(r, d) {
     s.remitted && remit && ['Remitted', s.remitted.done, `${listWords(remit.agencies.map((g) => g.agency))}, once the payroll is paid · due ${dm(remit.due)}`],
   ].filter(Boolean);
   const nextIdx = steps.findIndex(([, done]) => !done);
-  const late = draft && daysBetween(r.payDate, d.date) > 0;
+  // Nobody is paid from a draft, or from a run not yet sent to Finance: either is late once its pay date has come
+  // (the line's own rule and words: payDate in payrollDashboardView).
+  const unsent = !draft && s.ors && !s.ors.done;
+  const left = daysBetween(d.date, r.payDate);
+  const late = (draft || unsent) && left <= 0;
+  const after = left < 0 ? `${plural(-left, 'day')} after its pay date, ${dm(r.payDate)}` : `on its pay date, today`;
   const why = draft
-    ? late ? `Still a draft: its pay date, ${dm(r.payDate)}, passed ${plural(daysBetween(r.payDate, d.date), 'day')} ago.` : `A draft, to be paid on ${dm(r.payDate)}.`
-    : !s.ors?.done && s.ors ? `Finalized${r.finalizedAt ? ` on ${dm(r.finalizedAt)}` : ''}; not yet sent to Finance.` : `Finalized; ${standing(r)}.`;
-  const context = draft ? 'Nobody is paid from a draft. Finance cannot start until you finalize it.' : !s.ors?.done && s.ors ? 'Finance starts once you prepare the obligation request. The contributions and taxes are remitted after the payroll is paid.' : '';
+    ? late ? `Still a draft ${after}.` : `A draft, to be paid on ${dm(r.payDate)}, ${dueWords(left)}.`
+    : unsent
+      ? late ? `Still not sent to Finance ${after}.` : `Not yet sent to Finance; to be paid on ${dm(r.payDate)}, ${dueWords(left)}.`
+      : `Finalized; ${standing(r)}.`;
+  const context = draft ? 'Nobody is paid from a draft. Finance cannot start until you finalize it.' : unsent ? `Finalized${r.finalizedAt ? ` on ${dm(r.finalizedAt)}` : ''}. Finance starts once you prepare the obligation request. The contributions and taxes are remitted after the payroll is paid.` : '';
   const missing = checks ? [
     checks.noBankAccount.length ? html`${plural(checks.noBankAccount.length, 'employee has', 'employees have')} no bank account on record and cannot be credited by bank transfer: ${checks.noBankAccount.map((x) => flip(x.name)).join(', ')}.` : '',
     checks.held.length ? html`${checks.held.map((x) => `${flip(x.name)}'s ${x.deduction.toLowerCase()} (${money(x.amount)})`).join('; ')} ${checks.held.length === 1 ? 'was' : 'were'} held back to keep net pay above the floor.` : '',
@@ -64,7 +71,7 @@ function runPanel(r, d) {
     ])}
     <h3>Where it stands</h3>
     ${rows(steps.map(([title, done, detail], i) => ({ title, detail, n: done ? 'done' : i === nextIdx ? 'next' : 'then', cls: done ? 'done' : i === nextIdx ? 'next' : '' })))}
-    ${remit ? html`<h3>To remit from it</h3>${rows(remit.agencies.map((g) => ({ title: g.agency, n: money(g.total) })))}${say(`Due ${dm(remit.due)}${remit.daysLeft < 0 ? `, ${plural(-remit.daysLeft, 'day')} ago` : `, ${dueWords(remit.daysLeft)}`}.`, remit.daysLeft < 0 ? 'late' : '')}` : ''}
+    ${remit ? html`<h3>To remit from it</h3>${rows(remit.agencies.map((g) => ({ title: g.agency, n: money(g.total) })))}${say(remit.daysLeft < 0 ? `${plural(-remit.daysLeft, 'day')} past its due date, ${dm(remit.due)}.` : remit.daysLeft === 0 ? `Due today, ${dm(remit.due)}.` : `Due on ${dm(remit.due)}, ${dueWords(remit.daysLeft)}.`, remit.daysLeft <= 0 ? 'late' : '')}` : ''}
     ${missing.length ? html`<h3>What to check</h3>${missing.map((m) => say(m))}` : ''}`;
   const edit = can('payroll.edit');
   const action = draft ? 'Check and finalize' : s.ors && !s.ors.done ? 'Prepare the obligation request' : 'Open the run';
@@ -82,12 +89,12 @@ const remitTitle = (x) => (x.name
   ? `${x.name} ${x.agencies.length === 1 && x.agencies[0].agency === 'BIR' ? 'tax' : 'contributions and taxes'} to remit`
   : `${MONTHS[Number(x.periodEnd.slice(5, 7)) - 1]} contributions and taxes to remit`);
 function remitPanel(x, r) {
-  const late = x.daysLeft < 0;
+  const late = dueTone(x.daysLeft) === 'late';
   return panel({
     id: `remit-${x.runId}`,
     fig: money(x.total),
     title: remitTitle(x),
-    why: late ? `Due on ${dm(x.due)}: ${plural(-x.daysLeft, 'day')} ago.` : `Due on ${dm(x.due)}, ${dueWords(x.daysLeft)}.`,
+    why: x.daysLeft < 0 ? `${plural(-x.daysLeft, 'day')} past its due date, ${dm(x.due)}.` : x.daysLeft === 0 ? `Due today, ${dm(x.due)}.` : `Due on ${dm(x.due)}, ${dueWords(x.daysLeft)}.`,
     whyLate: late,
     context: x.paid ? 'The payroll is paid, so it can be remitted now.' : 'It is remitted once the payroll is paid: the run goes through Finance first.',
     body: html`
@@ -106,27 +113,36 @@ function remitPanel(x, r) {
 
 export async function payrollDashboardView(el, _params, query) {
   const title = `${greeting()}, ${firstName()}`;
-  mount(el, loadingSheet(title, { context: 'Payroll' }));
+  // While the page reads (or when it cannot), the head already says what the loaded one starts with.
+  const context = ['Payroll', ctx.info?.campusName].filter(Boolean).join(' · ');
+  mount(el, loadingSheet(title, { context }));
   let d;
   try {
     d = await api.get('/api/hris/payroll/dashboard');
   } catch (err) {
-    mount(el, failedSheet(title, err.message, { context: 'Payroll' }));
+    mount(el, failedSheet(title, err.message, { context }));
     return () => {};
   }
   const today = d.date;
   const late = [];
   const waiting = [];
   const panelRuns = new Map();
+  // A run nobody is paid from yet (a draft, or finalized but not sent to Finance) is due on its pay date: the
+  // dashboards' one rule (dueTone): late from the pay date on, soon within 7 days. Under "Late" the age is
+  // "32 days" with "pay date 15 November" under it.
+  const payDate = (r) => {
+    const left = daysBetween(today, r.payDate);
+    return { late: left <= 0, when: left < 0 ? ageWords(-left) : dueWords(left), whenNote: `pay date ${dm(r.payDate)}`, tone: dueTone(left) };
+  };
   for (const r of d.drafts) {
     panelRuns.set(r.id, r);
+    const due = payDate(r);
     const l = line({
-      fig: money(r.totals.netPay), title: `${runTitle(r)}${r.daysPast > 0 ? ', still a draft' : ' to finalize'}`,
+      fig: money(r.totals.netPay), title: `${runTitle(r)}${due.late ? ', still a draft' : ' to finalize'}`,
       detail: `${plural(r.totals.employees, 'employee')}, net · check its notice, then finalize it`,
-      when: r.daysPast > 0 ? plural(r.daysPast, 'day') : dueWords(daysBetween(today, r.payDate)), whenNote: `pay date ${dm(r.payDate)}`,
-      tone: r.daysPast > 0 ? 'late' : daysBetween(today, r.payDate) <= 2 ? 'soon' : '', opens: `run-${r.id}`,
+      when: due.when, whenNote: due.whenNote, tone: due.tone, opens: `run-${r.id}`,
     });
-    (r.daysPast > 0 ? late : waiting).push(l);
+    (due.late ? late : waiting).push(l);
   }
   const remitPanels = [];
   for (const x of d.remit.filter((g) => g.daysLeft <= 7)) {
@@ -136,17 +152,18 @@ export async function payrollDashboardView(el, _params, query) {
       fig: money(x.total),
       title: remitTitle(x),
       detail: `${x.name ? `To ${listWords(x.agencies.map((g) => g.agency))}` : `From ${range(x.periodStart, x.periodEnd)}`}${x.paid ? '' : ', once the run has gone through Finance'}`,
-      when: x.daysLeft < 0 ? plural(-x.daysLeft, 'day') : dueWords(x.daysLeft), whenNote: `due ${dm(x.due)}`, tone: x.daysLeft < 0 ? 'late' : 'soon',
+      when: x.daysLeft < 0 ? ageWords(-x.daysLeft) : dueWords(x.daysLeft), whenNote: `due ${dm(x.due)}`, tone: dueTone(x.daysLeft),
       opens: `remit-${x.runId}`,
     });
-    (x.daysLeft < 0 ? late : waiting).push(l);
+    (x.daysLeft <= 0 ? late : waiting).push(l);
   }
   for (const r of d.notSent) {
     panelRuns.set(r.id, panelRuns.get(r.id) || r);
-    waiting.push(line({
-      fig: money(r.totals.netPay), title: `${bonus(r) ? r.name : `${runTitle(r)} payroll`} to send to Finance`,
-      detail: 'Finalized · next: prepare the obligation request',
-      when: r.daysSince != null ? plural(r.daysSince, 'day') : '', whenNote: r.daysSince != null ? 'since it was finalized' : '', tone: r.daysSince > 7 ? 'soon' : '', opens: `run-${r.id}`,
+    const due = payDate(r);
+    (due.late ? late : waiting).push(line({
+      fig: money(r.totals.netPay), title: `${bonus(r) ? r.name : `${runTitle(r)} payroll`}${due.late ? ', not sent to Finance' : ' to send to Finance'}`,
+      detail: `Finalized${r.finalizedAt ? ` on ${dm(r.finalizedAt)}` : ''} · next: prepare the obligation request`,
+      when: due.when, whenNote: due.whenNote, tone: due.tone, opens: `run-${r.id}`,
     }));
   }
   if (d.latest && !panelRuns.has(d.latest.id)) panelRuns.set(d.latest.id, d.latest);
@@ -165,7 +182,8 @@ export async function payrollDashboardView(el, _params, query) {
     p.noRecord.length ? line({ fig: plural(p.noRecord.length, 'day'), title: 'Scheduled days with no record', detail: `${peopleOn(p.noRecord)} · unpaid unless corrected`, when: 'with HR', quiet: true, href: `#/dtr?from=${p.start}&to=${today}` }) : '',
     p.openEntries ? line({ fig: plural(p.openEntries, 'day'), title: 'Days still clocked in, with no clock out', detail: 'Counted once the time out is recorded', when: 'with HR', quiet: true, href: `#/dtr?from=${p.start}&to=${today}` }) : '',
   ].filter(Boolean);
-  const open = p.run ? html`<strong>The run for ${range(p.start, p.end)} is ${p.run.status === 'draft' ? 'a draft' : 'finalized'}.</strong>` : html`<strong>${range(p.start, p.end)} is still open:</strong> work day ${p.workDayNo} of ${p.workDays}.`;
+  const open = p.run ? html`<strong>The run for ${range(p.start, p.end)} is ${p.run.status === 'draft' ? 'a draft' : 'finalized'}.</strong>` : html`<strong>${range(p.start, p.end)} is still open, work day ${p.workDayNo} of ${p.workDays}.</strong>`;
+  const hrLead = !p.run ? 'Before you compute it, HR has:' : p.run.status === 'draft' ? 'Before you finalize it, HR has:' : 'HR still has:';
 
   const items = late.length + waiting.length;
   const runsN = new Set([...d.drafts, ...d.notSent].map((r) => r.id)).size;
@@ -174,11 +192,16 @@ export async function payrollDashboardView(el, _params, query) {
 
   // Rail: deadlines, the latest payroll, what to check in it, what to remit.
   const nextRemit = d.remit.find((g) => g.daysLeft >= 0);
+  // A date in words, gold within 7 days and red when due today (dueTone), as on every dashboard.
+  const dueSpan = (left) => {
+    const tone = dueTone(left);
+    return tone ? html`<span class="${tone === 'late' ? 't-flag' : 't-soon'}">${dueWords(left)}</span>` : dueWords(left);
+  };
   const hol = p.holidays;
   const deadlines = block({ title: 'Deadlines', link: { href: '#/payroll', label: 'All payroll runs' } },
     dates([
-      { date: p.end, title: 'Period ends', detail: html`${range(p.start, p.end)} · <span class="t-soon">${dueWords(daysBetween(today, p.end))}</span> · compute once it has ended` },
-      nextRemit && { date: nextRemit.due, title: `Remit for ${nextRemit.name || range(nextRemit.periodStart, nextRemit.periodEnd)}`, detail: `${money(nextRemit.total)} · ${dueWords(nextRemit.daysLeft)}` },
+      { date: p.end, title: 'Period ends', detail: html`${range(p.start, p.end)} · ${dueSpan(daysBetween(today, p.end))} · compute once it has ended` },
+      nextRemit && { date: nextRemit.due, title: `Remit for ${nextRemit.name || range(nextRemit.periodStart, nextRemit.periodEnd)}`, detail: html`${money(nextRemit.total)} · ${dueSpan(nextRemit.daysLeft)}` },
     ].filter(Boolean)),
     hol.length ? say(`${dayList(hol.map((h) => h.date))} ${hol.length === 1 ? 'is a holiday' : 'are holidays'} on HR's list (${hol.map((h) => h.name).join(', ')}).`) : '');
   const L = d.latest;
@@ -201,7 +224,7 @@ export async function payrollDashboardView(el, _params, query) {
     say(`${P ? `${change === 0 ? 'The same as' : `${change < 0 ? 'Down' : 'Up'} ${Math.abs(change)}% from`} ${runTitle(P)} (${money(P.totals.netPay)})${absentMore ? `: ${plural(Math.abs(absentMore), 'more day')} absent`.replace('more day', absentMore > 0 ? 'more day' : 'fewer day') : ''}. ` : ''}Gross ${money(L.totals.grossPay)}, deductions ${money(L.totals.totalDeductions)}.`),
     checkFold) : '';
   const remitBlock = d.remit.length ? block({ title: 'To remit', link: L ? { href: `#/payroll/${L.id}`, label: 'Remittance lists' } : null },
-    ...d.remit.map((g) => fold({ label: g.name || range(g.periodStart, g.periodEnd), detail: html`<span class="${g.daysLeft < 0 ? 't-flag' : ''}">${g.daysLeft < 0 ? `${plural(-g.daysLeft, 'day')} late` : `due ${dm(g.due)}`}</span>`, n: money(g.total) },
+    ...d.remit.map((g) => fold({ label: g.name || range(g.periodStart, g.periodEnd), detail: html`<span class="${g.daysLeft <= 0 ? 't-flag' : ''}">${g.daysLeft < 0 ? `${plural(-g.daysLeft, 'day')} late` : g.daysLeft === 0 ? 'due today' : `due ${dm(g.due)}`}</span>`, n: money(g.total) },
       rows(g.agencies.map((a) => ({ title: a.agency, n: money(a.total) })))))) : '';
 
   const year = today.slice(0, 4);
@@ -220,7 +243,7 @@ export async function payrollDashboardView(el, _params, query) {
           group('Late', late, { late: true }),
           group(late.length ? 'Waiting' : '', waiting),
           items ? '' : empty('Nothing waits for you.', ` The next deadline is the end of the period, ${range(p.start, p.end)}, on ${dm(p.end)}.`),
-          hrLines.length ? passedOn(html`${open} Before you compute it, HR has:`, hrLines) : html`<hr class="t-sheet-rule" />${note(html`<span>${open} Nothing from HR is outstanding for it so far.</span>`, { late: false })}`),
+          hrLines.length ? passedOn(html`${open} ${hrLead}`, hrLines) : html`<hr class="t-sheet-rule" />${note(html`<span>${open} Nothing from HR is outstanding for it so far.</span>`, { late: false })}`),
         yearBlock),
       rail(deadlines, latestBlock, remitBlock)),
     [...panelRuns.values()].map((r) => runPanel(r, d)), remitPanels));

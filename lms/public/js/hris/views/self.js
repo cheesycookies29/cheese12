@@ -7,7 +7,7 @@ import { computeEntry, scheduleFor, currentPeriod, dayBlocks } from '/shared/cal
 import { workDates, needsCertificate } from '/shared/leave.js';
 import { html, raw, mount, money, fmtDate, fmtTime, fmtMinutes, badge, toast, today, WEEKDAYS, modal, confirmDialog, initials, addDays } from '../../ui.js';
 import { iconSvg } from '../../icons.js';
-import { dash, head, grid, col, rail, sheet, group, line, passedOn, undoLine, block, say, stats, rows, dates, meter, weight, key, btn, kv, popover, panel, wireLayers, focusResult, loadingSheet, failedSheet, plural, dueWords, daysBetween } from '../../dash.js';
+import { dash, head, grid, col, rail, sheet, group, line, passedOn, undoLine, block, say, stats, rows, dates, meter, weight, key, btn, kv, popover, panel, wireLayers, focusResult, loadingSheet, failedSheet, plural, ageWords, dueWords, dueTone, daysBetween } from '../../dash.js';
 import { manilaClock } from '/shared/home-today.js';
 import { dm, wdm, range, dayList, listWords, greeting, firstName, minutes, hmWords, typeWords } from './day-words.js';
 import { hr, leaveName, can, clickableRows } from '../state.js';
@@ -88,6 +88,9 @@ export async function meHomeView(el, _params, query = {}) {
   let layers = null;
   let timer = null;
   const nowFig = () => new Date().toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
+  // While the page reads (or when it cannot), the head and the sheet already say what the loaded page says.
+  const me = ctx.info?.employee;
+  const waitHead = { context: [me?.position || (me ? 'Employee' : ''), me?.department, me?.campusName].filter(Boolean).join(' · '), sheetTitle: 'Your day' };
 
   async function render(q = {}) {
     let d;
@@ -103,7 +106,7 @@ export async function meHomeView(el, _params, query = {}) {
       layers?.();
       layers = null;
       clearInterval(timer);
-      mount(el, failedSheet(`${greeting()}, ${firstName()}`, err.message));
+      mount(el, failedSheet(`${greeting()}, ${firstName()}`, err.message, waitHead));
       return false;
     }
     const s = d.schedule;
@@ -190,7 +193,7 @@ export async function meHomeView(el, _params, query = {}) {
         return diff > 0 ? `, ${span(diff)} before your ${s.faculty ? 'first class' : 'shift'}` : diff < 0 ? `, ${span(-diff)} after your ${s.faculty ? 'first class' : 'shift'} began` : '';
       })() : ''}`
       : open && open.lunchOut && !open.lunchIn ? `Out for lunch at ${fmtTime(open.lunchOut)}` : todays?.timeOut ? `Clocked out at ${fmtTime(todays.timeOut)}` : '';
-    const elsewhere = canIn && !remoteToday && s.workDay ? html`<p class="t-note plain"><span>Not working here today? <a href="#/me/requests?new=1">File leave or remote work</a>.</span></p>` : '';
+    const elsewhere = canIn && !remoteToday && s.workDay ? html`<p class="t-note plain"><span>Not working here today? <a class="t-more" href="#/me/requests?new=1">File leave or remote work</a>.</span></p>` : '';
 
     // ----- Costing you pay: work days with no record -----
     const balances = d.balances;
@@ -201,7 +204,7 @@ export async function meHomeView(el, _params, query = {}) {
       fig: x.payslip ? `−${money(x.payslip.deducted)}` : '1 day',
       title: `${wdm(x.date)} has no attendance record`,
       detail: x.payslip ? `Counted as an absence without pay on your ${dm(x.payslip.payDate)} payslip. File leave for that day or ask HR to correct it.` : 'It counts as an absence without pay unless you file leave for it or HR corrects it.',
-      when: x.daysAgo === 1 ? 'yesterday' : `${plural(x.daysAgo, 'day')} ago`, tone: 'late', opens: `norec-${x.date}`,
+      when: ageWords(x.daysAgo), whenNote: `since ${dm(x.date)}`, tone: 'late', opens: `norec-${x.date}`,
     }));
     const costPanels = d.noRecord.map((x) => panel({
       id: `norec-${x.date}`,
@@ -227,20 +230,22 @@ export async function meHomeView(el, _params, query = {}) {
       return line({
         fig: plural(o.toDo, 'applicant'), title: 'Applicants to rate',
         detail: `You are on the selection board for ${o.title}${o.office ? `, ${o.office}` : ''}`,
-        when: o.closingDate ? `closes ${dm(o.closingDate)}` : '', whenNote: left != null ? dueWords(left) : '', tone: left != null && left <= 3 ? 'soon' : '', href: `#/assess/${o.id}`,
+        when: o.closingDate ? `closes ${dm(o.closingDate)}` : '', whenNote: left != null ? dueWords(left) : '', tone: left != null ? dueTone(left) : '', href: `#/assess/${o.id}`,
       });
     });
+    // An age names what it counts from: "3 days · filed 14 December".
+    const filedWords = (r) => (r.filedOn && r.filedOn < t ? `filed ${dm(r.filedOn)}` : 'filed today');
     const reqTitle = (r) => `${r.kind === 'merf' ? 'Missing time entries' : typeWords(r.typeName)}, ${r.startDate === r.endDate ? wdm(r.startDate) : range(r.startDate, r.endDate)}`;
     const reqFig = (r) => (r.kind === 'merf' ? '1 day' : plural(r.days ?? 1, 'day'));
     const pendLines = d.pending.map((r) => line({
-      fig: reqFig(r), title: reqTitle(r), detail: r.status === 'returned' ? 'Returned to you: correct it and send it again, or withdraw it' : `Filed on ${dm(r.filedOn)} · waiting for HR`,
-      when: r.status === 'returned' ? 'returned' : r.waitingDays ? `${plural(r.waitingDays, 'day')}` : 'today', whenNote: r.status === 'returned' ? '' : 'with HR', tone: r.status === 'returned' ? 'late' : '', opens: `req-${r.id}`,
+      fig: reqFig(r), title: reqTitle(r), detail: r.status === 'returned' ? 'Returned to you: correct it and send it again, or withdraw it' : 'With HR, who decides it',
+      when: r.status === 'returned' ? 'returned' : ageWords(r.waitingDays || 0), whenNote: r.status === 'returned' ? '' : filedWords(r), tone: r.status === 'returned' ? 'late' : '', opens: `req-${r.id}`,
     }));
     const lr = d.latestRequest;
     const statusWords = { approved: 'approved', rejected: 'rejected', cancelled: 'cancelled', pending: 'waiting', returned: 'returned' };
     const reqPanel = (r) => panel({
       id: `req-${r.id}`, fig: reqFig(r), title: reqTitle(r),
-      why: r.status === 'pending' ? `Waiting for HR${r.waitingDays ? ` for ${plural(r.waitingDays, 'day')}` : ''}.` : r.status === 'returned' ? 'Returned to you to correct.' : `${statusWords[r.status] ? statusWords[r.status].replace(/^./, (x) => x.toUpperCase()) : r.status}${r.decidedOn ? ` on ${dm(r.decidedOn)}` : ''}${r.decidedByName ? ` by ${r.decidedByName}` : ''}.`,
+      why: r.status === 'pending' ? `Waiting for HR${r.waitingDays ? ` for ${ageWords(r.waitingDays)}` : ''}, ${filedWords(r)}.` : r.status === 'returned' ? 'Returned to you to correct.' : `${statusWords[r.status] ? statusWords[r.status].replace(/^./, (x) => x.toUpperCase()) : r.status}${r.decidedOn ? ` on ${dm(r.decidedOn)}` : ''}${r.decidedByName ? ` by ${r.decidedByName}` : ''}.`,
       whyLate: r.status === 'returned' || r.status === 'rejected',
       body: html`${kv([['Kind', typeWords(r.typeName)], ['Dates', r.startDate === r.endDate ? wdm(r.startDate) : `${wdm(r.startDate)} to ${wdm(r.endDate)}`], r.days != null && ['Working days', String(r.days)], ['Filed', r.filedOn ? wdm(r.filedOn) : '']])}
         <h3>Its steps</h3>${rows([
@@ -258,8 +263,8 @@ export async function meHomeView(el, _params, query = {}) {
     const payAge = L ? daysBetween(L.payDate, t) : 0;
     const payLines = L ? [line({
       fig: money(L.netPay), title: `Payslip for ${range(L.periodStart, L.periodEnd)}`,
-      detail: `Net pay, paid on ${dm(L.payDate)}${B ? ` · ${diff === 0 ? 'the same as the one before' : `${money(Math.abs(diff))} ${diff < 0 ? 'less' : 'more'} than the one before${why}`}` : ''}`,
-      when: payAge <= 0 ? 'today' : payAge === 1 ? 'yesterday' : `${plural(payAge, 'day')} ago`, href: `#/me/payslips/${L.runId}`,
+      detail: `Net pay${B ? ` · ${diff === 0 ? 'the same as the one before' : `${money(Math.abs(diff))} ${diff < 0 ? 'less' : 'more'} than the one before${why}`}` : ''}`,
+      when: payAge < 0 ? dueWords(-payAge) : ageWords(payAge), whenNote: `${payAge < 0 ? 'to be paid' : 'paid'} ${dm(L.payDate)}`, href: `#/me/payslips/${L.runId}`,
     })] : [];
 
     const fix = d.noRecord.length;
@@ -296,11 +301,17 @@ export async function meHomeView(el, _params, query = {}) {
     const P = d.period;
     const missed = P.lateMinutes + P.undertimeMinutes;
     const periodBlock = block({ title: 'This pay period', total: range(P.start, P.end) },
+      // A zero is not a headline figure: none missed (or nothing worked yet) is said in words instead.
       stats([
         { value: P.daysDone, unit: `of ${P.workDays}`, label: 'work days done' },
-        s.faculty ? { value: hmWords(missed), label: 'of class time missed' } : { value: hmWords(P.workedMinutes), label: P.lateMinutes ? `worked, ${hmWords(P.lateMinutes)} late` : 'worked, never late' },
-      ]),
-      say(`${L && L.scheduledDays ? `Last period you worked ${L.daysPresent === L.scheduledDays ? `all ${L.scheduledDays} days` : `${L.daysPresent} of ${L.scheduledDays} days`}. ` : ''}This period ends on ${dm(P.end)}.`));
+        s.faculty ? missed && { value: hmWords(missed), label: 'of class time missed' } : P.workedMinutes && { value: hmWords(P.workedMinutes), label: P.lateMinutes ? `worked, ${hmWords(P.lateMinutes)} late` : 'worked, never late' },
+      ].filter(Boolean)),
+      say([
+        s.faculty && !missed ? 'No class time missed so far.' : '',
+        !s.faculty && !P.workedMinutes ? 'No hours worked yet this period.' : '',
+        L && L.scheduledDays ? `Last period you worked ${L.daysPresent === L.scheduledDays ? `all ${L.scheduledDays} days` : `${L.daysPresent} of ${L.scheduledDays} days`}.` : '',
+        `This period ends on ${dm(P.end)}.`,
+      ].filter(Boolean).join(' ')));
 
     // Below: what went to vacation leave in the latest payslip's period (staff; teachers read it under Leave left).
     const sd = d.shortDays;
@@ -321,7 +332,7 @@ export async function meHomeView(el, _params, query = {}) {
     const head0 = head({ title: `${greeting()}, ${emp.firstName}`, context: [emp.position || 'Employee', emp.department, emp.campusName, wdm(t)].filter(Boolean).join(' · ') });
     const latestQuiet = !d.pending.length && lr
       ? passedOn(html`<strong>Nothing of yours is waiting for approval.</strong> Your latest request:`, [line({ fig: reqFig(lr), title: reqTitle(lr), detail: `Filed on ${dm(lr.filedOn)}${lr.decidedOn ? ` · ${statusWords[lr.status] || lr.status} on ${dm(lr.decidedOn)}${lr.decidedByName ? ` by ${lr.decidedByName}` : ''}` : ''}`, when: statusWords[lr.status] || lr.status, quiet: true, opens: `req-${lr.id}` })])
-      : !lr ? html`<hr class="t-sheet-rule" /><p class="t-sub"><strong>You have filed no requests.</strong> Leave, remote work and missing time entries you file show their approval steps here. <a href="#/me/requests?new=1">File a request</a></p>` : '';
+      : !lr ? html`<hr class="t-sheet-rule" /><p class="t-sub"><strong>You have filed no requests.</strong> Leave, remote work and missing time entries you file show their approval steps here. <a class="t-more" href="#/me/requests?new=1">File a request</a></p>` : '';
 
     layers?.();
     clearInterval(timer);
@@ -330,7 +341,7 @@ export async function meHomeView(el, _params, query = {}) {
       grid(
         col(
           sheet({ title: 'Your day', sum, amounts: true, id: 'day-h', span: '' },
-            html`<div class="t-group"><p class="t-cap">Now</p>${clockLine}${done ? undoLine(done) : ''}${elsewhere}</div>`,
+            group('Now', [clockLine, done ? undoLine(done) : '', elsewhere]),
             group('Costing you pay', costLines, { late: true }),
             group('Waiting', [...rateLines, ...pendLines]),
             group('Latest pay', payLines),
@@ -339,9 +350,10 @@ export async function meHomeView(el, _params, query = {}) {
         rail(todayBlock, leaveBlock, periodBlock)),
       costPanels, d.pending.map(reqPanel), lr && !d.pending.length ? reqPanel(lr) : ''));
 
-    // The same clock as the ATLAS home's Today line (account/clock.js): busy while it works, a toast after.
+    // The same clock as the ATLAS home's Today line (account/clock.js): busy while it works.
     // Clock out before the shift's end (or with a class still to come) asks first, naming what it costs.
-    // Once the page is drawn again, the focus goes to what the press did (the line under the clock).
+    // Once the page is drawn again, the focus goes to what the press did (the line under the clock), which is the
+    // one announcement: no toast besides (quiet), unless the location could not be read.
     const clock = async (btnEl, action) => {
       if (btnEl.disabled) return;
       if (action === 'out') {
@@ -351,7 +363,7 @@ export async function meHomeView(el, _params, query = {}) {
         const nextClass = s.faculty ? blocks.find((b) => toMin(b.start) > at) : null;
         if (!(await confirmEarlyOut({ endWords: fmtTime(s.shiftEnd), early, nextClass: nextClass && { label: nextClass.label, startWords: fmtTime(nextClass.start) } }))) return;
       }
-      if (await clockFromButton(btnEl, action)) {
+      if (await clockFromButton(btnEl, action, { quiet: true })) {
         if ((await render()) !== false) focusResult(el);
       }
     };
@@ -364,7 +376,7 @@ export async function meHomeView(el, _params, query = {}) {
     }, 15000);
   }
 
-  mount(el, loadingSheet(`${greeting()}, ${firstName()}`));
+  mount(el, loadingSheet(`${greeting()}, ${firstName()}`, waitHead));
   await render(query);
   return () => {
     layers?.();

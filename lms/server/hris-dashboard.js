@@ -266,7 +266,9 @@ export function payrollDashboard(data, { campusId, today, employees }) {
     payFrequency: s.payFrequency,
     runs: runs.slice().sort((a, b) => b.payDate.localeCompare(a.payDate)).map(view),
     drafts: runs.filter((r) => r.status === 'draft').map((r) => ({ ...view(r), daysPast: Math.max(0, daysFrom(r.payDate, today)), checks: runChecks(r) })).sort((a, b) => a.payDate.localeCompare(b.payDate)),
-    notSent: runs.filter((r) => r.status === 'finalized' && r.system === 'government' && !runSteps(data, r).ors?.done).map((r) => ({ ...view(r), daysSince: r.finalizedAt ? Math.max(0, daysFrom(String(r.finalizedAt).slice(0, 10), today)) : null })).sort((a, b) => a.payDate.localeCompare(b.payDate)),
+    // Finalized but not yet sent to Finance, so nobody is paid from it yet: late once its pay date has passed, as a
+    // draft is (daysPast, the dashboards' one rule for dates: due today or past is late).
+    notSent: runs.filter((r) => r.status === 'finalized' && r.system === 'government' && !runSteps(data, r).ors?.done).map((r) => ({ ...view(r), daysSince: r.finalizedAt ? Math.max(0, daysFrom(String(r.finalizedAt).slice(0, 10), today)) : null, daysPast: Math.max(0, daysFrom(r.payDate, today)) })).sort((a, b) => a.payDate.localeCompare(b.payDate)),
     remit,
     latest: latest ? { ...view(latest), checks: runChecks(latest), employees: latest.totals?.employees ?? 0 } : null,
     previous: previous ? { ...view(previous), checks: runChecks(previous) } : null,

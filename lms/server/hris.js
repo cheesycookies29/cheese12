@@ -1268,7 +1268,7 @@ export function registerHrisRoutes(route, ctx) {
   return {
     employeeSummary(user) {
       const emp = user?.employeeId && data().employees.find((e) => e.id === user.employeeId);
-      return emp ? { id: emp.id, name: `${emp.firstName} ${emp.lastName}`, firstName: emp.firstName, employeeNo: emp.employeeNo, position: emp.position || '', campusId: emp.campusId, campusName: campusName(data(), emp.campusId), status: emp.status } : null;
+      return emp ? { id: emp.id, name: `${emp.firstName} ${emp.lastName}`, firstName: emp.firstName, employeeNo: emp.employeeNo, position: emp.position || '', department: emp.department || '', campusId: emp.campusId, campusName: campusName(data(), emp.campusId), status: emp.status } : null;
     },
     leaveBalances: (employeeId, year) => leaveBalances(data(), employeeId, year),
     certificates: leave.certificates,
