@@ -355,6 +355,8 @@ a.t-row:hover { background: var(--t-hover-desk); text-decoration: none; }
 .t-change span { color: var(--muted); font-size: var(--t-fs-detail); }
 /* a popover for a small choice; .end hangs it from a control at the right edge of the sheet */
 .t-pop-wrap { position: relative; display: inline-block; }
+/* two actions on one line (My day's Fix today's DTR and Clock in): side by side, wrapping when narrow */
+.t-acts { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .t-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; min-width: 248px; padding: 6px; background: var(--t-float); border-radius: 12px; box-shadow: var(--t-float-shadow); }
 .t-pop.end { left: auto; right: 0; }
 .t-pop-title { margin: 6px 10px 4px; font-size: var(--t-fs-note); font-weight: 600; color: var(--muted); }
@@ -416,6 +418,8 @@ a.t-row:hover { background: var(--t-hover-desk); text-decoration: none; }
   .t-line.has-act > .t-btn, .t-line.has-act > .t-pop-wrap { grid-column: 1 / -1; grid-row: 3; margin: 10px 0 2px; }
   .t-line.has-act > .t-pop-wrap { display: block; }
   .t-line.has-act > .t-pop-wrap > .t-btn { width: 100%; }
+  .t-line.has-act > .t-acts { display: flex; }
+  .t-line.has-act > .t-acts > .t-btn { width: auto; flex: 1 1 0; }
   /* figures across: two by two; three stay across */
   .t-stats { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 0; }
   .t-stats > :nth-child(odd) { border-left: 0; padding-left: 0; }

@@ -9,13 +9,10 @@ import { icon } from '../../icons.js';
 import { html, mount, fmtDate, confirmDialog, modal } from '../../ui.js';
 import { clickableRows, can, fy } from '../state.js';
 import { ROLES } from '/shared/roles.js';
-import { dash, head, grid, col, rail, btn, wireLayers, redraw, loadingSheet, failedSheet } from '../../dash.js';
+import { dash, head, grid, col, rail, btn, wireLayers, redraw, loadingSheet, failedSheet, greetingAt, asOfWords } from '../../dash.js';
 import { daySheet, moreSheet, deskBlock, deskBelow, sidePanel } from './dashboard-parts.js';
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const clock = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-const greeting = (d) => (d.getHours() < 12 ? 'Good morning' : d.getHours() < 18 ? 'Good afternoon' : 'Good evening');
+const greeting = greetingAt; // Philippine time
 
 // The offices a person works in, from their permissions (server/finance-dashboard.js officesOf): the approving
 // officer alone has the sheet "Waiting for your approval".
@@ -36,7 +33,7 @@ let lastStale = null;
 // under it (role · campus · fiscal year · as of the time), all from what the browser knows before it asks the server.
 function pageTop(now = new Date()) {
   const title = `${greeting(now)}, ${String(ctx.user?.name || '').split(/\s+/)[0]}`;
-  const context = [ROLES[ctx.user?.role]?.label, ctx.info?.campusName, `Fiscal year ${fy()}`, `as of ${clock(now)}, ${WEEKDAYS[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`].filter(Boolean).join(' · ');
+  const context = [ROLES[ctx.user?.role]?.label, ctx.info?.campusName, `Fiscal year ${fy()}`, asOfWords(now)].filter(Boolean).join(' · ');
   return { title, context, sheetTitle: onlyApproves() ? 'Waiting for your approval' : 'Waiting for you' };
 }
 

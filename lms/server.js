@@ -12,6 +12,10 @@ import { etagMatches } from './server/util.js';
 import { FileReply } from './server/tools-pdf.js';
 import { safeReviver } from './server/validate.js';
 
+// The school's day is Philippine time (Asia/Manila), whatever zone the machine is set to: "today", a wait's
+// age and a due date are read on it. A TZ set for the service is kept.
+process.env.TZ ||= 'Asia/Manila';
+
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3100; // the ERP uses 3000, so both can run at once
 const HOST = process.env.HOST || '127.0.0.1'; // only reachable from this computer

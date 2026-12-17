@@ -257,13 +257,16 @@ export async function dashboardView(el, params, query) {
       if (!ok) return;
       b.disabled = true;
       try {
-        await api.post(`/api/hris/requests/${r.id}/approve`, {});
+        // what this side sheet showed: the server refuses (409) when the request changed since (hris-leave.js checkSeen)
+        await api.post(`/api/hris/requests/${r.id}/approve`, { expect: { status: 'pending', startDate: r.startDate, endDate: r.endDate, days: r.days, ...(r.kind === 'merf' ? {} : { typeName: r.typeName }) } });
         lastDone = `Approved ${requestWords(r)} · ${doneEffect(r)}.`;
         changed = true;
         layers?.close(); // onClose draws the page again once the side sheet's step has gone
       } catch (err) {
         toast(err.message, 'error');
         b.disabled = false;
+        // changed since the page was read (409): the page is drawn again on the request as it is now
+        if (err?.status === 409) { changed = true; layers?.close(); }
       }
     }));
     el.querySelectorAll('[data-cert]').forEach((b) => b.addEventListener('click', () => viewAttachment(`/api/hris/requests/${b.dataset.cert}/attachment`).catch((err) => toast(err.message, 'error'))));

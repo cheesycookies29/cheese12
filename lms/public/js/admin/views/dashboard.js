@@ -8,15 +8,14 @@ import { userCan, ROLES } from '/shared/roles.js';
 import {
   dash, head, grid, col, rail, sheet, group, line, empty, clear, undoLine, block, stats, say, meter, rows, dates, bars, panel, btn,
   wireLayers, layerHref, ageWords, dueWords, dueTone, plural, daysBetween,
-  redraw, loadingSheet, failedSheet,
+  redraw, loadingSheet, failedSheet, manilaYmd, greetingAt, asOfWords,
 } from '../../dash.js';
 import { lookups } from '../common.js';
 import { sectionDialog, capacityDialog } from './sections.js';
 import { userDialog } from './people.js';
 
 const can = (p) => userCan(ctx.user, p);
-const ymdOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const localYmd = (iso) => ymdOf(new Date(iso)); // a timestamp's day where the school is
+const localYmd = manilaYmd; // a timestamp's day where the school is (Philippine time)
 const dayMonth = (ymd) => new Date(`${ymd}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 const weekday = (ymd) => new Date(`${ymd}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long' });
 const list = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
@@ -57,10 +56,9 @@ export function meetingsWords(meetings = []) {
 
 // "Good morning, Ada" and "Administrator · Main Campus · 1st Semester, AY 2026–2027 · as of 8:40 AM, Thursday 17 December"
 export function greeting(user, now = new Date()) {
-  const h = now.getHours();
-  return `Good ${h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}, ${String(user?.name || '').split(/\s+/)[0]}`;
+  return `${greetingAt(now)}, ${String(user?.name || '').split(/\s+/)[0]}`;
 }
-export const asOf = (now = new Date()) => `as of ${now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}, ${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}`;
+export const asOf = asOfWords;
 
 // The latest enrollment activity in a few rows: one student's changes of a day in one row, and the same change of
 // one section by several students in one row ("Mae Javier and Kyle Bautista · Joined the waitlist for IT210 A").

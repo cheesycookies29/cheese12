@@ -513,9 +513,29 @@ export function registerLeaveRoutes(route, ctx, { linkedEmployee, employeeIn, ca
     return { pending: data().requests.filter((r) => r.status === 'pending' && mine.has(r.employeeId)).length };
   });
   route('GET', '/api/hris/requests/:id/attachment', 'hris:leave.approve', ({ params, campusId }) => certificates.read(findRequest(params.id, campusId).attachment));
+  // What the HR dashboard's side sheet showed, checked before its approval (as Finance's server/finance-expect.js):
+  // the request may have been withdrawn, decided by someone else or changed since the page was read. `expect` is
+  // optional (Leave & approvals sends none); each field given is checked, and nothing is done when one differs.
+  const STATUS_NOW = { approved: 'approved', rejected: 'not approved', withdrawn: 'withdrawn', cancelled: 'cancelled', returned: 'with the employee (returned)' };
+  const checkSeen = (req, expect) => {
+    if (!expect || typeof expect !== 'object') return;
+    const start = req.startDate || req.date;
+    const end = req.endDate || req.date;
+    const typeName = req.kind === 'remote' ? 'Remote work' : req.kind === 'merf' ? null : data().leaveTypes.find((t) => t.id === req.leaveTypeId)?.name || 'Leave';
+    const differs = (k, now) => k in expect && expect[k] != null && now != null && String(expect[k]) !== String(now);
+    let now = '';
+    if (differs('status', req.status)) now = `it is now ${STATUS_NOW[req.status] || req.status}`;
+    else if (differs('startDate', start) || differs('endDate', end) || differs('days', req.days ?? null) || differs('typeName', typeName)) {
+      const dm = (ymd) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+      const dates = start === end ? dm(start) : `${dm(start)} to ${dm(end)}`;
+      now = `it is now ${req.days != null ? `${req.days} ${Number(req.days) === 1 ? 'day' : 'days'}` : 'for'}${typeName && req.kind === 'leave' ? ` of ${typeName.toLowerCase()}` : ''}, ${dates}`;
+    }
+    if (now) throw new HttpError(409, `This request changed since you opened it: ${now}. Check it before you decide.`);
+  };
   // A MERF is approved by a person, never by ATLAS: approval writes its times into the DTR (server/hris-merf.js).
   route('POST', '/api/hris/requests/:id/approve', 'hris:leave.approve', ({ params, body, user, campusId, ip, agent }) => {
     const req = findRequest(params.id, campusId);
+    checkSeen(req, body.expect);
     if (req.kind === 'merf') {
       if (req.status !== 'pending') throw new HttpError(400, `This request is ${req.status === 'returned' ? 'with the employee (returned)' : `already ${req.status}`}.`);
       if (user.employeeId && user.employeeId === req.employeeId) throw new HttpError(403, 'You cannot approve your own request. Another approver must do it.');

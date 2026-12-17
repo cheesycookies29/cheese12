@@ -9,7 +9,7 @@
 // figure in the left margin, a title, where it lives, and its age in words. Everything else lies on the desk as text.
 // Every line opens something: a side sheet (panel) for "why / what is inside", a popover for a small choice, a fold
 // for more rows, or a plain link to the module page for the full list.
-import { html, raw, escape } from './ui.js';
+import { html, raw, escape, toast } from './ui.js';
 import { iconSvg } from './icons.js';
 
 const svg = (name, size, cls) => raw(iconSvg(name, size).replace('class="ic"', `class="ic ${cls}"`));
@@ -370,8 +370,14 @@ export function wireLayers(root, { query = {}, load = {}, onClose = null } = {})
   root.addEventListener('click', onClick);
   document.addEventListener('keydown', onKey);
   window.addEventListener('popstate', onPop);
-  if (query.open) open(query.open, null, { push: false });
-  else if (focusAfterRedraw) focusResult(root);
+  // A link to a side sheet that is no longer here (its work was done, or the list changed since) is said, not
+  // silent; a page that could not be read already says so (role=alert), so it says nothing more.
+  if (query.open) {
+    if (!open(query.open, null, { push: false })) {
+      setUrl(null);
+      if (!root.querySelector('.t-empty[role="alert"], .t-empty[role="status"]')) toast('That is no longer waiting for you. The list shows what waits now.');
+    }
+  } else if (focusAfterRedraw) focusResult(root);
   focusAfterRedraw = false;
   return Object.assign(
     () => {
@@ -410,6 +416,24 @@ export const failedSheet = (title, message = '', { context = '', sheetTitle = 'W
 // ---------- words ----------
 // An age or a due date in words: ageWords(25) → '25 days'; dueWords(6) → 'in 6 days'; dueWords(0) → 'today'.
 export const plural = (n, one, many = `${one}s`) => `${Number(n).toLocaleString('en-PH')} ${n === 1 ? one : many}`;
+// ---------- the school's clock ----------
+// Every dashboard reads the day and the hour in Philippine time (Asia/Manila), whatever the computer's own zone:
+// the server's "today" is Manila's, so a laptop set to another zone must not move a wait by a day.
+// (The same reading as shared/home-today.js manilaClock, kept here so this file loads on its own in the tests.)
+const manila = (now) => new Date(now.getTime() + 8 * 3600000); // UTC+8, no daylight saving: read with getUTC*
+export const manilaYmd = (iso) => (iso && !Number.isNaN(Date.parse(iso)) ? manila(new Date(iso)).toISOString().slice(0, 10) : '');
+export const greetingAt = (now = new Date()) => {
+  const h = manila(now).getUTCHours();
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+};
+// "as of 8:40 AM, Thursday 17 December"
+export const asOfWords = (now = new Date()) => {
+  const m = manila(now);
+  const h = m.getUTCHours();
+  const day = m.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(',', '');
+  return `as of ${h % 12 || 12}:${String(m.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}, ${day}`;
+};
+
 export const ageWords = (days) => (days <= 0 ? 'today' : days === 1 ? '1 day' : plural(days, 'day'));
 export const dueWords = (days) => (days < 0 ? `${plural(-days, 'day')} late` : days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${plural(days, 'day')}`);
 export const daysBetween = (fromYmd, toYmd) => Math.round((Date.parse(`${toYmd}T00:00:00Z`) - Date.parse(`${fromYmd}T00:00:00Z`)) / 86400000);

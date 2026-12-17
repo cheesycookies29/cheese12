@@ -192,7 +192,7 @@ test('People day sheets: one caption for late work, a confirm before a record ch
   assert.doesNotMatch(myDay, /' · done'|classes today are done/);
   assert.match(myDay, /' · ended'/);
   assert.match(myDay, /fixToday = from != null && to != null && to > from && nowMin >= \(from \+ to\) \/ 2/);
-  assert.match(myDay, /btn\("Fix today's DTR", \{ href: fixHref \}\)\} <button type="button" class="t-btn second" id="btn-in">Clock in<\/button>/);
+  assert.match(myDay, /btn\("Fix today's DTR", \{ href: fixHref \}\)\}\s*<button type="button" class="t-btn second" id="btn-in">Clock in<\/button>/);
 });
 
 test('People day sheets: one rule for dates, ages that name what they count from, one announcement per clock press', async () => {

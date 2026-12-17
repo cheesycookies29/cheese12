@@ -199,3 +199,29 @@ test('Dean: approve, return and reject carry what the side sheet showed; a chang
   // Without expect: the endpoint's own words, as before.
   await assert.rejects(f.dean.post(`/api/academic/changes/${change.id}/approve`, {}), /already decided/);
 });
+
+test('HR approval from the dashboard carries what the side sheet showed: refused (409) once the request changed; as shown, approved', async () => {
+  const env = setup({ today: '2026-12-17', options: { rateLimits: 'off' } });
+  const admin = env.client();
+  await admin.post('/api/admin/auth/setup', { name: 'Ada Admin', username: 'admin', password: PW });
+  await admin.post('/api/admin/demo', {});
+  const hr = env.client();
+  await hr.post('/api/hub/login', { username: 'hr.demo', password: 'demo1234' });
+  const dash = await hr.get('/api/hris/dashboard');
+  const r = (dash.work?.requests || dash.requests || []).find((x) => x.kind === 'leave');
+  assert.ok(r, 'a leave request waits on the HR dashboard');
+  const seen = { status: 'pending', startDate: r.startDate, endDate: r.endDate, days: r.days, typeName: r.typeName };
+  // Changed meanwhile (one day more): nothing is done, and the sentence says what it is now.
+  const stored = env.db.data.requests.find((x) => x.id === r.id);
+  stored.days = Number(stored.days) + 1;
+  await assert.rejects(hr.post(`/api/hris/requests/${r.id}/approve`, { expect: seen }), (e) => e.status === 409 && /^This request changed since you opened it: it is now \d+ days? of .+\. Check it before you decide\.$/.test(e.message));
+  assert.equal(stored.status, 'pending', 'not approved');
+  stored.days -= 1;
+  // Decided by someone else meanwhile: said so.
+  stored.status = 'withdrawn';
+  await assert.rejects(hr.post(`/api/hris/requests/${r.id}/approve`, { expect: seen }), (e) => e.status === 409 && /it is now withdrawn\./.test(e.message));
+  stored.status = 'pending';
+  // As shown: approved.
+  const done = await hr.post(`/api/hris/requests/${r.id}/approve`, { expect: seen });
+  assert.equal(done.status, 'approved');
+});

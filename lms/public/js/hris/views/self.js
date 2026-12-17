@@ -186,7 +186,7 @@ export async function meHomeView(el, _params, query = {}) {
     const fixHref = `#/me/requests?new=merf&day=${t}`;
     const action = canIn
       ? fixToday
-        ? html`<span class="t-pop-wrap t-acts">${btn("Fix today's DTR", { href: fixHref })} <button type="button" class="t-btn second" id="btn-in">Clock in</button></span>`
+        ? html`<span class="t-pop-wrap t-acts">${btn("Fix today's DTR", { href: fixHref })}<button type="button" class="t-btn second" id="btn-in">Clock in</button></span>`
         : html`<button type="button" class="t-btn" id="btn-in">Clock in</button>`
       : open
         ? lunchOn

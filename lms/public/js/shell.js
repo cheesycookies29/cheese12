@@ -609,7 +609,8 @@ export function startApp(config) {
     setDrawer(false);
     const pathBefore = shownPath;
     document.querySelectorAll('.modal-backdrop').forEach((m) => m.remove()); // a dialog belongs to the page it was opened on
-    const path = location.hash.replace(/^#/, '').split('?')[0] || config.home();
+    // '#/' (and '#/?open=…', a link to a side sheet on the home) is the home, its query kept
+    const path = location.hash.replace(/^#/, '').split('?')[0].replace(/^\/$/, '') || config.home();
     const query = Object.fromEntries(new URLSearchParams(location.hash.split('?')[1] || ''));
     const match = routes.find((r) => r.re.test(path));
     if (!match || !match.allowed(ctx.user, ctx.info)) {

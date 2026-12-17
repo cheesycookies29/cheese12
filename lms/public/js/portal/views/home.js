@@ -10,7 +10,7 @@ import { has, isTeacher, classLabel } from '../common.js';
 import { rollWords as rollWordsFor, meetsWords } from './home-words.js';
 import {
   dash, head, grid, col, rail, sheet, group, line, empty, clear, passedOn, undoLine, block, say, stats, rows, dates, bars, btn, kv, panel,
-  layerHref, wireLayers, ageWords, dueWords, dueTone, plural, daysBetween, focusResult, loadingSheet, failedSheet, monthOf as datesMonth,
+  layerHref, wireLayers, ageWords, dueWords, dueTone, plural, daysBetween, focusResult, loadingSheet, failedSheet, monthOf as datesMonth, manilaYmd, greetingAt, asOfWords,
 } from '../../dash.js';
 
 export const activityHref = (a) => (a.kind === 'quiz' ? `#/quizzes/${a.id}` : `#/assignments/${a.id}`);
@@ -76,11 +76,10 @@ export const monthTotal = (rows) => datesMonth(rows);
 // The head, the same line while the page reads, when it cannot be read and once it has (as Admin's dashboard):
 // built before the read from what the browser knows, role · campus · term · as of the time it was drawn.
 export const learnHead = (role) => {
-  const t = new Date();
-  const now = `${localDay(t)}T${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+  const now = new Date();
   return {
-    title: `${greeting(now)}, ${ctx.user.name.split(' ')[0]}`,
-    context: [role, ctx.info?.campusName, ctx.info?.branding?.termName, asOf(now)].filter(Boolean).join(' · '),
+    title: `${greetingAt(now)}, ${ctx.user.name.split(' ')[0]}`,
+    context: [role, ctx.info?.campusName, ctx.info?.branding?.termName, asOfWords(now)].filter(Boolean).join(' · '),
   };
 };
 const numberWord = (n) => (['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][n] || String(n));
@@ -88,12 +87,6 @@ export const pct = (n) => `${Number(n).toLocaleString('en-PH', { maximumFraction
 export const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 export const listWords = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 export const shortId = (id) => String(id).replace(/[^a-z0-9]/gi, '').slice(0, 10);
-export const greeting = (now) => {
-  const h = Number(now.slice(11, 13));
-  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-};
-// "as of 8:40 AM, Thursday 17 December"
-export const asOf = (now) => `as of ${time(now.slice(11, 16))}, ${longDate(now)}`;
 
 // Days without classes, merged when they follow each other: [{ date, until, titles }]
 export function noClassRuns(events = [], from, to) {
@@ -673,9 +666,6 @@ function groupBy(list, key) {
   for (const x of list) (out[key(x)] ||= []).push(x);
   return out;
 }
-// An ISO time as the local date ('YYYY-MM-DD').
-export function localDay(iso) {
-  const t = new Date(iso);
-  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
-}
+// An ISO time as the school's date ('YYYY-MM-DD', Philippine time, as the server's today).
+export const localDay = manilaYmd;
 export { shift as addDaysTo, groupBy };

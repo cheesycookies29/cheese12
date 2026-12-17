@@ -11,13 +11,12 @@ import { fmtGrade } from '/shared/academic.js';
 import {
   dash, head, grid, col, rail, sheet, group, line, empty, passedOn, undoLine, block, val, say, stats, rows, dates, weight, key, bars,
   meter, panel, btn, kv, wireLayers, ageWords, dueWords, dueTone, plural, daysBetween,
-  redraw, loadingSheet, failedSheet,
+  redraw, loadingSheet, failedSheet, manilaYmd, greetingAt, asOfWords,
 } from '../../dash.js';
 import { ac, can } from '../state.js';
 import { sheetFindings, averageWords, doneWords } from './dashboard-sheet.js';
 
-const ymdOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const localYmd = (iso) => ymdOf(new Date(iso)); // a timestamp's day where the school is
+const localYmd = manilaYmd; // a timestamp's day where the school is (Philippine time)
 const dayMonth = (ymd) => new Date(`${ymd}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 const weekday = (ymd) => new Date(`${ymd}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long' });
 const list = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
@@ -27,8 +26,8 @@ const word = (x) => WORDS[x] ?? n(x); // "two are failing", "six sections"
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const slug = (...parts) => parts.join('-').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-export const greeting = (user, now = new Date()) => `Good ${now.getHours() < 12 ? 'morning' : now.getHours() < 18 ? 'afternoon' : 'evening'}, ${String(user?.name || '').split(/\s+/)[0]}`;
-const asOf = (now) => `as of ${now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}, ${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}`;
+export const greeting = (user, now = new Date()) => `${greetingAt(now)}, ${String(user?.name || '').split(/\s+/)[0]}`;
+const asOf = asOfWords;
 
 // A grade in words: "INC", "2.25", "Dropped".
 const gradeWord = (g) => (g.remark === 'inc' ? 'INC' : g.remark === 'dropped' ? 'Dropped' : fmtGrade(g.grade));
