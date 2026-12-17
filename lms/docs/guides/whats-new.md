@@ -14,7 +14,8 @@ Every dashboard now opens on one white sheet, **Waiting for you**: the work that
 
 **Everywhere**
 - **The sidebar** sits on the page ground, and the page you are on is marked in the school colour. Counts are quiet grey numbers. See [Getting started](getting-started).
-- **The ATLAS home page** is **Waiting for you** across all your systems, with your own requests that wait on others under **With the school**. Your systems are one row under your greeting (**Pin** puts one first), **Clock in** and **Clock out** stay beside it, and **Coming up**, **Announcements** and **Forms** sit beside the sheet. See [Getting started](getting-started).
+- **Buttons that change a record at once ask first**, naming what changes (an approval and its amount, a leave and the balance after it, undertime when you clock out before your day ends). Their names end with **…**. After the action the page shows the new numbers and a line saying what was done.
+- **The ATLAS home page** is **Waiting for you** across all your systems, late as each system counts it, with the date each wait counts from. Employees also see My day's work there (days with no record that cost pay, requests returned to them), and parents their children's requests and activities due this week. A long list ends with **All N waiting**. Your own requests that wait on others are under **With the school**. Your systems are one row under your greeting (**Pin** puts one first), **Clock in** and **Clock out** stay beside it, and **Coming up**, **Announcements** and **Forms** sit beside the sheet. See [Getting started](getting-started).
 
 **Learn**
 - **Students:** what to do by due date, what waits on the school, how you're doing and what's coming up; choose an activity for its details. See [Student](student).
