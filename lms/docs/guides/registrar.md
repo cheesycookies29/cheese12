@@ -118,7 +118,7 @@ The result: the request moves to its new status, and every step is kept under **
 2. To take a student even though the section is full, choose **Enroll over capacity**, then confirm.
 3. To remove a student from the line, choose **Reject**.
 
-You can also open the section under **Sections**: it lists *Enrolled*, *Pending approval*, *Waitlist (in order)*, *Completed* and *Dropped or rejected* students. Raising the section's **Capacity** (**Edit section**) moves students up from the waitlist into the new seats.
+You can also open the section under **Sections**: it lists *Enrolled*, *Pending approval*, *Waitlist (in order)*, *Completed* and *Dropped or rejected* students. Raising the section's **Capacity** (**Edit section**) moves students up from the waitlist into the new seats. From the Admin panel's dashboard, **Add seats** on a full section's side sheet changes the capacity alone and says first who moves up (see [Administrator](admin)).
 
 ### Add a student to a section yourself
 

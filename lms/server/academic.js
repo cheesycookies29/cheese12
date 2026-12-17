@@ -31,6 +31,29 @@ const byId = (list, id) => list.find((x) => x.id === id);
 const STAFF = ['admin', 'registrar', 'dean'];
 export const ACADEMIC_ROLES = [...STAFF, 'teacher', 'student'];
 
+// What the person saw, sent with a decision from the dashboard's side sheet (body.expect, optional): when the grade
+// sheet or the grade change is no longer that, the decision is refused (409) with a plain sentence, and nothing changes.
+const SHEET_STATUS_WORDS = { draft: 'a draft', submitted: 'waiting for approval', approved: 'approved', returned: 'returned to the teacher', posted: 'posted' };
+const dayMonthOf = (stamp) => new Date(stamp).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: process.env.TZ || 'Asia/Manila' });
+export function sheetAsSeen(g, expect) {
+  if (!expect || typeof expect !== 'object') return;
+  const n = (g.rows || []).length;
+  const now = [];
+  if (expect.status != null && expect.status !== g.status) now.push(`it is now ${SHEET_STATUS_WORDS[g.status] || g.status}`);
+  else if (expect.submittedAt != null && expect.submittedAt !== (g.submittedAt || null)) now.push(`it was submitted again on ${dayMonthOf(g.submittedAt)}`);
+  if (expect.students != null && Number(expect.students) !== n) now.push(`it has ${n} student${n === 1 ? '' : 's'}`);
+  if (now.length) fail(`This grade sheet changed since you opened it: ${now.join(' and ')}. Open it again to check.`, 409);
+}
+export function changeAsSeen(c, expect) {
+  if (!expect || typeof expect !== 'object') return;
+  const what = c.kind === 'inc' ? 'INC completion' : 'grade change';
+  if (expect.status != null && expect.status !== c.status) fail(`This ${what} was decided since you opened it: ${c.status}${c.decidedBy ? ` by ${c.decidedBy}` : ''}. Open it again to check.`, 409);
+  const to = expect.to;
+  if (to && typeof to === 'object' && ((to.grade ?? null) !== (c.to?.grade ?? null) || (to.percent ?? null) !== (c.to?.percent ?? null))) {
+    fail(`This ${what} changed since you opened it: it now asks for ${c.to?.grade != null ? Number(c.to.grade).toFixed(2) : c.to?.remark || 'another grade'}. Open it again to check.`, 409);
+  }
+}
+
 export function mergeAcademicSettings(s = {}) {
   const d = structuredClone(DEFAULT_ACADEMIC_SETTINGS);
   return {
@@ -728,8 +751,9 @@ export function registerAcademicRoutes(route, ctx) {
     if (!g) fail('Grade sheet not found.', 404);
     return { g, s: reachSection(user, g.sectionId) };
   };
-  route('POST', '/api/academic/grade-sheets/:id/approve', 'academic:grades.approve', ({ user, params }) => {
+  route('POST', '/api/academic/grade-sheets/:id/approve', 'academic:grades.approve', ({ user, params, body }) => {
     const { g, s } = sheetById(user, params.id);
+    sheetAsSeen(g, body.expect);
     if (g.status !== 'submitted') fail('Only a submitted grade sheet can be approved.');
     Object.assign(g, { status: 'approved', approvedAt: iso(), approvedBy: user.name });
     g.trail.push({ at: iso(), by: user.name, action: 'Approved' });
@@ -742,6 +766,7 @@ export function registerAcademicRoutes(route, ctx) {
   route('POST', '/api/academic/grade-sheets/:id/return', 'academic', ({ user, params, body }) => {
     if (!userCan(user, 'grades.approve') && !userCan(user, 'academic.records')) fail('Your account does not have access to this.', 403);
     const { g, s } = sheetById(user, params.id);
+    sheetAsSeen(g, body.expect);
     if (!['submitted', 'approved'].includes(g.status)) fail('Only a submitted or approved grade sheet can be returned.');
     const note = text(body.note, 500);
     if (!note) fail('Say why it is returned, so the teacher knows what to fix.');
@@ -847,6 +872,7 @@ export function registerAcademicRoutes(route, ctx) {
     if (!c) fail('Change not found.', 404);
     reachStudent(user, c.studentId);
     if (!['approve', 'reject'].includes(params.decision)) fail('Not found.', 404);
+    changeAsSeen(c, body.expect);
     if (c.status !== 'pending') fail('This change was already decided.');
     if (c.requestedById === user.id) fail('Someone other than the person who asked for a change must approve it.', 403);
     c.status = params.decision === 'approve' ? 'approved' : 'rejected';

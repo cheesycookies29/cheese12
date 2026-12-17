@@ -38,6 +38,10 @@ const inDaysWords = (days) => (dueTone(days) ? html`<span class="t-soon">${dueWo
 // focused there, dash.js focusResult): "Approved the grade sheet of GE101 A · 63 students. The registrar can now post
 // it." (dashboard-sheet.js doneWords).
 let lastDone = '';
+// A decision refused because the grade sheet or the change is no longer what the side sheet showed (409: the
+// decision sends what was shown, `expect`, and the endpoint checks it): { layer, text }. The page is drawn again and
+// the side sheet opens again on what is there now, the sentence at its head.
+let lastStale = null;
 
 export async function dashboardView(el, _params, query = {}) {
   const now = new Date();
@@ -51,7 +55,7 @@ export async function dashboardView(el, _params, query = {}) {
   const context0 = [role, ctx.info?.campusName, ctx.info?.branding?.termName, asOf(now)].filter(Boolean).join(' · ');
   // Drawn again after an action: the sheet is there at once, so the router's own step (the side sheet's Back) finds
   // the page and does not draw it a second time, which would lose the result line.
-  if (lastDone) mount(el, loadingSheet(title, { context: context0 }));
+  if (lastDone || lastStale) mount(el, loadingSheet(title, { context: context0 }));
   const slow = setTimeout(() => !el.childElementCount && mount(el, loadingSheet(title, { context: context0 })), 150);
   let d;
   try {
@@ -357,6 +361,17 @@ export async function dashboardView(el, _params, query = {}) {
   let changed = false;
   const layers = wireLayers(el, { query, load: load_, onClose: () => changed && ((changed = false), refresh()) });
   lastDone = ''; // said once, on the page drawn after the decision
+  if (lastStale) {
+    const stale = lastStale;
+    lastStale = null;
+    const p = el.querySelector(`.t-panel[data-layer="${CSS.escape(stale.layer)}"]`);
+    if (p && layers.open(stale.layer)) p.querySelector('.t-panel-head').insertAdjacentHTML('beforeend', String(html`<p class="late t-stale" role="alert">${stale.text}</p>`));
+    else {
+      // No longer waiting for this person: the sentence stands where the result line goes, with the focus on it.
+      el.querySelector('.t-sheet-head')?.insertAdjacentHTML('afterend', String(html`<p class="t-say late t-stale" role="alert" tabindex="-1">${stale.text}</p>`));
+      el.querySelector('.t-stale')?.focus();
+    }
+  }
 
   // Decisions from the side sheets: the same endpoints and checks as the Grade sheets and Grade changes screens.
   // The question opens over the side sheet: Cancel or Esc keeps it open, with the focus back on the button.
@@ -369,6 +384,17 @@ export async function dashboardView(el, _params, query = {}) {
     changed = true;
     layers.close(); // onClose draws the page again once the side sheet's step has gone
   };
+  // Refused because what was shown changed: the side sheet closes, and opens again on the page drawn afresh.
+  const stale = (err, from) => {
+    if (err?.status !== 409) return false;
+    lastStale = { layer: from.closest('.t-panel')?.dataset.layer || '', text: err.message };
+    changed = true;
+    layers.close();
+    return true;
+  };
+  // What the side sheet showed, sent with the decision (the endpoint refuses if it is no longer so).
+  const sheetSeen = (s) => (s ? { status: 'submitted', submittedAt: s.submittedAt, students: s.students } : undefined);
+  const changeSeen = (c) => (c ? { status: 'pending', to: { grade: c.to?.grade ?? null, percent: c.to?.percent ?? null } } : undefined);
   el.onclick = async (e) => { // assigned, not added: one handler however often the page is drawn
     const ap = e.target.closest('[data-approve-sheet]');
     const ret = e.target.closest('[data-return-sheet]');
@@ -379,7 +405,7 @@ export async function dashboardView(el, _params, query = {}) {
         const s = d.submittedSheets.find((x) => x.sheetId === ap.dataset.approveSheet);
         if (!(await confirmDialog(`Approve the grade sheet of ${ap.dataset.label}? The registrar can then post the grades of its ${plural(s?.students ?? 0, 'student')} to their records.`, { confirmLabel: 'Approve', danger: false, title: 'Approve grade sheet' }))) return;
         ap.disabled = true;
-        await api.post(`/api/academic/grade-sheets/${ap.dataset.approveSheet}/approve`, {});
+        await api.post(`/api/academic/grade-sheets/${ap.dataset.approveSheet}/approve`, { expect: sheetSeen(s) });
         done(doneWords.approveSheet(ap.dataset.label, s?.students ?? 0));
       } else if (ret) {
         const s = d.submittedSheets.find((x) => x.sheetId === ret.dataset.returnSheet);
@@ -393,7 +419,13 @@ export async function dashboardView(el, _params, query = {}) {
           async onSubmit(f) {
             const note = f.querySelector('textarea').value.trim();
             if (!note) throw new Error('Write what should be fixed first: the teacher reads it with the grade sheet.');
-            await api.post(`/api/academic/grade-sheets/${ret.dataset.returnSheet}/return`, { note });
+            try {
+              await api.post(`/api/academic/grade-sheets/${ret.dataset.returnSheet}/return`, { note, expect: sheetSeen(s) });
+            } catch (err) {
+              if (err?.status !== 409) throw err; // shown under the note: the endpoint's own refusal
+              setTimeout(() => stale(err, ret)); // the question closes first, then the side sheet
+              return;
+            }
             done(doneWords.returnSheet(ret.dataset.label, s?.teacher));
           },
         });
@@ -404,10 +436,11 @@ export async function dashboardView(el, _params, query = {}) {
         const what = c?.kind === 'inc' ? 'INC completion' : 'grade change';
         if (!(await confirmDialog(approve ? `Approve the ${what} for ${ch.dataset.label}? The record is updated at once.` : `Reject the ${what} for ${ch.dataset.label}? The record stays as it is.`, { confirmLabel: approve ? 'Approve' : 'Reject', danger: !approve, title: approve ? `Approve ${what}` : `Reject ${what}` }))) return;
         ch.disabled = true;
-        await api.post(`/api/academic/changes/${ch.dataset.change}/${ch.dataset.decision}`, {});
+        await api.post(`/api/academic/changes/${ch.dataset.change}/${ch.dataset.decision}`, { expect: changeSeen(c) });
         done(doneWords.change(approve, what, ch.dataset.label, c && gradeWord(c.from), c && gradeWord(c.to)));
       }
     } catch (err) {
+      if (stale(err, ap || ch)) return;
       if (ap) ap.disabled = false;
       if (ch) ch.disabled = false;
       toast(err.message, 'error');

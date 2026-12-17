@@ -26,12 +26,9 @@ function meetingFields(meetings = []) {
     <label class="field"><span>To</span><input type="time" name="end" value="${first.end}" /></label>`;
 }
 
-// title and focus: opened for one change (the dashboard's "Add seats to IT210 A"), the dialog says so and the
-// field to change has the focus, its value selected; the rest of the form is the same.
-// quiet: the caller says what changed itself (the dashboard's result line), so no "Saved." toast.
-export function sectionDialog({ section = null, terms, courses, teachers, termId, title = '', focus = '', quiet = false }, onDone) {
-  const { form } = modal({
-    title: title || (section ? `Edit ${section.course.code} ${section.name}` : 'Add a section'),
+export function sectionDialog({ section = null, terms, courses, teachers, termId }, onDone) {
+  modal({
+    title: section ? `Edit ${section.course.code} ${section.name}` : 'Add a section',
     wide: true,
     body: html`<div class="grid">
       <label class="field span-2"><span>Course<em>*</em></span><select name="courseId" required>${option('', 'Choose…')}${courses.filter((c) => c.status !== 'retired' || c.id === section?.courseId).map((c) => option(c.id, `${c.code} · ${c.title} (${c.units} units)`, c.id === section?.courseId))}</select></label>
@@ -56,16 +53,62 @@ export function sectionDialog({ section = null, terms, courses, teachers, termId
         if (!(await confirmDialog(`Cancel ${section.course.code} ${section.name}? Everyone enrolled, pending or waitlisted is dropped.`, { confirmLabel: 'Cancel section' }))) return;
       }
       const saved = await (section ? api.put(`/api/admin/sections/${section.id}`, body) : api.post('/api/admin/sections', body));
-      if (!quiet) toast('Saved.');
+      toast('Saved.');
       badgesChanged();
       onDone(saved);
     },
   });
-  const field = focus && form.querySelector(`[name="${focus}"]`);
-  if (field) {
-    field.focus();
-    field.select?.();
-  }
+}
+
+// Add seats (the dashboard's side sheet on a full section): Capacity alone, nothing else of the section, saved through
+// its own endpoint (PUT …/capacity), so the meeting times, teacher, course and status stay as they are. Under the
+// field, what the new number does, in words, before it is saved: who moves up from the waitlist, in order (at once,
+// with no undo). section: GET /api/admin/sections/:id (with its roster). onDone(saved) after the change.
+export function capacityDialog(section, onDone) {
+  const label = `${section.course.code} ${section.name}`;
+  const queue = (section.roster || []).filter((e) => e.status === 'waitlisted').sort((a, b) => a.position - b.position);
+  const names = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
+  const plural = (k, one, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
+  const min = Math.max(1, section.taken);
+  const id = `cap-${section.id}`;
+  const { form } = modal({
+    title: `Add seats to ${label}`,
+    subtitle: `${section.taken} of ${section.capacity} seats are taken${queue.length ? `; ${queue.length} ${queue.length === 1 ? 'student waits' : 'students wait'} on the waitlist` : ''}. Only the capacity changes.`,
+    submitLabel: 'Save the capacity',
+    body: html`<label class="field"><span>Capacity<em>*</em></span><input type="number" name="capacity" min="${min}" max="1000" step="1" value="${section.capacity}" required aria-describedby="${id}-what" /><span class="hint" id="${id}-what" aria-live="polite"></span></label>`,
+    async onSubmit(f) {
+      const capacity = Number(f.capacity.value);
+      if (!Number.isInteger(capacity) || capacity < 1 || capacity > 1000) throw new Error('Capacity must be a whole number between 1 and 1000.');
+      if (capacity < section.taken) throw new Error(`${section.taken} students already hold seats. Capacity cannot go below that; drop students first.`);
+      const saved = await api.put(`/api/admin/sections/${section.id}/capacity`, { capacity, expect: { capacity: section.capacity } });
+      badgesChanged();
+      onDone(saved);
+    },
+  });
+  const field = form.capacity;
+  const what = form.querySelector(`#${CSS.escape(id)}-what`);
+  const submit = form.querySelector('[type=submit]');
+  // What the number does: "3 students move up from the waitlist at once, in this order: …" (no undo: say so).
+  const describe = () => {
+    const capacity = Number(field.value);
+    if (!Number.isInteger(capacity) || capacity < min) {
+      what.textContent = `At least ${min}: ${section.taken} ${section.taken === 1 ? 'seat is' : 'seats are'} taken.`;
+      submit.textContent = 'Save the capacity';
+      return;
+    }
+    const added = capacity - section.capacity;
+    const moving = queue.slice(0, Math.max(0, capacity - section.taken));
+    what.textContent = added === 0
+      ? 'The capacity stays as it is.'
+      : moving.length
+        ? `${plural(moving.length, 'student moves', 'students move')} up from the waitlist at once, in this order: ${names(moving.map((e) => e.student.name))}. This cannot be undone here.${queue.length > moving.length ? ` ${queue.length - moving.length} still ${queue.length - moving.length === 1 ? 'waits' : 'wait'}.` : ''}`
+        : `Nobody moves up from the waitlist${queue.length ? '' : ': it is empty'}.`;
+    submit.textContent = added > 0 ? `Add ${plural(added, 'seat')}` : added < 0 ? `Take away ${plural(-added, 'seat')}` : 'Save the capacity';
+  };
+  field.addEventListener('input', describe);
+  describe();
+  field.focus();
+  field.select();
 }
 
 export async function sectionsView(el, params, query) {

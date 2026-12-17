@@ -9,6 +9,10 @@ order: 2
 
 ## December 2026
 
+### Side sheets act on what you saw (17 December)
+- **Add seats** on the Admin panel's dashboard opens a small window with **Capacity** alone and says, before you save, who moves up from the waitlist. The section's teacher, meeting times, course and status no longer pass through it. See [Administrator](admin).
+- **Approving from a side sheet** (Finance's approvals, certify and obligate, return and do not approve; the dean's grade sheets and grade changes) checks that the document is still what your page showed. If it changed meanwhile, nothing is done: the side sheet shows it as it is now and says what changed (*This voucher changed since you opened it: it is now ₱130,000.00.*). See [Approving officer](approver#approve-from-your-dashboard), [Budget officer](budget-officer#work-from-your-dashboard) and [Dean](dean).
+
 ### Dashboards: one rule for dates, the same words everywhere, a result you can see (17 December)
 - **One rule for dates on every dashboard:** amber only when something is due in the next 7 days, red on the day and after; gold on **Coming up** means the next 7 days too. Work that is only old, a plan over its allocation or collections short of the target are plain. Every line says how long first, then what it counts from (*25 days · since 22 November*, *in 21 days · closes 7 January*, *filed 13 December*), and its side sheet says the same.
 - **The home page shows what each system shows,** with the same figure, caption and words: late cash advances and draft entries (cashier, accountant), HR's due dates already past, old-records batches to check (dean, registrar), each grade sheet with the students whose grades wait (dean), and for teachers Learn's whole list, class by class, with a roll still to take under **Late** once the class has ended. Before you clock in, the top says it as **My day** does (*7 hours · since 8:00 AM*). See [Getting started](getting-started#see-what-is-waiting-for-you), [Teacher](teacher) and [Dean](dean).
