@@ -191,11 +191,16 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
     if (!dates.length) return null;
     const type = data.leaveTypes.find((t) => t.id === typeId);
     if (typeId && !type) return null;
+    // Filed five days before the first day, and decided two days later: never after today (a request for
+    // leave that starts next week was filed already, not on a day still to come).
+    const notAfterToday = (d) => (d > today ? today : d);
+    const filedOn = notAfterToday(addDays(dates[0], -5));
+    const decidedOn = notAfterToday(addDays(dates[0], -3)) < filedOn ? filedOn : notAfterToday(addDays(dates[0], -3));
     const r = add('requests', {
       employeeId: emp.id, kind: typeId ? 'leave' : 'remote', leaveTypeId: typeId, startDate: dates[0], endDate: dates.at(-1), days: dates.length, reason,
-      status, filedAt: `${addDays(dates[0], -5)}T01:00:00.000Z`, filedBy: userByName('staff.demo')?.id || null, ...extra,
+      status, filedAt: `${filedOn}T01:00:00.000Z`, filedBy: userByName('staff.demo')?.id || null, ...extra,
     });
-    if (status !== 'pending') Object.assign(r, { decidedAt: `${addDays(dates[0], -3)}T02:00:00.000Z`, decidedBy: hr?.id || null, decidedByName: 'Josefina Dimaculangan', decisionNote: status === 'rejected' ? 'Enrollment week: please file for another date.' : '' });
+    if (status !== 'pending') Object.assign(r, { decidedAt: `${decidedOn}T02:00:00.000Z`, decidedBy: hr?.id || null, decidedByName: 'Josefina Dimaculangan', decisionNote: status === 'rejected' ? 'Enrollment week: please file for another date.' : '' });
     if (status === 'approved') {
       for (const date of dates) {
         if (r.kind === 'leave') add('timeEntries', { employeeId: emp.id, date, type: 'leave', leaveTypeId: type.id, paid: type.paid, timeIn: null, timeOut: null, otApproved: false, remote: false, notes: `${type.name} (approved request)`, requestId: r.id });

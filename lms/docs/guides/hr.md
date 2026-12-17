@@ -23,9 +23,9 @@ A first tour with the demo school. It takes about ten minutes.
 ### The HR dashboard
 
 1. Sign in as `hr.demo` and open **People**. The **HR dashboard** opens on one white sheet, **Waiting for you**: the work that is yours, the oldest and most urgent first. The figure in the margin is how many (days, people or items).
-2. Read the first group, **Overdue**: Arlene Sarmiento's step increment was due on 12 December. Choose the line to open **Due dates**.
-3. Go back. Under **Waiting**, choose **Days of sick leave for Cecilia Navarro**. A panel opens with the dates, the reason, the **Medical certificate** (choose it to read it), what her sick leave balance will be after this leave, who else at the campus is away on those days, and whether her office has anyone else.
-4. **Approve** approves the request from the panel; **Open in Leave & approvals** opens it where you can also return or disapprove it. For this tour, close the panel: press `Esc`, choose the dimmed page or choose the close button. (Your own requests have no **Approve** button: another approver decides them.)
+2. Read the first group, **Late**: Arlene Sarmiento's step increment was due on 12 December. Choose the line to open **Due dates**.
+3. Go back. Under **Waiting**, choose **Days of sick leave for Cecilia Navarro**. A panel opens with the same figure and title as the line (4 days), then the dates, the reason, the **Medical certificate** (choose it to read it), what her sick leave balance will be after this leave, who else at the campus is away on those days, and whether her office has anyone else.
+4. **Approve…** asks first: it names the person, the leave, the dates and the balance left after it. Choose **Approve** to approve it, or **Cancel**. Once approved, the panel closes, the line leaves the sheet and a line at the top says what was approved. **Open in Leave & approvals** opens the request where you can also return or disapprove it. For this tour, close the panel: press `Esc`, choose the dimmed page or choose the close button. (Your own requests have no **Approve** button: another approver decides them.)
 5. The other lines open their screen: a clearance to complete, applicants to move forward, learning and development to review. Under **Set-up, whenever there is time**, the employees without a sign-in account are not urgent and come last.
 6. On the right, **In today** counts who has clocked in, how many of them were late and who is not in yet. Open **Past their start** for the people not in whose start has passed, and **Came in late** for the minutes. **Coming up** lists approved leave, last days and due dates in the weeks ahead; **Plantilla** shows the items filled and vacant. Under the sheet, **Employees by office** counts the active employees.
 7. When nothing waits for you, the sheet says *Nothing waits for you.* and names the next thing coming up.
@@ -128,7 +128,7 @@ A first tour with the demo school. It takes about ten minutes.
 
 ### Due dates
 
-1. On the **HR dashboard**, read **Overdue** on the sheet (Arlene Sarmiento's step increment) and the due dates under **Coming up** on the right. Choose **All due dates**.
+1. On the **HR dashboard**, read **Late** on the sheet (Arlene Sarmiento's step increment) and the due dates under **Coming up** on the right. Choose **All due dates**.
 2. **Due dates** opens. Paolo Ilagan's contractual appointment ends in 20 days, Dolores Bautista's probation evaluation is due in 15 days, and Arlene Sarmiento's step increment is 5 days overdue (in red). The cards at the top count them the same way: **Overdue** 1, **Due in the next 30 days** 2.
 3. Under **When**, pick **Overdue and next 180 days**. Nestor Abello's compulsory retirement, 150 days away, joins the list, and so does Ramon Esguerra's probation evaluation (he was appointed a month ago).
 4. Choose the bell at the top right. HR is told on the bell at each lead day: each of these is there once.
@@ -1084,7 +1084,7 @@ To write first to an employee at your campus, choose **New**, type part of their
 
 | Screen | What it is for |
 |---|---|
-| HR dashboard | Your work in one sheet, **Waiting for you**: overdue due dates, requests to approve (with a panel to read and approve them), clearances, applicants, learning and development; who is in today and who came in late; what is coming up; the plantilla; employees by office |
+| HR dashboard | Your work in one sheet, **Waiting for you**: late due dates, requests to approve (with a panel to read them and **Approve…**, which asks first), clearances, applicants, learning and development; who is in today and who came in late; what is coming up; the plantilla; employees by office |
 | Due dates | Renewals of appointments, probation evaluations, step increments and retirements coming up or overdue at your campuses: filters, **Mark done**, **Snooze**, CSV export and print |
 | Employees | Employee records, CSV export, each employee's sign-in account, their **Work experience** (verify, import a CSV, the Work Experience Sheet) and **Appointment history**, **Separate and archive** |
 | Plantilla | The plantilla register: items as DBM issued them, their incumbents, salaries and fund sources, filters and totals, CSV export, the printable PSIPOP |

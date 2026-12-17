@@ -1,6 +1,7 @@
 // Words shared by the People day sheets (HR dashboard, payroll dashboard, My day): dates as "17 December",
-// ranges as "16 to 31 December", the greeting, and minutes as "42 min" or "1h 05m".
+// ranges as "16 to 31 December", the greeting, and minutes as "42m" or "1h 05m" (ui.js fmtMinutes, as everywhere).
 import { ctx } from '../../shell.js';
+import { fmtMinutes } from '../../ui.js';
 import { greetingAt } from '/shared/home-today.js';
 
 export const dm = (ymd, o = {}) => (ymd ? new Date(`${ymd}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...o }) : '');
@@ -23,9 +24,9 @@ export const listWords = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).j
 // The greeting in Philippine time, as on the ATLAS home.
 export const greeting = () => greetingAt(new Date());
 export const firstName = () => ctx.info?.employee?.firstName || String(ctx.user?.name || '').split(' ')[0] || '';
-export const minutes = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`);
-// "1h 54m", "24m", "0m": an amount of time worked or missed.
-export const hmWords = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`);
+// "1h 54m", "24m", "0m": an amount of time worked, late or missed (fmtMinutes, with "0m" for none).
+export const hmWords = (m) => (m ? fmtMinutes(Math.round(m)) : '0m');
+export const minutes = hmWords;
 // A leave type's name in sentence case: "Vacation Leave" reads "Vacation leave"; acronyms such as VAWC stay.
 export const typeWords = (name = '', lower = false) => {
   const words = String(name).split(' ').map((w, i) => (/^[A-Z][a-z]/.test(w) && (i > 0 || lower) ? w.toLowerCase() : w));

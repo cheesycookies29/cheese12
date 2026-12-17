@@ -22,9 +22,9 @@ This guide is for **everyone with an employee record**: teachers, registrars, de
 ### Clock in
 
 1. Sign in as `staff.demo` and open **People**. **My day** opens on one white sheet, **Your day**. The first line, under **Now**, is the clock: the time, whether you are clocked in, and when your shift starts or started.
-2. Choose **Clock in**. The first time, your browser asks whether ATLAS may use your location; your answer does not stop the clock-in. The line now says since when you have been working, and a line under it says when you clocked in.
-3. When you go to lunch or leave, choose **Lunch or clock out** and pick **Lunch out**, **Lunch in** or **Clock out**. (If your school does not record the lunch break, the button is **Clock out**.)
-4. Under **Costing you pay**, Nestor has a day with no attendance record that was taken from his last payslip. Choose it: the panel says how much it cost and offers **File leave for** that day, or **Ask HR to correct it** (a MERF) while the day is still in the window for MERFs.
+2. Choose **Clock in**. The first time, your browser asks whether ATLAS may use your location; your answer does not stop the clock-in. The line now says since when you have been working, and a line under it says when you clocked in (the keyboard focus moves to it).
+3. When you go to lunch or leave, choose **Lunch or clock out** and pick **Lunch out**, **Lunch in** or **Clock out**. (If your school does not record the lunch break, the button is **Clock out**.) Before your shift ends it reads **Clock out…** and asks first: it says how much time would count as undertime. A teacher is asked when a class is still to come.
+4. Under **Costing you pay**, Nestor has a day with no attendance record that was taken from his last payslip. Choose it: the panel says how much it cost and offers **File leave for** that day, or **Ask HR to correct it** (file the missing time entries) while the day is still in the window for them.
 5. Under **Latest pay**, choose the payslip line to open it. The last part of the sheet shows what waits for someone else's approval, or your latest request.
 6. On the right: **Today** (your shift and break, and yesterday's times), **Leave left** and **This pay period** (work days done, hours worked and minutes late). Under the sheet, **Charged to your vacation leave** shows late and undertime taken from your vacation leave instead of your pay.
 
@@ -91,7 +91,7 @@ The demo school records the lunch break: four entries a day. Nestor forgot to cl
 
 1. Open **My day**.
 2. Choose **Clock in** when you start.
-3. When you leave, choose **Lunch or clock out**, then **Clock out**. If your school does not record the lunch break, choose **Clock out**.
+3. When you leave, choose **Lunch or clock out**, then **Clock out**. If your school does not record the lunch break, choose **Clock out**. Before the end of your shift the button reads **Clock out…**: ATLAS asks first and names the undertime (for a teacher, the class that would be missed). Choose **Clock out** to go ahead, or **Cancel**.
 4. If your school records the lunch break, choose **Lunch or clock out**, then **Lunch out** when you go to lunch and **Lunch in** when you come back.
 
 A clock-in or clock-out cannot be undone from **My day**: if you pressed it by mistake, ask HR to correct your time record.
