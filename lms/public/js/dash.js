@@ -1,0 +1,306 @@
+// Dashboards: the day sheet. Markup helpers for css/dashboard.css and the one behaviour every dashboard shares
+// (side sheets and popovers). A dashboard is:
+//
+//   dash(head({ title, context, actions }),
+//        grid(sheet({ title: 'Waiting for you', sum }, group('Late', [line({...})]), ...), rail(block(...)), below(...)),
+//        panel({ id, ... }))
+//
+// One white sheet holds the person's waiting work, grouped by time (late, then waiting, then new); each line has a
+// figure in the left margin, a title, where it lives, and its age in words. Everything else lies on the desk as text.
+// Every line opens something: a side sheet (panel) for "why / what is inside", a popover for a small choice, a fold
+// for more rows, or a plain link to the module page for the full list.
+import { html, raw, escape } from './ui.js';
+import { iconSvg } from './icons.js';
+
+const svg = (name, size, cls) => raw(iconSvg(name, size).replace('class="ic"', `class="ic ${cls}"`));
+export const chevron = () => svg('chevronRight', 18, 't-go');
+export const warning = () => svg('alert', 16, 't-warn');
+const pct = (part, whole) => (whole > 0 ? Math.max(0, Math.min(100, (part / whole) * 100)) : 0);
+const width = (n) => `width:${Math.round(n * 10) / 10}%`;
+
+// ---------- page ----------
+export const dash = (...parts) => html`<div class="t-dash">${parts}</div>`;
+export const wrap = (...parts) => html`<div class="t-wrap">${parts}</div>`; // pages without a sidebar (ATLAS home)
+
+// The head: the greeting or page title, one context line (role · campus · term · as of), and the one primary action.
+export const head = ({ title, context = '', actions = '' }) => html`
+  <header class="t-head">
+    <div><h1>${title}</h1>${context ? html`<p class="t-context">${context}</p>` : ''}</div>
+    ${actions ? html`<div class="t-head-act">${actions}</div>` : ''}
+  </header>`;
+
+// The grid: the sheet (8 of 12 columns) with the rail (4) beside it; below() blocks run under the sheet.
+// col() keeps the sheet and its below-the-window blocks in one left column so a tall rail leaves no hole.
+export const grid = (...parts) => html`<div class="t-body"><div class="t-grid">${parts}</div></div>`;
+export const col = (...parts) => html`<div class="t-col t-s8">${parts}</div>`;
+export const rail = (...blocks) => html`<div class="t-rail t-s4">${blocks}</div>`;
+
+// ---------- the sheet ----------
+// amounts: the margin figures are pesos (wider margin column); wide: amounts of a million or more.
+export const sheet = ({ title = 'Waiting for you', sum = '', amounts = false, wide = false, id = 'wait-h', span = 't-s8' }, ...content) => html`
+  <section class="t-sheet ${span} ${amounts ? 't-amounts' : ''} ${wide ? 't-wide' : ''}" aria-labelledby="${id}">
+    <div class="t-sheet-head"><h2 id="${id}">${title}</h2>${sum ? html`<span class="t-sum">${sum}</span>` : ''}</div>
+    ${content}
+  </section>`;
+
+// A group of lines under a caption. late: the caption is red ("Past the office's promise", "Late or due today").
+export const group = (caption, lines, { late = false } = {}) =>
+  lines?.length ? html`<div class="t-group">${caption ? html`<p class="t-cap ${late ? 'late' : ''}">${caption}</p>` : ''}${lines}</div>` : '';
+
+// One line of waiting work.
+//   fig: the margin figure (a count or an amount); title; where: the system or office it lives in; detail: one line;
+//   when: the age in words ("25 days", "in 6 days"), whenNote: the reason under it ("promise: 2 working days");
+//   tone: 'late' | 'soon'; href: where a click goes; opens: the id of the panel a click opens (href is then its link);
+//   quiet: work not yet the person's (grey figure); one: a one-line item; action: a control that replaces the chevron.
+export function line({ fig = '', title, where = '', detail = '', when = '', whenNote = '', tone = '', href = '', opens = '', quiet = false, one = false, action = '', label = '' }) {
+  const cls = `t-line ${quiet ? 'quiet' : ''} ${one ? 'one' : ''} ${action ? 'has-act' : ''}`;
+  const inner = html`
+    <span class="t-fig">${fig}</span>
+    <span class="t-what"><strong>${title}</strong>${where || detail ? html`<small>${where ? html`<span class="t-where">${where}</span>${detail ? ' · ' : ''}` : ''}${detail}</small>` : ''}</span>
+    <span class="t-when ${tone}">${when}${whenNote ? html`<small>${whenNote}</small>` : ''}</span>
+    ${action || chevron()}`;
+  if (action) return html`<div class="${cls}">${inner}</div>`;
+  const target = opens ? layerHref(opens) : href;
+  return html`<a class="${cls}" href="${target}" ${opens ? html`data-opens="${opens}" aria-haspopup="dialog"` : ''} ${label ? html`aria-label="${label}"` : ''}>${inner}</a>`;
+}
+
+// Nothing waiting: say so, and always name the next thing.
+export const empty = (strong, next = '') => html`<p class="t-empty"><strong>${strong}</strong>${next}</p>`;
+// What is clear, said once at the end of the sheet ("Every section has a teacher.").
+export const clear = (text) => html`<p class="t-clear">${text}</p>`;
+// A warning where money or a right is lost on a date (the one warning icon), or a plain closing note.
+export const note = (text, { late = true } = {}) =>
+  late ? html`<p class="t-note late">${warning()}<span>${text}</span></p>` : html`<p class="t-note plain">${text}</p>`;
+// Work that is not yet the person's, under a rule in the same sheet.
+export const passedOn = (intro, lines) => (lines?.length ? html`<hr class="t-sheet-rule" /><p class="t-sub">${intro}</p>${lines}` : '');
+// The line a record-changing button leaves behind ("Clocked out at 10:02 AM · Undo").
+export const undoLine = (text, undo = '') => html`<p class="t-undo" role="status">${svg('check', 16, 't-check')}${text}${undo ? html` · ${undo}` : ''}</p>`;
+
+// ---------- desk blocks ----------
+export const block = ({ title, total = '', link = null, span = '', id = '' }, ...content) => html`
+  <section class="t-block ${span}" ${id ? html`aria-labelledby="${id}"` : ''}>
+    <div class="t-block-head"><h2 ${id ? html`id="${id}"` : ''}>${title}${total ? html` <span class="t-tot">· ${total}</span>` : ''}</h2>${link ? html`<a href="${link.href}">${link.label}</a>` : ''}</div>
+    ${content}
+  </section>`;
+export const below = (...blocks) => blocks; // blocks under the sheet: pass span 't-s8' or 't-s12' to block()
+export const val = (value, unit = '') => html`<span class="t-val">${value}${unit ? html`<small>${unit}</small>` : ''}</span>`;
+export const say = (text, tone = '') => html`<p class="t-say ${tone}">${text}</p>`;
+export const subcap = (text) => html`<p class="t-subcap">${text}</p>`;
+// Two or three figures across: [{ value, label, unit }]
+export const stats = (items, { three = items.length === 3 } = {}) => html`
+  <div class="t-stats ${three ? 'three' : ''}">${items.map((s) => html`<div>${val(s.value, s.unit)}${s.label ? html`<span class="t-lab">${s.label}</span>` : ''}</div>`)}</div>`;
+
+// A short list on the desk: [{ title, detail, n, tone, href, state }] (state: right side in words with its age under it)
+export const rows = (items) => html`<ul class="t-rows">${items.map(row)}</ul>`;
+export function row({ title, detail = '', n = '', nNote = '', tone = '', href = '', opens = '', cls = '' }) {
+  const inner = html`<span><strong>${title}</strong>${detail ? html`<small>${detail}</small>` : ''}</span>${n !== '' ? html`<span class="t-n ${tone} ${nNote ? 't-state' : ''}">${n}${nNote ? html`<small>${nNote}</small>` : ''}</span>` : ''}`;
+  const target = opens ? layerHref(opens) : href;
+  return html`<li>${target ? html`<a class="t-row ${cls}" href="${target}" ${opens ? html`data-opens="${opens}" aria-haspopup="dialog"` : ''}>${inner}</a>` : html`<div class="t-row ${cls}">${inner}</div>`}</li>`;
+}
+
+// Dates in gold numerals: [{ date: 'YYYY-MM-DD', title, detail, soon }] or [{ day, sub, title, detail }]
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const dates = (items) => html`${items.map((d) => {
+  const [, m, day] = d.date ? d.date.split('-').map(Number) : [];
+  return html`<div class="t-date ${d.time ? 't-time' : ''} ${d.done ? 'done' : ''}"><span class="t-day">${d.day ?? day}<small>${d.sub ?? (m ? MON[m - 1] : '')}</small></span><span><strong>${d.title}</strong>${d.detail ? html`<small>${d.detail}</small>` : ''}</span></div>`;
+})}`;
+
+// ---------- charts (one hue, the value always written) ----------
+// A meter: part of a limit. label is what a screen reader says ("13 of 50 receipts left").
+export const meter = (part, whole, label) => html`<div class="t-meter" role="img" aria-label="${label}"><i style="${width(pct(part, whole))}"></i></div>`;
+// A split meter: used so far plus what this document adds.
+export const splitMeter = (used, adds, whole, label) => html`<div class="t-meter t-split" role="img" aria-label="${label}"><i style="${width(pct(used, whole))}"></i><i class="s2" style="${width(pct(adds, whole))}"></i></div>`;
+// A weight bar: up to three parts of a whole (show the largest two plus "other" when there are more).
+export const weight = (parts, label) => {
+  const total = parts.reduce((s, p) => s + (Number(p.value) || 0), 0);
+  return html`<div class="t-weight" role="img" aria-label="${label}">${parts.slice(0, 3).map((p, i) => html`<i class="${i ? `s${i + 1}` : ''}" style="${width(pct(p.value, total))}"></i>`)}</div>`;
+};
+export const key = (i = 0) => html`<span class="t-key ${i ? `s${i + 1}` : ''}" aria-hidden="true"></span>`;
+// A bar list: [{ label, detail, value, shown, href, opens, none }]; widths are relative to the largest value (or max).
+export function bars(items, { max } = {}) {
+  const top = max ?? Math.max(0, ...items.filter((b) => b.value != null).map((b) => Number(b.value) || 0));
+  return html`<div class="t-bars">${items.map((b) => {
+    if (b.caption) return html`<p class="t-subcap">${b.caption}</p>`;
+    const target = b.opens ? layerHref(b.opens) : b.href;
+    const label = target ? html`<a class="t-link" href="${target}" ${b.opens ? html`data-opens="${b.opens}" aria-haspopup="dialog"` : ''}>${b.label}</a>` : b.label;
+    return html`<div class="t-bar-row"><span>${label}${b.detail ? html` <small>${b.detail}</small>` : ''}</span><span class="t-bar" aria-hidden="true"><i style="${width(pct(b.value, top))}"></i></span><span class="t-n ${b.none ? 'none' : ''} ${b.tone || ''}">${b.shown ?? b.value}</span></div>`;
+  })}</div>`;
+}
+// A row that opens in place, for detail the person rarely needs.
+export const fold = ({ label, detail = '', n = '', id = '' }, body) => html`
+  <details class="t-fold" ${id ? html`data-fold="${id}"` : ''}><summary>${svg('chevronRight', 16, 't-chev')}<span><strong>${label}</strong>${detail ? html`<small>${detail}</small>` : ''}</span><span class="t-n">${n}</span></summary><div class="t-fold-body">${body}</div></details>`;
+
+// ---------- controls ----------
+export const btn = (label, { href = '', second = false, attrs = '' } = {}) =>
+  href ? html`<a class="t-btn ${second ? 'second' : ''}" href="${href}" ${raw(attrs)}>${label}</a>` : html`<button type="button" class="t-btn ${second ? 'second' : ''}" ${raw(attrs)}>${label}</button>`;
+export const kv = (pairs) => html`<dl class="t-kv">${pairs.filter(Boolean).map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>`;
+
+// A popover for a small choice on one control (campus, term, period, fund). items: [{ label, detail, href, checked, attrs }]
+export const popover = ({ id, label, title = '', items, end = false, button = '' }) => html`
+  <div class="t-pop-wrap">
+    ${button || html`<button type="button" class="t-btn second" data-toggle="${id}" aria-haspopup="menu" aria-expanded="false" aria-controls="pop-${id}">${label}</button>`}
+    <div class="t-pop ${end ? 'end' : ''}" id="pop-${id}" data-pop="${id}" role="menu" hidden>
+      ${title ? html`<p class="t-pop-title">${title}</p>` : ''}
+      ${items.map((it) => {
+        const inner = html`<span>${it.label}${it.detail ? html`<small>${it.detail}</small>` : ''}</span>${it.checked ? svg('check', 16, 't-check') : ''}`;
+        const role = it.checked != null ? html`role="menuitemradio" aria-checked="${it.checked ? 'true' : 'false'}"` : html`role="menuitem"`;
+        return it.href ? html`<a href="${it.href}" ${role} ${raw(it.attrs || '')}>${inner}</a>` : html`<button type="button" ${role} ${raw(it.attrs || '')}>${inner}</button>`;
+      })}
+    </div>
+  </div>`;
+
+// ---------- side sheets ----------
+// The link that opens a panel: the dashboard's own route with ?open=<id>, so a layer can be linked and reloaded.
+export function layerHref(id) {
+  const [path, q = ''] = location.hash.replace(/^#/, '').split('?');
+  const params = new URLSearchParams(q);
+  params.set('open', id);
+  return `#${path || '/'}?${params}`;
+}
+
+// A side sheet: the line's figure again, its title, why (in one sentence, red when late), one line of context,
+// the body, and the one next action in the footer. body may be '' when the dashboard loads it on open (wireLayers' load).
+export const panel = ({ id, fig = '', title, why = '', whyLate = false, context = '', body = '', foot = '' }) => html`
+  <aside class="t-panel" data-layer="${id}" role="dialog" aria-modal="true" aria-labelledby="layer-${id}-h" tabindex="-1" hidden>
+    <div class="t-panel-head">
+      <span class="t-panel-fig">${fig}</span>
+      <button type="button" class="t-close" data-close aria-label="Close">${svg('chevronLeft', 18, 't-back-ic t-back')}<span class="t-back">Back</span>${svg('x', 18, 't-x')}</button>
+      <h2 id="layer-${id}-h">${title}</h2>
+      ${why ? html`<p class="${whyLate ? 'late' : ''}">${why}</p>` : ''}${context ? html`<p>${context}</p>` : ''}
+    </div>
+    <div class="t-panel-body">${body}</div>
+    ${foot ? html`<div class="t-panel-foot">${foot}</div>` : ''}
+  </aside>`;
+export const scrim = () => html`<div class="t-scrim" data-scrim hidden></div>`;
+
+// Wires the side sheets and popovers inside root. Call after mount(); return its result as (part of) the view's
+// cleanup. query.open opens a panel on arrival. load: { [id]: async (bodyEl, panelEl) => {} } fills a panel the
+// first time it opens. onClose(id) runs after a panel closes.
+export function wireLayers(root, { query = {}, load = {}, onClose = null } = {}) {
+  let opener = null;
+  const loaded = new Set();
+  if (!root.querySelector('[data-scrim]') && root.querySelector('.t-panel')) root.querySelector('.t-dash')?.insertAdjacentHTML('beforeend', String(scrim()));
+  const scrimEl = root.querySelector('[data-scrim]');
+  const panels = () => [...root.querySelectorAll('.t-panel')];
+  const setUrl = (id) => {
+    const [path, q = ''] = location.hash.replace(/^#/, '').split('?');
+    const params = new URLSearchParams(q);
+    if (id) params.set('open', id);
+    else params.delete('open');
+    const s = params.toString();
+    history.replaceState(history.state, '', `${location.pathname}${location.search}#${path}${s ? `?${s}` : ''}`);
+  };
+  function open(id, from = null) {
+    const p = root.querySelector(`.t-panel[data-layer="${CSS.escape(id)}"]`);
+    if (!p) return false;
+    closePops();
+    panels().forEach((x) => (x.hidden = x !== p));
+    if (scrimEl) scrimEl.hidden = false;
+    root.querySelectorAll('[data-opens]').forEach((el) => el.classList.toggle('is-open', el.dataset.opens === id));
+    opener = from || root.querySelector(`[data-opens="${CSS.escape(id)}"]`);
+    setUrl(id);
+    document.body.classList.add('t-layer-open');
+    p.focus({ preventScroll: true });
+    if (load[id] && !loaded.has(id)) {
+      loaded.add(id);
+      const bodyEl = p.querySelector('.t-panel-body');
+      Promise.resolve(load[id](bodyEl, p)).catch((err) => {
+        loaded.delete(id);
+        bodyEl.innerHTML = `<p class="t-say late">${escape(err?.message || 'This could not be loaded.')}</p>`;
+      });
+    }
+    return true;
+  }
+  function close() {
+    const shown = panels().find((x) => !x.hidden);
+    if (!shown) return;
+    shown.hidden = true;
+    if (scrimEl) scrimEl.hidden = true;
+    root.querySelectorAll('[data-opens].is-open').forEach((el) => el.classList.remove('is-open'));
+    document.body.classList.remove('t-layer-open');
+    setUrl('');
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+    opener = null;
+    onClose?.(shown.dataset.layer);
+  }
+  function closePops(except = null) {
+    root.querySelectorAll('.t-pop[data-pop]').forEach((pop) => {
+      if (pop === except) return;
+      pop.hidden = true;
+      root.querySelector(`[data-toggle="${CSS.escape(pop.dataset.pop)}"]`)?.setAttribute('aria-expanded', 'false');
+    });
+  }
+  function onClick(e) {
+    const opensEl = e.target.closest('[data-opens]');
+    if (opensEl && root.contains(opensEl)) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; // a new tab gets the link
+      if (open(opensEl.dataset.opens, opensEl)) e.preventDefault();
+      return;
+    }
+    if (e.target.closest('[data-close]') || e.target.closest('[data-scrim]')) {
+      e.preventDefault();
+      close();
+      return;
+    }
+    const toggle = e.target.closest('[data-toggle]');
+    if (toggle && root.contains(toggle)) {
+      e.preventDefault();
+      const pop = root.querySelector(`.t-pop[data-pop="${CSS.escape(toggle.dataset.toggle)}"]`);
+      if (!pop) return;
+      const show = pop.hidden;
+      closePops(pop);
+      pop.hidden = !show;
+      toggle.setAttribute('aria-expanded', String(show));
+      if (show) pop.querySelector('a, button')?.focus();
+      return;
+    }
+    if (!e.target.closest('.t-pop')) closePops();
+  }
+  function onKey(e) {
+    if (e.key === 'Escape') {
+      const pop = root.querySelector('.t-pop[data-pop]:not([hidden])');
+      if (pop) {
+        closePops();
+        root.querySelector(`[data-toggle="${CSS.escape(pop.dataset.pop)}"]`)?.focus();
+        return;
+      }
+      if (panels().some((x) => !x.hidden)) {
+        e.preventDefault();
+        close();
+      }
+      return;
+    }
+    if (e.key === 'Tab') {
+      // keep the focus inside an open side sheet
+      const p = panels().find((x) => !x.hidden);
+      if (!p) return;
+      const f = [...p.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])')].filter((x) => x.offsetParent);
+      if (!f.length) return;
+      if (e.shiftKey && (document.activeElement === f[0] || document.activeElement === p)) {
+        e.preventDefault();
+        f.at(-1).focus();
+      } else if (!e.shiftKey && document.activeElement === f.at(-1)) {
+        e.preventDefault();
+        f[0].focus();
+      }
+    }
+  }
+  root.addEventListener('click', onClick);
+  document.addEventListener('keydown', onKey);
+  if (query.open) open(query.open);
+  return Object.assign(
+    () => {
+      root.removeEventListener('click', onClick);
+      document.removeEventListener('keydown', onKey);
+      document.body.classList.remove('t-layer-open');
+    },
+    { open, close }
+  );
+}
+
+// ---------- words ----------
+// An age or a due date in words: ageWords(25) → '25 days'; dueWords(6) → 'in 6 days'; dueWords(0) → 'today'.
+export const plural = (n, one, many = `${one}s`) => `${Number(n).toLocaleString('en-PH')} ${n === 1 ? one : many}`;
+export const ageWords = (days) => (days <= 0 ? 'today' : days === 1 ? '1 day' : plural(days, 'day'));
+export const dueWords = (days) => (days < 0 ? `${plural(-days, 'day')} late` : days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${plural(days, 'day')}`);
+export const daysBetween = (fromYmd, toYmd) => Math.round((Date.parse(`${toYmd}T00:00:00Z`) - Date.parse(`${fromYmd}T00:00:00Z`)) / 86400000);
