@@ -9,8 +9,8 @@ import { html, mount, toast, confirmDialog, modal, formData, money } from '../..
 import { ROLES } from '/shared/roles.js';
 import { fmtGrade } from '/shared/academic.js';
 import {
-  dash, head, grid, col, rail, sheet, group, line, empty, passedOn, block, val, say, stats, rows, dates, weight, key, bars,
-  meter, panel, btn, kv, wireLayers, ageWords, dueWords, plural, daysBetween,
+  dash, head, grid, col, rail, sheet, group, line, empty, passedOn, undoLine, block, val, say, stats, rows, dates, weight, key, bars,
+  meter, panel, btn, kv, wireLayers, ageWords, dueWords, dueTone, plural, daysBetween,
   redraw, loadingSheet, failedSheet,
 } from '../../dash.js';
 import { ac, can } from '../state.js';
@@ -32,6 +32,11 @@ const asOf = (now) => `as of ${now.toLocaleTimeString('en-US', { hour: 'numeric'
 
 // A grade in words: "INC", "2.25", "Dropped".
 const gradeWord = (g) => (g.remark === 'inc' ? 'INC' : g.remark === 'dropped' ? 'Dropped' : fmtGrade(g.grade));
+// A date's distance in words on the Coming up list, gold within SOON_DAYS (dash.js dueTone), as on every dashboard.
+const inDaysWords = (days) => (dueTone(days) ? html`<span class="t-soon">${dueWords(days)}</span>` : dueWords(days));
+// What the last decision from a side sheet did, said at the top of the sheet once the page is drawn again (and
+// focused there, dash.js focusResult): "Approved the grade sheet of GE101 A, 63 students."
+let lastDone = '';
 
 export async function dashboardView(el, _params, query = {}) {
   const now = new Date();
@@ -40,7 +45,11 @@ export async function dashboardView(el, _params, query = {}) {
   // While the page reads (after a moment, so a quick read does not flicker), and when it cannot be read: the head
   // stays and the sheet says so.
   const title = greeting(me, now);
-  const context0 = [role, ctx.info.campusName, asOf(now)].filter(Boolean).join(' · ');
+  // The same line under the greeting as once the page is read: role, campus, term, time.
+  const context0 = [role, ctx.info?.campusName, ctx.info?.branding?.termName, asOf(now)].filter(Boolean).join(' · ');
+  // Drawn again after an action: the sheet is there at once, so the router's own step (the side sheet's Back) finds
+  // the page and does not draw it a second time, which would lose the result line.
+  if (lastDone) mount(el, loadingSheet(title, { context: context0 }));
   const slow = setTimeout(() => !el.childElementCount && mount(el, loadingSheet(title, { context: context0 })), 150);
   let d;
   try {
@@ -78,8 +87,8 @@ export async function dashboardView(el, _params, query = {}) {
     late: approved.some((s) => s.termEnded),
     html: line({
       fig: n(approved.length), title: `Approved grade sheet${approved.length === 1 ? '' : 's'} to post`, where: approved.length === 1 ? '' : 'Grade sheets',
-      detail: approved.length === 1 ? `${approved[0].code} ${approved[0].section}, ${approved[0].title} · ${[approved[0].teacher, plural(approved[0].students, 'student')].filter(Boolean).join(', ')}` : `${list(approved.slice(0, 3).map((s) => `${s.code} ${s.section}`))}${approved.length > 3 ? ' and more' : ''} · posting puts the grades on each student's record`,
-      when: ageOf(approved[0].approvedAt), whenNote: `since ${approved[0].approvedBy ? `${approved[0].approvedBy} approved` : 'it was approved'}${approved.length > 1 ? ', the oldest' : ''}`,
+      detail: approved.length === 1 ? `${approved[0].code} ${approved[0].section}, ${approved[0].title} · ${[approved[0].teacher, plural(approved[0].students, 'student'), approved[0].approvedBy && `approved by ${approved[0].approvedBy}`].filter(Boolean).join(', ')}` : `${list(approved.slice(0, 3).map((s) => `${s.code} ${s.section}`))}${approved.length > 3 ? ' and more' : ''} · posting puts the grades on each student's record`,
+      when: ageOf(approved[0].approvedAt), whenNote: since(approved[0].approvedAt),
       tone: approved.some((s) => s.termEnded) ? 'late' : '', href: approved.length === 1 ? `#/grade-sheets/${approved[0].sectionId}` : '#/grade-sheets?status=approved',
     }),
   } : null;
@@ -87,12 +96,12 @@ export async function dashboardView(el, _params, query = {}) {
   const changesToDecide = decides ? d.changes.filter((c) => !myChange(c)).slice(0, 3).map((c) => line({
     fig: '1', title: `${c.kind === 'inc' ? 'INC completion' : 'Grade change'}: ${c.courseCode}, ${c.student.name}`,
     detail: `From ${gradeWord(c.from)} to ${gradeWord(c.to)}${c.to.remark === 'passed' ? ', passed' : c.to.remark === 'failed' ? ', failed' : ''} · asked by ${c.requestedBy}`,
-    when: ageOf(c.createdAt), whenNote: 'since it was asked', opens: slug('change', c.id.slice(0, 8)),
+    when: ageOf(c.createdAt), whenNote: since(c.createdAt), opens: slug('change', c.id.slice(0, 8)),
   })) : [];
   const batchesToCheck = d.oldRecords.filter(deciderOf).slice(0, 2).map((b) => line({
     fig: n(b.rows), title: `Old-records batch ${b.no} to check`, where: 'Old records',
     detail: `${plural(b.rows, 'row')} for ${plural(b.students, 'student')}${b.note ? ` · ${b.note.charAt(0).toLowerCase()}${b.note.slice(1)}` : ''}`,
-    when: ageOf(b.createdAt), href: `#/old-records/${b.id}`,
+    when: ageOf(b.createdAt), whenNote: since(b.createdAt), href: `#/old-records/${b.id}`,
   }));
   // A curriculum still in draft is the dean's to finish: on the dean's sheet it is theirs; on the registrar's office
   // sheet it waits with others (under the rule, grey), and its students are not counted as the office's work.
@@ -107,7 +116,7 @@ export async function dashboardView(el, _params, query = {}) {
   const requestLine = records && r.office ? line({
     fig: n(r.office), title: `Document request${r.office === 1 ? '' : 's'} to work on`,
     detail: `${[r.ready && `${r.ready} to release`, r.processing && `${r.processing} being prepared`, r.paid && `${r.paid} just paid`].filter(Boolean).join(', ')}${d.requestsUnpaid ? ` · ${d.requestsUnpaid} more wait for the student to pay` : ''}`,
-    when: ageOf(r.oldestAt), whenNote: r.office > 1 ? 'the oldest' : '', opens: 'requests',
+    when: ageOf(r.oldestAt), whenNote: since(r.oldestAt), opens: 'requests',
   }) : '';
   const fees = d.fees || {};
   const enrollOpen = t && t.enrollEnd >= today && t.enrollStart <= today;
@@ -123,16 +132,16 @@ export async function dashboardView(el, _params, query = {}) {
 
   // ---------- what waits on someone else (the registrar's sheet, under the rule) ----------
   const withDean = !decides ? d.submittedSheets.slice(0, 2).map((s) => line({
-    quiet: true, fig: n(1), title: `Grade sheet ${s.code}\u00a0${s.section}, to approve`,
-    detail: `${[s.teacher, plural(s.students, 'student')].filter(Boolean).join(', ')} · you post it after approval`,
-    when: ageOf(s.submittedAt), whenNote: 'with the dean', tone: s.termEnded ? 'late' : '', href: `#/grade-sheets/${s.sectionId}`,
+    quiet: true, fig: n(1), title: `${s.code}\u00a0${s.section} grade sheet, waiting for the dean's approval`,
+    detail: `${[s.teacher, plural(s.students, 'student')].filter(Boolean).join(', ')} · ${s.termEnded ? `${s.termName} has ended; ` : ''}you post it once approved`,
+    when: ageOf(s.submittedAt), whenNote: since(s.submittedAt), tone: s.termEnded ? 'late' : '', href: `#/grade-sheets/${s.sectionId}`,
   })) : [];
   const sentChanges = d.changes.filter(myChange);
   const sentBatches = d.oldRecords.filter((b) => b.preparedByIds.includes(me.id));
   const sent = [...sentChanges.map((c) => ({ text: `${c.kind === 'inc' ? 'INC completion' : 'grade change'}, ${c.courseCode}, ${c.student.name}`, at: c.createdAt })), ...sentBatches.map((b) => ({ text: `old records ${b.no}`, at: b.createdAt }))];
   const sentLine = sent.length ? line({
     quiet: true, fig: n(sent.length), title: `Record${sent.length === 1 ? '' : 's'} you sent for approval`,
-    detail: cap(sent.map((x) => x.text).join(' · ')), when: ageOf(sent.map((x) => x.at).sort()[0]), whenNote: sent.length === 1 ? 'a second person decides' : 'the oldest',
+    detail: `${cap(sent.map((x) => x.text).join(' · '))}${sent.length === 1 ? ' · a second person decides' : ''}`, when: ageOf(sent.map((x) => x.at).sort()[0]), whenNote: since(sent.map((x) => x.at).sort()[0]),
     href: sentChanges.length ? '#/changes' : '#/old-records',
   }) : '';
   const others = [...(draftsWithOthers ? draftLines : []), ...withDean, sentLine].filter(Boolean);
@@ -148,7 +157,8 @@ export async function dashboardView(el, _params, query = {}) {
     const theirs = withDean.length + sent.length + (draftsWithOthers ? draftStudents : 0);
     sum = [mine ? `${n(mine)} for the office` : '', theirs ? `${n(theirs)} more with others` : ''].filter(Boolean).join(' · ');
     sheetContent = [
-      group('Late', late, { late: true }),
+      lastDone ? undoLine(lastDone) : '',
+      group('Late: from a term that has ended', late, { late: true }),
       group(late.length ? 'Waiting' : '', waiting),
       !late.length && !waiting.length ? empty('Nothing waits for you.', nextThing()) : '',
       passedOn(html`<strong>Nothing here is yours to do yet.</strong> With others, until they finish or decide:`, others),
@@ -160,6 +170,7 @@ export async function dashboardView(el, _params, query = {}) {
     const held = d.submittedSheets.slice(0, 3).reduce((s, x) => s + x.students, 0) + changesToDecide.length + d.oldRecords.filter(deciderOf).slice(0, 2).reduce((s, b) => s + b.students, 0) + draftStudents;
     sum = [decisions ? `${n(decisions)} to decide` : '', draftLines.length ? `${draftLines.length} to finish` : ''].filter(Boolean).join(', ') + (held ? ` · ${plural(held, 'student')} wait on them` : '');
     sheetContent = [
+      lastDone ? undoLine(lastDone) : '',
       group('Late: the registrar cannot post until you decide', late, { late: true }),
       group(late.length ? 'To decide' : '', decide),
       group('Yours to finish', draftLines),
@@ -174,12 +185,12 @@ export async function dashboardView(el, _params, query = {}) {
 
   // ---------- the desk ----------
   const comingUp = d.comingUp.filter((x) => officeLayout || !['enrollEnd', 'dropDeadline'].includes(x.kind)).slice(0, 4).map((x) => {
-    const inDays = dueWords(daysBetween(today, x.startDate));
+    const inDays = inDaysWords(daysBetween(today, x.startDate));
     const detail = {
-      noClasses: `${x.endDate !== x.startDate ? `${weekday(x.startDate)} and ${weekday(x.endDate)}` : weekday(x.startDate)}, ${inDays} · no classes`,
-      exam: x.endDate !== x.startDate ? `${inDays} · to ${dayMonth(x.endDate)}` : inDays,
-      enrollEnd: html`<span class="t-soon">${inDays}</span>${d.registration ? ` · ${plural(d.registration.assessed + d.registration.enlisted, 'student')} still to enroll officially` : ''}`,
-      dropDeadline: `${weekday(x.startDate)}, ${inDays}`,
+      noClasses: html`${x.endDate !== x.startDate ? `${weekday(x.startDate)} and ${weekday(x.endDate)}` : weekday(x.startDate)}, ${inDays} · no classes`,
+      exam: x.endDate !== x.startDate ? html`${inDays} · to ${dayMonth(x.endDate)}` : inDays,
+      enrollEnd: html`${inDays}${d.registration ? ` · ${plural(d.registration.assessed + d.registration.enlisted, 'student')} still to enroll officially` : ''}`,
+      dropDeadline: html`${weekday(x.startDate)}, ${inDays}`,
       endDate: officeLayout ? (t?.startDate ? `Classes began on ${dayMonth(t.startDate)}` : inDays) : `${plural(d.sheets.total, 'grade sheet')} come to you after this`,
     }[x.kind];
     return { date: x.startDate, title: x.title, detail };
@@ -226,7 +237,7 @@ export async function dashboardView(el, _params, query = {}) {
   const officeBelow = [
     reg && progs.length ? block({ title: 'Officially enrolled, by program', total: `${n(officialTotal)} of ${n(d.students)} students`, link: { href: '#/reports', label: 'Reports' }, id: 'prog-h' },
       progs.length > 1 ? say(`${progs.at(-1).code} is furthest behind, with ${progs.at(-1).official} of ${progs.at(-1).students}. ${progs[0].code} is furthest along, with ${progs[0].official} of ${progs[0].students}.`) : '',
-      html`<div style="margin-top:14px">${bars(progs.map((p) => ({ label: html`<strong>${p.code}</strong>`, detail: p.name ? `· ${p.name}` : '', value: (p.official / p.students) * 100, shown: `${p.official} of ${p.students}`, none: !p.official })), { max: 100 })}</div>`) : '',
+      html`<div style="margin-top:14px">${bars(progs.map((p) => ({ label: p.code, detail: p.name ? `· ${p.name}` : '', value: (p.official / p.students) * 100, shown: `${p.official} of ${p.students}`, none: !p.official })), { max: 100 })}</div>`) : '',
     d.sheets.total ? block({ title: 'Grade sheets this term', total: `${n(d.sheets.posted)} of ${n(d.sheets.total)} posted`, link: { href: '#/grade-sheets', label: 'Grade sheets' }, id: 'sheets-h' },
       meter(d.sheets.posted, d.sheets.total, `${d.sheets.posted} of ${d.sheets.total} grade sheets posted`),
       say([
@@ -238,7 +249,7 @@ export async function dashboardView(el, _params, query = {}) {
   const deanBelow = [
     deps.length ? block({ title: 'Grade sheets due this term, by department', total: `${n(sheetsIn)} of ${n(d.sheets.total)} in`, link: { href: '#/grade-sheets', label: 'Grade sheets' }, id: 'dep-h' },
       say(sheetsIn ? `${n(sheetsIn)} of ${n(d.sheets.total)} are in. This is how many come to you from each department.` : `None is in yet${t?.endDate && t.endDate > today ? `: classes end on ${dayMonth(t.endDate)}` : ''}. This is how many will reach you from each department.`),
-      html`<div style="margin-top:14px">${bars(deps.map((x) => ({ label: html`<strong>${x.department}</strong>`, detail: x.teachers ? `· ${plural(x.teachers, 'teacher')}, ${n(x.enrolled)} enrolled` : '', value: x.sections, shown: `${x.sections} due` })))}</div>`) : '',
+      html`<div style="margin-top:14px">${bars(deps.map((x) => ({ label: x.department, detail: x.teachers ? `· ${plural(x.teachers, 'teacher')}, ${n(x.enrolled)} enrolled` : '', value: x.sections, shown: `${x.sections} due` })))}</div>`) : '',
   ];
 
   // ---------- side sheets ----------
@@ -246,16 +257,15 @@ export async function dashboardView(el, _params, query = {}) {
   if (records && r.office) {
     panels.push(panel({
       id: 'requests', fig: n(r.office), title: `Document request${r.office === 1 ? '' : 's'} to work on`,
-      why: `The oldest was asked for ${ageOf(r.oldestAt) === 'today' ? 'today' : `${ageOf(r.oldestAt)} ago`}. ${n(r.office + d.requestsUnpaid)} are open: ${r.office === 1 ? 'this one is paid and waits' : `these ${word(r.office)} are paid and wait`} for the office${d.requestsUnpaid ? `; ${n(d.requestsUnpaid)} wait for the student to pay` : ''}.`,
+      why: `Waiting ${ageOf(r.oldestAt) === 'today' ? 'since today' : `${ageOf(r.oldestAt)}, ${since(r.oldestAt)}`}. ${n(r.office + d.requestsUnpaid)} are open: ${r.office === 1 ? 'this one is paid and waits' : `these ${word(r.office)} are paid and wait`} for the office${d.requestsUnpaid ? `; ${n(d.requestsUnpaid)} wait for the student to pay` : ''}.`,
       foot: html`${btn(`Open the ${r.office === 1 ? 'request' : `${n(r.office)} requests`}`, { href: '#/requests?status=open' })}${btn('Close', { second: true, attrs: 'data-close' })}`,
     }));
   }
   if (decides) {
     for (const s of d.submittedSheets.slice(0, 3)) {
-      const days = daysBetween(localYmd(s.submittedAt), today);
       panels.push(panel({
         id: slug('sheet', s.code, s.section), fig: n(s.students), title: `Grade sheet, ${s.code} ${s.section}`,
-        why: `Submitted on ${dayMonth(localYmd(s.submittedAt))}, ${days === 1 ? '1 day' : `${n(days)} days`} ago. The registrar cannot post these grades until you approve.`, whyLate: s.termEnded,
+        why: `Waiting ${ageOf(s.submittedAt) === 'today' ? 'since today' : `${ageOf(s.submittedAt)}, ${since(s.submittedAt)}`}${s.termEnded ? `, and ${s.termName} has ended` : ''}. The registrar cannot post these grades until you approve.`, whyLate: s.termEnded,
         context: `${[s.title, s.teacher, s.termName].filter(Boolean).join(' · ')}`,
         foot: html`${btn('Approve…', { attrs: `data-approve-sheet="${s.sheetId}" data-label="${s.code} ${s.section}"` })}${btn('Return to the teacher…', { second: true, attrs: `data-return-sheet="${s.sheetId}" data-label="${s.code} ${s.section}"` })}`,
       }));
@@ -263,7 +273,7 @@ export async function dashboardView(el, _params, query = {}) {
     for (const c of d.changes.filter((x) => !myChange(x)).slice(0, 3)) {
       panels.push(panel({
         id: slug('change', c.id.slice(0, 8)), fig: '1', title: `${c.kind === 'inc' ? 'INC completion' : 'Grade change'}: ${c.courseCode}, ${c.student.name}`,
-        why: `Asked ${ageOf(c.createdAt) === 'today' ? 'today' : `${ageOf(c.createdAt)} ago`} by ${c.requestedBy}. Nothing changes on the record until you decide.`,
+        why: `Waiting ${ageOf(c.createdAt) === 'today' ? 'since today' : `${ageOf(c.createdAt)}, ${since(c.createdAt)}`}, asked by ${c.requestedBy}. Nothing changes on the record until you decide.`,
         body: html`
           <h3>The change</h3>
           <p class="t-change"><b class="from">${gradeWord(c.from)}</b><span>to</span><b>${gradeWord(c.to)}</b><span>${[c.to.percent != null ? `${c.to.percent}%` : '', c.to.remark === 'passed' ? 'passed' : c.to.remark === 'failed' ? 'failed' : ''].filter(Boolean).join(', ')}</span></p>
@@ -313,10 +323,10 @@ export async function dashboardView(el, _params, query = {}) {
         ${rows(office.map((x) => ({
           title: label(x),
           detail: html`${[x.refNo, x.purpose && `for ${x.purpose.charAt(0).toLowerCase()}${x.purpose.slice(1)}`, x.orNo && `O.R. ${x.orNo}`].filter(Boolean).join(' · ')}${x.holds.length ? html`<span class="t-flag"> · ${x.holds.map((h) => `${h.office.toLowerCase()} hold: ${h.reason.charAt(0).toLowerCase()}${h.reason.slice(1)}`).join('; ')}</span>` : ''}`,
-          n: STATE[x.status], nNote: ageOf(x.createdAt), href: `#/requests?status=${x.status}`,
+          n: STATE[x.status], nNote: `${ageOf(x.createdAt)}, ${since(x.createdAt)}`, href: `#/requests?status=${x.status}`,
         })))}
         ${unpaid.length ? html`<h3>Waiting for payment at the cashier · ${money(total)}</h3>
-        ${rows(unpaid.map((x) => ({ title: label(x), detail: [x.refNo, x.orderNo && `order of payment ${x.orderNo}`, ageOf(x.createdAt)].filter(Boolean).join(' · '), n: money(x.fee), href: '#/requests?status=requested' })))}` : ''}`);
+        ${rows(unpaid.map((x) => ({ title: label(x), detail: [x.refNo, x.orderNo && `order of payment ${x.orderNo}`, `asked ${dayMonth(localYmd(x.createdAt))}`].filter(Boolean).join(' · '), n: money(x.fee), href: '#/requests?status=requested' })))}` : ''}`);
     };
   }
   if (decides) {
@@ -338,44 +348,60 @@ export async function dashboardView(el, _params, query = {}) {
       };
     }
   }
-  const layers = wireLayers(el, { query, load: load_ });
+  // After a decision the side sheet closes (its Back step first); then the page is drawn again from the server, with
+  // the result line at the top of the sheet, focused (dash.js redraw and focusResult).
+  let changed = false;
+  const layers = wireLayers(el, { query, load: load_, onClose: () => changed && ((changed = false), refresh()) });
+  lastDone = ''; // said once, on the page drawn after the decision
 
   // Decisions from the side sheets: the same endpoints and checks as the Grade sheets and Grade changes screens.
+  // The question opens over the side sheet: Cancel or Esc keeps it open, with the focus back on the button.
   const refresh = () => {
     ctx.refreshBadges?.();
     redraw(); // the router draws the page again
+  };
+  const done = (text) => {
+    lastDone = text;
+    changed = true;
+    layers.close(); // onClose draws the page again once the side sheet's step has gone
   };
   el.onclick = async (e) => { // assigned, not added: one handler however often the page is drawn
     const ap = e.target.closest('[data-approve-sheet]');
     const ret = e.target.closest('[data-return-sheet]');
     const ch = e.target.closest('[data-change]');
     if (!ap && !ret && !ch) return;
-    layers.close();
     try {
       if (ap) {
-        if (!(await confirmDialog(`Approve the grade sheet of ${ap.dataset.label}? The registrar can then post the grades to the students' records.`, { confirmLabel: 'Approve', danger: false, title: 'Approve grade sheet' }))) return;
+        const s = d.submittedSheets.find((x) => x.sheetId === ap.dataset.approveSheet);
+        if (!(await confirmDialog(`Approve the grade sheet of ${ap.dataset.label}? The registrar can then post the grades of its ${plural(s?.students ?? 0, 'student')} to their records.`, { confirmLabel: 'Approve', danger: false, title: 'Approve grade sheet' }))) return;
+        ap.disabled = true;
         await api.post(`/api/academic/grade-sheets/${ap.dataset.approveSheet}/approve`, {});
-        toast('Grade sheet approved.');
-        refresh();
+        done(`Approved the grade sheet of ${ap.dataset.label}, ${plural(s?.students ?? 0, 'student')}. The registrar can post it now.`);
       } else if (ret) {
+        const s = d.submittedSheets.find((x) => x.sheetId === ret.dataset.returnSheet);
         modal({
-          title: `Return ${ret.dataset.label}`,
+          title: `Return ${ret.dataset.label} to the teacher`,
           submitLabel: 'Return to the teacher',
           body: html`<label class="field"><span>What should be fixed?</span><textarea name="note" rows="3" required></textarea></label>`,
           async onSubmit(form) {
             await api.post(`/api/academic/grade-sheets/${ret.dataset.returnSheet}/return`, formData(form));
-            toast('Returned to the teacher.');
-            refresh();
+            done(`Returned the grade sheet of ${ret.dataset.label} to ${s?.teacher || 'the teacher'}, with your note.`);
           },
         });
       } else if (ch) {
         const approve = ch.dataset.decision === 'approve';
-        if (!(await confirmDialog(approve ? `Approve the grade change for ${ch.dataset.label}? The record is updated at once.` : `Reject the grade change for ${ch.dataset.label}? The record stays as it is.`, { confirmLabel: approve ? 'Approve' : 'Reject', danger: !approve, title: approve ? 'Approve grade change' : 'Reject grade change' }))) return;
+        const c = d.changes.find((x) => x.id === ch.dataset.change);
+        const what = c?.kind === 'inc' ? 'INC completion' : 'grade change';
+        if (!(await confirmDialog(approve ? `Approve the ${what} for ${ch.dataset.label}? The record is updated at once.` : `Reject the ${what} for ${ch.dataset.label}? The record stays as it is.`, { confirmLabel: approve ? 'Approve' : 'Reject', danger: !approve, title: approve ? `Approve ${what}` : `Reject ${what}` }))) return;
+        ch.disabled = true;
         await api.post(`/api/academic/changes/${ch.dataset.change}/${ch.dataset.decision}`, {});
-        toast(approve ? 'Change approved; the record is updated.' : 'Change rejected.');
-        refresh();
+        done(approve
+          ? `Approved the ${what} for ${ch.dataset.label}: ${c ? `${gradeWord(c.from)} to ${gradeWord(c.to)}` : 'the new grade'} is on the record.`
+          : `Rejected the ${what} for ${ch.dataset.label}. The record stays ${c ? gradeWord(c.from) : 'as it was'}.`);
       }
     } catch (err) {
+      if (ap) ap.disabled = false;
+      if (ch) ch.disabled = false;
       toast(err.message, 'error');
     }
   };
