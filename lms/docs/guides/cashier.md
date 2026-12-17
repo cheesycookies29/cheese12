@@ -47,7 +47,7 @@ Try this with the demo school: sign in as `cashier.demo` (password `demo1234`).
 
 ![All disbursement vouchers](cashier-dv-list.jpg)
 
-7. Open **Taxes withheld** to see last month's summary by fund and ATC and what is still to remit.
+7. Open **Taxes withheld** to see last month's summary by fund and ATC and what is still to remit. In the demo, last month's taxes were remitted on the 10th (a TRA for fund 01, an eFPS payment for fund 05), so the page says everything withheld that month has been remitted; pick this month to see the tax withheld from the vouchers paid so far, due by the 10th of next month. The **Quarterly alphalist and 2307** tab lists the quarter's payees.
 8. Open **Document tracking**. It lists where each purchase request, purchase order, IAR, ORS/BURS, voucher and liquidation report is now and how long each office has had it; *Too long* marks one kept more than 3 days. Choose *DV 01-2026-11-0003* (Juan Dela Cruz's travel advance) and scroll down to **Routing**: the Cashier's Office received it after Box D (*Check prepared*), sent it on to the Accounting Office once paid, and the Accounting Office filed it. **Attachments** beside it holds the travel order and itinerary.
 
 ![Document tracking](cashier-tracking.jpg)

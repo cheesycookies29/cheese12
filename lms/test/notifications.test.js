@@ -240,7 +240,7 @@ test('Finance: purchase requests, requisitions and vouchers wait for the right o
   // (Its lines come from the office's approved PPMP, and its APP reference from the APP: procurement-planning.test.js.)
   const plan = (await teacher.get('/api/finance/ppmps/current?office=CCS&fy=2026')).items;
   const line = (description, qty) => ({ ppmpKey: plan.find((i) => i.description.startsWith(description)).key, qty });
-  const pr = await teacher.post('/api/finance/prs', { office: 'CCS', purpose: 'Projector for room 204', items: [line('Repair of laboratory air-conditioning', 1)], submit: true });
+  const pr = await teacher.post('/api/finance/prs', { office: 'CCS', purpose: 'Projector for room 204', items: [line('Internet subscription', 1)], submit: true }); // (the demo's own request takes the air-conditioning repair line)
   const n = await newest(head);
   assert.equal(n.title, `Maria Santos submitted purchase request ${pr.no}`);
   assert.equal(n.body, 'Projector for room 204 · Waiting for your approval');

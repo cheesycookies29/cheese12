@@ -59,7 +59,7 @@ Try this with the demo school: sign in as `student.demo` (password `demo1234`). 
 
 ![Your evaluation in Academic](student-evaluation.jpg)
 
-11. Open **My assessment**. Your fees this term are listed one by one, then **Less: Free Higher Education (RA 10931)** and the **Net payable**. Carlo's is ₱0.00, so he is *Officially enrolled*.
+11. Open **My assessment**. Your fees this term are listed one by one, then **Less: Free Higher Education (RA 10931)** and the **Net payable**. Carlo's is ₱0.00, so he is *Officially enrolled*. To see an assessment with an amount to pay, its order of payment and the official receipt that paid it, sign in as `rafael.demo` instead: a student taking a second degree, which free higher education does not cover.
 
 ![My assessment in Academic](student-my-assessment.jpg)
 

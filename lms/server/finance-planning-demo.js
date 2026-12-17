@@ -50,9 +50,17 @@ export function addPlanningDemo({ Y, S, H, as, users, sup, it, data, start, amen
     L('Diploma jackets', 'piece', 900, 185, '50203030', 1, { fund: '05' }), L('Records scanning and indexing service', 'lot', 1, 236300, '50211990', 2),
   ] });
   approved('ADM', { type: 'final', items: [
-    L('Janitorial services, campus buildings', 'month', 12, 85000, '50212020', 1, { mode: 'Competitive Bidding' }), L('Security services', 'month', 12, 120000, '50212030', 1, { mode: 'Competitive Bidding' }),
+    L('Janitorial services, campus buildings', 'month', 12, 85000, '50212020', 1, { mode: 'Competitive Bidding' }), L('Security services', 'month', 12, 108000, '50212030', 1, { mode: 'Competitive Bidding' }),
     stock(it.paper, 300, 245, 1, '13111203-CF-P01'), L('Trash bag, black, XL, 10s', 'pack', 400, 142, '50203990', 1, { cseCode: '47131812-TR-B01' }),
     L('Repair and maintenance of the service vehicle', 'lot', 2, 45000, '50213060', 2),
+    // The HR management office's lines, in Administrative Services' plan.
+    // (Security services were planned lower to make room: the office's plan stays within the same total.)
+    L('Plaques and certificates for loyalty and service awards', 'lot', 1, 24000, '50299990', 4), L('Training: values formation seminar for non-teaching staff', 'lot', 1, 120000, '50202010', 4),
+  ] });
+  // The Accounting Office's plan, prepared by its payroll accountant.
+  approved('ACCT', { type: 'final', items: [
+    stock(it.paper, 120, 245, 1, '13111203-CF-P01'), stock(it.folder, 40, 120, 1, '44122011-FO-L01'),
+    L('Accountable forms: DV, ORS/BURS and JEV pads', 'pad', 300, 85, '50203020', 1), L('Accounting and payroll software, annual subscription', 'year', 1, 96000, '50299070', 1, { mode: 'Direct Contracting' }),
   ] });
   // ----- The APP: Final, consolidated from the Final PPMPs; then amended when CCS amended its PPMP -----
   H.post(`/api/finance/apps/${S.post('/api/finance/apps', { fy: Y, type: 'final', resolutionNo: `BAC Resolution No. 01, s. ${Y}` }).id}/approve`);
@@ -75,6 +83,13 @@ export function addPlanningDemo({ Y, S, H, as, users, sup, it, data, start, amen
     // Its history, kept on the plan, follows the same days.
     for (const h of x.history || []) h.at = h.action.startsWith('Superseded') ? new Date(`${amended}T09:30:00`).toISOString() : at;
   };
+  // Who else had a hand in a plan (they see it under PPMP): the HR management officer wrote the HRMO's lines of
+  // Administrative Services' plan; the dean went over the College of Computing Studies' amendment with its preparer.
+  const hand = (x, u) => {
+    if (x && u) x.contributors = [...new Set([...(x.contributors || []), u.id])];
+  };
+  hand(data.finPpmps.find((x) => !had.has(x.id) && x.office === 'ADM' && x.status === 'approved'), users.HR);
+  hand(data.finPpmps.find((x) => x.id === c3.id), users.DEAN);
   const late = (x) => x.id === c3.id || (x.type === 'amended' && x.lines) || ['LIB', 'CBM'].includes(x.office);
   for (const x of [...data.finPpmps, ...data.finApps].filter((d) => !had.has(d.id))) stamp(x, late(x) ? amended : start);
   // The lines of an office's current PPMP, for the demo's purchase requests: by description.
