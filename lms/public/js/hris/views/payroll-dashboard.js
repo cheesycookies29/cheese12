@@ -4,10 +4,10 @@
 // Every action stays on the payroll run's own screen (Finalize, the Finance tab, Remittances).
 import { api } from '../../api.js';
 import { ctx } from '../../shell.js';
-import { html, mount, money, fmtTime, fmtMinutes } from '../../ui.js';
+import { html, mount, money, fmtMinutes } from '../../ui.js';
 import { can } from '../state.js';
 import { dash, head, grid, col, rail, sheet, group, line, empty, passedOn, note, block, val, say, rows, dates, bars, fold, btn, kv, panel, wireLayers, loadingSheet, failedSheet, plural, ageWords, dueWords, dueTone, daysBetween } from '../../dash.js';
-import { dm, wdm, range, dayList, listWords, greeting, firstName } from './day-words.js';
+import { dm, wdm, range, dayList, listWords, greeting, firstName, asOfWords, failedWords } from './day-words.js';
 
 // The payroll desk: prepares payroll and does not run HR (approve leave, edit records). Administrators and HR
 // keep the HR dashboard.
@@ -113,14 +113,16 @@ function remitPanel(x, r) {
 
 export async function payrollDashboardView(el, _params, query) {
   const title = `${greeting()}, ${firstName()}`;
-  // While the page reads (or when it cannot), the head already says what the loaded one starts with.
-  const context = ['Payroll', ctx.info?.campusName].filter(Boolean).join(' · ');
+  // The line under the greeting, the same while the page reads, when it cannot be read and once it is read: all of
+  // it from what the browser knows. How often the school pays is the server's, so it heads Deadlines instead.
+  const context = ['Payroll', ctx.info?.campusName, asOfWords()].filter(Boolean).join(' · ');
   mount(el, loadingSheet(title, { context }));
   let d;
   try {
     d = await api.get('/api/hris/payroll/dashboard');
   } catch (err) {
-    mount(el, failedSheet(title, err.message, { context }));
+    if (err?.status === 401) throw err; // signed out: the app frame asks to sign in again
+    mount(el, failedSheet(title, failedWords(err), { context }));
     return () => {};
   }
   const today = d.date;
@@ -177,10 +179,15 @@ export async function payrollDashboardView(el, _params, query) {
     for (const x of list) by.set(x.date, [...(by.get(x.date) || []), x.name]);
     return [...by].sort(([a], [b]) => a.localeCompare(b)).map(([day, ns]) => `${listWords(ns)}, ${dm(day)}`).join(' · ');
   };
+  // Each with HR (said in the detail), aged from the oldest: "3 days · filed 14 December", "2 days · since 15 December".
+  const oldest = (dates) => dates.filter(Boolean).sort()[0] || '';
+  const aged = (from, word) => (from ? { when: ageWords(daysBetween(from, today)), whenNote: `${word} ${dm(from)}` } : {});
+  const firstFiled = oldest(p.pendingRequests.map((x) => x.filedOn));
+  const firstMissing = oldest(p.noRecord.map((x) => x.date));
   const hrLines = [
-    p.pendingRequests.length ? line({ fig: plural(p.pendingRequests.length, 'request'), title: 'Leave inside the period, not decided', detail: p.pendingRequests.map((x) => `${x.name}, ${range(x.startDate, x.endDate)}`).join(' · '), when: 'with HR', quiet: true, href: can('leave.manage') ? '#/leave' : '#/dtr' }) : '',
-    p.noRecord.length ? line({ fig: plural(p.noRecord.length, 'day'), title: 'Scheduled days with no record', detail: `${peopleOn(p.noRecord)} · unpaid unless corrected`, when: 'with HR', quiet: true, href: `#/dtr?from=${p.start}&to=${today}` }) : '',
-    p.openEntries ? line({ fig: plural(p.openEntries, 'day'), title: 'Days still clocked in, with no clock out', detail: 'Counted once the time out is recorded', when: 'with HR', quiet: true, href: `#/dtr?from=${p.start}&to=${today}` }) : '',
+    p.pendingRequests.length ? line({ fig: plural(p.pendingRequests.length, 'request'), title: 'Leave inside the period, not decided', detail: `With HR · ${p.pendingRequests.map((x) => `${x.name}, ${range(x.startDate, x.endDate)}`).join(' · ')}`, ...(firstFiled && firstFiled >= today ? { when: 'today', whenNote: 'filed today' } : aged(firstFiled, 'filed')), quiet: true, href: can('leave.manage') ? '#/leave' : '#/dtr' }) : '',
+    p.noRecord.length ? line({ fig: plural(p.noRecord.length, 'day'), title: 'Scheduled days with no record', detail: `With HR · ${peopleOn(p.noRecord)} · unpaid unless corrected`, ...aged(firstMissing, 'since'), quiet: true, href: `#/dtr?from=${p.start}&to=${today}` }) : '',
+    p.openEntries ? line({ fig: plural(p.openEntries, 'day'), title: 'Days still clocked in, with no clock out', detail: 'With HR · counted once the time out is recorded', ...aged(p.openSince, 'since'), quiet: true, href: `#/dtr?from=${p.start}&to=${today}` }) : '',
   ].filter(Boolean);
   const open = p.run ? html`<strong>The run for ${range(p.start, p.end)} is ${p.run.status === 'draft' ? 'a draft' : 'finalized'}.</strong>` : html`<strong>${range(p.start, p.end)} is still open, work day ${p.workDayNo} of ${p.workDays}.</strong>`;
   const hrLead = !p.run ? 'Before you compute it, HR has:' : p.run.status === 'draft' ? 'Before you finalize it, HR has:' : 'HR still has:';
@@ -198,7 +205,11 @@ export async function payrollDashboardView(el, _params, query) {
     return tone ? html`<span class="${tone === 'late' ? 't-flag' : 't-soon'}">${dueWords(left)}</span>` : dueWords(left);
   };
   const hol = p.holidays;
-  const deadlines = block({ title: 'Deadlines', link: { href: '#/payroll', label: 'All payroll runs' } },
+  // How often the school pays heads the deadlines (the server's setting; the line under the greeting is the browser's).
+  const freq = d.payFrequency === 'monthly' ? 'paid once a month' : 'paid twice a month';
+  // "All N": every run on the Payroll list, drafts, finalized and void.
+  const allRuns = { href: '#/payroll', label: html`All ${d.runCount ?? d.runs.length}<span class="sr-only"> payroll runs</span>` };
+  const deadlines = block({ title: 'Deadlines', total: freq, link: allRuns },
     dates([
       { date: p.end, title: 'Period ends', detail: html`${range(p.start, p.end)} · ${dueSpan(daysBetween(today, p.end))} · compute once it has ended` },
       nextRemit && { date: nextRemit.due, title: `Remit for ${nextRemit.name || range(nextRemit.periodStart, nextRemit.periodEnd)}`, detail: html`${money(nextRemit.total)} · ${dueSpan(nextRemit.daysLeft)}` },
@@ -230,13 +241,12 @@ export async function payrollDashboardView(el, _params, query) {
   const year = today.slice(0, 4);
   const thisYear = d.runs.filter((r) => r.payDate.startsWith(year)).sort((a, b) => b.payDate.localeCompare(a.payDate));
   const draftsTotal = d.drafts.filter((r) => r.payDate.startsWith(year)).reduce((a, r) => a + r.totals.netPay, 0);
-  const yearBlock = thisYear.length ? block({ title: 'Payrolls this year', total: 'net pay', link: { href: '#/payroll', label: 'All payroll runs' }, span: '' },
+  const yearBlock = thisYear.length ? block({ title: 'Payrolls this year', total: 'net pay', link: allRuns, span: '' },
     bars(thisYear.slice(0, 8).map((r) => ({ label: bonus(r) ? r.name.replace(/ \d{4}$/, '') : runTitle(r), detail: html`· ${standing(r)}`, value: r.totals.netPay, shown: money(r.totals.netPay), href: `#/payroll/${r.id}` }))),
     say(`${money(d.ytd.finalized)} finalized so far in ${year}${draftsTotal ? `; the ${d.drafts.length === 1 ? 'draft' : 'drafts'} would add ${money(draftsTotal)}` : ''}.`)) : '';
 
-  const freq = d.payFrequency === 'monthly' ? 'paid once a month' : 'paid twice a month';
   mount(el, dash(
-    head({ title, context: ['Payroll', ctx.info?.campusName, freq, `as of ${fmtTime(d.asOf)}, ${wdm(today)}`].filter(Boolean).join(' · ') }),
+    head({ title, context }),
     grid(
       col(
         sheet({ title: 'Waiting for you', sum, amounts: true, wide: true, span: '' },
