@@ -111,6 +111,7 @@ export async function meHomeView(el, _params, query = {}) {
     const canIn = !open && (!todays || remoteToday);
     const blocks = d.today.blocks;
     const nextBlock = blocks.find((b) => toMin(b.start) > nowMin);
+    const nowBlock = blocks.find((b) => toMin(b.start) <= nowMin && nowMin < toMin(b.end));
     let title;
     let detail;
     let when = '';
@@ -120,7 +121,7 @@ export async function meHomeView(el, _params, query = {}) {
       title = lunch ? `On lunch break since ${fmtTime(open.lunchOut)}` : `Working since ${open.date === t ? '' : `${dm(open.date)}, `}${fmtTime(open.timeIn)}`;
       const sofar = open.date === t ? (nowMin - toMin(open.timeIn) < 1 ? 'just started' : `${hmWords(nowMin - toMin(open.timeIn))} so far`) : 'still clocked in from that day: clock out, then file a MERF for the right time';
       detail = s.faculty
-        ? `${sofar}${nextBlock ? ` · next: ${nextBlock.label || 'a class'} at ${fmtTime(nextBlock.start)}` : blocks.length ? ' · your classes today are done' : ''}`
+        ? `${sofar}${nowBlock ? ` · now: ${nowBlock.label || 'a class'} until ${fmtTime(nowBlock.end)}` : nextBlock ? ` · next: ${nextBlock.label || 'a class'} at ${fmtTime(nextBlock.start)}` : blocks.length ? ' · your classes today are done' : ''}`
         : `${sofar}${s.flex ? ' · flexible time' : ` · shift until ${fmtTime(s.shiftEnd)}`}`;
     } else if (todays?.type === 'leave') {
       title = `On ${leaveName(todays).toLowerCase()} today`;

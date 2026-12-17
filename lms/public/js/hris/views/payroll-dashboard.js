@@ -40,7 +40,7 @@ function runPanel(r, d) {
     s.ors && ['Obligation request', s.ors.done, s.ors.done ? `${s.ors.no || 'Prepared'} · ${s.ors.status}` : "You prepare it on the run's Finance tab"],
     s.voucher && ['Voucher', s.voucher.done, s.voucher.done ? `${s.voucher.no || 'Prepared'} · ${s.voucher.status}` : 'Once the budget office has obligated the request'],
     s.paid && ['Paid', s.paid.done, 'Finance pays it from the voucher'],
-    s.remitted && remit && ['Remitted', s.remitted.done, `GSIS, PhilHealth, Pag-IBIG and BIR, once the payroll is paid · due ${dm(remit.due)}`],
+    s.remitted && remit && ['Remitted', s.remitted.done, `${listWords(remit.agencies.map((g) => g.agency))}, once the payroll is paid · due ${dm(remit.due)}`],
   ].filter(Boolean);
   const nextIdx = steps.findIndex(([, done]) => !done);
   const late = draft && daysBetween(r.payDate, d.date) > 0;

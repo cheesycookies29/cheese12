@@ -98,7 +98,7 @@ export async function dashboardView(el, params, query) {
     const lateLines = [
       ...overdue.map((x) => line({
         fig: '1', title: `${x.ruleName} to prepare`, where: 'Due dates',
-        detail: `${x.employee.name}${x.employee.position ? `, ${x.employee.position}` : ''} · ${ukDates(x.detail)}`,
+        detail: `${x.employee.name} · ${ukDates(x.detail)}`,
         when: plural(-x.daysLeft, 'day'), whenNote: `due ${dm(x.due)}`, tone: 'late', href: '#/due-dates',
       })),
       ...lateReq.map((r) => requestLine(r, today)),
