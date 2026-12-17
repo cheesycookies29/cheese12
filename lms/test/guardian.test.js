@@ -92,6 +92,36 @@ test('students see who is linked to them and when they last looked', async () =>
   assert.equal((await (await f.login('stud2')).get('/api/my/guardians')).length, 0);
 });
 
+test("the parent's home and list of children record each view, at most once an hour per link", async () => {
+  const env = setup();
+  const f = await family(env);
+  const kid = await f.login('stud1');
+  const link = () => env.db.data.guardianLinks.find((l) => l.studentId === f.students.s1.id);
+  assert.equal((await kid.get('/api/my/guardians'))[0].lastViewedAt, null);
+  const mom = await f.signIn('mara');
+  const home = await mom.get('/api/guardian/home');
+  assert.ok(home.children[0].grades); // the home shows records…
+  const first = (await kid.get('/api/my/guardians'))[0].lastViewedAt;
+  assert.ok(first); // …so the student sees that the parent looked
+  // Within the hour, loading the home again does not write the link again.
+  await mom.get('/api/guardian/home');
+  await mom.get('/api/guardian/children');
+  assert.equal(link().lastViewedAt, first);
+  // After an hour, the next load stamps it anew.
+  const old = new Date(Date.now() - 61 * 60 * 1000).toISOString();
+  link().lastViewedAt = old;
+  await mom.get('/api/guardian/home');
+  assert.notEqual(link().lastViewedAt, old);
+  link().lastViewedAt = old;
+  await mom.get('/api/guardian/children');
+  assert.notEqual(link().lastViewedAt, old);
+  // A student's own page always stamps it.
+  link().lastViewedAt = new Date(Date.now() - 60 * 1000).toISOString();
+  const before = link().lastViewedAt;
+  await mom.get(`/api/guardian/children/${f.students.s1.id}`);
+  assert.notEqual(link().lastViewedAt, before);
+});
+
 test('linking rules: no duplicates, a second child, unlinking, deleting the account', async () => {
   const env = setup();
   const f = await family(env);

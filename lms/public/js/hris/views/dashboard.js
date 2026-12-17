@@ -19,21 +19,24 @@ const filed = (r, today) => (r.filedOn && r.filedOn < today ? `filed ${dm(r.file
 const requestTone = (r, today) => (r.kind === 'merf' ? (r.escalatedAt ? 'late' : '') : dueTone(daysBetween(today, r.startDate)));
 
 // One leave, remote-work or attendance-correction (MERF) request: its line and its side sheet, which repeats
-// the line's figure and title ("4" · "Days of sick leave for Cecilia Navarro").
-const requestWhat = (r) => (r.kind === 'remote' ? 'remote work' : typeWords(r.typeName, true));
-function requestTitle(r) {
+// the line's figure ("4"). The line says "Days of leave for Cecilia Navarro"; only the side sheet, opened by the
+// one deciding it, names the type ("Days of sick leave for Cecilia Navarro") with the reason and certificate: a
+// leave type can say something about a person's health or family that the open dashboard should not show.
+const requestWhat = (r, typed) => (r.kind === 'remote' ? 'remote work' : typed ? typeWords(r.typeName, true) : 'leave');
+function requestTitle(r, typed = false) {
   if (r.kind === 'merf') return `Attendance correction for ${r.name}`;
-  return `${r.days === 1 ? 'Day' : 'Days'} of ${requestWhat(r)} for ${r.name}`;
+  return `${r.days === 1 ? 'Day' : 'Days'} of ${requestWhat(r, typed)} for ${r.name}`;
 }
 const requestFig = (r) => (r.kind === 'merf' ? '1' : r.days ?? '');
-// The same request in a sentence, names as on the record: "1 day of vacation leave for Mark Torres".
-const requestWords = (r) => (r.kind === 'merf' ? `the attendance correction for ${r.name}` : `${plural(r.days, 'day')} of ${requestWhat(r)} for ${r.name}`);
+// The same request in a sentence, names as on the record: "1 day of vacation leave for Mark Torres" (in the
+// side sheet's question), "1 day of leave for Mark Torres" (in the result line on the sheet).
+const requestWords = (r, typed = false) => (r.kind === 'merf' ? `the attendance correction for ${r.name}` : `${plural(r.days, 'day')} of ${requestWhat(r, typed)} for ${r.name}`);
 // What the last Approve did, shown at the top of the sheet once the page is drawn again (and focused there):
 // "Approved 1 day of vacation leave for Mark Torres · 14 days left." (the balance after it, or what it changed).
 let lastDone = '';
 function doneEffect(r) {
   const b = r.balance;
-  if (r.kind === 'leave' && b) return b.remaining >= 0 ? `${plural(+b.remaining.toFixed(3), 'day')} left` : `${plural(+(-b.remaining).toFixed(3), 'day')} without pay`;
+  if (r.kind === 'leave' && b) return b.remaining >= 0 ? `${plural(+b.remaining.toFixed(3), 'day')} of that leave left` : `${plural(+(-b.remaining).toFixed(3), 'day')} without pay`;
   return r.kind === 'merf' ? 'the times are in the attendance record' : 'in the attendance record';
 }
 function requestLine(r, today) {
@@ -42,7 +45,7 @@ function requestLine(r, today) {
     fig: requestFig(r),
     title: requestTitle(r),
     where: 'Leave & approvals',
-    detail: [r.office, r.kind === 'merf' ? `${r.no ? `${r.no}, ` : ''}${dm(r.startDate)}` : range(r.startDate, r.endDate), r.attachment ? 'medical certificate attached' : r.certificateRequired ? 'no medical certificate yet' : ''].filter(Boolean).join(' · '),
+    detail: [r.office, r.kind === 'merf' ? `${r.no ? `${r.no}, ` : ''}${dm(r.startDate)}` : range(r.startDate, r.endDate)].filter(Boolean).join(' · '),
     // The start in the due words ("in 5 days", "starts today", "began 13 December"; the ATLAS home's words), then
     // when it was filed.
     when: r.kind === 'merf' ? (r.waitingDays ? ageWords(r.waitingDays) : 'today') : startsIn < 0 ? `began ${dm(r.startDate)}` : startsIn === 0 ? 'starts today' : startsIn === 1 ? 'starts tomorrow' : dueWords(startsIn),
@@ -80,12 +83,12 @@ function requestPanel(r, today) {
     ])}
     ${balance}
     ${r.kind !== 'merf' ? html`<h3>Others away then</h3>
-      ${r.away.length ? rows(r.away.map((a) => ({ title: a.name, detail: `${a.office || 'No office'} · ${typeWords(a.typeName, true)}, approved`, n: range(a.startDate, a.endDate) }))) : say('Nobody else at the campus is on approved leave or remote work on those days.')}
+      ${r.away.length ? rows(r.away.map((a) => ({ title: a.name, detail: `${a.office || 'No office'} · ${a.kind === 'remote' ? 'remote work' : 'on leave'}, approved`, n: range(a.startDate, a.endDate) }))) : say('Nobody else at the campus is on approved leave or remote work on those days.')}
       ${office ? say(office) : ''}` : ''}`;
   return panel({
     id: `req-${r.id}`,
     fig: requestFig(r),
-    title: requestTitle(r),
+    title: requestTitle(r, true),
     why,
     whyLate: requestTone(r, today) === 'late',
     context: [r.position, r.office].filter(Boolean).join(' · '),
@@ -170,7 +173,7 @@ export async function dashboardView(el, params, query) {
       : '';
     const items = lateLines.length + waitLines.length;
     const sum = [items ? `${plural(items, 'item')}${lateLines.length ? `, ${lateLines.length} late` : ''}` : '', setup ? `${plural(d.unlinked, 'account')} to set up` : ''].filter(Boolean).join(' · ');
-    const next = [...(w.dueSoon || []).map((x) => ({ date: x.due, text: `${x.employee.name}'s ${x.ruleName.toLowerCase()} on ${dm(x.due)}` })), ...(d.upcoming || []).map((u) => ({ date: u.startDate, text: `${u.name} away from ${dm(u.startDate)}` }))].sort((a, b) => a.date.localeCompare(b.date))[0];
+    const next = [...(w.dueSoon || []).map((x) => ({ date: x.due, text: `${x.employee.name}'s ${x.ruleName.toLowerCase()} on ${dm(x.due)}` })), ...(d.upcoming || []).map((u) => ({ date: u.startDate, text: `${u.name} ${u.kind === 'remote' ? 'works remotely' : 'on leave'} from ${dm(u.startDate)}` }))].sort((a, b) => a.date.localeCompare(b.date))[0];
 
     // In today: who is not in yet past their start, who came in late, and who is not expected yet.
     const past = (w.notIn || []).filter((x) => x.minutesPast > 0);
@@ -194,7 +197,8 @@ export async function dashboardView(el, params, query) {
       say(`${laterWords} ${leaveWords}${remoteWords}`.trim()));
 
     const coming = [
-      ...(d.upcoming || []).map((u) => ({ date: u.startDate, title: `${u.name} away`, detail: `${typeWords(u.typeName)}, ${plural(u.days, 'day')} · approved` })),
+      // On leave, never which leave (the type stays in the request's own side sheet).
+      ...(d.upcoming || []).map((u) => ({ date: u.startDate, title: `${u.name} ${u.kind === 'remote' ? 'works remotely' : 'on leave'}`, detail: `${plural(u.days, 'day')} · approved` })),
       ...(w.clearances || []).filter((c) => daysBetween(today, c.separationDate) >= 0 && daysBetween(today, c.separationDate) <= 30).map((c) => ({ date: c.separationDate, title: `${c.name}'s last day`, detail: `${c.reason || 'Separation'} · clearance ${c.cleared} of ${c.total}` })),
       ...(w.dueSoon || []).map((x) => ({ date: x.due, title: `${x.employee.name}, ${x.ruleName.toLowerCase()}`, detail: html`${ukDates(x.detail)} · ${dueTone(x.daysLeft) ? html`<span class="${dueTone(x.daysLeft) === 'late' ? 't-flag' : 't-soon'}">${dueWords(x.daysLeft)}</span>` : dueWords(x.daysLeft)}` })),
     ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
@@ -249,7 +253,7 @@ export async function dashboardView(el, params, query) {
           ? ` ${typeWords(r.typeName)} left after it: ${+r.balance.remaining.toFixed(3)} of ${plural(+r.balance.credits.toFixed(3), 'day')}.`
           : ` The balance is short by ${plural(+(-r.balance.remaining).toFixed(3), 'day')}: those days would be without pay.`
         : '';
-      const ok = await confirmDialog(`Approve ${requestWords(r)}, ${r.kind === 'merf' ? `for ${dates}` : dates}?${bal} ${r.firstName || r.name} is told at once, and it goes into the attendance record.`, { confirmLabel: 'Approve', danger: false, title: r.kind === 'merf' ? 'Approve attendance correction' : `Approve ${r.kind === 'remote' ? 'remote work' : 'leave'}` });
+      const ok = await confirmDialog(`Approve ${requestWords(r, true)}, ${r.kind === 'merf' ? `for ${dates}` : dates}?${bal} ${r.firstName || r.name} is told at once, and it goes into the attendance record.`, { confirmLabel: 'Approve', danger: false, title: r.kind === 'merf' ? 'Approve attendance correction' : `Approve ${r.kind === 'remote' ? 'remote work' : 'leave'}` });
       if (!ok) return;
       b.disabled = true;
       try {

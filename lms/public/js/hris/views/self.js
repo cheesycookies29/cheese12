@@ -134,12 +134,15 @@ export async function meHomeView(el, _params, query = {}) {
     let when = '';
     let whenNote = '';
     let tone = '';
+    // Half the shift (or of the day's classes) gone with no time in: the person most likely forgot to clock in, so
+    // the first thing to offer is to fix today's record (the missing time entries request); Clock in stays second.
+    let fixToday = false;
     if (open) {
       const lunch = open.lunchOut && !open.lunchIn;
       title = lunch ? `On lunch break since ${fmtTime(open.lunchOut)}` : `Working since ${open.date === t ? '' : `${dm(open.date)}, `}${fmtTime(open.timeIn)}`;
       const sofar = open.date === t ? (nowMin - toMin(open.timeIn) < 1 ? 'just started' : `${hmWords(nowMin - toMin(open.timeIn))} so far`) : 'still clocked in from that day: clock out, then ask HR to correct the time';
       detail = s.faculty
-        ? `${sofar}${nowBlock ? ` · now: ${nowBlock.label || 'a class'} until ${fmtTime(nowBlock.end)}` : nextBlock ? ` · next: ${nextBlock.label || 'a class'} at ${fmtTime(nextBlock.start)}` : blocks.length ? ' · your classes today are done' : ''}`
+        ? `${sofar}${nowBlock ? ` · now: ${nowBlock.label || 'a class'} until ${fmtTime(nowBlock.end)}` : nextBlock ? ` · next: ${nextBlock.label || 'a class'} at ${fmtTime(nextBlock.start)}` : blocks.length ? ' · your classes today have ended' : ''}`
         : `${sofar}${s.flex ? ' · flexible time' : ` · shift until ${fmtTime(s.shiftEnd)}`}`;
     } else if (todays?.type === 'leave') {
       title = `On ${leaveName(todays).toLowerCase()} today`;
@@ -168,14 +171,23 @@ export async function meHomeView(el, _params, query = {}) {
         when = gap > 0 ? `in ${span(gap)}` : gap === 0 ? 'now' : span(-gap);
         whenNote = gap >= 0 ? `starts ${fmtTime(start)}` : `since ${fmtTime(start)}`;
         tone = gap >= 0 ? 'soon' : 'late';
+        const [from, to] = s.faculty ? [toMin(blocks[0].start), toMin(blocks.at(-1).end)] : [toMin(s.shiftStart), toMin(s.shiftEnd)];
+        fixToday = from != null && to != null && to > from && nowMin >= (from + to) / 2;
+        if (fixToday) {
+          detail = `${s.faculty ? `Your first class was at ${fmtTime(start)}` : `Your shift began at ${fmtTime(start)}`} and you have no time in. If you were at work, fix today's record: HR adds the time you came in. Clock in only if you start now. ${LOCATION_NOTICE}`;
+        }
       }
     }
     const lunchOn = c.recordLunch;
     const outNote = !s.faculty && !s.flex && nowMin < toMin(s.shiftEnd) ? `Before ${fmtTime(s.shiftEnd)} it counts as undertime` : s.faculty && nextBlock ? `Your ${nextBlock.label || 'next class'} at ${fmtTime(nextBlock.start)} would be missed` : 'Ends your day';
     // Clock out before the shift's end (or before a class still to come) asks first: its label ends with "…".
     const outLabel = outNote === 'Ends your day' ? 'Clock out' : 'Clock out…';
+    // Fix today's DTR: the missing time entries request, on today's date (Leave & requests).
+    const fixHref = `#/me/requests?new=merf&day=${t}`;
     const action = canIn
-      ? html`<button type="button" class="t-btn" id="btn-in">Clock in</button>`
+      ? fixToday
+        ? html`<span class="t-pop-wrap t-acts">${btn("Fix today's DTR", { href: fixHref })} <button type="button" class="t-btn second" id="btn-in">Clock in</button></span>`
+        : html`<button type="button" class="t-btn" id="btn-in">Clock in</button>`
       : open
         ? lunchOn
           ? popover({
@@ -268,10 +280,14 @@ export async function meHomeView(el, _params, query = {}) {
     const diff = L && B ? Math.round((L.netPay - B.netPay) * 100) / 100 : 0;
     const why = L && B && diff < 0 && L.absentDays > B.absentDays ? `: ${plural(L.absentDays - B.absentDays, 'more day')} absent`.replace('1 more day', '1 day') : '';
     const payAge = L ? daysBetween(L.payDate, t) : 0;
+    // Paid only once the pay went out (the run's voucher paid through Finance; released === false until then), not
+    // because the pay date has passed: "not yet released · pay date 15 December".
+    const unreleased = L && payAge >= 0 && L.released === false;
     const payLines = L ? [line({
       fig: money(L.netPay), title: `Payslip for ${range(L.periodStart, L.periodEnd)}`,
       detail: `Net pay${B ? ` · ${diff === 0 ? 'the same as the one before' : `${money(Math.abs(diff))} ${diff < 0 ? 'less' : 'more'} than the one before${why}`}` : ''}`,
-      when: payAge < 0 ? dueWords(-payAge) : ageWords(payAge), whenNote: `${payAge < 0 ? 'to be paid' : 'paid'} ${dm(L.payDate)}`, href: `#/me/payslips/${L.runId}`,
+      when: unreleased ? 'not yet released' : payAge < 0 ? dueWords(-payAge) : ageWords(payAge),
+      whenNote: `${unreleased ? 'pay date' : payAge < 0 ? 'to be paid' : 'paid'} ${dm(L.payDate)}`, href: `#/me/payslips/${L.runId}`,
     })] : [];
 
     const fix = d.noRecord.length;
@@ -287,7 +303,7 @@ export async function meHomeView(el, _params, query = {}) {
     const weekdays = (ds) => (ds.join() === '1,2,3,4,5' ? 'Monday to Friday' : ds.join() === '1,2,3,4,5,6' ? 'Monday to Saturday' : ds.map((x) => WEEKDAYS[x]).join(', '));
     const todayBlock = s.faculty
       ? block({ title: 'Your teaching load today', link: { href: '#/me/attendance', label: 'My attendance' } },
-        blocks.length ? dates(blocks.map((b) => ({ ...day(b.start), time: true, done: toMin(b.end) <= nowMin, title: b.label || 'Class', detail: `until ${fmtTime(b.end)}${toMin(b.end) <= nowMin ? ' · done' : toMin(b.start) <= nowMin ? ' · now' : ''}` }))) : say('No classes today.'),
+        blocks.length ? dates(blocks.map((b) => ({ ...day(b.start), time: true, done: toMin(b.end) <= nowMin, title: b.label || 'Class', detail: `until ${fmtTime(b.end)}${toMin(b.end) <= nowMin ? ' · ended' : toMin(b.start) <= nowMin ? ' · now' : ''}` }))) : say('No classes today.'),
         say(`You are paid by your teaching load: only the class time you miss is charged.${d.today.tomorrow ? ` Next: ${d.today.tomorrow.label || 'a class'}, ${daysBetween(t, d.today.tomorrow.date) === 1 ? 'tomorrow' : wdm(d.today.tomorrow.date)} at ${fmtTime(d.today.tomorrow.start)}.` : ''}`))
       : block({ title: 'Today', link: { href: '#/me/attendance', label: 'My attendance' } },
         s.flex ? say(`You are on flexible time, ${weekdays(s.workDays)}.${ydWords ? ` ${ydWords}.` : ''}`)
@@ -728,6 +744,8 @@ export async function meRequestsView(el, _params, query) {
   if (query.new) {
     history.replaceState(null, '', '#/me/requests');
     startMerf = query.new === 'merf';
+    // My day's "Fix today's DTR" opens the form on today (?day=): a day the form allows, or its own suggestion.
+    if (startMerf && /^\d{4}-\d{2}-\d{2}$/.test(query.day || '') && query.day >= merfFrom && query.day <= today()) suggestedDay = query.day;
     el.querySelector('#new-request').click();
     startMerf = false;
   }

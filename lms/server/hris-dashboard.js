@@ -63,9 +63,10 @@ export function hrWork(data, { campusId, today, nowTime, can, employees }) {
         const type = r.leaveTypeId && data.leaveTypes.find((t) => t.id === r.leaveTypeId);
         const bal = r.kind === 'leave' && r.leaveTypeId ? leaveBalances(data, r.employeeId, Number(String(start).slice(0, 4)) || year).find((b) => b.leaveTypeId === r.leaveTypeId) : null;
         // Others at the campus away (approved leave or remote work) on any of those days, and whether in the same office.
+        // On leave or working remotely, never which leave: only this request's own type is for the one deciding it.
         const away = data.requests
           .filter((o) => o.id !== r.id && o.status === 'approved' && o.kind !== 'merf' && ids.has(o.employeeId) && o.startDate <= end && start <= o.endDate)
-          .map((o) => ({ name: plainName(byId.get(o.employeeId)), office: byId.get(o.employeeId)?.department || '', sameOffice: byId.get(o.employeeId)?.department === emp.department, startDate: o.startDate, endDate: o.endDate, typeName: o.kind === 'remote' ? 'Remote work' : data.leaveTypes.find((t) => t.id === o.leaveTypeId)?.name || 'Leave' }));
+          .map((o) => ({ name: plainName(byId.get(o.employeeId)), office: byId.get(o.employeeId)?.department || '', sameOffice: byId.get(o.employeeId)?.department === emp.department, startDate: o.startDate, endDate: o.endDate, kind: o.kind === 'remote' ? 'remote' : 'leave' }));
         const colleagues = active.filter((e) => e.id !== emp.id && e.department && e.department === emp.department).length;
         return {
           id: r.id, kind: r.kind, typeName: r.kind === 'remote' ? 'Remote work' : r.kind === 'merf' ? 'Attendance correction (MERF)' : type?.name || 'Leave',
@@ -313,8 +314,10 @@ export function myDay(data, { emp, today, now, settings, assessor = null }) {
     .map((r) => ({ run: r, p: r.payslips.find((x) => x.employeeId === emp.id) }))
     .filter((x) => x.p)
     .sort((a, b) => b.run.periodStart.localeCompare(a.run.periodStart));
+  // released: whether the pay went out. A government school's run is paid through Finance (its voucher paid); until
+  // then the pay date alone does not make it paid. A run with no Finance step (null) is paid on its pay date.
   const slipView = (x) => x && ({
-    runId: x.run.id, periodStart: x.run.periodStart, periodEnd: x.run.periodEnd, payDate: x.run.payDate, netPay: x.p.netPay, grossPay: x.p.grossPay, totalDeductions: x.p.totalDeductions,
+    runId: x.run.id, periodStart: x.run.periodStart, periodEnd: x.run.periodEnd, payDate: x.run.payDate, released: runSteps(data, x.run).paid?.done ?? null, netPay: x.p.netPay, grossPay: x.p.grossPay, totalDeductions: x.p.totalDeductions,
     absentDays: x.p.attendance?.absentDays || 0, scheduledDays: x.p.attendance?.scheduledDays ?? null, daysPresent: x.p.attendance?.daysPresent ?? null,
     absenceDeduction: x.p.earnings?.absenceDeduction || 0, daily: x.p.rates?.daily || 0,
     chargedToLeaveDays: x.p.leave?.chargedToLeaveDays || 0, tardinessMinutes: x.p.leave?.tardinessMinutes || 0,

@@ -51,6 +51,45 @@ test('HR dashboard: an account sees only the parts its permissions open', async 
   assert.equal(d.work.recruitment, undefined);
 });
 
+test('HR dashboard: who is away and when, never which leave, outside the request being decided', async () => {
+  const { env, as } = await demoSchool();
+  for (const who of ['hr.demo', 'payroll.demo']) {
+    const d = await (await as(who)).get('/api/hris/dashboard');
+    assert.ok(d.upcoming.length, `${who}: Coming up lists approved leave`);
+    for (const u of d.upcoming) assert.deepEqual(Object.keys(u).sort(), ['days', 'endDate', 'id', 'kind', 'name', 'startDate'], `${who}: no leave type in Coming up`);
+    assert.ok(d.today.rows.every((r) => !('leaveTypeId' in r)), `${who}: nor in today's rows`);
+  }
+  const hr = await as('hr.demo');
+  let d = await hr.get('/api/hris/dashboard');
+  const sick = d.work.requests.find((r) => r.name === 'Cecilia Navarro');
+  assert.equal(sick.typeName, 'Sick Leave', 'the request being decided keeps its type for the one deciding it');
+  // A colleague on approved sick leave on the same days: the side sheet says "on leave", not which.
+  const other = env.db.data.employees.find((e) => e.status === 'Active' && e.id !== sick.employeeId && e.campusId === env.db.data.employees.find((x) => x.id === sick.employeeId).campusId);
+  env.db.data.requests.push({ id: 'away-test', employeeId: other.id, kind: 'leave', leaveTypeId: 'sl', status: 'approved', startDate: sick.startDate, endDate: sick.endDate, days: sick.days });
+  d = await hr.get('/api/hris/dashboard');
+  const away = d.work.requests.flatMap((r) => r.away);
+  assert.ok(away.length, 'the demo has someone away during a request');
+  for (const a of away) {
+    assert.ok(['leave', 'remote'].includes(a.kind));
+    assert.equal(a.typeName, undefined, "others' leave types are not given");
+  }
+});
+
+test("My day: the latest pay is 'paid' only once the run's voucher is paid", async () => {
+  const { env, as } = await demoSchool();
+  const staff = await as('staff.demo');
+  let s = await staff.get('/api/hris/me/day');
+  assert.equal(s.latest.payDate, '2026-12-15');
+  assert.equal(s.latest.released, false, 'not yet sent to Finance, so not released');
+  const run = env.db.data.payrollRuns.find((r) => r.id === s.latest.runId);
+  assert.equal(run.system, 'government', 'the demo school is paid through Finance');
+  const dv = { id: 'dv-test', status: 'paid' };
+  env.db.data.finDvs.push(dv);
+  run.finance = { ...(run.finance || {}), dvId: dv.id };
+  s = await staff.get('/api/hris/me/day');
+  assert.equal(s.latest.released, true, 'its voucher paid: released');
+});
+
 test('Payroll dashboard: drafts past their date, runs not sent to Finance, remittances, the open period', async () => {
   const { as } = await demoSchool();
   const pay = await as('payroll.demo');
@@ -131,10 +170,14 @@ test('People day sheets: one caption for late work, a confirm before a record ch
     assert.match(src, /loadingSheet\(/, `${name}: the sheet says it is reading`);
     assert.match(src, /failedSheet\(/, `${name}: and says when it could not be read`);
   }
-  // HR Approve asks first and its label says so; the side sheet repeats the line's figure and title.
+  // HR Approve asks first and its label says so; the side sheet repeats the line's figure. The line says "leave";
+  // only the side sheet (opened by the one deciding) names the type, with the reason and certificate.
   assert.match(hr, /btn\('Approve…'/);
   assert.match(hr, /confirmDialog\(`Approve /);
-  assert.match(hr, /fig: requestFig\(r\),\s+title: requestTitle\(r\),[\s\S]+fig: requestFig\(r\),\s+title: requestTitle\(r\),/);
+  assert.match(hr, /fig: requestFig\(r\),\s+title: requestTitle\(r\),[\s\S]+fig: requestFig\(r\),\s+title: requestTitle\(r, true\),/);
+  const reqLine = hr.slice(hr.indexOf('function requestLine'), hr.indexOf('function requestPanel'));
+  assert.doesNotMatch(reqLine, /certificate|typeName|reason/, 'the line on the open sheet names no leave type, reason or certificate');
+  assert.doesNotMatch(hr, /typeWords\((u|a)\.typeName/, 'Coming up and "Others away then" say "on leave", never which leave');
   // Payroll: a remittance line opens its own side sheet (its own figure), not the run's.
   assert.match(pay, /opens: `remit-\$\{x\.runId\}`/);
   assert.match(pay, /id: `remit-\$\{x\.runId\}`,\s+fig: money\(x\.total\)/);
@@ -144,6 +187,12 @@ test('People day sheets: one caption for late work, a confirm before a record ch
   assert.match(me, /focusResult\(el\)/);
   const myDay = me.slice(me.indexOf('export async function meHomeView'), me.indexOf('export async function meAttendanceView'));
   assert.doesNotMatch(myDay.replace(/merf[A-Za-z]*|'merf'|MERF_REASON_MAX/g, ''), /MERF/, 'My day says "missing time entries", not MERF');
+  // A class that is over "ended" (not "done": nobody said it was taught); half the shift gone with no time in, the
+  // first button fixes today's record and Clock in is second.
+  assert.doesNotMatch(myDay, /' · done'|classes today are done/);
+  assert.match(myDay, /' · ended'/);
+  assert.match(myDay, /fixToday = from != null && to != null && to > from && nowMin >= \(from \+ to\) \/ 2/);
+  assert.match(myDay, /btn\("Fix today's DTR", \{ href: fixHref \}\)\} <button type="button" class="t-btn second" id="btn-in">Clock in<\/button>/);
 });
 
 test('People day sheets: one rule for dates, ages that name what they count from, one announcement per clock press', async () => {
@@ -162,6 +211,9 @@ test('People day sheets: one rule for dates, ages that name what they count from
   for (const [name, src] of [['HR', hr], ['Payroll', pay], ['My day', myDay]]) assert.doesNotMatch(src, /'day'\)\} ago|days ago|since it was finalized/, name);
   assert.match(myDay, /whenNote: `since \$\{dm\(x\.date\)\}`/);
   assert.match(myDay, /'paid'\} \$\{dm\(L\.payDate\)\}/);
+  // "paid" only once the pay went out: until then "not yet released · pay date 15 December".
+  assert.match(myDay, /unreleased \? 'not yet released'/);
+  assert.match(myDay, /unreleased = L && payAge >= 0 && L\.released === false/);
   // The passed-on intro: a full sentence in bold, then a lead-in; or the lead-in alone.
   assert.match(hr, /passedOn\('Set-up, whenever there is time:'/);
   assert.doesNotMatch(pay, /<strong>[^<]*:<\/strong>/, 'Payroll: the bold part is a sentence, not a lead-in');
