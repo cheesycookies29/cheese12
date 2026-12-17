@@ -28,6 +28,7 @@ import { registerStatementsRoutes } from './finance-statements.js';
 import { registerCashReportRoutes, bankKind, MDS_CODES } from './finance-cash-reports.js';
 import { registerPlanningRoutes } from './finance-planning.js';
 import { registerRoutingRoutes } from './finance-routing.js';
+import { dashboardFor } from './finance-dashboard.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -931,14 +932,13 @@ export function registerFinanceRoutes(route, ctx) {
       undeposited: d.finRcds.filter((r) => !r.deposit).length,
     };
   }
-  route('GET', '/api/finance/dashboard', 'finance:finance.view', ({ user }) => {
+  // The dashboard: the queue counts (the sidebar's badges and the tests read them), and the day sheet of the
+  // person's offices (server/finance-dashboard.js) in `day`.
+  route('GET', '/api/finance/dashboard', 'finance:finance.view', ({ user, campusId }) => {
     const d = data();
     const t = today();
     const year = fy();
-    const cash = S().funds.map((fund) => {
-      const b = fx.balances({ fund, code: (c) => c.startsWith('101') });
-      return { fund, name: fundName(fund), total: sum(Object.values(b), (x) => x.balance), accounts: Object.entries(b).filter(([, x]) => x.balance).map(([code, x]) => ({ code, title: fx.accountTitle(code), balance: x.balance })) };
-    });
+    const day = dashboardFor(fx, user, { campusId });
     const budget = ctx.financeBudget.utilization(year);
     const queue = {
       orsToObligate: d.finObligations.filter((o) => o.status === 'draft' && o.submitted).length,
@@ -959,11 +959,7 @@ export function registerFinanceRoutes(route, ctx) {
       depreciationDue: ctx.financeSupply.depreciationDue(),
     };
     const revenue = ctx.financeCash.revenueByMonth(year);
-    return {
-      year, today: t, lockedThrough: S().lockedThrough, cash, budget, queue, revenue,
-      permissions: financePermissions(user),
-      recent: d.finAudit.slice(-10).reverse(),
-    };
+    return { year, today: t, lockedThrough: S().lockedThrough, budget, queue, revenue, permissions: financePermissions(user), day };
   });
 
   registerBudgetRoutes(route, fx);

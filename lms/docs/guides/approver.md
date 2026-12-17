@@ -1,7 +1,7 @@
 ---
 id: approver
 title: The Approving Officer in ATLAS Finance
-summary: Approve the offices' PPMPs, the Annual Procurement Plan, purchase requests, awards on abstracts of quotations, purchase orders and disbursement vouchers (Box D) from the dashboard's Waiting for you list, and look up any document behind them
+summary: Approve the offices' PPMPs, the Annual Procurement Plan, purchase requests, awards on abstracts of quotations, purchase orders and disbursement vouchers (Box D) from the dashboard's Waiting for your approval list, on a desk or a phone, and look up any document behind them
 roles: approver
 apps: finance
 order: 64
@@ -29,17 +29,17 @@ Everything else in Finance you can open and read, so you can check a document be
 
 Try this with the demo school: sign in as `head.demo` (password `demo1234`).
 
-1. Open **Finance**. The **Dashboard** opens. **Waiting for you**, at the top, lists among others *1 voucher to approve (Box D)*, *1 PPMP to approve* and *1 purchase request to approve*. The cards below it show the cash in all funds, how much of the year's allotments is obligated, how much of the obligations is paid, and collections against the target.
+1. Open **Finance**. The **Dashboard** opens on one sheet, **Waiting for your approval**: first what is **Past the 3-day limit** (the Library's PPMP, a voucher for Box D, a purchase request and a disposal report), then what is **Within the limit** (a realignment). Each line has its amount on the left and, on the right, how long it has been with you. The sentence at the end says whether another office is holding documents past the limit. On the right: budget obligated, cash in all funds (and the NCA that lapses), and collections against the target.
 
 ![The approving officer's dashboard](approver-dashboard.jpg)
 
-2. Choose **1 voucher to approve (Box D)**. **Disbursement vouchers** opens on **For approval (Box D)**. Open the Agri-Pinoy Farm Supply voucher.
+2. Choose the voucher. A side sheet shows why it waits, who signed before you, and what is not in this voucher, with **Approve for payment** at the bottom. On a phone the sheet fills the screen; **Back** returns to the list. For this tour, choose **Open the voucher**: the Agri-Pinoy Farm Supply voucher opens.
 3. Read it before signing. In the boxes across the top, Box A (the requesting office) and Box C (the accountant) are done; Box D is yours. Choose the **Obligation** number to see the ORS and what is left on it. **Delivery** is the IAR that accepted the supplies, and **Amount** shows the gross, the taxes withheld and the net the supplier will receive.
 
 ![A voucher waiting for Box D](approver-dv-approve.jpg)
 
 4. Choose **Approve (Box D)**. The dialog repeats the net amount and the payee. Choose **Approve for payment**. The voucher goes to the cashier's **To pay** list.
-5. Go back to the **Dashboard** and choose **1 purchase request to approve**. Open the Registrar's request for security paper and toner. Check the purpose, the items and the estimated cost.
+5. Go back to the **Dashboard** and choose the purchase request, then **Open the request**: the Registrar's request for security paper and toner. Check the purpose, the items and the estimated cost.
 
 ![A purchase request waiting for approval](approver-pr.jpg)
 
@@ -49,6 +49,20 @@ Try this with the demo school: sign in as `head.demo` (password `demo1234`).
 ![Finding a supplier's documents](approver-find.jpg)
 
 ## How to…
+
+### Approve from your dashboard
+
+Made for a phone as much as a desk.
+
+1. Open **Finance**. **Waiting for your approval** lists every document waiting for you: vouchers (Box D), purchase requests, PPMPs, the APP, realignments, purchase orders, abstracts and disposals. **Past the 3-day limit** comes first, the longest held at the top.
+2. Choose a line. The side sheet says how long it has been with you and what it is; for a voucher, who signed before you; and, where it matters, what happens if it waits.
+3. Choose **Approve** at the bottom (its label names the document). The sheet says *Approved at* the time; choose **Close**, and the line is gone from your list.
+4. To send a PPMP back, choose **Return with a note**, write what is to be corrected, and choose **Send**. For a disposal report, **Do not approve** asks why in the same way.
+5. To read the whole document first, choose **Open the voucher** (or the request, the order) and approve on its screen.
+
+When nothing waits, the sheet says *Nothing waits for your approval.*
+
+![Approving from the phone: the side sheet of a procurement plan](approver-dashboard-phone.jpg)
 
 ### Approve a voucher (Box D)
 
@@ -158,7 +172,7 @@ The middle column says where each screen is in your sidebar: under **Your work**
 
 | Screen | In the sidebar | What it is for |
 |---|---|---|
-| Dashboard | Your work | **Waiting for you**: vouchers to approve (Box D), PPMPs, the APP, realignments, purchase requests, abstracts of quotations to award, purchase orders and disposals (IIRUP, IIRUSP) to approve; cash, budget and collections at a glance |
+| Dashboard | Your work | **Waiting for your approval**, past the 3-day limit first: vouchers (Box D), PPMPs, the APP, realignments, purchase requests, abstracts of quotations to award, purchase orders and disposals (IIRUP, IIRUSP), each with a side sheet to approve or return it; budget obligated, cash in all funds and collections at a glance |
 | Find a document | Your work | Look up any document by its number, a check number or a name |
 | Document tracking | Your work | Where each document is now and how long each office has had it; the ones sent to your office not yet received; the 300 held longest, with how many match in all (the CSV has them all) |
 | Card file | Your work | Suppliers, employees and officers, with what was paid to them (view) |

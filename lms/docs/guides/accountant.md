@@ -23,17 +23,17 @@ This guide is for the Chief Accountant and the accounting staff who keep the sch
 
 Try this with the demo school: sign in as `accountant.demo` (password `demo1234`).
 
-1. Open **Finance**. The **Dashboard** shows cash by fund, how much of the allotments is obligated and paid, and collections against the target. The **Waiting for you** box, at the top, lists what needs the accounting office: in the demo, *1 voucher to certify (Box C)*, *1 draft journal entry* and *1 cash advance past due for liquidation*.
+1. Open **Finance**. The **Dashboard** is one sheet, **Waiting for you**, in the order things are due: **Past due** (a cash advance 15 days past its liquidation date), **Waiting** (a draft journal entry and a voucher to certify, Box C) and **To close November** (the bank accounts to reconcile and the report of disbursements, FAR No. 4). Below a line are the vouchers your office certified that are not yet paid, and where each one is. On the right: the month the books are closed through, the entries posted this month, and the dates coming up.
 
 ![The accountant's dashboard with the Waiting for you list](accountant-dashboard.jpg)
 
-2. Choose **1 voucher to certify (Box C)**. The list opens on the **For certification (Box C)** tab. Choose the janitorial voucher for Kalinisan Multi-Purpose Cooperative.
+2. Choose **Voucher to certify, Box C**. A side sheet shows the three things you certify: whether cash covers it, whether the amount matches, and the attachments its kind of voucher needs. Choose **Certify on the voucher**: the janitorial voucher for Kalinisan Multi-Purpose Cooperative opens.
 3. Read the voucher. The boxes across the top show where it is (A requesting office, B accounting entry, C accountant, D approving officer, Paid, E received). Check the **Amount** (gross, taxes withheld, net) and the **Box B · Accounting entry**.
 
 ![A voucher waiting for Box C](accountant-dv-certify.jpg)
 
 4. Choose **Certify (Box C)**, tick *Cash available; subject to Authority to Debit Account (when applicable); supporting documents complete and amount claimed proper*, and choose **Certify**. The voucher now has its DV number and goes to the approving officer for Box D.
-5. Go back to the **Dashboard** and choose **1 draft journal entry**. Open the draft (an accrual of the month's water bill). Check that debits equal credits, then choose **Post**. It gets its JEV number.
+5. Go back to the **Dashboard** and choose **Draft journal entry to post**. The draft opens (an accrual of the month's water bill). Check that debits equal credits, then choose **Post**. It gets its JEV number.
 
 ![A draft journal entry ready to post](accountant-journal-draft.jpg)
 
@@ -57,6 +57,13 @@ Try this with the demo school: sign in as `accountant.demo` (password `demo1234`
 ![A fee schedule waiting for the accountant's approval](accountant-fee-schedule.jpg)
 
 ## How to…
+
+### Work from your dashboard
+
+1. Open **Finance**. **Waiting for you** lists what the accounting office does, in the order it is due: **Past due**, then **Waiting** (vouchers to certify, draft entries), then **To close** last month (bank accounts not reconciled, the FAR No. 4 not yet prepared).
+2. Choose a line. A voucher to certify or a cash advance opens a side sheet that says why it waits or is late, with the one next step at the bottom; the other lines open their screen. Press Esc, choose the cross, or on a phone **Back**, to return.
+3. Below the line, **Certified by your office, not yet paid** shows where each voucher is and for how long.
+4. On the right: **Books closed through** (and what can still be dated back), **Entries posted** this month against last month and whether the trial balance is in balance, and **Coming up** (the year end, the taxes withheld to remit). Under the sheet, **Month-end closing** opens each month into its steps; months in the same state are shown together. **Cash by fund** opens each fund into its bank accounts and the month each is reconciled through.
 
 ### Certify a voucher (Box C)
 
@@ -334,7 +341,7 @@ The middle column says where each screen is in your sidebar: under **Your work**
 
 | Screen | In the sidebar | What it is for |
 |---|---|---|
-| Dashboard | Your work | Cash by fund, budget utilization, collections, and **Waiting for you**: vouchers to certify, draft entries, overdue advances |
+| Dashboard | Your work | **Waiting for you**, in the order it is due: overdue advances, vouchers to certify, draft entries, last month's closing steps; vouchers certified and not yet paid; books closed through, entries posted, dates coming up; month-end closing and cash by fund |
 | Forms & downloads | Me | Finance's published forms for your account type, to download |
 | System → Document circulation | System | Finance's forms: upload, new versions with who and when, **Versions**, restore, retire (also under **Tools** on the ATLAS home page) |
 | Find a document | Your work | Type any document number (DV, JEV, ORS/BURS, PR, PO, IAR, RIS, O.R., RCD, LDDAP-ADA, property, PAR/ICS), a check number or a name |

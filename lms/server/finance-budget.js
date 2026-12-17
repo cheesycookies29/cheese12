@@ -278,10 +278,16 @@ export function registerBudgetRoutes(route, fx) {
   // lapses. A reversion of unused NCA (Dr Subsidy from National Government, Cr Cash – MDS) counts against what
   // lapsed. Checked when a fund 01 voucher is paid from the MDS account (finance-cash.js, payDv); to be
   // confirmed with the DBM's rules on NCA validity and the auditor.
+  const ncaUntil = (n) => (/^\d{4}-\d{2}-\d{2}$/.test(n.validUntil || '') ? n.validUntil : `${n.date.slice(0, 4)}-12-31`);
   function ncaLapse(onDate) {
-    const until = (n) => (/^\d{4}-\d{2}-\d{2}$/.test(n.validUntil || '') ? n.validUntil : `${n.date.slice(0, 4)}-12-31`);
-    const ncas = D().finNcas.filter((n) => n.date <= onDate).map((n) => ({ no: n.no, date: n.date, until: until(n), left: n.amount }));
+    const { ncas, reverted } = ncaUse(onDate);
     if (!ncas.some((n) => n.until < onDate)) return { lapsed: 0, expired: [] };
+    const expired = ncas.filter((n) => n.until < onDate && n.left > 0);
+    return { lapsed: Math.max(0, round2(sum(expired, (n) => n.left) - reverted)), expired };
+  }
+  // Each NCA received by onDate with what is still unused of it (payments use the NCA that expires first).
+  function ncaUse(onDate) {
+    const ncas = D().finNcas.filter((n) => n.date <= onDate).map((n) => ({ no: n.no, date: n.date, until: ncaUntil(n), amount: n.amount, left: n.amount }));
     const flows = [];
     let reverted = 0;
     for (const j of D().finJournals) {
@@ -307,8 +313,7 @@ export function registerBudgetRoutes(route, fx) {
       }
       other = round2(other - out);
     }
-    const expired = ncas.filter((n) => n.until < onDate && n.left > 0);
-    return { lapsed: Math.max(0, round2(sum(expired, (n) => n.left) - reverted)), expired };
+    return { ncas, reverted };
   }
   // Refuses a fund 01 payment from the MDS account dated after an NCA expired, when it would pay out what lapsed.
   fx.checkNcaValidity = (d, date, cash) => {
@@ -460,7 +465,32 @@ export function registerBudgetRoutes(route, fx) {
       return { cls: c.id, label: c.label, allotment: allot, obligations: ob, disbursements: disb, unobligated: round2(allot - ob), unpaid: round2(ob - disb) };
     }).filter((r) => r.allotment || r.obligations);
   }
-  fx.ctx.financeBudget = { utilization };
+  // The dashboard (server/finance-dashboard.js): the NCAs still valid on a date with what is unused of
+  // each (what lapses on its validity date unless it is paid out before then), and whether the allotments
+  // on an obligation request cover it, with the same two checks as Box B, without refusing.
+  function ncaOpen(onDate) {
+    const { ncas } = ncaUse(onDate);
+    const year = onDate.slice(0, 4);
+    return { received: sum(D().finNcas.filter((n) => n.date.startsWith(year)), (n) => n.amount), open: ncas.filter((n) => n.until >= onDate && n.left > 0).map(({ no, until, amount, left }) => ({ no, until, amount, left })) };
+  }
+  function coverage(o) {
+    const need = {};
+    for (const l of o.lines) need[l.allotmentId] = round2((need[l.allotmentId] || 0) + l.amount);
+    return Object.entries(need).map(([id, amount]) => {
+      const a = fx.byId(D().finAllotments, id);
+      if (!a) return { allotmentId: id, missing: true, amount, covered: false, free: 0, short: amount };
+      const used = allotmentUsed(a, o.id);
+      const free = round2(a.amount - used);
+      let share = null;
+      if (distributed(a)) {
+        const s = allocationOf(a, o.id).offices.find((x) => x.office === (o.office || ''));
+        share = { office: o.office || '', officeName: s?.officeName || fx.office(o.office)?.name || o.office || '', allocated: s?.allocated || 0, obligated: s?.obligated || 0, balance: s ? s.balance : 0 };
+      }
+      const room = share ? Math.min(free, share.balance) : free;
+      return { allotmentId: a.id, ref: a.ref || a.kind, fund: a.fund, cls: a.cls, pap: a.pap, papName: fx.S().paps.find((p) => p.code === a.pap)?.name || '', allotment: a.amount, obligated: used, free, share, amount, covered: amount <= room + 0.001, short: round2(Math.max(0, amount - room)) };
+    });
+  }
+  fx.ctx.financeBudget = { utilization, ncaOpen, coverage };
 
   // SAAODB (FAR No. 1): by PAP and class.
   route('GET', '/api/finance/budget/saaodb', 'finance:finance.view', ({ query }) => {
