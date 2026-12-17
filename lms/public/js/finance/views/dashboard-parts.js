@@ -23,8 +23,15 @@ export function daySheet(s, done = '') {
     : '';
   const passed = s.passed.map((p) => passedOn(html`${p.strong ? html`<strong>${p.strong}</strong> ` : ''}${p.intro}`, p.lines.map(lineOf)));
   const link = (n) => (n.link ? html` <a class="t-more" href="${n.link.href}">${n.link.label}</a>` : '');
-  const notes = s.notes.map((n) => (n.late
-    ? note(html`<strong>${n.strong}</strong> ${n.text}${link(n)}`)
+  // A warning (the NCA that lapses) takes the colour of the one rule for due dates: red on the day, amber within
+  // 7 days, plain before; its words say when.
+  const warnNote = (n) => {
+    const text = html`<strong>${n.strong}</strong> ${n.text}${link(n)}`;
+    if (n.tone === 'late') return note(text);
+    return n.tone === 'soon' ? html`<p class="t-note soon"><span>${text}</span></p>` : note(text, { late: false });
+  };
+  const notes = s.notes.map((n) => (n.warn
+    ? warnNote(n)
     : n.rule
       ? html`<hr class="t-sheet-rule" /><p class="t-sub">${n.strong ? html`<strong>${n.strong}</strong> ` : ''}${n.text}${link(n)}</p>`
       : html`<p class="t-clear">${n.strong ? html`<strong>${n.strong}</strong> ` : ''}${n.text}${link(n)}</p>`));
@@ -57,7 +64,7 @@ const soonTail = (detail, soon) => {
   return html`${detail.slice(0, at)} · <span class="t-soon">${detail.slice(at + 3)}</span>`;
 };
 const rowTitle = (r) => (r.key != null ? html`${key(r.key)}${r.title}` : r.title);
-const rowDetail = (r) => (r.flag ? html`${r.detail}${r.detail ? ' · ' : ''}<span class="t-flag">${r.flag}</span>` : r.detail || '');
+const rowDetail = (r) => (r.flag ? html`${r.detail}${r.detail ? ' · ' : ''}<span class="t-flag ${r.flagTone === 'soon' ? 'soon' : ''}">${r.flag}</span>` : r.detail || '');
 const meterRow = (m) => html`<div class="t-row has-meter"><span><strong>${m.title}</strong>${m.detail ? html`<small>${m.detail}</small>` : ''}</span><span class="t-n">${m.n}</span></div>${meter(m.part, m.whole, m.label)}`;
 
 export function part(p) {

@@ -9,6 +9,11 @@ order: 2
 
 ## December 2026
 
+### Finance dashboard: ages first, colours that mean one thing (17 December)
+- Work on its way to you, sent up or certified and not yet paid now reads like your own lines: how long first, then since when (*25 days*, *since 22 November*), and the office that has it at the end of the line. Vouchers to certify and draft entries say since when too. See [Cashier](cashier#work-from-your-dashboard), [Accountant](accountant), [Budget officer](budget-officer), [Supply officer](supply-officer).
+- Amber on the Finance dashboard now only means due in the next 7 days: steps not yet done, a plan over its allocation, collections short of the target and the storeroom note are plain. The NCA that lapses is amber in its last 7 days and red on the day.
+- The line under your greeting (role, campus, fiscal year, time) stays the same while the page reads and if it cannot be read. After you approve or certify, the top of the list reads *Approved DV 01-2026-11-0001 · ₱124,300.00* or *Certified and obligated ORS … · ₱185,000.00*. **Collected today** links to **All N** of the day's receipts.
+
 ### Dashboards: one rule for dates, and a result you can see (17 December)
 - **One rule for dates on every dashboard:** amber when something is due in the next 7 days, red on the day and after; gold on **Coming up** means the next 7 days too. Amber no longer marks work that is only old. Every wait says what it counts from (*25 days · since 22 November*, *filed 13 December*, *paid 15 December*), and its side sheet says the same.
 - **After an action in a side sheet** (approve, return, obligate, add seats, a grade decision), ATLAS asks over the open side sheet, so **Cancel** keeps it; then the side sheet closes and the top of your list says what you did, with the document and the amount. **Return with a note…** and **Do not approve…** ask for the note in a window. See [Approving officer](approver#approve-from-your-dashboard) and [Dean](dean).

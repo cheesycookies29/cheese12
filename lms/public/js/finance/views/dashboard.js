@@ -7,7 +7,7 @@ import { api } from '../../api.js';
 import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { html, mount, fmtDate, confirmDialog, modal } from '../../ui.js';
-import { clickableRows, can } from '../state.js';
+import { clickableRows, can, fy } from '../state.js';
 import { ROLES } from '/shared/roles.js';
 import { dash, head, grid, col, rail, btn, wireLayers, redraw, loadingSheet, failedSheet } from '../../dash.js';
 import { daySheet, moreSheet, deskBlock, deskBelow, sidePanel } from './dashboard-parts.js';
@@ -29,28 +29,32 @@ const onlyApproves = () => {
 // again (convention: the sheet closes, the page is redrawn, the result line takes the focus).
 let lastDone = '';
 
+// The head of the page, the same while it reads, if it cannot be read, and once it is read: the greeting and the line
+// under it (role · campus · fiscal year · as of the time), all from what the browser knows before it asks the server.
+function pageTop(now = new Date()) {
+  const title = `${greeting(now)}, ${String(ctx.user?.name || '').split(/\s+/)[0]}`;
+  const context = [ROLES[ctx.user?.role]?.label, ctx.info?.campusName, `Fiscal year ${fy()}`, `as of ${clock(now)}, ${WEEKDAYS[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`].filter(Boolean).join(' · ');
+  return { title, context, sheetTitle: onlyApproves() ? 'Waiting for your approval' : 'Waiting for you' };
+}
+
 export async function dashboardView(el, _params, query = {}) {
-  // While the page reads, and if it cannot be read: the greeting, the context line (role · campus) and the sheet's
-  // title stay as the page will have them, with words in the sheet.
-  const title = (name) => `${greeting(new Date())}, ${String(name || '').split(/\s+/)[0]}`;
-  const early = { context: [ROLES[ctx.user?.role]?.label, ctx.info?.campusName].filter(Boolean).join(' · '), sheetTitle: onlyApproves() ? 'Waiting for your approval' : 'Waiting for you' };
-  mount(el, loadingSheet(title(ctx.user?.name), early));
+  const top = pageTop();
+  mount(el, loadingSheet(top.title, top));
   let res;
   try {
     res = await api.get('/api/finance/dashboard');
   } catch (e) {
-    mount(el, failedSheet(title(ctx.user?.name), e.message || '', early));
+    if (e?.status === 401) throw e; // signed out: the app frame asks to sign in again
+    // A plain sentence, never the server's own message: the head stays as it was.
+    mount(el, failedSheet(top.title, e?.status ? '' : 'ATLAS could not reach the server', top));
     return () => {};
   }
   const done = lastDone;
   lastDone = '';
   const d = res.day;
-  const now = new Date(d.now);
-  const first = String(d.who.name || ctx.user?.name || '').split(/\s+/)[0];
-  const context = [d.who.role, d.who.campus, `Fiscal year ${res.year}`, `as of ${clock(now)}, ${WEEKDAYS[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`].filter(Boolean).join(' · ');
   const action = d.head ? btn(d.head.label, { href: d.head.href, second: !d.head.primary }) : '';
   mount(el, dash(
-    head({ title: `${greeting(new Date())}, ${first}`, context, actions: action }),
+    head({ title: top.title, context: top.context, actions: action }),
     grid(
       col(daySheet(d.sheet, done), deskBelow(d.below, d.offices.length > 1)),
       d.rail.length ? rail(d.rail.map((b) => deskBlock(b))) : '',
@@ -106,8 +110,8 @@ async function act(p, b, spec) {
   const buttons = [...p.querySelectorAll('.t-panel-foot button, .t-panel-foot a')];
   buttons.forEach((x) => (x.disabled = true));
   try {
-    await api.post(spec.post, spec.body || {});
-    return spec.done;
+    const res = await api.post(spec.post, spec.body || {});
+    return doneWords(spec, res);
   } catch (e) {
     buttons.forEach((x) => (x.disabled = false));
     err.textContent = e.message || 'That did not go through.';
@@ -115,6 +119,14 @@ async function act(p, b, spec) {
     b.focus();
     return '';
   }
+}
+
+// The result line: "{form} {no}" in it are the document's number as the endpoint gives it back once the record is
+// changed (an obligation request is numbered when it is obligated); without them, the words that name it otherwise.
+function doneWords(spec, res) {
+  let missing = false;
+  const text = String(spec.done || '').replace(/\{(\w+)\}/g, (_, k) => (res?.[k] ? String(res[k]) : ((missing = true), '')));
+  return missing ? spec.doneElse || text : text;
 }
 
 // The question with a note (as the dean's "Return to the teacher…"): the note field, what follows, and the

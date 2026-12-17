@@ -96,7 +96,8 @@ test('approver: only documents to approve, the 3-day limit, an approval from the
   assert.equal(panel.actions[1].label, 'Return with a note…');
   assert.ok(panel.actions[1].ask.title && panel.actions[1].ask.ok && panel.actions[1].ask.text);
   // What the sheet says once it is done names the document and the amount.
-  assert.match(panel.actions[0].done, /^Approved PPMP-.* · ₱25,000\.00\.$/);
+  assert.equal(panel.actions[0].done, `Approved ${f.plan.no} of the College of Computing Studies · ₱25,000.00. The office can now raise purchase requests against it.`);
+  assert.match(panel.actions[1].done, /^Returned PPMP-\S+ · back to .+ as a draft, with your note\.$/);
   assert.equal(panel.actions.filter((a) => a.primary).length, 1, 'one primary action');
   // Approving changes the record at once: the button asks first, naming the plan and its amount.
   assert.ok(panel.actions[0].label.endsWith('…'));
@@ -148,17 +149,38 @@ test('budget: Box B with its coverage in the side sheet; a person with every off
   const ors = day.sheet.items.find((i) => i.kind === 'obligate');
   assert.ok(ors, 'the obligation request waits for Box B');
   assert.equal(ors.amount, 2400);
-  assert.equal(ors.when, 'covered');
+  // The age first (under a day, in hours, with no note); whether the allotment covers it is said in the detail.
+  assert.equal(ors.when, 'under an hour');
+  assert.equal(ors.whenNote, '');
+  assert.equal(ors.tone, '');
+  assert.match(ors.detail, /has ₱[\d,.]+ free$/);
   assert.equal(day.sheet.caps.waiting, 'To certify');
   const panel = day.panels.find((p) => p.id === ors.panel);
-  assert.equal(panel.actions.find((a) => a.primary).post, `/api/finance/obligations/${po.ors.id}/obligate`);
+  const certify = panel.actions.find((a) => a.primary);
+  assert.equal(certify.post, `/api/finance/obligations/${po.ors.id}/obligate`);
+  // The result line names the document by the number the endpoint gives it once obligated (convention: "<Verb> <item> · <figure>.").
+  assert.equal(certify.done, 'Certified and obligated {form} {no} · ₱2,400.00.');
+  assert.equal(certify.doneElse, 'Certified and obligated the request for Bicol Office Depot, Inc. · ₱2,400.00.');
+  const obligated = await f.budget.post(certify.post, certify.body);
+  assert.ok(obligated.form && obligated.no, 'the endpoint answers with the form and its new number');
   // The rail is at most three blocks.
   assert.ok(day.rail.length <= 3);
 
   // The supply officer does not get the budget's line, nor its action.
   const supplyDay = await dayOf(f.supply);
   assert.ok(!supplyDay.sheet.items.some((i) => i.kind === 'obligate'));
+  // Sent up, not yet approved: the age first, the day it counts from, and where it is now in the detail.
+  const up = supplyDay.sheet.passed.flatMap((p) => p.lines).find((l) => l.title === `PO ${po.no}`);
+  assert.ok(up, 'the obligated order waits for the head');
+  assert.doesNotMatch(up.when, /^with /);
+  assert.match(up.detail, / · with the /);
   assert.ok(!supplyDay.panels.some((p) => p.actions.some((a) => a.post?.includes('/obligate'))));
+  // Amber only for a date due within 7 days: nothing on any office's sheet, desk or side sheets is amber otherwise.
+  for (const who of [f.acct, f.budget, f.supply, f.head, f.cash, f.admin]) {
+    const d = await dayOf(who);
+    const soon = JSON.stringify({ items: d.sheet.items.filter((i) => i.tone === 'soon'), rail: d.rail, below: d.below, panels: d.panels }).match(/"tone":"soon"/g) || [];
+    assert.equal(soon.length, 0, `${d.offices}: no amber but for a due date`);
+  }
   // A delivery due in 10 days is plain on "Coming up": gold only within the 7 days of the one rule for due dates.
   const coming = supplyDay.rail.find((b) => b.id === 'supply-dates')?.parts[0].dates.find((x) => x.title.includes(po.no));
   assert.ok(coming, 'the delivery date is on the supply officer\'s Coming up');
@@ -198,6 +220,8 @@ test('several collectors: "Collected today" is the office\'s total, with the per
   const block = (day) => day.rail.find((b) => b.id === 'collected');
   const mine = block(await dayOf(f.cash));
   assert.equal(mine.parts[0].val.value, '₱150.00');
+  // "All N": the day's receipts, as Official receipts lists them for the date.
+  assert.deepEqual(mine.link, { href: `#/receipts?date=${TODAY}`, label: 'All 1' });
   assert.ok(!mine.parts.some((p) => p.say?.text.startsWith('By you')), 'the only collector: no share to say');
   const admin = block(await dayOf(f.admin));
   assert.equal(admin.parts[0].val.value, '₱150.00', 'the office\'s total, not the administrator\'s own receipts');
