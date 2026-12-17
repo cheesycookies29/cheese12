@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup } from './support.js';
-import { rollWords } from '../public/js/portal/views/home-words.js';
+import { rollWords, meetsWords, monthsWords } from '../public/js/portal/views/home-words.js';
 
 const TODAY = '2026-12-17'; // a Thursday: IT210 A meets today; 24 December is a no-class day in the demo school
 const status = (code) => (err) => err.status === code;
@@ -140,4 +140,17 @@ test('the teacher\'s Today words: missing rolls earlier this week and today\'s, 
   assert.equal(rollWords({ ...base, missedRolls: [{}, {}], untaken: [{}, {}] }), 'Attendance is missing for 2 meetings earlier this week, and today\u2019s rolls are still to take.');
   assert.equal(rollWords({ ...base, missedRolls: [{}] }), 'Attendance is missing for 1 meeting earlier this week.');
   assert.equal(rollWords({ classes: [], rolls: [] }), '', 'no class, no words');
+});
+
+test('class times and the month of a date list read in words on the Learn home', () => {
+  // Days in full and one AM/PM when both ends share it ("9:00 to 10:30 AM", never "Mon/Wed 9:00 AM–10:30 AM").
+  assert.equal(meetsWords([{ day: 3, start: '09:00', end: '10:30' }, { day: 1, start: '09:00', end: '10:30' }]), 'Monday and Wednesday, 9:00 to 10:30 AM');
+  assert.equal(meetsWords([{ day: 6, start: '08:00', end: '10:00' }]), 'Saturday, 8:00 to 10:00 AM');
+  assert.equal(meetsWords([{ day: 2, start: '11:00', end: '13:00' }, { day: 4, start: '11:00', end: '13:00' }, { day: 5, start: '13:00', end: '16:00' }]), 'Tuesday and Thursday, 11:00 AM to 1:00 PM; Friday, 1:00 to 4:00 PM');
+  assert.equal(meetsWords([]), '');
+  // The gold numerals show the weekday, so the block's head names the month once.
+  assert.equal(monthsWords(['2026-12-24', '2026-12-31']), 'December');
+  assert.equal(monthsWords(['2026-12-30', '2027-01-04']), 'December and January');
+  assert.equal(monthsWords(['2026-11-30', '2026-12-10', '2027-01-04']), 'November to January');
+  assert.equal(monthsWords([]), '');
 });
