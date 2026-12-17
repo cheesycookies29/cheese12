@@ -646,6 +646,50 @@ export function addDemo(data, today, files = null) {
       if (Object.keys(records).length) add('attendance', { sectionId: s.id, date, takenBy: t?.name || 'Registrar', updatedAt: now, records });
     });
   }
+  // No randomness from here to the news (the rest of the demo stays as it was): IT201 A's reading for
+  // next week, kept hidden with the week 4 lesson; and in PE101 A a fitness log that closed three
+  // days ago, which Kevin did not hand in (his aunt sees it as missing; Carlo is the one doing well).
+  // IT201 A also has a pre-test that closed last week, its results now shown (one student missed it),
+  // and a long quiz still a draft.
+  const pre = add('assignments', {
+    sectionId: sec.id, kind: 'quiz', typeId: typeId('short-quiz'), title: 'Pre-test: Programming 1 review', instructions: 'Fifteen minutes, one attempt: what you remember from Programming 1. Results are shown once it closes.',
+    opensAt: `${addDays(today, -10)}T08:00`, dueAt: `${addDays(today, -8)}T23:59`, published: true, allowLate: false,
+    quiz: { timeLimit: 15, attempts: 1, shuffle: false, showResults: 'after_close' },
+    questions: [
+      Q('single', 'Which of these repeats a block of code?', 1, { options: [opt('for', true), opt('if'), opt('return')] }),
+      Q('truefalse', 'A function can give back a value with return.', 1, { answer: true }),
+      Q('short', 'Which two characters start a one-line comment in JavaScript?', 1, { answers: ['//'] }),
+      Q('multiple', 'Which of these are data types in JavaScript?', 2, { options: [opt('Number', true), opt('String', true), opt('Boolean', true), opt('Folder')] }),
+    ],
+  });
+  pre.points = quizPoints(pre.questions);
+  {
+    const [loop, fn, comment, types] = pre.questions;
+    const good = { [loop.id]: loop.options[0].id, [fn.id]: true, [comment.id]: '//', [types.id]: types.options.slice(0, 3).map((o) => o.id) };
+    inClass(sec).slice(0, -1).forEach((st, i) => {
+      const answers = { ...good };
+      if (st !== S.carlo && i % 3 === 1) answers[comment.id] = '/*';
+      if (st !== S.carlo && i % 4 === 2) answers[types.id] = [types.options[0].id, types.options[3].id];
+      if (st !== S.carlo && i % 5 === 3) answers[loop.id] = loop.options[1].id;
+      addAttempt(pre, st, answers, {}, `${addDays(today, -9 + (i % 2))}T0${1 + (i % 6)}:20:00.000Z`);
+    });
+  }
+  add('assignments', {
+    sectionId: sec.id, kind: 'quiz', typeId: typeId('long-quiz'), title: 'Long quiz 1: Collections and testing', instructions: 'Thirty minutes, one attempt. Covers weeks 2 and 3.',
+    opensAt: `${addDays(today, 26)}T08:00`, dueAt: `${addDays(today, 26)}T17:00`, published: false, allowLate: false,
+    quiz: { timeLimit: 30, attempts: 1, shuffle: true, showResults: 'after_close' }, points: 4,
+    questions: [Q('single', 'Which collection looks up a value by its key?', 2, { options: [opt('A map', true), opt('A list'), opt('A set')] }), Q('truefalse', 'A test that passes proves the program has no bugs.', 2, { answer: false })],
+  });
+  add('resources', { sectionId: sec.id, kind: 'link', url: 'https://developer.mozilla.org/en-US/docs/Web/API/File_API', category: 'link', title: 'Week 4 reading: the File API', description: 'For next week: published with the week 4 lesson.', published: false, order: ++order, createdBy: T.maria.name });
+  const log = add('assignments', { sectionId: cur.PE101A.id, kind: 'task', typeId: typeId('task'), title: 'Fitness log: weeks 1 and 2', instructions: 'Write down each day you exercised for at least 30 minutes, what you did and for how long, and hand in the log.', opensAt: '', dueAt: `${addDays(today, -3)}T23:59`, points: 10, allowLate: false, published: true });
+  inClass(cur.PE101A).filter((st) => st !== S.kevin).forEach((st, i) => {
+    if (i % 6 === 5) return; // a few more did not hand it in
+    const scored = i % 3 !== 2;
+    add('submissions', {
+      assignmentId: log.id, studentId: st.id, text: 'Mon: brisk walk, 30 min · Wed: jogging, 35 min · Sat: basketball, 1 hour', link: '', submittedAt: `${addDays(today, -4 - (i % 3))}T12:30:00.000Z`, late: false, attempts: 1,
+      score: scored ? 7 + (i % 4) : null, feedback: scored ? 'Keep it up.' : '', gradedAt: scored ? now : null, gradedBy: scored ? T.ana.name : undefined,
+    });
+  });
 
   // ----- School news and events -----
   const everyone = [...Object.values(S), ...crowd];

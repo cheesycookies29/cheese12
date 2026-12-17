@@ -316,10 +316,10 @@ test('the demo fills some catalog forms and leaves the rest awaiting; removing i
   const forms = env.db.data.forms;
   // Both states in the demo.
   const filled = forms.filter((f) => f.demoFill);
-  assert.deepEqual(filled.map((f) => f.tag).sort(), ['T-10', 'T-16', 'T-17', 'T-32', 'T-34', 'T-49', 'T-50', 'T-51', 'T-52', 'T-60', 'T-61']);
+  assert.deepEqual(filled.map((f) => f.tag).sort(), ['T-10', 'T-16', 'T-17', 'T-32', 'T-34', 'T-49', 'T-50', 'T-51', 'T-52', 'T-60', 'T-61', 'T-62']);
   assert.ok(filled.every((f) => f.id === before[f.tag] && f.versions.length && f.versions.every((v) => v.demo)), 'the catalog\'s own records, filled');
   assert.equal(forms.find((f) => f.tag === 'T-61').status, 'draft', 'the shifting form is still a draft');
-  assert.equal(forms.filter((f) => f.status === 'awaiting').length, 60 - 11);
+  assert.equal(forms.filter((f) => f.status === 'awaiting').length, 60 - 12);
   // The old travel order is a retired demo form beside the catalog's travel order, still awaiting.
   assert.deepEqual(forms.filter((f) => f.tag === 'T-53').map((f) => [f.status, Boolean(f.demo)]).sort(), [['awaiting', false], ['retired', true]]);
   assert.match(forms.find((f) => f.tag === 'T-53' && f.demo).description, /current travel order form/);
@@ -342,7 +342,7 @@ test('the demo fills some catalog forms and leaves the rest awaiting; removing i
   assert.ok(blobs.every((b) => !env.api.forms.blobs.exists(b)), 'the demo\'s files are gone');
   // Adding the demo again works the same.
   await admin.post('/api/admin/demo', {});
-  assert.equal(env.db.data.forms.filter((f) => f.demoFill).length, 10, 'T-34 has the school\'s own file now: the demo adds its copy as a form of its own');
+  assert.equal(env.db.data.forms.filter((f) => f.demoFill).length, 11, 'T-34 has the school\'s own file now: the demo adds its copy as a form of its own');
   assert.ok(env.db.data.forms.some((f) => f.demo && f.title === 'Cash advance request' && !f.tag));
   await admin.del('/api/admin/demo');
   assert.equal(env.db.data.forms.length, 60);

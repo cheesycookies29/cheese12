@@ -866,6 +866,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     ctx.financeRouting.removeDemo(); // the old demo's Finance attachments (their files), before the Finance demo goes
     addFinanceDemo(db.data, ctx);
     addFeesDemo(db.data, ctx); // fee schedules, assessments and orders of payment: after Finance's (its fee list, the cashier's booklet)
+    ctx.addEvaluationExportsDemo?.(); // the faculty evaluation export's log: after the fees demo, which says who is officially enrolled
     ctx.financeRouting.addDemo(demoPdf); // files on a few Finance documents and the vouchers' routing (server/finance-routing.js)
     documents.addDemo({ pdf: demoPdf, docx: demoDocx });
     recruitment.addDocsDemo(demoPdf); // applicants' demo documents (generated PDFs), encrypted like the rest

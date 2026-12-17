@@ -26,7 +26,7 @@ Sign in as `dean.demo` (password `demo1234`). You are Elena Cruz, Dean of the Co
 
 ### 1. See what is waiting
 
-1. Open the **Academic** tile. The **Dashboard** shows, under **Waiting for you**, the grade sheet of **GE101 A** to approve (under **Late**: its term has ended, and the registrar cannot post it until you decide), an INC completion and an old-records batch to decide, and the draft BSED curriculum to finish. Beside it are the students in trouble (a general average of 5.00 reads *failing*, in red; one worse than passing but better than 5.00 reads *below passing*, in plain text), the faculty load and the dates coming up.
+1. Open the **Academic** tile. The **Dashboard** shows, under **Waiting for you**, the grade sheet of **GE101 A** to approve (under **Late**: its term has ended, and the registrar cannot post it until you decide), an INC completion, a grade change and an old-records batch to decide, and the draft BSED curriculum to finish. Beside it are the students in trouble (a general average of 5.00 reads *failing*, in red; one worse than passing but better than 5.00 reads *below passing*, in plain text), the faculty load and the dates coming up.
 
 ![The dean's dashboard](dean-dashboard.jpg)
 
@@ -43,7 +43,7 @@ Sign in as `dean.demo` (password `demo1234`). You are Elena Cruz, Dean of the Co
 
 ### 3. Approve an INC completion
 
-1. Open **Grade changes**. The **Waiting** tab shows an INC completion in BA101, asked for by the registrar, with the reason *Submitted the missing case study on time.*
+1. Open **Grade changes**. The **Waiting** tab shows an INC completion in BA101, asked for by the registrar, with the reason *Submitted the missing case study on time.*, and a rectification in IT102 (a quiz left out of the class standing). **All** shows the earlier ones too: two approved and one rejected, each with who decided it and, for the rejected one, why.
 2. Choose **Approve**. The student's record now shows the grade instead of INC.
 
 You can also decide it from the dashboard: choose **INC completion: BA101, Ivan Ramirez**, then **Approve…** or **Reject…** in the side sheet. Once you confirm, a line at the top of **Waiting for you** says what changed (*Approved the INC completion for Ivan Ramirez, BA101 · INC to 2.25.*).

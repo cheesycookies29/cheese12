@@ -9,6 +9,9 @@ order: 2
 
 ## December 2026
 
+### A fuller demo school (17 December)
+- **Learn, Academic and the Admin panel:** the faculty evaluation export has a log of three exports (last term's, a trial file, a count of everyone enrolled); **Grade changes** has changes waiting, approved and rejected; Carlo has a released and a cancelled document request beside his waiting one; Academic's **Forms & downloads** has the change of grade form, the adding or dropping form and the scholarship application, and Learn's a consent form for off-campus activities; in IT201 A a closed pre-test shows its results, a long quiz and a reading wait as drafts; and Kevin's fitness log in PE101 A is missing, so his aunt sees work past its due date. See [Registrar](registrar#export-the-faculty-evaluation-list), [Dean](dean) and [Parent](parent).
+
 ### Dashboards, after review: one rule for dates, your whole day on the home page, actions on what you saw (17 December)
 **Dates and words**
 - **One rule for dates on every dashboard:** amber when something is due today or in the next 7 days, red once its date has passed; work due today is not late yet (it says *due today*, in amber). Work that is only old, a plan over its allocation or collections short of the target are plain. Every line says how long first, then what it counts from (*25 days · since 22 November*, *in 21 days · closes 7 January*, *filed 13 December*), and its side sheet says the same. Dates and times are Philippine time, whatever your computer is set to.

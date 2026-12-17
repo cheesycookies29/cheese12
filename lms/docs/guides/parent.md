@@ -18,7 +18,7 @@ What you need:
 
 To sign in:
 
-1. Open the ATLAS home page and sign in. **Your children**, on the right, gives each one's running grade (*91.9%*) and attendance; The sheet beside them is **Worth a look**, as in Learn, with Learn's captions (*Behind in class*, *Due in the next week*); your children's requests that wait for the school are below the line, under *With the school:*.
+1. Open the ATLAS home page and sign in. **Your children**, on the right, gives each one's running grade (*93.4%*) and attendance; The sheet beside them is **Worth a look**, as in Learn, with Learn's captions (*Behind in class*, *Due in the next week*); your children's requests that wait for the school are below the line, under *With the school:*.
 2. Under **Your systems**, choose **Learn**.
 
 Your name at the top right opens a menu with **Change password** and **Sign out**. The **?** button opens these guides.
@@ -51,7 +51,7 @@ Try this with the demo school: sign in as `parent.demo` (password `demo1234`). Y
 ### Check how your student is doing this term
 
 1. In the sidebar, choose **Your students**.
-2. Read **Worth a look**. ATLAS lists, for each student, a request waiting on the school, work past its due date, a class below the passing grade, absences and times late, and what is due in the next week. It shows only what the school shares with you. The last sentence says what is clear, for example *Every activity due so far is handed in, and nobody was absent.*
+2. Read **Worth a look**. ATLAS lists, for each student, a request waiting on the school, work past its due date, a class below the passing grade, absences and times late, and what is due in the next week. It shows only what the school shares with you. The last sentence says what is clear, for example *Nobody was absent.* (with the demo school, Kevin has a fitness log past its due date, so that is under **Behind in class** instead; Carlo is up to date).
 3. Choose a line for the details in a side sheet. Its first sentence says why the line is there: the activity and its due date, or the days your student was absent or late (*Late twice in PE101 A, on Saturday 28 November and Saturday 5 December; never absent.*).
 4. On the right, read each student's running grade and attendance. Choose the student's page (for example **Carlo's page**) for everything shared with you.
 

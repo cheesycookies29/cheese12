@@ -148,6 +148,40 @@ export function addAcademicDemo(data, { P, C, past, S, crowd, person, main, rand
     add('gradeChanges', { recordId: incRec.id, studentId: incStudent.id, courseCode: incRec.courseCode, termName: past.name, kind: 'inc', from: { percent: null, grade: null, remark: 'inc' }, to: { percent: 86, grade: equivalent(86, scale).grade, remark: 'passed', passed: true }, reason: 'Submitted the missing case study on time.', status: 'pending', requestedBy: REG, requestedById: reg?.id || null, createdAt: daysAgo(3) });
     log(`Requested INC completion for ${incRec.courseCode}: Submitted the missing case study on time.`, incStudent.id, daysAgo(3));
   }
+  // More of the registrar's requests, decided by the dean or waiting for her: a rectification approved
+  // (the record now has the corrected grade, the old one in its history), one rejected (the record is
+  // unchanged), and one more waiting. No randomness here: the rest of the demo stays as it was.
+  {
+    const reg = data.users.find((u) => u.demo && u.username.startsWith('registrar.demo'));
+    const recordOf = (st, code) => st && data.academicRecords.find((r) => r.demo && r.studentId === st.id && r.courseId === C[code].id && r.remark !== 'inc');
+    const grade = (pct) => {
+      const eq = equivalent(pct, scale);
+      return { percent: pct, grade: eq.grade, remark: eq.passed ? 'passed' : 'failed', passed: eq.passed };
+    };
+    const change = (r, toPct, reason, status, asked, decided = null, note = '') => {
+      if (!r || data.gradeChanges.some((c) => c.recordId === r.id)) return;
+      const from = { percent: r.percent, grade: r.grade, remark: r.remark };
+      const to = grade(toPct);
+      add('gradeChanges', {
+        recordId: r.id, studentId: r.studentId, courseCode: r.courseCode, termName: r.termName, kind: 'rectification', from, to, reason, status,
+        requestedBy: REG, requestedById: reg?.id || null, createdAt: daysAgo(asked),
+        ...(decided != null ? { decidedBy: 'Elena Cruz', decidedAt: daysAgo(decided), note } : {}),
+      });
+      log(`Requested grade change for ${r.courseCode}: ${reason}`, r.studentId, daysAgo(asked));
+      if (status === 'approved') {
+        r.history.push({ at: daysAgo(decided), from, to, reason, requestedBy: REG, approvedBy: 'Elena Cruz' });
+        Object.assign(r, { percent: to.percent, grade: to.grade, remark: to.remark, passed: to.passed, changedAt: daysAgo(decided) });
+      }
+      if (decided != null) log(`${status === 'approved' ? 'Approved' : 'Rejected'} grade change for ${r.courseCode}`, r.studentId, daysAgo(decided), 'Elena Cruz');
+    };
+    const agri = crowd.find((st) => recordOf(st, 'AGRI101')?.percent < 85);
+    const a = recordOf(agri, 'AGRI101');
+    if (a) change(a, Math.min(99, a.percent + 4), 'The midterm practical was encoded under another student\'s name; the teacher\'s class record gives it to this student.', 'approved', 33, 31);
+    const p = recordOf(S.paolo, 'IT101');
+    if (p) change(p, Math.min(99, p.percent + 5), 'The student asks for the laboratory examination to be checked again.', 'rejected', 44, 41, 'The class record matches the posted grade: the examination was scored as written.');
+    const j = recordOf(S.jasmine, 'IT102');
+    if (j) change(j, Math.min(99, j.percent + 3), 'Quiz 3 was left out of the class standing; the teacher sent the corrected class record.', 'pending', 1);
+  }
 
   // ----- A transferee's credited subject (Trisha: GE103 from Bicol University) -----
   add('academicRecords', {
@@ -177,6 +211,9 @@ export function addAcademicDemo(data, { P, C, past, S, crowd, person, main, rand
   request(S.miguel, 'hd', 'Transfer to another school', 'cancelled', { ago: 6, cancelReason: 'Decided to stay.' });
   request(S.angela, 'cog', 'Employment (part-time)', 'paid', { ago: 2 });
   for (const st of crowd.filter((_, k) => k % 19 === 3).slice(0, 4)) request(st, ['tor', 'coe', 'cog', 'gmc'][Math.floor(rand() * 4)], 'Employment', 'requested', { ago: 1 + Math.floor(rand() * 4) });
+  // Carlo's earlier ones: last term's grades, released for his scholarship renewal, and one cancelled.
+  request(S.carlo, 'cog', 'Scholarship renewal', 'released', { ago: 40, releasedTo: 'Carlo Reyes' });
+  request(S.carlo, 'coe', 'Student fare discount card', 'cancelled', { ago: 12, cancelReason: 'Not needed: the fare discount card takes the Certificate of Registration, printed from Academic → Registration (COR).' });
 
   // ===== Old records and a graduation record (server/academic-records.js; UIS-PL-35, UIS-PL-21) =====
   // Lorna Bautista finished BS Agriculture before ATLAS: her grades came in as one approved batch of

@@ -10,7 +10,7 @@
 // keep evaluations anonymous. Nothing is sent anywhere: there is no API to push to until FTEES's
 // specification and a data sharing agreement exist.
 import { randomUUID, createHmac, createHash } from 'node:crypto';
-import { HttpError, text } from './util.js';
+import { HttpError, text, addDays } from './util.js';
 import { t } from './validate.js';
 
 const fail = (msg, status = 400) => {
@@ -218,6 +218,40 @@ export function registerEvaluationExport(route, ctx) {
     save();
     return { ok: true };
   });
+
+  // ----- The demo's log of exports (server/api.js, after the fees demo: only then is it known who is
+  // officially enrolled). Made by the demo registrar at the main campus, with the counts and the
+  // fingerprint of the file each would have given: last term's list for the evaluation, this term's
+  // trial file for the evaluation office, and a first run with everyone enrolled. demo: true, so the
+  // log keeps them apart and removeEvaluationDemo takes them out.
+  ctx.addEvaluationExportsDemo = () => {
+    const d = data();
+    const reg = d.users.find((u) => u.demo && u.role === 'registrar' && u.username.startsWith('registrar.demo'));
+    const past = d.terms.find((x) => x.demo && x.demoKey === 'past');
+    const current = d.terms.find((x) => x.demo && x.demoKey === 'current');
+    const campus = d.campuses[0];
+    const ftees = d.evaluationProfiles.find((p) => p.demo && p.name === 'FTEES (draft)');
+    if (!reg || !past || !current || !campus || !ftees) return;
+    const today = ctx.today();
+    const standard = (layout) => DEFAULT_COLUMNS[layout].map((key) => ({ key, header: BY_KEY.get(key).header }));
+    for (const [term, daysAgo, time, layout, format, profile, officialOnly, purpose, recipient] of [
+      [past, 95, '02:15', 'pairs', 'csv', ftees, true, 'Faculty evaluation, end of the 2nd semester: who evaluates whom, to load into FTEES', 'FTEES office, the evaluation coordinator'],
+      [current, 6, '06:40', 'sections', 'json', null, true, 'Trial file, so the FTEES office can check the format before the midterm evaluation', 'FTEES office, the system administrator'],
+      [current, 2, '01:05', 'pairs', 'csv', ftees, false, 'Midterm evaluation, first count: everyone enrolled, so the FTEES office can prepare enough forms', 'FTEES office, the evaluation coordinator'],
+    ]) {
+      const columns = profile ? profile.columns : standard(layout);
+      const out = build(campus.id, term.id, { layout, columns, officialOnly });
+      if (!out.rows.length) continue;
+      const file = fileOf(out, format);
+      d.evaluationExports.push({
+        id: randomUUID(), demo: true, campusId: campus.id, termId: term.id, termName: term.name, at: `${addDays(today, -daysAgo)}T${time}:00.000Z`, by: reg.name, byId: reg.id,
+        purpose, recipient, format, layout, profile: profile?.name || '', columns: out.headers, officialOnly, rows: out.rows.length, counts: out.counts,
+        fileName: `faculty-evaluation-${term.name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase()}.${file.ext}`,
+        sha256: createHash('sha256').update(file.content).digest('hex'),
+      });
+    }
+    d.evaluationExports.sort((a, b) => a.at.localeCompare(b.at)); // the log lists the latest 20, newest first
+  };
 }
 
 // The demo: a profile laid out as a guess at FTEES's columns, until its format is known.
@@ -230,4 +264,5 @@ export function addEvaluationDemo(data) {
 }
 export function removeEvaluationDemo(data) {
   data.evaluationProfiles = (data.evaluationProfiles || []).filter((p) => !p.demo);
+  data.evaluationExports = (data.evaluationExports || []).filter((x) => !x.demo); // the demo's log of exports (ctx.addEvaluationExportsDemo)
 }

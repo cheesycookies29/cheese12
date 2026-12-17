@@ -682,9 +682,32 @@ export function registerForms(route, ctx, { secrets, dir = null, clock = () => n
       versions: [['registrar.demo', 2, 'Draft for review', ['Present program, program wanted, reason', 'Approvals: present and new program chairs']]],
     });
     make({
+      title: 'Change of grade / completion of INC', module: 'uis', category: 'Grades', code: 'REG-F-014 Rev. 1', tag: 'T-62', audience: ['teacher', 'registrar', 'dean', 'admin'],
+      description: 'The teacher fills it in with the corrected grade or the completed INC and the reason, and hands it to the registrar, who asks for the change in Academic.',
+      versions: [
+        ['registrar.demo', 160, 'First issue', ['Student, subject, term, grade posted, corrected grade', 'Reason, with the class record attached']],
+        ['registrar.demo', 35, 'Dean\'s approval line added', ['Student, subject, term, grade posted, corrected grade', 'Reason; signed by the teacher, approved by the dean']],
+      ],
+    });
+    make({
+      title: 'Adding or dropping a subject', module: 'uis', category: 'Enrollment', code: 'REG-F-011', audience: ['student', 'registrar', 'dean', 'admin'],
+      description: 'To add or drop a subject after enrollment, before the drop deadline: signed by the teacher and the dean, then handed to the registrar.',
+      versions: [['registrar.demo', 70, 'First issue', ['Subjects to add and to drop, section, reason', 'Signatures: teacher, dean, registrar']]],
+    });
+    make({
+      title: 'Academic scholarship application', module: 'uis', category: 'Scholarships', code: 'OSA-F-003', audience: ['student', 'registrar', 'admin'],
+      description: 'For a general weighted average of 85 or higher: fill it in and bring it to the Office of Student Affairs with your Certificate of Grades.',
+      versions: [['registrar.demo', 9, 'First issue', ['Name, program, year level, general weighted average', 'Attach: Certificate of Grades of last term']]],
+    });
+    make({
       title: 'Excuse letter template', module: 'lms', category: 'Attendance', code: 'LRN-F-002', tag: 'T-50', audience: ['student', 'guardian', 'teacher'],
       description: 'For an absence: the parent or guardian fills it in and the student gives it to the adviser.',
       versions: [['registrar.demo', 50, 'First issue', ['Student, section, dates absent, reason', 'Signature of the parent or guardian']]],
+    });
+    make({
+      title: 'Consent for an off-campus activity', module: 'lms', category: 'Activities', code: 'LRN-F-005', audience: ['student', 'guardian', 'teacher'],
+      description: 'For a field trip or farm visit: the parent or guardian signs it, and the student gives it to the teacher before the day.',
+      versions: [['registrar.demo', 22, 'First issue', ['Student, class, activity, place and date', 'Consent and signature of the parent or guardian, contact number']]],
     });
     make({
       title: 'Class observation form', module: 'lms', category: 'Teaching', code: 'LRN-F-011', tag: 'T-51', audience: ['teacher', 'registrar', 'admin'],
