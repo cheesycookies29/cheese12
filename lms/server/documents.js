@@ -26,6 +26,7 @@ import { accessTo, atLeast, chain, RANK } from './dms/access.js';
 import { cleanSettings, CLASSIFICATIONS, CLASS_IDS, LEVELS, LINK_MODES, MAX_UPLOAD_MB, DEFAULT_SETTINGS } from './dms/policy.js';
 import { newToken, tokenHash, looksLikeToken, hashLinkPassword, checkLinkPassword, unlockValue, checkUnlock, cookieName } from './dms/links.js';
 import { extractText as defaultExtract } from './documents-text.js';
+import { moreDocumentsDemo } from './documents-demo.js';
 
 const MB = 1024 * 1024;
 export const DOCS_CHUNK_BYTES = 4 * MB;
@@ -1183,6 +1184,8 @@ export function registerDocuments(route, db, { secrets, limits = null, downloads
     if (outline) link({ kind: 'document', id: outline.id }, maria, 'download', { passwordHash: hashLinkPassword(randomUUID()), maxDownloads: 20, downloads: 3, opens: 4, note: 'Course outline for the accreditation visit', lastAccessAt: now() });
     link({ kind: 'folder', id: received.id }, registrar, 'upload', { uploads: 1, opens: 2, note: 'Send your Form 138 and birth certificate.', lastAccessAt: now() });
     D.docRefused.push({ at: now(), name: 'Grade computation.xlsm', by: carlo.id, code: 'blocked', reason: atlas(checkFile(Buffer.from('x'), 'Grade computation.xlsm').reason), demo: true });
+    // Every other demo account's files, shares, upload links, trash and the school folders (server/documents-demo.js).
+    moreDocumentsDemo({ D, clock, pdf, docx, folder, file, grant, link, personalRoot, addVersion, checkFile, families: DEFAULT_SETTINGS.families, atlas, by, uuid: randomUUID, hashLinkPassword });
     db.save();
   }
   function removeDemo() {
@@ -1200,7 +1203,8 @@ export function registerDocuments(route, db, { secrets, limits = null, downloads
     D.docLinks = D.docLinks.filter((l) => !l.demo && !docs.has(l.target.id) && !gone.has(l.target.id) && !demoUsers.has(l.createdBy));
     D.docRefused = D.docRefused.filter((r) => !r.demo);
     D.docEvents = D.docEvents.filter((e) => !docs.has(e.docId) && !gone.has(e.folderId));
-    D.docNotices = D.docNotices.filter((n) => !demoUsers.has(n.userId));
+    D.docNotices = D.docNotices.filter((n) => !n.demo && !demoUsers.has(n.userId));
+    if (D.docIntegrity?.demo) D.docIntegrity = null;
     for (const x of [...D.documents, ...D.docFolders]) if (x.acl?.length) x.acl = x.acl.filter((g) => !(g.type === 'user' && demoUsers.has(g.id)));
     saveIndex();
   }

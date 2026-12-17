@@ -388,7 +388,7 @@ You keep the forms People gives employees to download (the leave application for
 
 ![Document circulation for HR: People's forms](hr-document-circulation.jpg)
 
-1. People's forms are listed already, as **Awaiting file**: the Personal Data Sheet (**T-01**), the leave application (**T-10**), the work-from-home monitoring form (**T-12**), the IPCR (**T-13**), the job application form (**T-17**) and the others. Choose **Show them** on the *awaiting a file* card, then **Upload the file** on a form's row, choose your office's file and choose **Upload and publish**. Mark one your school does not use **More → Not used here**.
+1. People's forms are listed already, as **Awaiting file**: the Personal Data Sheet (**T-01**), the leave application (**T-10**), the work-from-home monitoring form (**T-12**), the IPCR (**T-13**), the job application form (**T-17**) and the others. Choose **Show them** on the *awaiting a file* card, then **Upload the file** on a form's row, choose your office's file and choose **Upload and publish**. Mark one your school does not use **More → Not used here**. (In the demo school most of these forms already have a demo file; six still await theirs and one is marked Not used here, so **Show them** lists a few.)
 2. Choose **Upload a form** for another form, or **New version** on a form's row when it changes; type a **Change note** and choose **Upload**.
 3. Tick who may see it; tick **Public** for a form people outside the school need, such as a blank job application form.
 4. Pick an earlier version under **Versions** and choose **Download** beside it, or choose **More → Restore a version** or **More → Retire**.

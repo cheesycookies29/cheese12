@@ -859,6 +859,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     const kept = keptFromDemo(db.data);
     // The demo goes first (addDemo would also do it), then the applicants' files of what went: the
     // new demo's openings and applications are new records, with new demo files and reviews.
+    documents.removeDemo(); // while the old demo accounts are there (their own files go with them)
     removeDemo(db.data, ctx.files);
     recruitment.docs.removeDemo();
     addDemo(db.data, ctx.today(), ctx.files);

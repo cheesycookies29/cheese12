@@ -9,6 +9,9 @@ order: 2
 
 ## December 2026
 
+### A fuller demo school (17 December)
+- **Documents, Forms & downloads and Chat in the demo school:** every demo account has files of its own in **My files**, files colleagues shared with it, a file or two received through its upload link (**Received**), its **My links** and an old draft in the **Trash**; the school folders add the offices' memoranda, the Finance office, Human Resources, the Academic Council and the library's resources (students see only the folders meant for everyone). **Document control → Activity** shows a folder on legal hold, refused uploads and an integrity check. Every account type finds forms on **Forms & downloads** (Tools guides, students' fee requests, a public scanning guide for applicants), most of the built-in catalog's forms have a demo file, and every demo account has conversations, with two reported messages waiting under **System → Chat**. See [Documents](documents) and [Set who may chat](admin#set-who-may-chat-and-decide-on-reported-messages).
+
 ### Dashboards, after review: one rule for dates, your whole day on the home page, actions on what you saw (17 December)
 **Dates and words**
 - **One rule for dates on every dashboard:** amber when something is due today or in the next 7 days, red once its date has passed; work due today is not late yet (it says *due today*, in amber). Work that is only old, a plan over its allocation or collections short of the target are plain. Every line says how long first, then what it counts from (*25 days · since 22 November*, *in 21 days · closes 7 January*, *filed 13 December*), and its side sheet says the same. Dates and times are Philippine time, whatever your computer is set to.
