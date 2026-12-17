@@ -475,3 +475,6 @@ body.t-layer-open { overflow: hidden; }
 @media (max-width: 760px) {
   .t-sheet:not(.t-amounts) .t-fig.long { font-size: 16px; }
 }
+@media (max-width: 760px) {
+  .t-block-head a { min-width: 44px; text-align: end; } /* a short link ("All 3") is still a finger wide */
+}
