@@ -1,0 +1,113 @@
+// The People day sheets: the HR dashboard's work list, the Payroll dashboard (payroll staff on #/dashboard) and
+// My day, all from the demo school on 17 December 2026. Every figure comes from the records; permissions decide
+// which parts an account gets.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { setup } from './support.js';
+import { remitDue, remitByAgency, runChecks, addDays, daysFrom } from '../server/hris-dashboard.js';
+
+async function demoSchool(today = '2026-12-17', clock = null) {
+  const env = setup({ today, clock, options: { rateLimits: 'off' } });
+  const admin = env.client();
+  await admin.post('/api/admin/auth/setup', { name: 'Ada Admin', username: 'admin', password: 'password123' });
+  await admin.post('/api/admin/demo');
+  const as = async (username) => {
+    const c = env.client();
+    await c.post('/api/hub/login', { username, password: 'demo1234' });
+    return c;
+  };
+  return { env, admin, as };
+}
+
+test('HR dashboard: the work waiting for HR, with the facts its panels show', async () => {
+  const { as } = await demoSchool();
+  const d = await (await as('hr.demo')).get('/api/hris/dashboard');
+  assert.ok(d.asOf && d.today && d.due, 'the old fields stay');
+  const sick = d.work.requests.find((r) => r.name === 'Cecilia Navarro');
+  assert.equal(sick.days, 4);
+  assert.equal(sick.waitingDays, 4);
+  assert.ok(sick.attachment?.name, 'the medical certificate is there to open');
+  assert.deepEqual(sick.balance, { credits: 15, remaining: 11, paid: true });
+  assert.ok(Array.isArray(sick.away));
+  assert.deepEqual(d.work.overdue.map((x) => [x.kind, x.employee.name, x.due]), [['step', 'Arlene Sarmiento', '2026-12-12']]);
+  assert.deepEqual(d.work.clearances.map((c) => [c.name, c.cleared, c.total]), [['Paulo Sison', 4, 8]]);
+  assert.equal(d.work.recruitment.reduce((n, r) => n + r.inProgress, 0), 7);
+  assert.equal(d.work.ld.total, 4);
+  const p = d.plantilla;
+  assert.equal(p.filled + p.vacant + p.unfunded, p.items, 'every item is filled, vacant or unfunded');
+  assert.ok(p.vacancies.every((v) => v.itemNo && 'posted' in v));
+  assert.ok(d.work.notIn.every((x) => x.name && x.why));
+});
+
+test('HR dashboard: an account sees only the parts its permissions open', async () => {
+  const { as } = await demoSchool();
+  const d = await (await as('payroll.demo')).get('/api/hris/dashboard');
+  assert.equal(d.work.requests, undefined, 'payroll staff do not approve leave');
+  assert.equal(d.work.overdue, undefined, 'nor see the due dates');
+  assert.equal(d.work.recruitment, undefined);
+});
+
+test('Payroll dashboard: drafts past their date, runs not sent to Finance, remittances, the open period', async () => {
+  const { as } = await demoSchool();
+  const pay = await as('payroll.demo');
+  const p = await pay.get('/api/hris/payroll/dashboard');
+  assert.equal(p.canEdit, true);
+  assert.deepEqual(p.drafts.map((r) => [r.name, r.daysPast, r.totals.netPay]), [['Year-end bonus and cash gift 2026', 32, 1062463.06]]);
+  assert.deepEqual(p.notSent.map((r) => r.daysSince), [216, 17, 2]);
+  assert.deepEqual(p.remit.map((x) => [x.due, x.daysLeft, x.total]), [['2026-06-10', -190, 6075.25], ['2026-12-10', -7, 183224.41], ['2027-01-10', 24, 179061.93]]);
+  for (const x of p.remit) assert.equal(Math.round(x.agencies.reduce((n, g) => n + g.total, 0) * 100) / 100, x.total, 'the agencies add up to the total');
+  assert.deepEqual(p.latest.checks.held.map((h) => [h.name, h.deduction, h.amount]), [['Manalo, Teresita', 'Cooperative', 7000]]);
+  assert.deepEqual([p.period.start, p.period.end, p.period.workDays, p.period.workDayNo], ['2026-12-16', '2026-12-31', 10, 2]);
+  assert.deepEqual(p.period.holidays.map((h) => h.date), ['2026-12-25', '2026-12-30']);
+  assert.equal(p.period.pendingRequests.length, 2);
+  assert.equal(p.period.noRecord.length, 2);
+  assert.equal(p.ytd.finalized, 1895031.27);
+  for (const r of p.runs) assert.ok(r.steps && 'computed' in r.steps && 'remitted' in r.steps, r.name || r.periodEnd);
+  // HR may look (payroll.view) but not act; an employee without payroll access may not look at all.
+  assert.equal((await (await as('hr.demo')).get('/api/hris/payroll/dashboard')).canEdit, false);
+  await assert.rejects((await as('staff.demo')).get('/api/hris/payroll/dashboard'), (e) => e.status === 403);
+});
+
+test('Payroll dashboard helpers: remittances are due on the 10th of the next month, held deductions are listed', () => {
+  assert.equal(remitDue({ periodEnd: '2026-11-30' }), '2026-12-10');
+  assert.equal(remitDue({ periodEnd: '2026-12-31' }), '2027-01-10');
+  assert.equal(addDays('2026-12-30', 3), '2027-01-02');
+  assert.equal(daysFrom('2026-12-10', '2026-12-17'), 7);
+  const slip = (o) => ({ employeeId: 'e1', employee: { name: 'Cruz, Ana', bankAccount: '' }, grossPay: 20000, deductions: { gsis: 1800, withholdingTax: 500, items: [{ name: 'Loan', amount: 1000, remit: 'Cooperative' }] }, employerShare: { gsis: 2400, ecc: 100 }, ...o });
+  assert.deepEqual(remitByAgency({ payslips: [slip()] }), [{ agency: 'GSIS', total: 4300 }, { agency: 'Cooperative', total: 1000 }, { agency: 'BIR', total: 500 }]);
+  const checks = runChecks({ payslips: [slip({ skippedDeductions: [{ name: 'Loan', amount: 1200, reason: 'Below the floor' }] }), slip({ grossPay: 0 })] });
+  assert.deepEqual(checks.held.map((h) => [h.name, h.deduction, h.amount]), [['Cruz, Ana', 'Loan', 1200]]);
+  assert.equal(checks.noBankAccount.length, 1, 'no bank account matters only when something is paid');
+  assert.equal(checks.nothingDue, 1);
+});
+
+test('My day: the day not on record that cost pay, the payslips, the period, leave left; a teacher\'s classes', async () => {
+  const { as } = await demoSchool();
+  const s = await (await as('staff.demo')).get('/api/hris/me/day');
+  assert.equal(s.schedule.faculty, false);
+  assert.deepEqual(s.noRecord.map((x) => [x.date, x.daysAgo, x.payslip.deducted]), [['2026-12-04', 13, 1955.23]]);
+  assert.deepEqual([s.latest.netPay, s.before.netPay], [16813.11, 18468.21]);
+  assert.deepEqual(s.shortDays.map((x) => x.date), ['2026-12-02', '2026-12-08', '2026-12-09', '2026-12-11']);
+  assert.deepEqual(s.balances.slice(0, 2).map((b) => [b.name, b.remaining, b.credits]), [['Vacation Leave', 13.712, 14.712], ['Sick Leave', 15, 15]]);
+  assert.deepEqual([s.period.workDays, s.period.lateMinutes], [10, 0]);
+  assert.equal(s.clock.open, null);
+  const t = await (await as('teacher.demo')).get('/api/hris/me/day');
+  assert.equal(t.schedule.faculty, true);
+  assert.deepEqual(t.today.blocks.map((b) => [b.start, b.end]), [['09:00', '10:30'], ['13:00', '15:00']]);
+  assert.equal(t.today.tomorrow.start, '13:00');
+});
+
+test('My day: right after clocking in, the open day counts minutes, not a whole day', async () => {
+  let now = new Date('2026-12-17T13:19:00');
+  const { as } = await demoSchool('2026-12-17', () => now);
+  const staff = await as('staff.demo');
+  const before = (await staff.get('/api/hris/me/day')).period.workedMinutes;
+  await staff.post('/api/hris/me/clock', { action: 'in' });
+  let s = await staff.get('/api/hris/me/day');
+  assert.equal(s.clock.open.timeIn, '13:19');
+  assert.ok(s.period.workedMinutes - before <= 1, 'a time in equal to now is not read as a 24-hour shift');
+  assert.equal(s.period.lateMinutes, 319);
+  now = new Date('2026-12-17T14:19:00');
+  s = await staff.get('/api/hris/me/day');
+  assert.equal(s.period.workedMinutes - before, 60);
+});

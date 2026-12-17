@@ -5,7 +5,11 @@ import { ctx, pageHead, openChangePassword } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { computeEntry, scheduleFor, currentPeriod, dayBlocks } from '/shared/calc.js';
 import { workDates, needsCertificate } from '/shared/leave.js';
-import { html, mount, money, fmtDate, fmtTime, fmtMinutes, badge, toast, today, WEEKDAYS, modal, confirmDialog, initials, addDays } from '../../ui.js';
+import { html, raw, mount, money, fmtDate, fmtTime, fmtMinutes, badge, toast, today, WEEKDAYS, modal, confirmDialog, initials, addDays } from '../../ui.js';
+import { iconSvg } from '../../icons.js';
+import { dash, head, grid, col, rail, sheet, group, line, passedOn, undoLine, block, say, stats, rows, dates, meter, weight, key, btn, kv, popover, panel, wireLayers, plural, dueWords, daysBetween } from '../../dash.js';
+import { manilaClock } from '/shared/home-today.js';
+import { dm, wdm, range, dayList, listWords, greeting, minutes, hmWords, typeWords } from './day-words.js';
 import { hr, leaveName, can, clickableRows } from '../state.js';
 import { statusBadge, kindBadge, dateRange, certificateCell, requestCell, waitingCell } from './leave.js';
 import { entryFields, entryLabel, merfWindowStart, MERF_REASON_MAX } from '/shared/merf.js';
@@ -20,10 +24,6 @@ import { formLink } from '../../forms.js';
 import { myAwardsCard } from './performance.js';
 import { myClearanceCard } from './clearance.js';
 
-function greeting() {
-  const h = new Date().getHours();
-  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-}
 
 const attendanceRows = (entries, emp) => {
   const schedule = scheduleFor(emp, hr.settings);
@@ -80,101 +80,271 @@ export function dtrCells(e, c, { overtimeAction = null } = {}) {
 }
 export const dayCell = (e, c) => html`<td><strong>${fmtDate(e.date, { month: 'short', day: 'numeric' })}</strong> <span class="muted small">${WEEKDAYS[new Date(`${e.date}T00:00`).getDay()]}</span>${c.restDay ? html` ${badge('Rest day', 'gray')}` : ''}</td>`;
 
-export async function meHomeView(el) {
-  const emp = await api.get('/api/hris/me/profile');
-  const period = currentPeriod(today(), hr.settings.payFrequency);
+// My day, the employee's own day sheet: the one clock action that can be pressed now (the same clock as the
+// ATLAS home's Today line, account/clock.js), a work day with no record and what it cost, the latest payslip,
+// the person's own requests; today's shift or teaching load, leave left and this pay period on the desk.
+// Teachers paid by their teaching load see today's classes first.
+export async function meHomeView(el, _params, query = {}) {
+  let layers = null;
+  let timer = null;
+  const nowFig = () => new Date().toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
 
-  async function render() {
-    const [all, payslips, requests, balances] = await Promise.all([
-      api.get('/api/hris/me/time-entries'), api.get('/api/hris/me/payslips'), api.get('/api/hris/me/requests'), api.get('/api/hris/me/leave-balances'),
+  async function render(q = {}) {
+    const [d, emp, board] = await Promise.all([
+      api.get('/api/hris/me/day'),
+      api.get('/api/hris/me/profile'),
+      ctx.info?.assessor?.toDo ? api.get('/api/hris/assess').catch(() => null) : null,
     ]);
-    const entries = all.filter((e) => e.date >= period.start && e.date <= period.end);
-    const open = all.find((e) => e.type === 'work' && e.timeIn && !e.timeOut);
-    const todays = all.find((e) => e.date === today());
+    const s = d.schedule;
+    const c = d.clock;
+    const open = c.open;
+    const todays = c.todays;
     const remoteToday = todays?.remote && !todays.timeIn;
-    const pending = requests.filter((r) => r.status === 'pending');
-    const upcoming = requests.filter((r) => r.status === 'approved' && r.endDate >= today()).slice(0, 3);
-    const latest = payslips[0];
-    const sched = scheduleFor(emp, hr.settings);
-    const workDay = sched.workDays.includes(new Date().getDay());
-    // Faculty paid by the teaching load: today's first class, or no class today.
-    const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-    const firstClass = sched.faculty ? dayBlocks(sched.blocks, new Date().getDay())[0] : null;
-    const notIn = sched.faculty
-      ? firstClass ? html`${badge('Not clocked in', 'amber')} Your first class today starts at ${fmtTime(hm(firstClass[0]))}.` : html`${badge('No classes today', 'gray')} Your teaching load has none today.`
-      : html`${badge('Not clocked in', 'amber')} Your shift starts at ${fmtTime(sched.shiftStart)}.`;
-    const status = open
-      ? html`${badge(open.lunchOut && !open.lunchIn ? 'On lunch break' : 'Working', open.lunchOut && !open.lunchIn ? 'blue' : 'green')} since ${open.date === today() ? '' : fmtDate(open.date) + ' '}${fmtTime(open.lunchOut && !open.lunchIn ? open.lunchOut : open.timeIn)}`
-      : todays?.type === 'leave'
-        ? badge(`On ${leaveName(todays)} today`, 'blue')
-        : remoteToday
-          ? html`${badge('Remote work today', 'blue')} Clock in to record your hours, or leave it as a full day.`
-          : todays
-            ? html`${badge('Done for today', 'gray')} ${fmtTime(todays.timeIn)} – ${fmtTime(todays.timeOut)}`
-            : workDay ? notIn : badge('Rest day', 'gray');
+    const t = d.date;
+    const nowMin = (() => {
+      const n = manilaClock(new Date()); // Philippine time, as the schedule and the server are
+      return n.hour * 60 + n.minute;
+    })();
+    const toMin = (hhmm) => (hhmm ? Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5)) : null);
 
-    mount(el, html`
-      ${pageHead(`${greeting()}, ${emp.firstName}`, `${emp.position || 'Employee'} · ${emp.department || ''}${emp.department ? ' · ' : ''}${emp.employeeNo} · ${emp.campusName}`)}
-      ${ctx.info?.assessor?.toDo ? html`<a class="notice info board-todo" href="#/assess">${icon('clipboard', 18)}<p><strong>Your ratings to do:</strong> ${ctx.info.assessor.toDo} applicant${ctx.info.assessor.toDo === 1 ? '' : 's'} on ${ctx.info.assessor.openings === 1 ? 'the selection board you are on' : `the ${ctx.info.assessor.openings} selection boards you are on`}. Open Ratings to do.</p></a>` : ''}
-      <div class="cols">
-        <section class="card clock-card">
-          <div class="clock-time" id="clock-time"></div>
-          <div class="clock-date" id="clock-date"></div>
-          <div class="clock-status">${status}</div>
-          <div class="clock-buttons">
-            <button class="btn primary big" id="btn-in" ${open || (todays && !remoteToday) ? 'disabled' : ''}>${icon('play', 16)} Clock in</button>
-            ${lunchColumns() ? html`<button class="btn big" id="btn-lunchOut" ${open && !open.lunchOut && !open.lunchIn ? '' : 'disabled'}>Lunch out</button>
-            <button class="btn big" id="btn-lunchIn" ${open && !open.lunchIn ? '' : 'disabled'}>Lunch in</button>` : ''}
-            <button class="btn big" id="btn-out" ${open ? '' : 'disabled'}>${icon('check', 16)} Clock out</button>
-          </div>
-          <p class="muted small">Schedule: ${sched.faculty ? `your teaching load, classes on ${sched.loadDays.map((d) => WEEKDAYS[d]).join(', ')}` : sched.flex ? 'flexible time' : `${fmtTime(sched.shiftStart)} – ${fmtTime(sched.shiftEnd)}`}${sched.faculty ? '' : `, ${sched.workDays.map((d) => WEEKDAYS[d]).join(', ')}`}</p>
-          <p class="geo-notice">${icon('mapPin', 13)} ${LOCATION_NOTICE}</p>
-        </section>
-        <div class="stack">
-          <section class="card">
-            <div class="card-head"><h2>${icon('calendar')} This pay period</h2><a href="#/me/attendance">My attendance ${icon('chevronRight', 14)}</a></div>
-            <p class="muted small">${fmtDate(period.start)} – ${fmtDate(period.end)}</p>
-            ${summary(attendanceRows(entries, emp))}
-          </section>
-          <section class="card">
-            <div class="card-head"><h2>${icon('inbox')} Leave &amp; requests</h2></div>
-            <div class="balance-chips">${balances.filter((b) => b.credits != null).slice(0, 4).map((b) => html`<div><strong>${b.remaining}<small class="unit"> ${Number(b.remaining) === 1 ? 'day' : 'days'}</small></strong><span>${b.name}</span></div>`)}</div>
-            ${pending.length ? html`<p>${badge(`${pending.length} pending`, 'amber')} waiting for approval</p>` : ''}
-            ${upcoming.length ? html`<ul class="link-list">${upcoming.map((r) => html`<li>${kindBadge(r)} ${dateRange(r)}</li>`)}</ul>` : ''}
-            <div class="actions" style="margin-top:12px"><a class="btn primary" href="#/me/requests?new=1">${icon('plus', 16)} File a request</a><a class="btn" href="#/me/requests">My requests</a></div>
-          </section>
-          <section class="card">
-            <div class="card-head"><h2>${icon('wallet')} Latest payslip</h2></div>
-            ${latest
-              ? html`<a class="latest-run" href="#/me/payslips/${latest.runId}">
-                  <span>${latest.name || `${fmtDate(latest.periodStart)} – ${fmtDate(latest.periodEnd)}`}</span>
-                  <strong>${money(latest.netPay)}</strong><small class="muted">net pay · paid ${fmtDate(latest.payDate)}</small></a>`
-              : html`<p class="muted">No payslips yet. They appear here once payroll is finalized.</p>`}
-          </section>
-        </div>
-      </div>`);
+    // ----- The clock line: one action at a time (the same rules as before: account/clock.js) -----
+    const canIn = !open && (!todays || remoteToday);
+    const blocks = d.today.blocks;
+    const nextBlock = blocks.find((b) => toMin(b.start) > nowMin);
+    const nowBlock = blocks.find((b) => toMin(b.start) <= nowMin && nowMin < toMin(b.end));
+    let title;
+    let detail;
+    let when = '';
+    let tone = '';
+    if (open) {
+      const lunch = open.lunchOut && !open.lunchIn;
+      title = lunch ? `On lunch break since ${fmtTime(open.lunchOut)}` : `Working since ${open.date === t ? '' : `${dm(open.date)}, `}${fmtTime(open.timeIn)}`;
+      const sofar = open.date === t ? (nowMin - toMin(open.timeIn) < 1 ? 'just started' : `${hmWords(nowMin - toMin(open.timeIn))} so far`) : 'still clocked in from that day: clock out, then file a MERF for the right time';
+      detail = s.faculty
+        ? `${sofar}${nowBlock ? ` · now: ${nowBlock.label || 'a class'} until ${fmtTime(nowBlock.end)}` : nextBlock ? ` · next: ${nextBlock.label || 'a class'} at ${fmtTime(nextBlock.start)}` : blocks.length ? ' · your classes today are done' : ''}`
+        : `${sofar}${s.flex ? ' · flexible time' : ` · shift until ${fmtTime(s.shiftEnd)}`}`;
+    } else if (todays?.type === 'leave') {
+      title = `On ${leaveName(todays).toLowerCase()} today`;
+      detail = 'Nothing to clock today.';
+    } else if (remoteToday) {
+      title = 'Remote work today';
+      detail = 'Clock in to record your hours, or leave it as a full day.';
+    } else if (todays) {
+      title = 'Done for today';
+      detail = `In at ${fmtTime(todays.timeIn)}, out at ${fmtTime(todays.timeOut)}`;
+    } else if (!s.workDay) {
+      title = s.holiday ? `${s.holiday}: a holiday` : 'A rest day';
+      detail = 'Clock in only if you work today.';
+    } else if (s.faculty && !blocks.length) {
+      title = 'No classes today';
+      detail = 'Your teaching load has none today. Clock in if you work today.';
+    } else {
+      title = 'You are not clocked in';
+      const start = d.today.start.time;
+      detail = s.flex ? `You are on flexible time. ${LOCATION_NOTICE}` : s.faculty ? `Your first class today is at ${fmtTime(start)}. ${LOCATION_NOTICE}` : `Your shift is ${fmtTime(s.shiftStart)} to ${fmtTime(s.shiftEnd)}. ${LOCATION_NOTICE}`;
+      if (start) {
+        const gap = toMin(start) - nowMin;
+        when = gap > 0 ? `starts in ${gap < 60 ? plural(gap, 'minute') : plural(Math.floor(gap / 60), 'hour')}` : gap === 0 ? 'starts now' : `started ${-gap < 60 ? plural(-gap, 'minute') : plural(Math.floor(-gap / 60), 'hour')} ago`;
+        tone = gap >= 0 ? 'soon' : 'late';
+        if (s.faculty) when = when.replace('starts', 'class starts').replace('started', 'class started');
+      }
+    }
+    const lunchOn = c.recordLunch;
+    const outNote = !s.faculty && !s.flex && nowMin < toMin(s.shiftEnd) ? `Before ${fmtTime(s.shiftEnd)} it counts as undertime` : s.faculty && nextBlock ? `Your ${nextBlock.label || 'next class'} at ${fmtTime(nextBlock.start)} would be missed` : 'Ends your day';
+    const action = canIn
+      ? html`<button type="button" class="t-btn" id="btn-in">Clock in</button>`
+      : open
+        ? lunchOn
+          ? popover({
+            id: 'clock', end: true, title: open.lunchOut && !open.lunchIn ? `Out for lunch at ${fmtTime(open.lunchOut)}` : `Clocked in at ${fmtTime(open.timeIn)}`,
+            button: html`<button type="button" class="t-btn second" data-toggle="clock" aria-haspopup="menu" aria-expanded="false" aria-controls="pop-clock">Lunch or clock out ${raw(iconSvg('chevronDown', 16))}</button>`,
+            items: [
+              { label: 'Lunch out', detail: `Your break is ${s.breakMinutes} minutes`, attrs: `id="btn-lunchOut" data-clock="lunchOut" ${open.lunchOut || open.lunchIn ? 'disabled aria-disabled="true"' : ''}` },
+              { label: 'Lunch in', detail: open.lunchOut ? 'Back from lunch' : 'After you go out for lunch', attrs: `id="btn-lunchIn" data-clock="lunchIn" ${open.lunchIn ? 'disabled aria-disabled="true"' : ''}` },
+              { label: 'Clock out', detail: outNote, attrs: 'id="btn-out" data-clock="out"' },
+            ],
+          })
+          : html`<button type="button" class="t-btn second" id="btn-out" data-clock="out">Clock out</button>`
+        : '';
+    const clockLine = action
+      ? line({ fig: html`<span id="clock-now">${nowFig()}</span>`, title, detail, when, tone, action })
+      : line({ fig: html`<span id="clock-now">${nowFig()}</span>`, title, detail, when, tone, href: todays?.type === 'leave' ? '#/me/requests' : '#/me/attendance' });
+    // What the last clock press did, as a line (no undo: an employee cannot remove their own time entry).
+    const done = open && open.date === t && !(open.lunchOut && !open.lunchIn)
+      ? open.lunchIn ? `Back from lunch at ${fmtTime(open.lunchIn)}` : `Clocked in at ${fmtTime(open.timeIn)}${!s.flex && d.today.start.time ? (() => {
+        const diff = toMin(d.today.start.time) - toMin(open.timeIn);
+        const span = (m) => (m < 60 ? plural(m, 'minute') : m % 60 ? `${hmWords(m)}` : plural(m / 60, 'hour'));
+        return diff > 0 ? `, ${span(diff)} before your ${s.faculty ? 'first class' : 'shift'}` : diff < 0 ? `, ${span(-diff)} after your ${s.faculty ? 'first class' : 'shift'} began` : '';
+      })() : ''}`
+      : open && open.lunchOut && !open.lunchIn ? `Out for lunch at ${fmtTime(open.lunchOut)}` : todays?.timeOut ? `Clocked out at ${fmtTime(todays.timeOut)}` : '';
+    const elsewhere = canIn && !remoteToday && s.workDay ? html`<p class="t-note plain"><span>Not working here today? <a href="#/me/requests?new=1">File leave or remote work</a>.</span></p>` : '';
 
-    // The same clock as the ATLAS home's Today line (account/clock.js).
-    const clock = async (action) => {
-      if (await clockFromButton(el.querySelector(`#btn-${action}`), action)) render();
+    // ----- Costing you pay: work days with no record -----
+    const balances = d.balances;
+    const vl = balances.find((b) => b.leaveTypeId === 'vl') || balances[0];
+    const sl = balances.find((b) => b.leaveTypeId === 'sl');
+    const merfFrom = merfWindowStart(t, hr.settings.payFrequency, hr.settings.merfPeriodsBack ?? 1);
+    const costLines = d.noRecord.map((x) => line({
+      fig: x.payslip ? `−${money(x.payslip.deducted)}` : '1 day',
+      title: `${wdm(x.date)} has no attendance record`,
+      detail: x.payslip ? `Counted as an absence without pay on your ${dm(x.payslip.payDate)} payslip. File leave for that day or ask HR to correct it.` : 'It counts as an absence without pay unless you file leave for it or HR corrects it.',
+      when: x.daysAgo === 1 ? 'yesterday' : `${plural(x.daysAgo, 'day')} ago`, tone: 'late', opens: `norec-${x.date}`,
+    }));
+    const costPanels = d.noRecord.map((x) => panel({
+      id: `norec-${x.date}`,
+      fig: x.payslip ? `−${money(x.payslip.deducted)}` : '',
+      title: `${wdm(x.date)} has no attendance record`,
+      why: x.payslip ? `Counted as an absence without pay on your payslip for ${range(x.payslip.periodStart, x.payslip.periodEnd)}.` : 'It will count as an absence without pay when payroll is computed.',
+      whyLate: true,
+      body: html`${kv([
+        [s.faculty ? 'Your classes' : 'Your shift', s.faculty ? 'Your teaching load for that day' : s.flex ? 'Flexible time' : `${fmtTime(s.shiftStart)} to ${fmtTime(s.shiftEnd)}`],
+        ['Clock in, clock out', 'None recorded'],
+        ['Leave or remote work', 'None filed for that day'],
+        x.payslip && ['Deducted', `${money(x.payslip.deducted)}, one day's pay`],
+      ])}
+        <h3>If you were away</h3>${say(`File leave for that day.${vl ? ` You have ${plural(+vl.remaining.toFixed(3), 'day')} of ${vl.name.toLowerCase()}${sl && sl !== vl ? ` and ${+sl.remaining.toFixed(3)} of ${sl.name.toLowerCase()}` : ''}.` : ''} HR decides it.`)}
+        <h3>If you worked and did not clock in or out</h3>${say(x.date >= merfFrom ? 'Ask HR to correct the record with a MERF (missing entry request): say when you came in and left; HR checks it and adds the times.' : `A MERF can only be filed from ${dm(merfFrom)} on. Ask HR how to correct this day.`)}`,
+      foot: html`${btn(`File leave for ${dm(x.date)}`, { href: '#/me/requests?new=1' })}${x.date >= merfFrom ? btn('Ask HR to correct it', { href: '#/me/requests?new=merf', second: true }) : ''}`,
+    }));
+
+    // ----- Waiting: applicants to rate (selection board), own requests still pending or returned -----
+    const boards = (board?.openings || []).filter((o) => o.status !== 'closed' && o.toDo);
+    const rateLines = boards.map((o) => {
+      const left = o.closingDate ? daysBetween(t, o.closingDate) : null;
+      return line({
+        fig: plural(o.toDo, 'applicant'), title: 'Applicants to rate',
+        detail: `You are on the selection board for ${o.title}${o.office ? `, ${o.office}` : ''}`,
+        when: o.closingDate ? `closes ${dm(o.closingDate)}` : '', whenNote: left != null ? dueWords(left) : '', tone: left != null && left <= 3 ? 'soon' : '', href: `#/assess/${o.id}`,
+      });
+    });
+    const reqTitle = (r) => `${r.kind === 'merf' ? `MERF${r.no ? ` ${r.no}` : ''}` : typeWords(r.typeName)}, ${r.startDate === r.endDate ? wdm(r.startDate) : range(r.startDate, r.endDate)}`;
+    const reqFig = (r) => (r.kind === 'merf' ? '1 day' : plural(r.days ?? 1, 'day'));
+    const pendLines = d.pending.map((r) => line({
+      fig: reqFig(r), title: reqTitle(r), detail: r.status === 'returned' ? 'Returned to you: correct it and send it again, or withdraw it' : `Filed on ${dm(r.filedOn)} · waiting for HR`,
+      when: r.status === 'returned' ? 'returned' : r.waitingDays ? `${plural(r.waitingDays, 'day')}` : 'today', whenNote: r.status === 'returned' ? '' : 'with HR', tone: r.status === 'returned' ? 'late' : '', opens: `req-${r.id}`,
+    }));
+    const lr = d.latestRequest;
+    const statusWords = { approved: 'approved', rejected: 'rejected', cancelled: 'cancelled', pending: 'waiting', returned: 'returned' };
+    const reqPanel = (r) => panel({
+      id: `req-${r.id}`, fig: reqFig(r), title: reqTitle(r),
+      why: r.status === 'pending' ? `Waiting for HR${r.waitingDays ? ` for ${plural(r.waitingDays, 'day')}` : ''}.` : r.status === 'returned' ? 'Returned to you to correct.' : `${statusWords[r.status] ? statusWords[r.status].replace(/^./, (x) => x.toUpperCase()) : r.status}${r.decidedOn ? ` on ${dm(r.decidedOn)}` : ''}${r.decidedByName ? ` by ${r.decidedByName}` : ''}.`,
+      whyLate: r.status === 'returned' || r.status === 'rejected',
+      body: html`${kv([['Kind', typeWords(r.typeName)], ['Dates', r.startDate === r.endDate ? wdm(r.startDate) : `${wdm(r.startDate)} to ${wdm(r.endDate)}`], r.days != null && ['Working days', String(r.days)], ['Filed', r.filedOn ? wdm(r.filedOn) : '']])}
+        <h3>Its steps</h3>${rows([
+          { title: 'Filed', detail: r.filedOn ? dm(r.filedOn) : '', n: 'done', cls: 'done' },
+          { title: r.status === 'rejected' ? 'Rejected' : r.status === 'cancelled' ? 'Cancelled' : 'Approved by HR', detail: r.decidedOn ? `${dm(r.decidedOn)}${r.decidedByName ? ` · ${r.decidedByName}` : ''}` : 'HR decides it', n: ['approved', 'rejected', 'cancelled'].includes(r.status) ? 'done' : 'next', cls: ['approved', 'rejected', 'cancelled'].includes(r.status) ? 'done' : 'next' },
+        ])}`,
+      foot: btn('Open Leave & requests', { href: '#/me/requests' }),
+    });
+
+    // ----- The latest payslip -----
+    const L = d.latest;
+    const B = d.before;
+    const diff = L && B ? Math.round((L.netPay - B.netPay) * 100) / 100 : 0;
+    const why = L && B && diff < 0 && L.absentDays > B.absentDays ? `: ${plural(L.absentDays - B.absentDays, 'more day')} absent`.replace('1 more day', '1 day') : '';
+    const payAge = L ? daysBetween(L.payDate, t) : 0;
+    const payLines = L ? [line({
+      fig: money(L.netPay), title: `Payslip for ${range(L.periodStart, L.periodEnd)}`,
+      detail: `Net pay, paid on ${dm(L.payDate)}${B ? ` · ${diff === 0 ? 'the same as the one before' : `${money(Math.abs(diff))} ${diff < 0 ? 'less' : 'more'} than the one before${why}`}` : ''}`,
+      when: payAge <= 0 ? 'today' : payAge === 1 ? 'yesterday' : `${plural(payAge, 'day')} ago`, href: `#/me/payslips/${L.runId}`,
+    })] : [];
+
+    const fix = d.noRecord.length;
+    const sum = [fix && `${plural(fix, 'thing')} to fix`, rateLines.length && plural(boards.reduce((a, o) => a + o.toDo, 0), 'applicant') + ' to rate', pendLines.length && `${plural(pendLines.length, 'request')} waiting`].filter(Boolean).join(' · ');
+
+    // ----- The desk -----
+    const day = (hhmm) => {
+      const [h, m] = hhmm.split(':').map(Number);
+      return { day: `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}`, sub: h < 12 ? 'AM' : 'PM' };
     };
-    el.querySelector('#btn-in').addEventListener('click', () => clock('in'));
-    el.querySelector('#btn-out').addEventListener('click', () => clock('out'));
-    el.querySelector('#btn-lunchOut')?.addEventListener('click', () => clock('lunchOut'));
-    el.querySelector('#btn-lunchIn')?.addEventListener('click', () => clock('lunchIn'));
-    tick();
+    const yd = d.today.yesterday;
+    const ydWords = yd ? `${daysBetween(yd.date, t) === 1 ? 'Yesterday' : `On ${wdm(yd.date)}`} you were in from ${fmtTime(yd.timeIn)}${yd.timeOut ? ` to ${fmtTime(yd.timeOut)}` : ''}` : '';
+    const weekdays = (ds) => (ds.join() === '1,2,3,4,5' ? 'Monday to Friday' : ds.join() === '1,2,3,4,5,6' ? 'Monday to Saturday' : ds.map((x) => WEEKDAYS[x]).join(', '));
+    const todayBlock = s.faculty
+      ? block({ title: 'Your teaching load today', link: { href: '#/me/attendance', label: 'My attendance' } },
+        blocks.length ? dates(blocks.map((b) => ({ ...day(b.start), time: true, done: toMin(b.end) <= nowMin, title: b.label || 'Class', detail: `until ${fmtTime(b.end)}${toMin(b.end) <= nowMin ? ' · done' : toMin(b.start) <= nowMin ? ' · now' : ''}` }))) : say('No classes today.'),
+        say(`You are paid by your teaching load: only the class time you miss is charged.${d.today.tomorrow ? ` Next: ${d.today.tomorrow.label || 'a class'}, ${daysBetween(t, d.today.tomorrow.date) === 1 ? 'tomorrow' : wdm(d.today.tomorrow.date)} at ${fmtTime(d.today.tomorrow.start)}.` : ''}`))
+      : block({ title: 'Today', link: { href: '#/me/attendance', label: 'My attendance' } },
+        s.flex ? say(`You are on flexible time, ${weekdays(s.workDays)}.${ydWords ? ` ${ydWords}.` : ''}`)
+          : dates([
+            { ...day(s.shiftStart), time: true, title: 'Shift starts', detail: `${emp.department ? `${emp.department} · ` : ''}${weekdays(s.workDays)}` },
+            { ...day(s.shiftEnd), time: true, title: 'Shift ends', detail: `${s.breakMinutes ? `A ${s.breakMinutes}-minute break in between` : ''}` },
+          ]),
+        !s.flex && ydWords ? say(`${ydWords}.`) : '');
+    const shown = balances.filter((b) => b.used || b.pending || b.remaining !== b.credits);
+    const meters = [vl, sl, ...shown].filter((b, i, a) => b && a.indexOf(b) === i).slice(0, 2);
+    const untouched = balances.filter((b) => !meters.includes(b) && b.remaining === b.credits);
+    const leaveBlock = block({ title: 'Leave left', link: { href: '#/me/requests?new=1', label: 'File a request' } },
+      meters.map((b) => html`${rows([{ title: b.name.replace(/ Leave$/, ''), n: `${+b.remaining.toFixed(3)} of ${+b.credits.toFixed(3)} days`, cls: 'has-meter' }])}${meter(Math.max(0, b.remaining), b.credits, `${+b.remaining.toFixed(3)} of ${+b.credits.toFixed(3)} days of ${typeWords(b.name, true)} left`)}`),
+      say([
+        s.faculty && L?.chargedToLeaveDays ? `${+L.chargedToLeaveDays.toFixed(3)} of a vacation day went to tardiness and undertime in ${range(L.periodStart, L.periodEnd)}.` : '',
+        untouched.length ? `${listWords(untouched.map((b) => `${typeWords(b.name, true)} ${+b.remaining.toFixed(3)} of ${+b.credits.toFixed(3)}`)).replace(/^./, (x) => x.toUpperCase())} ${untouched.length === 1 ? 'is' : 'are'} untouched.` : '',
+      ].filter(Boolean).join(' ')));
+    const P = d.period;
+    const missed = P.lateMinutes + P.undertimeMinutes;
+    const periodBlock = block({ title: 'This pay period', total: range(P.start, P.end) },
+      stats([
+        { value: P.daysDone, unit: `of ${P.workDays}`, label: 'work days done' },
+        s.faculty ? { value: hmWords(missed), label: 'of class time missed' } : { value: hmWords(P.workedMinutes), label: P.lateMinutes ? `worked, ${hmWords(P.lateMinutes)} late` : 'worked, never late' },
+      ]),
+      say(`${L && L.scheduledDays ? `Last period you worked ${L.daysPresent === L.scheduledDays ? `all ${L.scheduledDays} days` : `${L.daysPresent} of ${L.scheduledDays} days`}. ` : ''}This period ends on ${dm(P.end)}.`));
+
+    // Below: what went to vacation leave in the latest payslip's period (staff; teachers read it under Leave left).
+    const sd = d.shortDays;
+    const ut = sd.filter((x) => x.undertime);
+    const lt = sd.filter((x) => x.late);
+    const utMin = ut.reduce((a, x) => a + x.undertime, 0);
+    const ltMin = lt.reduce((a, x) => a + x.late, 0);
+    const chargedBlock = !s.faculty && L && L.chargedToLeaveDays && sd.length
+      ? block({ title: 'Charged to your vacation leave', total: `${hmWords(utMin + ltMin)} in ${range(L.periodStart, L.periodEnd)}`, link: { href: '#/me/attendance', label: 'My attendance' } },
+        weight([{ value: utMin }, { value: ltMin }].filter((x) => x.value), `${hmWords(utMin)} left early, ${hmWords(ltMin)} late`),
+        rows([
+          utMin && { title: html`${key(0)}Left before ${s.flex ? 'the end of the day' : fmtTime(s.shiftEnd)}`, detail: `${plural(ut.length, 'day')}: ${dayList(ut.map((x) => x.date))}`, n: hmWords(utMin) },
+          ltMin && { title: html`${key(utMin ? 1 : 0)}Came in late`, detail: `${plural(lt.length, 'day')}: ${dayList(lt.map((x) => x.date))}`, n: hmWords(ltMin) },
+        ].filter(Boolean)),
+        say(`Together that is ${+L.chargedToLeaveDays.toFixed(3)} of a day, taken from your vacation leave instead of your pay.`))
+      : '';
+
+    const head0 = head({ title: `${greeting()}, ${emp.firstName}`, context: [emp.position || 'Employee', emp.department, emp.campusName, wdm(t)].filter(Boolean).join(' · ') });
+    const latestQuiet = !d.pending.length && lr
+      ? passedOn(html`<strong>Nothing of yours is waiting for approval.</strong> Your latest request:`, [line({ fig: reqFig(lr), title: reqTitle(lr), detail: `Filed on ${dm(lr.filedOn)}${lr.decidedOn ? ` · ${statusWords[lr.status] || lr.status} on ${dm(lr.decidedOn)}${lr.decidedByName ? ` by ${lr.decidedByName}` : ''}` : ''}`, when: statusWords[lr.status] || lr.status, quiet: true, opens: `req-${lr.id}` })])
+      : !lr ? html`<hr class="t-sheet-rule" /><p class="t-sub"><strong>You have filed no requests.</strong> Leave, remote work and MERF requests show their approval steps here. <a href="#/me/requests?new=1">File a request</a></p>` : '';
+
+    layers?.();
+    clearInterval(timer);
+    mount(el, dash(
+      head0,
+      grid(
+        col(
+          sheet({ title: 'Your day', sum, amounts: true, id: 'day-h', span: '' },
+            html`<div class="t-group"><p class="t-cap">Now</p>${clockLine}${done ? undoLine(done) : ''}${elsewhere}</div>`,
+            group('Costing you pay', costLines, { late: true }),
+            group('Waiting', [...rateLines, ...pendLines]),
+            group('Latest pay', payLines),
+            latestQuiet),
+          chargedBlock),
+        rail(todayBlock, leaveBlock, periodBlock)),
+      costPanels, d.pending.map(reqPanel), lr && !d.pending.length ? reqPanel(lr) : ''));
+
+    // The same clock as the ATLAS home's Today line (account/clock.js): busy while it works, a toast after.
+    const clock = async (btnEl, action) => {
+      if (btnEl.disabled) return;
+      if (await clockFromButton(btnEl, action)) render();
+    };
+    el.querySelector('#btn-in')?.addEventListener('click', (e) => clock(e.currentTarget, 'in'));
+    el.querySelectorAll('[data-clock]').forEach((b) => b.addEventListener('click', (e) => clock(e.currentTarget, b.dataset.clock)));
+    layers = wireLayers(el, { query: q });
+    timer = setInterval(() => {
+      const f = el.querySelector('#clock-now');
+      if (f) f.textContent = nowFig();
+    }, 15000);
   }
 
-  const tick = () => {
-    const t = el.querySelector('#clock-time');
-    if (!t) return;
-    const now = new Date();
-    t.textContent = now.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
-    el.querySelector('#clock-date').textContent = now.toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  await render(query);
+  return () => {
+    layers?.();
+    clearInterval(timer);
   };
-  const timer = setInterval(tick, 1000);
-  await render();
-  return () => clearInterval(timer);
 }
 
 export async function meAttendanceView(el, _params, query) {

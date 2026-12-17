@@ -10,6 +10,7 @@ import { hr, can, isEmployee, isApplicant } from './state.js';
 import { ctx } from '../shell.js';
 import { api } from '../api.js';
 import { dashboardView } from './views/dashboard.js';
+import { isPayrollDesk } from './views/payroll-dashboard.js';
 import { employeeListView, employeeFormView, employeeProfileView } from './views/employees.js';
 import { dtrView } from './views/time.js';
 import { clockView, clockLocationsView } from './views/clock.js';
@@ -132,7 +133,8 @@ function nav() {
     { href: '/forms', label: 'Forms & downloads', icon: 'download' },
     !isEmployee() && !hrScreens && !assessor() && { href: '/not-linked', label: 'Getting started', icon: 'flag' },
     hrScreens && { heading: 'Human resources' },
-    can('hris.dashboard') && { href: '/dashboard', label: 'HR dashboard', icon: 'chart' },
+    // Payroll staff land on their own dashboard on the same route (views/payroll-dashboard.js).
+    can('hris.dashboard') && { href: '/dashboard', label: isPayrollDesk() ? 'Payroll dashboard' : 'HR dashboard', icon: 'chart' },
     can('employees.view') && { href: '/employees', label: 'Employees', icon: 'users' },
     can('hris.due') && { href: '/due-dates', label: 'Due dates', icon: 'bell', badge: 'due' },
     plantilla() && { href: '/plantilla', label: 'Plantilla', icon: 'layers' },

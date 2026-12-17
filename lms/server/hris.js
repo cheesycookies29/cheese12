@@ -30,6 +30,7 @@ import { forgetPerfEmployees } from './hris-perf.js';
 import { forgetClearanceEmployees, openClearanceOf } from './hris-clearance.js';
 import { RECORD_DATE_FIELDS, RECORD_DATE_KEYS, isDate } from '../shared/due-dates.js';
 import { recordDatesView, dueSummary } from './due-dates.js';
+import { hrWork, plantillaAt, payrollDashboard, myDay } from './hris-dashboard.js';
 import { entryOrderProblem, mergeReminders, MERF_PERIODS_BACK_MAX, REMINDER_LIMITS } from '../shared/merf.js';
 import { HOLIDAY_TYPES, HOLIDAY_NAME_MAX, holidaysAt, regularHolidays } from '../shared/holidays.js';
 
@@ -633,8 +634,22 @@ export function registerHrisRoutes(route, ctx) {
       // People → Due dates: overdue, and due in the next 30 days, at this campus (PL-053).
       due: userCan(user, 'hris.due') ? dueSummary(data(), date, all) : null,
       latestRun: runs[0] ? { id: runs[0].id, periodStart: runs[0].periodStart, periodEnd: runs[0].periodEnd, payDate: runs[0].payDate, status: runs[0].status, totals: runs[0].totals } : null,
+      // The day sheet (server/hris-dashboard.js): the work waiting for this reader, by person and age, each part
+      // only with the permission that acts on it; who is not in yet and how long past their start.
+      asOf: localTime(ctx.now()),
+      work: hrWork(data(), { campusId, today: date, nowTime: localTime(ctx.now()), can: (p) => userCan(user, p), employees: all }),
+      lateToday: late.map((t) => ({ id: t.employeeId, name: `${byId.get(t.employeeId).firstName} ${byId.get(t.employeeId).lastName}`, position: byId.get(t.employeeId).position || '', timeIn: t.timeIn, lateMinutes: lateBy(t) })).sort((a, b) => b.lateMinutes - a.lateMinutes),
+      unlinkedSetup: userCan(user, 'hris.accounts'),
+      plantilla: userCan(user, 'hris.plantilla') || userCan(user, 'employees.view') ? plantillaAt(data(), campusId) : null,
+      hiredSince: active.filter((e) => e.hireDate && e.hireDate > localDate(new Date(new Date(`${date}T00:00`).getTime() - 30 * 86400000))).map((e) => ({ name: `${e.firstName} ${e.lastName}`, hireDate: e.hireDate })),
     };
   });
+
+  // The payroll dashboard: the runs and remittances that wait, the open period, the latest payroll's checks.
+  route('GET', '/api/hris/payroll/dashboard', 'hris:payroll.view', ({ campusId, user }) => ({
+    ...payrollDashboard(data(), { campusId, today: today(), employees: campusEmployees(campusId) }),
+    asOf: localTime(ctx.now()), canEdit: userCan(user, 'payroll.edit'),
+  }), { audit: false });
 
   // ----- Employees -----
   route('GET', '/api/hris/employees', 'hris:employees.view', ({ campusId }) => campusEmployees(campusId).map(employeeView));
@@ -1220,6 +1235,12 @@ export function registerHrisRoutes(route, ctx) {
       .sort((a, b) => b.date.localeCompare(a.date))
       .map((e) => forViewer(user, e));
   });
+  // My day: the employee's own day sheet (server/hris-dashboard.js); their own records only.
+  route('GET', '/api/hris/me/day', 'hris', ({ user }) => {
+    const emp = linkedEmployee(user);
+    const now = ctx.now();
+    return myDay(data(), { emp, today: today(), now: now.getHours() * 60 + now.getMinutes(), settings: data().hrSettings });
+  }, { audit: false });
   route('POST', '/api/hris/me/clock', 'hris', ({ user, body }) => {
     const res = clock(linkedEmployee(user), body.action, body, 'self');
     return { ...res, entry: forViewer(user, res.entry) };

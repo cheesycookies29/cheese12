@@ -70,7 +70,7 @@ export const empty = (strong, next = '') => html`<p class="t-empty"><strong>${st
 export const clear = (text) => html`<p class="t-clear">${text}</p>`;
 // A warning where money or a right is lost on a date (the one warning icon), or a plain closing note.
 export const note = (text, { late = true } = {}) =>
-  late ? html`<p class="t-note late">${warning()}<span>${text}</span></p>` : html`<p class="t-note plain">${text}</p>`;
+  late ? html`<p class="t-note late">${warning()}<span>${text}</span></p>` : html`<p class="t-note plain"><span>${text}</span></p>`;
 // Work that is not yet the person's, under a rule in the same sheet.
 export const passedOn = (intro, lines) => (lines?.length ? html`<hr class="t-sheet-rule" /><p class="t-sub">${intro}</p>${lines}` : '');
 // The line a record-changing button leaves behind ("Clocked out at 10:02 AM · Undo").

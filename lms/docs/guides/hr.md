@@ -22,9 +22,13 @@ A first tour with the demo school. It takes about ten minutes.
 
 ### The HR dashboard
 
-1. Sign in as `hr.demo` and open **People**. The **HR dashboard** shows active employees (teaching and non-teaching), who is in today, requests to review, the latest payroll, and leave in the next two weeks.
-2. Read the blue notice: some active employees have **no sign-in account**, so they have no self-service yet.
-3. Scroll to **Today's attendance**. Each scheduled employee has a status: *Working*, *Done*, *Remote work*, a leave type, or *Not in*, with the minutes late. On a rest day the table is empty.
+1. Sign in as `hr.demo` and open **People**. The **HR dashboard** opens on one white sheet, **Waiting for you**: the work that is yours, the oldest and most urgent first. The figure in the margin is how many (days, people or items).
+2. Read the first group, **Overdue**: Arlene Sarmiento's step increment was due on 12 December. Choose the line to open **Due dates**.
+3. Go back. Under **Waiting**, choose **Days of sick leave for Cecilia Navarro**. A panel opens with the dates, the reason, the **Medical certificate** (choose it to read it), what her sick leave balance will be after this leave, who else at the campus is away on those days, and whether her office has anyone else.
+4. **Approve** approves the request from the panel; **Open in Leave & approvals** opens it where you can also return or disapprove it. For this tour, close the panel: press `Esc`, choose the dimmed page or choose the close button. (Your own requests have no **Approve** button: another approver decides them.)
+5. The other lines open their screen: a clearance to complete, applicants to move forward, learning and development to review. Under **Set-up, whenever there is time**, the employees without a sign-in account are not urgent and come last.
+6. On the right, **In today** counts who has clocked in, how many of them were late and who is not in yet. Open **Past their start** for the people not in whose start has passed, and **Came in late** for the minutes. **Coming up** lists approved leave, last days and due dates in the weeks ahead; **Plantilla** shows the items filled and vacant. Under the sheet, **Employees by office** counts the active employees.
+7. When nothing waits for you, the sheet says *Nothing waits for you.* and names the next thing coming up.
 
 ![The HR dashboard at Main Campus](hr-dashboard.jpg)
 
@@ -124,7 +128,7 @@ A first tour with the demo school. It takes about ten minutes.
 
 ### Due dates
 
-1. On the **HR dashboard**, read the card **Due in the next 30 days**. It counts the renewals, probation evaluations, step increments and retirements coming up at the campus in the next 30 days (2), and says how many are overdue apart (*and 1 overdue*). Choose it.
+1. On the **HR dashboard**, read **Overdue** on the sheet (Arlene Sarmiento's step increment) and the due dates under **Coming up** on the right. Choose **All due dates**.
 2. **Due dates** opens. Paolo Ilagan's contractual appointment ends in 20 days, Dolores Bautista's probation evaluation is due in 15 days, and Arlene Sarmiento's step increment is 5 days overdue (in red). The cards at the top count them the same way: **Overdue** 1, **Due in the next 30 days** 2.
 3. Under **When**, pick **Overdue and next 180 days**. Nestor Abello's compulsory retirement, 150 days away, joins the list, and so does Ramon Esguerra's probation evaluation (he was appointed a month ago).
 4. Choose the bell at the top right. HR is told on the bell at each lead day: each of these is there once.
@@ -143,7 +147,7 @@ A first tour with the demo school. It takes about ten minutes.
 
 ### Add an employee
 
-1. Open **Employees** and choose **Add employee** (also on the HR dashboard).
+1. Open **Employees** and choose **Add employee**.
 2. If the person already signs in to Learn (a teacher, registrar or dean), pick their account under **Already has an account?**. ATLAS fills in the name, email and department and links the account when you save.
 3. Fill in **Personal information**. Set **Gender**: maternity and paternity leave use it.
 4. Under **Employment**, enter the **Employee no.** (the next free number is suggested), **Category** (teaching or non-teaching), position, office, **Appointment status**, **Date hired** and, if you have more than one campus, the **Campus**. Pick the **Plantilla item** from the vacant items in the register, or leave it at *None* (job orders and contracts of service are not on the plantilla).
@@ -747,7 +751,7 @@ A merge field ATLAS does not know is refused, and nothing is saved. Each change 
 You need the **Due dates** permission (HR managers have it).
 
 1. Open **Due dates**, under **Human resources**.
-2. Pick a rule (for example **Renewal of appointment**), a campus, an office, or the window under **When**: **Overdue only**, or overdue and the next 30, 60, 90 or 180 days or 12 months. The cards at the top (**Overdue**, **Due in the next 30 days**, **In 31 to 90 days**) pick the window too. **Due in the next 30 days** does not count the overdue ones, here and on the HR dashboard: they are counted apart.
+2. Pick a rule (for example **Renewal of appointment**), a campus, an office, or the window under **When**: **Overdue only**, or overdue and the next 30, 60, 90 or 180 days or 12 months. The cards at the top (**Overdue**, **Due in the next 30 days**, **In 31 to 90 days**) pick the window too. **Due in the next 30 days** does not count the overdue ones: they are counted apart. On the HR dashboard, overdue ones are on the sheet and the coming ones under **Coming up**.
 3. Type a name, employee number or position in **Search** to find one person.
 
 Each row shows who, what is due, the **Due date**, the **Days left** (red when overdue or today, amber within 30 days), their current appointment and status, and their office and campus. Choose **Export CSV** for a spreadsheet of what is shown, or **Print** for a paper copy. Tick **Show snoozed and done** to see those too.
@@ -1080,7 +1084,7 @@ To write first to an employee at your campus, choose **New**, type part of their
 
 | Screen | What it is for |
 |---|---|
-| HR dashboard | Today at a glance: headcount, who is in, late and on leave, requests to review, what is due in the next 30 days, leave in the next two weeks, the latest payroll, birthdays |
+| HR dashboard | Your work in one sheet, **Waiting for you**: overdue due dates, requests to approve (with a panel to read and approve them), clearances, applicants, learning and development; who is in today and who came in late; what is coming up; the plantilla; employees by office |
 | Due dates | Renewals of appointments, probation evaluations, step increments and retirements coming up or overdue at your campuses: filters, **Mark done**, **Snooze**, CSV export and print |
 | Employees | Employee records, CSV export, each employee's sign-in account, their **Work experience** (verify, import a CSV, the Work Experience Sheet) and **Appointment history**, **Separate and archive** |
 | Plantilla | The plantilla register: items as DBM issued them, their incumbents, salaries and fund sources, filters and totals, CSV export, the printable PSIPOP |
