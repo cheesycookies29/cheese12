@@ -32,7 +32,7 @@ Sign in as `dean.demo` (password `demo1234`). You are Elena Cruz, Dean of the Co
 
 ### 2. Approve a grade sheet
 
-1. Choose **Students' grades to approve: GE101 A** (last term, Ana Ramos's class). A side sheet shows the grades given, how many passed and failed, and what is worth a look before you approve. You can **Approve…** or **Return to the teacher…** from here. To check every row first, choose **Open the sheet with all 63 rows**.
+1. Choose **Students' grades to approve: GE101 A** (last term, Ana Ramos's class). A side sheet shows the grades given, how many passed and failed, and what is worth a look before you approve. You can **Approve…** or **Return to the teacher…** from here: ATLAS asks first, over the sheet, and **Cancel** (or **Esc**) keeps the sheet open. Once you approve or return it, the sheet closes and a line at the top of **Waiting for you** says what was done, for example *Approved the grade sheet of GE101 A, 63 students. The registrar can post it now.* To check every row first, choose **Open the sheet with all 63 rows**.
 
 ![The grades given in GE101 A, in a side sheet with Approve and Return](dean-dashboard-grade-sheet.jpg)
 
@@ -45,6 +45,8 @@ Sign in as `dean.demo` (password `demo1234`). You are Elena Cruz, Dean of the Co
 
 1. Open **Grade changes**. The **Waiting** tab shows an INC completion in BA101, asked for by the registrar, with the reason *Submitted the missing case study on time.*
 2. Choose **Approve**. The student's record now shows the grade instead of INC.
+
+You can also decide it from the dashboard: choose **INC completion: BA101, Ivan Ramirez**, then **Approve…** or **Reject…** in the side sheet. Once you confirm, a line at the top of **Waiting for you** says what changed (*INC to 2.25 is on the record*).
 
 ![A grade change waiting for approval](dean-grade-changes.jpg)
 

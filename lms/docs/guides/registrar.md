@@ -52,7 +52,7 @@ Use the demo school to try the whole job once. Sign in as `registrar.demo` (pass
 
 ### 5. Open ATLAS Academic
 
-1. Choose **ATLAS home** in the sidebar and open the **Academic** tile. The **Dashboard** lists the office's work under **Waiting for you**: grade sheets to post, document requests, students to assess, students to give a curriculum or missing requirements. Under the rule, **With others** shows what waits on someone else: what you sent (a grade sheet with the dean, a grade change for a second person) and a draft curriculum the dean has still to finish, with the students waiting for it. These are not counted in the office's total at the top. Beside it are this term's registration and the dates coming up.
+1. Choose **ATLAS home** in the sidebar and open the **Academic** tile. The **Dashboard** lists the office's work under **Waiting for you**: grade sheets to post, document requests, students to assess, students to give a curriculum or missing requirements. Each line says how long it has waited and since when (*4 days, since 13 December*). Under the rule, **With others** shows what waits on someone else: what you sent (a grade sheet waiting for the dean's approval, a grade change for a second person) and a draft curriculum the dean has still to finish, with the students waiting for it. These are not counted in the office's total at the top. Beside it are this term's registration and the dates coming up.
 2. Choose **Document requests to work on**. A side sheet lists the open requests, what each waits for, and those still waiting for payment at the cashier. Press **Esc** to close it.
 
 ![The Academic dashboard](registrar-academic-dashboard.jpg)

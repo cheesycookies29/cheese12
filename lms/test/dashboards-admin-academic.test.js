@@ -50,6 +50,8 @@ test('Admin panel dashboard: seats, the queues with their ages, the sections at 
   // Students in no section: no request, seat or waitlist place this term.
   assert.equal(d.noSection, d.noSectionNames.length > 2 ? d.noSection : d.noSectionNames.length);
   assert.ok(d.exam === null || d.exam.startDate <= d.exam.endDate);
+  // "All N" on the latest activity: N is what Enrollment requests' All tab lists for the term.
+  assert.equal(d.enrollments, (await admin.get(`/api/admin/enrollments?status=&termId=${term.id}`)).length);
 
   // The registrar sees the same; without enrollment.manage the requests' and waitlists' details are left out.
   const reg = await as('registrar.demo');
@@ -60,6 +62,7 @@ test('Admin panel dashboard: seats, the queues with their ages, the sections at 
   const limited = await (await as('registrar.demo')).get('/api/admin/dashboard');
   assert.equal(limited.pendingTop, undefined);
   assert.equal(limited.waitlists, undefined);
+  assert.equal(limited.enrollments, undefined);
   assert.equal(limited.applicantsOldest, undefined);
 });
 

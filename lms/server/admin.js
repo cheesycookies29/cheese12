@@ -189,6 +189,7 @@ export function registerAdminRoutes(route, ctx) {
       noSectionNames: noSection.slice(0, 3).map((u) => ({ id: u.id, name: u.name })),
       exam: exam ? { title: exam.title, startDate: exam.startDate, endDate: exam.endDate || exam.startDate } : null,
       ...(userCan(user, 'enrollment.manage') ? {
+        enrollments: inTerm.length, // behind "All N" on the latest activity: Enrollment requests' All tab for this term
         pendingStudents: new Set(pending.map((e) => e.studentId)).size,
         pendingOldestAt: oldest(pending, 'createdAt'),
         pendingTop: [...pendingByCourse].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 2).map(([code, n]) => ({ code, n })),

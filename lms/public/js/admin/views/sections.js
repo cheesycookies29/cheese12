@@ -28,7 +28,8 @@ function meetingFields(meetings = []) {
 
 // title and focus: opened for one change (the dashboard's "Add seats to IT210 A"), the dialog says so and the
 // field to change has the focus, its value selected; the rest of the form is the same.
-export function sectionDialog({ section = null, terms, courses, teachers, termId, title = '', focus = '' }, onDone) {
+// quiet: the caller says what changed itself (the dashboard's result line), so no "Saved." toast.
+export function sectionDialog({ section = null, terms, courses, teachers, termId, title = '', focus = '', quiet = false }, onDone) {
   const { form } = modal({
     title: title || (section ? `Edit ${section.course.code} ${section.name}` : 'Add a section'),
     wide: true,
@@ -55,7 +56,7 @@ export function sectionDialog({ section = null, terms, courses, teachers, termId
         if (!(await confirmDialog(`Cancel ${section.course.code} ${section.name}? Everyone enrolled, pending or waitlisted is dropped.`, { confirmLabel: 'Cancel section' }))) return;
       }
       const saved = await (section ? api.put(`/api/admin/sections/${section.id}`, body) : api.post('/api/admin/sections', body));
-      toast('Saved.');
+      if (!quiet) toast('Saved.');
       badgesChanged();
       onDone(saved);
     },
