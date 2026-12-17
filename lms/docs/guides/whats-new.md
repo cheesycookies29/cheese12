@@ -9,6 +9,10 @@ order: 2
 
 ## December 2026
 
+### Finance dashboards: clearer results and words (17 December)
+- **After you approve, return or obligate from a side sheet**, the side sheet closes and the top of your list says what you did, with the document and the amount. **Return with a note…** and **Do not approve…** now ask for the note in a window, as other questions do. See [Approving officer](approver#approve-from-your-dashboard).
+- **Each wait says since when** (*25 days*, *since 22 November*), the cashier's vouchers on their way say they are *net of tax*, and gold on **Coming up** means a date in the next 7 days. See [Cashier](cashier#work-from-your-dashboard) and [Supply officer](supply-officer#work-from-your-dashboard).
+
 ### Dashboards that start with your work (17 December)
 Every dashboard now opens on one white sheet, **Waiting for you**: the work that is yours, late first, each line with how many or how much, where it lives and how long it has waited, in words. Choose a line to open a side sheet that says why it waits and what is inside it, with the next step at the bottom; on a phone the side sheet fills the screen and **Back** closes it. Everything else (figures, dates, announcements, charts) sits beside or below the sheet. Only what ATLAS stores is shown: a line is late when a stored date has passed (a term date, a reminder, a deposit or due date).
 

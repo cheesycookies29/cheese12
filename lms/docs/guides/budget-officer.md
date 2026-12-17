@@ -60,7 +60,7 @@ Try this with the demo school: sign in as `budget.demo` (password `demo1234`).
 2. Choose an obligation request. The side sheet shows, for each allotment it is charged to, what is obligated, this request and what is left, and the office's share. When the allotment covers it, choose **Certify and obligate…**: ATLAS asks first, with the amount and the payee, then it is obligated today, as on the request's own screen. When it does not, the sheet says by how much, and **Open the request** is the next step.
 3. Choose an office's plan to open **Plan vs budget** for that office: realign, or ask the office to trim its plan.
 4. Below the line, **Sent by you, not yet approved** shows your realignments and who has them. **What can still be paid**, in the NCA note, opens the NCAs.
-5. On the right: **Obligated this year** against the share of the year gone, **Still free to obligate** by class, and **Obligated, not yet paid**. Under the sheet, each allotment's bar shows how much of it is obligated.
+5. On the right: **Obligated this year** against the share of the year gone, **Still free to obligate** by class, and **Obligated, not yet paid** (each with how long since it was obligated). Under the sheet, each allotment's bar shows how much of it is obligated.
 
 If you work in more than one finance office, the sheet holds the most urgent lines of all of them, at most two from each office, and **More** links to **All** of each office's lines (a side sheet). The other offices' figures under the sheet fold into **More from your offices**.
 

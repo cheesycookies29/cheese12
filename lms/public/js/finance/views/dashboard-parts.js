@@ -4,15 +4,17 @@
 // shared day-sheet kit (/js/dash.js, css/dashboard.css).
 import { html } from '../../ui.js';
 import {
-  sheet, group, line, empty, note, passedOn, layerHref, block, val, say, rows, row, dates, meter, splitMeter, weight, key, bars, fold, kv, btn, panel,
+  sheet, group, line, empty, note, passedOn, layerHref, block, val, say, rows, row, dates, meter, splitMeter, weight, key, bars, fold, kv, btn, panel, undoLine,
 } from '../../dash.js';
 
 // ----- The sheet -----
-const lineOf = (i) => line({ fig: i.fig, title: i.title, where: i.where, detail: i.detail, when: i.when, whenNote: i.whenNote, tone: i.tone, href: i.href, opens: i.panel || '', quiet: i.quiet, one: i.one });
+// said: the word a screen reader says for the colour where it does not mean late or soon ('' when `when` says it).
+const lineOf = (i) => line({ fig: i.fig, title: i.title, where: i.where, detail: i.detail, when: i.when, whenNote: i.whenNote, tone: i.tone, said: i.said ?? null, href: i.href, opens: i.panel || '', quiet: i.quiet, one: i.one });
 const BUCKETS = ['late', 'today', 'waiting', 'plans', 'close'];
 const groupsOf = (s, list, lineFn) => BUCKETS.map((b) => group(s.caps[b] || '', list.filter((i) => i.bucket === b).map(lineFn), { late: b === 'late' }));
 
-export function daySheet(s) {
+// done: the result of an action just made in a side sheet ("Approved DV … · ₱124,300.00."), at the top of the sheet.
+export function daySheet(s, done = '') {
   const shown = s.items.filter((i) => !i.folded);
   const groups = groupsOf(s, shown, lineOf);
   // The lines not shown: "All N in <office>", each a side sheet with that office's lines (moreSheet).
@@ -31,7 +33,7 @@ export function daySheet(s) {
     : !s.items.length
     ? empty(s.passed.length ? 'Nothing waits for you now.' : 'Nothing waits for you.', s.next ? ` ${s.next}` : ' New work shows here as it reaches your office.')
     : '';
-  return sheet({ title: s.title, sum: s.sum, amounts: s.amounts, wide: s.wide, id: 'wait-h', span: '' }, nothing, groups, more, passed, notes);
+  return sheet({ title: s.title, sum: s.sum, amounts: s.amounts, wide: s.wide, id: 'wait-h', span: '' }, done ? undoLine(done) : '', nothing, groups, more, passed, notes);
 }
 
 // "All N in <office>": every line of one office (or of the whole sheet), grouped by time as on the sheet. The lines
@@ -39,7 +41,7 @@ export function daySheet(s) {
 export function moreSheet(s, m) {
   const list = s.items.filter((i) => !m.office || i.office === m.office);
   const wide = list.some((i) => Math.abs(Number(i.amount) || 0) >= 1e6);
-  const lineFn = (i) => line({ fig: i.fig, title: i.title, detail: i.detail, when: i.when, whenNote: i.whenNote, tone: i.tone, href: i.href, quiet: i.quiet, one: i.one });
+  const lineFn = (i) => line({ fig: i.fig, title: i.title, detail: i.detail, when: i.when, whenNote: i.whenNote, tone: i.tone, said: i.said ?? null, href: i.href, quiet: i.quiet, one: i.one });
   return panel({
     id: m.id, fig: String(m.n), title: m.title,
     why: m.late ? `${m.n} waiting; ${m.late} ${m.late === 1 ? 'is' : 'are'} late.` : `${m.n} waiting; none is late.`, whyLate: m.late > 0,
@@ -65,7 +67,7 @@ export function part(p) {
   if (p.rows) return rows(p.rows.map((r) => ({ title: rowTitle(r), detail: rowDetail(r), n: r.n ?? '', tone: r.tone || '', href: r.href || '', cls: r.strong ? 'next' : '' })));
   if (p.meter) return meterRow(p.meter);
   if (p.dates) return dates(p.dates.map((d) => ({ date: d.date, title: d.title, detail: soonTail(d.detail || '', d.soon) })));
-  if (p.bars) return bars(p.bars.map((b) => (b.caption ? b : { ...b, label: html`<strong>${b.label}</strong>` })), p.max != null ? { max: p.max } : {});
+  if (p.bars) return bars(p.bars, p.max != null ? { max: p.max } : {}); // the kit sets the labels' weight
   if (p.weight) return weight(p.weight.parts, p.weight.label);
   if (p.folds) return html`${p.folds.map(foldOf)}`;
   if (p.kv) return kv(p.kv);
@@ -101,5 +103,5 @@ export function sidePanel(p) {
     : a.href
       ? btn(a.label, { href: a.href, second: !a.primary })
       : html`<button type="button" class="t-btn ${a.primary ? '' : 'second'}" data-act="${n}">${a.label}</button>`))}`;
-  return panel({ id: p.id, fig: p.fig, title: p.title, why: p.why, whyLate: p.whyLate, context: p.context || '', body: html`${p.parts.map(part)}<div class="t-act-ask" hidden></div><p class="t-say late t-act-error" role="alert" hidden></p>`, foot });
+  return panel({ id: p.id, fig: p.fig, title: p.title, why: p.why, whyLate: p.whyLate, context: p.context || '', body: html`${p.parts.map(part)}<p class="t-say late t-act-error" role="alert" hidden></p>`, foot });
 }

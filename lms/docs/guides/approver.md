@@ -29,7 +29,7 @@ Everything else in Finance you can open and read, so you can check a document be
 
 Try this with the demo school: sign in as `head.demo` (password `demo1234`).
 
-1. Open **Finance**. The **Dashboard** opens on one sheet, **Waiting for your approval**: first what is **Past the 3-day limit** (the Library's PPMP, a voucher for Box D, a purchase request and a disposal report), then what is **Within the limit** (a realignment). Each line has its amount on the left and, on the right, how long it has been with you. The sentence at the end says whether another office is holding documents past the limit. On the right: budget obligated, cash in all funds (and the NCA that lapses), and collections against the target.
+1. Open **Finance**. The **Dashboard** opens on one sheet, **Waiting for your approval**: first what is **Past the 3-day limit** (the Library's PPMP, a voucher for Box D, a purchase request and a disposal report), then what is **Within the limit** (a realignment). Each line has its amount on the left and, on the right, how long it has been with you and since when (*25 days*, *since 22 November*). The sentence at the end says whether another office is holding documents past the limit. On the right: budget obligated, cash in all funds (and the NCA that lapses), and collections against the target.
 
 ![The approving officer's dashboard](approver-dashboard.jpg)
 
@@ -55,9 +55,9 @@ Try this with the demo school: sign in as `head.demo` (password `demo1234`).
 Made for a phone as much as a desk.
 
 1. Open **Finance**. **Waiting for your approval** lists every document waiting for you: vouchers (Box D), purchase requests, PPMPs, the APP, realignments, purchase orders, abstracts and disposals. **Past the 3-day limit** comes first, the longest held at the top.
-2. Choose a line. The side sheet says how long it has been with you and what it is; for a voucher, who signed before you; and, where it matters, what happens if it waits.
-3. Choose **Approve…** at the bottom (its label names the document). ATLAS asks first, naming the document and its amount: choose **Approve** (for a voucher, **Approve for payment**), or **Cancel** to leave it. The sheet says *Approved at* the time; choose **Close**, and the line is gone from your list.
-4. To send a PPMP back, choose **Return with a note**, write what is to be corrected, and choose **Send**. For a disposal report, **Do not approve** asks why in the same way.
+2. Choose a line. The side sheet says how long it has been with you, since when, and what it is; for a voucher, who signed before you; and, where it matters, what happens if it waits.
+3. Choose **Approve…** at the bottom (its label names the document). ATLAS asks first, naming the document and its amount: choose **Approve** (for a voucher, **Approve for payment**), or **Cancel** (or Esc) to leave it with the side sheet still open. Once approved, the side sheet closes and the top of your list says what you did, with the amount (*Approved DV 01-2026-11-0001 for payment · ₱124,300.00*); the line is gone and the totals follow.
+4. To send a PPMP back, choose **Return with a note…**: a window asks what is to be corrected. Write it and choose **Return with the note**. For a disposal report, **Do not approve…** asks why in the same way. The list then says what you did, as after an approval.
 5. To read the whole document first, choose **Open the voucher** (or the request, the order) and approve on its screen.
 
 When nothing waits, the sheet says *Nothing waits for your approval.*
@@ -152,7 +152,7 @@ These screens are in the folded groups of the sidebar: choose **Budget**, **Acco
 2. Open the item and check the IIRUP: the mode of disposal, who inspected it, and who reported it.
 3. Choose **Approve disposal** and the date. The item comes off the books: its book value is an impairment loss, or, for a transfer without cost to another agency, it goes against Accumulated Surplus/(Deficit).
 
-To refuse, choose **Do not approve** and give the reason; the item stays on the books. You cannot approve a disposal you reported yourself.
+To refuse, choose **Do not approve…** and give the reason; the item stays on the books. You cannot approve a disposal you reported yourself.
 
 ### Approve a report of unserviceable semi-expendable property (IIRUSP)
 
@@ -162,7 +162,7 @@ Semi-expendable property (chairs, cabinets, printers below ₱50,000) is reporte
 2. Open the report. Check each item's mode of disposal (destruction, sale, transfer or other), the appraised value, who inspected the items and when, and who reported them. **Print IIRUSP** shows the form.
 3. Choose **Approve disposal** and the date. All the items on the report come off the books.
 
-To refuse, choose **Do not approve** and give the reason; the items stay on the books. You cannot approve a report you made yourself. Once approved, the printed IIRUSP carries your name under *Approved by*.
+To refuse, choose **Do not approve…** and give the reason; the items stay on the books. You cannot approve a report you made yourself. Once approved, the printed IIRUSP carries your name under *Approved by*.
 
 ![An IIRUSP waiting for the approving officer](approver-iirusp.jpg)
 
