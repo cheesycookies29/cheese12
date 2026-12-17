@@ -299,3 +299,5 @@ td.util, th.util { width: 140px; }
 @media screen and (max-width: 760px) {
   .t-panel-lines.t-amounts, .t-panel-lines.t-amounts.t-wide { --t-mcol: 0px; }
 }
+/* The NCA that lapses within 7 days: amber (the one rule for due dates); red on the day, plain before. */
+.t-note.soon strong, .t-flag.soon { color: var(--warn); }

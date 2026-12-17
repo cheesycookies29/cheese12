@@ -73,7 +73,7 @@ Try this with the demo school: sign in as `supply.demo` (password `demo1234`).
 
 1. Open **Finance**. **Waiting for you** lists what the supply office does, in the order it is due: **Late** (purchase orders past their delivery date with something still owed, orders without an obligation), then **Today** (requisitions to issue, stock at or below its reorder point, RFQs past their deadline, depreciation to run).
 2. Choose a late purchase order. Its line says how many days it is late and the date it was due (*29 days*, *due 18 November*). The side sheet says the same, what is owed, each delivery, the liquidated damages so far (one tenth of 1% a day, at most 10% of the order) and what was paid on the delivered part. **Receive the delivery** opens the order, where you inspect and accept what came. The other lines open their screen.
-3. Below the line, **Sent up, not yet approved** shows your purchase requests, orders and disposal reports, and how long the approving officer has had each.
+3. Below the line, **Sent up, not yet approved** shows your purchase requests, orders and disposal reports, how long each has been where it is now (*16 days*, *since 1 December*), and who has it.
 4. On the right: **In the storeroom** (and what the requisition waiting will take), **Quotations** out, and **Coming up** (depreciation, deliveries due; a date in the next 7 days is in gold). Under the sheet, each low item's bar is its stock against its reorder point; the items above it fold away.
 
 If you work in more than one finance office, the sheet holds the most urgent lines of all of them, at most two from each office, and **More** links to **All** of each office's lines (a side sheet). The other offices' figures under the sheet fold into **More from your offices**.
