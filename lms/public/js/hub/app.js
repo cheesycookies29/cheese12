@@ -2,7 +2,7 @@
 // People, Finance, Documents), the systems as a strip of names, and the school's dates, news and forms on the desk.
 // Systems that are not built yet are named as "Coming soon".
 import { api } from '../api.js';
-import { html, mount, option, timeAgo, fmtDate, toast, money, today, modal } from '../ui.js';
+import { html, mount, option, timeAgo, fmtDate, fmtMinutes, toast, money, today, modal, confirmDialog } from '../ui.js';
 import { ctx, applyBranding, failureNotice, authPlate, toastOnNextPage, atlasWord, markSrc, BYLINE, poweredBy, ssoBlock, passwordFields, showSsoError, passwordField, onFormSubmit, forcePasswordView, openChangePassword, setTheme, isDark, renderThemeButton, campusMenu, wireCampusMenu } from '../shell.js';
 import { icon, iconSvg, glyph } from '../icons.js';
 import { mountUserMenu, mountQuick, mountSystems, accountHref } from '../account/topbar.js';
@@ -432,19 +432,39 @@ const recentEntries = () => {
   const from = new Date(Date.now() - 35 * 86400000).toISOString().slice(0, 10);
   return api.get(`/api/hris/me/time-entries?from=${from}`).catch(() => null);
 };
-// The attendance in words, with its time in bold ("In since **8:42 AM** · 3 h 10 min").
+// When today's work ends, from My day's schedule (GET /api/hris/me/day): the shift's end, or a teacher's last class;
+// none on flexible time or a day off. Clocking out before it counts as undertime, so Clock out asks first then.
+const workEnds = () => api.get('/api/hris/me/day').then((d) => {
+  const s = d.schedule;
+  if (s.flex || !s.workDay) return null;
+  return s.faculty ? (d.today.blocks || []).map((b) => b.end).sort().at(-1) || null : s.shiftEnd || null;
+}).catch(() => null);
+const nowMinutes = () => {
+  const n = manilaClock(new Date());
+  return n.hour * 60 + n.minute;
+};
+const toMinutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+const timeWords = (hhmm) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+};
+// Minutes of undertime if the person clocked out now (0 at or after the end, or with no end).
+const earlyBy = (end) => (end ? Math.max(0, toMinutes(end) - nowMinutes()) : 0);
+// The attendance in words, with its time in bold ("In since **8:42 AM** · 3h 10m").
 const attWords = (att) => {
-  const [before, time, after] = attendanceText(att).split(/(\d{1,2}:\d{2} [AP]M)/);
+  const text = att.state === 'in' && att.minutesIn ? `${attendanceText({ ...att, minutesIn: 0 })} · ${fmtMinutes(att.minutesIn)}` : attendanceText(att);
+  const [before, time, after] = text.split(/(\d{1,2}:\d{2} [AP]M)/);
   return time ? html`${before}<b>${time}</b>${after}` : before;
 };
 // The clock: what the attendance is, and the one button that can be pressed now (Clock in is the page's primary).
-function clockPart(entries) {
+// Clock out before the end of the work day asks first, so its label ends with "…".
+function clockPart(entries, end = null) {
   const att = entries ? attendanceToday(entries, new Date()) : null;
-  if (!att) return html`<span class="t-clock" id="home-att">Reading your attendance…</span>`;
+  if (!att) return html`<span class="t-clock" id="home-att" tabindex="-1">Reading your attendance…</span>`;
   const button = att.canOut
-    ? btn('Clock out', { second: true, attrs: 'id="home-clock-btn" data-action="out"' })
+    ? btn(earlyBy(end) ? 'Clock out…' : 'Clock out', { second: true, attrs: 'id="home-clock-btn" data-action="out"' })
     : att.canIn ? btn('Clock in', { attrs: 'id="home-clock-btn" data-action="in"' }) : '';
-  return html`<span class="t-clock" id="home-att" data-state="${att.state}">${attWords(att)}</span>${button}`;
+  return html`<span class="t-clock" id="home-att" tabindex="-1" data-state="${att.state}">${attWords(att)}</span>${button}`;
 }
 
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -476,7 +496,8 @@ function homeHead(status, now) {
 const escapeAttr = (v) => String(v).replace(/[^A-Za-z0-9_-]/g, '');
 
 // The systems this account may open, as a strip of names (pinned first: the Systems menu pins them), then the tools,
-// then one quiet sentence for what is coming soon.
+// in one row on a laptop. What is coming soon is one quiet sentence: in the Pin menu on a wide screen (so the strip
+// stays one row), under the strip on a phone.
 function systemsStrip(status) {
   const pinned = (status.user.favoriteSystems || []).filter((id) => status.systems.some((s) => s.id === id && canOpen(s)));
   const all = orderSystems(status.systems, pinned);
@@ -487,18 +508,21 @@ function systemsStrip(status) {
   return html`<nav class="t-systems" aria-label="Your systems">
     ${live.map((s) => html`<a class="t-sys" href="${s.url}" data-system="${s.id}" title="${s.title}" ${s.external ? html`target="_blank" rel="noopener"` : ''}>${glyph(s.glyph, 24)}<span>${noBreak(label(s))}</span></a>`)}
     ${(status.tools || []).map((t) => html`<a class="t-sys" href="${t.path}" data-tool="${t.id}" title="${t.title}">${glyph(t.glyph, 24)}<span>${t.product}</span></a>`)}
-    ${soon.length ? html`<span class="t-sys-note">Coming soon: ${soon.map((s) => noBreak(s.product)).join(', ')}</span>` : ''}
-    ${live.length > 1 ? pinMenu(live, pinned, label) : ''}
+    ${soon.length ? html`<span class="t-sys-note ${live.length > 1 ? 'hub-soon' : ''}">Coming soon: ${soon.map((s) => noBreak(s.product)).join(', ')}</span>` : ''}
+    ${live.length > 1 ? pinMenu(live, pinned, label, soon) : ''}
   </nav>`;
 }
 // Pin a system to the front: a quiet menu at the end of the strip, one tick per system (saved on the account, so the
 // strip and the Systems menu follow on every device). Same markup as dash.js's popover, with check-box items.
-function pinMenu(live, pinned, label) {
+function pinMenu(live, pinned, label, soon = []) {
   return html`<div class="t-pop-wrap hub-pins">
     <button type="button" class="t-link hub-pin" data-toggle="pins" aria-haspopup="menu" aria-expanded="false" aria-controls="pop-pins">${icon('star', 14)}Pin</button>
-    <div class="t-pop end" id="pop-pins" data-pop="pins" role="menu" hidden>
-      <p class="t-pop-title">Pin to the front</p>
+    <div class="t-pop end" id="pop-pins" data-pop="pins" hidden>
+      <p class="t-pop-title" id="pop-pins-t">Pin to the front</p>
+      <div role="menu" aria-labelledby="pop-pins-t">
       ${live.map((s) => html`<button type="button" role="menuitemcheckbox" aria-checked="${pinned.includes(s.id) ? 'true' : 'false'}" data-pin-id="${s.id}"><span>${noBreak(label(s))}</span>${pinned.includes(s.id) ? html`<span class="t-check">${icon('check', 16)}</span>` : ''}</button>`)}
+      </div>
+      ${soon.length ? html`<p class="hub-pop-soon">Coming soon: ${soon.map((s) => noBreak(s.product)).join(', ')}</p>` : ''}
     </div>
   </div>`;
 }
@@ -507,16 +531,25 @@ const noBreak = (name) => String(name).replace(/-/g, '\u2011');
 
 // Which system a line belongs to, to say "in 3 systems" (a class or a child counts as Learn).
 const SYSTEM_OF = { 'Admin panel': 'lms', Learn: 'lms', Academic: 'uis', People: 'hris', Finance: 'fmis', Documents: 'dms' };
-const CAPTION = { late: ['Late or due today', true], due: ['Due', false], waiting: ['Waiting', false], new: ['New', false] };
+// The groups, in order (server/home-wait.js): late, costing pay (My day's red group), due, waiting, new.
+const CAPTION = { late: ['Late', true], pay: ['Costing you pay', true], due: ['Due', false], waiting: ['Waiting', false], new: ['New', false] };
+// The sheet ends inside a laptop's screen (1440×900): it shows what fits in about nine lines' height, late first (a
+// group's caption costs most of a line, the rule over work passed on a line), and past that "All N waiting" opens a
+// side sheet with every line. So at most eight lines of work show, and the phone's page stays short too.
+const SHEET_ROOM = 9;
+const CAPTION_ROOM = 0.8;
 const layerId = (item) => `w-${item.id}`;
+const figOf = (item) => item.fig ?? (item.count != null ? Number(item.count).toLocaleString('en-PH') : '');
 const sheetLine = (item, quiet = false) => line({
-  fig: item.fig ?? (item.count != null ? Number(item.count).toLocaleString('en-PH') : ''),
-  title: item.title, where: item.system, detail: item.detail, when: item.when, whenNote: item.whenNote, tone: item.tone,
+  fig: figOf(item), title: item.title, where: item.system, detail: item.detail, when: item.when, whenNote: item.whenNote, tone: item.tone,
   href: item.href, opens: item.panel ? layerId(item) : '', quiet, one: !item.detail && !item.whenNote,
 });
 
-// "The next date on the calendar is Christmas Eve, on 24 December."
-function nextThing(feed) {
+// "The next date on the calendar is Christmas Eve, on 24 December." A parent hears of the children's next activity
+// first (server/home-wait.js next); a calendar that could not be read is not said to be empty.
+function nextThing(feed, next) {
+  if (next) return ` Next: ${next.child}\u2019s ${next.title} ${next.verb} ${next.when === 'today' ? 'today' : `on ${weekday(next.date)} ${dayMonth(next.date)}`}.`;
+  if (!feed) return ' Each system still opens from the strip above.';
   const first = upcoming(feed)[0];
   return first ? ` The next date on the calendar is ${first.title}, on ${dayMonth(first.date)}.` : ' Nothing is on the school calendar yet.';
 }
@@ -537,36 +570,76 @@ function upcoming(feed) {
   });
 }
 
+// The lines the sheet shows, in the server's order (late first), and the work passed on, within SHEET_ROOM; when not
+// all fit, one line's room is kept for "All N waiting".
+function shownLines(wait, passed) {
+  const cost = (list) => list.reduce((a, x, i) => a + 1 + (i === 0 || list[i - 1].group !== x.group ? CAPTION_ROOM : 0), 0);
+  const passedCost = (n) => (n ? 1 + n : 0);
+  if (cost(wait) + passedCost(Math.min(2, passed.length)) <= SHEET_ROOM && passed.length <= 2) return { shown: wait, passedShown: passed };
+  if (cost(wait) + 1 <= SHEET_ROOM) {
+    let n = Math.min(2, passed.length);
+    while (n && cost(wait) + passedCost(n) + 1 > SHEET_ROOM) n--;
+    return { shown: wait, passedShown: passed.slice(0, n) };
+  }
+  let k = wait.length;
+  while (k > 1 && cost(wait.slice(0, k)) + 1 > SHEET_ROOM) k--;
+  return { shown: wait.slice(0, k), passedShown: [] };
+}
+
 function waitSheet(fig, feed, u) {
-  if (!fig) return sheet({ sum: '' }, empty('What waits for you could not be read just now.', ' Reload the page to try again; each system still opens from the strip above.'));
+  if (!fig) return sheet({ sum: '' }, html`<p class="t-empty" role="alert"><strong>What waits for you could not be read just now.</strong> Reload the page to try again; each system still opens from the strip above.</p>`);
   const wait = fig.wait || [];
   const passed = fig.passed || [];
   const total = wait.reduce((a, x) => a + (Number(x.count) || 0), 0);
   const systems = new Set(wait.map((x) => SYSTEM_OF[x.system] || 'lms')).size;
   const sum = wait.length ? `${plural(total, 'item')}${systems > 1 ? ` in ${systems} systems` : ''}` : '';
   const school = ['student', 'guardian'].includes(u.role);
+  const { shown, passedShown } = shownLines(wait, passed);
+  const hidden = wait.filter((x) => !shown.includes(x));
+  const more = hidden.length || passed.length > passedShown.length;
+  const hiddenSystems = [...new Set(hidden.map((x) => x.system))];
   return sheet({ sum },
     wait.length
-      ? Object.entries(CAPTION).map(([g, [caption, late]]) => group(caption, wait.filter((x) => x.group === g).map((x) => sheetLine(x)), { late }))
-      : empty('Nothing waits for you.', nextThing(feed)),
-    passedOn(school ? html`<strong>With the school.</strong> Nothing for you to do; this is where things stand.` : html`<strong>With others.</strong> Nothing for you to do yet; this is where things stand.`, passed.map((x) => sheetLine(x, true))));
+      ? Object.entries(CAPTION).map(([g, [caption, late]]) => group(caption, shown.filter((x) => x.group === g).map((x) => sheetLine(x)), { late }))
+      : empty('Nothing waits for you.', nextThing(feed, fig.next)),
+    more ? line({
+      title: `All ${Number(wait.length + passed.length).toLocaleString('en-PH')} waiting`, opens: 'w-all',
+      detail: [hidden.length ? `${Number(hidden.length).toLocaleString('en-PH')} more for you${hiddenSystems.length ? `, in ${listOf(hiddenSystems)}` : ''}` : '', passed.length > passedShown.length ? `${Number(passed.length - passedShown.length).toLocaleString('en-PH')} with ${school ? 'the school' : 'others'}` : ''].filter(Boolean).join(' · '),
+    }) : '',
+    passedOn(school ? html`<strong>With the school.</strong> Nothing for you to do; this is where things stand:` : html`<strong>With others.</strong> Nothing for you to do yet; this is where things stand:`, passedShown.map((x) => sheetLine(x, true))));
 }
+const listOf = (items) => (items.length <= 1 ? items[0] || '' : items.length > 3 ? `${items.slice(0, 2).join(', ')} and ${items.length - 2} more` : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
-// The side sheet of a line: why, then what is inside it, and the one next action.
+// The side sheet of a line: why, then what is inside it, and the one next action. Rows that are records of their own
+// link to them; the others are plain rows (the footer's button opens the list).
 function waitPanel(item) {
   const p = item.panel;
   return panel({
-    id: layerId(item), fig: item.count != null ? Number(item.count).toLocaleString('en-PH') : '', title: item.title,
+    id: layerId(item), fig: figOf(item), title: item.title,
     why: p.why, whyLate: p.whyLate, context: p.context,
     body: html`${p.bars?.items?.length ? html`<h3>${p.bars.title}</h3>${bars(p.bars.items)}${p.bars.more ? say(p.bars.more) : ''}` : ''}
       ${p.rows?.items?.length ? html`<h3>${p.rows.title}</h3>${rows(p.rows.items)}` : ''}`,
     foot: html`${btn(p.action.label, { href: p.action.href })}${btn('Close', { second: true, attrs: 'data-close' })}`,
   });
 }
+// "All N waiting": every line of the sheet, by group, each row going where its line goes.
+function allPanel(fig) {
+  const wait = fig?.wait || [];
+  const passed = fig?.passed || [];
+  const asRow = (x) => ({ title: x.title, detail: [x.system, x.detail].filter(Boolean).join(' · '), n: figOf(x), nNote: [x.when, x.whenNote].filter(Boolean).join(', '), tone: x.tone === 'late' ? 'late' : '', href: x.href });
+  const groups = Object.entries(CAPTION).map(([g, [caption]]) => [caption, wait.filter((x) => x.group === g)]).filter(([, list]) => list.length);
+  return panel({
+    id: 'w-all', title: `All ${Number(wait.length + passed.length).toLocaleString('en-PH')} waiting`,
+    context: 'Each row opens where the work is done.',
+    body: html`${groups.map(([caption, list]) => html`<h3>${caption}</h3>${rows(list.map(asRow))}`)}${passed.length ? html`<h3>${['student', 'guardian'].includes(ctx.user?.role) ? 'With the school' : 'With others'}</h3>${rows(passed.map(asRow))}` : ''}`,
+    foot: btn('Close', { second: true, attrs: 'data-close' }),
+  });
+}
 
+// feed null: the calendar and news could not be read (said in Coming up, never as an empty calendar).
 function homeRail(fig, feed, forms, u) {
-  const soon = upcoming(feed).slice(0, 4);
-  const news = (feed.news || []).slice(0, 3);
+  const soon = feed ? upcoming(feed).slice(0, 4) : [];
+  const news = (feed?.news || []).slice(0, 3);
   const formList = (forms?.categories || []).flatMap((c) => c.forms);
   const formRow = (f) => ({ title: f.title, detail: `${f.code ? `${f.code} · ` : ''}updated ${dayMonth(f.updatedAt.slice(0, 10))}`, n: String(f.ext || '').toUpperCase(), href: `/api/forms/${f.id}/file` });
   const firstLine = (body) => {
@@ -578,8 +651,8 @@ function homeRail(fig, feed, forms, u) {
       title: c.name, href: `/lms/#/children/${c.id}`,
       detail: [c.program, c.average != null ? `running grade ${c.average}` : '', c.attendance != null ? `attendance ${c.attendance}%` : ''].filter(Boolean).join(' · '),
     })))) : '',
-    block({ title: 'Coming up', id: 'up-h', link: feed.links?.calendar ? { href: feed.links.calendar, label: 'Calendar' } : null },
-      soon.length ? dates(soon) : say('Nothing is on the school calendar yet.')),
+    block({ title: 'Coming up', id: 'up-h', link: feed?.links?.calendar ? { href: feed.links.calendar, label: 'Calendar' } : null },
+      !feed ? say('The calendar and news could not be read just now. Reload the page to try again.') : soon.length ? dates(soon) : say('Nothing is on the school calendar yet.')),
     news.length ? block({ title: 'Announcements', id: 'news-h', link: feed.links?.news ? { href: feed.links.news, label: `All ${feed.newsTotal || news.length}` } : null }, rows(news.map((n) => ({
       title: n.title, href: feed.links?.news || '',
       detail: [n.authorName === u.name ? 'You' : n.authorName, n.pinned ? 'pinned' : timeAgo(n.createdAt), firstLine(n.body)].filter(Boolean).join(' · '),
@@ -601,17 +674,21 @@ async function homeView(status) {
 
   // The clock: attendance arrives after the page; Clock in or out from its button (as My day's), then the head
   // shows the new state; the greeting, the date and the time since clocking in keep up while the page is open.
+  // Clock out before the work day ends asks first, naming the undertime; after an action the focus goes to the
+  // attendance line, which says what happened.
   const clockEl = appEl.querySelector('#home-clock');
   let latest = null;
+  let end = null; // when today's work ends ("17:00"), or null
   let busy = false;
   const drawClock = () => {
     if (!clockEl?.isConnected) return;
     const focused = clockEl.contains(document.activeElement);
-    mount(clockEl, clockPart(latest || []));
+    mount(clockEl, clockPart(latest || [], end));
     if (focused) (clockEl.querySelector('#home-clock-btn') || clockEl.querySelector('#home-att'))?.focus({ preventScroll: true });
   };
-  if (clockEl) recentEntries().then((e) => {
+  if (clockEl) Promise.all([recentEntries(), workEnds()]).then(([e, w]) => {
     latest = e || [];
+    end = w;
     drawClock();
   });
   appEl.addEventListener('click', async (e) => {
@@ -619,10 +696,15 @@ async function homeView(status) {
     if (b && !busy) {
       busy = true;
       try {
+        const early = b.dataset.action === 'out' ? earlyBy(end) : 0;
+        if (early && !(await confirmDialog(`Your work day ends at ${timeWords(end)}. Clocking out now counts ${fmtMinutes(early)} as undertime.`, { title: 'Clock out before the end of your day?', confirmLabel: 'Clock out', cancelLabel: 'Stay clocked in', danger: false }))) {
+          b.focus({ preventScroll: true });
+          return;
+        }
         if (await clockFromButton(b, b.dataset.action)) {
           latest = (await recentEntries()) || latest;
           drawClock();
-          clockEl.querySelector('#home-clock-btn, #home-att')?.focus({ preventScroll: true });
+          clockEl.querySelector('#home-att')?.focus({ preventScroll: true });
         }
       } finally {
         busy = false;
@@ -679,17 +761,19 @@ async function homeView(status) {
     if (d) d.textContent = dateLabel(now);
     const att = latest ? attendanceToday(latest, now) : null;
     if (att && appEl.querySelector('#home-att')) mount(appEl.querySelector('#home-att'), attWords(att));
+    const out = appEl.querySelector('#home-clock-btn[data-action="out"]');
+    if (out && !busy) out.textContent = earlyBy(end) ? 'Clock out…' : 'Clock out';
   }, 30000);
 
   // What waits (cached a minute on the server), the news and the forms, together.
   const [fig, feed, forms] = await Promise.all([
     api.get('/api/hub/figures').catch(() => null),
-    api.get('/api/hub/feed').catch(() => ({ news: [], events: [], dates: [], links: {} })),
+    api.get('/api/hub/feed').catch(() => null), // null: said as "could not be read", not as an empty calendar
     api.get('/api/forms?module=home').catch(() => null),
   ]);
   if (!appEl.contains(clockEl || appEl.querySelector('.t-head'))) return;
   mount(appEl.querySelector('#home-body'), grid(waitSheet(fig, feed, u), homeRail(fig, feed, forms, u)));
-  mount(appEl.querySelector('#home-layers'), html`${(fig?.wait || []).filter((x) => x.panel).map(waitPanel)}`);
+  mount(appEl.querySelector('#home-layers'), html`${(fig?.wait || []).filter((x) => x.panel).map(waitPanel)}${fig ? allPanel(fig) : ''}`);
   if (query.open) layers.open(query.open);
 }
 

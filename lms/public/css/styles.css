@@ -787,6 +787,9 @@ a.list-item:hover strong { color: var(--brand-text); }
 .hub-pins { margin-left: auto; }
 .t-systems .hub-pin { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 8px; color: var(--muted); font-size: 13px; font-weight: 500; }
 .hub-pin:hover, .hub-pin[aria-expanded='true'] { color: var(--brand-text); }
+/* Coming soon: in the Pin menu on a wide screen (the strip stays one row), under the strip on a phone. */
+.t-systems .hub-soon { display: none; }
+.hub-pop-soon { margin: 4px 0 0; padding: 8px 12px 4px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; max-width: 260px; }
 /* Rows on the desk and in a side sheet are links shown as rows: the app's underline for links in lists
    (#app li a, below) outranks dashboard.css's own reset, so it is repeated here at that strength. */
 #app.hub-main .t-dash :is(a.t-row, a.t-line, a.t-sys, a.t-btn, .t-block-head a, .t-pop a) { text-decoration: none; }
@@ -801,6 +804,8 @@ a.list-item:hover strong { color: var(--brand-text); }
   .hub-head .t-head-act .t-btn { flex: 0 1 auto; min-width: 132px; }
   .hub-foot { margin-top: 40px; }
   .hub-pins { grid-column: 1 / -1; margin: 0; }
+  .t-systems .hub-soon { display: block; }
+  .hub-pop-soon { display: none; }
 }
 body.hub .topbar { padding-left: 24px; }
 
