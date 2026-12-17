@@ -138,7 +138,7 @@ test('People day sheets: one caption for late work, a confirm before a record ch
   assert.match(pay, /id: `remit-\$\{x\.runId\}`,\s+fig: money\(x\.total\)/);
   // My day: Clock out before the shift's end asks first, and the focus goes to what the press did.
   assert.match(me, /'Clock out…'/);
-  assert.match(me, /title: 'Clock out before your shift ends'/);
+  assert.match(me, /confirmEarlyOut\(\{ endWords: fmtTime\(s\.shiftEnd\), early, nextClass/); // the question shared with the home (account/clock.js)
   assert.match(me, /focusResult\(el\)/);
   const myDay = me.slice(me.indexOf('export async function meHomeView'), me.indexOf('export async function meAttendanceView'));
   assert.doesNotMatch(myDay.replace(/merf[A-Za-z]*|'merf'|MERF_REASON_MAX/g, ''), /MERF/, 'My day says "missing time entries", not MERF');
