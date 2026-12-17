@@ -1474,7 +1474,7 @@ const acN = (x) => Number(x).toLocaleString('en-PH');
 const acPlural = (x, one) => `${acN(x)} ${x === 1 ? one : `${one}s`}`;
 const acAge = (d) => (d <= 0 ? 'today' : acPlural(d, 'day'));
 const acDue = (d) => (d < 0 ? `${acPlural(-d, 'day')} late` : d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${acPlural(d, 'day')}`);
-const acTone = (d) => (d == null || Number.isNaN(d) ? '' : d <= 0 ? 'late' : d <= 7 ? 'soon' : '');
+const acTone = (d) => (d == null || Number.isNaN(d) ? '' : d < 0 ? 'late' : d <= 7 ? 'soon' : '');
 const acList = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
 const acSlug = (...parts) => parts.join('-').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const acGrade = (g) => (g.remark === 'inc' ? 'INC' : g.remark === 'dropped' ? 'Dropped' : g.grade == null || g.grade === '' ? '' : Number(g.grade).toFixed(2));

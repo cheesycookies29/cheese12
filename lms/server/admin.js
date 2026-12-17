@@ -920,7 +920,7 @@ const adN = (x) => Number(x).toLocaleString('en-PH');
 const adPlural = (x, one) => `${adN(x)} ${x === 1 ? one : `${one}s`}`;
 const adAge = (d) => (d <= 0 ? 'today' : adPlural(d, 'day'));
 const adDue = (d) => (d < 0 ? `${adPlural(-d, 'day')} late` : d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${adPlural(d, 'day')}`);
-const adTone = (d) => (d == null || Number.isNaN(d) ? '' : d <= 0 ? 'late' : d <= 7 ? 'soon' : '');
+const adTone = (d) => (d == null || Number.isNaN(d) ? '' : d < 0 ? 'late' : d <= 7 ? 'soon' : '');
 const adList = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
 
 export function adminSheet(d, { can }) {

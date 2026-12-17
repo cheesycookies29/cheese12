@@ -51,7 +51,7 @@ export const dueWords = (d) => (d < 0 ? `${plural(-d, 'day')} late` : d === 0 ? 
 // One rule for due dates on every dashboard (public/js/dash.js dueTone): due today or past is late (red), due within
 // SOON_DAYS is soon (amber), later is plain. Amber never means "old".
 export const SOON_DAYS = 7;
-export const dueTone = (d) => (d == null || Number.isNaN(d) ? '' : d <= 0 ? 'late' : d <= SOON_DAYS ? 'soon' : '');
+export const dueTone = (d) => (d == null || Number.isNaN(d) ? '' : d < 0 ? 'late' : d <= SOON_DAYS ? 'soon' : '');
 // "23 November" (the dashboards write months in full); "23 Nov" only when asked for.
 export const dayMonth = (v, short = false) => {
   const [, m, d] = ymd(v).split('-').map(Number);

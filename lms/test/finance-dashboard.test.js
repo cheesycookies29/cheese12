@@ -50,9 +50,9 @@ test('words: ages, due dates and days are said in words', () => {
   assert.deepEqual(officesOf({ role: 'approver', permissions: ['finance.view', 'finance.approve'] }).includes('cash'), false);
 });
 
-test('one rule for due dates: due today or past is late, within 7 days soon, later plain (as dash.js dueTone)', () => {
+test('one rule for due dates: past its date is late, due today or within 7 days soon, later plain (as dash.js dueTone)', () => {
   assert.equal(dueTone(-3), 'late');
-  assert.equal(dueTone(0), 'late');
+  assert.equal(dueTone(0), 'soon', 'due today is not late');
   assert.equal(dueTone(1), 'soon');
   assert.equal(dueTone(7), 'soon');
   assert.equal(dueTone(8), '');
@@ -60,9 +60,9 @@ test('one rule for due dates: due today or past is late, within 7 days soon, lat
   assert.equal(dueTone(null), '');
 });
 
-test('deposit rule: a collection report due today is late, in words (the ATLAS home uses the same rule)', () => {
+test('deposit rule: a collection report due today is due, not late; the day after, late, in words (the ATLAS home uses the same rule)', () => {
   const today = '2026-12-17';
-  assert.deepEqual(depositDue('2026-12-16', 1, today), { due: '2026-12-17', left: 0, late: true, when: 'due today', whenNote: '', tone: 'late' });
+  assert.deepEqual(depositDue('2026-12-16', 1, today), { due: '2026-12-17', left: 0, late: false, when: 'due today', whenNote: '', tone: 'soon' });
   const late = depositDue('2026-12-14', 1, today);
   assert.equal(late.late, true);
   assert.equal(late.when, '2 days late');

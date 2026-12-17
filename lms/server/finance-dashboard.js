@@ -57,15 +57,15 @@ export const dueWords = (days) => (days < 0 ? `${plural(-days, 'day')} late` : d
 // One rule for due dates on every dashboard (public/js/dash.js dueTone): due today or past is late (red), due within
 // SOON_DAYS is soon (amber, gold on a date list), anything later is plain. Amber never means "old".
 export const SOON_DAYS = 7;
-export const dueTone = (daysLeft) => (daysLeft == null || Number.isNaN(daysLeft) ? '' : daysLeft <= 0 ? 'late' : daysLeft <= SOON_DAYS ? 'soon' : '');
+export const dueTone = (daysLeft) => (daysLeft == null || Number.isNaN(daysLeft) ? '' : daysLeft < 0 ? 'late' : daysLeft <= SOON_DAYS ? 'soon' : '');
 // When a collection report must be at the bank: deposited intact within the setting's days of the report. Due
 // today counts as late, as on every dashboard ("due today", red). The ATLAS home says the same line with this rule:
-// depositDue('2026-12-16', 1, '2026-12-17') → { due: '2026-12-17', left: 0, late: true, when: 'due today', tone: 'late' }.
+// depositDue('2026-12-16', 1, '2026-12-17') → { due: '2026-12-17', left: 0, late: false, when: 'due today', tone: 'soon' }.
 export function depositDue(reportDate, depositDays, today) {
   const due = addDays(reportDate, depositDays);
   const left = daysBetween(today, due);
   return {
-    due, left, late: left <= 0,
+    due, left, late: left < 0,
     when: left < 0 ? `${plural(-left, 'day')} late` : left === 0 ? 'due today' : `due ${dayWord(due, today)}`,
     whenNote: left < 0 ? `due ${dayMonth(due)}` : '',
     tone: dueTone(left),
@@ -233,7 +233,7 @@ export function dashboardFor(fx, user, { campusId = null } = {}) {
         panels.push({
           id: `rcd-${c.id}`, fig: peso(c.total), title: `Collection report ${c.no} to deposit`,
           why: left < 0 ? `${plural(-left, 'day')} late: collections are deposited intact within ${plural(S.depositDays, 'day')} of the report.` : left === 0 ? `Due at the bank today: collections are deposited intact within ${plural(S.depositDays, 'day')} of the report.` : `Due at the bank ${dayWord(due, t)}.`,
-          whyLate: left <= 0,
+          whyLate: left < 0,
           parts: [
             { kv: [['Reported', `${weekday(c.date)} ${dayMonth(c.date)}${c.collectorId === user.id ? ', by you' : `, by ${fx.byId(D.users, c.collectorId)?.name || 'the collector'}`}`], ['Fund', `${c.fund}, ${fundName(c.fund)}`], bank ? ['Deposit to', `${bank.name}, ${bank.number}`] : null, jev ? ['Journal entry', jev] : null].filter(Boolean) },
             { h: plural(receipts.length, 'Receipt in this report', 'Receipts in this report').replace(/^\d+ /, '') },

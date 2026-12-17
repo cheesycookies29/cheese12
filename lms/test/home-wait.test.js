@@ -30,7 +30,7 @@ test('words: ages, due dates, lists and dates as people say them', () => {
   assert.deepEqual([dayMonth('2026-11-23'), dayMonth('2026-11-23', true)], ['23 November', '23 Nov']);
   // One rule for due dates (as dash.js dueTone): due today or past is late, within seven days soon, later plain.
   assert.equal(SOON_DAYS, 7);
-  assert.deepEqual([-3, 0, 1, 7, 8, null].map(dueTone), ['late', 'late', 'soon', 'soon', '', '']);
+  assert.deepEqual([-3, 0, 1, 7, 8, null].map(dueTone), ['late', 'soon', 'soon', 'soon', '', ''], 'due today is not late');
 });
 
 test('the Admin panel\'s own lines: enrollment requests late once classes began while they waited, waitlists, applicants', async () => {
@@ -169,7 +169,7 @@ test('a student\'s and a parent\'s due dates: soon within seven days (as Learn),
   assert.deepEqual([late.group, late.when, late.whenNote, late.tone], ['late', '3 days', 'was due 14 December', 'late']);
   assert.deepEqual(late.panel.rows.items.map((r) => [r.n, r.tone]), [['3 days late', 'late'], ['in 5 days', 'soon']]);
   const today = await student([act('2026-12-17T23:59')]);
-  assert.deepEqual([today.group, today.when, today.tone], ['late', 'due today', 'late']);
+  assert.deepEqual([today.group, today.when, today.tone], ['due', 'due today', 'soon'], 'due later today is not late yet');
   // A parent: an activity past its date, and absences from the school's alert.
   const home = {
     passingGrade: 75, absenceAlert: 3,

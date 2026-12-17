@@ -399,7 +399,7 @@ const sDm = (ymd) => (ymd ? `${Number(String(ymd).slice(8, 10))} ${SHEET_MONTHS[
 const sRange = (a, b) => (!b || a === b ? sDm(a) : a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))} to ${sDm(b)}` : `${sDm(a)} to ${sDm(b)}`);
 const sAge = (d) => (d <= 0 ? 'today' : sPlural(d, 'day'));
 const sDue = (d) => (d < 0 ? `${sPlural(-d, 'day')} late` : d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${sPlural(d, 'day')}`);
-const sTone = (d) => (d == null || Number.isNaN(d) ? '' : d <= 0 ? 'late' : d <= 7 ? 'soon' : '');
+const sTone = (d) => (d == null || Number.isNaN(d) ? '' : d < 0 ? 'late' : d <= 7 ? 'soon' : '');
 const sList = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
 const S_MON3 = SHEET_MONTHS.map((m) => m.slice(0, 3));
 const sUkDates = (text = '') => String(text).replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}), (\d{4})\b/g, (_, m, d, y) => `${Number(d)} ${SHEET_MONTHS[S_MON3.indexOf(m)]} ${y}`);
@@ -419,7 +419,7 @@ export function hrSheet(d, { employeeId = null } = {}) {
     // The leave type (sick, maternity, …) is said only in the side sheet of the request being decided, as in People.
     const what = r.kind === 'remote' ? 'remote work' : 'leave';
     out.push({
-      id: `req-${r.id}`, bucket: r.kind !== 'merf' && startsIn <= 0 ? 'late' : 'waiting', fig: r.kind === 'merf' ? '1' : String(r.days ?? ''), count: 1,
+      id: `req-${r.id}`, bucket: r.kind !== 'merf' && startsIn < 0 ? 'late' : 'waiting', fig: r.kind === 'merf' ? '1' : String(r.days ?? ''), count: 1,
       title: r.kind === 'merf' ? `Attendance correction for ${r.name}` : `${r.days === 1 ? 'Day' : 'Days'} of ${what} for ${r.name}`, where: 'Leave & approvals',
       detail: [r.office, r.kind === 'merf' ? `${r.no ? `${r.no}, ` : ''}${sDm(r.startDate)}` : sRange(r.startDate, r.endDate), r.attachment ? 'medical certificate attached' : r.certificateRequired ? 'no medical certificate yet' : ''].filter(Boolean).join(' · '),
       when: r.kind === 'merf' ? (r.waitingDays ? sAge(r.waitingDays) : 'today') : startsIn < 0 ? `began ${sDm(r.startDate)}` : startsIn === 0 ? 'starts today' : startsIn === 1 ? 'starts tomorrow' : sDue(startsIn),
@@ -430,7 +430,7 @@ export function hrSheet(d, { employeeId = null } = {}) {
   for (const c of w.clearances || []) {
     const left = daysFrom(today, c.separationDate);
     out.push({
-      id: `clearance-${c.id}`, bucket: left <= 0 ? 'late' : 'waiting', fig: '1', count: 1, title: `Clearance to complete for ${c.name}`, where: 'Clearances',
+      id: `clearance-${c.id}`, bucket: left < 0 ? 'late' : 'waiting', fig: '1', count: 1, title: `Clearance to complete for ${c.name}`, where: 'Clearances',
       detail: `${c.reason ? `${c.reason.toLowerCase()} on ${sDm(c.separationDate)}` : `leaving on ${sDm(c.separationDate)}`} · ${c.cleared} of ${c.total} offices have cleared${c.files ? '' : ' · no signed clearance attached'}`,
       when: left < 0 ? sAge(-left) : sDue(left), whenNote: `last day ${sDm(c.separationDate)}`, tone: sTone(left), href: '#/clearances', opens: '',
     });
@@ -469,7 +469,7 @@ export function payrollSheet(d) {
   const runTitle = (r) => (bonus(r) ? r.name : sRange(r.periodStart, r.periodEnd));
   const payDate = (r) => {
     const left = daysFrom(today, r.payDate);
-    return { late: left <= 0, when: left < 0 ? sAge(-left) : sDue(left), whenNote: `pay date ${sDm(r.payDate)}`, tone: sTone(left) };
+    return { late: left < 0, when: left < 0 ? sAge(-left) : sDue(left), whenNote: `pay date ${sDm(r.payDate)}`, tone: sTone(left) };
   };
   for (const r of d.drafts || []) {
     const due = payDate(r);
@@ -477,7 +477,7 @@ export function payrollSheet(d) {
   }
   for (const x of (d.remit || []).filter((g) => g.daysLeft <= 7)) {
     const title = x.name ? `${x.name} ${x.agencies.length === 1 && x.agencies[0].agency === 'BIR' ? 'tax' : 'contributions and taxes'} to remit` : `${SHEET_MONTHS[Number(x.periodEnd.slice(5, 7)) - 1]} contributions and taxes to remit`;
-    out.push({ id: `remit-${x.runId}`, bucket: x.daysLeft <= 0 ? 'late' : 'waiting', fig: sMoney(x.total), count: 1, title, where: '', detail: `${x.name ? `To ${sList(x.agencies.map((g) => g.agency))}` : `From ${sRange(x.periodStart, x.periodEnd)}`}${x.paid ? '' : ', once the run has gone through Finance'}`, when: x.daysLeft < 0 ? sAge(-x.daysLeft) : sDue(x.daysLeft), whenNote: `due ${sDm(x.due)}`, tone: sTone(x.daysLeft), href: `#/payroll/${x.runId}`, opens: `remit-${x.runId}` });
+    out.push({ id: `remit-${x.runId}`, bucket: x.daysLeft < 0 ? 'late' : 'waiting', fig: sMoney(x.total), count: 1, title, where: '', detail: `${x.name ? `To ${sList(x.agencies.map((g) => g.agency))}` : `From ${sRange(x.periodStart, x.periodEnd)}`}${x.paid ? '' : ', once the run has gone through Finance'}`, when: x.daysLeft < 0 ? sAge(-x.daysLeft) : sDue(x.daysLeft), whenNote: `due ${sDm(x.due)}`, tone: sTone(x.daysLeft), href: `#/payroll/${x.runId}`, opens: `remit-${x.runId}` });
   }
   for (const r of d.notSent || []) {
     const due = payDate(r);

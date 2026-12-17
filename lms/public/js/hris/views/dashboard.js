@@ -130,7 +130,7 @@ export async function dashboardView(el, params, query) {
     const today = d.date;
     const requests = w.requests || [];
     const overdue = w.overdue || [];
-    const lateReq = requests.filter((r) => r.kind !== 'merf' && daysBetween(today, r.startDate) <= 0);
+    const lateReq = requests.filter((r) => r.kind !== 'merf' && daysBetween(today, r.startDate) < 0);
     const waitReq = requests.filter((r) => !lateReq.includes(r));
     const recruit = w.recruitment || [];
     const inProgress = recruit.reduce((a, o) => a + o.inProgress, 0);
@@ -150,11 +150,11 @@ export async function dashboardView(el, params, query) {
         when: plural(-x.daysLeft, 'day'), whenNote: `due ${dm(x.due)}`, tone: 'late', href: '#/due-dates',
       })),
       ...lateReq.map((r) => requestLine(r, today)),
-      ...clearances.filter((x) => x.left <= 0).map(clearanceLine),
+      ...clearances.filter((x) => x.left < 0).map(clearanceLine),
     ];
     const waitLines = [
       ...waitReq.map((r) => requestLine(r, today)),
-      ...clearances.filter((x) => x.left > 0).map(clearanceLine),
+      ...clearances.filter((x) => x.left >= 0).map(clearanceLine),
       inProgress ? line({
         fig: inProgress, title: `${inProgress === 1 ? 'Applicant' : 'Applicants'} to move forward`, where: 'Recruitment',
         detail: recruit.map((o) => `${o.inProgress} for ${o.title}${Object.keys(o.byStage).length === 1 ? ` (${Object.keys(o.byStage)[0].toLowerCase()})` : ''}`).join(' · '),

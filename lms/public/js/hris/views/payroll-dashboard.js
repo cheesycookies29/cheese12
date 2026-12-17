@@ -47,7 +47,7 @@ function runPanel(r, d) {
   // (the line's own rule and words: payDate in payrollDashboardView).
   const unsent = !draft && s.ors && !s.ors.done;
   const left = daysBetween(d.date, r.payDate);
-  const late = (draft || unsent) && left <= 0;
+  const late = (draft || unsent) && left < 0;
   const after = left < 0 ? `${plural(-left, 'day')} after its pay date, ${dm(r.payDate)}` : `on its pay date, today`;
   const why = draft
     ? late ? `Still a draft ${after}.` : `A draft, to be paid on ${dm(r.payDate)}, ${dueWords(left)}.`
@@ -71,7 +71,7 @@ function runPanel(r, d) {
     ])}
     <h3>Where it stands</h3>
     ${rows(steps.map(([title, done, detail], i) => ({ title, detail, n: done ? 'done' : i === nextIdx ? 'next' : 'then', cls: done ? 'done' : i === nextIdx ? 'next' : '' })))}
-    ${remit ? html`<h3>To remit from it</h3>${rows(remit.agencies.map((g) => ({ title: g.agency, n: money(g.total) })))}${say(remit.daysLeft < 0 ? `${plural(-remit.daysLeft, 'day')} past its due date, ${dm(remit.due)}.` : remit.daysLeft === 0 ? `Due today, ${dm(remit.due)}.` : `Due on ${dm(remit.due)}, ${dueWords(remit.daysLeft)}.`, remit.daysLeft <= 0 ? 'late' : '')}` : ''}
+    ${remit ? html`<h3>To remit from it</h3>${rows(remit.agencies.map((g) => ({ title: g.agency, n: money(g.total) })))}${say(remit.daysLeft < 0 ? `${plural(-remit.daysLeft, 'day')} past its due date, ${dm(remit.due)}.` : remit.daysLeft === 0 ? `Due today, ${dm(remit.due)}.` : `Due on ${dm(remit.due)}, ${dueWords(remit.daysLeft)}.`, dueTone(remit.daysLeft))}` : ''}
     ${missing.length ? html`<h3>What to check</h3>${missing.map((m) => say(m))}` : ''}`;
   const edit = can('payroll.edit');
   const action = draft ? 'Check and finalize' : s.ors && !s.ors.done ? 'Prepare the obligation request' : 'Open the run';
@@ -134,7 +134,7 @@ export async function payrollDashboardView(el, _params, query) {
   // "32 days" with "pay date 15 November" under it.
   const payDate = (r) => {
     const left = daysBetween(today, r.payDate);
-    return { late: left <= 0, when: left < 0 ? ageWords(-left) : dueWords(left), whenNote: `pay date ${dm(r.payDate)}`, tone: dueTone(left) };
+    return { late: left < 0, when: left < 0 ? ageWords(-left) : dueWords(left), whenNote: `pay date ${dm(r.payDate)}`, tone: dueTone(left) };
   };
   for (const r of d.drafts) {
     panelRuns.set(r.id, r);
@@ -157,7 +157,7 @@ export async function payrollDashboardView(el, _params, query) {
       when: x.daysLeft < 0 ? ageWords(-x.daysLeft) : dueWords(x.daysLeft), whenNote: `due ${dm(x.due)}`, tone: dueTone(x.daysLeft),
       opens: `remit-${x.runId}`,
     });
-    (x.daysLeft <= 0 ? late : waiting).push(l);
+    (x.daysLeft < 0 ? late : waiting).push(l);
   }
   for (const r of d.notSent) {
     panelRuns.set(r.id, panelRuns.get(r.id) || r);
@@ -235,7 +235,7 @@ export async function payrollDashboardView(el, _params, query) {
     say(`${P ? `${change === 0 ? 'The same as' : `${change < 0 ? 'Down' : 'Up'} ${Math.abs(change)}% from`} ${runTitle(P)} (${money(P.totals.netPay)})${absentMore ? `: ${plural(Math.abs(absentMore), 'more day')} absent`.replace('more day', absentMore > 0 ? 'more day' : 'fewer day') : ''}. ` : ''}Gross ${money(L.totals.grossPay)}, deductions ${money(L.totals.totalDeductions)}.`),
     checkFold) : '';
   const remitBlock = d.remit.length ? block({ title: 'To remit', link: L ? { href: `#/payroll/${L.id}`, label: 'Remittance lists' } : null },
-    ...d.remit.map((g) => fold({ label: g.name || range(g.periodStart, g.periodEnd), detail: html`<span class="${g.daysLeft <= 0 ? 't-flag' : ''}">${g.daysLeft < 0 ? `${plural(-g.daysLeft, 'day')} late` : g.daysLeft === 0 ? 'due today' : `due ${dm(g.due)}`}</span>`, n: money(g.total) },
+    ...d.remit.map((g) => fold({ label: g.name || range(g.periodStart, g.periodEnd), detail: html`<span class="${g.daysLeft < 0 ? 't-flag' : ''}">${g.daysLeft < 0 ? `${plural(-g.daysLeft, 'day')} late` : g.daysLeft === 0 ? 'due today' : `due ${dm(g.due)}`}</span>`, n: money(g.total) },
       rows(g.agencies.map((a) => ({ title: a.agency, n: money(a.total) })))))) : '';
 
   const year = today.slice(0, 4);

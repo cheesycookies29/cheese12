@@ -76,7 +76,7 @@ export function line({ fig = '', title, where = '', detail = '', when = '', when
 // One rule for dates across every dashboard: due within SOON_DAYS is amber ("soon", gold on a date list),
 // due today or past is red ("late"), anything later is plain.
 export const SOON_DAYS = 7;
-export const dueTone = (daysLeft) => (daysLeft == null || Number.isNaN(daysLeft) ? '' : daysLeft <= 0 ? 'late' : daysLeft <= SOON_DAYS ? 'soon' : '');
+export const dueTone = (daysLeft) => (daysLeft == null || Number.isNaN(daysLeft) ? '' : daysLeft < 0 ? 'late' : daysLeft <= SOON_DAYS ? 'soon' : '');
 
 // Nothing waiting: say so, and always name the next thing.
 export const empty = (strong, next = '') => html`<p class="t-empty"><strong>${strong}</strong>${next}</p>`;
