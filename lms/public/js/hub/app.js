@@ -1,21 +1,22 @@
-// ATLAS home (/): one sign-in, then a card for each system the account may use (Academic,
-// Learn, People, Finance, Facilities). Systems that are not built yet show as "Coming soon".
+// ATLAS home (/): one sign-in, then the day sheet: what waits for this person in every system (Academic, Learn,
+// People, Finance, Documents), the systems as a strip of names, and the school's dates, news and forms on the desk.
+// Systems that are not built yet are named as "Coming soon".
 import { api } from '../api.js';
-import { html, mount, option, initials, timeAgo, fmtDate, toast, money, today, modal } from '../ui.js';
+import { html, mount, option, timeAgo, fmtDate, toast, money, today, modal } from '../ui.js';
 import { ctx, applyBranding, failureNotice, authPlate, toastOnNextPage, atlasWord, markSrc, BYLINE, poweredBy, ssoBlock, passwordFields, showSsoError, passwordField, onFormSubmit, forcePasswordView, openChangePassword, setTheme, isDark, renderThemeButton, campusMenu, wireCampusMenu } from '../shell.js';
 import { icon, iconSvg, glyph } from '../icons.js';
-import { roleLabel, userCan } from '/shared/roles.js';
 import { mountUserMenu, mountQuick, mountSystems, accountHref } from '../account/topbar.js';
 import { mountBell } from '../account/notifications.js';
 import { mountChat } from '../account/chat.js';
 import { orderSystems, canOpen } from '/shared/systems.js';
 import { codeStep, forceTwoFactorView } from '../account/two-factor.js';
-import { schoolBrand, brand, brandHome, brandText } from '../brand.js';
+import { schoolBrand, brand, brandText } from '../brand.js';
 import { SEXES, EDUCATION_LEVELS, ADDRESS_MAX, EARLIEST_BIRTH_DATE, listInWords } from '/shared/recruitment.js';
 import { poolTickText, poolPrivacyText } from '/shared/recruitment-assess.js';
 import { NAME_MAX, EMAIL_MAX, PASSWORDS_DIFFER, formatMobile, ADDRESS_MAX as REG_ADDRESS_MAX } from '/shared/registration.js';
 import { formsCss, formGroups, wireSearch, formLink } from '../forms.js';
-import { greetingAt, dateLabel, attendanceToday, attendanceText, dueLinks } from '/shared/home-today.js';
+import { greetingAt, dateLabel, attendanceToday, attendanceText, manilaClock } from '/shared/home-today.js';
+import { dash, wrap, grid, rail, sheet, group, line, empty, passedOn, block, say, rows, dates, bars, fold, btn, popover, panel, scrim, wireLayers, daysBetween } from '../dash.js';
 import { clockFromButton } from '../account/clock.js';
 
 const authEl = document.getElementById('auth');
@@ -417,155 +418,12 @@ function userMenu(status) {
   mountBell(document.getElementById('help-btn'), { user: status.user, here: '/' }); // after Quick access
 }
 
-const dateBox = (ymd) => {
-  const d = new Date(`${ymd}T00:00:00`);
-  return html`<div class="date-box"><b>${d.toLocaleDateString('en-PH', { month: 'short' })}</b><span>${d.getDate()}</span></div>`;
-};
+// ----- The home: the day sheet (Direction "Taste"; css/dashboard.css, js/dash.js) -----
+// The head (greeting, the date · term · campus with Switch campus, and the time clock as the one next action), the
+// systems as a strip of names, then one white sheet, "Waiting for you": every queue this person has in any system,
+// grouped by time, each line opening a side sheet that says why (server/home-wait.js). Coming up, Announcements and
+// Forms lie on the desk beside it as text.
 
-// A name never breaks at its hyphen ("e-Reader" stays whole): the hyphens become non-breaking ones.
-const noBreak = (name) => String(name).replace(/-/g, '\u2011');
-
-function systemCard(s, side, figures = []) {
-  const live = s.status === 'live' && s.url;
-  // The admin panel has its own place under Administration; from here it is where Learn is run.
-  const openLabel = s.id === 'lms' && side === 'admin' ? 'Manage Learn' : `Open ${s.product}`;
-  const body = html`
-    <span class="sys-top"><span class="sys-ic">${glyph(s.glyph, 28)}</span>${live ? '' : html`<span class="badge gray">${icon('lock', 12)} Coming soon</span>`}</span>
-    <span class="sys-name" title="${s.title}">${noBreak(s.product)}</span>
-    <p>${s.description}</p>
-    ${live && figures.length ? html`<ul class="sys-figs">${figures.map((f) => html`<li>${f}</li>`)}</ul>` : ''}
-    <span class="sys-open">${live ? html`${openLabel} ${icon(s.external ? 'external' : 'chevronRight', 16)}` : 'Not available yet'}</span>`;
-  return live
-    ? html`<a class="sys-card" href="${s.url}" data-system="${s.id}" ${s.external ? html`target="_blank" rel="noopener"` : ''}>${body}</a>`
-    : html`<div class="sys-card soon" data-system="${s.id}" aria-disabled="true" title="${s.product} is coming soon">${body}</div>`;
-}
-
-// The star that pins a system to the front (after CORE's home, 0.40).
-const pinButton = (s, on, size = 18) => html`<button type="button" class="sys-pin" data-pin="${s.id}" aria-pressed="${on ? 'true' : 'false'}" aria-label="${on ? `Unpin ${s.product}` : `Pin ${s.product} to the front`}" title="${on ? 'Pinned to the front: click to unpin' : 'Pin to the front'}">${icon('star', size)}</button>`;
-// A card in the sliding row: a system you can open has its star.
-const cardSlot = (s, side, figures, on) => (canOpen(s) ? html`<div class="sys-slot${on ? ' pinned' : ''}" data-system="${s.id}">${systemCard(s, side, figures)}${pinButton(s, on)}</div>` : systemCard(s, side));
-// A tile in the compact view (CORE 0.46): every system at once, the first figure (or what it is) under its name.
-function miniTile(s, figures, on) {
-  if (!canOpen(s)) return html`<div class="sys-mini soon" data-system="${s.id}" aria-disabled="true" title="${s.product}: coming soon"><span class="sys-ic">${glyph(s.glyph, 22)}</span><span class="grow"><strong>${noBreak(s.product)}</strong><small>${icon('lock', 11)} Coming soon</small></span></div>`;
-  return html`<div class="sys-mini-slot${on ? ' pinned' : ''}" data-system="${s.id}"><a class="sys-mini" href="${s.url}" title="Open ${s.product}" ${s.external ? html`target="_blank" rel="noopener"` : ''}><span class="sys-ic">${glyph(s.glyph, 22)}</span><span class="grow"><strong>${noBreak(s.product)}</strong><small>${figures[0] || s.title}</small></span></a>${pinButton(s, on, 16)}</div>`;
-}
-
-// "Your systems" as a carousel: the cards scroll sideways and snap into place (swipe on a phone,
-// arrows or dots elsewhere, or arrow keys once the row has focus). Live systems come first.
-// The arrows and dots only show when some cards are out of view.
-// Returns a function to call after the cards are redrawn (a system pinned or unpinned).
-function systemsCarousel(wrap) {
-  const track = wrap.querySelector('#sys-track');
-  const arrows = document.querySelector('.sys-arrows');
-  const prev = document.getElementById('sys-prev');
-  const next = document.getElementById('sys-next');
-  const dots = document.getElementById('sys-dots');
-  const smooth = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
-  const cardStep = () => (track.children[1] ? track.children[1].offsetLeft - track.children[0].offsetLeft : track.clientWidth);
-  const perPage = () => Math.max(1, Math.round(track.clientWidth / cardStep()));
-  const pages = () => Math.max(1, Math.ceil(track.children.length / perPage() - 0.01));
-  const atEnd = () => track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
-  const pageNow = () => (atEnd() ? pages() - 1 : Math.min(pages() - 1, Math.round(track.scrollLeft / (cardStep() * perPage()))));
-  const goPage = (n) => track.scrollTo({ left: Math.max(0, n) * cardStep() * perPage(), behavior: smooth() });
-  let drawn = -1;
-  const update = () => {
-    const overflow = track.scrollWidth > track.clientWidth + 2;
-    arrows.hidden = !overflow;
-    dots.hidden = !overflow;
-    wrap.classList.toggle('more-left', overflow && track.scrollLeft > 4);
-    wrap.classList.toggle('more-right', overflow && track.scrollLeft + track.clientWidth < track.scrollWidth - 4);
-    prev.disabled = track.scrollLeft <= 4;
-    next.disabled = atEnd();
-    if (!overflow) return;
-    if (drawn !== pages()) {
-      drawn = pages();
-      dots.innerHTML = Array.from({ length: drawn }, (_, i) => `<button type="button" data-page="${i}" aria-label="Systems, page ${i + 1} of ${drawn}"></button>`).join('');
-    }
-    [...dots.children].forEach((d, i) => d.setAttribute('aria-current', i === pageNow() ? 'true' : 'false'));
-  };
-  prev.addEventListener('click', () => goPage(pageNow() - 1));
-  next.addEventListener('click', () => goPage(pageNow() + 1));
-  dots.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-page]');
-    if (b) goPage(Number(b.dataset.page));
-  });
-  track.addEventListener('keydown', (e) => {
-    if (e.target !== track || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
-    e.preventDefault();
-    track.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * cardStep(), behavior: smooth() });
-  });
-  // A card reached with Tab is brought fully into view.
-  track.addEventListener('focusin', (e) => {
-    const card = e.target.closest('.sys-slot, .sys-card');
-    if (card && card !== track) card.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: smooth() });
-  });
-  let raf = 0;
-  track.addEventListener('scroll', () => {
-    cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(update);
-  }, { passive: true });
-  new ResizeObserver(update).observe(track);
-  update();
-  return () => {
-    drawn = -1;
-    update();
-  };
-}
-
-// Administration, as on CORE's home page: the admin panel, and shortcuts to the pages in it that
-// apply to every system. Only for accounts that open the admin panel (administrators, registrars),
-// and each shortcut only for those whose account may open that page.
-function administration(status) {
-  const u = status.user;
-  if (status.side !== 'admin' || !userCan(u, 'dashboard')) return '';
-  const admin = u.role === 'admin';
-  const tiles = [
-    admin && ['/admin#/system/users', 'user-gear', 'Users & Access', 'Every account, its access and sign-in'],
-    userCan(u, 'settings.edit') && ['/admin#/config', 'sliders-horizontal', 'Settings center', 'Every setting, its history and undo'],
-    admin && ['/admin#/system/audit', 'list-magnifying-glass', 'Audit log', 'Sign-ins, changes and refused requests'],
-    userCan(u, 'enrollment.manage') && ['/admin#/enrollment', 'clipboard-text', 'Enrollment requests', 'Waiting for the registrar'],
-    userCan(u, 'students.manage') && ['/admin#/applicants', 'user-plus', 'Applicants', 'Applications for admission'],
-  ].filter(Boolean).slice(0, 3);
-  tiles.push(['/help/#/whats-new', 'sparkle', 'What\'s new', 'What changed in each update']);
-  const covers = admin
-    ? 'Users and access, campuses, the catalog, modules, the Settings center, branding, sign-in security, data and backups'
-    : 'Enrollment, applicants and students, the catalog, terms and sections, news and the school calendar';
-  return html`<section class="hub-wrap" aria-labelledby="admin-heading">
-    <div class="card-head"><h2 id="admin-heading">${icon('settings')} Administration</h2><span class="muted small">Applies to every system</span></div>
-    <a class="admin-hero" href="/admin">
-      <span class="admin-hero-ic">${glyph('shield-check', 28)}</span>
-      <span class="grow"><strong>Admin panel</strong><small>${covers}</small></span>
-      <span class="admin-hero-open">Open ${icon('chevronRight', 16)}</span>
-    </a>
-    <div class="admin-tiles">${tiles.map(([href, ic, title, sub]) => html`<a class="admin-tile" href="${href}"><span class="ic-box">${glyph(ic, 22)}</span><span class="grow"><strong>${title}</strong><small>${sub}</small></span>${icon('chevronRight', 16)}</a>`)}</div>
-  </section>`;
-}
-
-// Tools (/tools/): PDF Studio and the like, for the account types an administrator switched them on
-// for (Admin panel → Home page & systems → Tools). One tile each, under the systems.
-function toolsSection(status, view) {
-  const tools = status.tools || [];
-  if (!tools.length) return '';
-  const card = (t) => html`<a class="sys-card tool-card" href="${t.path}" data-tool="${t.id}">
-      <span class="sys-top"><span class="sys-ic">${glyph(t.glyph, 28)}</span></span>
-      <span class="sys-name">${t.product}</span>
-      <p>${t.description}</p>
-      ${(t.features || []).length ? html`<ul class="tool-feats" aria-label="What it does">${t.features.map((f) => html`<li>${f}</li>`)}</ul>` : ''}
-      <span class="sys-open">Open ${t.product} ${icon('chevronRight', 16)}</span>
-    </a>`;
-  const mini = (t) => html`<a class="sys-mini tool-mini" href="${t.path}" data-tool="${t.id}"><span class="sys-ic">${glyph(t.glyph, 22)}</span><span class="grow"><strong>${t.product}</strong><small>${t.title}</small></span></a>`;
-  return html`<section class="hub-wrap sys-section tool-section${view === 'compact' ? ' compact' : ''}" id="tool-section" aria-labelledby="tools-heading">
-    <div class="card-head"><h2 id="tools-heading">${icon('grid')} Tools</h2><span class="muted small">For any work, in any system</span></div>
-    <div class="tool-grid">${tools.map(card)}</div>
-    <div class="sys-compact">${tools.map(mini)}</div>
-  </section>`;
-}
-
-// ----- The Today line (as Lancaster CORE 0.80), in place of the banner -----
-// One band: the greeting and the date in Philippine time (with the term, and the campus with "switch" for
-// those at more than one), the school's seal when it uses its own brand, the attendance with Clock in or
-// Clock out for those linked to an employee record, and up to three links to what is due.
-const LINK_ICON = { approvals: 'checkCircle', grade: 'clipboard', due: 'clipboard', sheets: 'file', enrollment: 'userPlus', vouchers: 'wallet' };
 // Attendance is People's self-service: for an account linked to an employee record, where People is open to it.
 const keepsAttendance = (status) => Boolean(status.user.employeeId) && !['student', 'guardian', 'applicant'].includes(status.user.role)
   && status.systems.some((s) => s.id === 'hris' && canOpen(s));
@@ -579,186 +437,260 @@ const attWords = (att) => {
   const [before, time, after] = attendanceText(att).split(/(\d{1,2}:\d{2} [AP]M)/);
   return time ? html`${before}<b>${time}</b>${after}` : before;
 };
-function todayLine(status, entries, due) {
-  const u = status.user;
-  const now = new Date();
-  const att = entries ? attendanceToday(entries, now) : null;
-  const links = dueLinks(due);
-  const clockBtn = att?.canOut
-    ? html`<button type="button" class="btn today-btn" id="today-clock-btn" data-action="out">${icon('clock', 16)} Clock out</button>`
-    : att?.canIn ? html`<button type="button" class="btn primary today-btn" id="today-clock-btn" data-action="in">${icon('clock', 16)} Clock in</button>` : '';
-  const where = [status.branding.termName, status.campusName].filter(Boolean);
-  return html`<div class="hub-wrap today-row">
-      ${schoolBrand() && status.branding.logo ? html`<img class="today-logo" src="${status.branding.logo}" alt="${status.branding.schoolName}" />` : ''}
-      <div class="today-hello"><h1 id="today-greeting">${greetingAt(now)}, ${u.name.split(' ')[0]}</h1>
-        <p><span id="today-date">${dateLabel(now)}</span>${where.length ? ` · ${where.join(' · ')}` : ''}${status.campuses?.length > 1 ? html` · <button type="button" class="link today-switch" id="hub-switch">switch campus</button>` : ''}</p></div>
-      ${att ? html`<div class="today-clock" id="today-clock" data-state="${att.state}" tabindex="-1"><span class="today-dot" aria-hidden="true"></span><span class="today-att" id="today-att">${attWords(att)}</span>${clockBtn}</div>` : ''}
-      ${links.length ? html`<nav class="today-due" id="today-due" aria-label="Due for you">${links.map((l) => html`<a class="today-link${l.late ? ' late' : ''}" href="${l.href}" data-due="${l.id}" title="${l.title}" aria-label="${l.label}: ${l.title}">${icon(LINK_ICON[l.id] || 'flag', 16)}<span>${l.label}</span><b>${l.countText}</b></a>`)}</nav>` : ''}
-    </div>`;
+// The clock: what the attendance is, and the one button that can be pressed now (Clock in is the page's primary).
+function clockPart(entries) {
+  const att = entries ? attendanceToday(entries, new Date()) : null;
+  if (!att) return html`<span class="t-clock" id="home-att">Reading your attendance…</span>`;
+  const button = att.canOut
+    ? btn('Clock out', { second: true, attrs: 'id="home-clock-btn" data-action="out"' })
+    : att.canIn ? btn('Clock in', { attrs: 'id="home-clock-btn" data-action="in"' }) : '';
+  return html`<span class="t-clock" id="home-att" data-state="${att.state}">${attWords(att)}</span>${button}`;
 }
+
+const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const dayMonth = (ymd) => {
+  const [, m, d] = String(ymd).split('-').map(Number);
+  return m ? `${d} ${MON[m - 1]}` : '';
+};
+const weekday = (ymd) => WEEKDAY[new Date(`${ymd}T00:00:00Z`).getUTCDay()];
+
+// The head: the greeting, one context line, and the clock. The campus switch is a popover with radio items.
+function homeHead(status, now) {
+  const u = status.user;
+  const where = [status.branding.termName, status.campusName].filter(Boolean);
+  const campuses = status.campuses?.length > 1 ? status.campuses : [];
+  return html`<header class="t-head hub-head">
+    <div>
+      ${schoolBrand() && status.branding.logo ? html`<img class="hub-seal" src="${status.branding.logo}" alt="${status.branding.schoolName}" />` : ''}
+      <h1 id="today-greeting">${greetingAt(now)}, ${u.name.split(' ')[0]}</h1>
+      <div class="t-context"><span id="today-date">${dateLabel(now)}</span>${where.length ? ` · ${where.join(' · ')}` : ''}${campuses.length ? html` · ${popover({
+        id: 'campus', title: 'Work in',
+        button: html`<button type="button" class="t-link hub-switch" data-toggle="campus" aria-haspopup="menu" aria-expanded="false" aria-controls="pop-campus">Switch campus${icon('chevronDown', 14)}</button>`,
+        items: campuses.map((c) => ({ label: c.name, checked: c.id === status.activeCampusId, attrs: `data-campus-id="${escapeAttr(c.id)}"` })),
+      })}` : ''}</div>
+    </div>
+    ${keepsAttendance(status) ? html`<div class="t-head-act" id="home-clock">${clockPart(null)}</div>` : ''}
+  </header>`;
+}
+const escapeAttr = (v) => String(v).replace(/[^A-Za-z0-9_-]/g, '');
+
+// The systems this account may open, as a strip of names (pinned first: the Systems menu pins them), then the tools,
+// then one quiet sentence for what is coming soon.
+function systemsStrip(status) {
+  const pinned = (status.user.favoriteSystems || []).filter((id) => status.systems.some((s) => s.id === id && canOpen(s)));
+  const all = orderSystems(status.systems, pinned);
+  const live = all.filter(canOpen);
+  const soon = all.filter((s) => !canOpen(s));
+  // The admin panel is where the registrar's office runs Learn: the strip names what the link opens.
+  const label = (s) => (s.id === 'lms' && status.side === 'admin' ? 'Admin panel' : s.product);
+  return html`<nav class="t-systems" aria-label="Your systems">
+    ${live.map((s) => html`<a class="t-sys" href="${s.url}" data-system="${s.id}" title="${s.title}" ${s.external ? html`target="_blank" rel="noopener"` : ''}>${glyph(s.glyph, 24)}<span>${noBreak(label(s))}</span></a>`)}
+    ${(status.tools || []).map((t) => html`<a class="t-sys" href="${t.path}" data-tool="${t.id}" title="${t.title}">${glyph(t.glyph, 24)}<span>${t.product}</span></a>`)}
+    ${soon.length ? html`<span class="t-sys-note">Coming soon: ${soon.map((s) => noBreak(s.product)).join(', ')}</span>` : ''}
+    ${live.length > 1 ? pinMenu(live, pinned, label) : ''}
+  </nav>`;
+}
+// Pin a system to the front: a quiet menu at the end of the strip, one tick per system (saved on the account, so the
+// strip and the Systems menu follow on every device). Same markup as dash.js's popover, with check-box items.
+function pinMenu(live, pinned, label) {
+  return html`<div class="t-pop-wrap hub-pins">
+    <button type="button" class="t-link hub-pin" data-toggle="pins" aria-haspopup="menu" aria-expanded="false" aria-controls="pop-pins">${icon('star', 14)}Pin</button>
+    <div class="t-pop end" id="pop-pins" data-pop="pins" role="menu" hidden>
+      <p class="t-pop-title">Pin to the front</p>
+      ${live.map((s) => html`<button type="button" role="menuitemcheckbox" aria-checked="${pinned.includes(s.id) ? 'true' : 'false'}" data-pin-id="${s.id}"><span>${noBreak(label(s))}</span>${pinned.includes(s.id) ? html`<span class="t-check">${icon('check', 16)}</span>` : ''}</button>`)}
+    </div>
+  </div>`;
+}
+// A name never breaks at its hyphen ("e-Reader" stays whole): the hyphens become non-breaking ones.
+const noBreak = (name) => String(name).replace(/-/g, '\u2011');
+
+// Which system a line belongs to, to say "in 3 systems" (a class or a child counts as Learn).
+const SYSTEM_OF = { 'Admin panel': 'lms', Learn: 'lms', Academic: 'uis', People: 'hris', Finance: 'fmis', Documents: 'dms' };
+const CAPTION = { late: ['Late or due today', true], due: ['Due', false], waiting: ['Waiting', false], new: ['New', false] };
+const layerId = (item) => `w-${item.id}`;
+const sheetLine = (item, quiet = false) => line({
+  fig: item.fig ?? (item.count != null ? Number(item.count).toLocaleString('en-PH') : ''),
+  title: item.title, where: item.system, detail: item.detail, when: item.when, whenNote: item.whenNote, tone: item.tone,
+  href: item.href, opens: item.panel ? layerId(item) : '', quiet, one: !item.detail && !item.whenNote,
+});
+
+// "The next date on the calendar is Christmas Eve, on 24 December."
+function nextThing(feed) {
+  const first = upcoming(feed)[0];
+  return first ? ` The next date on the calendar is ${first.title}, on ${dayMonth(first.date)}.` : ' Nothing is on the school calendar yet.';
+}
+// Coming up: the school calendar and the term's dates, soonest first.
+function upcoming(feed) {
+  const today = manilaClock().date;
+  const list = [
+    ...(feed.events || []).map((e) => ({ date: e.startDate < today ? today : e.startDate, end: e.endDate, title: e.title, location: e.location, noClasses: e.noClasses })),
+    ...(feed.dates || []).map((x) => ({ date: x.date, title: x.title, term: x.termName, due: true })),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+  return list.map((x) => {
+    const left = daysBetween(today, x.date);
+    const when = left === 0 ? 'today' : left === 1 ? 'tomorrow' : left <= 14 ? `in ${left} days` : '';
+    const parts = x.due
+      ? [when ? html`<span class="t-soon">${when}</span>` : '', x.term]
+      : [x.end && x.end !== x.date ? `${dayMonth(x.date).split(' ')[0]} to ${dayMonth(x.end)}` : [weekday(x.date), when].filter(Boolean).join(', '), x.location, x.noClasses ? 'no classes' : ''];
+    return { ...x, detail: html`${parts.filter(Boolean).map((p, i) => html`${i ? ' · ' : ''}${p}`)}` };
+  });
+}
+
+function waitSheet(fig, feed, u) {
+  if (!fig) return sheet({ sum: '' }, empty('What waits for you could not be read just now.', ' Reload the page to try again; each system still opens from the strip above.'));
+  const wait = fig.wait || [];
+  const passed = fig.passed || [];
+  const total = wait.reduce((a, x) => a + (Number(x.count) || 0), 0);
+  const systems = new Set(wait.map((x) => SYSTEM_OF[x.system] || 'lms')).size;
+  const sum = wait.length ? `${plural(total, 'item')}${systems > 1 ? ` in ${systems} systems` : ''}` : '';
+  const school = ['student', 'guardian'].includes(u.role);
+  return sheet({ sum },
+    wait.length
+      ? Object.entries(CAPTION).map(([g, [caption, late]]) => group(caption, wait.filter((x) => x.group === g).map((x) => sheetLine(x)), { late }))
+      : empty('Nothing waits for you.', nextThing(feed)),
+    passedOn(school ? html`<strong>With the school.</strong> Nothing for you to do; this is where things stand.` : html`<strong>With others.</strong> Nothing for you to do yet; this is where things stand.`, passed.map((x) => sheetLine(x, true))));
+}
+
+// The side sheet of a line: why, then what is inside it, and the one next action.
+function waitPanel(item) {
+  const p = item.panel;
+  return panel({
+    id: layerId(item), fig: item.count != null ? Number(item.count).toLocaleString('en-PH') : '', title: item.title,
+    why: p.why, whyLate: p.whyLate, context: p.context,
+    body: html`${p.bars?.items?.length ? html`<h3>${p.bars.title}</h3>${bars(p.bars.items)}${p.bars.more ? say(p.bars.more) : ''}` : ''}
+      ${p.rows?.items?.length ? html`<h3>${p.rows.title}</h3>${rows(p.rows.items)}` : ''}`,
+    foot: html`${btn(p.action.label, { href: p.action.href })}${btn('Close', { second: true, attrs: 'data-close' })}`,
+  });
+}
+
+function homeRail(fig, feed, forms, u) {
+  const soon = upcoming(feed).slice(0, 4);
+  const news = (feed.news || []).slice(0, 3);
+  const formList = (forms?.categories || []).flatMap((c) => c.forms);
+  const formRow = (f) => ({ title: f.title, detail: `${f.code ? `${f.code} · ` : ''}updated ${dayMonth(f.updatedAt.slice(0, 10))}`, n: String(f.ext || '').toUpperCase(), href: `/api/forms/${f.id}/file` });
+  const firstLine = (body) => {
+    const t = String(body || '').split('\n')[0].trim();
+    return t.length > 90 ? `${t.slice(0, 88).replace(/\s+\S*$/, '')}…` : t;
+  };
+  return rail(
+    fig?.children?.length ? block({ title: 'Your children', id: 'kids-h' }, rows(fig.children.map((c) => ({
+      title: c.name, href: `/lms/#/children/${c.id}`,
+      detail: [c.program, c.average != null ? `running grade ${c.average}` : '', c.attendance != null ? `attendance ${c.attendance}%` : ''].filter(Boolean).join(' · '),
+    })))) : '',
+    block({ title: 'Coming up', id: 'up-h', link: feed.links?.calendar ? { href: feed.links.calendar, label: 'Calendar' } : null },
+      soon.length ? dates(soon) : say('Nothing is on the school calendar yet.')),
+    news.length ? block({ title: 'Announcements', id: 'news-h', link: feed.links?.news ? { href: feed.links.news, label: `All ${feed.newsTotal || news.length}` } : null }, rows(news.map((n) => ({
+      title: n.title, href: feed.links?.news || '',
+      detail: [n.authorName === u.name ? 'You' : n.authorName, n.pinned ? 'pinned' : timeAgo(n.createdAt), firstLine(n.body)].filter(Boolean).join(' · '),
+    })))) : '',
+    formList.length ? block({ title: 'Forms', id: 'forms-h' }, rows(formList.slice(0, 3).map(formRow)),
+      formList.length > 3 ? fold({ label: `${plural(formList.length - 3, 'more form')}` }, rows(formList.slice(3).map(formRow))) : '') : '',
+  );
+}
+const plural = (n, one, many = `${one}s`) => `${Number(n).toLocaleString('en-PH')} ${n === 1 ? one : many}`;
 
 async function homeView(status) {
   const u = status.user;
-  // Pinned first (in the order pinned), then the others you can open, then coming soon (shared/systems.js).
-  const pinned = () => (u.favoriteSystems || []).filter((id) => status.systems.some((s) => s.id === id && canOpen(s)));
-  const ordered = () => orderSystems(status.systems, pinned());
-  const live = status.systems.filter(canOpen).length;
-  const soon = status.systems.length - live;
-  let figures = {};
-  const trackItems = () => html`${ordered().map((s) => cardSlot(s, status.side, figures[s.id] || [], pinned().includes(s.id)))}`;
-  const compactItems = () => html`${ordered().map((s) => miniTile(s, figures[s.id] || [], pinned().includes(s.id)))}`;
-  // Compact (all at once, the default) or Cards (the sliding row with live figures), kept in this browser.
-  const VIEW_KEY = 'atlas-home-view';
-  let view = 'compact';
-  try {
-    const chosen = localStorage.getItem(VIEW_KEY);
-    if (chosen === 'compact' || chosen === 'cards') view = chosen;
-  } catch {}
-  mount(appEl, html`
-    <section class="today-line" id="today-line" aria-labelledby="today-greeting">${todayLine(status, null, [])}</section>
-    <section class="hub-wrap sys-section${view === 'compact' ? ' compact' : ''}" id="sys-section">
-      <div class="card-head"><h2 id="sys-heading">${icon('grid')} Your systems</h2>
-        <div class="sys-nav"><span class="muted small sys-count">${live} available to you${soon ? ` · ${soon} coming soon` : ''}</span>
-          <div class="seg-btns sys-view" role="group" aria-label="How to show the systems">${[['cards', 'Cards', 'Large cards with live figures, in a sliding row'], ['compact', 'Compact', 'Every system at once, in a grid']].map(([k, label, title]) => html`<button type="button" data-view="${k}" class="${view === k ? 'active' : ''}" aria-pressed="${view === k ? 'true' : 'false'}" title="${title}">${label}</button>`)}</div>
-          <span class="sys-arrows" hidden><button type="button" class="icon-btn" id="sys-prev" aria-label="Previous systems" aria-controls="sys-track">${icon('chevronLeft', 18)}</button><button type="button" class="icon-btn" id="sys-next" aria-label="More systems" aria-controls="sys-track">${icon('chevronRight', 18)}</button></span></div></div>
-      <div class="sys-carousel" id="sys-carousel">
-        <div class="sys-track" id="sys-track" role="region" aria-labelledby="sys-heading" tabindex="0">${trackItems()}</div>
-      </div>
-      <div class="sys-dots" id="sys-dots" hidden></div>
-      <div class="sys-compact" id="sys-compact" role="region" aria-labelledby="sys-heading">${compactItems()}</div>
-    </section>
-    ${toolsSection(status, view)}
-    <section class="hub-wrap hub-forms" id="hub-forms" aria-labelledby="forms-heading" hidden></section>
-    ${administration(status)}
-    <section class="hub-wrap cols wide-left" id="feed"></section>
-    <footer class="hub-foot"><div class="hub-wrap"><span>© ${new Date().getFullYear()} ${status.branding.schoolName}</span>${schoolBrand() ? html`<span class="atlas-foot">${poweredBy()}</span>` : html`<span class="atlas-foot"><img src="${markSrc(isDark())}" alt="" />ATLAS · ${BYLINE}</span>`}</div></footer>`);
-  // The Today line: attendance and what is due arrive after the page (it does not wait for them); Clock in or
-  // out from its button (the same as My day's), then the band shows the new state; the greeting, the date and
-  // the time since clocking in keep up while the page is open.
-  const band = appEl.querySelector('#today-line');
+  const query = Object.fromEntries(new URLSearchParams(location.hash.split('?')[1] || ''));
+  const foot = html`<footer class="hub-foot"><span>© ${new Date().getFullYear()} ${status.branding.schoolName}</span>${schoolBrand() ? html`<span class="atlas-foot">${poweredBy()}</span>` : html`<span class="atlas-foot"><img src="${markSrc(isDark())}" alt="" />ATLAS · ${BYLINE}</span>`}</footer>`;
+  mount(appEl, dash(wrap(homeHead(status, new Date()), systemsStrip(status),
+    html`<div id="home-body">${grid(sheet({ sum: '' }, html`<p class="t-empty" role="status"><strong>Reading what waits for you…</strong></p>`), rail())}</div>`, foot),
+    html`<div id="home-layers"></div>`, scrim()));
+  const layers = wireLayers(appEl, { query: {} });
+
+  // The clock: attendance arrives after the page; Clock in or out from its button (as My day's), then the head
+  // shows the new state; the greeting, the date and the time since clocking in keep up while the page is open.
+  const clockEl = appEl.querySelector('#home-clock');
   let latest = null;
-  let dueNow = [];
   let busy = false;
-  const stateOf = () => (latest ? attendanceToday(latest) : null);
-  const key = () => JSON.stringify([stateOf()?.state, stateOf()?.canIn, dueNow.map((d) => `${d.id}:${d.count}`)]);
-  let drawn = key();
-  const drawBand = () => {
-    const focused = band.contains(document.activeElement);
-    mount(band, todayLine(status, latest, dueNow));
-    drawn = key();
-    wireSwitch();
-    if (focused) (band.querySelector('#today-clock-btn') || band.querySelector('#today-clock'))?.focus({ preventScroll: true });
+  const drawClock = () => {
+    if (!clockEl?.isConnected) return;
+    const focused = clockEl.contains(document.activeElement);
+    mount(clockEl, clockPart(latest || []));
+    if (focused) (clockEl.querySelector('#home-clock-btn') || clockEl.querySelector('#home-att'))?.focus({ preventScroll: true });
   };
-  if (keepsAttendance(status)) recentEntries().then((e) => {
-    latest = e;
-    if (e && appEl.contains(band)) drawBand();
+  if (clockEl) recentEntries().then((e) => {
+    latest = e || [];
+    drawClock();
   });
-  band.addEventListener('click', async (e) => {
-    const btn = e.target.closest('#today-clock-btn');
-    if (!btn || busy) return;
-    busy = true;
-    try {
-      if (!(await clockFromButton(btn, btn.dataset.action))) return;
-      latest = (await recentEntries()) || latest;
-      drawBand();
-    } finally {
-      busy = false;
+  appEl.addEventListener('click', async (e) => {
+    const b = e.target.closest('#home-clock-btn');
+    if (b && !busy) {
+      busy = true;
+      try {
+        if (await clockFromButton(b, b.dataset.action)) {
+          latest = (await recentEntries()) || latest;
+          drawClock();
+          clockEl.querySelector('#home-clock-btn, #home-att')?.focus({ preventScroll: true });
+        }
+      } finally {
+        busy = false;
+      }
+      return;
+    }
+    // Pin or unpin a system: saved on the account; the strip redraws in the new order, the Systems menu follows.
+    const pin = e.target.closest('[data-pin-id]');
+    if (pin && !busy) {
+      busy = true;
+      const id = pin.dataset.pinId;
+      const was = status.user.favoriteSystems || [];
+      const next = was.includes(id) ? was.filter((x) => x !== id) : [...was, id];
+      try {
+        status.user.favoriteSystems = (await api.put('/api/me/favorite-systems', { systems: next })).favoriteSystems;
+        window.dispatchEvent(new Event('systems:changed'));
+        const strip = appEl.querySelector('.t-systems');
+        strip?.insertAdjacentHTML('afterend', String(systemsStrip(status)));
+        strip?.remove();
+        toast(was.includes(id) ? 'Unpinned.' : 'Pinned to the front.');
+        appEl.querySelector('[data-toggle="pins"]')?.focus({ preventScroll: true });
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        busy = false;
+      }
+      return;
+    }
+    // Switch campus: every list follows the campus, so the page reloads on it.
+    const c = e.target.closest('[data-campus-id]');
+    if (c && c.getAttribute('aria-checked') !== 'true') {
+      try {
+        const r = await api.post(`${status.authBase}/campus`, { campusId: c.dataset.campusId });
+        try {
+          sessionStorage.setItem('lms-campus-toast', `Switched to ${r.campusName}.`);
+        } catch {}
+        location.reload();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
     }
   });
-  // Every 30 s: the words change in place; the band is drawn again only when the day's state changes (past
-  // midnight), and not while it is being used.
+  let lastDay = manilaClock().date;
   const tick = setInterval(() => {
-    if (!appEl.contains(band)) return clearInterval(tick);
-    if (busy) return;
+    if (!appEl.contains(clockEl || appEl.querySelector('.t-head'))) return clearInterval(tick);
     const now = new Date();
-    if (key() !== drawn && !band.contains(document.activeElement)) return drawBand();
-    band.querySelector('#today-greeting').textContent = `${greetingAt(now)}, ${u.name.split(' ')[0]}`;
-    band.querySelector('#today-date').textContent = dateLabel(now);
-    const att = stateOf();
-    if (att && band.querySelector('#today-att')) mount(band.querySelector('#today-att'), attWords(att));
-  }, 30000);
-  const refresh = systemsCarousel(appEl.querySelector('#sys-carousel'));
-  const track = appEl.querySelector('#sys-track');
-  const compact = appEl.querySelector('#sys-compact');
-  const section = appEl.querySelector('#sys-section');
-  const redraw = () => {
-    mount(track, trackItems());
-    mount(compact, compactItems());
-    refresh();
-  };
-  appEl.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
-    view = b.dataset.view;
-    try {
-      localStorage.setItem(VIEW_KEY, view);
-    } catch {}
-    section.classList.toggle('compact', view === 'compact');
-    appEl.querySelector('#tool-section')?.classList.toggle('compact', view === 'compact');
-    appEl.querySelectorAll('[data-view]').forEach((x) => {
-      x.classList.toggle('active', x.dataset.view === view);
-      x.setAttribute('aria-pressed', String(x.dataset.view === view));
-    });
-    if (view === 'cards') refresh();
-  }));
-  // Pin or unpin: saved on the account (it follows you), then both views are redrawn in the new
-  // order with the focus kept on the same star.
-  const onPin = async (e) => {
-    const btn = e.target.closest('[data-pin]');
-    if (!btn) return;
-    e.preventDefault();
-    const id = btn.dataset.pin;
-    const was = pinned();
-    const next = was.includes(id) ? was.filter((x) => x !== id) : [...was, id];
-    btn.disabled = true;
-    try {
-      u.favoriteSystems = (await api.put('/api/me/favorite-systems', { systems: next })).favoriteSystems;
-    } catch (err) {
-      btn.disabled = false;
-      return toast(err.message || 'Could not save your pinned systems.', 'error');
+    if (manilaClock(now).date !== lastDay) {
+      lastDay = manilaClock(now).date;
+      if (clockEl && !busy && !clockEl.contains(document.activeElement)) drawClock();
     }
-    redraw();
-    track.scrollTo({ left: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    (view === 'compact' ? compact : track).querySelector(`[data-pin="${id}"]`)?.focus({ preventScroll: true });
-    window.dispatchEvent(new Event('systems:changed')); // the Systems menu puts pinned ones first too
-    const name = status.systems.find((s) => s.id === id)?.product || id;
-    toast(next.includes(id) ? `${name} is pinned: it comes first on your ${brandHome()}.` : `${name} is no longer pinned.`);
-  };
-  track.addEventListener('click', onPin);
-  compact.addEventListener('click', onPin);
-  // A few live figures on each card, once they are worked out (the page does not wait for them).
-  api.get('/api/hub/figures').then((f) => {
-    figures = f || {};
-    if (appEl.contains(track)) redraw();
-    dueNow = Array.isArray(figures.due) ? figures.due : [];
-    if (dueNow.length && appEl.contains(band) && !band.contains(document.activeElement)) drawBand();
-  }).catch(() => {});
-  // "switch campus": the campus list in the menu under your name.
-  function wireSwitch() {
-    band.querySelector('#hub-switch')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      // Opened as its own button opens it, so Escape, a click outside and the other menus close it.
-      if (document.getElementById('user-pop').hidden) document.getElementById('user-btn').click();
-    });
-  }
-  wireSwitch();
-  // Forms & downloads: the school-wide forms for this person (Document circulation), when there are any.
-  api.get('/api/forms?module=home').then((d) => {
-    const box = appEl.querySelector('#hub-forms');
-    if (!box || !d.total) return;
-    formsCss();
-    mount(box, html`<div class="card-head"><h2 id="forms-heading">${icon('download')} Forms &amp; downloads</h2><span class="muted small">School-wide forms, always the latest version</span></div>
-      <div class="form-groups">${formGroups(d.categories, (f) => `/api/forms/${f.id}/file`)}</div>`);
-    box.hidden = false;
-  }).catch(() => {});
-  const feed = await api.get('/api/hub/feed').catch(() => ({ news: [], events: [] }));
-  if (!feed.news.length && !feed.events.length) return appEl.querySelector('#feed').remove();
-  mount(appEl.querySelector('#feed'), html`
-    <section class="card"><div class="card-head"><h2>${icon('news')} Announcements</h2></div>
-      ${feed.news.length ? html`<div class="list">${feed.news.map((n) => html`<div class="list-item"><span class="item-ic">${icon(n.pinned ? 'pin' : 'megaphone')}</span>
-        <span class="grow"><strong>${n.title}</strong><small>${n.authorName} · ${timeAgo(n.createdAt)}${n.comments ? ` · ${n.comments} comment${n.comments === 1 ? '' : 's'}` : ''}</small>${n.body ? html`<p class="small pre" style="margin:6px 0 0">${n.body}${n.body.length >= 280 ? '…' : ''}</p>` : ''}</span></div>`)}</div>` : html`<p class="muted">No announcements.</p>`}
-    </section>
-    <section class="card"><div class="card-head"><h2>${icon('calendar')} Upcoming events</h2></div>
-      ${feed.events.length ? html`<div class="list">${feed.events.map((e) => html`<div class="list-item">${dateBox(e.startDate)}<span class="grow"><strong>${e.title}</strong><small>${fmtDate(e.startDate)}${e.endDate && e.endDate !== e.startDate ? ` – ${fmtDate(e.endDate)}` : ''}${e.location ? ` · ${e.location}` : ''}</small></span></div>`)}</div>` : html`<p class="muted">Nothing scheduled.</p>`}
-    </section>`);
+    const g = appEl.querySelector('#today-greeting');
+    if (g) g.textContent = `${greetingAt(now)}, ${u.name.split(' ')[0]}`;
+    const d = appEl.querySelector('#today-date');
+    if (d) d.textContent = dateLabel(now);
+    const att = latest ? attendanceToday(latest, now) : null;
+    if (att && appEl.querySelector('#home-att')) mount(appEl.querySelector('#home-att'), attWords(att));
+  }, 30000);
+
+  // What waits (cached a minute on the server), the news and the forms, together.
+  const [fig, feed, forms] = await Promise.all([
+    api.get('/api/hub/figures').catch(() => null),
+    api.get('/api/hub/feed').catch(() => ({ news: [], events: [], dates: [], links: {} })),
+    api.get('/api/forms?module=home').catch(() => null),
+  ]);
+  if (!appEl.contains(clockEl || appEl.querySelector('.t-head'))) return;
+  mount(appEl.querySelector('#home-body'), grid(waitSheet(fig, feed, u), homeRail(fig, feed, forms, u)));
+  mount(appEl.querySelector('#home-layers'), html`${(fig?.wait || []).filter((x) => x.panel).map(waitPanel)}`);
+  if (query.open) layers.open(query.open);
 }
 
 async function signOut() {

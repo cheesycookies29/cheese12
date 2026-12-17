@@ -306,7 +306,7 @@ When the payroll office sends a finalized government payroll to Finance, its vou
 
 ### Keep Finance's forms
 
-You keep the forms Finance gives its people to download (a request for quotation, a cash advance request) in **Document circulation**: **Finance → System → Document circulation**, or its card under **Tools** on the ATLAS home page. You see only Finance.
+You keep the forms Finance gives its people to download (a request for quotation, a cash advance request) in **Document circulation**: **Finance → System → Document circulation**, or **Document circulation** in the row of systems on the ATLAS home page. You see only Finance.
 
 ![Document circulation for the Chief Accountant: Finance's forms](accountant-document-circulation.jpg)
 
@@ -336,7 +336,7 @@ The middle column says where each screen is in your sidebar: under **Your work**
 |---|---|---|
 | Dashboard | Your work | Cash by fund, budget utilization, collections, and **Waiting for you**: vouchers to certify, draft entries, overdue advances |
 | Forms & downloads | Me | Finance's published forms for your account type, to download |
-| System → Document circulation | System | Finance's forms: upload, new versions with who and when, **Versions**, restore, retire (also under **Tools** on the ATLAS home page) |
+| System → Document circulation | System | Finance's forms: upload, new versions with who and when, **Versions**, restore, retire (also in the row of systems on the ATLAS home page) |
 | Find a document | Your work | Type any document number (DV, JEV, ORS/BURS, PR, PO, IAR, RIS, O.R., RCD, LDDAP-ADA, property, PAR/ICS), a check number or a name |
 | Document tracking | Your work | Where each document is now, how long each office kept it, the ones waiting too long, and the ones sent to the Accounting Office not yet received; the 300 held longest, with how many match in all (the CSV has them all) |
 | Card file | Your work | Suppliers, employees, accountable officers, agencies and individuals; each card's subsidiary ledgers, documents, taxes withheld and property. Only you (or an administrator) change an existing card's name, bank details, status or fidelity bond; **History** keeps the old and new value |

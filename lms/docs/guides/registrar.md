@@ -14,7 +14,7 @@ This guide is for registrars and their staff. Your work happens in two places:
 - **The Admin panel of ATLAS Learn**: enrollment requests and waitlists, applicants, student accounts, and the catalog (sections, courses, terms, programs).
 - **ATLAS Academic**: student records, curricula, grade sheets, grade changes, document requests, reports and the academic settings; and the fees: fee schedules, assessments, free higher education, scholarships and orders of payment.
 
-To sign in, open the ATLAS home page and sign in with your username (or email) and password. On the home page, **Administration** (below your systems) has the **Admin panel**, with shortcuts to **Enrollment requests** and **Applicants**; the **Learn** tile says *Manage Learn* and also opens the Admin panel, and the **Academic** tile says *Open Academic*. You can also sign in to the Admin panel directly at `/admin`.
+To sign in, open the ATLAS home page and sign in with your username (or email) and password. On the home page, the row of systems under your name has **Academic** and the **Admin panel** (where you run Learn), and **Waiting for you** lists your queues in every system: enrollment requests (late once classes have begun), applicants, grade sheets, document requests and the students to assess. You can also sign in to the Admin panel directly at `/admin`.
 
 If you work at more than one campus, the campus you are on shows in the top bar. To change it, choose your name at the top right and pick a campus under **Switch campus**. Every list (students, sections, enrollment requests, grade sheets, document requests) follows the campus you are on.
 
@@ -26,7 +26,7 @@ Use the demo school to try the whole job once. Sign in as `registrar.demo` (pass
 
 ### 1. Approve a request
 
-1. On the ATLAS home page, under **Administration**, choose **Admin panel**. The **Dashboard** lists under **Waiting for you** the enrollment requests to review, the waitlist of IT210 A and the applicants to admit, each with how long it has waited. Beside it are the seats taken this term and the term's dates.
+1. On the ATLAS home page, choose **Admin panel** in the row of systems. The **Dashboard** lists under **Waiting for you** the enrollment requests to review, the waitlist of IT210 A and the applicants to admit, each with how long it has waited. Beside it are the seats taken this term and the term's dates.
 2. Open **Enrollment requests**. The **Pending approval** tab lists every request waiting for you.
 3. Type `Carlo` in the search box. Carlo Reyes has asked for a seat in PE101 A. Choose **Approve**. He is now enrolled.
 
@@ -501,7 +501,7 @@ Open **Academic → Fee schedules → Rules**: the **Laboratory fee** basis, **O
 
 ### Keep Academic's and Learn's forms
 
-You keep the forms Academic and Learn give their people to download (an enrollment form, a request for a document, an excuse letter template) in **Document circulation**. Open it from **Admin panel → System → Document circulation** (also under **System** in Academic), or from its card under **Tools** on the ATLAS home page. You see only Academic and Learn.
+You keep the forms Academic and Learn give their people to download (an enrollment form, a request for a document, an excuse letter template) in **Document circulation**. Open it from **Admin panel → System → Document circulation** (also under **System** in Academic), or from **Document circulation** in the row of systems on the ATLAS home page. You see only Academic and Learn.
 
 ![Document circulation for the registrar: Academic's and Learn's forms](registrar-document-circulation.jpg)
 
@@ -547,8 +547,8 @@ To write first to a student, parent or teacher at your campus, choose **New**, t
 | **Activity types & grading** | Activity types and grade weights, who sets the weights and the policy each term keeps (view only) |
 | **Settings & branding** | School details, passing grade, enrollment rules, student applications (view only) |
 | **Home page & systems** | The tiles on the ATLAS home page (view only) |
-| **System → Document circulation** | Academic's and Learn's forms: upload, new versions, **Versions**, restore, retire (also under **Tools** on the ATLAS home page) |
-| **ATLAS home** | Back to the ATLAS home page and its tiles |
+| **System → Document circulation** | Academic's and Learn's forms: upload, new versions, **Versions**, restore, retire (also in the row of systems on the ATLAS home page) |
+| **ATLAS home** | Back to the ATLAS home page |
 
 ### ATLAS Academic
 

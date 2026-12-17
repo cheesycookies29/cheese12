@@ -1,12 +1,12 @@
-// The ATLAS home's Today line (as Lancaster CORE 0.80), in place of the banner: the greeting and the date in
-// Philippine time, the attendance read as People's My day reads it (with Clock in or Clock out), and up to three
-// links to what is due, each from what the person may see and only above zero. And Chat on phones (as CORE
-// 0.80.1): the conversation list is never wider than the screen, so New chat stays on it.
+// The ATLAS home's head (once the Today line, as Lancaster CORE 0.80): the greeting and the date in Philippine
+// time, and the attendance read as People's My day reads it, with one next action (Clock in or Clock out). What is
+// waiting for the person is the day sheet below it (test/home-wait.test.js). And Chat on phones (as CORE 0.80.1):
+// the conversation list is never wider than the screen, so New chat stays on it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setup } from './support.js';
-import { manilaClock, greetingAt, dateLabel, timeLabel, durationLabel, minutesSince, attendanceToday, attendanceText, dueLinks, clockMessage, DUE_MAX } from '../shared/home-today.js';
+import { manilaClock, greetingAt, dateLabel, timeLabel, durationLabel, minutesSince, attendanceToday, attendanceText, clockMessage } from '../shared/home-today.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const at = (iso) => new Date(iso);
@@ -38,46 +38,22 @@ test('the attendance, read as My day reads it; Clock in once a day', () => {
   assert.deepEqual([remote.state, remote.canIn], ['remote', true]);
 });
 
-test('links to what is due: at most three, only above zero; the server\'s clock message in the person\'s words', () => {
-  const links = dueLinks([{ id: 'approvals', label: 'Approvals', count: 0, href: '/hris/' }, { id: 'due', label: 'Work due', count: 2, late: true, href: '/lms/' }, { id: 'a', count: 1, href: '/x' }, { id: 'b', count: 1, href: '/y' }, { id: 'c', count: 1, href: '/z' }]);
-  assert.equal(links.length, DUE_MAX);
-  assert.deepEqual(links.map((l) => [l.id, l.countText]), [['due', '2 late'], ['a', '1'], ['b', '1']]);
+test('the server\'s clock message in the person\'s words', () => {
   assert.equal(clockMessage('Juan clocked in at 08:42.', null), 'You clocked in at 8:42 AM.');
   assert.match(clockMessage('Juan clocked out at 17:05.', 'denied'), /^You clocked out at 5:05 PM\. Your location could not be read/);
 });
 
-test('the home: each account type gets its own links, from what it may see', async () => {
-  const env = setup({ today: '2026-12-03', options: { rateLimits: 'off' } });
-  const admin = env.client();
-  await admin.post('/api/admin/auth/setup', { name: 'Ada Admin', username: 'admin', password: 'password123' });
-  await admin.post('/api/admin/demo');
-  const due = async (username) => {
-    const c = env.client();
-    await c.post('/api/hub/login', { username, password: 'demo1234' });
-    return Object.fromEntries((await c.get('/api/hub/figures')).due.map((d) => [d.id, d]));
-  };
-  const hr = await due('hr.demo');
-  assert.ok(hr.approvals?.count > 0 && hr.approvals.href === '/hris/#/leave?tab=requests', 'HR: requests waiting for their decision');
-  const teacher = await due('teacher.demo');
-  assert.ok(teacher.grade?.count > 0 && !teacher.approvals, 'a teacher: work to grade, no approvals');
-  const student = await due('student.demo');
-  assert.ok(student.due?.count > 0 && !student.grade && !student.approvals && !student.enrollment, 'a student: their own work only');
-  const registrar = await due('registrar.demo');
-  assert.ok(registrar.enrollment?.count > 0 || registrar.sheets?.count > 0, 'the registrar: enrollment or grade sheets');
-  for (const set of [hr, teacher, student, registrar]) for (const d of Object.values(set)) assert.ok(d.count > 0 && d.href.startsWith('/'), d.id);
-});
-
-test('the banner is gone; the Today line is in its place; the home and My day share one clock', () => {
+test('the banner is gone; the home\'s head has the greeting and one clock action; the home and My day share one clock', () => {
   const hub = read('public/js/hub/app.js');
   assert.doesNotMatch(hub, /hub-hero|hub-kicker|hub-role|Choose a system to continue/);
-  assert.match(hub, /<section class="today-line" id="today-line" aria-labelledby="today-greeting">/);
-  assert.match(hub, /greetingAt\(now\)/, 'the greeting in Philippine time');
+  assert.match(hub, /<header class="t-head hub-head">/);
+  assert.match(hub, /<h1 id="today-greeting">\$\{greetingAt\(now\)\}/, 'the greeting in Philippine time');
   assert.doesNotMatch(hub, /new Date\(\)\.getHours\(\)/);
+  assert.match(hub, /clockFromButton/, 'Clock in and Clock out through the shared clock');
   assert.match(read('public/js/hris/views/self.js'), /clockFromButton\(el\.querySelector\(`#btn-\$\{action\}`\), action\)/);
   const css = read('public/css/styles.css');
-  assert.doesNotMatch(css, /\.hub-hero/);
-  assert.match(css, /\.today-line \{ background: var\(--surface\); border-bottom: 1px solid var\(--border\);/);
-  assert.match(css, /@media \(pointer: coarse\) \{ \.today-btn, \.today-link \{ min-height: 44px; \} \}/);
+  assert.doesNotMatch(css, /\.hub-hero|\.today-line/);
+  assert.match(css, /\.hub-head \.t-head-act \{ min-height: 40px; \}/);
 });
 
 test('Chat on phones: the list is never wider than the screen (as CORE 0.80.1)', () => {

@@ -325,7 +325,7 @@ test('a burst of uploads writes the search index once', async () => {
   assert.equal((await admin.get('/api/docs/list?view=search&q=burst')).documents.length, 4);
 });
 
-test('the Documents card on the ATLAS home: figures from the person\'s own files', async () => {
+test('Documents on the ATLAS home: what waits, from the person\'s own files', async () => {
   const id = (await admin.post('/api/admin/users', { role: 'teacher', username: 'nina', name: 'Nina Teacher', password: PW, mustChangePassword: false, campusIds })).id;
   const nina = await signIn('nina');
   // Something waiting: a file checked out to her, and one shared with her by name this week.
@@ -333,7 +333,10 @@ test('the Documents card on the ATLAS home: figures from the person\'s own files
   await nina.post(`/api/docs/documents/${mine.id}/checkout`, {});
   const { document: theirs } = await upload(P.tess, 'rubric.txt', Buffer.from('rubric'));
   await P.tess.put(`/api/docs/documents/${theirs.id}/access`, { grants: [{ type: 'user', id, level: 'view' }] });
-  assert.deepEqual((await nina.get('/api/hub/figures')).dms, ['1 file checked out to you', '1 document shared with you this week']);
+  const lines = Object.fromEntries((await nina.get('/api/hub/figures')).wait.filter((x) => x.system === 'Documents').map((x) => [x.id, x]));
+  assert.deepEqual(Object.keys(lines).sort(), ['checked-out', 'shared']);
+  assert.deepEqual([lines['checked-out'].title, lines['checked-out'].href], ['File checked out to you', `/documents/#/doc/${mine.id}`]);
+  assert.deepEqual([lines.shared.title, lines.shared.group, lines.shared.detail], ['Document shared with you this week', 'new', 'rubric']);
   // Nothing waiting: how many documents are hers (worked out by the documents module, uncached here).
   await nina.post(`/api/docs/documents/${mine.id}/checkout`, { release: true });
   const later = now;

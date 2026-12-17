@@ -93,6 +93,15 @@
   "wait": 1800
  },
  {
+  "file": "getting-started-home-panel.jpg",
+  "user": "teacher.demo",
+  "url": "/",
+  "click": [
+   "[data-opens=w-grade]"
+  ],
+  "wait": 1800
+ },
+ {
   "file": "getting-started-user-menu.jpg",
   "user": "registrar.demo",
   "url": "/",
@@ -110,26 +119,6 @@
    "#change-pw"
   ],
   "wait": 900
- },
- {
-  "file": "getting-started-compact.jpg",
-  "user": "registrar.demo",
-  "url": "/",
-  "api": [
-   [
-    "PUT",
-    "/api/me/favorite-systems",
-    {
-     "systems": [
-      "hris"
-     ]
-    }
-   ]
-  ],
-  "click": [
-   "[data-view=compact]"
-  ],
-  "wait": 1500
  },
  {
   "file": "getting-started-profile.jpg",
@@ -204,8 +193,7 @@
   "file": "home-administration.jpg",
   "user": "admin",
   "url": "/",
-  "scroll": ".admin-tiles",
-  "wait": 1200
+  "wait": 1800
  },
  {
   "file": "admin-dashboard.jpg",
@@ -2573,8 +2561,8 @@
   "file": "home-tools-circulation.jpg",
   "user": "registrar.demo",
   "url": "/",
-  "scroll": "#tool-section",
-  "wait": 1500
+  "scroll": ".t-systems",
+  "wait": 1800
  },
  {
   "file": "registrar-document-circulation.jpg",

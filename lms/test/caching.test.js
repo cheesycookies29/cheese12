@@ -75,8 +75,8 @@ test('5. home page figures: worked out at most once a minute per person and camp
   const hr = f.env.client();
   await hr.post('/api/hub/login', { username: 'hr.demo', password: 'demo1234' });
   const first = await hr.get('/api/hub/figures');
-  const before = first.hris.find((x) => /leave requests? waiting/.test(x)) || '';
-  // A new leave request comes in; within the minute the card still shows the figures worked out above.
+  const before = first.wait.find((x) => x.id === 'leave');
+  // A new leave request comes in; within the minute the home still shows the lines worked out above.
   const teacher = f.env.client();
   await teacher.post('/api/hub/login', { username: 'teacher.demo', password: 'demo1234' });
   await teacher.post('/api/hris/me/requests', { kind: 'remote', startDate: '2026-09-14', endDate: '2026-09-14', reason: 'x' });
@@ -85,5 +85,5 @@ test('5. home page figures: worked out at most once a minute per person and camp
   const student = f.env.client();
   await student.post('/api/hub/login', { username: 'student.demo', password: 'demo1234' });
   assert.notDeepEqual(await student.get('/api/hub/figures'), first);
-  assert.ok(before === '' || /waiting/.test(before));
+  assert.ok(!before || before.count > 0);
 });

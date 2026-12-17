@@ -570,6 +570,18 @@ export function startApp(config) {
       location.hash = lastHash;
       return;
     }
+    // A dashboard's side sheet is in the address (?open=…) so it can be linked and the Back button closes it;
+    // opening or closing one is not a new page: the dashboard (dash.js) handles it without a redraw.
+    const sansLayer = (h) => {
+      const [p, q = ''] = h.replace(/^#/, '').split('?');
+      const s = new URLSearchParams(q);
+      s.delete('open');
+      return `${p}?${s}`;
+    };
+    if (shownPath !== null && document.querySelector('#app > .t-dash') && sansLayer(location.hash) === sansLayer(lastHash)) {
+      lastHash = location.hash;
+      return;
+    }
     ctx.dirty = null;
     lastHash = location.hash;
     setDrawer(false);

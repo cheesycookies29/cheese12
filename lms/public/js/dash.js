@@ -182,15 +182,19 @@ export function wireLayers(root, { query = {}, load = {}, onClose = null } = {})
   if (!root.querySelector('[data-scrim]') && root.querySelector('.t-panel')) root.querySelector('.t-dash')?.insertAdjacentHTML('beforeend', String(scrim()));
   const scrimEl = root.querySelector('[data-scrim]');
   const panels = () => [...root.querySelectorAll('.t-panel')];
-  const setUrl = (id) => {
+  const openInUrl = () => new URLSearchParams(location.hash.split('?')[1] || '').get('open');
+  // Opening a side sheet adds a step to the browser's history, so the phone's (or browser's) Back closes it.
+  const setUrl = (id, { push = false } = {}) => {
     const [path, q = ''] = location.hash.replace(/^#/, '').split('?');
     const params = new URLSearchParams(q);
     if (id) params.set('open', id);
     else params.delete('open');
     const s = params.toString();
-    history.replaceState(history.state, '', `${location.pathname}${location.search}#${path}${s ? `?${s}` : ''}`);
+    const url = `${location.pathname}${location.search}#${path}${s ? `?${s}` : ''}`;
+    if (push) history.pushState({ ...(history.state || {}), tLayer: id }, '', url);
+    else history.replaceState({ ...(history.state || {}), tLayer: null }, '', url);
   };
-  function open(id, from = null) {
+  function open(id, from = null, { push = true } = {}) {
     const p = root.querySelector(`.t-panel[data-layer="${CSS.escape(id)}"]`);
     if (!p) return false;
     closePops();
@@ -198,7 +202,7 @@ export function wireLayers(root, { query = {}, load = {}, onClose = null } = {})
     if (scrimEl) scrimEl.hidden = false;
     root.querySelectorAll('[data-opens]').forEach((el) => el.classList.toggle('is-open', el.dataset.opens === id));
     opener = from || root.querySelector(`[data-opens="${CSS.escape(id)}"]`);
-    setUrl(id);
+    if (openInUrl() !== id) setUrl(id, { push });
     document.body.classList.add('t-layer-open');
     p.focus({ preventScroll: true });
     if (load[id] && !loaded.has(id)) {
@@ -211,14 +215,17 @@ export function wireLayers(root, { query = {}, load = {}, onClose = null } = {})
     }
     return true;
   }
-  function close() {
+  function close({ fromHistory = false } = {}) {
     const shown = panels().find((x) => !x.hidden);
     if (!shown) return;
     shown.hidden = true;
     if (scrimEl) scrimEl.hidden = true;
     root.querySelectorAll('[data-opens].is-open').forEach((el) => el.classList.remove('is-open'));
     document.body.classList.remove('t-layer-open');
-    setUrl('');
+    if (!fromHistory) {
+      if (history.state?.tLayer) history.back(); // the step the panel added
+      else if (openInUrl()) setUrl('');
+    }
     if (opener?.isConnected) opener.focus({ preventScroll: true });
     opener = null;
     onClose?.(shown.dataset.layer);
@@ -285,13 +292,22 @@ export function wireLayers(root, { query = {}, load = {}, onClose = null } = {})
       }
     }
   }
+  // Back and Forward: the address says which side sheet (if any) is open.
+  function onPop() {
+    if (!root.isConnected) return;
+    const id = openInUrl();
+    if (id) open(id, null, { push: false });
+    else close({ fromHistory: true });
+  }
   root.addEventListener('click', onClick);
   document.addEventListener('keydown', onKey);
-  if (query.open) open(query.open);
+  window.addEventListener('popstate', onPop);
+  if (query.open) open(query.open, null, { push: false });
   return Object.assign(
     () => {
       root.removeEventListener('click', onClick);
       document.removeEventListener('keydown', onKey);
+      window.removeEventListener('popstate', onPop);
       document.body.classList.remove('t-layer-open');
     },
     { open, close }

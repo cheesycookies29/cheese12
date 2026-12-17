@@ -380,7 +380,7 @@ A leave type that has been used cannot be deleted; untick **Active** instead. Le
 
 ### Keep People's forms
 
-You keep the forms People gives employees to download (the leave application form, a job application form) in **Document circulation**: **People → System → Document circulation**, or its card under **Tools** on the ATLAS home page. You see only People.
+You keep the forms People gives employees to download (the leave application form, a job application form) in **Document circulation**: **People → System → Document circulation**, or **Document circulation** in the row of systems on the ATLAS home page. You see only People.
 
 ![Document circulation for HR: People's forms](hr-document-circulation.jpg)
 

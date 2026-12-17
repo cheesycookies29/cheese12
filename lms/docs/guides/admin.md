@@ -16,9 +16,9 @@ The **Admin panel** is the school side of ATLAS Learn. Administrators and regist
 To open it:
 
 1. Sign in on the ATLAS home page.
-2. Under **Administration**, below your systems, choose **Admin panel**. The tiles beside it go straight to **Users & Access**, the **Settings center**, the **Audit log** and **What's new**.
+2. In the row of systems under your name, choose **Admin panel**. What waits for you there (enrollment requests, applicants) is also under **Waiting for you** on the home page; choose a line to see why, then **Review in Admin panel**.
 
-![Administration on the ATLAS home page: the Admin panel and shortcuts into it](home-administration.jpg)
+![The ATLAS home page for an administrator: Admin panel in the row of systems, and what waits in every system](home-administration.jpg)
 
 The admin panel also has its own sign-in page at `/admin`, for administrators and registrars.
 
@@ -30,7 +30,7 @@ Most lists in the admin panel show **one campus at a time**: the campus shown un
 
 This tour uses the demo school, signed in as `admin`.
 
-1. On the ATLAS home page, under **Administration**, choose **Admin panel**. The **Dashboard** opens.
+1. On the ATLAS home page, choose **Admin panel** in the row of systems. The **Dashboard** opens.
 
 ![The Dashboard: what waits for you, the fullest and emptiest sections, seats and term dates](admin-dashboard.jpg)
 
@@ -683,11 +683,11 @@ To keep a document or folder from being deleted (for an audit or a case), open i
 Open it from either place:
 
 - **Admin panel → System → Document circulation** (also under **System** in People, Academic, Finance and Tools).
-- **Tools** on the ATLAS home page: the **Document circulation** card beside **PDF Studio** (and **Tools → Document circulation** in the Tools sidebar). Only the people who keep forms see this card.
+- The row of systems on the ATLAS home page: **Document circulation** after **PDF Studio** (and **Tools → Document circulation** in the Tools sidebar). Only the people who keep forms see it there.
 
 ![Document circulation: forms per module, the filters, and each form's current version with who uploaded it and when](admin-document-circulation.jpg)
 
-![Tools on the ATLAS home page: Document circulation beside PDF Studio, for the people who keep forms](home-tools-circulation.jpg)
+![The row of systems on the ATLAS home page: Document circulation after PDF Studio, for the people who keep forms](home-tools-circulation.jpg)
 
 The boxes at the top count each module's forms (published, draft, awaiting file, not used, retired); choose one to show only that module. The table lists every form with its **tag** and **form code**, module, category, who it is for, status, the **current version** (who uploaded it and when, and the change note), its size, and **Versions**: every earlier version. Search (by tag too), or pick a module, category, status or account type, to narrow it.
 
