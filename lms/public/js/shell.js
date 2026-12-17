@@ -10,7 +10,10 @@ import { mountSystems, mountQuick, mountUserMenu, recordVisit } from './account/
 import { mountBell } from './account/notifications.js';
 import { mountChat } from './account/chat.js';
 import { setBrand, currentBrand, schoolBrand, brand, brandText } from './brand.js';
-import { inkOn, readableOn, buttonColours, BUTTON_VARS } from '/shared/themes.js';
+import { inkOn, readableOn, buttonColours, BUTTON_VARS, THEMES } from '/shared/themes.js';
+// Where the dashboards' gold is read: the light desk (--bg) and the lightest dark ground under a date, the side
+// sheet (css/dashboard.css --t-float in dark: --surface-2 with 4% white).
+const GOLD_ON = { light: '#f5f5f5', dark: '#1f293a' };
 
 // App-wide state for the current page set (one per app, since each is its own page).
 export const ctx = { user: null, info: null };
@@ -35,6 +38,15 @@ export function applyBranding(b = {}) {
   } else {
     root.removeProperty('--accent-ink');
     root.removeProperty('--accent-deep');
+  }
+  // The dashboards' gold (dates, css/dashboard.css --t-gold-ink) follows the school's accent by the same contrast
+  // rule: 4.5:1 on the light desk, and on the dark sheet. ATLAS's own gold keeps the tuned true gold of the CSS.
+  if (b.accent && b.accent.toLowerCase() !== THEMES.maroon.accent) {
+    root.setProperty('--t-gold-light', readableOn(b.accent, GOLD_ON.light, 4.5));
+    root.setProperty('--t-gold-dark', readableOn(b.accent, GOLD_ON.dark, 4.5, true));
+  } else {
+    root.removeProperty('--t-gold-light');
+    root.removeProperty('--t-gold-dark');
   }
   const meta = document.querySelector('meta[name=theme-color]') || document.head.appendChild(Object.assign(document.createElement('meta'), { name: 'theme-color' }));
   meta.content = b.brand || '#5d0013';

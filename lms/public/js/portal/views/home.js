@@ -7,10 +7,10 @@ import { ctx } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { formatTime } from '/shared/schedule.js';
 import { has, isTeacher, classLabel } from '../common.js';
-import { rollWords as rollWordsFor, meetsWords, monthsWords } from './home-words.js';
+import { rollWords as rollWordsFor, meetsWords } from './home-words.js';
 import {
   dash, head, grid, col, rail, sheet, group, line, empty, clear, passedOn, undoLine, block, say, stats, rows, dates, bars, btn, kv, panel,
-  layerHref, wireLayers, ageWords, dueWords, dueTone, plural, daysBetween, focusResult, loadingSheet, failedSheet,
+  layerHref, wireLayers, ageWords, dueWords, dueTone, plural, daysBetween, focusResult, loadingSheet, failedSheet, monthOf as datesMonth,
 } from '../../dash.js';
 
 export const activityHref = (a) => (a.kind === 'quiz' ? `#/quizzes/${a.id}` : `#/assignments/${a.id}`);
@@ -42,7 +42,6 @@ const dow = (ymd) => new Date(`${ymd.slice(0, 10)}T00:00:00Z`).getUTCDay();
 const dayNo = (ymd) => Number(ymd.slice(8, 10));
 const monthOf = (ymd) => MONTHS[Number(ymd.slice(5, 7)) - 1];
 export const dayName = (ymd) => DAYS[dow(ymd)];
-export const shortDay = (ymd) => DAYS[dow(ymd)].slice(0, 3);
 export const dayMonth = (ymd) => `${dayNo(ymd)} ${monthOf(ymd)}`; // 22 November
 export const longDate = (ymd) => `${dayName(ymd)} ${dayMonth(ymd)}`; // Tuesday 22 December
 // The day of a due date or an opening in words: "Tuesday" within the week, else "Tuesday 22 December".
@@ -70,8 +69,10 @@ export const postedWords = (today, ymd) => {
 };
 // A class's meeting times in words ("Monday and Wednesday, 9:00 to 10:30 AM"), or the stored line when it has none.
 export const meets = (s) => (s?.meetings?.length ? meetsWords(s.meetings) : s?.schedule || '');
-// The month a block's gold dates fall in, said once in its head ("Coming up · December"): the numerals show the weekday.
-export const monthTotal = (rows) => monthsWords(rows.map((r) => r.date));
+// The month a block's gold dates fall in, said once in its head ("Coming up · December"), with
+// dates(rows, { monthInHead: true }): the numerals then show the weekday; a list that spans months shows the month
+// under each numeral instead, and the head says none (dash.js dates()).
+export const monthTotal = (rows) => datesMonth(rows);
 // The head, the same line while the page reads, when it cannot be read and once it has (as Admin's dashboard):
 // built before the read from what the browser knows, role · campus · term · as of the time it was drawn.
 export const learnHead = (role) => {
@@ -312,8 +313,8 @@ function studentHome(d, top) {
   for (const r of noClassRuns(d.events || [], T, horizon)) up.push(noClassRow(r));
   for (const e of (d.events || []).filter((x) => !x.noClasses && x.startDate <= horizon)) up.push({ date: e.startDate < T ? T : e.startDate, title: e.title, detail: [e.endDate && e.endDate !== e.startDate ? `to ${longDate(e.endDate)}` : '', e.startTime ? timeRange(e.startTime, e.endTime || e.startTime) : '', e.location].filter(Boolean).join(' · ') });
   for (const a of d.upcoming.filter((x) => x.opensAt.slice(0, 10) <= horizon)) up.push({ date: a.opensAt.slice(0, 10), title: `${a.title} opens`, detail: `${classLabel(a.class)} · at ${time(a.opensAt.slice(11, 16))}` });
-  const coming = up.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5).map((x) => ({ ...x, sub: shortDay(x.date) }));
-  const comingBlock = coming.length ? block({ title: 'Coming up', total: monthTotal(coming), id: 'up-h', link: has('schedule') ? { href: '#/schedule', label: 'Schedule' } : has('calendar') ? { href: '#/calendar', label: 'Calendar' } : null }, dates(coming)) : '';
+  const coming = up.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
+  const comingBlock = coming.length ? block({ title: 'Coming up', total: monthTotal(coming), id: 'up-h', link: has('schedule') ? { href: '#/schedule', label: 'Schedule' } : has('calendar') ? { href: '#/calendar', label: 'Calendar' } : null }, dates(coming, { monthInHead: true })) : '';
 
   // ----- From your teachers -----
   const ann = (d.announcements || []).slice(0, 2);
@@ -325,13 +326,13 @@ function studentHome(d, top) {
   const below = graded.filter((c) => d.progress[c.id].percent < d.passingGrade);
   const classBars = d.classes.length || d.requests.length ? block({ title: 'Your classes', total: has('grades') ? 'running grade' : '', id: 'cls-h', span: 't-s8', link: has('grades') ? { href: '#/grades', label: 'Grades' } : { href: '#/classes', label: 'My classes' } },
     has('grades') ? say(`Passing is ${d.passingGrade}%. ${!graded.length ? 'No class has scored work yet.' : below.length ? `${listWords(below.map(classLabel))} ${below.length === 1 ? 'is' : 'are'} below it.` : graded.length === 1 ? 'Your class with scores is above it.' : `${graded.length === 2 ? 'Both' : 'All'} classes with scores are above it.`}`) : '',
-    html`<div style="margin-top:14px">${bars([
+    bars([
       ...d.classes.map((c) => {
         const p = d.progress[c.id] || {};
         return { label: html`<a class="t-link" href="#/classes/${c.id}">${classLabel(c)}</a>`, detail: `· ${c.course.title}${p.total ? ` · ${p.scored ?? 0} of ${p.total} scored` : ''}`, value: p.percent ?? 0, shown: p.percent != null ? pct(p.percent) : 'no score yet', none: p.percent == null };
       }),
       ...d.requests.map((e) => ({ label: `${e.section.course.code} ${e.section.name}`, detail: `· ${e.section.course.title} · ${e.status === 'waitlisted' ? 'on the waitlist' : 'waiting for the registrar'}`, value: 0, shown: 'not enrolled yet', none: true })),
-    ], { max: 100 })}</div>`,
+    ], { max: 100 }),
     has('grades') ? say('The running grade counts the work scored so far. Your teachers give the final grade.') : '') : '';
 
   // ----- Side sheets: one per activity to do -----
@@ -498,8 +499,8 @@ function teacherHome(d, flash, top) {
     return { day: t.slice(0, -3), sub: t.slice(-2), time: true, done: m.end <= hhmm, title: `${classLabel(c)} · ${c.course.title}`, detail: [`until ${time(m.end)}`, c.room, plural(c.taken, 'student')].filter(Boolean).join(' · ') };
   });
   const rollWords = rollWordsFor({ classes: d.classes, rolls: d.rolls, missedRolls: d.missedRolls || [], untaken });
-  const todayBlock = block({ title: 'Today', total: !todayRows.length && next ? monthsWords([next.date]) : '', id: 'today-h', link: has('schedule') ? { href: '#/schedule', label: 'Schedule' } : null },
-    todayRows.length ? dates(todayRows) : next ? dates([{ date: next.date, sub: shortDay(next.date), title: `${classLabel(cls(next.sectionId))} · ${cls(next.sectionId).course.title}`, detail: `${dayWord(T, next.date).replace(/^on /, '')} · ${timeRange(next.start, next.end)}${cls(next.sectionId).room ? `, ${cls(next.sectionId).room}` : ''}` }]) : '',
+  const todayBlock = block({ title: 'Today', total: !todayRows.length && next ? datesMonth([next]) : '', id: 'today-h', link: has('schedule') ? { href: '#/schedule', label: 'Schedule' } : null },
+    todayRows.length ? dates(todayRows) : next ? dates([{ date: next.date, title: `${classLabel(cls(next.sectionId))} · ${cls(next.sectionId).course.title}`, detail: `${dayWord(T, next.date).replace(/^on /, '')} · ${timeRange(next.start, next.end)}${cls(next.sectionId).room ? `, ${cls(next.sectionId).room}` : ''}` }], { monthInHead: true }) : '',
     say(`${todayRows.length ? (todayRows.length === 1 ? 'Your only class today.' : `${plural(todayRows.length, 'class', 'classes')} today.`) : next ? 'No classes today; your next one is above.' : 'No classes today.'} ${rollWords}`.trim()));
 
   // ----- Your students -----
@@ -530,8 +531,8 @@ function teacherHome(d, flash, top) {
   });
   for (const r of noClassRuns(d.events || [], T, horizon)) closeRows.push(noClassRow(r));
   for (const a of (d.activities || []).filter((x) => !x.open && x.opensAt && x.opensAt >= now && x.opensAt.slice(0, 10) <= horizon)) closeRows.push({ date: a.opensAt.slice(0, 10), title: `${a.title} opens`, detail: `${classLabel(cls(a.sectionId))} · ${a.dueAt ? timeRange(a.opensAt.slice(11, 16), a.dueAt.slice(11, 16)) : time(a.opensAt.slice(11, 16))}` });
-  const closeList = closeRows.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4).map((x) => ({ ...x, sub: shortDay(x.date) }));
-  const closingBlock = closeList.length ? block({ title: 'Closing in your classes', total: monthTotal(closeList), id: 'due-h', link: has('calendar') ? { href: '#/calendar', label: 'Calendar' } : null }, dates(closeList)) : '';
+  const closeList = closeRows.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
+  const closingBlock = closeList.length ? block({ title: 'Closing in your classes', total: monthTotal(closeList), id: 'due-h', link: has('calendar') ? { href: '#/calendar', label: 'Calendar' } : null }, dates(closeList, { monthInHead: true })) : '';
 
   // ----- Handed in so far -----
   const handedBars = (d.activities || []).length ? block({ title: 'Handed in so far', total: `by activity${d.standing ? ` · passing is ${d.passingGrade}%` : ''}`, id: 'in-h', span: 't-s8', link: { href: '#/classes', label: 'My classes' } },
@@ -551,7 +552,7 @@ function teacherHome(d, flash, top) {
       };
       return [
         // "All N" set apart at the right, in the block head's link style, with a 44 px target on a phone.
-        { caption: html`<span style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px"><span>${classLabel(c)} · ${plural(c.taken, 'student')}${st?.average != null ? ` · class average ${pct(st.average)} across the ${plural(st.scored, 'student')} with a score` : ''}</span>${list.length > 3 ? html`<a class="t-more" href="#/classes/${c.id}/activities" aria-label="All ${list.length} activities in ${classLabel(c)}" style="text-decoration:none;padding-block:14px;margin-block:-14px">All ${list.length}</a>` : ''}</span>` },
+        { caption: html`<span class="t-split"><span>${classLabel(c)} · ${plural(c.taken, 'student')}${st?.average != null ? ` · class average ${pct(st.average)} across the ${plural(st.scored, 'student')} with a score` : ''}</span>${list.length > 3 ? html`<a class="t-more" href="#/classes/${c.id}/activities" aria-label="All ${list.length} activities in ${classLabel(c)}">All ${list.length}</a>` : ''}</span>` },
         ...list.slice(0, 3).map(bar),
       ];
     }), { max: 100 })) : '';

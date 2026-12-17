@@ -163,8 +163,3 @@ a.list-item:hover { text-decoration: none; background: var(--surface-2); }
 .legacy-source { margin: 0 0 16px; overflow-wrap: anywhere; }
 .legacy-checksum { overflow-wrap: anywhere; } /* a 64-character hash must wrap on a phone */
 
-/* ----- The Academic dashboard (public/js/academic/views/dashboard.js), on dashboard.css's day sheet -----
-   1. The app underlines links inside list items (#app li a, styles.css); desk rows are whole-row links shown without.
-   2. A row title with a quieter note on the same line ("Assessed · have not paid or confirmed"), after a key square. */
-.academic-app #app .t-dash a.t-row { text-decoration: none; }
-.t-row strong small.t-inline { display: inline; margin: 0; font-weight: 400; font-size: 12.5px; color: var(--muted); }

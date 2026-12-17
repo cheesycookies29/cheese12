@@ -73,8 +73,8 @@ export function line({ fig = '', title, where = '', detail = '', when = '', when
   return html`<a class="${cls}" href="${target}" ${opens ? html`data-opens="${opens}" aria-haspopup="dialog"` : ''}>${inner}</a>`;
 }
 
-// One rule for dates across every dashboard: due within SOON_DAYS is amber ("soon", gold on a date list),
-// due today or past is red ("late"), anything later is plain.
+// One rule for dates across every dashboard: due within SOON_DAYS is amber ("soon", with its word, on a date list
+// too: gold marks a date, never "soon"), due today or past is red ("late"), anything later is plain.
 export const SOON_DAYS = 7;
 export const dueTone = (daysLeft) => (daysLeft == null || Number.isNaN(daysLeft) ? '' : daysLeft <= 0 ? 'late' : daysLeft <= SOON_DAYS ? 'soon' : '');
 
@@ -112,12 +112,26 @@ export function row({ title, detail = '', n = '', nNote = '', tone = '', href = 
   return html`<li>${target ? html`<a class="t-row ${cls}" href="${target}" ${opens ? html`data-opens="${opens}" aria-haspopup="dialog"` : ''}>${inner}</a>` : html`<div class="t-row ${cls}">${inner}</div>`}</li>`;
 }
 
-// Dates in gold numerals: [{ date: 'YYYY-MM-DD', title, detail, soon }] or [{ day, sub, title, detail }]
+// Dates in gold numerals: [{ date: 'YYYY-MM-DD', title, detail }], or times and other numerals [{ day, sub, title, detail }].
+// One rule for every dashboard: when the block's head names the month (block({ total: monthOf(items) }) and
+// dates(items, { monthInHead: true })), each numeral carries its weekday; a list that spans months, or one whose head
+// does not name the month, shows the month under each numeral.
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-export const dates = (items) => html`${items.map((d) => {
-  const [, m, day] = d.date ? d.date.split('-').map(Number) : [];
-  return html`<div class="t-date ${d.time ? 't-time' : ''} ${d.done ? 'done' : ''}"><span class="t-day">${d.day ?? day}<small>${sr(' ')}${d.sub ?? (m ? MON[m - 1] : '')}</small></span><span>${sr(': ')}<strong>${d.title}</strong>${d.detail ? html`<small>${d.detail}</small>` : ''}</span></div>`;
-})}`;
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// The month a list of dates falls in ("December"), for its block's head; '' when the list spans months.
+export function monthOf(items = []) {
+  const months = new Set(items.filter((d) => d?.date).map((d) => String(d.date).slice(0, 7)));
+  return months.size === 1 ? MONTHS[Number([...months][0].slice(5, 7)) - 1] : '';
+}
+export const dates = (items, { monthInHead = false } = {}) => {
+  const weekday = monthInHead && monthOf(items) !== '';
+  return html`${items.map((d) => {
+    const [y, m, day] = d.date ? String(d.date).slice(0, 10).split('-').map(Number) : [];
+    const under = d.date ? (weekday ? DOW[new Date(Date.UTC(y, m - 1, day)).getUTCDay()] : MON[m - 1]) : d.sub ?? '';
+    return html`<div class="t-date ${d.time ? 't-time' : ''} ${d.done ? 'done' : ''}"><span class="t-day">${d.date ? day : d.day}<small>${sr(' ')}${under}</small></span><span>${sr(': ')}<strong>${d.title}</strong>${d.detail ? html`<small>${d.detail}</small>` : ''}</span></div>`;
+  })}`;
+};
 
 // ---------- charts (one hue, the value always written) ----------
 // A meter: part of a limit. label is what a screen reader says ("13 of 50 receipts left").

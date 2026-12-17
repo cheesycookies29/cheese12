@@ -201,7 +201,7 @@ export async function dashboardView(el, _params, query = {}) {
     const w = waitlists.find((x) => x.id === s.id);
     return {
       label: `${s.code} ${s.name}`,
-      detail: html`· ${[s.title, s.teacher].filter(Boolean).join(', ')}${w ? html` · <a class="t-link" href="${layerHref(waitId(w))}" data-opens="${waitId(w)}" aria-haspopup="dialog" style="padding-block:14px;margin-block:-14px">${w.waitlisted} on the waitlist</a>` : ''}${!s.taken && s.prerequisites.length ? ` · needs ${list(s.prerequisites)} passed first` : ''}`,
+      detail: html`· ${[s.title, s.teacher].filter(Boolean).join(', ')}${w ? html` · <a class="t-link" href="${layerHref(waitId(w))}" data-opens="${waitId(w)}" aria-haspopup="dialog">${w.waitlisted} on the waitlist</a>` : ''}${!s.taken && s.prerequisites.length ? ` · needs ${list(s.prerequisites)} passed first` : ''}`,
       value: s.taken, shown: `${s.taken} of ${s.capacity}`, none: !s.taken,
       max: s.capacity,
     };
@@ -235,14 +235,14 @@ export async function dashboardView(el, _params, query = {}) {
             short.length ? `Room is short only in ${list(short)}.` : 'Every section has at least two seats left.',
             d.sectionsLow ? `${plural(d.sectionsLow, 'section is', 'sections are')} under 30% full.` : '',
           ].filter(Boolean).join(' ').replace(/^(\d+) sections? (is|are)/, '$1 sections $2')),
-          html`<div style="margin-top:14px">${bars([...sectionBars('Fullest', d.fullest), ...(emptiest.length ? sectionBars('Emptiest', emptiest) : [])], { max: 100 })}</div>`) : ''),
+          bars([...sectionBars('Fullest', d.fullest), ...(emptiest.length ? sectionBars('Emptiest', emptiest) : [])], { max: 100 })) : ''),
       rail(
         t ? block({ title: 'Seats this term', link: { href: '#/sections', label: d.sections ? `All ${n(d.sections)}` : 'Sections' }, id: 'seats-h' },
           stats([
             { value: n(d.enrolled), unit: `of ${n(d.capacity)}`, label: 'seats taken' },
             { value: n(d.sections), unit: d.sections === 1 ? 'section' : 'sections', label: [d.sectionsFull ? `${d.sectionsFull} full` : 'none full', d.sectionsOneLeft ? `${d.sectionsOneLeft} with one seat left` : ''].filter(Boolean).join(', ') },
           ]),
-          html`<div style="margin-top:14px">${meter(d.enrolled, d.capacity, `${n(d.enrolled)} of ${n(d.capacity)} seats taken`)}</div>`,
+          meter(d.enrolled, d.capacity, `${n(d.enrolled)} of ${n(d.capacity)} seats taken`),
           say(d.capacity ? `${Math.round((d.enrolled / d.capacity) * 100)}% taken.${d.pending ? ` It becomes ${Math.round(((d.enrolled + d.pending) / d.capacity) * 100)}% once the ${n(d.pending)} request${d.pending === 1 ? ' is' : 's are'} approved.` : ''}` : 'No seats are offered yet.')) : '',
         termDates.length ? block({ title: 'Term dates', link: can('catalog.manage') ? { href: '#/terms', label: 'Change the dates' } : { href: '#/calendar', label: 'Calendar' }, id: 'term-h' }, dates(termDates)) : '',
         d.recent.length ? block({ title: 'Latest enrollment activity', link: can('enrollment.manage') ? { href: '#/enrollment?status=', label: d.enrollments != null ? `All ${n(d.enrollments)}` : 'All' } : null, id: 'act-h' }, rows(activityRows(d.recent).map((r) => (can('enrollment.manage') ? r : { ...r, href: '' })))) : ''),

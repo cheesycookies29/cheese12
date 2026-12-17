@@ -140,7 +140,6 @@ body:not(.auth-mode) #auth { display: none; }
 .topbar .brand img { height: 40px; width: auto; max-width: 140px; object-fit: contain; }
 .topbar .brand strong { display: block; font-size: 15px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar .brand small { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.side-chip { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-ink, #fff); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; vertical-align: 2px; }
 .topbar-spacer { flex: 1; }
 .round-btn { width: 38px; height: 38px; flex: none; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); display: inline-grid; place-items: center; cursor: pointer; position: relative; }
 .round-btn:hover { background: var(--surface-2); }
@@ -358,7 +357,6 @@ label.inline { display: flex; align-items: center; gap: 8px; color: var(--muted)
 .chip { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .chip:hover { background: var(--surface-2); }
 .chip.on { background: var(--brand-fill); border-color: var(--brand-fill); color: var(--brand-fill-ink); }
-.meeting-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
 /* ===== Tables ===== */
 .table { width: 100%; border-collapse: collapse; }
@@ -777,14 +775,10 @@ a.list-item:hover strong { color: var(--brand-text); }
    "Waiting for you" and the desk beside it. Only what the shared components do not cover is here. */
 .hub-main > .t-dash { flex: 1; }
 .hub-seal { display: block; height: 40px; width: auto; max-width: 160px; object-fit: contain; margin: 0 0 12px; }
-.hub-head .t-context { margin-top: 6px; }
 .hub-switch { display: inline-flex; align-items: center; gap: 2px; font-size: inherit; }
 .hub-switch .ic { transition: transform 0.14s ease; }
 .hub-switch[aria-expanded='true'] .ic { transform: rotate(180deg); }
 .hub-head .t-head-act { min-height: 40px; }
-.t-clock b { font-weight: 700; }
-.hub-head .t-btn:focus-visible { outline-offset: 2px; }
-.t-sys > span { min-width: 0; }
 /* Pin: a quiet menu at the end of the strip (one tick per system). */
 .hub-pins { margin-left: auto; }
 .t-systems .hub-pin { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 8px; color: var(--muted); font-size: 13px; font-weight: 500; }
@@ -792,9 +786,6 @@ a.list-item:hover strong { color: var(--brand-text); }
 /* Coming soon: in the Pin menu on a wide screen (the strip stays one row), under the strip on a phone. */
 .t-systems .hub-soon { display: none; }
 .hub-pop-soon { margin: 4px 0 0; padding: 8px 12px 4px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; max-width: 260px; }
-/* Rows on the desk and in a side sheet are links shown as rows: the app's underline for links in lists
-   (#app li a, below) outranks dashboard.css's own reset, so it is repeated here at that strength. */
-#app.hub-main .t-dash :is(a.t-row, a.t-line, a.t-sys, a.t-btn, .t-block-head a, .t-pop a) { text-decoration: none; }
 /* The footer: the school's name and ATLAS, quiet, under the desk. */
 .hub-foot { display: flex; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-top: 56px; color: var(--muted); font-size: 12px; }
 /* Shared with the Systems menu of the top bar. */
@@ -812,16 +803,13 @@ a.list-item:hover strong { color: var(--brand-text); }
 body.hub .topbar { padding-left: 24px; }
 
 /* Parents & guardians */
-.guardian-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 16px; align-items: start; }
 .child-card { display: flex; flex-direction: column; gap: 14px; }
-.guardian-cards > .card + .card { margin-top: 0; }
 .child-card .stats.small { margin-bottom: 0; }
 .stats.small > div > span.muted { display: block; margin-top: 2px; }
 .child-head { display: flex; align-items: center; gap: 14px; }
 .child-head .grow { flex: 1; min-width: 0; }
 .child-head h2 { margin: 0; }
 .child-head p { margin: 2px 0 0; }
-.child-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 12px; }
 .chip.static { cursor: default; font-size: 12px; padding: 3px 10px; background: var(--surface-2); }
 .chip.static:hover { background: var(--surface-2); }
 .view-checks { display: grid; gap: 8px; }
@@ -829,18 +817,6 @@ body.hub .topbar { padding-left: 24px; }
 .view-checks label:has(input:checked) { border-color: var(--brand-line); background: var(--brand-softer); }
 .view-checks input { margin-top: 3px; }
 .view-checks small { display: block; color: var(--muted); }
-
-/* Learn home and Your students (the day sheet, css/dashboard.css): a desk row in a list is a row, not an underlined
-   link (#app li a underlines links in lists and outweighs dashboard.css's own rule for rows). */
-#app .t-dash a.t-row { text-decoration: none; }
-/* a desk caption after a folded row starts a new group, as after a bar list */
-.t-dash .t-fold + .t-cap { margin-top: var(--t-group); }
-/* Your students: "Coming up at school" comes before the grade bars in the page (a phone shows charts last); on a wide
-   screen it still sits beside them, under the rail. */
-@container (min-width: 861px) {
-  .t-grid > .lp-coming { grid-column: 9 / span 4; grid-row: 2; }
-  .t-grid > .lp-grades { grid-column: 1 / span 8; grid-row: 2; }
-}
 
 /* Sideways-scrolling areas (wide tables, tabs, the timetable) fade out at an edge that has more. */
 [data-more='right'] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
@@ -956,11 +932,9 @@ body.hub .topbar { padding-left: 24px; }
   .scroll-x:has(.att-take) { overflow-x: visible; }
   .list-item > .badge { margin-left: 48px; }
   .child-head .badge { align-self: flex-start; }
-  .child-foot .btn { flex: 1 1 auto; }
   .list-item:has(> .badge) { flex-wrap: wrap; }
   .list-item:has(> .badge) > .grow { flex-basis: calc(100% - 48px); }
   .tiles { grid-template-columns: 1fr; }
-  .sys-card { min-height: 0; }
 }
 @media print {
   .sidebar, .topbar, .nav-scrim, .no-print, #toast, .skip-link { display: none !important; }
@@ -982,9 +956,11 @@ ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
 .page-loading { color: var(--muted); padding: 24px 4px; animation: page-loading-in 0.2s ease-out; }
 @keyframes page-loading-in { from { opacity: 0; } to { opacity: 1; } }
 
-/* Required fields are marked; links inside text and tables are underlined (not told apart by colour alone). */
+/* Required fields are marked; links inside text and tables are underlined (not told apart by colour alone).
+   The dashboards' own pieces (a .t-* class: rows, lines, buttons, quiet maroon links, popover items) are links shown
+   as what they are, and css/dashboard.css draws them; :where() keeps this rule's weight as it was. */
 .field:has(:required) > span:first-child:not(:has(em))::after { content: ' *'; color: var(--danger); font-weight: 700; }
-#app p a:not(.btn), #app dd a:not(.btn), #app td a:not(.btn, .link), #app li a:not(.btn), #app small a:not(.btn) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+#app :is(p, dd, li, small) a:not(.btn):not(:where([class^='t-'], [class*=' t-'], .t-pop *)), #app td a:not(.btn, .link) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
 /* Touch screens: checkboxes and radios large enough to tap. */
 @media (pointer: coarse) { input[type='checkbox'], input[type='radio'] { width: 24px; height: 24px; } }
 /* A scrolling table that has keyboard focus shows it. */
@@ -1020,11 +996,6 @@ ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
   .topbar .user-btn > svg { display: none; }
   .topbar .brand img { width: 30px; height: auto; }
 }
-
-/* ----- Admin panel dashboard (public/js/admin/views/dashboard.js) -----
-   The app underlines links inside list items (#app li a, above); the dashboard's desk rows are whole-row links that
-   dashboard.css means to show without one. */
-.admin-panel #app .t-dash a.t-row { text-decoration: none; }
 
 /* ----- Settings center and Roles & permissions (Admin panel) ----- */
 .table-scroll { overflow-x: auto; max-width: 100%; }
@@ -1532,65 +1503,12 @@ fieldset.field > legend { padding: 0; font-weight: 600; font-size: 13px; margin-
 .access-list .grow { flex: 1; min-width: 0; }
 
 /* ----- Choosing a system, after CORE's home and modules menu (docs/home-systems.md) ----- */
-/* The star that pins a system to the front */
-.sys-track > .sys-slot { scroll-snap-align: start; position: relative; display: flex; min-width: 0; }
-.sys-slot > .sys-card { flex: 1; min-width: 0; }
-.sys-slot .sys-top { padding-right: 42px; }
-.sys-slot.pinned > .sys-card { border-color: var(--brand-line); }
-.sys-pin { position: absolute; right: 10px; top: 12px; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--muted); cursor: pointer; transition: transform 0.14s, color 0.14s, background 0.14s; z-index: 1; }
-.sys-pin:hover { background: var(--surface-2); border-color: var(--border); color: var(--accent); }
-.sys-pin:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
-.sys-pin[aria-pressed='true'] { color: var(--accent); }
-.sys-pin[aria-pressed='true'] .ic { fill: currentColor; }
-.sys-pin:disabled { opacity: 0.5; cursor: progress; }
-.sys-slot:is(:hover, :has(> a:focus-visible)) .sys-pin { transform: translateY(-2px); }
-@media (pointer: coarse) { .sys-pin { width: 44px; height: 44px; right: 6px; top: 8px; } .sys-slot .sys-top { padding-right: 46px; } }
-@media (prefers-reduced-motion: reduce) { .sys-pin, .sys-slot:is(:hover, :has(> a:focus-visible)) .sys-pin { transition: none; transform: none; } }
-/* Live figures on a card */
-.sys-figs { list-style: none; margin: 10px 0 0; padding: 10px 0 0; border-top: 1px dashed var(--border); display: grid; gap: 4px; font-size: 12.5px; color: var(--text-2); }
-.sys-figs li { display: flex; align-items: center; gap: 8px; }
-.sys-figs li::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
 /* Cards | Compact */
 .seg-btns { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; background: var(--surface); }
 .seg-btns button { font: inherit; font-size: 12px; padding: 5px 10px; border: 0; border-left: 1px solid var(--border); background: none; color: var(--text); cursor: pointer; }
 .seg-btns button:first-child { border-left: 0; }
 .seg-btns button:hover { background: var(--surface-2); }
 .seg-btns button.active { background: var(--brand-fill); color: var(--brand-fill-ink); }
-.sys-nav { flex-wrap: wrap; justify-content: flex-end; }
-.sys-nav .sys-view { margin-left: 4px; }
-.sys-compact { display: none; }
-.sys-section.compact .sys-carousel, .sys-section.compact .sys-dots, .sys-section.compact .sys-arrows { display: none !important; }
-.sys-section.compact .sys-compact { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
-.sys-mini-slot { position: relative; display: flex; min-width: 0; }
-.sys-mini-slot > .sys-mini { flex: 1; min-width: 0; padding-right: 44px; }
-.sys-mini { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 68px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; color: var(--text); box-shadow: var(--shadow); position: relative; overflow: hidden; transition: border-color 0.14s, box-shadow 0.14s; }
-.sys-mini .sys-ic { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: var(--tile-ic-bg); color: var(--brand-text); flex: none; }
-.sys-mini .grow { flex: 1; min-width: 0; }
-.sys-mini strong { display: block; font-size: 14px; line-height: 1.25; color: var(--brand-text); }
-.sys-mini small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sys-mini.soon { background: var(--surface-2); box-shadow: none; cursor: default; }
-.sys-mini.soon .sys-ic { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
-.sys-mini.soon strong { color: var(--muted); }
-.sys-mini-slot .sys-pin { top: 50%; right: 8px; transform: translateY(-50%); }
-.sys-mini-slot:is(:hover, :has(> a:focus-visible)) .sys-pin { transform: translateY(calc(-50% - 2px)); }
-@media (prefers-reduced-motion: reduce) { .sys-mini-slot:is(:hover, :has(> a:focus-visible)) .sys-pin { transform: translateY(-50%); } }
-.sys-mini-slot.pinned > .sys-mini { border-color: var(--brand-line); }
-@media (max-width: 760px) {
-  .sys-section.compact .sys-compact { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
-  .sys-mini { flex-direction: column; align-items: flex-start; padding: 10px; gap: 8px; min-height: 0; }
-  .sys-mini .sys-ic { width: 34px; height: 34px; }
-  .sys-mini .grow { width: 100%; }
-  .sys-mini strong { font-size: 13px; }
-  .sys-mini small { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-  .sys-mini-slot > .sys-mini { padding-right: 10px; }
-  .sys-mini-slot .sys-pin { top: 4px; right: 4px; transform: none; }
-  .sys-mini-slot:is(:hover, :has(> a:focus-visible)) .sys-pin { top: 4px; right: 4px; transform: translateY(-2px); }
-  @media (prefers-reduced-motion: reduce) { .sys-mini-slot:is(:hover, :has(> a:focus-visible)) .sys-pin { transform: none; } }
-  .sys-section > .card-head { align-items: flex-start; }
-  .sys-nav { justify-content: flex-start; }
-  .sys-nav > .sys-count { flex: 1 1 100%; }
-  .sys-nav .sys-view { margin-left: 0; }
-}
 @media (pointer: coarse) { .seg-btns button { min-height: 40px; } }
 /* The Systems menu: tiles, three across */
 .mod-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 2px 0 6px; }
@@ -1962,19 +1880,6 @@ body.ps-editing { overflow: hidden; }
 .role-checks { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 16px; }
 .role-checks legend { font-weight: 600; font-size: 13px; color: var(--text-2); margin-bottom: 6px; padding: 0; }
 
-/* ---------- Tools on the ATLAS home, as on CORE's home (0.64): module-sized cards in the tool's colour ---------- */
-.tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 16px; }
-.tool-grid .sys-card { min-height: 0; }
-.sys-section.compact .tool-grid { display: none; }
-.sys-card.tool-card .sys-ic { width: 44px; height: 44px; border-radius: 14px; }
-.tool-card .sys-top { align-items: center; gap: 10px; margin-bottom: 10px; }
-.tool-card .tool-badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
-.sys-card.tool-card .sys-name { color: var(--text); }
-.sys-card.tool-card p { color: var(--text-2); }
-.tool-feats { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.tool-feats li { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); }
-.sys-card.tool-card .sys-open { color: var(--brand-text); font-weight: 600; }
-.sys-mini.tool-mini strong { color: var(--text); }
 
 /* Admin panel → Sign-in and passwords: room above each section heading in the one card. */
 form#sec .grid + h2 { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border); }
@@ -2225,7 +2130,7 @@ form#sec .grid + h2 { margin-top: 24px; padding-top: 18px; border-top: 1px solid
 
 /* ---------- The pictures of systems, tools and Admin tiles (Phosphor duotone; as Lancaster CORE 0.78) ---------- */
 .ic-duo .t { fill: var(--ic-tone); opacity: var(--ic-tone-o); }
-:is(.sys-mini.soon, .sys-card.soon, .mod-tile.soon) .ic-duo .t { fill: currentColor; opacity: 0.25; }
+.mod-tile.soon .ic-duo .t { fill: currentColor; opacity: 0.25; }
 
 /* ---------- Ink (as Lancaster CORE 0.81): the top bar is a warm near-black, so it stands apart from the light page
    and its white cards; in dark mode it is lighter than the page instead. The school's colour stays in the hover
