@@ -466,7 +466,7 @@ body.t-layer-open { overflow: hidden; }
 }
 @media (max-width: 760px) {
   /* small links get a 44 px hit area without moving anything */
-  .t-block-head a, .t-bars a.t-link, .t-context :is(a, button):not(.t-pop *), .t-more { display: inline-block; padding-block: 12px; margin-block: -12px; }
+  .t-block-head a, .t-bars a.t-link, .t-context :is(a, button):not(.t-pop *), .t-more { display: inline-block; padding-block: 13px; margin-block: -13px; }
   a.t-row { min-height: 44px; align-items: center; }
   /* a popover as a bottom sheet: the page dims behind it, and a grab bar says it is a sheet */
   .t-pop:not([hidden]) { box-shadow: 0 0 0 100vmax var(--t-scrim), var(--t-float-shadow); }
