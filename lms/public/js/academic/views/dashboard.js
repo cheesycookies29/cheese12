@@ -11,6 +11,7 @@ import { fmtGrade } from '/shared/academic.js';
 import {
   dash, head, grid, col, rail, sheet, group, line, empty, passedOn, block, val, say, stats, rows, dates, weight, key, bars,
   meter, panel, btn, kv, wireLayers, ageWords, dueWords, plural, daysBetween,
+  redraw,
 } from '../../dash.js';
 import { ac, can } from '../state.js';
 import { sheetFindings } from './dashboard-sheet.js';
@@ -321,9 +322,9 @@ export async function dashboardView(el, _params, query = {}) {
   const layers = wireLayers(el, { query, load: load_ });
 
   // Decisions from the side sheets: the same endpoints and checks as the Grade sheets and Grade changes screens.
-  const redraw = () => {
+  const refresh = () => {
     ctx.refreshBadges?.();
-    window.dispatchEvent(new HashChangeEvent('hashchange')); // the router draws the page again
+    redraw(); // the router draws the page again
   };
   el.onclick = async (e) => { // assigned, not added: one handler however often the page is drawn
     const ap = e.target.closest('[data-approve-sheet]');
@@ -336,7 +337,7 @@ export async function dashboardView(el, _params, query = {}) {
         if (!(await confirmDialog(`Approve the grade sheet of ${ap.dataset.label}? The registrar can then post the grades to the students' records.`, { confirmLabel: 'Approve', danger: false, title: 'Approve grade sheet' }))) return;
         await api.post(`/api/academic/grade-sheets/${ap.dataset.approveSheet}/approve`, {});
         toast('Grade sheet approved.');
-        redraw();
+        refresh();
       } else if (ret) {
         modal({
           title: `Return ${ret.dataset.label}`,
@@ -345,7 +346,7 @@ export async function dashboardView(el, _params, query = {}) {
           async onSubmit(form) {
             await api.post(`/api/academic/grade-sheets/${ret.dataset.returnSheet}/return`, formData(form));
             toast('Returned to the teacher.');
-            redraw();
+            refresh();
           },
         });
       } else if (ch) {
@@ -353,7 +354,7 @@ export async function dashboardView(el, _params, query = {}) {
         if (!(await confirmDialog(approve ? `Approve the grade change for ${ch.dataset.label}? The record is updated at once.` : `Reject the grade change for ${ch.dataset.label}? The record stays as it is.`, { confirmLabel: approve ? 'Approve' : 'Reject', danger: !approve, title: approve ? 'Approve grade change' : 'Reject grade change' }))) return;
         await api.post(`/api/academic/changes/${ch.dataset.change}/${ch.dataset.decision}`, {});
         toast(approve ? 'Change approved; the record is updated.' : 'Change rejected.');
-        redraw();
+        refresh();
       }
     } catch (err) {
       toast(err.message, 'error');

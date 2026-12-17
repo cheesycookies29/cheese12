@@ -8,6 +8,7 @@ import { userCan, ROLES } from '/shared/roles.js';
 import {
   dash, head, grid, col, rail, sheet, group, line, empty, clear, block, stats, say, meter, rows, dates, bars, panel, btn,
   wireLayers, layerHref, ageWords, dueWords, plural, daysBetween,
+  redraw,
 } from '../../dash.js';
 import { lookups } from '../common.js';
 import { sectionDialog } from './sections.js';
@@ -217,7 +218,7 @@ export async function dashboardView(el, _params, query = {}) {
   const layers = wireLayers(el, { query, load });
 
   // Head actions and the side sheet's "Add seats": the Admin panel's own dialogs (same endpoints and permission checks).
-  const reload = () => window.dispatchEvent(new HashChangeEvent('hashchange')); // the router draws the page again
+  const reload = () => redraw(); // the router draws the page again
   el.onclick = async (e) => { // assigned, not added: one handler however often the page is drawn
     const add = e.target.closest('[data-add]');
     const seats = e.target.closest('[data-seats]');

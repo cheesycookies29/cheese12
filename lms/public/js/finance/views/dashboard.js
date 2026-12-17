@@ -8,7 +8,7 @@ import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { html, mount, fmtDate, escape } from '../../ui.js';
 import { clickableRows } from '../state.js';
-import { dash, head, grid, col, rail, btn, undoLine, wireLayers } from '../../dash.js';
+import { dash, head, grid, col, rail, btn, undoLine, wireLayers, redraw } from '../../dash.js';
 import { daySheet, deskBlock, sidePanel } from './dashboard-parts.js';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -37,7 +37,7 @@ export async function dashboardView(el, _params, query = {}) {
     // After an approval or a certification made in a side sheet, the page is drawn again from the server
     // (through the router, so the sidebar's counts follow).
     onClose: () => {
-      if (changed) window.dispatchEvent(new HashChangeEvent('hashchange'));
+      if (changed) redraw();
     },
   });
   const onAct = (e) => {

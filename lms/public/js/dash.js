@@ -178,6 +178,7 @@ export const scrim = () => html`<div class="t-scrim" data-scrim hidden></div>`;
 // first time it opens. onClose(id) runs after a panel closes.
 export function wireLayers(root, { query = {}, load = {}, onClose = null } = {}) {
   let opener = null;
+  let pendingClose = null; // closed with Back's step: onClose waits until the address has caught up
   const loaded = new Set();
   if (!root.querySelector('[data-scrim]') && root.querySelector('.t-panel')) root.querySelector('.t-dash')?.insertAdjacentHTML('beforeend', String(scrim()));
   const scrimEl = root.querySelector('[data-scrim]');
@@ -223,12 +224,14 @@ export function wireLayers(root, { query = {}, load = {}, onClose = null } = {})
     root.querySelectorAll('[data-opens].is-open').forEach((el) => el.classList.remove('is-open'));
     document.body.classList.remove('t-layer-open');
     if (!fromHistory) {
-      if (history.state?.tLayer) history.back(); // the step the panel added
-      else if (openInUrl()) setUrl('');
+      if (history.state?.tLayer) {
+        pendingClose = shown.dataset.layer;
+        history.back(); // the step the panel added; onClose runs once the address is back (onPop)
+      } else if (openInUrl()) setUrl('');
     }
     if (opener?.isConnected) opener.focus({ preventScroll: true });
     opener = null;
-    onClose?.(shown.dataset.layer);
+    if (!pendingClose) onClose?.(shown.dataset.layer);
   }
   function closePops(except = null) {
     root.querySelectorAll('.t-pop[data-pop]').forEach((pop) => {
@@ -295,6 +298,12 @@ export function wireLayers(root, { query = {}, load = {}, onClose = null } = {})
   // Back and Forward: the address says which side sheet (if any) is open.
   function onPop() {
     if (!root.isConnected) return;
+    if (pendingClose) {
+      const done = pendingClose;
+      pendingClose = null;
+      onClose?.(done);
+      return;
+    }
     const id = openInUrl();
     if (id) open(id, null, { push: false });
     else close({ fromHistory: true });
@@ -313,6 +322,10 @@ export function wireLayers(root, { query = {}, load = {}, onClose = null } = {})
     { open, close }
   );
 }
+
+// Draws the dashboard again from the server (after an action made in a side sheet), through the router so the
+// sidebar's counts follow. Call it once the side sheet is closed (wireLayers' onClose), or the panel reopens.
+export const redraw = () => window.dispatchEvent(new Event('dash:redraw'));
 
 // ---------- words ----------
 // An age or a due date in words: ageWords(25) → '25 days'; dueWords(6) → 'in 6 days'; dueWords(0) → 'today'.

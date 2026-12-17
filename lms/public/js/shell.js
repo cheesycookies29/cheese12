@@ -554,6 +554,12 @@ export function startApp(config) {
   let lastHash = location.hash;
   let skipNext = false;
   let shownPath = null; // the page on screen (without its ?query), to tell a new page from a redraw
+  // A dashboard asks to be drawn again from the server after an action in a side sheet (dash.js redraw()).
+  let forceRedraw = false;
+  window.addEventListener('dash:redraw', () => {
+    forceRedraw = true;
+    navigate();
+  });
   // A dialog that has been typed in counts too (ui.js modal marks its form).
   const leaveOk = () => !(ctx.dirty?.() || document.querySelector('.modal-backdrop form[data-typed]')) || window.confirm('You have unsaved changes on this page. Leave without saving?');
   window.addEventListener('beforeunload', (e) => {
@@ -578,10 +584,11 @@ export function startApp(config) {
       s.delete('open');
       return `${p}?${s}`;
     };
-    if (shownPath !== null && document.querySelector('#app > .t-dash') && sansLayer(location.hash) === sansLayer(lastHash)) {
+    if (!forceRedraw && shownPath !== null && document.querySelector('#app > .t-dash') && sansLayer(location.hash) === sansLayer(lastHash)) {
       lastHash = location.hash;
       return;
     }
+    forceRedraw = false;
     ctx.dirty = null;
     lastHash = location.hash;
     setDrawer(false);
