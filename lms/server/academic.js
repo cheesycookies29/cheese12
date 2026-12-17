@@ -14,7 +14,7 @@ import { nextNumber } from './numbering.js';
 import { userCan } from '../shared/roles.js';
 import {
   DEFAULT_ACADEMIC_SETTINGS, DOCUMENT_TYPES, REQUEST_STATUS, STUDENT_TYPES, TERMS,
-  equivalent, gwa, docType, termOrder, ACADEMIC_PERMISSION_LABELS, scaleProblems, passingPercent,
+  equivalent, gwa, docType, termOrder, ACADEMIC_PERMISSION_LABELS, scaleProblems, passingPercent, yearLabel,
 } from '../shared/academic.js';
 import { campusesFor, activeCampusId, canReach } from './campus.js';
 import { decidersFor } from './notifications.js';
@@ -1207,10 +1207,17 @@ export function registerAcademicRoutes(route, ctx) {
       requestsOpen: d.documentRequests.filter((r) => r.campusId === campusId && !['released', 'cancelled'].includes(r.status)).length,
     };
   }
+  // The day sheets of the registrar and the dean (public/js/academic/views/dashboard.js), chosen there by permission:
+  // the counts above, the waiting records themselves (grade sheets, grade changes, old-records batches, draft
+  // curricula, document requests) with their ages, registration for the term, students in trouble, the faculty's load,
+  // the grade sheets due by department, and the dates coming up. Everything is what the Academic screens already show
+  // to anyone with academic.view; the view shows each queue only to those who act on it.
   route('GET', '/api/academic/dashboard', 'academic:academic.view', ({ user, campusId }) => {
     const d = data();
     const students = campusStudents(user, campusId);
     const termId = d.settings.currentTermId;
+    const term = byId(d.terms, termId);
+    const day = ctx.today();
     const sections = d.sections.filter((s) => s.campusId === campusId && s.termId === termId);
     const sheets = sections.map((s) => sheetOf(s.id)?.status || 'none');
     const count = (st) => sheets.filter((x) => x === st).length;
@@ -1218,19 +1225,111 @@ export function registerAcademicRoutes(route, ctx) {
     const sectionIds = new Set(sections.map((s) => s.id));
     const studentIds = new Set(students.map((s) => s.id));
     const enrolled = new Set(d.enrollments.filter((e) => e.termId === termId && ['enrolled', 'completed'].includes(e.status) && sectionIds.has(e.sectionId)).map((e) => e.studentId));
+    const registration = termId && ctx.fees ? ctx.fees.billing(campusId, termId) : null; // studentId → { registration: enlisted | assessed | enrolled }
+    const regOf = (id) => registration?.get(id)?.registration || null;
+    const teacherName = (id) => byId(d.users, id)?.name || '';
+    const ended = (tid) => Boolean(byId(d.terms, tid)?.endDate && byId(d.terms, tid).endDate < day);
+    // Grade sheets waiting at the campus, from any term, with what a line needs.
+    const sheetLine = (g) => {
+      const s = byId(d.sections, g.sectionId);
+      const c = s ? courseOf(s.courseId) : null;
+      return { sectionId: g.sectionId, sheetId: g.id, code: c?.code || '?', section: s?.name || '', title: c?.title || '', teacher: teacherName(s?.teacherId), students: (g.rows || []).length, termName: termName(g.termId), termEnded: ended(g.termId), submittedAt: g.submittedAt || null, approvedAt: g.approvedAt || null, approvedBy: g.approvedBy || '' };
+    };
+    const waitingSheets = (st, key) => d.gradeSheets.filter((g) => g.campusId === campusId && g.status === st).sort((a, b) => String(a[key]).localeCompare(String(b[key]))).map(sheetLine);
+    // Curricula still in draft, with the students of the program who have none yet.
+    const drafts = d.curricula.filter((c) => c.status === 'draft').map((c) => {
+      const program = programOf(c.programId);
+      return {
+        id: c.id, code: c.code, series: c.series, program: program?.code || '',
+        students: rows.filter((r) => !r.curriculumId && r.programId === c.programId).length,
+        filled: (c.terms || []).filter((t) => (t.courseIds || []).length).map((t) => `${yearLabel(t.year)}, ${TERMS.find((x) => x.id === String(t.term))?.label || t.term}`),
+        empty: (c.terms || []).filter((t) => !(t.courseIds || []).length).length,
+      };
+    }).filter((c) => c.students > 0).sort((a, b) => b.students - a.students);
+    const posted = new Set(d.curricula.filter((c) => c.status === 'posted').map((c) => c.programId));
+    // Document requests: paid and with the office (oldest first), and those waiting for the student to pay.
+    const reqs = d.documentRequests.filter((r) => r.campusId === campusId);
+    const office = reqs.filter((r) => ['paid', 'processing', 'ready'].includes(r.status)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    // Last term: the term before this one, by start date.
+    const prev = term ? d.terms.filter((t) => t.startDate && t.startDate < term.startDate).sort((a, b) => b.startDate.localeCompare(a.startDate))[0] : null;
+    const prevSheets = prev ? d.sections.filter((s) => s.campusId === campusId && s.termId === prev.id && s.status !== 'cancelled').map((s) => sheetOf(s.id)?.status || 'none') : [];
+    // Faculty load this term: units and students per teacher; departments from the teacher's account.
+    const live = sections.filter((s) => s.status !== 'cancelled');
+    const seated = (sid) => d.enrollments.filter((e) => e.sectionId === sid && ['enrolled', 'completed'].includes(e.status)).length;
+    const teachers = new Map();
+    for (const s of live) {
+      if (!s.teacherId) continue;
+      const t = teachers.get(s.teacherId) || { name: teacherName(s.teacherId), department: byId(d.users, s.teacherId)?.department || '', sections: 0, units: 0, students: 0 };
+      Object.assign(t, { sections: t.sections + 1, units: t.units + (Number(courseOf(s.courseId)?.units) || 0), students: t.students + seated(s.id) });
+      teachers.set(s.teacherId, t);
+    }
+    const loads = [...teachers.values()].sort((a, b) => b.units - a.units || b.students - a.students);
+    const departments = new Map();
+    for (const s of live) {
+      const dep = (s.teacherId && byId(d.users, s.teacherId)?.department) || 'No teacher yet';
+      const x = departments.get(dep) || { department: dep, sections: 0, teachers: new Set(), enrolled: 0, posted: 0 };
+      x.sections++;
+      if (s.teacherId) x.teachers.add(s.teacherId);
+      x.enrolled += seated(s.id);
+      if (sheetOf(s.id)?.status === 'posted') x.posted++;
+      departments.set(dep, x);
+    }
+    // Dates coming up: the term's own, exam weeks and days without classes (two days in a row are one date).
+    const events = d.events.filter((ev) => (!ev.campusId || ev.campusId === campusId) && (ev.endDate || ev.startDate) >= day && (ev.category === 'exam' || ev.noClasses)).sort((a, b) => a.startDate.localeCompare(b.startDate));
+    const comingUp = [];
+    for (const ev of events) {
+      const last = comingUp.at(-1);
+      const next = (ymd) => new Date(Date.parse(`${ymd}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+      if (last && last.kind === 'noClasses' && ev.noClasses && ev.category !== 'exam' && next(last.endDate) === ev.startDate) {
+        Object.assign(last, { title: `${last.title} and ${ev.title}`, endDate: ev.endDate || ev.startDate });
+      } else comingUp.push({ kind: ev.category === 'exam' ? 'exam' : 'noClasses', title: ev.title, startDate: ev.startDate, endDate: ev.endDate || ev.startDate });
+    }
+    if (term) {
+      for (const [k, title, date] of [['enrollEnd', 'Enrollment closes', term.enrollEnd], ['dropDeadline', 'Last day to drop', term.dropDeadline], ['endDate', 'Classes end', term.endDate]]) {
+        if (date && date >= day) comingUp.push({ kind: k, title, startDate: date, endDate: date });
+      }
+    }
+    // One stretch of days without classes (the next one) is enough beside the term's dates.
+    const breaks = comingUp.filter((x) => x.kind === 'noClasses');
+    const dates = comingUp.filter((x) => x.kind !== 'noClasses' || x === breaks[0]).sort((a, b) => a.startDate.localeCompare(b.startDate));
+    const failing = rows.filter((r) => r.gwa != null && r.gwa > Number(S().passingGrade)).sort((a, b) => b.gwa - a.gwa);
     return {
       termName: termName(termId),
+      today: day,
+      term: term ? { name: term.name, startDate: term.startDate, endDate: term.endDate, enrollStart: term.enrollStart, enrollEnd: term.enrollEnd, dropDeadline: term.dropDeadline } : null,
       students: students.length,
       enrolled: enrolled.size,
       noCurriculum: rows.filter((r) => !r.curriculumId).length,
+      noCurriculumReady: rows.filter((r) => !r.curriculumId && posted.has(r.programId)).length, // their program has a posted curriculum: the registrar assigns it
       requirementsMissing: rows.filter((r) => r.requirements.done < r.requirements.total).length,
       inc: rows.filter((r) => r.inc > 0).length,
       sheets: { none: count('none'), submitted: count('submitted'), approved: count('approved'), posted: count('posted'), returned: count('returned'), total: sheets.length },
+      lastTerm: prev ? { name: prev.name, total: prevSheets.length, posted: prevSheets.filter((x) => x === 'posted').length, approved: prevSheets.filter((x) => x === 'approved').length, submitted: prevSheets.filter((x) => x === 'submitted').length, returned: prevSheets.filter((x) => x === 'returned').length } : null,
       // Work waiting from any term.
       ...queueCounts(user, campusId, studentIds), // queue, changesPending, requestsOpen
-      requestsUnpaid: d.documentRequests.filter((r) => r.campusId === campusId && r.status === 'requested').length,
+      submittedSheets: waitingSheets('submitted', 'submittedAt'),
+      approvedSheets: waitingSheets('approved', 'approvedAt'),
+      changes: d.gradeChanges.filter((c) => c.status === 'pending' && studentIds.has(c.studentId)).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((c) => {
+        const st = byId(d.users, c.studentId);
+        const rec = byId(d.academicRecords, c.recordId);
+        return { id: c.id, kind: c.kind, courseCode: c.courseCode, courseTitle: rec?.courseTitle || '', termName: c.termName, from: c.from, to: c.to, reason: c.reason, requestedBy: c.requestedBy, requestedById: c.requestedById, createdAt: c.createdAt, student: { id: c.studentId, name: st?.name || '?', studentNo: st?.studentNo || '', program: programOf(st?.programId)?.code || '', yearLevel: st?.yearLevel || null } };
+      }),
+      oldRecords: d.legacyBatches.filter((b) => b.campusId === campusId && b.status === 'pending').sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((b) => ({ id: b.id, no: b.no, note: b.note || '', rows: b.counts?.rows ?? (b.rows || []).length, students: b.counts?.students ?? 0, createdAt: b.createdAt, createdBy: b.createdBy, preparedByIds: [...new Set([...(b.preparedByIds || []), b.createdById].filter(Boolean))] })),
+      drafts,
+      requests: { office: office.length, paid: office.filter((r) => r.status === 'paid').length, processing: office.filter((r) => r.status === 'processing').length, ready: office.filter((r) => r.status === 'ready').length, oldestAt: office[0]?.createdAt || null },
+      requestsUnpaid: reqs.filter((r) => r.status === 'requested').length,
       curricula: { draft: d.curricula.filter((c) => c.status === 'draft').length, posted: d.curricula.filter((c) => c.status === 'posted').length },
-      byProgram: d.programs.map((p) => ({ code: p.code, students: students.filter((s) => s.programId === p.id).length, enrolled: students.filter((s) => s.programId === p.id && enrolled.has(s.id)).length })).filter((p) => p.students),
+      byProgram: d.programs.map((p) => {
+        const mine = students.filter((s) => s.programId === p.id);
+        return { code: p.code, name: p.name, students: mine.length, enrolled: mine.filter((s) => enrolled.has(s.id)).length, official: mine.filter((s) => regOf(s.id) === 'enrolled').length };
+      }).filter((p) => p.students),
+      // Registration for the term (server/fees.js): officially enrolled, assessed, enlisted only, and not enlisted.
+      registration: registration ? { enrolled: students.filter((s) => regOf(s.id) === 'enrolled').length, assessed: students.filter((s) => regOf(s.id) === 'assessed').length, enlisted: students.filter((s) => regOf(s.id) === 'enlisted').length, none: students.filter((s) => !regOf(s.id)).length } : null,
+      // Students whose general average is worse than the passing grade, worst first.
+      atRisk: { count: failing.length, passingGrade: Number(S().passingGrade), atWorst: failing.filter((r) => r.gwa >= 5).length, years: [...new Set(failing.map((r) => r.yearLevel))].sort(), rows: failing.slice(0, 3).map((r) => ({ id: r.id, name: r.name, studentNo: r.studentNo, program: r.program, yearLevel: r.yearLevel, gwa: r.gwa })) },
+      facultyLoad: loads.length ? { teachers: loads.length, average: Math.round(loads.reduce((n, t) => n + t.units, 0) / loads.length), most: loads[0], least: loads.at(-1) } : null,
+      byDepartment: [...departments.values()].map((x) => ({ ...x, teachers: x.teachers.size })).sort((a, b) => b.sections - a.sections || a.department.localeCompare(b.department)),
+      comingUp: dates.slice(0, 6),
       recent: d.auditLog.filter((a) => (!a.basicEd || userCan(user, 'academic.basiced')) && (!a.studentId || studentIds.has(a.studentId))).slice(-8).reverse(), // basic education entries name minors: only for those who keep those records
       fees: termId && ctx.fees ? ctx.fees.counts(campusId, termId) : null, // registrations to assess (server/fees.js)
       graduationsPending: more?.graduationPending(campusId) || 0, legacyPending: more?.legacyPending(campusId) || 0, // waiting for a second person (server/academic-records.js)

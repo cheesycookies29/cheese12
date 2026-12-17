@@ -127,7 +127,10 @@ export function registerAdminRoutes(route, ctx) {
   const activeAdmins = () => data().users.filter((u) => u.role === 'admin' && u.status === 'active');
 
   // ----- Dashboard -----
-  route('GET', '/api/admin/dashboard', 'admin:dashboard', ({ campusId }) => {
+  // The day sheet (public/js/admin/views/dashboard.js): what waits for the office (enrollment requests, applicants,
+  // full sections with a waitlist, students in no section), the seats of the term, its dates and the latest activity.
+  // A queue's details go only to those who may act on it (enrollment.manage, students.manage), as the sidebar does.
+  route('GET', '/api/admin/dashboard', 'admin:dashboard', ({ user, campusId }) => {
     const d = data();
     const term = findById(d.terms, d.settings.currentTermId);
     const here = new Set(d.sections.filter((s) => s.campusId === campusId).map((s) => s.id));
@@ -136,11 +139,36 @@ export function registerAdminRoutes(route, ctx) {
     const inTerm = campusEnrollments.filter((e) => term && e.termId === term.id);
     const people = d.users.filter((u) => (u.campusIds || []).includes(campusId));
     const count = (status) => inTerm.filter((e) => e.status === status).length;
+    const students = people.filter((u) => u.role === 'student' && u.status === 'active');
+    const courseOf = (id) => findById(d.courses, id) || {};
+    const oldest = (list, key) => list.map((x) => x[key]).filter(Boolean).sort()[0] || null;
+    // A section in a word: what the bar list and the waitlist line need, no roster.
+    const brief = (s) => {
+      const v = sectionView(d, s);
+      return { id: v.id, code: v.course.code, name: v.name, title: v.course.title, teacher: v.teacher?.name || '', taken: v.taken, capacity: v.capacity, waitlisted: v.waitlisted, prerequisites: v.course.prerequisites };
+    };
+    const seats = sections.map(brief);
+    const share = (s) => (s.capacity ? s.taken / s.capacity : 0);
+    const pending = inTerm.filter((e) => e.status === 'pending');
+    const pendingByCourse = new Map();
+    for (const e of pending) pendingByCourse.set(courseOf(e.courseId).code || '?', (pendingByCourse.get(courseOf(e.courseId).code || '?') || 0) + 1);
+    const holdsPlace = new Set(inTerm.filter((e) => HOLDS_PLACE.includes(e.status)).map((e) => e.studentId));
+    const noSection = students.filter((u) => !holdsPlace.has(u.id));
+    const applicants = people.filter((u) => u.role === 'student' && u.status === 'pending');
+    const firstApplicant = applicants.slice().sort((a, b) => (a.appliedAt || a.createdAt).localeCompare(b.appliedAt || b.createdAt))[0];
+    // The teacher's load this term at the campus (the waitlist's side sheet weighs opening another section).
+    const load = (teacherId) => {
+      const mine = sections.filter((s) => s.teacherId && s.teacherId === teacherId);
+      return { sections: mine.length, units: mine.reduce((n, s) => n + (Number(courseOf(s.courseId).units) || 0), 0) };
+    };
+    const day = today();
+    const exam = term ? d.events.filter((ev) => ev.category === 'exam' && (!ev.campusId || ev.campusId === campusId) && (ev.endDate || ev.startDate) >= day && ev.startDate <= term.endDate).sort((a, b) => a.startDate.localeCompare(b.startDate))[0] : null;
     return {
-      term: term ? { ...term, open: termOpen(term, today()) } : null,
+      term: term ? { ...term, open: termOpen(term, day) } : null,
+      today: day,
       campus: campusName(d, campusId),
-      students: people.filter((u) => u.role === 'student' && u.status === 'active').length,
-      applicants: people.filter((u) => u.role === 'student' && u.status === 'pending').length,
+      students: students.length,
+      applicants: applicants.length,
       teachers: people.filter((u) => u.role === 'teacher' && u.status === 'active').length,
       courses: d.courses.filter((c) => c.status !== 'retired').length,
       sections: sections.length,
@@ -148,16 +176,36 @@ export function registerAdminRoutes(route, ctx) {
       pending: count('pending'),
       waitlisted: count('waitlisted'),
       enrolledStudents: new Set(inTerm.filter((e) => e.status === 'enrolled').map((e) => e.studentId)).size,
-      fullest: sections
-        .map((s) => sectionView(d, s))
-        .sort((a, b) => b.taken / b.capacity - a.taken / a.capacity)
-        .slice(0, 6),
+      unassigned: sections.filter((s) => !s.teacherId).length,
+      // Seats: offered, held (enrolled and pending requests both hold a seat), and the sections at either end.
+      capacity: seats.reduce((n, s) => n + s.capacity, 0),
+      sectionsFull: seats.filter((s) => s.taken >= s.capacity).length,
+      sectionsOneLeft: seats.filter((s) => s.capacity - s.taken === 1).length,
+      sectionsLow: seats.filter((s) => share(s) < 0.3).length,
+      fullest: seats.slice().sort((a, b) => share(b) - share(a) || b.waitlisted - a.waitlisted || b.taken - a.taken).slice(0, 4),
+      emptiest: seats.slice().sort((a, b) => share(a) - share(b) || a.taken - b.taken).slice(0, 5),
+      // Students with no section this term (no request, seat or place on a waitlist).
+      noSection: noSection.length,
+      noSectionNames: noSection.slice(0, 3).map((u) => ({ id: u.id, name: u.name })),
+      exam: exam ? { title: exam.title, startDate: exam.startDate, endDate: exam.endDate || exam.startDate } : null,
+      ...(userCan(user, 'enrollment.manage') ? {
+        pendingStudents: new Set(pending.map((e) => e.studentId)).size,
+        pendingOldestAt: oldest(pending, 'createdAt'),
+        pendingTop: [...pendingByCourse].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 2).map(([code, n]) => ({ code, n })),
+        // Full sections with a waitlist, longest first: who waits, since when, and whether the course has another section.
+        waitlists: seats.filter((s) => s.waitlisted > 0).sort((a, b) => b.waitlisted - a.waitlisted).map((s) => {
+          const sec = findById(d.sections, s.id);
+          return { ...s, since: oldest(inTerm.filter((e) => e.sectionId === s.id && e.status === 'waitlisted').map((e) => ({ at: e.queuedAt || e.createdAt })), 'at'), otherSections: sections.filter((o) => o.courseId === sec.courseId && o.id !== sec.id).length, teacherLoad: sec.teacherId ? load(sec.teacherId) : null, room: sec.room || '' };
+        }),
+      } : {}),
+      ...(userCan(user, 'students.manage') && firstApplicant ? {
+        applicantsOldest: { name: firstApplicant.name, program: findById(d.programs, firstApplicant.programId)?.code || '', appliedAt: firstApplicant.appliedAt || firstApplicant.createdAt },
+      } : {}),
       recent: campusEnrollments
         .slice()
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-        .slice(0, 8)
+        .slice(0, 12)
         .map((e) => enrollmentView(d, e)),
-      unassigned: sections.filter((s) => !s.teacherId).length,
     };
   });
 

@@ -1092,6 +1092,11 @@ ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
   .topbar .brand img { width: 30px; height: auto; }
 }
 
+/* ----- Admin panel dashboard (public/js/admin/views/dashboard.js) -----
+   The app underlines links inside list items (#app li a, above); the dashboard's desk rows are whole-row links that
+   dashboard.css means to show without one. */
+.admin-panel #app .t-dash a.t-row { text-decoration: none; }
+
 /* ----- Settings center and Roles & permissions (Admin panel) ----- */
 .table-scroll { overflow-x: auto; max-width: 100%; }
 .roles-matrix tbody th { text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--text); background: none; }
