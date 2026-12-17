@@ -44,6 +44,7 @@ import { t } from './validate.js';
 import { ROLES, userCan } from '../shared/roles.js';
 import { inCampus } from './campus.js';
 import { notify, clip } from './notifications.js';
+import { moreChatDemo } from './documents-demo.js';
 import {
   CHAT_TEXT_MAX, GROUP_TITLE_MAX, GROUP_MEMBERS_MAX, REPORT_REASON_MAX, STAFF_ROLES, CHAT_OFFICES, OFFICE_IDS, officeOf,
   mergeChatSettings, CHAT_SWITCHES, REACTIONS, FILES_PER_MESSAGE, PREVIEW_EXTS, CHAT_FILE_CHOICES, DAY_MB_RANGE, TOTAL_GB_RANGE,
@@ -1189,6 +1190,8 @@ export function addChatDemo(data, nowMs = Date.now()) {
     say(th, hr || group[2], 60 * 4, 'HR\'s orientation for new faculty is on the first Monday, 9 AM.');
     readAll(th, ...group.slice(0, 2));
   }
+  // Every other demo account's conversations, and reported messages for System → Chat (server/documents-demo.js).
+  moreChatDemo(data, { byName, thread, say, readAll, at, directId, officeThreadId, classId, uuid: randomUUID });
 }
 
 // A backup's chat: rows of the right shape for accounts in it are kept; anything else is left out.

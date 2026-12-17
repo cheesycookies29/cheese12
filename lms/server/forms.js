@@ -47,6 +47,7 @@ import {
   mergeFormSettings, statusLabel, MAX_UPLOAD_RANGE,
 } from '../shared/forms.js';
 import { FORM_CATALOG, catalogEntry, normalizeTag, TAG_RE, formKindLabel } from '../shared/form-catalog.js';
+import { moreFormsDemo } from './documents-demo.js';
 
 const MB = 1024 * 1024;
 export const FORMS_CHUNK_BYTES = 4 * MB; // a piece of an upload (about 5.4 MB as base64, under the signed-in body limit)
@@ -751,6 +752,14 @@ export function registerForms(route, ctx, { secrets, dir = null, clock = () => n
       description: 'How to scan paper forms on the office scanner so PDF Studio can join and sign them.',
       versions: [['registrar.demo', 18, 'First issue', ['Scan at 200 dpi, in colour for signatures', 'Save as PDF, one file per form']]],
     });
+    // Forms for every audience, and most of the catalog's forms with a file (server/documents-demo.js):
+    // a few stay Awaiting file and one is Not used here, so each state shows.
+    const notUsed = (tag) => {
+      const f = forms().find((x) => x.tag === tag && x.status === 'awaiting' && !x.versions.length && !x.demoFill);
+      if (f) Object.assign(f, { demoFill: Object.fromEntries(DEMO_FILLED.map((k) => [k, f[k] ?? null])), status: 'notused', updatedAt: day(20), updatedBy: admin?.id || null });
+    };
+    const waiting = new Set(forms().filter((x) => x.status === 'awaiting' && !x.versions.length && !x.demoFill).map((x) => x.tag));
+    moreFormsDemo(make, { notUsed, catalog: FORM_CATALOG.filter((e) => waiting.has(e.tag)) });
     db.save();
   }
   // The demo's forms go, and the catalog forms the demo filled are put back as they were (with any

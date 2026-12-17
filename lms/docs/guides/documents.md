@@ -25,7 +25,7 @@ Every file is checked when it arrives: ATLAS reads the file itself to tell what 
 
 Try this with the demo school: sign in as `teacher.demo` (password `demo1234`). You are Maria Santos, who teaches in the College of Computing.
 
-1. Open **Documents**. **My files** shows your own files and folders: a folder called *Class materials* and a quiz bank. Only you see them until you share one.
+1. Open **Documents**. **My files** shows your own files and folders: the folders *Class materials* and *Guest lecture (received)*, the IT 201 grades summary and a quiz bank. Only you see them until you share one. The other demo accounts have files of their own too, with files shared with them, a file or two received through an upload link and an old draft in the **Trash**.
 
 ![My files, with the Upload and New folder buttons](documents-my-files.jpg)
 

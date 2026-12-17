@@ -314,14 +314,16 @@ test('the demo fills some catalog forms and leaves the rest awaiting; removing i
   const before = Object.fromEntries(env.db.data.forms.map((f) => [f.tag, f.id]));
   await admin.post('/api/admin/demo', {});
   const forms = env.db.data.forms;
-  // Both states in the demo.
-  const filled = forms.filter((f) => f.demoFill);
-  assert.deepEqual(filled.map((f) => f.tag).sort(), ['T-10', 'T-16', 'T-17', 'T-32', 'T-34', 'T-49', 'T-50', 'T-51', 'T-52', 'T-60', 'T-61', 'T-62']);
+  // Every state in the demo: most catalog forms filled, a few awaiting their file, one not used here.
+  const filled = forms.filter((f) => f.demoFill && f.status !== 'notused');
+  assert.equal(filled.length, 53);
+  for (const tag of ['T-10', 'T-16', 'T-17', 'T-32', 'T-34', 'T-49', 'T-50', 'T-51', 'T-52', 'T-60', 'T-61', 'T-62', 'T-01', 'T-40']) assert.ok(filled.some((f) => f.tag === tag), tag);
   assert.ok(filled.every((f) => f.id === before[f.tag] && f.versions.length && f.versions.every((v) => v.demo)), 'the catalog\'s own records, filled');
   assert.equal(forms.find((f) => f.tag === 'T-61').status, 'draft', 'the shifting form is still a draft');
-  assert.equal(forms.filter((f) => f.status === 'awaiting').length, 60 - 12);
-  // The old travel order is a retired demo form beside the catalog's travel order, still awaiting.
-  assert.deepEqual(forms.filter((f) => f.tag === 'T-53').map((f) => [f.status, Boolean(f.demo)]).sort(), [['awaiting', false], ['retired', true]]);
+  assert.deepEqual(forms.filter((f) => f.status === 'awaiting').map((f) => f.tag).sort(), ['T-03', 'T-26', 'T-28', 'T-31', 'T-64', 'T-71']);
+  assert.deepEqual(forms.filter((f) => f.status === 'notused').map((f) => [f.tag, Boolean(f.demoFill), f.versions.length]).sort(), [['T-45', true, 0]]);
+  // The old travel order is a retired demo form beside the catalog's travel order, which the demo publishes.
+  assert.deepEqual(forms.filter((f) => f.tag === 'T-53').map((f) => [f.status, Boolean(f.demo)]).sort(), [['published', false], ['retired', true]]);
   assert.match(forms.find((f) => f.tag === 'T-53' && f.demo).description, /current travel order form/);
   assert.doesNotMatch(JSON.stringify(forms.map((f) => f.description)), /travel request in Finance|upload it with your application/);
   // Users see the filled ones; managers see the rest awaiting.
@@ -342,7 +344,7 @@ test('the demo fills some catalog forms and leaves the rest awaiting; removing i
   assert.ok(blobs.every((b) => !env.api.forms.blobs.exists(b)), 'the demo\'s files are gone');
   // Adding the demo again works the same.
   await admin.post('/api/admin/demo', {});
-  assert.equal(env.db.data.forms.filter((f) => f.demoFill).length, 11, 'T-34 has the school\'s own file now: the demo adds its copy as a form of its own');
+  assert.equal(env.db.data.forms.filter((f) => f.demoFill).length, 53, 'T-34 has the school\'s own file now: the demo adds its copy as a form of its own');
   assert.ok(env.db.data.forms.some((f) => f.demo && f.title === 'Cash advance request' && !f.tag));
   await admin.del('/api/admin/demo');
   assert.equal(env.db.data.forms.length, 60);
