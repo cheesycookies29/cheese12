@@ -391,7 +391,7 @@ export function focusResult(root) {
 export const loadingSheet = (title, { context = '', sheetTitle = 'Waiting for you' } = {}) =>
   dash(head({ title, context }), grid(sheet({ title: sheetTitle }, html`<p class="t-empty" role="status"><strong>Reading what waits for you…</strong></p>`)));
 export const failedSheet = (title, message = '', { context = '', sheetTitle = 'Waiting for you' } = {}) =>
-  dash(head({ title, context }), grid(sheet({ title: sheetTitle }, html`<p class="t-empty" role="alert"><strong>What waits for you could not be read just now.</strong>${message ? `${String(message).replace(/[.\s]*$/, '')}. ` : ''}Reload the page to try again.</p>`)));
+  dash(head({ title, context }), grid(sheet({ title: sheetTitle }, html`<p class="t-empty" role="alert"><strong>What waits for you could not be read just now.</strong> ${message ? `${String(message).replace(/[.\s]*$/, '')}. ` : ''}Reload the page to try again.</p>`)));
 
 // ---------- words ----------
 // An age or a due date in words: ageWords(25) → '25 days'; dueWords(6) → 'in 6 days'; dueWords(0) → 'today'.

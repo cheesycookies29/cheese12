@@ -43,3 +43,45 @@ export function monthsWords(ymds = []) {
   const names = months.map((ym) => MONTH_NAMES[Number(ym.slice(5, 7)) - 1]);
   return names.length > 2 ? `${names[0]} to ${names.at(-1)}` : and(names);
 }
+
+// "Saturday 5 December"; "once", "twice", "3 times".
+const longDay = (ymd) => `${DAY_NAMES[new Date(`${String(ymd).slice(0, 10)}T00:00:00Z`).getUTCDay()]} ${Number(String(ymd).slice(8, 10))} ${MONTH_NAMES[Number(String(ymd).slice(5, 7)) - 1]}`;
+const timesWord = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+
+// The parent's "Worth a look": the closing sentence, what is clear, said once and only when it is true. One entry
+// per linked student: { who, late } where late is the number of activities past the due date and not handed in
+// (null when activities are not shared), and absent the number of absences (null when attendance is not shared).
+// Times late to class are not "late work": the sentence speaks of hand-ins and absences only, so it never denies a
+// line above it ("Times late to class 2" stays true beside "nobody was absent").
+export function clearWords(children = []) {
+  const parts = [];
+  const work = children.filter((c) => c.late != null);
+  if (work.length && work.every((c) => !c.late)) {
+    parts.push(work.length === children.length
+      ? (children.length === 1 ? `${children[0].who} has handed in every activity due so far` : 'every activity due so far is handed in')
+      : `${and(work.map((c) => c.who))} ${work.length > 1 ? 'have' : 'has'} handed in every activity due so far`);
+  }
+  const att = children.filter((c) => c.absent != null);
+  if (att.length && att.every((c) => !c.absent)) {
+    parts.push(att.length === children.length
+      ? (children.length === 1 ? `${children[0].who} was never absent` : 'nobody was absent')
+      : `${and(att.map((c) => c.who))} ${att.length > 1 ? 'were' : 'was'} never absent`);
+  }
+  // One student, both clear: the name once ("Kevin has handed in every activity due so far and was never absent.").
+  if (children.length === 1 && work.length && att.length && parts.length === 2) return `${parts[0]} and was never absent.`;
+  return parts.length ? `${parts.join(', and ').replace(/^./, (x) => x.toUpperCase())}.` : '';
+}
+
+// The reason at the top of a class's attendance side sheet (the parent's "Absences from class", "Times late to
+// class"): how often, in which class, on which days, oldest first.
+// ('PE101 A', [{ date: '2026-11-28', status: 'late' }, { date: '2026-12-05', status: 'late' }])
+//   → "Late twice in PE101 A, on Saturday 28 November and Saturday 5 December; never absent."
+export function attendanceWhy(label, days = []) {
+  const on = (status) => days.filter((x) => x.status === status).map((x) => x.date).sort();
+  const absent = on('absent');
+  const late = on('late');
+  const dates = (list) => and(list.map(longDay));
+  if (absent.length) return `Absent ${timesWord(absent.length)} in ${label}, on ${dates(absent)}; ${late.length ? `late ${timesWord(late.length)}, on ${dates(late)}` : 'never late'}.`;
+  if (late.length) return `Late ${timesWord(late.length)} in ${label}, on ${dates(late)}; never absent.`;
+  return `Never absent or late in ${label}.`;
+}

@@ -177,3 +177,44 @@ test('People day sheets: one rule for dates, ages that name what they count from
   // A zero is said in words, not shown as a headline figure.
   assert.match(myDay, /No class time missed so far\./);
 });
+
+test('People day sheets: one context line in every state, age before its note, "filed", "All N", one result form', async () => {
+  const fs = await import('node:fs');
+  const read = (f) => fs.readFileSync(new URL(`../public/js/${f}`, import.meta.url), 'utf8');
+  const hr = read('hris/views/dashboard.js');
+  const pay = read('hris/views/payroll-dashboard.js');
+  const me = read('hris/views/self.js');
+  const myDay = me.slice(me.indexOf('export async function meHomeView'), me.indexOf('export async function meAttendanceView'));
+  // The line under the greeting is built before the read and is the same while loading, failed and loaded: nothing
+  // in it waits for the server (no d.asOf, no pay frequency); a failed read never shows the server's own message.
+  for (const [name, src] of [['HR', hr], ['Payroll', pay]]) {
+    assert.match(src, /head\(\{ title, context \}\)/, `${name}: the loaded head uses the same context`);
+    assert.doesNotMatch(src, /d\.asOf/, `${name}: no time from the server in the line`);
+    assert.match(src, /failedSheet\(title, failedWords\(err\)/, `${name}: plain words when the read fails`);
+  }
+  assert.match(myDay, /context: headLine\(me \|\| emp\)/);
+  assert.match(myDay, /waitHead = \{ context: headLine\(\)/);
+  assert.match(myDay, /failedSheet\(.*failedWords\(err\), waitHead\)/);
+  // "filed 13 December", as on the ATLAS home; never "asked".
+  assert.doesNotMatch(hr, /`asked |'asked today'|Asked \$\{/);
+  // Age or due words first, the note after: "in 14 days · last day 31 December", "in 21 days · closes 7 January".
+  assert.doesNotMatch(`${hr}${myDay}`, /when: [^\n]*'day'\)\} (left|past)`|when: [^,]*`closes \$\{dm/);
+  assert.match(hr, /whenNote: `last day \$\{dm\(c\.separationDate\)\}`/);
+  assert.match(myDay, /whenNote: o\.closingDate \? `closes \$\{dm\(o\.closingDate\)\}`/);
+  assert.doesNotMatch(myDay, /started \$\{.*\} ago|class started/);
+  // "All N" links; the result line "<Verb> <item> · <effect>."
+  assert.doesNotMatch(`${hr}${pay}`, /'All (due dates|payroll runs)'/);
+  assert.match(hr, /All \$\{dueN\}/);
+  assert.match(pay, /All \$\{d\.runCount/);
+  assert.match(hr, /lastDone = `Approved \$\{requestWords\(r\)\} · \$\{doneEffect\(r\)\}\.`/);
+  // Payroll: where the work sits ("With HR") is in the detail, not the age column.
+  assert.doesNotMatch(pay, /when: 'with HR'/);
+});
+
+test('Payroll dashboard: what the "All N" link and the HR lines need from the server', async () => {
+  const { as } = await demoSchool();
+  const p = await (await as('payroll.demo')).get('/api/hris/payroll/dashboard');
+  assert.ok(p.runCount >= p.runs.length, 'every run on the Payroll list, void ones too');
+  assert.ok(p.period.pendingRequests.every((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.filedOn)), 'each request in the period says when it was filed');
+  assert.ok('openSince' in p.period);
+});

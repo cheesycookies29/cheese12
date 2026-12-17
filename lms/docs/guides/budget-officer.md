@@ -30,7 +30,7 @@ This guide is for the Budget Officer and the budget office staff. In **ATLAS Fin
 
 Try this with the demo school: sign in as `budget.demo` (password `demo1234`).
 
-1. Open **Finance**. The **Dashboard** is one sheet, **Waiting for you**: **To certify** (the Library's obligation request, Box B, *covered*) and **Plans above their allocation** (an office whose procurement plan is more than it was given). Below a line is the realignment you sent and who has it; the red note says how much of the NCA lapses on 31 December. On the right: how much of the year's allotments is obligated, what is still free to obligate, and what is obligated and not yet paid.
+1. Open **Finance**. The **Dashboard** is one sheet, **Waiting for you**: **To certify** (the Library's obligation request, Box B, with what the Library's share has free) and **Plans above their allocation** (an office whose procurement plan is more than it was given). Below a line is the realignment you sent, how long it has waited and who has it; the note says how much of the NCA lapses on 31 December (amber in the last 7 days before, red on the day). On the right: how much of the year's allotments is obligated, what is still free to obligate, and what is obligated and not yet paid.
 
 ![The budget officer's dashboard](budget-officer-dashboard.jpg)
 
@@ -56,10 +56,10 @@ Try this with the demo school: sign in as `budget.demo` (password `demo1234`).
 
 ### Work from your dashboard
 
-1. Open **Finance**. **Waiting for you** lists the obligation requests to certify (Box B), the oldest first and any past the 3-day limit at the top, then the offices whose plans are above their allocation.
-2. Choose an obligation request. The side sheet shows, for each allotment it is charged to, what is obligated, this request and what is left, and the office's share. When the allotment covers it, choose **Certify and obligate…**: ATLAS asks first, with the amount and the payee, then it is obligated today, as on the request's own screen. When it does not, the sheet says by how much, and **Open the request** is the next step.
+1. Open **Finance**. **Waiting for you** lists the obligation requests to certify (Box B), the oldest first and any past the 3-day limit at the top, then the offices whose plans are above their allocation, with how far above (*7.2% over*).
+2. Choose an obligation request. The side sheet shows, for each allotment it is charged to, what is obligated, this request and what is left, and the office's share. When the allotment covers it, choose **Certify and obligate…**: ATLAS asks first, with the amount and the payee, then it is obligated today, as on the request's own screen, and the top of your list says so with its new number (*Certified and obligated ORS 01-2026-12-0001 · ₱185,000.00*). When it does not, the sheet says by how much, and **Open the request** is the next step.
 3. Choose an office's plan to open **Plan vs budget** for that office: realign, or ask the office to trim its plan.
-4. Below the line, **Sent by you, not yet approved** shows your realignments and who has them. **What can still be paid**, in the NCA note, opens the NCAs.
+4. Below the line, **Sent by you, not yet approved** shows your realignments, how long each has waited and who has it. **What can still be paid**, in the NCA note, opens the NCAs.
 5. On the right: **Obligated this year** against the share of the year gone, **Still free to obligate** by class, and **Obligated, not yet paid** (each with how long since it was obligated). Under the sheet, each allotment's bar shows how much of it is obligated.
 
 If you work in more than one finance office, the sheet holds the most urgent lines of all of them, at most two from each office, and **More** links to **All** of each office's lines (a side sheet). The other offices' figures under the sheet fold into **More from your offices**.

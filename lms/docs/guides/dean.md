@@ -26,13 +26,13 @@ Sign in as `dean.demo` (password `demo1234`). You are Elena Cruz, Dean of the Co
 
 ### 1. See what is waiting
 
-1. Open the **Academic** tile. The **Dashboard** shows, under **Waiting for you**, the grade sheet of **GE101 A** to approve (under **Late**: its term has ended, and the registrar cannot post it until you decide), an INC completion and an old-records batch to decide, and the draft BSED curriculum to finish. Beside it are the students in trouble (a general average of 5.00 reads *failing*, in red; one worse than passing but better than 5.00 reads *below passing*, in amber), the faculty load and the dates coming up.
+1. Open the **Academic** tile. The **Dashboard** shows, under **Waiting for you**, the grade sheet of **GE101 A** to approve (under **Late**: its term has ended, and the registrar cannot post it until you decide), an INC completion and an old-records batch to decide, and the draft BSED curriculum to finish. Beside it are the students in trouble (a general average of 5.00 reads *failing*, in red; one worse than passing but better than 5.00 reads *below passing*, in plain text), the faculty load and the dates coming up.
 
 ![The dean's dashboard](dean-dashboard.jpg)
 
 ### 2. Approve a grade sheet
 
-1. Choose **Students' grades to approve: GE101 A** (last term, Ana Ramos's class). A side sheet shows the grades given, how many passed and failed, and what is worth a look before you approve. You can **Approve…** or **Return to the teacher…** from here: ATLAS asks first, over the sheet, and **Cancel** (or **Esc**) keeps the sheet open. Once you approve or return it, the sheet closes and a line at the top of **Waiting for you** says what was done, for example *Approved the grade sheet of GE101 A, 63 students. The registrar can post it now.* To check every row first, choose **Open the sheet with all 63 rows**.
+1. Choose **Students' grades to approve: GE101 A** (last term, Ana Ramos's class). A side sheet shows the grades given, how many passed and failed, and what is worth a look before you approve. You can **Approve…** or **Return to the teacher…** from here: ATLAS asks first, over the sheet, and **Cancel** (or **Esc**) keeps the sheet open. **Return to the teacher…** asks **What should be fixed?** and says what follows: the sheet goes back to the teacher to correct and submit again, and the registrar cannot post it meanwhile. Once you approve or return it, the sheet closes and a line at the top of **Waiting for you** says what was done, for example *Approved the grade sheet of GE101 A · 63 students. The registrar can now post it.* or *Returned the grade sheet of GE101 A to Ana Ramos · with your note.* To check every row first, choose **Open the sheet with all 63 rows**.
 
 ![The grades given in GE101 A, in a side sheet with Approve and Return](dean-dashboard-grade-sheet.jpg)
 
@@ -46,7 +46,7 @@ Sign in as `dean.demo` (password `demo1234`). You are Elena Cruz, Dean of the Co
 1. Open **Grade changes**. The **Waiting** tab shows an INC completion in BA101, asked for by the registrar, with the reason *Submitted the missing case study on time.*
 2. Choose **Approve**. The student's record now shows the grade instead of INC.
 
-You can also decide it from the dashboard: choose **INC completion: BA101, Ivan Ramirez**, then **Approve…** or **Reject…** in the side sheet. Once you confirm, a line at the top of **Waiting for you** says what changed (*INC to 2.25 is on the record*).
+You can also decide it from the dashboard: choose **INC completion: BA101, Ivan Ramirez**, then **Approve…** or **Reject…** in the side sheet. Once you confirm, a line at the top of **Waiting for you** says what changed (*Approved the INC completion for Ivan Ramirez, BA101 · INC to 2.25.*).
 
 ![A grade change waiting for approval](dean-grade-changes.jpg)
 

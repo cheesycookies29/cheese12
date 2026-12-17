@@ -51,8 +51,8 @@ Try this with the demo school: sign in as `parent.demo` (password `demo1234`). Y
 ### Check how your student is doing this term
 
 1. In the sidebar, choose **Your students**.
-2. Read **Worth a look**. ATLAS lists, for each student, a request waiting on the school, work past its due date, a class below the passing grade, absences and times late, and what is due in the next week. It shows only what the school shares with you.
-3. Choose a line for the details in a side sheet.
+2. Read **Worth a look**. ATLAS lists, for each student, a request waiting on the school, work past its due date, a class below the passing grade, absences and times late, and what is due in the next week. It shows only what the school shares with you. The last sentence says what is clear, for example *Every activity due so far is handed in, and nobody was absent.*
+3. Choose a line for the details in a side sheet. Its first sentence says why the line is there: the activity and its due date, or the days your student was absent or late (*Late twice in PE101 A, on Saturday 28 November and Saturday 5 December; never absent.*).
 4. On the right, read each student's running grade and attendance. Choose the student's page (for example **Carlo's page**) for everything shared with you.
 
 ### See grades
