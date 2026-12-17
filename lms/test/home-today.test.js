@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setup } from './support.js';
-import { manilaClock, greetingAt, dateLabel, timeLabel, durationLabel, minutesSince, attendanceToday, attendanceText, clockMessage } from '../shared/home-today.js';
+import { manilaClock, greetingAt, dateLabel, timeLabel, durationLabel, minutesSince, attendanceToday, attendanceText, clockMessage, startWords } from '../shared/home-today.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const at = (iso) => new Date(iso);
@@ -41,6 +41,20 @@ test('the attendance, read as My day reads it; Clock in once a day', () => {
 test('the server\'s clock message in the person\'s words', () => {
   assert.equal(clockMessage('Juan clocked in at 08:42.', null), 'You clocked in at 8:42 AM.');
   assert.match(clockMessage('Juan clocked out at 17:05.', 'denied'), /^You clocked out at 5:05 PM\. Your location could not be read/);
+});
+
+test('not clocked in yet: the head says when the day starts, as My day\'s clock line does', () => {
+  const day = (faculty, blocks = [{ start: '09:00', end: '10:30' }], extra = {}) => ({ schedule: { workDay: true, faculty, flex: false, ...extra }, today: { blocks, start: { time: '09:00' } } });
+  const at2pm = at('2026-12-17T06:42:00Z'); // 2:42 PM Manila
+  assert.deepEqual(startWords(day(true), at2pm), { when: 'class started 5 hours ago', tone: 'late' });
+  assert.deepEqual(startWords(day(false), at2pm), { when: 'shift started 5 hours ago', tone: 'late' });
+  assert.deepEqual(startWords(day(true), at('2026-12-17T00:20:00Z')), { when: 'class starts in 40 minutes', tone: 'soon' }); // 8:20 AM
+  assert.deepEqual(startWords(day(true), at('2026-12-17T01:00:00Z')), { when: 'class starts now', tone: 'soon' });
+  assert.equal(startWords(day(true, []), at2pm), null, 'a teacher with no class today');
+  assert.equal(startWords(day(false, [], { workDay: false }), at2pm), null, 'a day off');
+  assert.equal(startWords(null, at2pm), null, 'My day could not be read');
+  const hub = read('public/js/hub/app.js');
+  assert.match(hub, /att\.state === 'out' \? startWords\(day\)/, 'only while not clocked in');
 });
 
 test('the banner is gone; the home\'s head has the greeting and one clock action; the home and My day share one clock', () => {
