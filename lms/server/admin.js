@@ -20,7 +20,7 @@ import { campusesFor, inCampus, canReach, canManage, campusIdsFrom, campusName }
 import { forgetUser } from './notifications.js';
 import { POLICY_TEXT_MAX, POLICY_URL_MAX, REGISTRATION_FIELDS, mergeRegistrationFields } from '../shared/registration.js';
 import {
-  findById, sectionView, enrollmentView, seatsTaken, promoteWaitlist, changeStatus, HOLDS_PLACE, termOpen,
+  findById, sectionView, enrollmentView, seatsTaken, seatBook, promoteWaitlist, changeStatus, HOLDS_PLACE, termOpen,
 } from './enrollment.js';
 import { freezeStartedTerms, schoolTypesFit } from './learn-grading.js';
 import { referrers, describeReferrers, removeSection } from './references.js';
@@ -142,9 +142,10 @@ export function registerAdminRoutes(route, ctx) {
     const students = people.filter((u) => u.role === 'student' && u.status === 'active');
     const courseOf = (id) => findById(d.courses, id) || {};
     const oldest = (list, key) => list.map((x) => x[key]).filter(Boolean).sort()[0] || null;
+    const book = seatBook(d); // every section's seats, counted once
     // A section in a word: what the bar list and the waitlist line need, no roster.
     const brief = (s) => {
-      const v = sectionView(d, s);
+      const v = sectionView(d, s, book);
       return { id: v.id, code: v.course.code, name: v.name, title: v.course.title, teacher: v.teacher?.name || '', taken: v.taken, capacity: v.capacity, waitlisted: v.waitlisted, prerequisites: v.course.prerequisites };
     };
     const seats = sections.map(brief);
@@ -196,7 +197,7 @@ export function registerAdminRoutes(route, ctx) {
         // Full sections with a waitlist, longest first: who waits, since when, and whether the course has another section.
         waitlists: seats.filter((s) => s.waitlisted > 0).sort((a, b) => b.waitlisted - a.waitlisted).map((s) => {
           const sec = findById(d.sections, s.id);
-          return { ...s, since: oldest(inTerm.filter((e) => e.sectionId === s.id && e.status === 'waitlisted').map((e) => ({ at: e.queuedAt || e.createdAt })), 'at'), otherSections: sections.filter((o) => o.courseId === sec.courseId && o.id !== sec.id).length, teacherLoad: sec.teacherId ? load(sec.teacherId) : null, room: sec.room || '' };
+          return { ...s, since: oldest(book.waitlist(s.id).filter((e) => term && e.termId === term.id).map((e) => ({ at: e.queuedAt || e.createdAt })), 'at'), otherSections: sections.filter((o) => o.courseId === sec.courseId && o.id !== sec.id).length, teacherLoad: sec.teacherId ? load(sec.teacherId) : null, room: sec.room || '' };
         }),
       } : {}),
       ...(userCan(user, 'students.manage') && firstApplicant ? {
@@ -206,7 +207,7 @@ export function registerAdminRoutes(route, ctx) {
         .slice()
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
         .slice(0, 12)
-        .map((e) => enrollmentView(d, e)),
+        .map((e) => enrollmentView(d, e, book)),
     };
   });
 
@@ -528,24 +529,27 @@ export function registerAdminRoutes(route, ctx) {
   });
 
   // ----- Sections (a course offered in a term) -----
-  const adminSection = (s) => ({ ...sectionView(data(), s), enrollmentKey: s.enrollmentKey || '', courseId: s.courseId, termId: s.termId, teacherId: s.teacherId, campusId: s.campusId, campusName: campusName(data(), s.campusId) });
+  const adminSection = (s, book = null) => ({ ...sectionView(data(), s, book), enrollmentKey: s.enrollmentKey || '', courseId: s.courseId, termId: s.termId, teacherId: s.teacherId, campusId: s.campusId, campusName: campusName(data(), s.campusId) });
   const sectionHere = (id, campusId) => {
     const s = found(data().sections, id, 'Section');
     if (s.campusId !== campusId) fail(`This section is at ${campusName(data(), s.campusId)}. Switch to that campus first.`, 404);
     return s;
   };
 
-  route('GET', '/api/admin/sections', 'admin', ({ query, campusId }) =>
-    data().sections
+  route('GET', '/api/admin/sections', 'admin', ({ query, campusId }) => {
+    const book = seatBook(data()); // every section's seats, counted once
+    return data().sections
       .filter((s) => s.campusId === campusId)
       .filter((s) => (!query.termId || s.termId === query.termId) && (!query.teacherId || s.teacherId === query.teacherId) && (!query.courseId || s.courseId === query.courseId))
-      .map(adminSection)
-      .sort((a, b) => a.course.code.localeCompare(b.course.code) || a.name.localeCompare(b.name)));
+      .map((s) => adminSection(s, book))
+      .sort((a, b) => a.course.code.localeCompare(b.course.code) || a.name.localeCompare(b.name));
+  });
 
   route('GET', '/api/admin/sections/:id', 'admin', ({ params, campusId }) => {
     const s = sectionHere(params.id, campusId);
-    const roster = data().enrollments.filter((e) => e.sectionId === s.id).map((e) => enrollmentView(data(), e));
-    return { ...adminSection(s), roster };
+    const book = seatBook(data());
+    const roster = data().enrollments.filter((e) => e.sectionId === s.id).map((e) => enrollmentView(data(), e, book));
+    return { ...adminSection(s, book), roster };
   });
 
   const validateSection = (b, existing, campusId) => {

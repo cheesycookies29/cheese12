@@ -8,7 +8,7 @@
 // Access ('academic' routes, see server/api.js): administrators, registrars and deans with
 // their admin-panel session; teachers and students with their portal session.
 import { randomUUID, randomBytes } from 'node:crypto';
-import { HttpError, text, DATE_RE, trimAcademicLog } from './util.js';
+import { HttpError, text, DATE_RE, trimAcademicLog, rowsWith, findBy } from './util.js';
 import { t } from './validate.js';
 import { nextNumber } from './numbering.js';
 import { userCan } from '../shared/roles.js';
@@ -645,10 +645,12 @@ export function registerAcademicRoutes(route, ctx) {
   });
 
   // ----- Grade sheets: Learn's final grades → teacher submits → dean approves → registrar posts -----
-  const sheetOf = (sectionId) => data().gradeSheets.find((g) => g.sectionId === sectionId) || null;
+  // While a page is read, a section's sheet and enrollments come from indexes made once (server/util.js), not a
+  // search of every grade sheet and enrollment for each section.
+  const sheetOf = (sectionId) => findBy(data().gradeSheets, 'sectionId', sectionId) || null;
   function sheetRows(section) {
     const d = data();
-    return d.enrollments.filter((e) => e.sectionId === section.id && ['enrolled', 'completed'].includes(e.status)).map((e) => {
+    return rowsWith(d.enrollments, 'sectionId', section.id).filter((e) => ['enrolled', 'completed'].includes(e.status)).map((e) => {
       const st = byId(d.users, e.studentId);
       const eq = e.status === 'completed' ? equivalent(e.finalGrade, S().scale, S().passingGrade) : null;
       return { studentId: e.studentId, enrollmentId: e.id, name: st?.name || '?', studentNo: st?.studentNo || '', percent: e.status === 'completed' ? e.finalGrade : null, grade: eq?.grade ?? null, remark: eq ? (eq.passed ? 'passed' : 'failed') : null };
@@ -696,9 +698,9 @@ export function registerAcademicRoutes(route, ctx) {
     if (isStaff(user) && !userCan(user, 'academic.view')) fail('Your account does not have access to this.', 403);
     // A status to work on (waiting for approval, to post, returned) lists every term unless one is picked.
     const termId = query.termId === 'all' || (!query.termId && ['submitted', 'approved', 'returned'].includes(query.status)) ? null : query.termId || data().settings.currentTermId;
-    const list = data().sections.filter((s) => (!termId || s.termId === termId) && s.status !== 'cancelled' && (user.role === 'teacher' ? s.teacherId === user.id : s.campusId === campusId));
-    let rows = list.map((s) => sheetView(s));
-    if (query.status) rows = rows.filter((r) => r.status === query.status);
+    const list = data().sections.filter((s) => (!termId || s.termId === termId) && s.status !== 'cancelled' && (user.role === 'teacher' ? s.teacherId === user.id : s.campusId === campusId))
+      .filter((s) => !query.status || (sheetOf(s.id)?.status || 'none') === query.status); // a status: only those sheets are worked out
+    const rows = list.map((s) => sheetView(s));
     return { termId, terms: data().terms.map((t) => ({ id: t.id, name: t.name })), sheets: rows.sort((a, b) => a.code.localeCompare(b.code) || a.section.localeCompare(b.section)) };
   });
   route('GET', '/api/academic/grade-sheets/:sectionId', 'academic', ({ user, params }) => sheetView(reachSection(user, params.sectionId), true));
@@ -1255,7 +1257,7 @@ export function registerAcademicRoutes(route, ctx) {
     const prevSheets = prev ? d.sections.filter((s) => s.campusId === campusId && s.termId === prev.id && s.status !== 'cancelled').map((s) => sheetOf(s.id)?.status || 'none') : [];
     // Faculty load this term: units and students per teacher; departments from the teacher's account.
     const live = sections.filter((s) => s.status !== 'cancelled');
-    const seated = (sid) => d.enrollments.filter((e) => e.sectionId === sid && ['enrolled', 'completed'].includes(e.status)).length;
+    const seated = (sid) => rowsWith(d.enrollments, 'sectionId', sid).filter((e) => ['enrolled', 'completed'].includes(e.status)).length;
     const teachers = new Map();
     for (const s of live) {
       if (!s.teacherId) continue;

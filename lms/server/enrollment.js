@@ -13,9 +13,9 @@
 // When a seat frees up (drop / reject / capacity raised), the oldest waitlisted
 // request moves up automatically.
 import { randomUUID } from 'node:crypto';
-import { HttpError, findById as findByIdIndexed } from './util.js';
+import { HttpError, findById as findByIdIndexed, rowsWith } from './util.js';
 import { meetingsClash, formatMeetings } from '../shared/schedule.js';
-import { sectionCampus, campusName } from './campus.js';
+import { campusName } from './campus.js';
 
 export const STATUS_LABELS = {
   pending: 'Pending approval',
@@ -36,14 +36,47 @@ const fail = (msg, status = 400) => {
 export const findById = (list, id) => findByIdIndexed(list, id); // list.find by id; indexed while a page is read (server/util.js)
 export const sectionLabel = (data, section) => `${findById(data.courses, section.courseId)?.code || '?'} ${section.name}`;
 
+// A section's rows: while a page is read, from an index of the enrollments by section made once (server/util.js
+// rowsWith); anywhere else, by a search, so a seat just taken or freed is always counted.
+const sectionRows = (data, sectionId) => rowsWith(data.enrollments, 'sectionId', sectionId);
+const queueOrder = (a, b) => (a.queuedAt || a.createdAt).localeCompare(b.queuedAt || b.createdAt);
+
 export function seatsTaken(data, sectionId) {
-  return data.enrollments.filter((e) => e.sectionId === sectionId && HOLDS_SEAT.includes(e.status)).length;
+  return sectionRows(data, sectionId).filter((e) => HOLDS_SEAT.includes(e.status)).length;
 }
 
 export function waitlistOf(data, sectionId) {
-  return data.enrollments
-    .filter((e) => e.sectionId === sectionId && e.status === 'waitlisted')
-    .sort((a, b) => (a.queuedAt || a.createdAt).localeCompare(b.queuedAt || b.createdAt));
+  return sectionRows(data, sectionId).filter((e) => e.status === 'waitlisted').sort(queueOrder);
+}
+
+// The seats of every section, counted in one look through the enrollments: for a page that shows many rows
+// (Enrollment requests, the dashboard, a roster, the sections). Counting a row's section for each row made such a
+// page cost rows × enrollments (2,000 pending requests and 45,000 enrollments: seconds, with the server waiting).
+// Gives what seatsTaken and waitlistOf give, at the time it is made: make it for one read, never keep it.
+export function seatBook(data) {
+  const by = new Map(); // sectionId → { taken, waitlist (oldest first), at (enrollment id → place, made when asked) }
+  const of = (id) => {
+    let s = by.get(id);
+    if (!s) by.set(id, (s = { taken: 0, waitlist: [], at: null }));
+    return s;
+  };
+  for (const e of data.enrollments) {
+    if (HOLDS_SEAT.includes(e.status)) of(e.sectionId).taken++;
+    else if (e.status === 'waitlisted') of(e.sectionId).waitlist.push(e);
+  }
+  for (const s of by.values()) s.waitlist.sort(queueOrder); // stable: the same order as waitlistOf
+  return {
+    taken: (sectionId) => by.get(sectionId)?.taken || 0,
+    waitlisted: (sectionId) => by.get(sectionId)?.waitlist.length || 0,
+    waitlist: (sectionId) => by.get(sectionId)?.waitlist.slice() || [],
+    // A waitlisted request's place in its section's queue (1 = next), as enrollmentView shows it.
+    position: (e) => {
+      const s = by.get(e.sectionId);
+      if (!s) return 0;
+      s.at ||= new Map(s.waitlist.map((x, i) => [x.id, i + 1]));
+      return s.at.get(e.id) || 0;
+    },
+  };
 }
 
 // The posted grade of a class seat, once its grade sheet is posted (null until then). From then on the
@@ -202,7 +235,8 @@ export function canStudentDrop(data, enrollment, today) {
 }
 
 // A section as shown in lists (no enrollment key, only whether one is needed).
-export function sectionView(data, section) {
+// book: seatBook(data), when many sections are shown at once.
+export function sectionView(data, section, book = null) {
   const course = findById(data.courses, section.courseId) || {};
   const term = findById(data.terms, section.termId) || {};
   const teacher = findById(data.users, section.teacherId);
@@ -214,8 +248,8 @@ export function sectionView(data, section) {
     meetings: section.meetings || [],
     schedule: formatMeetings(section.meetings),
     capacity: section.capacity,
-    taken: seatsTaken(data, section.id),
-    waitlisted: waitlistOf(data, section.id).length,
+    taken: book ? book.taken(section.id) : seatsTaken(data, section.id),
+    waitlisted: book ? book.waitlisted(section.id) : waitlistOf(data, section.id).length,
     needsKey: Boolean(section.enrollmentKey),
     course: {
       id: course.id, code: course.code, title: course.title, units: course.units, description: course.description || '',
@@ -226,15 +260,16 @@ export function sectionView(data, section) {
   };
 }
 
-export function enrollmentView(data, e) {
+// book: seatBook(data), when many enrollments are shown at once.
+export function enrollmentView(data, e, book = null) {
   const section = findById(data.sections, e.sectionId);
   const student = findById(data.users, e.studentId);
   const program = student && findById(data.programs, student.programId);
   return {
     ...e,
     statusLabel: STATUS_LABELS[e.status],
-    position: e.status === 'waitlisted' ? waitlistOf(data, e.sectionId).findIndex((x) => x.id === e.id) + 1 : null,
-    section: section ? sectionView(data, section) : null,
+    position: e.status === 'waitlisted' ? (book ? book.position(e) : waitlistOf(data, e.sectionId).findIndex((x) => x.id === e.id) + 1) : null,
+    section: section ? sectionView(data, section, book) : null,
     student: student ? { id: student.id, name: student.name, studentNo: student.studentNo || '', yearLevel: student.yearLevel || '', program: program?.code || '' } : null,
   };
 }
@@ -270,10 +305,11 @@ export function registerEnrollmentRoutes(route, ctx) {
     const term = termOr(query.termId);
     if (!term) return { term: null, sections: [], rules: data().settings.enrollment };
     const t = today();
+    const book = seatBook(data());
     const sections = data().sections
       .filter((s) => s.termId === term.id && s.status !== 'cancelled' && (user.campusIds || []).includes(s.campusId))
       .map((s) => {
-        const view = sectionView(data(), s);
+        const view = sectionView(data(), s, book);
         const mine = data().enrollments.find((e) => e.studentId === user.id && e.sectionId === s.id && e.status !== 'dropped' && e.status !== 'rejected');
         let eligibility = { ok: true, outcome: null, reason: '' };
         if (!mine) {
@@ -321,22 +357,26 @@ export function registerEnrollmentRoutes(route, ctx) {
 
   // ----- Registrar (admin panel) -----
   // Registrars work on the campus they have switched to.
-  const atCampus = (campusId) => (e) => sectionCampus(data(), e.sectionId) === campusId;
+  const atCampus = (campusId) => (e) => (findById(data().sections, e.sectionId)?.campusId || null) === campusId; // sectionCampus, indexed while a page is read
   const findHere = (id, campusId) => {
     const e = findEnrollment(id);
     if (!atCampus(campusId)(e)) fail('This enrollment belongs to another campus. Switch to it first.', 404);
     return e;
   };
 
+  // Each section's seats are counted once for the whole list (seatBook): rows + enrollments, not rows × enrollments.
   route('GET', '/api/admin/enrollments', 'admin:enrollment.manage', ({ query, campusId }) => {
     const q = String(query.q || '').toLowerCase();
-    return data().enrollments
-      .filter(atCampus(campusId))
+    const here = atCampus(campusId);
+    const rows = data().enrollments
       .filter((e) => (!query.termId || e.termId === query.termId)
         && (!query.status || e.status === query.status)
         && (!query.sectionId || e.sectionId === query.sectionId)
-        && (!query.studentId || e.studentId === query.studentId))
-      .map((e) => enrollmentView(data(), e))
+        && (!query.studentId || e.studentId === query.studentId)
+        && here(e));
+    const book = rows.length ? seatBook(data()) : null;
+    return rows
+      .map((e) => enrollmentView(data(), e, book))
       .filter((e) => !q || [e.student?.name, e.student?.studentNo, e.section?.course.code, e.section?.course.title].some((v) => String(v || '').toLowerCase().includes(q)))
       .sort((a, b) => (query.status === 'waitlisted'
         ? a.sectionId.localeCompare(b.sectionId) || a.position - b.position // each section's queue in order
