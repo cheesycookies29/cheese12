@@ -297,9 +297,10 @@ test('demo: one RFQ with three quotations, an abstract awarded and a PO from it;
   await admin.post('/api/admin/auth/setup', { name: 'Ada Admin', username: 'admin', password: PW });
   await admin.post('/api/admin/demo');
   const d = env.db.data;
-  assert.equal(d.finRfqs.length, 1);
-  const [r] = d.finRfqs;
-  assert.equal(r.status, 'awarded');
+  // One RFQ awarded; the others at their stages (out for quotations, a draft, one cancelled).
+  assert.deepEqual(d.finRfqs.map((x) => x.status).sort(), ['awarded', 'cancelled', 'draft', 'issued']);
+  assert.ok(d.finRfqs.every((x) => x.demo));
+  const r = d.finRfqs.find((x) => x.status === 'awarded');
   assert.equal(r.quotes.length, 3);
   assert.equal(r.sentTo.length, 4);
   const [a] = d.finAbstracts;

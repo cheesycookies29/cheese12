@@ -1671,7 +1671,7 @@
   "user": "supply.demo",
   "url": "/finance/#/rfqs",
   "click": [
-   "tr[data-href] >> nth=0"
+   "tr[data-href]:has-text(\"Computer peripherals\") >> nth=0"
   ],
   "wait": 1000
  },
@@ -1680,7 +1680,7 @@
   "user": "supply.demo",
   "url": "/finance/#/rfqs",
   "click": [
-   "tr[data-href] >> nth=0",
+   "tr[data-href]:has-text(\"Computer peripherals\") >> nth=0",
    "a.list-item[href^='#/abstracts'] >> nth=0"
   ],
   "wait": 1000

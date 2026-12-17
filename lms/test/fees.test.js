@@ -612,8 +612,8 @@ test('demo: added, refreshed and removed with everything else, nothing left poin
   const paidReq = d().documentRequests.find((r) => r.status === 'processing');
   assert.equal(paidReq.paidVia, 'cashier');
   assert.ok(d().finReceipts.some((r) => r.no === paidReq.orNo && r.orderOfPaymentId === paidReq.orderId));
-  // One hold, and last term's officially enrolled: some of the waiting sheet's class are not (E3, E5).
-  assert.deepEqual(d().studentHolds.map((h) => [h.office, h.studentId]), [['Library', by('paolo.demo').id]]);
+  // Holds: the library's on Paolo, the accounting office's (one active, one lifted); last term's officially enrolled: some of the waiting sheet's class are not (E3, E5).
+  assert.deepEqual(d().studentHolds.map((h) => [h.office, h.studentId, h.status]), [['Library', by('paolo.demo').id, 'active'], ['Accounting', by('jerome.deguzman').id, 'active'], ['Accounting', by('shaira.rivera').id, 'lifted']]);
   const past = d().terms.find((t) => t.demo && t.demoKey === 'past');
   assert.ok(d().registrations.filter((r) => r.termId === past.id && r.status === 'enrolled').length > 20);
   const rafael = ops.find((o) => o.studentId === by('rafael.demo').id);

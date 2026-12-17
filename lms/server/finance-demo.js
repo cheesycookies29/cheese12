@@ -15,6 +15,7 @@ import { addRfqDemo } from './finance-rfq.js';
 import { statementsDemo } from './finance-statements.js';
 import { addCashReportsDemo } from './finance-cash-reports.js';
 import { addPlanningDemo, addRealignmentDemo } from './finance-planning-demo.js';
+import { addOfficesDemo, addThisMonthDemo } from './finance-demo-more.js';
 
 // The demo certifies before its papers are attached (server/finance-routing.js adds them, then records Box C as it was).
 const DEMO_PAPERS = 'The signed supporting papers are with the paper voucher.';
@@ -138,13 +139,20 @@ export function addFinanceDemo(data, ctx) {
   const staffU = userBy('staff.demo', 'Nestor Abello');
   const people = {
     lorna: empCard(cash, 'Cashier III', 'ACCT', { kind: 'officer', bond: { amount: 150000, expires: `${Y + 1}-06-30`, policy: 'BTr-FB-2025-0331' } }),
-    edgar: empCard(sup, 'Supply Officer III', 'ADM', { kind: 'officer', bond: { amount: 100000, expires: `${Y + 1}-06-30`, policy: 'BTr-FB-2025-0332' } }),
+    edgar: empCard(sup, 'Supply Officer III', 'ADM', { kind: 'officer', bond: { amount: 100000, expires: `${Y + 1}-06-30`, policy: 'BTr-FB-2025-0332' }, bankName: 'LANDBANK', bankAccount: '1702-6631-04' }),
     maria: userBy('teacher.demo', 'Maria Santos') && empCard(userBy('teacher.demo', 'Maria Santos'), 'Associate Professor II', 'CCS'),
     juan: userBy('jdelacruz.demo', 'Juan Dela Cruz') && empCard(userBy('jdelacruz.demo', 'Juan Dela Cruz'), 'Instructor III', 'CCS', { bankName: 'LANDBANK', bankAccount: '1702-7741-30' }),
     leo: userBy('lmercado.demo', 'Leo Mercado') && empCard(userBy('lmercado.demo', 'Leo Mercado'), 'Laboratory custodian', 'CCS'),
     ramon: userBy('rvillareal.demo', 'Ramon Villareal') && empCard(userBy('rvillareal.demo', 'Ramon Villareal'), 'Dean, College of Agriculture', 'CA'),
     rosa: userBy('registrar.demo', 'Rosa Villanueva') && empCard(userBy('registrar.demo', 'Rosa Villanueva'), 'Registrar III', 'REG'),
     nestor: staffU && empCard(staffU, 'Administrative Aide (driver)', 'ADM'),
+    // The finance officers and the requesting offices' people, each accountable for something (My accountabilities).
+    teresita: empCard(acct, 'Chief Accountant', 'ACCT'),
+    ramil: empCard(bud, 'Budget Officer III', 'ADM'),
+    alicia: empCard(head, 'University President', 'OP'),
+    elena: userBy('dean.demo', 'Elena Cruz') && empCard(userBy('dean.demo', 'Elena Cruz'), 'Dean, College of Computing Studies', 'CCS'),
+    josefina: userBy('hr.demo', 'Josefina Dimaculangan') && empCard(userBy('hr.demo', 'Josefina Dimaculangan'), 'HR Management Officer', 'ADM', { bankName: 'LANDBANK', bankAccount: '1702-6630-18' }),
+    benjamin: userBy('payroll.demo', 'Benjamin Soriano') && empCard(userBy('payroll.demo', 'Benjamin Soriano'), 'Accountant II (payroll)', 'ACCT', { kind: 'officer', bond: { amount: 100000, expires: `${Y + 1}-06-30`, policy: 'BTr-FB-2025-0340' } }),
   };
   const custodian = (k) => people[k] || people.edgar;
 
@@ -155,14 +163,19 @@ export function addFinanceDemo(data, ctx) {
     ['Toyota Hilux 4x4 service vehicle (SAA 1234)', '10606010', 1650000, '2021-03-05', 1, 'nestor'], ['Kubota farm tractor L4508', '10605040', 1250000, '2019-08-20', 1, 'ramon'],
     ['Desktop computer, Core i5, 16GB, 24" monitor', '10605030', 55000, '2023-06-01', 6, 'leo'], ['Split-type air conditioner, 2.5 HP', '10605020', 68000, '2022-04-12', 2, 'rosa'],
     ['Conference table with 12 chairs', '10607010', 75000, '2020-02-03', 1, 'rosa'], ['Photocopier, heavy duty (old)', '10605020', 95000, '2014-05-20', 1, 'edgar'],
+    // In the custody of the finance officers and the offices' people (office: where it is used).
+    ['Fire-resistant steel vault, 1.2 m', '10605020', 86500, '2016-03-01', 1, 'lorna', 'ACCT'], ['Laptop computer, Core i5, 8GB RAM, 512GB SSD', '10605030', 52000, '2024-02-15', 1, 'teresita', 'ACCT'],
+    ['Desktop computer, Core i7, 16GB, 27" monitor', '10605030', 58000, '2023-09-11', 1, 'ramil', 'ADM'], ['Toyota Innova 2.8 (SAB 5678), the President\'s service vehicle', '10606010', 1450000, '2022-07-01', 1, 'alicia', 'OP'],
+    ['Interactive flat panel display, 75"', '10605030', 145000, '2024-06-20', 1, 'elena', 'CCS'], ['Biometric attendance system, 3 terminals', '10605030', 96000, '2022-10-05', 1, 'josefina', 'ADM'],
+    ['Document scanner, duplex, 60 ppm', '10605020', 58500, '2024-05-10', 1, 'benjamin', 'ACCT'], ['Platform weighing scale, 300 kg', '10605020', 52000, '2021-11-08', 1, 'edgar', 'ADM'],
   ];
   const lines = [];
   const items = [];
-  for (const [description, code, cost, acquired, qty, who] of OLD) {
+  for (const [description, code, cost, acquired, qty, who, office] of OLD) {
     for (let n = 0; n < qty; n++) {
       const life = { 10604010: 30, 10604020: 30, 10606010: 7, 10605040: 10, 10605030: 5, 10605020: 5, 10607010: 10 }[code];
       const dep = depreciation({ cost, residual: round2(cost * 0.05), lifeYears: life, acquired }, last).accumulated;
-      items.push({ description: qty > 1 ? `${description} (unit ${n + 1})` : description, code, cost, acquired, depBooked: dep, who });
+      items.push({ description: qty > 1 ? `${description} (unit ${n + 1})` : description, code, cost, acquired, depBooked: dep, who, office });
     }
   }
   const byCode = {};
@@ -179,9 +192,12 @@ export function addFinanceDemo(data, ctx) {
   lines.push({ code: '30101010', credit: net });
   A.post('/api/finance/journals', { date: `${Y}-01-01`, fund: '01', journal: 'GJ', particulars: `Beginning balances of property, plant and equipment as of January 1, ${Y}`, lines, post: true });
   A.post('/api/finance/journals', { date: `${Y}-01-01`, fund: '05', journal: 'GJ', particulars: `Beginning balance of cash in bank (special trust fund) as of January 1, ${Y}`, lines: [{ code: '10102020', debit: 2500000 }, { code: '30101010', credit: 2500000 }], post: true });
-  const registered = items.map((i) => ({ ...i, rec: S.post('/api/finance/property', { type: 'ppe', code: i.code, description: i.description, cost: i.cost, acquired: i.acquired, fund: '01', depBooked: i.depBooked, office: i.code === '10605040' ? 'CA' : i.code === '10605030' ? 'CCS' : 'ADM' }) }));
-  for (const i of [['Steel filing cabinet, 4 drawers', '10406010', 12500, '2023-08-14'], ['Steel filing cabinet, 4 drawers', '10406010', 12500, '2023-08-14'], ['LCD projector, 4000 lumens', '10405030', 28000, '2024-01-22']]) {
-    registered.push({ who: 'rosa', semi: true, rec: S.post('/api/finance/property', { type: 'semi', description: i[0], code: i[1], cost: i[2], acquired: i[3], fund: '01', expensed: true, office: 'REG' }) });
+  const registered = items.map((i) => ({ ...i, rec: S.post('/api/finance/property', { type: 'ppe', code: i.code, description: i.description, cost: i.cost, acquired: i.acquired, fund: '01', depBooked: i.depBooked, office: i.office || (i.code === '10605040' ? 'CA' : i.code === '10605030' ? 'CCS' : 'ADM') }) }));
+  for (const i of [['Steel filing cabinet, 4 drawers', '10406010', 12500, '2023-08-14'], ['Steel filing cabinet, 4 drawers', '10406010', 12500, '2023-08-14'], ['LCD projector, 4000 lumens', '10405030', 28000, '2024-01-22'],
+    // Semi-expendable property on an ICS: the cashier's money counter, an HR laptop, the dean's printer; two old office chairs (worn out, disposed of this year).
+    ['Money counting machine with counterfeit detector', '10405020', 18500, '2024-03-05', 'lorna', 'ACCT'], ['Laptop computer, Core i3, 8GB RAM (HR records)', '10405030', 38500, '2024-08-19', 'josefina', 'ADM'],
+    ['Color laser printer, A4', '10405030', 24800, '2025-02-10', 'elena', 'CCS'], ['Office chair, high-back, swivel', '10406010', 6500, '2017-06-15', 'edgar', 'ADM'], ['Office chair, high-back, swivel', '10406010', 6500, '2017-06-15', 'edgar', 'ADM']]) {
+    registered.push({ who: i[4] || 'rosa', semi: true, rec: S.post('/api/finance/property', { type: 'semi', description: i[0], code: i[1], cost: i[2], acquired: i[3], fund: '01', expensed: true, office: i[5] || 'REG' }) });
   }
   // Issue what is in use to its custodians (the old photocopier stays in the supply office).
   for (const r of registered) {
@@ -243,6 +259,8 @@ export function addFinanceDemo(data, ctx) {
     });
     if (w % 2 === 0) receipt(d, 'Aling Nena\'s Canteen', [{ itemId: fee('Canteen rental'), amount: 20000, description: 'Canteen rental for the month' }]);
     if (w === 3) receipt(d, 'Pili Farmers Association', [{ itemId: fee('Sale of farm produce'), amount: 38500, description: 'Palay, 55 cavans' }]);
+    // Employees buy the demonstration farm's milled rice at the cashier (their receipts: My accountabilities).
+    if (w === 3) for (const [k, sacks] of [['alicia', 2], ['teresita', 1], ['ramil', 1], ['elena', 1], ['benjamin', 1]].filter(([k]) => people[k])) receipt(d, people[k].name, [{ itemId: fee('Sale of farm produce'), amount: 1450 * sacks, description: `Milled rice from the demonstration farm, ${sacks} sack${sacks > 1 ? 's' : ''} (50 kg)` }], { payorCardId: people[k].id });
     rcdAndDeposit(d, addDays(d, 1) > end ? null : addDays(d, 1));
   }
   if (carlo) receipt(end, carlo.name, [{ itemId: fee('Certification fee'), amount: 50 }, { itemId: fee('Transcript of records'), amount: 150 }], { studentId: carlo.id });
@@ -261,7 +279,7 @@ export function addFinanceDemo(data, ctx) {
 
   // ----- Procurement planning: the CSE price list, the offices' PPMPs and the APP (finance-planning-demo.js) -----
   const officeUser = (k) => (people[k] && data.users.find((u) => u.id === people[k].userId)) || sup;
-  const plan = addPlanningDemo({ Y, S, H, as, sup, it, data, start, amended: at(0.15), users: { CCS: officeUser('maria'), CA: officeUser('ramon'), REG: officeUser('rosa'), ADM: officeUser('nestor'), LIB: userBy('gaquino.demo', 'Grace Aquino'), CBM: userBy('lgonzales.demo', 'Liza Gonzales') } });
+  const plan = addPlanningDemo({ Y, S, H, as, sup, it, data, start, amended: at(0.15), users: { CCS: officeUser('maria'), CA: officeUser('ramon'), REG: officeUser('rosa'), ADM: officeUser('nestor'), LIB: userBy('gaquino.demo', 'Grace Aquino'), CBM: userBy('lgonzales.demo', 'Liza Gonzales'), ACCT: officeUser('benjamin'), HR: officeUser('josefina'), DEAN: officeUser('elena') } });
   const planned = (office, items) => items.map((i) => ({ ...i, ppmpKey: plan.key(office, i.description || Object.values(it).find((x) => x.id === i.itemId)?.description) })); // each line from the office's PPMP
 
   // ----- Procurement 1: office supplies, on time, paid by MDS check -----
@@ -404,11 +422,15 @@ export function addFinanceDemo(data, ctx) {
 
   addSemiDemo({ S, data, people, at }); // semi-expendable: returns, a re-issue, an IIRUSP waiting for approval
 
-  // ----- Taxes withheld: remitted for every month before last -----
+  // ----- Each office's and person's records during the year (finance-demo-more.js) -----
+  const more = { data, A, B, C, S, H, as, card, people, al, sp, it, s, at, start, end, today, Y, addDays, planned, bank05, papers: DEMO_PAPERS, cashierId: cash.id, nextCheck: (n) => (n === undefined ? check : (check = n)) };
+  addOfficesDemo(more);
+
+  // ----- Taxes withheld: remitted for every month through last month -----
   const taxMonths = [...new Set(data.finDvs.filter((d) => d.status === 'paid' && d.taxTotal).map((d) => `${d.fund}|${month(d.paidDate)}`))];
   for (const k of taxMonths) {
     const [fund, m] = k.split('|');
-    if (m >= lastMonth) continue;
+    if (m > lastMonth) continue; // last month's too, by the 10th: this month's are still to remit
     const [y, mm] = m.split('-').map(Number);
     const due = `${mm === 12 ? y + 1 : y}-${String(mm === 12 ? 1 : mm + 1).padStart(2, '0')}-10`;
     C.post('/api/finance/remittances', { month: m, fund, date: due > end ? end : due, ref: fund === '01' ? `TRA-${m.replace('-', '')}-01` : `eFPS-${m.replace('-', '')}-${fund}` });
@@ -417,9 +439,13 @@ export function addFinanceDemo(data, ctx) {
   // ----- Financial statements: the beginning balances are opening entries -----
   statementsDemo({ data, A, Y });
   addCashReportsDemo(data, { A, C, today }); // Cash reports: the MDS account, a cancelled check, a certified RCI, an ACIC
+  // ----- This month, after the cash reports are certified (finance-demo-more.js) -----
+  addThisMonthDemo(more);
   // ----- Budget realignments: one approved, one waiting for the head (finance-planning-demo.js) -----
   addRealignmentDemo({ Y, B, H, from: al.he, to: al.ga, date: end });
 
   // Mark everything made here as demo data.
   for (const k of FIN_ARRAYS) for (const x of data[k]) if (!before[k].has(x.id)) x.demo = true;
+  // Requests and RFQs are listed newest first: each was made on its own day, not all at once now.
+  for (const k of ['finPrs', 'finRfqs']) for (const x of data[k]) if (x.demo && x.date) x.createdAt = new Date(`${x.date}T09:00:00`).toISOString();
 }

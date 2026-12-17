@@ -142,6 +142,14 @@ export function addFeesDemo(data, ctx) {
     // ----- A hold: the library, on Paolo (his certificate is ready, but cannot be released yet) -----
     const paolo = student('paolo.demo');
     if (paolo) R.post('/api/holds', { studentId: paolo.id, office: 'Library', reason: 'Two overdue books from the main library (borrowed last term)' });
+    // The accounting office's: one still active (a dormitory fee unpaid), one lifted once paid.
+    const jerome = student('jerome.deguzman');
+    if (jerome) A.post('/api/holds', { studentId: jerome.id, office: 'Accounting', reason: 'Dormitory fee for November unpaid (₱1,500.00). Pay at the cashier.' });
+    const shaira = student('shaira.rivera');
+    if (shaira) {
+      const h = A.post('/api/holds', { studentId: shaira.id, office: 'Accounting', reason: 'Unpaid balance for a lost laboratory multimeter (₱850.00).' });
+      A.post(`/api/holds/${h.id}/lift`, { note: 'Paid at the cashier; cleared by the accounting office.' });
+    }
 
     // ----- UniFAST's validation of the TES grantee (a made-up file) -----
     if (camille?.studentNo) {

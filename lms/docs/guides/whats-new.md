@@ -9,6 +9,9 @@ order: 2
 
 ## December 2026
 
+### A fuller demo school (17 December)
+- **Finance:** every Finance screen of the demo school now has records at their usual stages. Last month's taxes are remitted and this month's are still to remit; cash advances settled with their liquidations and refunds, and others still out; a trust fund (07) with bid securities and a scholarship grant, collected and deposited; obligation requests and vouchers in draft and cancelled; the dean's, HR's and payroll's offices with their own PPMP lines, purchase requests, requisitions, property and receipts; RFQs out for quotations, in draft and cancelled; unserviceable chairs reported and approved for destruction; and two student holds from the accounting office, one lifted. See [Cashier](cashier), [Accountant](accountant), [Supply officer](supply-officer) and [Employee](employee).
+
 ### Dashboards, after review: one rule for dates, your whole day on the home page, actions on what you saw (17 December)
 **Dates and words**
 - **One rule for dates on every dashboard:** amber when something is due today or in the next 7 days, red once its date has passed; work due today is not late yet (it says *due today*, in amber). Work that is only old, a plan over its allocation or collections short of the target are plain. Every line says how long first, then what it counts from (*25 days · since 22 November*, *in 21 days · closes 7 January*, *filed 13 December*), and its side sheet says the same. Dates and times are Philippine time, whatever your computer is set to.
