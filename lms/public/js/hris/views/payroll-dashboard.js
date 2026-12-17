@@ -6,7 +6,7 @@ import { api } from '../../api.js';
 import { ctx } from '../../shell.js';
 import { html, mount, money, fmtTime, fmtMinutes } from '../../ui.js';
 import { can } from '../state.js';
-import { dash, head, grid, col, rail, sheet, group, line, empty, passedOn, note, block, val, say, rows, dates, bars, fold, btn, kv, panel, wireLayers, plural, dueWords, daysBetween } from '../../dash.js';
+import { dash, head, grid, col, rail, sheet, group, line, empty, passedOn, note, block, val, say, rows, dates, bars, fold, btn, kv, panel, wireLayers, loadingSheet, failedSheet, plural, dueWords, daysBetween } from '../../dash.js';
 import { dm, wdm, range, dayList, listWords, greeting, firstName } from './day-words.js';
 
 // The payroll desk: prepares payroll and does not run HR (approve leave, edit records). Administrators and HR
@@ -77,8 +77,43 @@ function runPanel(r, d) {
   });
 }
 
+// A remittance's own side sheet: its pesos by agency, its due date, and the run it comes from.
+const remitTitle = (x) => (x.name
+  ? `${x.name} ${x.agencies.length === 1 && x.agencies[0].agency === 'BIR' ? 'tax' : 'contributions and taxes'} to remit`
+  : `${MONTHS[Number(x.periodEnd.slice(5, 7)) - 1]} contributions and taxes to remit`);
+function remitPanel(x, r) {
+  const late = x.daysLeft < 0;
+  return panel({
+    id: `remit-${x.runId}`,
+    fig: money(x.total),
+    title: remitTitle(x),
+    why: late ? `Due on ${dm(x.due)}: ${plural(-x.daysLeft, 'day')} ago.` : `Due on ${dm(x.due)}, ${dueWords(x.daysLeft)}.`,
+    whyLate: late,
+    context: x.paid ? 'The payroll is paid, so it can be remitted now.' : 'It is remitted once the payroll is paid: the run goes through Finance first.',
+    body: html`
+      <h3>To remit</h3>
+      ${rows(x.agencies.map((g) => ({ title: g.agency, n: money(g.total) })))}
+      <h3>From the payroll</h3>
+      ${kv([
+        ['Run', r ? runTitle(r) : x.name || range(x.periodStart, x.periodEnd)],
+        r && ['Net pay', money(r.totals?.netPay)],
+        r && ['Where it stands', standing(r)],
+      ])}
+      ${say("The lists by agency are on the run's Remittances tab.")}`,
+    foot: html`${btn('Open the run', { href: r ? `#/payroll/${r.id}` : '#/payroll' })}${btn('Close', { second: true, attrs: 'data-close' })}`,
+  });
+}
+
 export async function payrollDashboardView(el, _params, query) {
-  const d = await api.get('/api/hris/payroll/dashboard');
+  const title = `${greeting()}, ${firstName()}`;
+  mount(el, loadingSheet(title, { context: 'Payroll' }));
+  let d;
+  try {
+    d = await api.get('/api/hris/payroll/dashboard');
+  } catch (err) {
+    mount(el, failedSheet(title, err.message, { context: 'Payroll' }));
+    return () => {};
+  }
   const today = d.date;
   const late = [];
   const waiting = [];
@@ -93,17 +128,16 @@ export async function payrollDashboardView(el, _params, query) {
     });
     (r.daysPast > 0 ? late : waiting).push(l);
   }
+  const remitPanels = [];
   for (const x of d.remit.filter((g) => g.daysLeft <= 7)) {
     const r = d.runs.find((y) => y.id === x.runId);
-    if (r) panelRuns.set(r.id, panelRuns.get(r.id) || r);
+    remitPanels.push(remitPanel(x, r));
     const l = line({
       fig: money(x.total),
-      title: x.name
-        ? `${x.name} ${x.agencies.length === 1 && x.agencies[0].agency === 'BIR' ? 'tax' : 'contributions and taxes'} to remit`
-        : `${MONTHS[Number(x.periodEnd.slice(5, 7)) - 1]} contributions and taxes to remit`,
+      title: remitTitle(x),
       detail: `${x.name ? `To ${listWords(x.agencies.map((g) => g.agency))}` : `From ${range(x.periodStart, x.periodEnd)}`}${x.paid ? '' : ', once the run has gone through Finance'}`,
       when: x.daysLeft < 0 ? plural(-x.daysLeft, 'day') : dueWords(x.daysLeft), whenNote: `due ${dm(x.due)}`, tone: x.daysLeft < 0 ? 'late' : 'soon',
-      opens: r ? `run-${r.id}` : '', href: r ? '' : '#/payroll',
+      opens: `remit-${x.runId}`,
     });
     (x.daysLeft < 0 ? late : waiting).push(l);
   }
@@ -113,13 +147,6 @@ export async function payrollDashboardView(el, _params, query) {
       fig: money(r.totals.netPay), title: `${bonus(r) ? r.name : `${runTitle(r)} payroll`} to send to Finance`,
       detail: 'Finalized · next: prepare the obligation request',
       when: r.daysSince != null ? plural(r.daysSince, 'day') : '', whenNote: r.daysSince != null ? 'since it was finalized' : '', tone: r.daysSince > 7 ? 'soon' : '', opens: `run-${r.id}`,
-    }));
-  }
-  for (const h of d.latest?.checks.held || []) {
-    waiting.push(line({
-      fig: money(h.amount), title: `Deduction held back for ${flip(h.name)}`,
-      detail: `${h.deduction}, skipped in ${runTitle(d.latest)}${h.reason ? `: ${h.reason.replace(/^./, (c) => c.toLowerCase())}` : ''}`,
-      when: 'to check', href: `#/payroll/${d.latest.id}`,
     }));
   }
   if (d.latest && !panelRuns.has(d.latest.id)) panelRuns.set(d.latest.id, d.latest);
@@ -135,7 +162,7 @@ export async function payrollDashboardView(el, _params, query) {
   };
   const hrLines = [
     p.pendingRequests.length ? line({ fig: plural(p.pendingRequests.length, 'request'), title: 'Leave inside the period, not decided', detail: p.pendingRequests.map((x) => `${x.name}, ${range(x.startDate, x.endDate)}`).join(' · '), when: 'with HR', quiet: true, href: can('leave.manage') ? '#/leave' : '#/dtr' }) : '',
-    p.noRecord.length ? line({ fig: plural(p.noRecord.length, 'day'), title: 'Scheduled days with no record', detail: `${peopleOn(p.noRecord)} · unpaid unless HR corrects them`, when: 'with HR', quiet: true, href: `#/dtr?from=${p.start}&to=${today}` }) : '',
+    p.noRecord.length ? line({ fig: plural(p.noRecord.length, 'day'), title: 'Scheduled days with no record', detail: `${peopleOn(p.noRecord)} · unpaid unless corrected`, when: 'with HR', quiet: true, href: `#/dtr?from=${p.start}&to=${today}` }) : '',
     p.openEntries ? line({ fig: plural(p.openEntries, 'day'), title: 'Days still clocked in, with no clock out', detail: 'Counted once the time out is recorded', when: 'with HR', quiet: true, href: `#/dtr?from=${p.start}&to=${today}` }) : '',
   ].filter(Boolean);
   const open = p.run ? html`<strong>The run for ${range(p.start, p.end)} is ${p.run.status === 'draft' ? 'a draft' : 'finalized'}.</strong>` : html`<strong>${range(p.start, p.end)} is still open:</strong> work day ${p.workDayNo} of ${p.workDays}.`;
@@ -143,7 +170,7 @@ export async function payrollDashboardView(el, _params, query) {
   const items = late.length + waiting.length;
   const runsN = new Set([...d.drafts, ...d.notSent].map((r) => r.id)).size;
   const remitN = d.remit.filter((g) => g.daysLeft <= 7).length;
-  const sum = [[runsN && plural(runsN, 'payroll'), remitN && plural(remitN, 'remittance')].filter(Boolean).join(' and '), late.length ? `${late.length} past their date` : ''].filter(Boolean).join(' · ');
+  const sum = [[runsN && plural(runsN, 'payroll'), remitN && plural(remitN, 'remittance')].filter(Boolean).join(' and '), late.length ? `${late.length} late` : ''].filter(Boolean).join(' · ');
 
   // Rail: deadlines, the latest payroll, what to check in it, what to remit.
   const nextRemit = d.remit.find((g) => g.daysLeft >= 0);
@@ -158,17 +185,21 @@ export async function payrollDashboardView(el, _params, query) {
   const P = d.previous;
   const change = L && P ? pct(L.totals.netPay, P.totals.netPay) : null;
   const absentMore = L && P ? Math.round((L.checks.absentDays - P.checks.absentDays) * 100) / 100 : 0;
-  const latestBlock = L ? block({ title: 'Latest payroll', total: runTitle(L), link: { href: `#/payroll/${L.id}`, label: 'Open the run' } },
-    val(money(L.totals.netPay), `net, ${plural(L.totals.employees, 'employee')}`),
-    say(`${P ? `${change === 0 ? 'The same as' : `${change < 0 ? 'Down' : 'Up'} ${Math.abs(change)}% from`} ${runTitle(P)} (${money(P.totals.netPay)})${absentMore ? `: ${plural(Math.abs(absentMore), 'more day')} absent`.replace('more day', absentMore > 0 ? 'more day' : 'fewer day') : ''}. ` : ''}Gross ${money(L.totals.grossPay)}, deductions ${money(L.totals.totalDeductions)}.`)) : '';
   const c = L?.checks;
+  // Deductions held back come first: each is a sum someone still owes (the run's side sheet lists them too).
   const checkRows = c ? [
+    ...c.held.map((h) => ({ title: `Deduction held back for ${flip(h.name)}`, detail: `${h.deduction}${h.reason ? `: ${h.reason.replace(/^./, (x) => x.toLowerCase())}` : ''}`, n: money(h.amount), href: `#/payroll/${L.id}` })),
     c.absentDays && { title: 'Absences without pay', detail: plural(c.absentEmployees, 'employee'), n: plural(c.absentDays, 'day'), href: `#/payroll/${L.id}` },
     c.unapprovedOvertimeMinutes && { title: 'Overtime worked, not approved', detail: `${plural(c.overtimeEmployees, 'employee')} · not paid until HR approves`, n: fmtMinutes(c.unapprovedOvertimeMinutes), href: `#/payroll/${L.id}` },
     c.noBankAccount.length && { title: 'No bank account on record', detail: [...new Set(c.noBankAccount.map((x) => x.appointment || 'No appointment'))].join(', '), n: plural(c.noBankAccount.length, 'employee'), href: `#/payroll/${L.id}` },
     c.chargedToLeave.days && { title: 'Charged to vacation leave', detail: `Tardiness and undertime of ${plural(c.chargedToLeave.employees, 'employee')}`, n: plural(c.chargedToLeave.days, 'day'), href: `#/payroll/${L.id}` },
   ].filter(Boolean) : [];
-  const checkBlock = checkRows.length ? block({ title: 'To check in it' }, rows(checkRows)) : '';
+  // What to check in the latest payroll: folded under it (rarely needed every day; keeps the page short).
+  const checkFold = checkRows.length ? fold({ label: 'To check in it', n: plural(checkRows.length, 'thing') }, rows(checkRows)) : '';
+  const latestBlock = L ? block({ title: 'Latest payroll', total: runTitle(L), link: { href: `#/payroll/${L.id}`, label: 'Open the run' } },
+    val(money(L.totals.netPay), `net, ${plural(L.totals.employees, 'employee')}`),
+    say(`${P ? `${change === 0 ? 'The same as' : `${change < 0 ? 'Down' : 'Up'} ${Math.abs(change)}% from`} ${runTitle(P)} (${money(P.totals.netPay)})${absentMore ? `: ${plural(Math.abs(absentMore), 'more day')} absent`.replace('more day', absentMore > 0 ? 'more day' : 'fewer day') : ''}. ` : ''}Gross ${money(L.totals.grossPay)}, deductions ${money(L.totals.totalDeductions)}.`),
+    checkFold) : '';
   const remitBlock = d.remit.length ? block({ title: 'To remit', link: L ? { href: `#/payroll/${L.id}`, label: 'Remittance lists' } : null },
     ...d.remit.map((g) => fold({ label: g.name || range(g.periodStart, g.periodEnd), detail: html`<span class="${g.daysLeft < 0 ? 't-flag' : ''}">${g.daysLeft < 0 ? `${plural(-g.daysLeft, 'day')} late` : `due ${dm(g.due)}`}</span>`, n: money(g.total) },
       rows(g.agencies.map((a) => ({ title: a.agency, n: money(a.total) })))))) : '';
@@ -182,17 +213,17 @@ export async function payrollDashboardView(el, _params, query) {
 
   const freq = d.payFrequency === 'monthly' ? 'paid once a month' : 'paid twice a month';
   mount(el, dash(
-    head({ title: `${greeting()}, ${firstName()}`, context: ['Payroll', ctx.info?.campusName, freq, `as of ${fmtTime(d.asOf)}, ${wdm(today)}`].filter(Boolean).join(' · ') }),
+    head({ title, context: ['Payroll', ctx.info?.campusName, freq, `as of ${fmtTime(d.asOf)}, ${wdm(today)}`].filter(Boolean).join(' · ') }),
     grid(
       col(
         sheet({ title: 'Waiting for you', sum, amounts: true, wide: true, span: '' },
-          group('Past their date', late, { late: true }),
+          group('Late', late, { late: true }),
           group(late.length ? 'Waiting' : '', waiting),
           items ? '' : empty('Nothing waits for you.', ` The next deadline is the end of the period, ${range(p.start, p.end)}, on ${dm(p.end)}.`),
           hrLines.length ? passedOn(html`${open} Before you compute it, HR has:`, hrLines) : html`<hr class="t-sheet-rule" />${note(html`<span>${open} Nothing from HR is outstanding for it so far.</span>`, { late: false })}`),
         yearBlock),
-      rail(deadlines, latestBlock, checkBlock, remitBlock)),
-    [...panelRuns.values()].map((r) => runPanel(r, d))));
+      rail(deadlines, latestBlock, remitBlock)),
+    [...panelRuns.values()].map((r) => runPanel(r, d)), remitPanels));
   const layers = wireLayers(el, { query });
   return () => layers();
 }

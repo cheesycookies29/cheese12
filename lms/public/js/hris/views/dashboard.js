@@ -3,26 +3,32 @@
 // The payroll staff's dashboard (same route, chosen by permission) is payroll-dashboard.js.
 import { api } from '../../api.js';
 import { ctx } from '../../shell.js';
-import { html, mount, fmtTime, toast } from '../../ui.js';
+import { html, mount, fmtTime, toast, confirmDialog } from '../../ui.js';
 import { can } from '../state.js';
 import { viewAttachment } from '../attachments.js';
-import { dash, head, grid, col, rail, sheet, group, line, empty, passedOn, block, say, stats, rows, row, dates, meter, bars, fold, btn, kv, panel, wireLayers, plural, ageWords, dueWords, daysBetween } from '../../dash.js';
+import { dash, head, grid, col, rail, sheet, group, line, empty, passedOn, undoLine, block, say, stats, rows, row, dates, meter, bars, fold, btn, kv, panel, wireLayers, redraw, loadingSheet, failedSheet, plural, ageWords, dueWords, daysBetween } from '../../dash.js';
 import { payrollDashboardView, isPayrollDesk } from './payroll-dashboard.js';
 
 import { dm, wdm, range, greeting, firstName, minutes, listWords, typeWords, ukDates } from './day-words.js';
 
 const asked = (days) => (days <= 0 ? 'asked today' : days === 1 ? 'asked yesterday' : `asked ${plural(days, 'day')} ago`);
 
-// One leave, remote-work or MERF request: its line and its side sheet.
+// One leave, remote-work or attendance-correction (MERF) request: its line and its side sheet, which repeats
+// the line's figure and title ("4" · "Days of sick leave for Cecilia Navarro").
+const requestWhat = (r) => (r.kind === 'remote' ? 'remote work' : typeWords(r.typeName, true));
 function requestTitle(r) {
   if (r.kind === 'merf') return `Attendance correction for ${r.name}`;
-  const what = r.kind === 'remote' ? 'remote work' : typeWords(r.typeName, true);
-  return `${r.days === 1 ? 'Day' : 'Days'} of ${what} for ${r.name}`;
+  return `${r.days === 1 ? 'Day' : 'Days'} of ${requestWhat(r)} for ${r.name}`;
 }
+const requestFig = (r) => (r.kind === 'merf' ? '1' : r.days ?? '');
+// The same request in a sentence, names as on the record: "1 day of vacation leave for Mark Torres".
+const requestWords = (r) => (r.kind === 'merf' ? `the attendance correction for ${r.name}` : `${plural(r.days, 'day')} of ${requestWhat(r)} for ${r.name}`);
+// What the last Approve did, shown at the top of the sheet once the page is drawn again (and focused there).
+let lastDone = '';
 function requestLine(r, today) {
   const startsIn = daysBetween(today, r.startDate);
   return line({
-    fig: r.kind === 'merf' ? '1' : r.days ?? '',
+    fig: requestFig(r),
     title: requestTitle(r),
     where: 'Leave & approvals',
     detail: [r.office, r.kind === 'merf' ? `${r.no ? `${r.no}, ` : ''}${dm(r.startDate)}` : range(r.startDate, r.endDate), r.attachment ? 'medical certificate attached' : r.certificateRequired ? 'no medical certificate yet' : ''].filter(Boolean).join(' · '),
@@ -37,13 +43,14 @@ function requestPanel(r, today) {
   const own = r.employeeId && r.employeeId === ctx.info?.employee?.id;
   const when = r.kind === 'merf' ? '' : startsIn < 0 ? `It started ${plural(-startsIn, 'day')} ago.` : startsIn === 0 ? 'It starts today.' : startsIn === 1 ? 'Starts tomorrow.' : `Starts ${dueWords(startsIn)}.`;
   const reminded = r.escalatedAt ? ' It has been escalated for waiting.' : r.remindedAt ? `; a reminder reached you ${r.remindedAt.slice(0, 10) === today ? 'today' : `on ${dm(r.remindedAt.slice(0, 10))}`}.` : '.';
-  const why = `${when ? `${when} ` : ''}Asked ${r.filedOn ? `on ${dm(r.filedOn)}` : 'today'}${reminded}`.replace('..', '.');
+  // "Asked today" also when the record's date is later than today (a request is never filed in the future).
+  const why = `${when ? `${when} ` : ''}Asked ${r.filedOn && r.filedOn < today ? `on ${dm(r.filedOn)}` : 'today'}${reminded}`.replace('..', '.');
   const b = r.balance;
   const balance = b && r.kind === 'leave'
     ? html`<h3>${typeWords(r.typeName)} balance</h3>
       ${rows([{ title: 'After this leave', detail: `${plural(+(b.remaining + r.days).toFixed(3), 'day')} left now`, n: `${+b.remaining.toFixed(3)} of ${+b.credits.toFixed(3)} left`, cls: 'has-meter' }])}
       ${meter(Math.max(0, b.remaining), b.credits, `${+b.remaining.toFixed(3)} of ${+b.credits.toFixed(3)} days left after this leave`)}
-      ${say(b.remaining >= 0 ? `The balance covers all ${plural(r.days, 'day')}${b.paid ? ', so the leave is with pay' : ''}.` : `The balance is short by ${plural(+(-b.remaining).toFixed(3), 'day')}: those days would be without pay.`, b.remaining >= 0 ? '' : 'late')}`
+      ${say(b.remaining >= 0 ? `The balance covers ${r.days === 1 ? 'the day' : `all ${plural(r.days, 'day')}`}${b.paid ? ', so the leave is with pay' : ''}.` : `The balance is short by ${plural(+(-b.remaining).toFixed(3), 'day')}: those days would be without pay.`, b.remaining >= 0 ? '' : 'late')}`
     : '';
   const office = r.office
     ? r.colleagues === 0
@@ -64,13 +71,13 @@ function requestPanel(r, today) {
       ${office ? say(office) : ''}` : ''}`;
   return panel({
     id: `req-${r.id}`,
-    fig: r.kind === 'merf' ? '' : plural(r.days, 'day'),
-    title: r.kind === 'merf' ? `Attendance correction for ${r.name}` : `${r.kind === 'remote' ? 'Remote work' : typeWords(r.typeName)} for ${r.name}`,
+    fig: requestFig(r),
+    title: requestTitle(r),
     why,
     whyLate: r.kind !== 'merf' ? startsIn <= 1 : Boolean(r.escalatedAt),
     context: [r.position, r.office].filter(Boolean).join(' · '),
     body,
-    foot: html`${own ? '' : btn('Approve', { attrs: `data-approve="${r.id}"` })}${btn('Open in Leave & approvals', { href: '#/leave', second: !own })}`,
+    foot: html`${own ? '' : btn('Approve…', { attrs: `data-approve="${r.id}"` })}${btn('Open in Leave & approvals', { href: '#/leave', second: !own })}`,
   });
 }
 
@@ -78,12 +85,25 @@ export async function dashboardView(el, params, query) {
   // Payroll staff get their own dashboard on the same route (payroll-dashboard.js).
   if (isPayrollDesk()) return payrollDashboardView(el, params, query);
   let layers = null;
+  const title = `${greeting()}, ${firstName()}`;
   async function load(q) {
-    const d = await api.get('/api/hris/dashboard');
+    let d;
+    try {
+      d = await api.get('/api/hris/dashboard');
+    } catch (err) {
+      layers?.();
+      layers = null;
+      mount(el, failedSheet(title, err.message, { context: 'Human resources' }));
+      return;
+    }
     layers?.();
     render(d);
-    layers = wireLayers(el, { query: q, onClose: null });
+    lastDone = '';
+    // After an Approve the side sheet closes (its Back step first), then the router draws the page again,
+    // and the focus goes to the result line (dash.js redraw and focusResult).
+    layers = wireLayers(el, { query: q, onClose: () => changed && ((changed = false), redraw()) });
   }
+  let changed = false;
   function render(d) {
     const w = d.work || {};
     const t = d.today;
@@ -127,7 +147,7 @@ export async function dashboardView(el, params, query) {
       ? line({ fig: d.unlinked, title: `${d.unlinked === 1 ? 'Employee' : 'Employees'} without a sign-in account`, detail: 'No self-service for them yet: link a Learn account or create one from the record', quiet: true, href: '#/employees' })
       : '';
     const items = lateLines.length + waitLines.length;
-    const sum = [items ? `${plural(items, 'item')}${lateLines.length ? `, ${lateLines.length} overdue` : ''}` : '', setup ? `${plural(d.unlinked, 'account')} to set up` : ''].filter(Boolean).join(' · ');
+    const sum = [items ? `${plural(items, 'item')}${lateLines.length ? `, ${lateLines.length} late` : ''}` : '', setup ? `${plural(d.unlinked, 'account')} to set up` : ''].filter(Boolean).join(' · ');
     const next = [...(w.dueSoon || []).map((x) => ({ date: x.due, text: `${x.employee.name}'s ${x.ruleName.toLowerCase()} on ${dm(x.due)}` })), ...(d.upcoming || []).map((u) => ({ date: u.startDate, text: `${u.name} away from ${dm(u.startDate)}` }))].sort((a, b) => a.date.localeCompare(b.date))[0];
 
     // In today: who is not in yet past their start, who came in late, and who is not expected yet.
@@ -182,11 +202,12 @@ export async function dashboardView(el, params, query) {
       ].filter(Boolean).join(' '))) : '';
 
     mount(el, dash(
-      head({ title: `${greeting()}, ${firstName()}`, context: ['Human resources', ctx.info?.campusName, ctx.info?.branding?.termName, `as of ${fmtTime(d.asOf)}, ${wdm(today)}`].filter(Boolean).join(' · ') }),
+      head({ title, context: ['Human resources', ctx.info?.campusName, ctx.info?.branding?.termName, `as of ${fmtTime(d.asOf)}, ${wdm(today)}`].filter(Boolean).join(' · ') }),
       grid(
         col(
           sheet({ title: 'Waiting for you', sum, span: '' },
-            group('Overdue', lateLines, { late: true }),
+            lastDone ? undoLine(lastDone) : '',
+            group('Late', lateLines, { late: true }),
             group(lateLines.length ? 'Waiting' : '', waitLines),
             items ? '' : empty('Nothing waits for you.', next ? ` The next thing is ${next.text}.` : ' No request, due date, clearance or application is waiting.'),
             passedOn(html`<strong>Set-up, whenever there is time:</strong>`, setup ? [setup] : [])),
@@ -195,14 +216,23 @@ export async function dashboardView(el, params, query) {
       requests.map((r) => requestPanel(r, today))));
 
     // Approve from the side sheet (the Leave & approvals rule and check: POST /api/hris/requests/:id/approve).
+    // It asks first, naming who, what, the dates and the balance after; there is no undo.
     el.querySelectorAll('[data-approve]').forEach((b) => b.addEventListener('click', async () => {
       const r = requests.find((x) => x.id === b.dataset.approve);
+      const dates = r.startDate === r.endDate ? wdm(r.startDate) : `${wdm(r.startDate)} to ${wdm(r.endDate)}`;
+      const bal = r.balance && r.kind === 'leave'
+        ? r.balance.remaining >= 0
+          ? ` ${typeWords(r.typeName)} left after it: ${+r.balance.remaining.toFixed(3)} of ${plural(+r.balance.credits.toFixed(3), 'day')}.`
+          : ` The balance is short by ${plural(+(-r.balance.remaining).toFixed(3), 'day')}: those days would be without pay.`
+        : '';
+      const ok = await confirmDialog(`Approve ${requestWords(r)}, ${r.kind === 'merf' ? `for ${dates}` : dates}?${bal} ${r.firstName || r.name} is told at once, and it goes into the attendance record.`, { confirmLabel: 'Approve', danger: false, title: r.kind === 'merf' ? 'Approve attendance correction' : `Approve ${r.kind === 'remote' ? 'remote work' : 'leave'}` });
+      if (!ok) return;
       b.disabled = true;
       try {
         await api.post(`/api/hris/requests/${r.id}/approve`, {});
-        toast(`Approved: ${requestTitle(r).toLowerCase().replace(/^./, (c) => c.toUpperCase())}. ${r.firstName || r.name} is told.`);
-        layers?.close();
-        await load({});
+        lastDone = `Approved: ${requestWords(r)}. ${r.firstName || r.name} is told.`;
+        changed = true;
+        layers?.close(); // onClose draws the page again once the side sheet's step has gone
       } catch (err) {
         toast(err.message, 'error');
         b.disabled = false;
@@ -210,6 +240,7 @@ export async function dashboardView(el, params, query) {
     }));
     el.querySelectorAll('[data-cert]').forEach((b) => b.addEventListener('click', () => viewAttachment(`/api/hris/requests/${b.dataset.cert}/attachment`).catch((err) => toast(err.message, 'error'))));
   }
+  mount(el, loadingSheet(title, { context: 'Human resources' }));
   await load(query);
   return () => layers?.();
 }

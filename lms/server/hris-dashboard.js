@@ -153,6 +153,10 @@ export function plantillaAt(data, campusId) {
 }
 
 // ---------- Payroll ----------
+// The payslip's reason for a held deduction, in a clerk's words: the law's acronym ("(GAA)", the General
+// Appropriations Act that sets the net-pay floor) is left out on the dashboard.
+const plainReason = (reason = '') => String(reason || '').replace(/\s*\(GAA\)/g, '');
+
 // What a run remits, by agency: the same lines as the run's Remittances tab (payroll-gov.js remittanceGroups).
 export function remitByAgency(run) {
   const by = {};
@@ -212,7 +216,7 @@ export function runChecks(run) {
     unapprovedOvertimeMinutes: sum((p) => p.attendance?.unapprovedOvertimeMinutes), overtimeEmployees: ot.length,
     noBankAccount: noBank.map((p) => ({ name: p.employee.name, appointment: p.employee.appointment || '' })),
     nothingDue: slips.filter((p) => !p.grossPay).length,
-    held: slips.filter((p) => (p.skippedDeductions || []).length).flatMap((p) => p.skippedDeductions.map((d) => ({ employeeId: p.employeeId, name: p.employee.name, deduction: d.name, amount: d.amount || 0, reason: d.reason || '' }))),
+    held: slips.filter((p) => (p.skippedDeductions || []).length).flatMap((p) => p.skippedDeductions.map((d) => ({ employeeId: p.employeeId, name: p.employee.name, deduction: d.name, amount: d.amount || 0, reason: plainReason(d.reason) }))),
     chargedToLeave: { employees: slips.filter((p) => p.leave?.chargedToLeaveDays).length, days: r2(sum((p) => p.leave?.chargedToLeaveDays)) },
   };
 }
@@ -350,7 +354,7 @@ export function myDay(data, { emp, today, now, settings, assessor = null }) {
 
   const requests = data.requests.filter((r) => r.employeeId === emp.id).sort((a, b) => String(b.filedAt || b.submittedAt || b.createdAt || '').localeCompare(String(a.filedAt || a.submittedAt || a.createdAt || '')));
   const reqView = (r) => r && ({
-    id: r.id, kind: r.kind, status: r.status, typeName: r.kind === 'remote' ? 'Remote work' : r.kind === 'merf' ? 'Attendance correction (MERF)' : data.leaveTypes.find((t) => t.id === r.leaveTypeId)?.name || 'Leave',
+    id: r.id, kind: r.kind, status: r.status, typeName: r.kind === 'remote' ? 'Remote work' : r.kind === 'merf' ? 'Missing time entries' : data.leaveTypes.find((t) => t.id === r.leaveTypeId)?.name || 'Leave',
     startDate: r.startDate || r.date, endDate: r.endDate || r.date, days: r.days ?? null, filedOn: String(r.submittedAt || r.filedAt || '').slice(0, 10),
     decidedOn: String(r.decidedAt || '').slice(0, 10), decidedByName: r.decidedByName || '', waitingDays: waitingOf(r, today)?.days ?? null, no: r.no || '',
   });
