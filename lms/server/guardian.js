@@ -188,6 +188,60 @@ export function registerGuardianRoutes(route, ctx, { standing, resultFor, isOpen
     return out;
   });
 
+  // The guardian's home (the day sheet): everything about every linked student in one answer, each part only
+  // when that student's link shares it (and its module is on for guardians), exactly as the student's page does.
+  route('GET', '/api/guardian/home', 'guardian', ({ user, campusId }) => {
+    const d = data();
+    const termId = d.settings.currentTermId;
+    const term = findById(d.terms, termId) || null;
+    const children = guardianChildren(d, user.id).map(({ link, student }) => {
+      const views = allowedViews(link);
+      const has = (v) => views.includes(v);
+      const classes = classesIn(student.id, termId);
+      const out = { student: studentCard(student), relationship: link.relationship, views };
+      if (has('enrollment')) {
+        const mine = d.enrollments.filter((e) => e.studentId === student.id && e.termId === termId);
+        const inClass = mine.filter((e) => IN_CLASS.includes(e.status));
+        out.enrollment = {
+          classes: inClass.length,
+          units: inClass.reduce((n, e) => n + (findById(d.courses, e.courseId)?.units || 0), 0),
+          requests: mine.filter((e) => ['pending', 'waitlisted'].includes(e.status)).map((e) => {
+            const v = enrollmentView(d, e);
+            return { id: v.id, status: v.status, statusLabel: v.statusLabel, position: v.position, createdAt: v.createdAt, section: v.section, history: (v.history || []).map((h) => ({ at: h.at, status: h.status })) };
+          }),
+        };
+      }
+      if (has('schedule')) out.schedule = classes.map(({ s }) => sectionView(d, s));
+      if (has('grades')) {
+        const rows = classes.map(({ s }) => {
+          const st = standing(s.id, student.id);
+          return { class: sectionView(d, s), percent: st.percent, scored: Object.values(st.scores).filter((r) => r.score != null).length, total: st.total };
+        });
+        const percents = rows.map((r) => r.percent).filter((p) => p != null);
+        // Last term: the average of its final grades.
+        const finished = d.enrollments.filter((e) => e.studentId === student.id && e.status === 'completed' && e.finalGrade != null && e.termId !== termId);
+        const last = finished.map((e) => findById(d.terms, e.termId)).filter((t) => t && (!term?.startDate || (t.startDate || '') < term.startDate)).sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''))[0];
+        const grades = last ? finished.filter((e) => e.termId === last.id).map((e) => Number(e.finalGrade)) : [];
+        out.grades = { average: percents.length ? round1(percents.reduce((a, b) => a + b, 0) / percents.length) : null, lastTerm: grades.length ? { name: last.name, average: round1(grades.reduce((a, b) => a + b, 0) / grades.length) } : null, classes: rows };
+      }
+      if (has('attendance')) {
+        const per = classes.map(({ s }) => ({ sectionId: s.id, class: sectionView(d, s), ...attendanceOf(s.id, student.id) }));
+        const sum = (k) => per.reduce((n, x) => n + x.summary[k], 0);
+        const counted = sum('present') + sum('late') + sum('absent');
+        out.attendance = { present: sum('present'), late: sum('late'), absent: sum('absent'), excused: sum('excused'), meetings: counted + sum('excused'), rate: counted ? Math.round(((sum('present') + sum('late')) / counted) * 100) : null, classes: per };
+      }
+      if (has('activities')) out.activities = classes.map(({ s }) => ({ class: sectionView(d, s), items: activitiesOf(s.id, student.id) }));
+      return out;
+    });
+    const eventsOn = moduleOn(d.modules, 'news', 'guardian');
+    return {
+      term: term ? { id: term.id, name: term.name, startDate: term.startDate, endDate: term.endDate, enrollEnd: term.enrollEnd || '' } : null,
+      today: ctx.today(), now: nowLocal(), passingGrade: d.settings.passingGrade, absenceAlert: Number(d.settings.learn?.absenceAlert) || 3,
+      children,
+      events: eventsOn ? (ctx.upcomingEvents?.(campusId, 'guardian') || []).slice(0, 6) : [],
+    };
+  });
+
   // ----- Students: who can see their records -----
   route('GET', '/api/my/guardians', 'student', ({ user }) =>
     data().guardianLinks

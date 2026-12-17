@@ -1,13 +1,20 @@
+// Learn home: the day sheet (css/dashboard.css, js/dash.js). A student's sheet is "To do" by date with what each
+// activity is worth in the margin, then what waits with the school; a teacher's is the student work waiting for
+// her, with how long it has waited, and today's roll (taken in a side sheet). Parents and guardians: guardian.js.
 import { api } from '../../api.js';
-import { html, mount, fmtDate, timeAgo, dueText } from '../../ui.js';
-import { pageHead, ctx } from '../../shell.js';
+import { html, raw, mount, fmtDate, money } from '../../ui.js';
+import { ctx } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { formatTime } from '/shared/schedule.js';
 import { has, isTeacher, classLabel } from '../common.js';
+import {
+  dash, head, grid, col, rail, sheet, group, line, empty, clear, passedOn, undoLine, block, say, stats, rows, dates, bars, fold, btn, kv, panel,
+  layerHref, wireLayers, ageWords, dueWords, plural, daysBetween,
+} from '../../dash.js';
 
-const kindIcon = (a) => (a.kind === 'quiz' ? 'quiz' : 'task');
 export const activityHref = (a) => (a.kind === 'quiz' ? `#/quizzes/${a.id}` : `#/assignments/${a.id}`);
 
+// Class tiles (My classes).
 export function classTiles(classes, progress = {}) {
   return html`<div class="tiles">${classes.map((c) => {
     const p = progress[c.id];
@@ -20,64 +27,571 @@ export function classTiles(classes, progress = {}) {
   })}</div>`;
 }
 
+// News & events (portal and admin panel).
 export const dateBox = (ymd) => {
   const d = new Date(`${ymd}T00:00:00`);
   return html`<div class="date-box"><b>${d.toLocaleDateString('en-PH', { month: 'short' })}</b><span>${d.getDate()}</span></div>`;
 };
-
 export const eventWhen = (e) => `${fmtDate(e.startDate)}${e.endDate && e.endDate !== e.startDate ? ` – ${fmtDate(e.endDate)}` : ''}${e.startTime ? ` · ${formatTime(e.startTime)}${e.endTime ? `–${formatTime(e.endTime)}` : ''}` : ''}`;
 
-export async function homeView(el) {
-  const d = await api.get('/api/home');
-  const first = ctx.user.name.split(' ')[0];
-  const hour = new Date().getHours();
-  const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const teacher = isTeacher();
-  const weekday = new Date().getDay();
-  const todays = d.classes
-    .flatMap((c) => c.meetings.filter((m) => m.day === weekday).map((m) => ({ ...m, c })))
-    .sort((a, b) => a.start.localeCompare(b.start));
-  const overdue = d.due.filter((a) => a.overdue).length;
+// ---------- words for dates and times (local 'YYYY-MM-DD' and 'YYYY-MM-DDTHH:MM' from the server) ----------
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const dow = (ymd) => new Date(`${ymd.slice(0, 10)}T00:00:00Z`).getUTCDay();
+const dayNo = (ymd) => Number(ymd.slice(8, 10));
+const monthOf = (ymd) => MONTHS[Number(ymd.slice(5, 7)) - 1];
+export const dayName = (ymd) => DAYS[dow(ymd)];
+export const shortDay = (ymd) => DAYS[dow(ymd)].slice(0, 3);
+export const dayMonth = (ymd) => `${dayNo(ymd)} ${monthOf(ymd)}`; // 22 November
+export const longDate = (ymd) => `${dayName(ymd)} ${dayMonth(ymd)}`; // Tuesday 22 December
+const shortDate = (ymd) => `${shortDay(ymd)} ${dayNo(ymd)} ${monthOf(ymd).slice(0, 3)}`; // Tue 22 Dec
+export const time = (hhmm) => formatTime(hhmm);
+// 9:00 to 10:30 AM; 11:00 AM to 1:00 PM
+export const timeRange = (a, b) => {
+  const [x, y] = [time(a), time(b)];
+  return x.slice(-2) === y.slice(-2) ? `${x.slice(0, -3)} to ${y}` : `${x} to ${y}`;
+};
+// today, tomorrow, yesterday, on Monday (this week), on Tuesday 22 December
+export const dayWord = (today, ymd) => {
+  const n = daysBetween(today, ymd.slice(0, 10));
+  if (n === 0) return 'today';
+  if (n === 1) return 'tomorrow';
+  if (n === -1) return 'yesterday';
+  if (n < -1 && n > -7) return `on ${dayName(ymd)}`;
+  if (n > 1 && n < 7) return `on ${dayName(ymd)}`;
+  return `on ${longDate(ymd)}`;
+};
+export const daysAgo = (today, ymd) => {
+  const n = daysBetween(ymd.slice(0, 10), today);
+  return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${plural(n, 'day')} ago`;
+};
+const numberWord = (n) => (['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][n] || String(n));
+export const pct = (n) => `${Number(n).toLocaleString('en-PH', { maximumFractionDigits: 1 })}%`;
+export const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+export const listWords = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+export const shortId = (id) => String(id).replace(/[^a-z0-9]/gi, '').slice(0, 10);
+export const greeting = (now) => {
+  const h = Number(now.slice(11, 13));
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+};
+// "as of 8:40 AM, Thursday 17 December"
+export const asOf = (now) => `as of ${time(now.slice(11, 16))}, ${longDate(now)}`;
 
-  mount(el, html`
-    ${pageHead(`${hello}, ${first}`, html`${new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric' })}${d.term ? ` · ${d.term.name}` : ''}`)}
-    ${d.requests.length ? html`<div class="notice">${icon('clipboard')}<p><strong>Waiting on enrollment:</strong> ${d.requests.map((e, i) => html`${i ? ', ' : ''}${e.section.course.code} ${e.section.name} (${e.statusLabel.toLowerCase()}${e.position ? `, #${e.position}` : ''})`)}. <a href="#/enroll/mine">See my enrollment</a></p></div>` : ''}
-
-    <div class="cols wide-left">
-      <div class="stack">
-        ${has('assignments') ? (teacher
-          ? html`<section class="card"><div class="card-head"><h2>${icon('inbox')} To grade</h2></div>
-              ${d.toGrade.length ? html`<div class="list">${d.toGrade.map((a) => html`<a class="list-item" href="${a.kind === 'quiz' ? `#/quizzes/${a.id}/results` : `#/assignments/${a.id}`}">
-                <span class="item-ic warn">${icon(kindIcon(a))}</span><span class="grow"><strong>${a.title}</strong><small>${a.class?.course.code} ${a.class?.name} · ${a.waiting} waiting</small></span>${icon('chevronRight')}</a>`)}</div>`
-                : html`<p class="muted">All caught up. Nothing waiting to be scored.</p>`}</section>`
-          : html`<section class="card"><div class="card-head"><h2>${icon('checkCircle')} To do ${d.due.length ? html`<span class="badge ${overdue ? 'red' : 'brand'}">${d.due.length}</span>` : ''}</h2></div>
-              ${d.due.length ? html`<div class="list">${d.due.map((a) => html`<a class="list-item" href="${activityHref(a)}">
-                <span class="item-ic ${a.overdue ? 'danger' : a.kind === 'quiz' ? 'info' : ''}">${icon(kindIcon(a))}</span>
-                <span class="grow"><strong>${a.title}</strong><small>${a.class?.course.code} · ${a.kind === 'quiz' ? `Quiz${a.quiz?.timeLimit ? `, ${a.quiz.timeLimit} min` : ''}` : 'Assignment'} · ${a.points} pts</small></span>
-                <span class="badge ${a.overdue ? 'red' : 'gray'}">${dueText(a.dueAt, a.kind === 'quiz' ? 'Closes' : 'Due')}</span></a>`)}</div>`
-                : html`<p class="muted">You're all caught up.</p>`}
-              ${d.upcoming?.length ? html`<h3>Opening soon</h3><div class="list">${d.upcoming.map((a) => html`<a class="list-item" href="${activityHref(a)}"><span class="item-ic">${icon('clock')}</span><span class="grow"><strong>${a.title}</strong><small>${a.class?.course.code} · opens ${dueText(a.opensAt, '').trim()}</small></span></a>`)}</div>` : ''}
-            </section>`) : ''}
-        <section>
-          <div class="card-head"><h2>${icon('book')} ${teacher ? 'Sections you teach' : 'Your classes'}</h2><a href="#/classes">All ${icon('chevronRight', 14)}</a></div>
-          ${d.classes.length ? classTiles(d.classes, d.progress) : html`<div class="card empty">${icon('book', 36)}<p>${teacher ? 'No sections are assigned to you this term yet.' : 'You are not enrolled in any classes this term yet.'}</p>
-            ${!teacher && has('enrollment') ? html`<a class="btn primary" href="#/enroll">Browse open sections</a>` : ''}</div>`}
-        </section>
-      </div>
-      <div class="stack">
-        <section class="card"><div class="card-head"><h2>${icon('clock')} Today</h2>${has('schedule') ? html`<a href="#/schedule">Week ${icon('chevronRight', 14)}</a>` : ''}</div>
-          ${todays.length ? html`<div class="list">${todays.map((m) => html`<a class="list-item" href="#/classes/${m.c.id}"><span class="item-ic">${icon('cap')}</span><span class="grow"><strong>${classLabel(m.c)}</strong><small>${formatTime(m.start)}–${formatTime(m.end)}${m.c.room ? ` · ${m.c.room}` : ''}</small></span></a>`)}</div>`
-            : html`<p class="muted">No classes today.</p>`}
-        </section>
-        ${has('news') ? html`<section class="card"><div class="card-head"><h2>${icon('calendar')} Upcoming events</h2><a href="${has('calendar') ? '#/calendar' : '#/news'}">${has('calendar') ? 'Calendar' : 'All'} ${icon('chevronRight', 14)}</a></div>
-          ${d.events?.length ? html`<div class="list">${d.events.map((e) => html`<div class="list-item">${dateBox(e.startDate)}<span class="grow"><strong>${e.title}</strong><small>${eventWhen(e)}${e.location ? ` · ${e.location}` : ''}</small></span></div>`)}</div>` : html`<p class="muted">No upcoming events.</p>`}
-        </section>
-        <section class="card"><div class="card-head"><h2>${icon('news')} School news</h2><a href="#/news">All ${icon('chevronRight', 14)}</a></div>
-          ${d.news?.length ? html`<div class="list">${d.news.map((n) => html`<a class="list-item" href="#/news"><span class="item-ic">${icon(n.pinned ? 'pin' : 'news')}</span><span class="grow"><strong>${n.title}</strong><small>${n.authorName} · ${timeAgo(n.createdAt)}${n.comments ? ` · ${n.comments} comment${n.comments === 1 ? '' : 's'}` : ''}</small></span></a>`)}</div>` : html`<p class="muted">No news yet.</p>`}
-        </section>` : ''}
-        ${has('announcements') ? html`<section class="card"><div class="card-head"><h2>${icon('megaphone')} Class announcements</h2></div>
-          ${d.announcements.length ? html`<div class="list">${d.announcements.map((a) => html`<a class="list-item" href="#/classes/${a.sectionId}/announcements"><span class="grow"><strong>${a.title}</strong><small>${a.class.course.code} · ${a.authorName} · ${timeAgo(a.createdAt)}</small></span></a>`)}</div>` : html`<p class="muted">No announcements yet.</p>`}
-        </section>` : ''}
-      </div>
-    </div>`);
+// Days without classes, merged when they follow each other: [{ date, until, titles }]
+export function noClassRuns(events = [], from, to) {
+  const days = events.filter((e) => e.noClasses).flatMap((e) => {
+    const out = [];
+    for (let d = e.startDate; d <= (e.endDate || e.startDate); d = shift(d, 1)) out.push({ date: d, title: e.title });
+    return out;
+  }).filter((x) => x.date >= from && (!to || x.date <= to)).sort((a, b) => a.date.localeCompare(b.date));
+  const runs = [];
+  for (const x of days) {
+    const last = runs.at(-1);
+    if (last && (last.until === x.date || shift(last.until, 1) === x.date)) {
+      last.until = x.date;
+      if (!last.titles.includes(x.title)) last.titles.push(x.title);
+    } else runs.push({ date: x.date, until: x.date, titles: [x.title] });
+  }
+  return runs;
 }
+function shift(ymd, n) {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+// A run of days without classes as a date row: "No classes", "Thursday and Friday, Christmas Eve and Christmas Day".
+export const noClassRow = (r, title = 'No classes') => ({
+  date: r.date,
+  title,
+  detail: `${r.until !== r.date ? `${dayName(r.date)}${daysBetween(r.date, r.until) === 1 ? ' and ' : ' to '}${dayName(r.until)}, ` : ''}${listWords(r.titles)}`,
+});
+
+// ---------- the view ----------
+export async function homeView(el) {
+  let layers = null;
+  let unwire = null;
+  let flash = null; // the undo line a saved roll leaves on the sheet
+  async function render() {
+    const d = await api.get('/api/home');
+    layers?.();
+    unwire?.();
+    const view = isTeacher() ? teacherHome(d, flash) : studentHome(d);
+    mount(el, view.page);
+    layers = wireLayers(el, { query: Object.fromEntries(new URLSearchParams(location.hash.split('?')[1] || '')), load: view.load || {} });
+    unwire = view.wire?.(el, { refresh: render, setFlash: (f) => (flash = f) }) || null;
+  }
+  await render();
+  return () => {
+    layers?.();
+    unwire?.();
+  };
+}
+
+// ================= Student =================
+function studentHome(d) {
+  const T = d.today;
+  const now = d.now;
+  const cls = (id) => d.classes.find((c) => c.id === id);
+  const first = ctx.user.name.split(' ')[0];
+  const me = d.me || {};
+
+  // The head: where to be next.
+  const nowClass = d.todays.find((m) => m.start <= now.slice(11) && m.end > now.slice(11));
+  const next = d.meetings.find((m) => m !== nowClass && (m.date > T || m.start > now.slice(11)));
+  const where = (m) => (cls(m.sectionId)?.room ? `, ${cls(m.sectionId).room}` : '');
+  const nextLine = nowClass
+    ? html`Now: <b>${classLabel(cls(nowClass.sectionId))}</b> until <b>${time(nowClass.end)}</b>${where(nowClass)}`
+    : next
+      ? html`${next.date === T ? '' : d.todays.length ? 'No more classes today. ' : 'No classes today. '}Next: <b>${classLabel(cls(next.sectionId))}</b>, ${next.date === T ? 'at' : `${dayWord(T, next.date)} at`} <b>${time(next.start)}</b>${where(next)}`
+      : '';
+
+  // ----- To do -----
+  const until = (a) => daysBetween(T, a.dueAt.slice(0, 10));
+  const quizBits = (a) => [a.quiz?.timeLimit ? `${a.quiz.timeLimit} minutes` : 'no time limit', a.quiz?.attempts ? plural(a.quiz.attempts, 'attempt') : 'any number of attempts'];
+  const what = (a) => (a.kind === 'quiz' ? ['quiz', ...quizBits(a)].join(', ') : `${(a.typeName || 'activity').toLowerCase()} to hand in`);
+  const panelId = (a) => `act-${shortId(a.id)}`;
+  const late = d.due.filter((a) => a.overdue);
+  const dated = d.due.filter((a) => !a.overdue && a.dueAt);
+  const soonest = dated[0];
+  const dueLine = (a) => line({
+    fig: `${a.points} pts`, title: a.title, where: classLabel(a.class), detail: what(a), opens: panelId(a),
+    when: a.overdue ? `${plural(-until(a), 'day')} late` : a.dueAt ? dueWords(until(a)) : 'open now',
+    whenNote: a.dueAt ? `${a.overdue ? 'was due' : a.kind === 'quiz' ? 'closes' : 'due'} ${shortDate(a.dueAt)}, ${time(a.dueAt.slice(11, 16))}` : 'no due date',
+    tone: a.overdue ? 'late' : a === soonest && until(a) <= 7 ? 'soon' : '',
+  });
+  const notOpen = d.upcoming.map((a) => line({
+    fig: `${a.points} pts`, title: a.title, where: classLabel(a.class), quiet: true, one: true, href: activityHref(a),
+    detail: [...(a.kind === 'quiz' ? quizBits(a) : [(a.typeName || 'activity').toLowerCase()]), 'not open yet'].join(', ').replace(/, not open yet$/, ' · not open yet'),
+    when: dueWords(daysBetween(T, a.opensAt.slice(0, 10))), whenNote: `opens ${shortDate(a.opensAt)}, ${time(a.opensAt.slice(11, 16))}`,
+  }));
+  const week = dated.filter((a) => until(a) <= 7);
+  const later = [...d.due.filter((a) => !a.overdue && (!a.dueAt || until(a) > 7))];
+  const points = d.due.reduce((s, a) => s + (Number(a.points) || 0), 0);
+  const sum = d.due.length ? `${plural(d.due.length, 'activity', 'activities')}, ${plural(points, 'point')} · ${late.length ? `${late.length} past the due date` : 'nothing is overdue'}` : '';
+
+  // ----- With the school -----
+  const toPay = [];
+  const waitFor = [];
+  for (const r of d.documents || []) {
+    const age = daysBetween(r.createdAt ? localDay(r.createdAt) : T, T);
+    const name = `${r.typeLabel}${r.copies > 1 ? `, ${r.copies} copies` : ''}`;
+    if (r.status === 'requested') {
+      toPay.push(line({
+        fig: money(r.order?.total ?? r.fee), title: `${name}: pay at the cashier`, where: 'Registrar', one: true, href: '/academic/#/me/requests',
+        detail: r.order ? `order of payment ${r.order.no} · prepared once you pay` : 'the registrar issues the order of payment', when: ageWords(age), whenNote: 'since you asked',
+      }));
+    } else if (r.status === 'ready') {
+      toPay.push(line({ fig: '', title: `${name}: ready for release`, where: 'Registrar', one: true, href: '/academic/#/me/requests', detail: `${r.refNo} · claim it at the registrar's office`, when: ageWords(age), whenNote: 'since you asked' }));
+    } else {
+      waitFor.push(line({ fig: '', title: `${name}: ${r.statusLabel.toLowerCase()}`, where: 'Registrar', quiet: true, one: true, href: '/academic/#/me/requests', detail: `${r.refNo} · the registrar prepares it next`, when: ageWords(age), whenNote: 'since you asked' }));
+    }
+  }
+  if (d.fees?.assessed && d.fees.balance > 0) {
+    toPay.unshift(line({
+      fig: money(d.fees.balance), title: 'Tuition and fees: pay at the cashier', where: 'Cashier', one: true, href: '/academic/#/me/assessment',
+      detail: `${d.fees.statusLabel}${d.fees.order ? ` · order of payment ${d.fees.order.no}` : ''}`, when: d.fees.paid ? `${money(d.fees.paid)} paid` : '',
+    }));
+  }
+  for (const e of d.requests) {
+    const age = daysBetween(localDay(e.createdAt), T);
+    const s = e.section;
+    waitFor.push(line({
+      fig: `${plural(s.course.units, 'unit')}`, title: `${s.course.code} ${s.name}: your enrollment request`, where: 'Registrar', quiet: true, one: true, href: '#/enroll/mine',
+      detail: `${s.course.title}${s.schedule ? `, ${s.schedule}` : ''} · ${e.status === 'waitlisted' ? `number ${e.position} on the waitlist` : `asked ${dayMonth(localDay(e.createdAt))}`}`,
+      when: ageWords(age), whenNote: e.status === 'waitlisted' ? 'on the waitlist' : 'with the registrar', tone: age >= 14 ? 'late' : '',
+    }));
+  }
+  const checkingBy = Object.entries(groupBy(d.checking || [], (x) => x.sectionId));
+  for (const [id, items] of checkingBy) {
+    const c = cls(id);
+    waitFor.push(line({
+      fig: plural(items.length, 'item'), title: 'Handed in, being checked', where: c ? classLabel(c) : '', quiet: true, one: true, href: `#/classes/${id}/activities`,
+      detail: listWords(items.map((x) => x.title)), when: c?.teacher ? `with ${c.teacher.name}` : '',
+    }));
+  }
+  const schoolIntro = toPay.length && waitFor.length
+    ? html`<strong>With the school.</strong> ${numberWord(toPay.length)} thing${toPay.length === 1 ? '' : 's'} for you to do; the rest you only wait for.`
+    : toPay.length ? html`<strong>With the school.</strong> ${numberWord(toPay.length)} thing${toPay.length === 1 ? '' : 's'} for you to do.`
+      : html`<strong>With the school.</strong> You only wait for these.`;
+
+  const nothing = !d.due.length && !d.upcoming.length;
+  const nextThing = next ? ` Your next class is ${classLabel(cls(next.sectionId))}, ${dayWord(T, next.date)} at ${time(next.start)}.` : '';
+  const todo = sheet({ title: 'To do', sum, amounts: true },
+    group('Past the due date, still accepted', late.map(dueLine), { late: true }),
+    group('Due in the next week', week.map(dueLine)),
+    group(week.length || late.length ? 'Later' : 'Coming up', [...later.map(dueLine), ...notOpen]),
+    nothing && !d.classes.length ? empty('You are not in a class this term.', has('enrollment') ? html` <a href="#/enroll">Enrollment</a> shows the classes you can ask for.` : ' The registrar enrolls you in your classes.') : '',
+    nothing && d.classes.length ? empty('Nothing to do.', `${has('assignments') ? ' No activity is open in your classes.' : ''}${nextThing}`) : '',
+    passedOn(schoolIntro, [...toPay, ...waitFor]));
+
+  // ----- How you're doing -----
+  const figs = [];
+  const words = [];
+  if (d.average !== undefined) {
+    figs.push({ value: d.average == null ? '—' : pct(d.average), label: 'running grade' });
+    if (d.average == null) words.push('No work is scored yet.');
+    else if (d.lastTerm) {
+      const diff = Math.round((d.average - d.lastTerm.average) * 10) / 10;
+      words.push(diff === 0 ? `The same as last term's ${pct(d.lastTerm.average).slice(0, -1)}.` : `${diff > 0 ? 'Up' : 'Down'} ${Math.abs(diff)} points from last term's ${pct(d.lastTerm.average).slice(0, -1)}.`);
+    }
+  }
+  if (d.attendance) {
+    const a = d.attendance;
+    figs.push({ value: a.rate == null ? '—' : `${a.rate}%`, label: 'attendance' });
+    if (!a.meetings) words.push('No attendance is taken yet.');
+    else if (!a.absent && !a.late) words.push(`Present at all ${a.meetings} meetings, never late.`);
+    else words.push(`Present at ${a.present + a.late} of ${a.meetings} meetings${a.late ? `, late ${times(a.late)}` : ''}${a.absent ? `, absent ${times(a.absent)}` : ''}.`);
+  }
+  if (d.fees?.assessed) {
+    figs.push({ value: money(d.fees.balance), label: 'to pay this term' });
+    const units = d.classes.reduce((n, c) => n + (Number(c.course.units) || 0), 0);
+    if (d.fees.net === 0 && d.fees.fhe > 0) words.push(`Tuition is free, and you are ${d.fees.statusLabel.toLowerCase()} for ${plural(units, 'unit')}.`);
+    else words.push(`${d.fees.statusLabel} for ${plural(units, 'unit')}.`);
+  } else if (d.fees && d.classes.length) words.push(`${d.fees.statusLabel}.`);
+  const how = figs.length ? block({ title: 'How you\u2019re doing', id: 'how-h', link: has('grades') ? { href: '#/grades', label: 'Grades' } : null },
+    stats(figs, { three: figs.length === 3 }), words.length ? say(words.join(' ')) : '') : '';
+
+  // ----- Coming up: classes, days without classes, school dates, what opens -----
+  const horizon = shift(T, 14);
+  const seen = new Set();
+  const up = [];
+  for (const m of d.meetings) {
+    if (m.date > shift(T, 7) || seen.has(m.sectionId) || m === nowClass) continue;
+    seen.add(m.sectionId);
+    const c = cls(m.sectionId);
+    const again = d.meetings.find((x) => x.sectionId === m.sectionId && x.date > m.date && daysBetween(m.date, x.date) < 7);
+    up.push({ date: m.date, title: `${classLabel(c)}, ${c.course.title}`, detail: html`${daysBetween(T, m.date) <= 1 ? html`<span class="t-soon">${dayWord(T, m.date)}</span> · ` : ''}${timeRange(m.start, m.end)}${c.room ? `, ${c.room}` : ''}${again ? ` · again on ${dayName(again.date)}` : ''}` });
+  }
+  for (const r of noClassRuns(d.events || [], T, horizon)) up.push(noClassRow(r));
+  for (const e of (d.events || []).filter((x) => !x.noClasses && x.startDate <= horizon)) up.push({ date: e.startDate < T ? T : e.startDate, title: e.title, detail: [e.endDate && e.endDate !== e.startDate ? `to ${longDate(e.endDate)}` : '', e.startTime ? timeRange(e.startTime, e.endTime || e.startTime) : '', e.location].filter(Boolean).join(' · ') });
+  for (const a of d.upcoming.filter((x) => x.opensAt.slice(0, 10) <= horizon)) up.push({ date: a.opensAt.slice(0, 10), title: `${a.title} opens`, detail: `${classLabel(a.class)} · at ${time(a.opensAt.slice(11, 16))}` });
+  const coming = up.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5).map((x) => ({ ...x, sub: shortDay(x.date) }));
+  const comingBlock = coming.length ? block({ title: 'Coming up', id: 'up-h', link: has('schedule') ? { href: '#/schedule', label: 'Schedule' } : has('calendar') ? { href: '#/calendar', label: 'Calendar' } : null }, dates(coming)) : '';
+
+  // ----- From your teachers -----
+  const ann = (d.announcements || []).slice(0, 2);
+  const teachers = has('announcements') && ann.length ? block({ title: 'From your teachers', id: 'ann-h', link: has('news') ? { href: '#/news', label: 'School news' } : null },
+    rows(ann.map((a) => ({ title: a.title, href: `#/classes/${a.sectionId}/announcements`, detail: [a.class ? classLabel(a.class) : '', a.authorName, daysAgo(T, localDay(a.createdAt)), a.body?.length <= 60 ? `${a.body[0].toLowerCase()}${a.body.slice(1).replace(/\.$/, '')}` : ''].filter(Boolean).join(' · ') })))) : '';
+
+  // ----- Your classes -----
+  const graded = d.classes.filter((c) => d.progress[c.id]?.percent != null);
+  const below = graded.filter((c) => d.progress[c.id].percent < d.passingGrade);
+  const classBars = d.classes.length || d.requests.length ? block({ title: 'Your classes', total: has('grades') ? 'running grade' : '', id: 'cls-h', span: 't-s8', link: has('grades') ? { href: '#/grades', label: 'Grades' } : { href: '#/classes', label: 'My classes' } },
+    has('grades') ? say(`Passing is ${d.passingGrade}%. ${!graded.length ? 'No class has scored work yet.' : below.length ? `${listWords(below.map(classLabel))} ${below.length === 1 ? 'is' : 'are'} below it.` : graded.length === 1 ? 'Your class with scores is above it.' : `${graded.length === 2 ? 'Both' : 'All'} classes with scores are above it.`}`) : '',
+    html`<div style="margin-top:14px">${bars([
+      ...d.classes.map((c) => {
+        const p = d.progress[c.id] || {};
+        return { label: html`<a class="t-link" href="#/classes/${c.id}">${classLabel(c)}</a>`, detail: `· ${c.course.title}${p.total ? ` · ${p.scored ?? 0} of ${p.total} scored` : ''}`, value: p.percent ?? 0, shown: p.percent != null ? pct(p.percent) : 'no score yet', none: p.percent == null };
+      }),
+      ...d.requests.map((e) => ({ label: html`<strong>${e.section.course.code} ${e.section.name}</strong>`, detail: `· ${e.section.course.title} · ${e.status === 'waitlisted' ? 'on the waitlist' : 'waiting for the registrar'}`, value: 0, shown: 'not enrolled yet', none: true })),
+    ], { max: 100 })}</div>`,
+    has('grades') ? say('The running grade counts the work scored so far. Your teachers give the final grade.') : '') : '';
+
+  // ----- Side sheets: one per activity to do -----
+  const panels = d.due.map((a) => activityPanel(a, d, panelId(a)));
+
+  const page = dash(
+    head({ title: `${greeting(now)}, ${first}`, context: [me.program ? `${me.program} ${me.yearLevel || ''}`.trim() : '', ctx.info?.campusName, d.term?.name, asOf(now)].filter(Boolean).join(' · '), actions: nextLine ? html`<span class="t-clock">${nextLine}</span>` : '' }),
+    grid(col(todo, classBars), rail(how, comingBlock, teachers)),
+    panels);
+  return { page };
+}
+
+// What a student wants to know before starting: questions, time, attempts, results, weight; then the class's scores.
+function activityPanel(a, d, id) {
+  const T = d.today;
+  const c = a.class;
+  const quiz = a.kind === 'quiz';
+  const days = a.dueAt ? daysBetween(T, a.dueAt.slice(0, 10)) : null;
+  const closes = a.dueAt ? `${quiz ? 'Closes' : 'Due'} on ${longDate(a.dueAt)} at ${time(a.dueAt.slice(11, 16))}${days > 0 ? `, ${dueWords(days)}` : days === 0 ? ', today' : ''}.` : 'No due date.';
+  const lateRule = a.overdue ? ' It is past the due date; late work is still accepted.' : quiz ? ' It cannot be taken late.' : a.allowLate ? ' Late work is accepted.' : ' It cannot be handed in late.';
+  const results = { immediately: 'Shown as soon as you finish', after_close: a.dueAt ? `Shown after it closes, ${longDate(a.dueAt)}` : 'Shown after it closes', never: 'Your teacher shares them' }[a.quiz?.showResults] || '';
+  const weight = a.weight ? `${a.typeName || 'This type'}, ${a.weight}% of the class grade` : a.typeName;
+  const scores = d.scores?.[a.sectionId];
+  const percent = d.progress[a.sectionId]?.percent;
+  const body = html`
+    <h3>What it is</h3>
+    ${kv([
+      quiz && a.questionCount ? ['Questions', String(a.questionCount)] : null,
+      quiz ? ['Time', a.quiz?.timeLimit ? `${a.quiz.timeLimit} minutes, from the moment you start` : 'No time limit'] : null,
+      quiz ? ['Attempts', a.quiz?.attempts ? `${a.quiz.attempts}${a.quiz.attempts > 1 ? ': your best score counts' : ''}${a.attemptsUsed ? ` · ${a.attemptsUsed} used` : ''}` : 'As many as you like: your best score counts'] : null,
+      ['Points', String(a.points)],
+      quiz && results ? ['Results', results] : null,
+      weight ? ['Counts as', weight] : null,
+    ])}
+    ${scores ? html`<h3>Your scores in ${classLabel(c)} so far${percent != null ? ` · ${pct(percent)}` : ''}</h3>
+      ${scores.length ? rows(scores.map((s) => ({ title: s.title, detail: `${s.typeName}${s.inClass ? ', done in class' : ''}`, n: `${s.score} of ${s.points}` }))) : say('Nothing is scored yet in this class.')}` : ''}`;
+  return panel({
+    id, fig: `${a.points} pts`, title: a.title, why: `${closes}${lateRule}`, whyLate: a.overdue,
+    context: [`${classLabel(c)}, ${c.course.title}`, c.teacher?.name].filter(Boolean).join(' · '),
+    body,
+    foot: html`${btn(quiz ? (a.inProgress ? 'Go on with the quiz' : 'Start the quiz') : 'Open and hand in', { href: activityHref(a) })}${btn('Open the class', { href: `#/classes/${a.sectionId}`, second: true })}`,
+  });
+}
+
+// ================= Teacher =================
+function teacherHome(d, flash) {
+  const T = d.today;
+  const now = d.now;
+  const hhmm = now.slice(11, 16);
+  const cls = (id) => d.classes.find((c) => c.id === id);
+  const first = ctx.user.name.split(' ')[0];
+  const minutes = (a, b) => (Number(b.slice(0, 2)) * 60 + Number(b.slice(3, 5))) - (Number(a.slice(0, 2)) * 60 + Number(a.slice(3, 5)));
+
+  // ----- Submissions to grade, by class -----
+  const bySection = groupBy(d.toGrade, (a) => a.sectionId);
+  const grading = Object.entries(bySection).map(([id, list]) => {
+    const oldest = [...list].filter((a) => a.since).sort((a, b) => a.since.localeCompare(b.since))[0];
+    return { id, list: [...list].sort((a, b) => (a.since || '9').localeCompare(b.since || '9')), waiting: list.reduce((n, a) => n + a.waiting, 0), oldest, age: oldest ? daysBetween(oldest.since, T) : 0 };
+  }).sort((a, b) => b.age - a.age);
+  const gradeId = (g) => `grade-${shortId(g.id)}`;
+  const gradeLine = (g) => {
+    const c = cls(g.id);
+    const one = g.list.length === 1;
+    return line({
+      fig: g.waiting, title: g.waiting === 1 ? 'Submission to grade' : 'Submissions to grade', where: classLabel(c), opens: gradeId(g),
+      detail: one ? `${g.list[0].title}${g.oldest ? `, handed in on ${dayMonth(g.oldest.since)}` : ''}` : `in ${g.list.length} activities. The oldest, for ${g.oldest?.title}, was handed in on ${dayMonth(g.oldest.since)}.`,
+      when: ageWords(g.age), whenNote: g.waiting > 1 ? 'the oldest' : 'waiting', tone: g.age >= 14 ? 'late' : '',
+    });
+  };
+  const lateGrading = grading.filter((g) => g.age >= 14);
+  const otherGrading = grading.filter((g) => g.age < 14);
+
+  // ----- Today's rolls -----
+  const rollId = (r) => `roll-${shortId(r.sectionId)}`;
+  const untaken = (d.rolls || []).filter((r) => !r.taken && r.students);
+  const rollLine = (r, i) => {
+    const c = cls(r.sectionId);
+    const before = minutes(hhmm, r.start);
+    const during = r.start <= hhmm && r.end > hhmm;
+    const when = during ? 'now' : before > 0 ? (before <= 90 ? `in ${plural(before, 'minute')}` : `at ${time(r.start)}`) : `ended at ${time(r.end)}`;
+    return line({
+      fig: r.students, title: 'Students to mark on the roll', where: classLabel(c),
+      detail: `${c.course.title}, ${timeRange(r.start, r.end)}${c.room ? ` in ${c.room}` : ''}${r.lastDate ? ` · last taken ${dayWord(T, r.lastDate)}` : ' · not taken yet this term'}`,
+      when, tone: during || (before > 0 && before <= 60) ? 'soon' : before <= 0 ? 'late' : '',
+      action: btn('Take attendance', { href: layerHref(rollId(r)), second: i > 0, attrs: `data-opens="${rollId(r)}" aria-haspopup="dialog"` }),
+    });
+  };
+  const soonRoll = untaken.some((r) => (r.start <= hhmm && r.end > hhmm) || (minutes(hhmm, r.start) > 0 && minutes(hhmm, r.start) <= 60));
+
+  // ----- Missed rolls this week, scores to enter, drafts -----
+  const missed = Object.entries(groupBy(d.missedRolls || [], (m) => m.sectionId)).map(([id, list]) => line({
+    fig: list.length, title: list.length === 1 ? 'Roll not taken' : 'Rolls not taken', where: classLabel(cls(id)), href: `#/classes/${id}/attendance`,
+    detail: listWords(list.map((m) => `${dayName(m.date)} ${dayMonth(m.date)}`)), when: ageWords(daysBetween(list[0].date, T)), whenNote: list.length > 1 ? 'the first' : 'this week',
+  }));
+  const toScore = (d.activities || []).filter((a) => a.inClass && a.dueAt && a.dueAt <= now && a.scored < a.students).map((a) => line({
+    fig: a.students - a.scored, title: 'Scores to enter for work done in class', where: classLabel(cls(a.sectionId)), href: activityHref(a),
+    detail: `${a.title} · ${a.scored} of ${plural(a.students, 'student')} ${a.scored === 1 ? 'has' : 'have'} a score`, when: ageWords(daysBetween(a.dueAt.slice(0, 10), T)), whenNote: `done ${dayWord(T, a.dueAt)}`,
+  }));
+  const drafts = Object.entries(groupBy(d.drafts || [], (x) => x.sectionId)).map(([id, list]) => line({
+    fig: list.length, title: list.length === 1 ? 'Draft to publish' : 'Drafts to publish', where: classLabel(cls(id)),
+    href: list.length === 1 ? (list[0].kind === 'quiz' ? `#/quizzes/${list[0].id}/edit` : `#/assignments/${list[0].id}`) : `#/classes/${id}/activities`,
+    detail: `${list.length === 1 ? `${list[0].title}, ${plural(list[0].points, 'point')}` : listWords(list.map((x) => x.title))} · students cannot see ${list.length === 1 ? 'it' : 'them'} yet`,
+    when: list[0].dueAt ? `due ${dayMonth(list[0].dueAt)}` : '',
+  }));
+
+  // ----- Grade sheets -----
+  const sheets = d.gradeSheets || [];
+  const open = sheets.filter((s) => ['none', 'draft', 'returned'].includes(s.status));
+  const termEnded = d.term?.endDate && T > d.term.endDate;
+  const sheetLine = open.length ? line({
+    fig: open.length, title: open.length === 1 ? 'Grade sheet to submit' : 'Grade sheets to submit', quiet: !termEnded, one: true, href: '/academic/#/grade-sheets',
+    detail: `${listWords(open.map((s) => classLabel(cls(s.sectionId))))} · ${sheets.length - open.length ? `${sheets.length - open.length} of ${sheets.length} submitted` : 'none submitted'}`,
+    when: d.term?.endDate ? `term ${termEnded ? 'ended' : 'ends'} ${dayMonth(d.term.endDate)}` : '',
+  }) : '';
+
+  const waiting = [...otherGrading.map(gradeLine), ...missed, ...toScore, ...drafts];
+  const nothing = !lateGrading.length && !untaken.length && !waiting.length && !(termEnded && sheetLine);
+  const next = d.meetings.find((m) => m.date > T || m.start > hhmm);
+  const toGradeTotal = d.toGrade.reduce((n, a) => n + a.waiting, 0);
+  const sum = [toGradeTotal ? `${plural(toGradeTotal, 'submission')} to grade` : '', `${d.todays.length ? plural(d.todays.length, 'class', 'classes') : 'no class'} today`].filter(Boolean).join(' · ');
+  const flashLine = flash ? undoLine(flash.text, raw('<button type="button" class="t-link" data-undo>Undo</button>')) : '';
+  const body = sheet({ title: 'Waiting for you', sum },
+    group('Waiting more than two weeks', lateGrading.map(gradeLine), { late: true }),
+    untaken.length || flash ? html`<div class="t-group"><p class="t-cap">${soonRoll ? 'Now' : 'Today'}</p>${flashLine}${untaken.map(rollLine)}</div>` : '',
+    group('Waiting', waiting),
+    nothing ? empty('Nothing waits for you.', next ? ` Your next class is ${classLabel(cls(next.sectionId))}, ${dayWord(T, next.date)} at ${time(next.start)}.` : d.classes.length ? ' No class is coming up this term.' : ' You teach no class this term. The registrar assigns teachers to classes.') : '',
+    sheetLine && !termEnded ? passedOn(html`<strong>No grade sheet is due yet.</strong> The term ends on ${longDate(d.term.endDate)}:`, [sheetLine]) : '',
+    sheetLine && termEnded ? group('', [sheetLine]) : '',
+    !open.length && sheets.length ? clear(`Every grade sheet this term is submitted.`) : '');
+
+  // ----- Today -----
+  const todayRows = d.todays.map((m) => {
+    const c = cls(m.sectionId);
+    const t = time(m.start);
+    return { day: t.slice(0, -3), sub: t.slice(-2), time: true, done: m.end <= hhmm, title: `${classLabel(c)} · ${c.course.title}`, detail: [`until ${time(m.end)}`, c.room, plural(c.taken, 'student')].filter(Boolean).join(' · ') };
+  });
+  const missedCount = (d.missedRolls || []).length;
+  const rollWords = d.rolls && d.classes.length ? (missedCount ? `Attendance is missing for ${plural(missedCount, 'meeting')} this week.` : 'Attendance is in for every meeting this week.') : '';
+  const todayBlock = block({ title: 'Today', id: 'today-h', link: has('schedule') ? { href: '#/schedule', label: 'Schedule' } : null },
+    todayRows.length ? dates(todayRows) : next ? dates([{ date: next.date, sub: shortDay(next.date), title: `${classLabel(cls(next.sectionId))} · ${cls(next.sectionId).course.title}`, detail: `${dayWord(T, next.date).replace(/^on /, '')} · ${timeRange(next.start, next.end)}${cls(next.sectionId).room ? `, ${cls(next.sectionId).room}` : ''}` }]) : '',
+    say(`${todayRows.length ? (todayRows.length === 1 ? 'Your only class today.' : `${plural(todayRows.length, 'class', 'classes')} today.`) : next ? 'No classes today; your next one is above.' : 'No classes today.'} ${rollWords}`.trim()));
+
+  // ----- Your students -----
+  const am = d.attendanceMonth;
+  const below = (d.standing || []).flatMap((s) => s.below.map((b) => ({ ...b, sectionId: s.sectionId })));
+  const unscored = (d.standing || []).filter((s) => s.students > s.scored);
+  const studentStats = [];
+  if (am) studentStats.push(html`<div><span class="t-val">${am.rate == null ? '—' : pct(am.rate)}</span><p class="t-say">${am.marks ? `present this month: ${am.absent ? plural(am.absent, 'absence') : 'no absences'} and ${am.late ? `${am.late} late` : 'nobody late'} in ${am.marks} marks` : 'no attendance taken this month'}</p></div>`);
+  if (d.standing && d.standing.some((s) => s.students)) studentStats.push(html`<div><span class="t-val">${below.length}</span><p class="t-say">below the passing ${d.passingGrade}%${below.length ? `: ${below.slice(0, 2).map((b) => `${b.name}, ${classLabel(cls(b.sectionId))}, at ${pct(b.percent)}`).join('; ')}${below.length > 2 ? `; and ${below.length - 2} more` : ''}` : ''}</p></div>`);
+  const studentsBlock = studentStats.length && d.classes.length ? block({ title: 'Your students', id: 'std-h', link: { href: '#/classes', label: 'My classes' } },
+    html`<div class="t-stats">${studentStats}</div>`,
+    unscored.length ? say(unscored.map((s) => `${plural(s.students - s.scored, 'student')} in ${classLabel(cls(s.sectionId))} ${s.students - s.scored === 1 ? 'has' : 'have'} no score yet.`).join(' ')) : '') : '';
+
+  // ----- Closing in your classes -----
+  const horizon = shift(T, 14);
+  const closing = (d.activities || []).filter((a) => !a.inClass && a.open && a.dueAt && a.dueAt >= now && a.dueAt.slice(0, 10) <= horizon);
+  const byDate = groupBy(closing, (a) => a.dueAt.slice(0, 10));
+  const verb = (a) => (a.kind === 'quiz' ? 'closes' : 'is due');
+  const closeRows = Object.entries(byDate).map(([date, list]) => {
+    if (list.length === 1) {
+      const a = list[0];
+      return { date, title: `${a.title} ${verb(a)}`, detail: `${classLabel(cls(a.sectionId))} · ${a.handedIn} of ${a.students} ${a.kind === 'quiz' ? 'have taken it' : 'have handed it in'}` };
+    }
+    const sections = [...new Set(list.map((a) => a.sectionId))];
+    return sections.length === 1
+      ? { date, title: `${list.length} close in ${classLabel(cls(sections[0]))}`, detail: listWords(list.map((a) => a.title)) }
+      : { date, title: `${list.length} activities due`, detail: list.map((a) => `${a.title} (${classLabel(cls(a.sectionId))})`).join(', ') };
+  });
+  for (const r of noClassRuns(d.events || [], T, horizon)) closeRows.push(noClassRow(r));
+  for (const a of (d.activities || []).filter((x) => !x.open && x.opensAt && x.opensAt >= now && x.opensAt.slice(0, 10) <= horizon)) closeRows.push({ date: a.opensAt.slice(0, 10), title: `${a.title} opens`, detail: `${classLabel(cls(a.sectionId))} · ${a.dueAt ? timeRange(a.opensAt.slice(11, 16), a.dueAt.slice(11, 16)) : time(a.opensAt.slice(11, 16))}` });
+  const closeList = closeRows.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5).map((x) => ({ ...x, sub: shortDay(x.date) }));
+  const closingBlock = closeList.length ? block({ title: 'Closing in your classes', id: 'due-h', link: has('calendar') ? { href: '#/calendar', label: 'Calendar' } : null }, dates(closeList)) : '';
+
+  // ----- Handed in so far -----
+  const handedBars = (d.activities || []).length ? block({ title: 'Handed in so far', total: `by activity${d.standing ? ` · passing is ${d.passingGrade}%` : ''}`, id: 'in-h', span: 't-s8', link: { href: '#/classes', label: 'My classes' } },
+    d.classes.filter((c) => d.activities.some((a) => a.sectionId === c.id)).map((c) => {
+      const st = (d.standing || []).find((s) => s.sectionId === c.id);
+      const list = d.activities.filter((a) => a.sectionId === c.id && (a.open || a.handedIn || (a.dueAt && a.dueAt < now)));
+      if (!list.length) return '';
+      const bar = (a) => {
+        const closedNow = a.dueAt && a.dueAt < now;
+        const missing = a.students - a.handedIn;
+        const note = a.inClass ? `in class, ${dayName(a.dueAt)}` : closedNow ? `${a.open ? 'was due' : 'closed'} ${dayWord(T, a.dueAt).replace(/^on /, '')}` : a.dueAt ? `${a.kind === 'quiz' ? 'closes' : 'due'} ${dayWord(T, a.dueAt).replace(/^on /, '')}` : 'no due date';
+        return { label: a.title, detail: html`· ${note}${closedNow && missing > 0 && !a.inClass ? html`, <span class="t-flag">${missing} did not hand in</span>` : ''}`, value: a.handedIn, shown: `${a.handedIn} of ${a.students}` };
+      };
+      // The first four by date; the rest fold away (a phone page stays short).
+      const max = { max: Math.max(1, ...list.map((a) => a.students)) };
+      return html`<p class="t-cap">${classLabel(c)} · ${plural(c.taken, 'student')}${st?.average != null ? ` · class average ${pct(st.average)} across the ${plural(st.scored, 'student')} with a score` : ''}</p>
+        ${bars(list.slice(0, 4).map(bar), max)}
+        ${list.length > 4 ? fold({ label: `${plural(list.length - 4, 'more activity', 'more activities')}`, detail: `in ${classLabel(c)}` }, bars(list.slice(4).map(bar), max)) : ''}`;
+    })) : '';
+
+  // ----- Side sheets -----
+  const gradePanels = grading.map((g) => {
+    const c = cls(g.id);
+    const st = (d.standing || []).find((s) => s.sectionId === g.id);
+    const inClass = (d.activities || []).filter((a) => a.sectionId === g.id && a.inClass && a.dueAt && a.dueAt <= now && a.scored < a.students);
+    const href = (a) => (a.kind === 'quiz' ? `#/quizzes/${a.id}/results` : `#/assignments/${a.id}`);
+    return panel({
+      id: gradeId(g), fig: g.waiting, title: `Submissions to grade, ${classLabel(c)}`,
+      why: g.oldest ? `The oldest has waited ${ageWords(g.age)}, since ${dayMonth(g.oldest.since)}.` : '', whyLate: g.age >= 14,
+      context: [c.course.title, plural(st?.students ?? c.taken, 'student'), [c.schedule, c.room].filter(Boolean).join(', ')].filter(Boolean).join(' · '),
+      body: html`<h3>By activity, oldest first</h3>
+        ${rows(g.list.map((a) => {
+          const act = (d.activities || []).find((x) => x.id === a.id);
+          const closedNow = a.dueAt && a.dueAt < now;
+          return { title: a.title, href: href(a), n: `${a.waiting} to grade`, detail: html`${[a.typeName, plural(a.points, 'point')].filter(Boolean).join(', ')} · ${closedNow ? html`<span class="t-flag">closed ${dayWord(T, a.dueAt).replace(/^on /, '')}</span>` : `${a.kind === 'quiz' ? 'closes' : 'due'} ${dayWord(T, a.dueAt || T).replace(/^on /, '')}`}${act?.scored ? ` · ${act.scored} already scored` : ''}` };
+        }))}
+        ${inClass.length ? html`<h3>Also waiting in this class</h3>${inClass.map((a) => html`<p class="t-say">${plural(a.students - a.scored, 'score')} to enter for ${a.title}, done in class ${dayWord(T, a.dueAt)}. <a class="t-link" href="${activityHref(a)}">Enter them</a></p>`)}` : ''}`,
+      foot: html`${btn('Start with the oldest', { href: href(g.list[0]) })}${btn('Close', { second: true, attrs: 'data-close' })}`,
+    });
+  });
+  const rollPanels = untaken.map((r) => {
+    const c = cls(r.sectionId);
+    return panel({
+      id: rollId(r), fig: r.students, title: `Attendance, ${classLabel(c)}`,
+      context: [c.course.title, `${longDate(T)}, ${timeRange(r.start, r.end)}`, c.room].filter(Boolean).join(' · '),
+      body: html`<p class="t-say">Loading the class list…</p>`,
+      foot: html`${btn('Save attendance', { attrs: `data-save-roll="${r.sectionId}"` })}${btn('Not now', { second: true, attrs: 'data-close' })}`,
+    });
+  });
+
+  // The roll: loaded when its side sheet opens; saved with the class's own attendance (the same check as the
+  // class's Attendance page: only the class's teacher, not for a future date).
+  const rolls = {};
+  const load = Object.fromEntries(untaken.map((r) => [rollId(r), async (bodyEl) => {
+    const a = await api.get(`/api/classes/${r.sectionId}/attendance`);
+    const todays = a.days.find((x) => x.date === T)?.records || {};
+    rolls[r.sectionId] = { students: a.students, before: a.days.some((x) => x.date === T) ? todays : null };
+    const month = (id, v) => a.days.filter((x) => x.records[id] === v).length;
+    const hint = (s) => {
+      const late = month(s.id, 'late');
+      const absent = month(s.id, 'absent');
+      if (!a.days.length) return 'no meeting taken this month';
+      if (!late && !absent) return 'present at every meeting';
+      return [late ? `late ${times(late)}` : '', absent ? `absent ${times(absent)}` : ''].filter(Boolean).join(', ') + ' this month';
+    };
+    const choices = (s) => ['present', 'late', 'absent', ...(todays[s.id] === 'excused' ? ['excused'] : [])];
+    const absences = a.days.reduce((n, x) => n + Object.values(x.records).filter((v) => v === 'absent').length, 0);
+    const lates = a.days.reduce((n, x) => n + Object.values(x.records).filter((v) => v === 'late').length, 0);
+    const last = a.days.filter((x) => x.date !== T).at(-1);
+    mount(bodyEl, html`
+      <h3>Mark each student</h3>
+      ${a.students.length ? html`<ul class="t-roll">${a.students.map((s, i) => html`<li><span><strong>${s.name}</strong><small>${[s.studentNo, hint(s)].filter(Boolean).join(' · ')}</small></span>
+        <span class="t-seg" role="radiogroup" aria-label="${s.name}">${choices(s).map((v) => html`<label><input type="radio" name="roll-${i}" value="${v}" data-student="${s.id}" ${(todays[s.id] || 'present') === v ? 'checked' : ''}><span>${v[0].toUpperCase()}${v.slice(1)}</span></label>`)}</span></li>`)}</ul>`
+        : html`<p class="t-say">Nobody is enrolled in this class yet.</p>`}
+      <p class="t-say">Everyone starts as present: change only who is late or absent. You can correct it later from the class's <a class="t-link" href="#/classes/${r.sectionId}/attendance">Attendance page</a>.</p>
+      <h3>This month</h3>
+      <p class="t-say">${a.days.length ? `${plural(a.days.length, 'meeting')} taken${last ? `, the last on ${longDate(last.date)}` : ''}. ${absences ? `${plural(absences, 'absence')}` : 'No absences'} in this class; ${lates ? plural(lates, 'late mark') : 'nobody late'}.` : 'No meeting is taken yet this month.'}</p>
+      <p class="t-say late" data-roll-error hidden></p>`);
+  }]));
+
+  function wire(root, { refresh, setFlash }) {
+    const onClick = async (e) => {
+      const save = e.target.closest('[data-save-roll]');
+      if (save) {
+        const id = save.dataset.saveRoll;
+        const p = save.closest('.t-panel');
+        const records = Object.fromEntries([...p.querySelectorAll('input[type=radio]:checked')].map((x) => [x.dataset.student, x.value]));
+        if (!rolls[id]) return;
+        save.disabled = true;
+        try {
+          await api.put(`/api/classes/${id}/attendance/${T}`, { records });
+          const counts = groupBy(Object.values(records), (v) => v);
+          const c = cls(id);
+          const at = new Date().toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' });
+          setFlash({ text: `Attendance for ${classLabel(c)} saved at ${at}: ${['present', 'late', 'absent', 'excused'].filter((k) => counts[k]).map((k) => `${counts[k].length} ${k}`).join(', ')}.`, sectionId: id, before: rolls[id].before });
+          history.replaceState(history.state, '', location.href.replace(/([?&])open=[^&]*&?/, '$1').replace(/[?&]$/, ''));
+          await refresh();
+          document.querySelector('[data-undo]')?.focus();
+        } catch (err) {
+          save.disabled = false;
+          const box = p.querySelector('[data-roll-error]');
+          if (box) {
+            box.hidden = false;
+            box.textContent = err.message || 'The roll could not be saved.';
+          }
+        }
+        return;
+      }
+      if (e.target.closest('[data-undo]') && flash) {
+        // Undo puts back what was there before (nothing: the day is removed again).
+        await api.put(`/api/classes/${flash.sectionId}/attendance/${T}`, { records: flash.before || {} });
+        setFlash(null);
+        await refresh();
+      }
+    };
+    root.addEventListener('click', onClick);
+    return () => root.removeEventListener('click', onClick);
+  }
+
+  const page = dash(
+    head({ title: `${greeting(now)}, ${first}`, context: ['Teacher', ctx.info?.campusName, d.term?.name, asOf(now)].filter(Boolean).join(' · ') }),
+    grid(col(body, handedBars), rail(todayBlock, studentsBlock, closingBlock)),
+    gradePanels, rollPanels);
+  return { page, load, wire };
+}
+
+// ---------- small helpers ----------
+function groupBy(list, key) {
+  const out = {};
+  for (const x of list) (out[key(x)] ||= []).push(x);
+  return out;
+}
+// An ISO time as the local date ('YYYY-MM-DD').
+export function localDay(iso) {
+  const t = new Date(iso);
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+}
+export { shift as addDaysTo, groupBy };

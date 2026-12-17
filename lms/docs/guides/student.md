@@ -30,38 +30,40 @@ Your name at the top right opens a menu with **Change password** and **Sign out*
 
 Try this with the demo school: sign in as `student.demo` (password `demo1234`). You are Carlo Reyes, a 2nd-year BSIT student.
 
-1. Open **Learn**. **Home** greets you with your **To do** list: activities that are open now, with the time they are due or close. Below it are **Your classes**, each with how many activities you have done. On the right: **Today**'s classes, **Upcoming events**, **School news** and **Class announcements**.
+1. Open **Learn**. **Home** is your day on one page. At the top right is your next class. **To do** lists your activities by when they are due, with the points each is worth; under **With the school.** is what waits on someone else: a document to pay for at the cashier, your fees, an enrollment request with the registrar, and work your teacher is still checking. On the right: **How you're doing** (your running grade, attendance and what is left to pay this term), **Coming up** (classes, days without classes, events) and **From your teachers**. **Your classes** below shows the running grade of each class.
 
-![Learn's Home: the To do list, your classes, today and upcoming events](student-home.jpg)
+![Learn's Home: To do, With the school, How you're doing and Coming up](student-home.jpg)
 
-2. Open the class **IT201 A** (Computer Programming 2). The top card shows the schedule, room, units and your teacher. The tabs below hold the class: **Announcements**, **Lessons**, **Resources**, **Activities**, **Attendance** and **Grades**.
-3. Choose **Resources**. Pick *Course outline* to read the PDF right on the page, or choose **Download**. YouTube videos play in the same preview; for other links, choose **Open link**.
+2. In **To do**, choose **Quiz 1: Classes and objects**. A side sheet opens with the questions, time limit, attempts, points, when results show, how much it counts, and your scores so far in the class. **Start the quiz** opens it. The **×** at the top (**Back** on a phone) or the `Esc` key brings you back to the list.
+
+3. Open the class **IT201 A** (Computer Programming 2). The top card shows the schedule, room, units and your teacher. The tabs below hold the class: **Announcements**, **Lessons**, **Resources**, **Activities**, **Attendance** and **Grades**.
+4. Choose **Resources**. Pick *Course outline* to read the PDF right on the page, or choose **Download**. YouTube videos play in the same preview; for other links, choose **Open link**.
 
 ![A class's Resources, with a PDF preview](student-resources.jpg)
 
-4. Choose **Activities**. Each row shows the type, the time it opens and is due, the points, and your status: *To do*, *In progress*, *Handed in*, *Waiting for score*, *Scored*, *Missed*, *Not open yet*, or *Due before you enrolled* (it was due before you joined the class: not counted as missed, and not in your **To do**; ask your teacher if you should still do it).
+5. Choose **Activities**. Each row shows the type, the time it opens and is due, the points, and your status: *To do*, *In progress*, *Handed in*, *Waiting for score*, *Scored*, *Missed*, *Not open yet*, or *Due before you enrolled* (it was due before you joined the class: not counted as missed, and not in your **To do**; ask your teacher if you should still do it).
 
 ![A class's Activities with your status for each](student-class-activities.jpg)
 
-5. Open **Quiz 1: Classes and objects**. The page shows the number of questions, points, time limit, attempts left, and when it opens and closes. Choose **Start quiz** when you are ready: the clock starts at once.
+6. Open **Quiz 1: Classes and objects**. The page shows the number of questions, points, time limit, attempts left, and when it opens and closes. Choose **Start quiz** when you are ready: the clock starts at once.
 
 ![A quiz before you start it](student-quiz.jpg)
 
-6. Answer the questions. Your answers save as you go (*All answers saved.*), and the numbered boxes on the right show which questions you have answered. Choose **Submit**, then **Submit** again to confirm.
-7. Back on the quiz page, **Your attempts** shows your attempt. Your score shows right after you submit. This quiz allows two attempts, so the correct answers appear once you have used both, or when the quiz closes. The essay question is scored by your teacher afterwards.
-8. In the sidebar, open **Enrollment**. Tick **Show sections I can't take, and why** to see every section of the term, with the reason next to the ones you cannot take (for example *IT202 requires IT201 first*).
+7. Answer the questions. Your answers save as you go (*All answers saved.*), and the numbered boxes on the right show which questions you have answered. Choose **Submit**, then **Submit** again to confirm.
+8. Back on the quiz page, **Your attempts** shows your attempt. Your score shows right after you submit. This quiz allows two attempts, so the correct answers appear once you have used both, or when the quiz closes. The essay question is scored by your teacher afterwards.
+9. In the sidebar, open **Enrollment**. Tick **Show sections I can't take, and why** to see every section of the term, with the reason next to the ones you cannot take (for example *IT202 requires IT201 first*).
 
 ![Open sections, with the reasons you can't take some of them](student-enrollment.jpg)
 
-9. Now open **Academic** from the grid button. **Evaluation** shows your curriculum, units earned, your GWA and **What you can take next**.
+10. Now open **Academic** from the grid button. **Evaluation** shows your curriculum, units earned, your GWA and **What you can take next**.
 
 ![Your evaluation in Academic](student-evaluation.jpg)
 
-10. Open **My assessment**. Your fees this term are listed one by one, then **Less: Free Higher Education (RA 10931)** and the **Net payable**. Carlo's is ₱0.00, so he is *Officially enrolled*.
+11. Open **My assessment**. Your fees this term are listed one by one, then **Less: Free Higher Education (RA 10931)** and the **Net payable**. Carlo's is ₱0.00, so he is *Officially enrolled*.
 
 ![My assessment in Academic](student-my-assessment.jpg)
 
-11. Open **Finance**. **My payments** lists the official receipts issued to you.
+12. Open **Finance**. **My payments** lists the official receipts issued to you.
 
 ![My payments in Finance](student-payments.jpg)
 
@@ -79,7 +81,7 @@ At the top of **Create Student Account**, **Get the form** downloads the enrollm
 
 ### Hand in an assignment
 
-1. Open the assignment from **Home → To do**, or from the class's **Activities** tab.
+1. On **Home**, choose the assignment in **To do**, then **Open and hand in**. Or open it from the class's **Activities** tab.
 2. Read the **Instructions**.
 3. Under **Hand in your work**, write your **Answer**, attach a **File** (up to 10 MB unless your school set another limit; drop it on the box or choose it), or paste a **Link to your work**. One of the three is enough.
 4. Choose **Hand in**.
@@ -96,7 +98,7 @@ An activity marked **Done in class** (a recitation, seatwork or laboratory) has 
 
 ### Take a quiz or exam
 
-1. Open the quiz from **Home → To do** or the class's **Activities** tab.
+1. On **Home**, choose the quiz in **To do**, then **Start the quiz**. Or open it from the class's **Activities** tab.
 2. Check the time limit and attempts, then choose **Start quiz** (or **Start another attempt**).
 3. Answer each question. For *Choose all that apply*, tick every right choice; wrong ticks take points away.
 4. Choose **Submit** and confirm. If some questions are unanswered, ATLAS tells you how many first.
@@ -117,7 +119,7 @@ The highest score of your attempts counts (**Counts toward your grade**). Depend
 
 1. Open the class from **My classes**.
 2. **Lessons** lists the lessons in order; **Open material** opens a lesson's linked slides, video or reading.
-3. **Announcements** shows what your teacher posted to the class. The newest ones also appear on **Home**.
+3. **Announcements** shows what your teacher posted to the class. The two newest also appear on **Home**, under **From your teachers**.
 
 ### Check your attendance
 
@@ -233,7 +235,7 @@ Open **Finance → My payments** and choose **View** next to the O.R. number to 
 
 | App | Screen | What it is for |
 |---|---|---|
-| Learn | Home | Your to-do list, classes, today's classes, events, news and class announcements |
+| Learn | Home | Your day: **To do** with what waits on the school, how you're doing, what is coming up, your teachers' announcements and each class's running grade |
 | Learn | My classes | This term's classes (**Show past terms** for earlier ones); each class has its lessons, resources, activities, attendance and grades |
 | Learn | Enrollment | **Open sections** to request seats or join waitlists; **My enrollment** to follow, withdraw or drop |
 | Learn | Calendar | Your classes, due dates, exams, holidays, school events and term dates by month, week or list; subscribe from your phone |

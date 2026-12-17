@@ -3,19 +3,20 @@
 // Each route names its module; the router refuses it when the administrator has
 // switched that module off for the caller's account type (shared/modules.js).
 import { randomUUID } from 'node:crypto';
-import { HttpError, DATETIME_RE, text, localDateTime, appendIndex } from './util.js';
+import { HttpError, DATETIME_RE, text, localDateTime, appendIndex, addDays } from './util.js';
 import { quote } from './notifications.js';
 import { findById, sectionView, enrollmentView, STATUS_LABELS } from './enrollment.js';
 import { moduleOn } from '../shared/modules.js';
 import { validateQuestions, quizPoints, scoreAttempt, bestAttempt, registerQuizRoutes } from './quiz.js';
 import { registerResourceRoutes, fileInfo } from './files.js';
-import { registerAttendanceRoutes } from './attendance.js';
+import { registerAttendanceRoutes, attendanceSummary } from './attendance.js';
 import { effectiveTypes, registerLearnGradingRoutes } from './learn-grading.js';
 import { removeAssignment } from './references.js';
 import { registerLearnImportRoutes } from './learn-import.js';
 import { registerRubricRoutes } from './rubrics.js';
 import { integrityOptions, drawCount } from './exam-integrity.js';
 import { registerClassContentRoutes } from './class-content.js';
+import { docType, REQUEST_STATUS } from '../shared/academic.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -92,14 +93,59 @@ export function registerClassroomRoutes(route, ctx) {
     return sections.filter((s) => !termId || s.termId === termId);
   }
 
-  // ----- Home and classes -----
+  // ----- Home (the day sheet: Learn home, students and teachers) -----
+  // When classes meet: the days without classes (calendar events marked "no classes") are skipped, and nothing
+  // is counted outside the term's dates.
+  const weekday = (ymd) => new Date(`${ymd}T00:00:00Z`).getUTCDay();
+  function noClassDays(campusId, role, from, days) {
+    const until = addDays(from, days);
+    const out = new Set();
+    for (const e of ctx.upcomingEvents?.(campusId, role) || []) {
+      if (!e.noClasses) continue;
+      for (let day = e.startDate; day <= (e.endDate || e.startDate) && day <= until; day = addDays(day, 1)) if (day >= from) out.add(day);
+    }
+    return out;
+  }
+  // Each meeting of these sections from `from` for `days` days: { date, start, end, sectionId }, in order.
+  function meetingsAhead(sections, term, from, days, closed) {
+    const out = [];
+    for (let i = 0; i <= days; i++) {
+      const date = addDays(from, i);
+      if (term && ((term.startDate && date < term.startDate) || (term.endDate && date > term.endDate))) continue;
+      if (closed.has(date)) continue;
+      for (const s of sections) for (const m of s.meetings || []) if (m.day === weekday(date)) out.push({ date, start: m.start, end: m.end, sectionId: s.id });
+    }
+    return out.sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+  }
+  const localDay = (iso) => (iso ? localDateTime(new Date(iso)).slice(0, 10) : '');
+  const typeName = (x) => typesOf(x.sectionId).find((t) => t.id === x.typeId)?.name || '';
+  // When the oldest work waiting for a score in this activity was handed in (local date).
+  function waitingSince(x, studentIds) {
+    const dates = x.kind === 'quiz'
+      ? attemptsOf(data().attempts, x.id).filter((t) => studentIds.has(t.studentId) && t.submittedAt && t.needsGrading).map((t) => t.submittedAt)
+      : submissionsOf(data().submissions, x.id).filter((s) => studentIds.has(s.studentId) && s.score == null).map((s) => s.submittedAt).filter(Boolean);
+    return dates.length ? localDay(dates.sort()[0]) : '';
+  }
+
   route('GET', '/api/home', 'portal', ({ user, campusId }) => {
     const d = data();
     const termId = d.settings.currentTermId;
+    const term = findById(d.terms, termId) || null;
     const on = (m) => moduleOn(d.modules, m, user.role);
-    const classes = myClasses(user, termId, campusId).map((s) => sectionView(d, s));
+    const sections = myClasses(user, termId, campusId);
+    const classes = sections.map((s) => sectionView(d, s));
     const ids = new Set(classes.map((c) => c.id));
-    const out = { term: findById(d.terms, termId) || null, classes, announcements: [], due: [], upcoming: [], toGrade: [], requests: [], progress: {} };
+    const now = nowLocal();
+    const today = ctx.today();
+    const closed = noClassDays(campusId, user.role, addDays(today, -7), 28);
+    const out = {
+      term, classes, announcements: [], due: [], upcoming: [], toGrade: [], requests: [], progress: {},
+      today, now, passingGrade: d.settings.passingGrade,
+      noClassDays: [...closed].filter((x) => x >= today).sort(),
+      // The next meetings (the next class, the coming week's) and today's.
+      meetings: meetingsAhead(sections, term, today, 14, closed).filter((m) => m.date > today || m.end > now.slice(11)).slice(0, 12),
+      todays: meetingsAhead(sections, term, today, 0, closed),
+    };
     if (on('announcements')) {
       out.announcements = d.announcements.filter((a) => ids.has(a.sectionId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5)
         .map((a) => ({ ...a, class: classes.find((c) => c.id === a.sectionId) }));
@@ -112,35 +158,147 @@ export function registerClassroomRoutes(route, ctx) {
           .filter((a) => !a.inClass && isOpen(a) && !resultFor(a, user.id).submitted && !dueBeforeEnrolled(a, user.id))
           .sort((a, b) => (a.dueAt || '9').localeCompare(b.dueAt || '9'))
           .slice(0, 8)
-          .map((a) => ({ ...listView(a), overdue: Boolean(a.dueAt && nowLocal() > a.dueAt), class: classes.find((c) => c.id === a.sectionId) }));
+          .map((a) => {
+            const type = typesOf(a.sectionId).find((t) => t.id === a.typeId);
+            const weighted = typesOf(a.sectionId).some((t) => Number(t.weight) > 0);
+            const r = resultFor(a, user.id);
+            return { ...listView(a), overdue: Boolean(a.dueAt && now > a.dueAt), class: classes.find((c) => c.id === a.sectionId), typeName: type?.name || '', weight: weighted ? Number(type?.weight) || 0 : null, attemptsUsed: r.attempts || 0, inProgress: Boolean(r.inProgress) };
+          });
         out.upcoming = live
-          .filter((a) => a.opensAt && nowLocal() < a.opensAt)
+          .filter((a) => a.opensAt && now < a.opensAt)
           .sort((a, b) => a.opensAt.localeCompare(b.opensAt))
           .slice(0, 4)
-          .map((a) => ({ ...listView(a), class: classes.find((c) => c.id === a.sectionId) }));
+          .map((a) => ({ ...listView(a), class: classes.find((c) => c.id === a.sectionId), typeName: typeName(a) }));
+        // Handed in, not scored yet: the teacher is checking it.
+        out.checking = live.filter((a) => resultFor(a, user.id).toGrade).map((a) => ({ id: a.id, title: a.title, kind: a.kind || 'task', sectionId: a.sectionId }));
         out.progress = Object.fromEntries(classes.map((c) => {
           const st = standing(c.id, user.id);
-          return [c.id, { done: st.done, total: st.total, percent: st.percent }];
+          const scored = Object.values(st.scores).filter((r) => r.score != null).length;
+          return [c.id, { done: st.done, total: st.total, percent: st.percent, scored }];
         }));
       } else {
+        const rosters = new Map(classes.map((c) => [c.id, new Set(studentsOf(c.id).map((e) => e.studentId))]));
+        // Every published activity in her classes: how many handed in, how many are scored, how many wait for her.
+        out.activities = live.map((a) => {
+          const results = [...rosters.get(a.sectionId)].map((id) => resultFor(a, id));
+          return {
+            id: a.id, title: a.title, kind: a.kind || 'task', sectionId: a.sectionId, typeName: typeName(a), points: a.points, opensAt: a.opensAt || '', dueAt: a.dueAt || '',
+            inClass: Boolean(a.inClass), open: isOpen(a), students: results.length,
+            handedIn: results.filter((r) => r.submitted || r.score != null).length, scored: results.filter((r) => r.score != null).length, toGrade: results.filter((r) => r.toGrade).length,
+          };
+        }).sort((a, b) => (a.dueAt || '9').localeCompare(b.dueAt || '9'));
         out.toGrade = live
           .map((a) => {
             const waiting = studentsOf(a.sectionId).filter((e) => resultFor(a, e.studentId).toGrade).length;
-            return { ...listView(a), class: classes.find((c) => c.id === a.sectionId), waiting };
+            return { ...listView(a), class: classes.find((c) => c.id === a.sectionId), waiting, typeName: typeName(a), since: waiting ? waitingSince(a, rosters.get(a.sectionId)) : '' };
           })
           .filter((a) => a.waiting);
+        // Drafts: work her students cannot see yet.
+        out.drafts = d.assignments.filter((a) => ids.has(a.sectionId) && !a.published)
+          .map((a) => ({ id: a.id, title: a.title, kind: a.kind || 'task', sectionId: a.sectionId, points: a.points, dueAt: a.dueAt || '', opensAt: a.opensAt || '' }))
+          .sort((a, b) => (a.dueAt || '9').localeCompare(b.dueAt || '9'));
       }
     }
     if (on('news')) {
-      out.events = ctx.upcomingEvents(campusId, user.role).slice(0, 4);
+      out.events = ctx.upcomingEvents(campusId, user.role).slice(0, 6);
       out.news = d.news.filter((n) => n.campusId == null || n.campusId === campusId).sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.createdAt.localeCompare(a.createdAt)).slice(0, 3).map(({ reactions, comments, ...n }) => ({ ...n, comments: comments?.length || 0 }));
     }
-    if (user.role === 'student' && on('enrollment')) {
-      out.requests = d.enrollments.filter((e) => e.studentId === user.id && ['pending', 'waitlisted'].includes(e.status)).map((e) => enrollmentView(d, e));
-    }
+    if (user.role === 'student') studentHome(out, user, { on, term, classes });
+    else teacherHome(out, user, { on, term, classes, today, now, closed });
     return out;
   });
 
+  // The student's side of the home: requests with the school, how they are doing.
+  function studentHome(out, user, { on, term, classes }) {
+    const d = data();
+    const program = findById(d.programs, user.programId);
+    out.me = { program: program?.code || '', yearLevel: user.yearLevel || null };
+    if (on('enrollment')) {
+      out.requests = d.enrollments.filter((e) => e.studentId === user.id && ['pending', 'waitlisted'].includes(e.status)).map((e) => enrollmentView(d, e));
+    }
+    if (on('grades')) {
+      const percents = classes.map((c) => out.progress[c.id]?.percent ?? standing(c.id, user.id).percent).filter((p) => p != null);
+      out.average = percents.length ? round1(percents.reduce((a, b) => a + b, 0) / percents.length) : null;
+      // Last term: the average of its final grades (never shown while a hold hides the student's grades).
+      const hidden = (ctx.holds?.gradesHidden(user.id) || []).length > 0;
+      const finished = hidden ? [] : d.enrollments.filter((e) => e.studentId === user.id && e.status === 'completed' && e.finalGrade != null && e.termId !== term?.id);
+      const termOf = (e) => findById(d.terms, e.termId);
+      const last = finished.map(termOf).filter((t) => t && (!term?.startDate || (t.startDate || '') < term.startDate)).sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''))[0];
+      const grades = last ? finished.filter((e) => e.termId === last.id).map((e) => Number(e.finalGrade)) : [];
+      out.lastTerm = grades.length ? { name: last.name, average: round1(grades.reduce((a, b) => a + b, 0) / grades.length) } : null;
+      // The scored work in each class, for the activity's side sheet.
+      out.scores = Object.fromEntries(classes.map((c) => {
+        const st = standing(c.id, user.id);
+        const items = d.assignments.filter((x) => x.sectionId === c.id && x.published && st.scores[x.id]?.score != null)
+          .sort((a, b) => (a.dueAt || '9').localeCompare(b.dueAt || '9'))
+          .map((x) => ({ id: x.id, title: x.title, typeName: typeName(x), inClass: Boolean(x.inClass), score: st.scores[x.id].score, points: x.points }));
+        return [c.id, items];
+      }));
+    }
+    if (on('attendance')) {
+      const sum = { present: 0, late: 0, absent: 0, excused: 0 };
+      for (const c of classes) {
+        const s = attendanceSummary(data().attendance.filter((r) => r.sectionId === c.id), user.id);
+        for (const k of Object.keys(sum)) sum[k] += s[k];
+      }
+      const counted = sum.present + sum.late + sum.absent;
+      out.attendance = { ...sum, meetings: counted + sum.excused, rate: counted ? Math.round(((sum.present + sum.late) / counted) * 100) : null };
+    }
+    // Academic (the student's own registration and document requests, as Academic → My assessment and
+    // Document requests show them).
+    if (ctx.fees && term) {
+      const cor = ctx.fees.corPart(user, term.id);
+      out.fees = { status: cor.status, statusLabel: cor.statusLabel, assessed: Boolean(cor.assessment), net: cor.assessment?.net ?? null, fhe: cor.assessment?.fhe ?? 0, paid: cor.paid || 0, balance: cor.assessment ? Math.max(0, Math.round((cor.assessment.net - (cor.paid || 0)) * 100) / 100) : null, order: cor.order };
+    }
+    out.documents = (d.documentRequests || [])
+      .filter((r) => r.studentId === user.id && !['released', 'cancelled'].includes(r.status))
+      .map((r) => {
+        const op = r.orderId ? (d.ordersOfPayment || []).find((o) => o.id === r.orderId) : null;
+        return { id: r.id, refNo: r.refNo, type: r.type, typeLabel: docType(r.type)?.label || r.type, copies: r.copies || 1, fee: r.fee || 0, status: r.status, statusLabel: REQUEST_STATUS[r.status] || r.status, createdAt: r.createdAt, order: op ? { no: op.no, status: ctx.fees?.orderStatus(op) || 'open', total: op.total } : null };
+      })
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  // The teacher's side: today's rolls, the week's missing rolls, her students' standing, grade sheets.
+  function teacherHome(out, user, { on, term, classes, today, now, closed }) {
+    const d = data();
+    const rosterOf = (id) => studentsOf(id).map((e) => e.studentId);
+    if (on('attendance')) {
+      const recordOn = (sectionId, date) => d.attendance.find((r) => r.sectionId === sectionId && r.date === date);
+      const lastDate = (sectionId) => d.attendance.filter((r) => r.sectionId === sectionId).reduce((m, r) => (r.date > m ? r.date : m), '');
+      out.rolls = out.todays.map((m) => ({ ...m, taken: Boolean(recordOn(m.sectionId, today)), lastDate: lastDate(m.sectionId), students: rosterOf(m.sectionId).length }));
+      // This week's meetings before today without a roll.
+      const monday = addDays(today, -((weekday(today) + 6) % 7));
+      const sections = classes.map((c) => findById(d.sections, c.id)).filter(Boolean);
+      out.missedRolls = monday < today ? meetingsAhead(sections, term, monday, Math.max(0, (Date.parse(today) - Date.parse(monday)) / 86400000 - 1), closed).filter((m) => m.date < today && !recordOn(m.sectionId, m.date)) : [];
+      // This month's marks across her classes.
+      const month = today.slice(0, 7);
+      const marks = { present: 0, late: 0, absent: 0, excused: 0 };
+      for (const c of classes) {
+        const roster = new Set(rosterOf(c.id));
+        for (const r of d.attendance.filter((x) => x.sectionId === c.id && x.date.startsWith(month))) {
+          for (const [id, v] of Object.entries(r.records)) if (roster.has(id) && marks[v] != null) marks[v] += 1;
+        }
+      }
+      const counted = marks.present + marks.late + marks.absent;
+      out.attendanceMonth = { ...marks, marks: counted + marks.excused, rate: counted ? round1(((marks.present + marks.late) / counted) * 100) : null };
+    }
+    if (on('grades')) {
+      out.standing = classes.map((c) => {
+        const rows = studentsOf(c.id).map((e) => ({ id: e.studentId, name: findById(d.users, e.studentId)?.name || '?', percent: standing(c.id, e.studentId).percent }));
+        const scored = rows.filter((r) => r.percent != null);
+        return {
+          sectionId: c.id, students: rows.length, scored: scored.length,
+          average: scored.length ? round1(scored.reduce((a, r) => a + r.percent, 0) / scored.length) : null,
+          below: scored.filter((r) => r.percent < d.settings.passingGrade).sort((a, b) => a.percent - b.percent).map((r) => ({ name: r.name, percent: r.percent })),
+        };
+      });
+    }
+    // Grade sheets (Academic → Grade sheets): each class's, and when the term ends.
+    out.gradeSheets = classes.map((c) => ({ sectionId: c.id, status: (d.gradeSheets || []).find((g) => g.sectionId === c.id)?.status || 'none' }));
+  }
+
+  // ----- Classes -----
   route('GET', '/api/classes', 'portal', ({ user, query, campusId }) => {
     const all = query.termId === 'all';
     return myClasses(user, all ? null : query.termId || data().settings.currentTermId, campusId)

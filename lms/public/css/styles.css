@@ -911,6 +911,12 @@ body.hub .topbar { padding-left: 24px; }
 .view-checks input { margin-top: 3px; }
 .view-checks small { display: block; color: var(--muted); }
 
+/* Learn home and Your students (the day sheet, css/dashboard.css): a desk row in a list is a row, not an underlined
+   link (#app li a underlines links in lists and outweighs dashboard.css's own rule for rows). */
+#app .t-dash a.t-row { text-decoration: none; }
+/* a desk caption after a folded row starts a new group, as after a bar list */
+.t-dash .t-fold + .t-cap { margin-top: var(--t-group); }
+
 /* Sideways-scrolling areas (wide tables, tabs, the timetable) fade out at an edge that has more. */
 [data-more='right'] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
 [data-more='left'] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
