@@ -97,7 +97,7 @@ export function addFinanceDemo(data, ctx) {
       { code: 'OP', name: 'Office of the President', head: 'Dr. Alicia Bautista' }, { code: 'ADM', name: 'Administrative Services', head: 'Mr. Ronaldo Pascual' },
       { code: 'ACCT', name: 'Accounting Office', head: 'Ms. Teresita Lopez, CPA' }, { code: 'REG', name: 'Office of the Registrar', head: 'Ms. Rosa Villanueva' },
       { code: 'CCS', name: 'College of Computing Studies', head: 'Dr. Elena Cruz' }, { code: 'CA', name: 'College of Agriculture', head: 'Dr. Ramon Villareal' },
-      { code: 'CBM', name: 'College of Business and Management', head: 'Dr. Liza Gonzales' }, { code: 'LIB', name: 'Library', head: 'Ms. Grace Aquino' },
+      { code: 'CBM', name: 'College of Business and Management', head: 'Dr. Liza Gonzales' }, { code: 'LIB', name: 'Library', head: 'Mr. Nestor Abello' },
     ],
     paps: [
       { code: '100000100001000', name: 'General Administration and Support Services' }, { code: '310100100001000', name: 'Higher Education Program' },
@@ -400,7 +400,7 @@ export function addFinanceDemo(data, ctx) {
   }
 
   // ----- Waiting in the queues -----
-  const pending = B.post('/api/finance/obligations', { fund: '01', payeeId: sp.depot.id, office: 'LIB', date: end, particulars: 'Subscription to online journals and databases, academic year', lines: [{ allotmentId: al.he.id, code: '50299070', amount: 185000 }], submit: true, requestedBy: { name: 'Ms. Grace Aquino', title: 'Chief Librarian' } });
+  const pending = B.post('/api/finance/obligations', { fund: '01', payeeId: sp.depot.id, office: 'LIB', date: end, particulars: 'Subscription to online journals and databases, academic year', lines: [{ allotmentId: al.he.id, code: '50299070', amount: 185000 }], submit: true, requestedBy: { name: 'Mr. Nestor Abello', title: 'College Librarian' } });
   void pending;
   const waterOrs = B.post('/api/finance/obligations', { fund: '05', payeeId: sp.janitor.id, office: 'ADM', date: end, particulars: 'Additional janitorial personnel for the enrollment period', lines: [{ allotmentId: al.stf.id, code: '50212020', amount: 34000 }] });
   B.post(`/api/finance/obligations/${waterOrs.id}/obligate`, { date: end });
