@@ -289,3 +289,16 @@ td.util, th.util { width: 140px; }
 /* styles.css underlines links inside list items and paragraphs under #app (#app li a:not(.btn)), which outweighs
    dashboard.css's rule for rows and lines: rows on the desk and the sheet's lines are rows, not underlined links. */
 #app .t-dash :is(a.t-row, a.t-line, .t-block-head a, a.t-btn, .t-fold a.t-row) { text-decoration: none; }
+/* Links inside the sheet's notes and closing sentences ("Document tracking", "All 4 in Supply") are quiet, as
+   links inside notes are on the other dashboards: brand ink, underlined only on hover. */
+#app .t-dash :is(a.t-more, a.t-link) { text-decoration: none; }
+#app .t-dash :is(a.t-more, a.t-link):hover { text-decoration: underline; }
+.t-mores { margin-top: 12px; }
+.t-mores a { white-space: nowrap; }
+/* "All N in <office>": that office's lines in a side sheet, laid out as on the sheet (amounts in the margin). */
+.t-panel-lines.t-amounts { --t-mcol: 112px; }
+.t-panel-lines.t-amounts.t-wide { --t-mcol: 134px; }
+.t-panel-lines .t-group:first-child { margin-top: 4px; }
+@media screen and (max-width: 760px) {
+  .t-panel-lines.t-amounts, .t-panel-lines.t-amounts.t-wide { --t-mcol: 0px; }
+}
