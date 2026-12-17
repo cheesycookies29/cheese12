@@ -42,13 +42,13 @@ export async function guardianHomeView(el, params, query) {
   const hour = new Date().getHours();
   const title0 = `${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}, ${ctx.user.name.split(' ')[0]}`;
   const context0 = ctx.info.branding.schoolName;
-  const slow = setTimeout(() => !el.childElementCount && mount(el, loadingSheet(title0, { context: context0 })), 150);
+  const slow = setTimeout(() => !el.childElementCount && mount(el, loadingSheet(title0, { context: context0, sheetTitle: 'Worth a look' })), 150);
   let d;
   try {
     d = await api.get('/api/guardian/home');
   } catch (err) {
     if (err?.status === 401) throw err; // signed out: the app frame asks to sign in again
-    mount(el, failedSheet(title0, err?.status ? err.message : 'ATLAS could not reach the server', { context: context0 }));
+    mount(el, failedSheet(title0, err?.status ? err.message : 'ATLAS could not reach the server', { context: context0, sheetTitle: 'Worth a look' }));
     return () => {};
   } finally {
     clearTimeout(slow);

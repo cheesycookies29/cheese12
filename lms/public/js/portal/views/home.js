@@ -141,12 +141,12 @@ export async function homeView(el) {
   const hour = new Date().getHours();
   const title = `${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}, ${ctx.user.name.split(' ')[0]}`;
   const context = [isTeacher() ? 'Teacher' : '', ctx.info?.campusName].filter(Boolean).join(' · ');
-  const slow = setTimeout(() => !el.childElementCount && mount(el, loadingSheet(title, { context })), 150);
+  const slow = setTimeout(() => !el.childElementCount && mount(el, loadingSheet(title, { context, sheetTitle: isTeacher() ? 'Waiting for you' : 'To do' })), 150);
   try {
     await render();
   } catch (err) {
     if (err?.status === 401) throw err; // signed out: the app frame asks to sign in again
-    mount(el, failedSheet(title, err?.status ? err.message : 'ATLAS could not reach the server', { context }));
+    mount(el, failedSheet(title, err?.status ? err.message : 'ATLAS could not reach the server', { context, sheetTitle: isTeacher() ? 'Waiting for you' : 'To do' }));
     return () => {};
   } finally {
     clearTimeout(slow);
