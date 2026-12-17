@@ -28,6 +28,9 @@ export async function clockFromButton(btn, action, { quiet = false } = {}) {
     if (action === 'in') btn.textContent = 'Getting location…';
     const where = action === 'in' ? await readClockLocation() : {};
     const res = await api.post('/api/hris/me/clock', { action, ...where });
+    // a refused press's error is answered by this one: it does not stay up beside the new result
+    const t = document.getElementById('toast');
+    if (t?.classList.contains('error')) t.className = '';
     if (!quiet) toast(clockMessage(res.message, where.locationError));
     else if (where.locationError) toast(clockMessage('', where.locationError).trim());
     return true;

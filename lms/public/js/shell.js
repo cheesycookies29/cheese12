@@ -590,7 +590,7 @@ export function startApp(config) {
       lastHash = location.hash;
       return;
     }
-    dashKey = forceRedraw || document.querySelector('#app > .t-dash') ? sansLayer(location.hash) : null;
+    dashKey = forceRedraw ? sansLayer(location.hash) : null; // only a dashboard drawn again after an action
     forceRedraw = false;
     ctx.dirty = null;
     lastHash = location.hash;

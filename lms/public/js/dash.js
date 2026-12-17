@@ -333,6 +333,16 @@ export function wireLayers(root, { query = {}, load = {}, onClose = null } = {})
   // Back and Forward: the address says which side sheet (if any) is open.
   function onPop() {
     if (!root.isConnected) return;
+    // Back while a question is asked over a side sheet answers the question (Cancel), as Esc does; the side
+    // sheet stays open and gets its history step back, so nothing is done behind the person's back.
+    const shownPanel = panels().find((x) => !x.hidden);
+    const question = document.querySelector('.modal-backdrop');
+    if (question && shownPanel && !pendingClose) {
+      question.querySelector('[data-close]')?.click();
+      if (document.body.contains(question)) question.remove();
+      if (openInUrl() !== shownPanel.dataset.layer) setUrl(shownPanel.dataset.layer, { push: true });
+      return;
+    }
     if (pendingClose) {
       const done = pendingClose;
       pendingClose = null;
@@ -381,7 +391,7 @@ export function focusResult(root) {
 export const loadingSheet = (title, { context = '', sheetTitle = 'Waiting for you' } = {}) =>
   dash(head({ title, context }), grid(sheet({ title: sheetTitle }, html`<p class="t-empty" role="status"><strong>Reading what waits for you…</strong></p>`)));
 export const failedSheet = (title, message = '', { context = '', sheetTitle = 'Waiting for you' } = {}) =>
-  dash(head({ title, context }), grid(sheet({ title: sheetTitle }, html`<p class="t-empty" role="alert"><strong>This page could not be read just now.</strong>Reload the page to try again.${message ? html` (${message})` : ''}</p>`)));
+  dash(head({ title, context }), grid(sheet({ title: sheetTitle }, html`<p class="t-empty" role="alert"><strong>What waits for you could not be read just now.</strong>${message ? `${String(message).replace(/[.\s]*$/, '')}. ` : ''}Reload the page to try again.</p>`)));
 
 // ---------- words ----------
 // An age or a due date in words: ageWords(25) → '25 days'; dueWords(6) → 'in 6 days'; dueWords(0) → 'today'.

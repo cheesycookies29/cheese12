@@ -107,7 +107,8 @@ a.t-line:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 0
 .t-line.is-open .t-fig { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 7px; }
 .t-fig { text-align: right; font-size: 24px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; color: var(--brand-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .t-amounts .t-fig { font-size: 18px; }
-.t-fig.long { font-size: 20px; } /* a figure of six characters or more (12,345) stays clear of the title */
+/* a count of six characters or more (12,345) stays clear of the title; amounts keep their own size */
+.t-sheet:not(.t-amounts) .t-fig.long { font-size: 20px; }
 .t-line.quiet .t-fig { color: var(--muted); }
 .t-what { min-width: 0; }
 .t-what strong { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; }
@@ -470,4 +471,7 @@ body.t-layer-open { overflow: hidden; }
   /* a popover as a bottom sheet: the page dims behind it, and a grab bar says it is a sheet */
   .t-pop:not([hidden]) { box-shadow: 0 0 0 100vmax var(--t-scrim), var(--t-float-shadow); }
   .t-pop::before { content: ''; display: block; width: 36px; height: 4px; margin: 2px auto 8px; border-radius: 2px; background: var(--border-strong); }
+}
+@media (max-width: 760px) {
+  .t-sheet:not(.t-amounts) .t-fig.long { font-size: 16px; }
 }
