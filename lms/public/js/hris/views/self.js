@@ -9,7 +9,7 @@ import { html, raw, mount, money, fmtDate, fmtTime, fmtMinutes, badge, toast, to
 import { iconSvg } from '../../icons.js';
 import { dash, head, grid, col, rail, sheet, group, line, passedOn, undoLine, block, say, stats, rows, dates, meter, weight, key, btn, kv, popover, panel, wireLayers, focusResult, loadingSheet, failedSheet, plural, ageWords, dueWords, dueTone, daysBetween } from '../../dash.js';
 import { manilaClock } from '/shared/home-today.js';
-import { dm, wdm, range, dayList, listWords, greeting, firstName, minutes, hmWords, typeWords } from './day-words.js';
+import { dm, wdm, range, dayList, listWords, greeting, firstName, minutes, hmWords, typeWords, todayYmd, failedWords } from './day-words.js';
 import { hr, leaveName, can, clickableRows } from '../state.js';
 import { statusBadge, kindBadge, dateRange, certificateCell, requestCell, waitingCell } from './leave.js';
 import { entryFields, entryLabel, merfWindowStart, MERF_REASON_MAX } from '/shared/merf.js';
@@ -88,9 +88,11 @@ export async function meHomeView(el, _params, query = {}) {
   let layers = null;
   let timer = null;
   const nowFig = () => new Date().toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
-  // While the page reads (or when it cannot), the head and the sheet already say what the loaded page says.
+  // The line under the greeting, the same while the page reads, when it cannot be read and once it is read: the
+  // person's position, office and campus as the app knows them, and today's date (Philippine time).
   const me = ctx.info?.employee;
-  const waitHead = { context: [me?.position || (me ? 'Employee' : ''), me?.department, me?.campusName].filter(Boolean).join(' · '), sheetTitle: 'Your day' };
+  const headLine = (e = me) => [e?.position || (e ? 'Employee' : ''), e?.department, e?.campusName, wdm(todayYmd())].filter(Boolean).join(' · ');
+  const waitHead = { context: headLine(), sheetTitle: 'Your day' };
 
   async function render(q = {}) {
     let d;
@@ -103,10 +105,11 @@ export async function meHomeView(el, _params, query = {}) {
         ctx.info?.assessor?.toDo ? api.get('/api/hris/assess').catch(() => null) : null,
       ]);
     } catch (err) {
+      if (err?.status === 401) throw err; // signed out: the app frame asks to sign in again
       layers?.();
       layers = null;
       clearInterval(timer);
-      mount(el, failedSheet(`${greeting()}, ${firstName()}`, err.message, waitHead));
+      mount(el, failedSheet(`${greeting()}, ${firstName()}`, failedWords(err), waitHead));
       return false;
     }
     const s = d.schedule;
@@ -129,6 +132,7 @@ export async function meHomeView(el, _params, query = {}) {
     let title;
     let detail;
     let when = '';
+    let whenNote = '';
     let tone = '';
     if (open) {
       const lunch = open.lunchOut && !open.lunchIn;
@@ -156,11 +160,14 @@ export async function meHomeView(el, _params, query = {}) {
       title = 'You are not clocked in';
       const start = d.today.start.time;
       detail = s.flex ? `You are on flexible time. ${LOCATION_NOTICE}` : s.faculty ? `Your first class today is at ${fmtTime(start)}. ${LOCATION_NOTICE}` : `Your shift is ${fmtTime(s.shiftStart)} to ${fmtTime(s.shiftEnd)}. ${LOCATION_NOTICE}`;
+      // The due words, then the time: "in 40 minutes · starts 8:00 AM"; once it has begun, the age, then what it
+      // counts from: "7 hours · since 8:00 AM" (the detail names the shift or the first class).
       if (start) {
         const gap = toMin(start) - nowMin;
-        when = gap > 0 ? `starts in ${gap < 60 ? plural(gap, 'minute') : plural(Math.floor(gap / 60), 'hour')}` : gap === 0 ? 'starts now' : `started ${-gap < 60 ? plural(-gap, 'minute') : plural(Math.floor(-gap / 60), 'hour')} ago`;
+        const span = (m) => (m < 60 ? plural(m, 'minute') : plural(Math.floor(m / 60), 'hour'));
+        when = gap > 0 ? `in ${span(gap)}` : gap === 0 ? 'now' : span(-gap);
+        whenNote = gap >= 0 ? `starts ${fmtTime(start)}` : `since ${fmtTime(start)}`;
         tone = gap >= 0 ? 'soon' : 'late';
-        if (s.faculty) when = when.replace('starts', 'class starts').replace('started', 'class started');
       }
     }
     const lunchOn = c.recordLunch;
@@ -183,8 +190,8 @@ export async function meHomeView(el, _params, query = {}) {
           : html`<button type="button" class="t-btn second" id="btn-out" data-clock="out">${outLabel}</button>`
         : '';
     const clockLine = action
-      ? line({ fig: html`<span id="clock-now">${nowFig()}</span>`, title, detail, when, tone, action })
-      : line({ fig: html`<span id="clock-now">${nowFig()}</span>`, title, detail, when, tone, href: todays?.type === 'leave' ? '#/me/requests' : '#/me/attendance' });
+      ? line({ fig: html`<span id="clock-now">${nowFig()}</span>`, title, detail, when, whenNote, tone, action })
+      : line({ fig: html`<span id="clock-now">${nowFig()}</span>`, title, detail, when, whenNote, tone, href: todays?.type === 'leave' ? '#/me/requests' : '#/me/attendance' });
     // What the last clock press did, as a line (no undo: an employee cannot remove their own time entry).
     const done = open && open.date === t && !(open.lunchOut && !open.lunchIn)
       ? open.lunchIn ? `Back from lunch at ${fmtTime(open.lunchIn)}` : `Clocked in at ${fmtTime(open.timeIn)}${!s.flex && d.today.start.time ? (() => {
@@ -230,7 +237,7 @@ export async function meHomeView(el, _params, query = {}) {
       return line({
         fig: plural(o.toDo, 'applicant'), title: 'Applicants to rate',
         detail: `You are on the selection board for ${o.title}${o.office ? `, ${o.office}` : ''}`,
-        when: o.closingDate ? `closes ${dm(o.closingDate)}` : '', whenNote: left != null ? dueWords(left) : '', tone: left != null ? dueTone(left) : '', href: `#/assess/${o.id}`,
+        when: left != null ? dueWords(left) : '', whenNote: o.closingDate ? `closes ${dm(o.closingDate)}` : '', tone: left != null ? dueTone(left) : '', href: `#/assess/${o.id}`,
       });
     });
     // An age names what it counts from: "3 days · filed 14 December".
@@ -329,7 +336,7 @@ export async function meHomeView(el, _params, query = {}) {
         say(`Together that is ${+L.chargedToLeaveDays.toFixed(3)} of a day, taken from your vacation leave instead of your pay.`))
       : '';
 
-    const head0 = head({ title: `${greeting()}, ${emp.firstName}`, context: [emp.position || 'Employee', emp.department, emp.campusName, wdm(t)].filter(Boolean).join(' · ') });
+    const head0 = head({ title: `${greeting()}, ${firstName()}`, context: headLine(me || emp) });
     const latestQuiet = !d.pending.length && lr
       ? passedOn(html`<strong>Nothing of yours is waiting for approval.</strong> Your latest request:`, [line({ fig: reqFig(lr), title: reqTitle(lr), detail: `Filed on ${dm(lr.filedOn)}${lr.decidedOn ? ` · ${statusWords[lr.status] || lr.status} on ${dm(lr.decidedOn)}${lr.decidedByName ? ` by ${lr.decidedByName}` : ''}` : ''}`, when: statusWords[lr.status] || lr.status, quiet: true, opens: `req-${lr.id}` })])
       : !lr ? html`<hr class="t-sheet-rule" /><p class="t-sub"><strong>You have filed no requests.</strong> Leave, remote work and missing time entries you file show their approval steps here. <a class="t-more" href="#/me/requests?new=1">File a request</a></p>` : '';

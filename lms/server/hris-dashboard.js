@@ -251,13 +251,16 @@ export function payrollDashboard(data, { campusId, today, employees }) {
   const ids = new Set(active.map((e) => e.id));
   const pendingInPeriod = data.requests
     .filter((r) => r.status === 'pending' && ids.has(r.employeeId) && (r.startDate || r.date) <= period.end && period.start <= (r.endDate || r.date))
-    .map((r) => ({ id: r.id, kind: r.kind, name: plainName(active.find((e) => e.id === r.employeeId)), startDate: r.startDate || r.date, endDate: r.endDate || r.date }))
+    .map((r) => ({ id: r.id, kind: r.kind, name: plainName(active.find((e) => e.id === r.employeeId)), startDate: r.startDate || r.date, endDate: r.endDate || r.date, filedOn: String(r.submittedAt || r.filedAt || '').slice(0, 10) }))
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
   const past = days.filter((d) => d < today);
   const entries = data.timeEntries.filter((t) => ids.has(t.employeeId) && t.date >= period.start && t.date < today);
   const noRecord = [];
   for (const e of active) for (const d of past) if (expectedOn(e, d, s, holidays) && !entries.some((t) => t.employeeId === e.id && t.date === d)) noRecord.push({ employeeId: e.id, name: plainName(e), date: d });
-  const openEntries = entries.filter((t) => t.type === 'work' && t.timeIn && !t.timeOut).length;
+  const open = entries.filter((t) => t.type === 'work' && t.timeIn && !t.timeOut);
+  const openEntries = open.length;
+  // The oldest day still clocked in: the line's age counts from it ("2 days · since 15 December").
+  const openSince = open.map((t) => t.date).sort()[0] || null;
   const runForPeriod = runs.find((r) => !isBonus(r) && r.periodStart === period.start && r.periodEnd === period.end) || null;
 
   const ytdYear = today.slice(0, 4);
@@ -265,6 +268,8 @@ export function payrollDashboard(data, { campusId, today, employees }) {
     date: today,
     payFrequency: s.payFrequency,
     runs: runs.slice().sort((a, b) => b.payDate.localeCompare(a.payDate)).map(view),
+    // Every run on the Payroll list (void ones too): the "All N" link's N.
+    runCount: (data.payrollRuns || []).filter((r) => r.campusId === campusId).length,
     drafts: runs.filter((r) => r.status === 'draft').map((r) => ({ ...view(r), daysPast: Math.max(0, daysFrom(r.payDate, today)), checks: runChecks(r) })).sort((a, b) => a.payDate.localeCompare(b.payDate)),
     // Finalized but not yet sent to Finance, so nobody is paid from it yet: late once its pay date has passed, as a
     // draft is (daysPast, the dashboards' one rule for dates: due today or past is late).
@@ -275,7 +280,7 @@ export function payrollDashboard(data, { campusId, today, employees }) {
     period: {
       start: period.start, end: period.end, payDate: period.end, workDays: workDays.length, workDayNo: workDays.filter((d) => d <= today).length,
       holidays: periodHolidays, run: runForPeriod ? { id: runForPeriod.id, status: runForPeriod.status } : null,
-      pendingRequests: pendingInPeriod, noRecord, openEntries,
+      pendingRequests: pendingInPeriod, noRecord, openEntries, openSince,
     },
     ytd: { year: ytdYear, finalized: r2(runs.filter((r) => r.status === 'finalized' && r.payDate.startsWith(ytdYear)).reduce((a, r) => a + (r.totals?.netPay || 0), 0)) },
   };

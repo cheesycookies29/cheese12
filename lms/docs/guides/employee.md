@@ -21,14 +21,14 @@ This guide is for **everyone with an employee record**: teachers, registrars, de
 
 ### Clock in
 
-1. Sign in as `staff.demo` and open **People**. **My day** opens on one white sheet, **Your day**. The first line, under **Now**, is the clock: the time, whether you are clocked in, and when your shift starts or started.
+1. Sign in as `staff.demo` and open **People**. **My day** opens on one white sheet, **Your day**. The first line, under **Now**, is the clock: the time, whether you are clocked in, and when your shift starts (*in 40 minutes · starts 8:00 AM*) or how long ago it started (*7 hours · since 8:00 AM*).
 2. Choose **Clock in**. The first time, your browser asks whether ATLAS may use your location; your answer does not stop the clock-in. The line now says since when you have been working, and a line under it says when you clocked in (the keyboard focus moves to it).
 3. When you go to lunch or leave, choose **Lunch or clock out** and pick **Lunch out**, **Lunch in** or **Clock out**. (If your school does not record the lunch break, the button is **Clock out**.) Before your shift ends it reads **Clock out…** and asks first: it says how much time would count as undertime. A teacher is asked when a class is still to come.
 4. Under **Costing you pay**, Nestor has a day with no attendance record that was taken from his last payslip ("13 days · since 4 December"). Choose it: the panel says how much it cost and offers **File leave for** that day, or **Ask HR to correct it** (file the missing time entries) while the day is still in the window for them.
 5. Under **Latest pay**, choose the payslip line to open it. The last part of the sheet shows what waits for someone else's approval, or your latest request.
 6. On the right: **Today** (your shift and break, and yesterday's times), **Leave left** and **This pay period** (work days done, hours worked and minutes late). Under the sheet, **Charged to your vacation leave** shows late and undertime taken from your vacation leave instead of your pay.
 
-A teacher paid by teaching load (sign in as `teacher.demo`) sees **Your teaching load today** on the right instead: each class and consultation hour with its time, which are done and which is now, and the next class. The clock line says when the first class starts, and **This pay period** counts the class time missed (or says that none was). A teacher on a selection board also sees **Applicants to rate** under **Waiting**.
+A teacher paid by teaching load (sign in as `teacher.demo`) sees **Your teaching load today** on the right instead: each class and consultation hour with its time, which are done and which is now, and the next class. The clock line says when the first class starts, and **This pay period** counts the class time missed (or says that none was). A teacher on a selection board also sees **Applicants to rate** under **Waiting**, with when the opening closes (*in 21 days · closes 7 January*).
 
 ![My day: the clock, this pay period, leave and the latest payslip](employee-my-day.jpg)
 
