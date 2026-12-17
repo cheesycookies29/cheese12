@@ -31,11 +31,11 @@ This guide is for the Supply & Property Officer and the supply office staff. In 
 
 Try this with the demo school: sign in as `supply.demo` (password `demo1234`).
 
-1. Open **Finance**. On the **Dashboard**, **Waiting for you** at the top lists *1 requisition to issue* and the *stock items at or below the reorder point*.
+1. Open **Finance**. The **Dashboard** is one sheet, **Waiting for you**: **Late** (20 bags of fertilizer still owed on a purchase order, and an order that has no obligation yet), then **Today** (1 requisition to issue, 3 items at or below the reorder point). Below a line, **Sent up, not yet approved** lists your requests and disposal reports with the approving officer. Choose the fertilizer line: a side sheet shows what is owed, the deliveries so far, and the liquidated damages if the rest came today. Press Esc to close it.
 
 ![The supply officer's dashboard](supply-officer-dashboard.jpg)
 
-2. Choose **1 requisition to issue**. **Requisitions** opens on **To issue**. Open the Registrar's requisition for enrollment period forms. The **In stock** column shows what is on hand.
+2. Choose **Requisition to issue**. **Requisitions** opens on **To issue**. Open the Registrar's requisition for enrollment period forms. The **In stock** column shows what is on hand.
 
 ![A requisition waiting to be issued](supply-officer-ris.jpg)
 
@@ -68,6 +68,13 @@ Try this with the demo school: sign in as `supply.demo` (password `demo1234`).
 12. Open **Property reports → RegSPI**. Every ICS issue, return (RRSP), re-issue and disposal of semi-expendable property this year, with each item's balance. **RSPI** shows this month's issues and the entry they made.
 
 ## How to…
+
+### Work from your dashboard
+
+1. Open **Finance**. **Waiting for you** lists what the supply office does, in the order it is due: **Late** (purchase orders past their delivery date with something still owed, orders without an obligation), then **Today** (requisitions to issue, stock at or below its reorder point, RFQs past their deadline, depreciation to run).
+2. Choose a late purchase order. The side sheet says how many days late it is, what is owed, each delivery, the liquidated damages so far (one tenth of 1% a day, at most 10% of the order) and what was paid on the delivered part. **Receive the delivery** opens the order. The other lines open their screen.
+3. Below the line, **Sent up, not yet approved** shows your purchase requests, orders and disposal reports, and how long the approving officer has had each.
+4. On the right: **In the storeroom** (and what the requisition waiting will take), **Quotations** out, and **Coming up** (depreciation, deliveries due). Under the sheet, each low item's bar is its stock against its reorder point; the items above it fold away.
 
 ### Issue a request for quotation (RFQ)
 
@@ -307,7 +314,7 @@ The middle column says where each screen is in your sidebar: under **Your work**
 
 | Screen | In the sidebar | What it is for |
 |---|---|---|
-| Dashboard | Your work | **Waiting for you**: RFQs past their deadline, requisitions to issue, stock at the reorder point, depreciation not yet booked |
+| Dashboard | Your work | **Waiting for you**, in the order it is due: late purchase orders (with liquidated damages), orders without an obligation, requisitions to issue, stock at the reorder point, RFQs past their deadline, depreciation not yet booked; what you sent up; the storeroom, quotations and dates coming up |
 | Find a document | Your work | Type a PR, RFQ, abstract, PO, IAR, RIS, property, PAR/ICS or IIRUSP number, or a supplier's name |
 | Document tracking | Your work | Where each PR, PO and IAR is now and how long each office kept it; the ones sent to your office not yet received; the 300 held longest, with how many match in all (the CSV has them all) |
 | Card file | Your work | Suppliers, employees and officers who hold property. Blacklisting a supplier, and changing a card's name or bank details, is done by the Chief Accountant |

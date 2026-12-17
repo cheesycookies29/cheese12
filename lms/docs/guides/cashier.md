@@ -26,7 +26,7 @@ This guide is for the Cashier: the school's disbursing and collecting officer in
 
 Try this with the demo school: sign in as `cashier.demo` (password `demo1234`).
 
-1. Open **Finance**. Your screens are under **Your work** at the top of the sidebar. The **Waiting for you** box at the top of the **Dashboard** lists *official receipts not yet reported* (6 in the demo school), *1 collection report not deposited* and *1 cash advance past due for liquidation*. Approved vouchers show here as *vouchers to pay*.
+1. Open **Finance**. Your screens are under **Your work** at the top of the sidebar. The **Dashboard** is one sheet, **Waiting for you**, in the order things are due: first what is late or due today (in the demo school, a collection report to deposit today and a cash advance 15 days past its liquidation date), then today's work (6 official receipts not yet reported, 6 orders of payment at the window). Below a line, **On its way to you** lists the vouchers not yet approved and the office that has each one. Choose the collection report: a side sheet says why it is due today, what is in the report, and has **Record the deposit**. Press Esc, or choose the cross, to close it.
 
 ![The cashier's dashboard](cashier-dashboard.jpg)
 
@@ -55,6 +55,16 @@ Try this with the demo school: sign in as `cashier.demo` (password `demo1234`).
 ![A voucher's routing log and its attachments](cashier-dv-routing.jpg)
 
 ## How to…
+
+### Work from your dashboard
+
+1. Open **Finance**. **Waiting for you** lists only what your office does: deposits, receipts to report, orders of payment, vouchers to pay and overdue cash advances. The amount is on the left; on the right, how late it is or how long it has waited.
+2. Read it from the top. **Late or due today** comes first, with the deposit before anything else: collections are deposited intact within the days your school set (**Finance settings**). **Today** is the day's work.
+3. Choose a line. A collection report or a cash advance opens a side sheet that says why it is late or due, with the one next step at the bottom; the other lines open their screen. On a phone the side sheet fills the screen: choose **Back** to return.
+4. Below the line, **On its way to you** shows the vouchers not yet approved and who has each. The red note under it warns when the NCA lapses.
+5. On the right, **Collected today**, **Checks not yet released** (and the first to go stale) and **Receipt booklets** (when to ask for a new one). Under the sheet, **Cash by fund** opens each fund into its bank accounts.
+
+When nothing waits, the sheet says so and names the next date coming up.
 
 ### Prepare a voucher for an obligation
 
@@ -241,7 +251,7 @@ The middle column says where each screen is in your sidebar: under **Your work**
 
 | Screen | In the sidebar | What it is for |
 |---|---|---|
-| Dashboard | Your work | **Waiting for you**: vouchers to pay, receipts not reported, reports not deposited, overdue advances |
+| Dashboard | Your work | **Waiting for you**, in the order it is due: deposits, receipts not reported, orders of payment, vouchers to pay, overdue advances; vouchers on their way to you; collected today, unreleased checks, receipt booklets; cash by fund |
 | Find a document | Your work | Type a DV, O.R., RCD, LDDAP-ADA or check number, or a payee's name |
 | Document tracking | Your work | Where each PR, PO, IAR, ORS/BURS, voucher and liquidation report is now and how long each office has had it; **Waiting for your office to receive**; filter by kind, office and date; CSV; the 300 held longest, with how many match in all (the CSV has them all) |
 | Card file | Your work | Payees with their TIN, tax status, bank account and fidelity bond; add cards and edit contact and tax details (the name, bank details, status and bond of an existing card are changed by the Chief Accountant) |

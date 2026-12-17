@@ -343,6 +343,13 @@ export function registerSupplyRoutes(route, fx) {
   const iarView = (i) => ({ ...i, po: (({ id, no, deliveryDate }) => ({ id, no, deliveryDate }))(fx.byId(D().finPos, i.poId) || {}), supplierName: fx.cardName(i.supplierId), jevNo: fx.byId(D().finJournals, i.journalId)?.jevNo || '' });
   route('GET', '/api/finance/iars', 'finance:finance.view', ({ query }) => D().finIars.filter((i) => !query.poId || i.poId === query.poId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(iarView));
   route('GET', '/api/finance/iars/:id', 'finance:finance.view', ({ params }) => iarView(fx.byId(D().finIars, params.id) || fail('IAR not found.', 404)));
+  // Liquidated damages: 1/10 of 1% of the late items per day, at most 10% of the contract in all.
+  // Also what the dashboard shows as running on an order still owed (server/finance-dashboard.js).
+  function damages(o, value, daysLate) {
+    const soFar = sum(D().finIars.filter((x) => x.poId === o.id), (x) => x.liquidatedDamages);
+    const amount = Math.max(0, Math.min(round2(value * 0.001 * daysLate), round2(o.total * 0.1 - soFar)));
+    return { amount, perDay: round2(value * 0.001), capReached: round2(soFar + amount) >= round2(o.total * 0.1) && daysLate > 0 };
+  }
   route('POST', '/api/finance/iars', 'finance:finance.inventory', ({ user, body }) => {
     const o = fx.byId(D().finPos, body.poId) || fail('Purchase order not found.');
     if (!['approved', 'partial'].includes(o.status)) fail('Only an approved PO can receive deliveries.');
@@ -365,10 +372,9 @@ export function registerSupplyRoutes(route, fx) {
       inspectedBy: text(body.inspectedBy, 120) || fx.signatory('inspector').name || fail('Who inspected the delivery?'), inspectedDate: date,
       acceptedBy: user.name, lines, total, daysLate, createdAt: iso(),
     };
-    // Liquidated damages: 1/10 of 1% of the late items per day, at most 10% of the contract in all.
-    const ldSoFar = sum(D().finIars.filter((x) => x.poId === o.id), (x) => x.liquidatedDamages);
-    iar.liquidatedDamages = Math.max(0, Math.min(round2(total * 0.001 * daysLate), round2(o.total * 0.1 - ldSoFar)));
-    iar.ldCapReached = round2(ldSoFar + iar.liquidatedDamages) >= round2(o.total * 0.1) && daysLate > 0;
+    const ld = damages(o, total, daysLate);
+    iar.liquidatedDamages = ld.amount;
+    iar.ldCapReached = ld.capReached;
     // Receive: supplies into stock, property registered, the liability booked.
     const debit = {};
     for (const l of lines) {
@@ -831,6 +837,8 @@ export function registerSupplyRoutes(route, fx) {
   fx.ctx.financeSupply = {
     onHand,
     depreciationDue: () => depreciationPlan(prevMonth()).length,
+    damages,
+    itemView, // stock on hand, its value and whether it is at the reorder point (the dashboard)
   };
   fx.supply = { onHand, registerProperty, propertyView, finishDisposal };
 }

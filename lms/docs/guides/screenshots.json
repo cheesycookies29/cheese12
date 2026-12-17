@@ -1686,6 +1686,16 @@
   "wait": 1000
  },
  {
+  "file": "approver-dashboard-phone.jpg",
+  "user": "head.demo",
+  "url": "/finance/#/dashboard",
+  "viewport": "phone",
+  "click": [
+   ".t-sheet [data-opens] >> nth=0"
+  ],
+  "wait": 1000
+ },
+ {
   "file": "approver-dv-approve.jpg",
   "user": "head.demo",
   "url": "/finance/#/dvs?status=certified",

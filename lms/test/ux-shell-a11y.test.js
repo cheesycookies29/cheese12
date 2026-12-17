@@ -140,6 +140,7 @@ test('Finance headings go h1, h2, h3: a sub-heading right under the page title i
   }
 });
 const H3_UNDER_H2 = [ // pieces mounted into a card or a form that already has its h2
+  ['js/finance/views/dashboard-parts.js', '${p.h}'], // a part of a dashboard side sheet (its title is the h2) or desk block (h2)
   ['js/finance/views/revenue.js', 'Nature of collection'], // in the Issue O.R. dialog
   ['js/finance/views/cash-reports.js', '${t.title}'], // a table of a report, under the report's title (h2)
   ['js/finance/views/cash-reports.js', 'Signatures'],

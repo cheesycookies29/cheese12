@@ -697,5 +697,7 @@ export function registerRoutingRoutes(route, fx, { dir = null } = {}) {
     // choice (Finance settings → Routing & attachments), so the demo does not switch it on.
   }
 
-  return { addDemo, removeDemo, blobs, dir: filesDir, checklist };
+  // Where a document is now (the dashboard: who holds a voucher, and since when), or null when its route is not recorded.
+  const where = (k, d) => (d && KINDS[k] ? status(k, d) : null);
+  return { addDemo, removeDemo, blobs, dir: filesDir, checklist, where, stops: (k, d) => (d && KINDS[k] ? stops(entriesOf(k, d.id)) : []), overdueDays: () => R().overdueDays, officeName: (code) => officeName(code) };
 }

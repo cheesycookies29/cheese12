@@ -276,3 +276,16 @@ td.util, th.util { width: 140px; }
 }
 /* The registers under a cash report are cards of their own: they keep the gap between cards. */
 .finance-app #register:not(:empty), .finance-app #acic-layout:not(:empty) { margin-top: 16px; }
+
+/* ----- Dashboard (the day sheet: css/dashboard.css; views/dashboard.js) ----- */
+/* a meter under a row inside a fold (a month's bank accounts reconciled) */
+.t-fold-body .t-fold-meter { list-style: none; margin: -2px 0 8px; }
+.t-fold-body .t-fold-meter .t-meter { margin-top: 0; }
+/* the reason a side sheet's action asks for ("Return with a note") */
+.t-act-ask { margin-top: 20px; }
+.t-ask { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+.t-ask .t-field { height: auto; min-height: 88px; padding: 10px 12px; resize: vertical; font-weight: 400; }
+.t-act-error { margin-top: 14px; }
+/* styles.css underlines links inside list items and paragraphs under #app (#app li a:not(.btn)), which outweighs
+   dashboard.css's rule for rows and lines: rows on the desk and the sheet's lines are rows, not underlined links. */
+#app .t-dash :is(a.t-row, a.t-line, .t-block-head a, a.t-btn, .t-fold a.t-row) { text-decoration: none; }
