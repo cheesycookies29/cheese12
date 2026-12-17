@@ -556,6 +556,7 @@ export function startApp(config) {
   let shownPath = null; // the page on screen (without its ?query), to tell a new page from a redraw
   // A dashboard asks to be drawn again from the server after an action in a side sheet (dash.js redraw()).
   let forceRedraw = false;
+  let dashKey = null; // the dashboard address being drawn, so a Back that only closes its side sheet does not draw it twice
   window.addEventListener('dash:redraw', () => {
     forceRedraw = true;
     navigate();
@@ -584,10 +585,12 @@ export function startApp(config) {
       s.delete('open');
       return `${p}?${s}`;
     };
-    if (!forceRedraw && shownPath !== null && document.querySelector('#app > .t-dash') && sansLayer(location.hash) === sansLayer(lastHash)) {
+    const onDash = document.querySelector('#app > .t-dash') || dashKey === sansLayer(location.hash);
+    if (!forceRedraw && shownPath !== null && onDash && sansLayer(location.hash) === sansLayer(lastHash)) {
       lastHash = location.hash;
       return;
     }
+    dashKey = forceRedraw || document.querySelector('#app > .t-dash') ? sansLayer(location.hash) : null;
     forceRedraw = false;
     ctx.dirty = null;
     lastHash = location.hash;
