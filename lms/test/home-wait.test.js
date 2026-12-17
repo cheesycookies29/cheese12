@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { homeWait, ageWords, dueWords, listWords, dayMonth, LEARN_LATE_DAYS } from '../server/home-wait.js';
 import { setup } from './support.js';
+import { depositDue } from '../server/finance-dashboard.js';
 
 const status = (code) => (e) => e.status === code;
 const data = {
@@ -111,7 +112,7 @@ test('My day\'s items on the home: days with no record cost pay, returned reques
   assert.deepEqual(two.wait[0].panel.rows.items.map((r) => r.href), ['/hris/#/me?open=norec-2026-12-04', '/hris/#/me?open=norec-2026-12-08']);
 });
 
-test('Finance: a deposit due today is late; vouchers read their age and limit from the Finance dashboard', async () => {
+test('Finance: a deposit reads as on Finance (depositDue: due today is late); vouchers read their age and limit from the Finance dashboard', async () => {
   const rcd = (date) => ({ id: 'c1', no: '05-1', date, total: 200, collectorId: 'u1' });
   const fin = (rcds, extra = {}) => homeWait({ id: 'u1', role: 'cashier' }, { ask: asker({ '/api/finance/rcds': rcds, ...extra }), may: (p) => ['finance.view', 'finance.collect'].includes(p), data, today: '2026-12-17', depositDays: 1 });
   const today = (await fin([rcd('2026-12-16')])).wait[0];
@@ -119,7 +120,8 @@ test('Finance: a deposit due today is late; vouchers read their age and limit fr
   const past = (await fin([rcd('2026-12-14')])).wait[0];
   assert.deepEqual([past.when, past.whenNote], ['2 days late', 'due 15 December']);
   const next = (await fin([rcd('2026-12-17')])).wait[0];
-  assert.deepEqual([next.group, next.when, next.tone], ['waiting', 'due 18 December', 'soon']);
+  assert.deepEqual([next.group, next.when, next.tone], ['waiting', 'due tomorrow', 'soon']);
+  assert.deepEqual([past.when, past.whenNote, past.tone], [depositDue('2026-12-14', 1, '2026-12-17').when, depositDue('2026-12-14', 1, '2026-12-17').whenNote, 'late'], 'the Finance dashboard\'s own words');
   const id = '11111111-2222-3333-4444-555555555555';
   const dv = { id, status: 'certified', net: 1000, date: '2026-11-19', no: 'DV-1', payee: { name: 'Supplier' } };
   const out = await homeWait({ id: 'u2', role: 'head' }, {

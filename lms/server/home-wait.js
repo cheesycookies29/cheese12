@@ -13,6 +13,8 @@
 // passed: work that is not yet the person's (with the school, with HR): same shape, shown under a rule, quiet.
 // next (a parent): the children's next activity due, for the empty sheet ("Nothing waits for you").
 
+import { depositDue } from './finance-dashboard.js';
+
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 // The day of a date or a time stamp, in Philippine time (as the dashboards' localYmd): a request sent at 7 AM on
@@ -367,16 +369,15 @@ export async function homeWait(user, { ask, may, data, today, reminders = { remi
       if (may('finance.collect')) {
         const rcds = ((await ask('/api/finance/rcds')) || []).filter((r) => !r.deposit && (!r.collectorId || r.collectorId === user.id || user.role === 'admin'));
         if (rcds.length) {
-          // The Finance dashboard's rule: deposited intact within the setting's days of the report; due today is late.
+          // The Finance dashboard's own rule (depositDue): deposited intact within the setting's days of the report;
+          // due today is late.
           const sorted = oldestFirst(rcds, (r) => r.date);
-          const by = addDays(sorted[0].date, depositDays);
-          const left = days(today, by);
+          const due = depositDue(sorted[0].date, depositDays, today);
           wait.push({
-            id: 'deposit', group: left <= 0 ? 'late' : 'waiting', system: 'Finance', count: rcds.length, title: rcds.length === 1 ? 'Collection report to deposit' : 'Collection reports to deposit',
+            id: 'deposit', group: due.late ? 'late' : 'waiting', system: 'Finance', count: rcds.length, title: rcds.length === 1 ? 'Collection report to deposit' : 'Collection reports to deposit',
             detail: `${peso(rcds.reduce((a, r) => a + (Number(r.total) || 0), 0))}${rcds.length === 1 ? `, report ${sorted[0].no}` : ''} · deposited intact ${depositDays === 1 ? 'by the next day' : `within ${plural(depositDays, 'day')}`}`,
             href: rcds.length === 1 ? `/finance/#/rcds/${sorted[0].id}` : '/finance/#/rcds',
-            when: left < 0 ? `${plural(-left, 'day')} late` : left === 0 ? 'due today' : `due ${dayMonth(by)}`,
-            whenNote: left < 0 ? `due ${dayMonth(by)}` : '', tone: left <= 0 ? 'late' : 'soon',
+            when: due.when, whenNote: due.whenNote, tone: due.tone,
           });
         }
       }
