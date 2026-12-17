@@ -504,7 +504,7 @@ export function removePlantillaDemo(data, at = new Date().toISOString()) {
   data.plantillaItems = items.filter((i) => !i.demo);
 }
 // Offices of the demo Finance (server/finance-demo.js) by the demo employees' departments.
-const DEMO_OFFICES = { 'College of Computing': 'CCS', 'College of Agriculture': 'CA', 'College of Business': 'CBM', "Registrar's Office": 'REG', 'Accounting Office': 'ACCT', Library: 'LIB', 'Human Resources': 'ADM' };
+const DEMO_OFFICES = { 'College of Computing': 'CCS', 'College of Agriculture': 'CA', 'College of Business': 'CBM', "Registrar's Office": 'REG', 'Accounting Office': 'ACCT', Library: 'LIB', 'Human Resources': 'ADM', 'Office of the President': 'OP', 'Budget Office': 'ADM', 'Supply and Property Office': 'ADM' };
 const GASS = '100000100001000';
 const HIGHER_ED = '310100100001000';
 export function addPlantillaDemo(data, today, { main, sipocot }) {
@@ -532,7 +532,10 @@ export function addPlantillaDemo(data, today, { main, sipocot }) {
   add({ itemNo: 'ADOF2-0107-2026', positionTitle: 'Administrative Officer II', salaryGrade: 11, campusId: main.id, office: 'Human Resources', pap: GASS, dateCreated: `${year}-01-02` });
   // The demo's closed opening (Administrative Assistant III): its item fell vacant when the incumbent retired.
   const adas = add({ itemNo: 'ADAS3-0215-2026', positionTitle: 'Administrative Assistant III', salaryGrade: 9, campusId: main.id, office: 'Accounting Office', pap: GASS, dateCreated: `${Number(year) - 6}-01-02` });
-  if (adas) adas.previousIncumbent = { employeeId: null, name: 'Rosalinda Pascual', until: `${year}-06-30`, reason: 'retired' };
+  // Her employee record (server/hris-demo.js) is Inactive, with her completed clearance.
+  const rosalinda = data.employees.find((e) => e.demo && e.firstName === 'Rosalinda' && e.lastName === 'Pascual');
+  if (adas) adas.previousIncumbent = { employeeId: rosalinda?.id || null, name: 'Rosalinda Pascual', until: rosalinda?.separationDate || `${year}-06-30`, reason: 'retired' };
+  add({ itemNo: 'GC1-0118-2026', positionTitle: 'Guidance Counselor I', salaryGrade: 11, campusId: main.id, office: 'Guidance Office', pap: GASS, dateCreated: `${year}-01-02` }); // its opening is a draft
   add({ itemNo: 'LABT1-0033-2026', positionTitle: 'Laboratory Technician I', salaryGrade: 6, campusId: main.id, office: 'College of Agriculture', pap: HIGHER_ED, dateCreated: `${year}-01-02` });
   if (sipocot) add({ itemNo: 'ASP1-0215-2026', positionTitle: 'Assistant Professor I', salaryGrade: 15, campusId: sipocot.id, office: 'Faculty', pap: HIGHER_ED, dateCreated: `${year}-01-02` });
   add({ itemNo: 'ASCP1-0301-2026', positionTitle: 'Associate Professor I', salaryGrade: 19, campusId: main.id, office: 'College of Computing', pap: HIGHER_ED, status: 'unfunded', dateCreated: `${year}-01-02` });

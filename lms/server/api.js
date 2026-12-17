@@ -83,6 +83,7 @@ import { registerFinanceRoutes } from './finance.js';
 import { registerConfigRoutes } from './config.js';
 import { registerCalendarRoutes } from './calendar.js';
 import { addFinanceDemo, removeFinanceDemo } from './finance-demo.js';
+import { linkHrisDemoAccounts } from './hris-demo.js';
 import { registerChatRoutes, addChatDemo, removeChatDemo, restoreChat } from './chat.js';
 import { notify, registerNotificationRoutes, restoreNotifications, addNotificationsDemo, removeNotificationsDemo, fmtDay } from './notifications.js';
 import { registerDocuments } from './documents.js';
@@ -866,6 +867,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     ctx.sealDemoLegacyBatches?.(); // the demo's old-records batches get their checksum under this server's key
     ctx.financeRouting.removeDemo(); // the old demo's Finance attachments (their files), before the Finance demo goes
     addFinanceDemo(db.data, ctx);
+    linkHrisDemoAccounts(db.data); // the dean's and the Finance officers' accounts to their employee records (made by the HRIS demo)
     addFeesDemo(db.data, ctx); // fee schedules, assessments and orders of payment: after Finance's (its fee list, the cashier's booklet)
     ctx.addEvaluationExportsDemo?.(); // the faculty evaluation export's log: after the fees demo, which says who is officially enrolled
     ctx.financeRouting.addDemo(demoPdf); // files on a few Finance documents and the vouchers' routing (server/finance-routing.js)

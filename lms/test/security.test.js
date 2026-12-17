@@ -441,9 +441,10 @@ test('People: officers and their own records; health details of leave; finalized
   }
 
   // HR cannot unlink a Finance office account from its employee record.
+  // The demo's cashier is linked to her employee record (Lorna Esguerra).
   const cashier = env.db.data.users.find((u) => u.role === 'cashier');
-  const emp = await admin.post('/api/hris/employees', { firstName: 'Cora', lastName: 'Cash', gender: 'Female', hireDate: '2025-01-06', payType: 'monthly', rate: 26100, position: 'Cashier', department: 'Finance' });
-  await admin.post(`/api/hris/employees/${emp.id}/account`, { userId: cashier.id });
+  const emp = env.db.data.employees.find((e) => e.id === cashier.employeeId);
+  assert.equal(`${emp.firstName} ${emp.lastName}`, cashier.name);
   await assert.rejects(hr.del(`/api/hris/employees/${emp.id}/account`), (e) => e.status === 403 && /administrator/.test(e.message));
 
   // The demo's loans have names.

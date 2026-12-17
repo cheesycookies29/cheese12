@@ -338,8 +338,8 @@ export function registerClearanceRoutes(route, ctx) {
 }
 
 // ----- The demo school: one open clearance (a resignation, some offices cleared) at Main Campus -----
-export function addClearanceDemo(data, today) {
-  removeClearanceDemo(data);
+export function addClearanceDemo(data, today, { files = null, demoPdf = null } = {}) {
+  removeClearanceDemo(data, files);
   const e = data.employees.find((x) => x.demo && x.firstName === 'Paulo' && x.lastName === 'Sison') || data.employees.find((x) => x.demo && x.status === 'Active' && x.firstName !== 'Maria');
   if (!e) return;
   const hrUser = data.users.find((u) => u.demo && u.username === 'hr.demo');
@@ -360,4 +360,46 @@ export function addClearanceDemo(data, today) {
     started: by(addDays(-8)), closed: null, closeNote: '',
     history: [{ action: 'started', at: at(addDays(-8)), by: hrUser?.id || null, byName: hrName, note: `Resignation · ${offices.length} offices` }],
   });
+
+  // Completed: Rosalinda Pascual, who retired on 30 June (her record is Inactive), every office cleared and
+  // the signed clearance (CS Form No. 7) attached.
+  const retiree = data.employees.find((x) => x.demo && x.firstName === 'Rosalinda' && x.lastName === 'Pascual' && x.separationDate);
+  if (retiree) {
+    const sep = retiree.separationDate;
+    const day = (n) => new Date(Date.parse(`${sep}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+    const SIGNERS = { 'Immediate supervisor or head of office': 'Chief Accountant', Accounting: 'Chief Accountant', Cashier: 'Cashier III', 'Supply and property': 'Supply Officer III', Library: 'College Librarian', Records: 'Records Officer', ICT: 'ICT Office head', 'Human Resources': 'HR Management Officer' };
+    const done = s.offices.map((office, i) => ({ id: randomUUID(), office, status: 'cleared', signedBy: SIGNERS[office] || `Head, ${office}`, date: day(-12 + i), remarks: office === 'Supply and property' ? 'Returned the office laptop and filing cabinet keys (PAR 2019-0112).' : '', recorded: by(day(-12 + i)) }));
+    const fileList = [];
+    if (files && demoPdf) {
+      const meta = files.save({ name: 'CS-Form-7-Clearance-Pascual.pdf', type: 'application/pdf', data: demoPdf('CLEARANCE (CS Form No. 7)', [`Name: ${retiree.firstName} ${retiree.lastName}`, `Position: ${retiree.position}`, 'Purpose: compulsory retirement', 'Cleared by every office (demo document)']).toString('base64') }, { owner: { id: hrUser?.id || 'demo' } });
+      Object.assign(meta, { private: true, purpose: 'clearance', demo: true });
+      fileList.push({ id: meta.id, name: meta.name, type: meta.mime, size: meta.size, label: 'Signed clearance (CS Form No. 7)', uploadedAt: at(day(-1)), uploadedBy: hrUser?.id || null, uploadedByName: hrName });
+    }
+    const closed = by(day(-1));
+    rows(data).push({
+      id: randomUUID(), demo: true, employeeId: retiree.id, separationDate: sep, reason: s.reasons.includes('Compulsory retirement') ? 'Compulsory retirement' : s.reasons[0], status: fileList.length ? 'completed' : 'open', offices: done, files: fileList,
+      started: by(day(-45)), closed: fileList.length ? closed : null, closeNote: fileList.length ? 'Retirement papers sent to GSIS.' : '',
+      history: [
+        { action: 'started', at: at(day(-45)), by: hrUser?.id || null, byName: hrName, note: `Compulsory retirement · ${done.length} offices` },
+        ...(fileList.length ? [{ action: 'file attached', at: at(day(-1)), by: hrUser?.id || null, byName: hrName, note: `Signed clearance (CS Form No. 7): ${fileList[0].name}` }, { action: 'completed', at: closed.at, by: hrUser?.id || null, byName: hrName, note: `Retirement papers sent to GSIS. · The record: separated on ${sep}, Inactive` }] : []),
+      ],
+    });
+  }
+
+  // Cancelled: Josephine Cabrera's resignation, withdrawn after two offices had cleared her.
+  const stayed = data.employees.find((x) => x.demo && x.firstName === 'Josephine' && x.lastName === 'Cabrera' && x.status === 'Active');
+  if (stayed) {
+    const offices2 = s.offices.map((office) => (office === 'Library' || office === 'Records'
+      ? { id: randomUUID(), office, status: 'cleared', signedBy: office === 'Library' ? 'College Librarian' : 'Records Officer', date: addDays(-52), remarks: '', recorded: by(addDays(-52)) }
+      : { id: randomUUID(), office, status: 'pending', signedBy: '', date: '', remarks: '', recorded: null }));
+    const note = 'The resignation was withdrawn: she accepted the college\'s offer of a full teaching load.';
+    rows(data).push({
+      id: randomUUID(), demo: true, employeeId: stayed.id, separationDate: addDays(-30), reason: s.reasons.includes('Resignation') ? 'Resignation' : s.reasons[0], status: 'cancelled', offices: offices2, files: [],
+      started: by(addDays(-60)), closed: by(addDays(-45)), closeNote: note,
+      history: [
+        { action: 'started', at: at(addDays(-60)), by: hrUser?.id || null, byName: hrName, note: `Resignation · ${offices2.length} offices` },
+        { action: 'cancelled', at: at(addDays(-45)), by: hrUser?.id || null, byName: hrName, note },
+      ],
+    });
+  }
 }

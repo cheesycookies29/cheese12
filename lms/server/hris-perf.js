@@ -565,11 +565,11 @@ export function addPerfDemo(data, today) {
   const at = new Date(`${on}T10:00:00`).toISOString();
   const stamp = { at, by: hrUser?.id || null, byName: hrName };
   const RATINGS = [
-    ['Maria', 'Santos', 4.62, 'Dean, College of Arts and Sciences'],
-    ['Nestor', 'Abello', 3.85, 'Chief Librarian'],
-    ['Grace', 'Aquino', 4.1, 'Dean, College of Arts and Sciences'],
-    ['Leo', 'Mercado', 3.2, 'Department Chair, Engineering'],
-    ['Ana', 'Ramos', 4.25, 'University Registrar'],
+    ['Maria', 'Santos', 4.62, 'Dean, College of Computing'],
+    ['Nestor', 'Abello', 3.85, 'Vice President for Academic Affairs'],
+    ['Grace', 'Aquino', 4.1, 'Chair, General Education'],
+    ['Leo', 'Mercado', 3.2, 'Department Chair, Computer Science'],
+    ['Ana', 'Ramos', 4.25, 'Chair, General Education'],
     ['Juan', 'Dela Cruz', 2.35, 'Department Chair, Information Technology'],
     ['Liza', 'Gonzales', 3.95, 'Dean, College of Business'],
   ];
@@ -593,13 +593,63 @@ export function addPerfDemo(data, today) {
     }
     list.push(r);
   }
+  // Everyone else on a plantilla appointment at Main Campus was rated too, by their supervisor, except two whose
+  // IPCR has not reached HR yet (they show Not rated); job orders and contracts of service have no IPCR. And
+  // the period before, for everyone rated: HR records the final rating each period.
+  const admin = data.users.find((u) => u.role === 'admin' && u.status === 'active');
+  const notByHr = { at, by: admin?.id || null, byName: admin?.name || 'Administrator' }; // HR does not record their own
+  const RATER = {
+    'College of Computing': 'Dean, College of Computing', 'General Education': 'Chair, General Education', 'College of Agriculture': 'Dean, College of Agriculture',
+    'College of Business': 'Dean, College of Business', 'College of Education': 'Dean, College of Education', "Registrar's Office": 'University Registrar',
+    'Human Resources': 'Vice President for Administration', 'Accounting Office': 'Chief Accountant', Library: 'Vice President for Academic Affairs',
+    'Guidance Office': 'Director, Student Affairs', 'Health Services': 'Director, Student Affairs', 'Office of Student Affairs': 'Director, Student Affairs',
+    'ICT Office': 'Vice President for Administration', 'General Services': 'Chief, General Services', 'Budget Office': 'Vice President for Administration',
+    'Supply and Property Office': 'Vice President for Administration', 'Office of the President': 'Chairperson, Board of Regents',
+  };
+  // Heads are rated by the one above them.
+  const HEAD = { 'Rosa Villanueva': 'Vice President for Academic Affairs', 'Ramon Villareal': 'Vice President for Academic Affairs', 'Elena Cruz': 'Vice President for Academic Affairs', 'Teresita Lopez': 'Vice President for Administration' };
+  const raterOf = (e) => HEAD[`${e.firstName} ${e.lastName}`] || RATER[e.department] || 'Head of office';
+  const VALUES = [4.12, 3.88, 4.35, 3.67, 4.05, 3.94, 4.52, 3.76, 4.21, 3.59, 4.02, 3.81, 4.27, 3.72];
+  const NOT_YET = new Set(['Melchor Dela Paz', 'Clarissa Mendiola']);
+  const record = (e, p, rating, rater, ratedDay) => {
+    const when = new Date(`${ratedDay}T10:00:00`).toISOString();
+    const own = e.id === hrUser?.employeeId;
+    const st = own ? { ...notByHr, at: when } : { at: when, by: hrUser?.id || null, byName: hrName };
+    list.push({ id: randomUUID(), demo: true, employeeId: e.id, period: p, rating, rater, ratedOn: ratedDay, remarks: '', form: null, need: null, recorded: st, updated: null, history: [{ action: 'recorded', at: when, by: st.by, byName: st.byName, note: `${periodLabel(p)} · ${ratingText(rating)}, ${adjectivalOf(rating)[1]}` }] });
+  };
+  const offPlantillaAppt = (e) => ['Job order', 'Contract of service'].includes(e.appointment);
+  let k = 0;
+  for (const e of data.employees.filter((x) => x.demo && x.campusId === main && x.status === 'Active' && !offPlantillaAppt(x) && x.hireDate <= end).sort((a, b) => a.lastName.localeCompare(b.lastName))) {
+    if (list.some((r) => r.employeeId === e.id && r.period === period) || NOT_YET.has(`${e.firstName} ${e.lastName}`)) continue;
+    record(e, period, VALUES[k++ % VALUES.length], raterOf(e), on);
+  }
+  const before = recentPeriods(today, s.periods, 2)[2];
+  const beforeEnd = periodRange(before).end;
+  const beforeOn = new Date(Date.parse(`${beforeEnd}T00:00:00Z`) + 20 * 86400000).toISOString().slice(0, 10);
+  k = 3;
+  for (const r of list.filter((x) => x.demo && x.period === period)) {
+    const e = data.employees.find((x) => x.id === r.employeeId);
+    if (!e || e.hireDate > beforeEnd) continue;
+    // Juan was Satisfactory before his rating fell; the others near their latest.
+    const rating = e.firstName === 'Juan' ? 3.15 : Math.min(4.9, Math.max(3.05, Math.round((r.rating + [-0.18, 0.11, -0.07, 0.2, -0.12][k++ % 5]) * 100) / 100));
+    record(e, before, rating, r.rater, beforeOn);
+  }
   const awards = rows(data, 'rewards');
   const award = (first, last, f) => {
     const e = emp(first, last);
-    if (e) awards.push({ id: randomUUID(), demo: true, employeeId: e.id, certificate: null, recorded: stamp, updated: null, conferredBy: '', basis: '', amount: 0, ...f });
+    // A loyalty award: on the anniversary of the date hired.
+    const years = f.years;
+    delete f.years;
+    if (years) f.date = `${Number(e?.hireDate.slice(0, 4)) + years}${e?.hireDate.slice(4)}`;
+    if (e) awards.push({ id: randomUUID(), demo: true, employeeId: e.id, certificate: null, recorded: e.id === hrUser?.employeeId ? notByHr : stamp, updated: null, conferredBy: '', basis: '', amount: 0, ...f });
   };
   const y = Number(today.slice(0, 4));
-  award('Nestor', 'Abello', { kind: 'Loyalty award', title: 'Loyalty award, 15 years of service', date: `${y}-09-15`, conferredBy: 'Office of the President', basis: '15 years of continuous service in the university', amount: 3000 });
+  award('Nestor', 'Abello', { kind: 'Superior accomplishment', title: 'Superior accomplishment: the library\'s barcode check-out', date: `${y}-09-15`, conferredBy: 'PRAISE Committee', basis: 'Set up the barcode check-out of the reserve section, which cut the queue at the counter by half', amount: 3000 });
+  award('Rosa', 'Villanueva', { kind: 'Loyalty award', title: 'Loyalty award, 10 years of service', years: 10, conferredBy: 'Office of the President', basis: '10 years of continuous service in the university', amount: 1000 });
+  award('Josefina', 'Dimaculangan', { kind: 'Loyalty award', title: 'Loyalty award, 10 years of service', years: 10, conferredBy: 'Office of the President', basis: '10 years of continuous service in the university', amount: 1000 });
+  award('Benjamin', 'Soriano', { kind: 'Gantimpala Agad (on the spot)', title: 'Gantimpala Agad: payroll in ATLAS', date: `${y}-06-30`, conferredBy: 'PRAISE Committee', basis: 'Moved the payroll to ATLAS People without a missed pay day' });
+  award('Teresita', 'Lopez', { kind: 'Loyalty award', title: 'Loyalty award, 15 years of service', years: 15, conferredBy: 'Office of the President', basis: '15 years of continuous service in the university', amount: 1500 });
+  award('Lorna', 'Esguerra', { kind: 'Best employee', title: 'Best Non-teaching Employee of the Year', date: `${y - 1}-12-15`, conferredBy: 'PRAISE Committee', basis: 'Collections deposited the same day all year, with no shortage at the COA cash count' });
   award('Maria', 'Santos', { kind: 'Best employee', title: 'Best Faculty Member of the Year', date: `${y - 1}-12-15`, conferredBy: 'PRAISE Committee', basis: 'Outstanding IPCR ratings for both semesters and published research' });
   award('Ana', 'Ramos', { kind: 'Gantimpala Agad (on the spot)', title: 'Gantimpala Agad: enrollment week', date: `${y}-08-20`, conferredBy: 'PRAISE Committee', basis: 'Cleared the backlog of transcript requests during enrollment week' });
   award('Grace', 'Aquino', { kind: 'Suggestion or innovation', title: 'Suggestion award: online class-record template', date: `${y}-03-10`, conferredBy: 'PRAISE Committee', basis: 'A class-record template now used by every department', amount: 2000 });

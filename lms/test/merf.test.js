@@ -491,8 +491,13 @@ test('the demo school: a MERF approved into the DTR, two waiting past the remind
   const d = s.data;
   assert.equal(d.hrSettings.recordLunch, true, 'the demo records the lunch break while it is there');
   const merfs = d.requests.filter((r) => r.kind === 'merf');
-  assert.equal(merfs.length, 3);
-  assert.ok(merfs.every((r) => r.demo && /^MERF2026-000[1-3]$/.test(r.no)));
+  assert.equal(merfs.length, 5);
+  assert.ok(merfs.every((r) => r.demo && /^MERF2026-000[1-5]$/.test(r.no)));
+  // The registrar's was returned for a correction, with HR's note; another was disapproved.
+  const returned = merfs.find((r) => r.status === 'returned');
+  assert.equal(d.users.find((u) => u.id === returned.userId || u.employeeId === returned.employeeId).username, 'registrar.demo');
+  assert.match(returned.decisionNote, /travel order/);
+  assert.equal(merfs.filter((r) => r.status === 'rejected').length, 1);
   const approved = merfs.find((r) => r.status === 'approved');
   const day = d.timeEntries.find((e) => e.id === approved.entryId);
   assert.deepEqual([approved.missing, day.corrections[0].no, day.corrections[0].fields[0].from, Boolean(day.lunchIn)], [['lunchIn'], approved.no, null, true]);

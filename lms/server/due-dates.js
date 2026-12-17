@@ -446,4 +446,18 @@ export function addDueDatesDemo(data, today) {
   }
   const retiring = find('Nestor', 'Abello');
   if (retiring) Object.assign(retiring, { birthDate: back(addDays(today, 150), 65 * 12) });
+  // The other dates HR keeps on the records: everyone's last step increment, and the end of each temporary or
+  // contractual appointment, each due more than 180 days from now (so the lists above stay as they are). Two
+  // records still lack theirs, as on any school's records: Due dates says what is missing.
+  const LEFT_BLANK = new Set(['Melchor Dela Paz', 'Lourdes Santiago']);
+  let k = 0;
+  for (const e of data.employees.filter((x) => x.demo && x.status === 'Active' && !LEFT_BLANK.has(`${x.firstName} ${x.lastName}`))) {
+    k += 1;
+    if (e.salaryGrade && !e.lastStepIncrementDate) {
+      const last = addMonths(addDays(today, 200 + ((k * 47) % 700)), -36);
+      if (last >= e.hireDate) e.lastStepIncrementDate = last;
+      else if (addMonths(e.hireDate, 36) > addDays(today, 180)) e.lastStepIncrementDate = e.hireDate;
+    }
+    if (['Temporary', 'Contractual'].includes(e.appointment || e.employmentStatus) && !e.appointmentEndDate) e.appointmentEndDate = addDays(today, 190 + ((k * 29) % 150));
+  }
 }

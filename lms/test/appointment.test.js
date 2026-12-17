@@ -416,7 +416,7 @@ test('demo data: a selected demo applicant appointed with papers issued, marked 
   const data = memoryDb().data;
   data.users.push({ id: 'admin', role: 'admin', username: 'admin', name: 'Admin', campusIds: [] });
   addDemo(data, '2026-11-26');
-  const [appt] = data.appointments;
+  const appt = data.appointments.find((a) => !a.internal);
   assert.ok(appt.demo && appt.confirmed);
   assert.deepEqual(appt.papers.map((p) => [p.kind, p.status]), [['appointment', 'issued'], ['oath-fil', 'issued']]);
   const u = data.users.find((x) => x.id === appt.userId);
@@ -425,9 +425,23 @@ test('demo data: a selected demo applicant appointed with papers issued, marked 
   assert.ok(emp.demo && emp.appointmentHistory.length === 1);
   assert.equal(data.plantillaItems.find((i) => i.id === appt.fields.plantillaItemId).incumbentId, emp.id);
   assert.ok(data.workExperience.some((e) => e.ownerKind === 'employee' && e.ownerId === emp.id), 'the applicant\'s work experience moved to the record');
+  // Five promotions earlier in the year, each from an internal opening, with all three papers and a two-row history.
+  const promotions = data.appointments.filter((a) => a.internal);
+  const byUser = (id) => data.users.find((u) => u.id === id)?.username;
+  assert.deepEqual(promotions.map((a) => byUser(a.userId)).sort(), ['hr.demo', 'payroll.demo', 'registrar.demo', 'staff.demo', 'teacher.demo']);
+  for (const a of promotions) {
+    assert.ok(a.demo && a.confirmed && a.fields.nature === 'promotion');
+    assert.deepEqual(a.papers.map((p) => [p.kind, p.status]), [['appointment', 'issued'], ['oath-fil', 'issued'], ['assumption', 'issued']]);
+    const e = data.employees.find((x) => x.id === a.employeeId);
+    assert.deepEqual(e.appointmentHistory.map((h) => h.source), ['record', 'appointment']);
+    assert.equal(data.jobOpenings.find((o) => o.id === a.openingId).audience, 'internal');
+  }
+  // The papers are numbered in the order of their dates.
+  const ordered = promotions.flatMap((a) => a.papers).sort((x, y) => x.refNo.localeCompare(y.refNo));
+  assert.deepEqual(ordered.map((p) => p.issuedOn), [...ordered.map((p) => p.issuedOn)].sort());
   // Removing the demo removes it.
   addDemo(data, '2026-11-26');
-  assert.equal(data.appointments.length, 1, 'adding again refreshes instead of doubling');
+  assert.equal(data.appointments.length, 6, 'adding again refreshes instead of doubling');
 });
 
 test('before the papers: what would make Confirm refuse is shown from the details step (a draft payroll run on a move to another campus); the dates of signing are checked', async () => {

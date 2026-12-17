@@ -1,7 +1,10 @@
 // HRIS demo data: employee records for the demo school's teachers, registrar and staff
 // (at every demo campus), HR, payroll and staff sign-ins, six weeks of attendance, leave
 // requests in every state, MERFs (missing time entries: one approved, two waiting past the reminder
-// and escalation days), and two finalized payroll runs. Added with the LMS demo data
+// and escalation days, one returned, one disapproved), and two finalized payroll runs. The officials
+// (the President, the dean and the Finance officers) have records of their own, linked to their accounts
+// once those are made (linkHrisDemoAccounts), and a retiree's record is Inactive. They draw from their own
+// random numbers, so the rest of the demo is as it was without them. Added with the LMS demo data
 // (server/demo.js) and removed with it. Every record has demo: true. The demo records the lunch break
 // (four entries a day): it turns HR settings → Record the lunch break on while it is there, if it was off.
 import { randomUUID } from 'node:crypto';
@@ -24,6 +27,7 @@ const SALARY_GRADE = {
   'Guidance Counselor': 12, 'University Nurse': 15, 'ICT Support Specialist': 11, 'Administrative Aide': 4,
   'Records Officer': 11, 'Cashier': 11, 'Laboratory Technician': 8, 'Driver': 3, 'Scholarship Coordinator': 11,
   'Campus Administrative Officer': 18, 'Administrative Assistant': 8,
+  'SUC President III': 29, 'Accountant IV': 22, 'Cashier III': 18, 'Budget Officer III': 18, 'Supply Officer III': 18, 'Administrative Assistant III': 9,
 };
 // Appointment from the demo's employment status; daily-paid workers are job orders.
 const APPOINTMENT = { Regular: 'Permanent', Probationary: 'Temporary', Contractual: 'Contractual', 'Part-time': 'Contract of service' };
@@ -146,20 +150,21 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
     return (words.length === 1 ? words[0].slice(0, 4) : words.map((w) => w[0]).join('')).toUpperCase() + (rank || '');
   };
   const campusCode = (e) => (data.campuses.find((c) => c.id === e.campusId)?.code || 'CAM').toUpperCase();
-  const emps = PEOPLE.map(([firstName, lastName, gender, position, department, category, payType, rate, campus, username, extra]) => {
+  // One employee record from a row of PEOPLE (or OFFICIALS), its numbers drawn from R.
+  const makeEmployee = ([firstName, lastName, gender, position, department, category, payType, rate, campus, username, extra], R) => {
     const emp = add('employees', {
-      employeeNo: nextNo(), firstName, middleName: '', lastName, gender, civilStatus: rand() < 0.6 ? 'Married' : 'Single',
-      email: `${firstName}.${lastName}`.toLowerCase().replace(/\s+/g, '') + '@example.edu', phone: `09${String(Math.floor(rand() * 1e9)).padStart(9, '0')}`,
-      birthDate: birth(ageFor(extra.hireDate, rand()), `${pad(1 + Math.floor(rand() * 12))}-${pad(1 + Math.floor(rand() * 28))}`),
+      employeeNo: nextNo(), firstName, middleName: '', lastName, gender, civilStatus: R() < 0.6 ? 'Married' : 'Single',
+      email: `${firstName}.${lastName}`.toLowerCase().replace(/\s+/g, '') + '@example.edu', phone: `09${String(Math.floor(R() * 1e9)).padStart(9, '0')}`,
+      birthDate: birth(ageFor(extra.hireDate, R()), `${pad(1 + Math.floor(R() * 12))}-${pad(1 + Math.floor(R() * 28))}`),
       address: `${campus === main ? 'Naga City' : campus.name.replace(/ Campus.*/, '')}, Camarines Sur`, position, department, category,
       employmentStatus: 'Regular', status: 'Active', payType, rate, allowance: payType === 'monthly' ? 2000 : 0,
       minimumWageEarner: false, flexTime: false, campusId: campus.id, schedule: OFFICE,
-      tin: `${100 + Math.floor(rand() * 900)}-${100 + Math.floor(rand() * 900)}-${100 + Math.floor(rand() * 900)}-000`,
-      sssNo: `34-${String(Math.floor(rand() * 1e7)).padStart(7, '0')}-${Math.floor(rand() * 10)}`,
-      philhealthNo: `12-${String(Math.floor(rand() * 1e9)).padStart(9, '0')}-${Math.floor(rand() * 10)}`,
-      pagibigNo: String(Math.floor(1e11 + rand() * 9e11)),
-      bankName: payType === 'monthly' ? 'Land Bank of the Philippines' : '', bankAccount: payType === 'monthly' ? String(Math.floor(1e9 + rand() * 9e9)) : '',
-      emergencyContactName: `${['Jose', 'Maria', 'Carmen', 'Antonio'][Math.floor(rand() * 4)]} ${lastName}`, emergencyContactPhone: `09${String(Math.floor(rand() * 1e9)).padStart(9, '0')}`,
+      tin: `${100 + Math.floor(R() * 900)}-${100 + Math.floor(R() * 900)}-${100 + Math.floor(R() * 900)}-000`,
+      sssNo: `34-${String(Math.floor(R() * 1e7)).padStart(7, '0')}-${Math.floor(R() * 10)}`,
+      philhealthNo: `12-${String(Math.floor(R() * 1e9)).padStart(9, '0')}-${Math.floor(R() * 10)}`,
+      pagibigNo: String(Math.floor(1e11 + R() * 9e11)),
+      bankName: payType === 'monthly' ? 'Land Bank of the Philippines' : '', bankAccount: payType === 'monthly' ? String(Math.floor(1e9 + R() * 9e9)) : '',
+      emergencyContactName: `${['Jose', 'Maria', 'Carmen', 'Antonio'][Math.floor(R() * 4)]} ${lastName}`, emergencyContactPhone: `09${String(Math.floor(R() * 1e9)).padStart(9, '0')}`,
       ...extra,
     });
     const account = username && userByName(username);
@@ -168,8 +173,31 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
       if (account.role === 'teacher') account.employeeNo ||= emp.employeeNo;
     }
     return emp;
-  });
+  };
+  const emps = PEOPLE.map((row) => makeEmployee(row, rand));
   const byName = (first) => emps.find((e) => e.firstName === first);
+
+  // ----- The school's officials and Finance's officers at Main Campus: the President (head.demo), the dean
+  // of the College of Computing (dean.demo) and the accountant, cashier, budget and supply officers (their
+  // Finance sign-ins). Those accounts are made after this (academic-demo.js, finance-demo.js):
+  // linkHrisDemoAccounts links them by name. And Rosalinda Pascual, who retired on 30 June: her clearance
+  // is completed (hris-clearance.js), and her item is the demo's closed opening (plantilla.js). Their own
+  // sequence of "random" numbers, so the rest of the demo stays as it was. -----
+  let xseed = 4242;
+  const xrand = () => ((xseed = (xseed * 16807) % 2147483647) - 1) / 2147483646;
+  const thisYear = Number(today.slice(0, 4));
+  const retiredOn = `${today.slice(5) > '06-30' ? thisYear : thisYear - 1}-06-30`;
+  const OFFICIALS = [
+    ['Alicia', 'Bautista', 'Female', 'SUC President III', 'Office of the President', 'non-teaching', 'monthly', 120000, main, null, { hireDate: '2004-06-14', birthDate: birth(61, '03-08'), flexTime: true }],
+    ['Elena', 'Cruz', 'Female', 'Associate Professor II', 'College of Computing', 'teaching', 'monthly', 56000, main, null, { hireDate: '2007-06-18', flexTime: true }],
+    ['Teresita', 'Lopez', 'Female', 'Accountant IV', 'Accounting Office', 'non-teaching', 'monthly', 52000, main, null, { hireDate: '2010-02-01' }],
+    ['Lorna', 'Esguerra', 'Female', 'Cashier III', 'Accounting Office', 'non-teaching', 'monthly', 38000, main, null, { hireDate: '2013-08-05' }],
+    ['Ramil', 'Ortega', 'Male', 'Budget Officer III', 'Budget Office', 'non-teaching', 'monthly', 38000, main, null, { hireDate: '2016-03-01' }],
+    ['Edgar', 'Manalo', 'Male', 'Supply Officer III', 'Supply and Property Office', 'non-teaching', 'monthly', 38000, main, null, { hireDate: '2014-09-15' }],
+    ['Rosalinda', 'Pascual', 'Female', 'Administrative Assistant III', 'Accounting Office', 'non-teaching', 'monthly', 24000, main, null, { hireDate: '1994-07-01', birthDate: `${Number(retiredOn.slice(0, 4)) - 65}-06-30`, status: 'Inactive', separationDate: retiredOn }],
+  ];
+  const officials = OFFICIALS.map((row) => makeEmployee(row, xrand));
+  const official = (first, last) => officials.find((e) => e.firstName === first && e.lastName === last);
 
   // ----- Pay periods: two finished ones, and the current one (attendance up to today) -----
   const p0 = currentPeriod(today, s.payFrequency);
@@ -186,7 +214,8 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
 
   // ----- Leave requests: approved (in the DTR), pending, rejected, upcoming -----
   const hr = userByName('hr.demo');
-  const requestFor = (emp, typeId, start, end, status, reason, extra = {}) => {
+  // decider: who decided it, when not HR (HR does not decide their own requests).
+  const requestFor = (emp, typeId, start, end, status, reason, { decider = null, note = null, ...extra } = {}) => {
     const dates = workDates(emp, s, start, end, offAt(emp));
     if (!dates.length) return null;
     const type = data.leaveTypes.find((t) => t.id === typeId);
@@ -200,9 +229,11 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
       employeeId: emp.id, kind: typeId ? 'leave' : 'remote', leaveTypeId: typeId, startDate: dates[0], endDate: dates.at(-1), days: dates.length, reason,
       status, filedAt: `${filedOn}T01:00:00.000Z`, filedBy: userByName('staff.demo')?.id || null, ...extra,
     });
-    if (status !== 'pending') Object.assign(r, { decidedAt: `${decidedOn}T02:00:00.000Z`, decidedBy: hr?.id || null, decidedByName: 'Josefina Dimaculangan', decisionNote: status === 'rejected' ? 'Enrollment week: please file for another date.' : '' });
+    if (status === 'cancelled') Object.assign(r, { cancelledAt: `${decidedOn}T03:00:00.000Z`, cancelledBy: r.filedBy, cancelledByName: `${emp.firstName} ${emp.lastName}` });
+    else if (status !== 'pending') Object.assign(r, { decidedAt: `${decidedOn}T02:00:00.000Z`, decidedBy: decider ? decider.id : hr?.id || null, decidedByName: decider ? decider.name : 'Josefina Dimaculangan', decisionNote: note ?? (status === 'rejected' ? 'Enrollment week: please file for another date.' : '') });
     if (status === 'approved') {
       for (const date of dates) {
+        data.timeEntries = data.timeEntries.filter((e) => !(e.employeeId === emp.id && e.date === date));
         if (r.kind === 'leave') add('timeEntries', { employeeId: emp.id, date, type: 'leave', leaveTypeId: type.id, paid: type.paid, timeIn: null, timeOut: null, otApproved: false, remote: false, notes: `${type.name} (approved request)`, requestId: r.id });
         else add('timeEntries', { employeeId: emp.id, date, type: 'work', timeIn: null, timeOut: null, otApproved: false, remote: true, notes: 'Remote work (approved request)', requestId: r.id });
       }
@@ -238,7 +269,8 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
 
   // ----- Attendance from the start of the earlier finished period to today -----
   const skipToday = new Set(['Maria', 'Nestor']); // they clock in themselves in the demo
-  for (const emp of emps) {
+  // R: the day's numbers, L: the lunch times.
+  const attend = (emp, R, L) => {
     const sch = scheduleFor(emp, s);
     const start = minutes(sch.shiftStart);
     const end = minutes(sch.shiftEnd);
@@ -249,40 +281,74 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
       const put = (rec) => !off.has(date) && add('timeEntries', rec);
       if (data.timeEntries.some((e) => e.employeeId === emp.id && e.date === date)) continue;
       if (date === today && skipToday.has(emp.firstName)) continue;
-      const r = rand();
+      const r = R();
       if (r < 0.03 && date !== today) continue; // absent
-      const lateBy = r < 0.15 ? 5 + Math.floor(rand() * 35) : 0;
-      const timeIn = hhmm(start - (lateBy ? -lateBy : Math.floor(rand() * 20)));
+      const lateBy = r < 0.15 ? 5 + Math.floor(R() * 35) : 0;
+      const timeIn = hhmm(start - (lateBy ? -lateBy : Math.floor(R() * 20)));
       if (date === today) {
-        if (rand() < 0.85) put({ employeeId: emp.id, date, type: 'work', timeIn, timeOut: null, otApproved: false, remote: false, notes: '', clockedIn: true });
+        if (R() < 0.85) put({ employeeId: emp.id, date, type: 'work', timeIn, timeOut: null, otApproved: false, remote: false, notes: '', clockedIn: true });
         continue;
       }
-      const overtime = rand() < 0.1 ? 60 + Math.floor(rand() * 4) * 30 : 0;
-      const early = rand() < 0.04 ? 30 + Math.floor(rand() * 60) : 0; // left early (undertime)
-      const timeOut = hhmm(end + (overtime || Math.floor(rand() * 15)) - early);
+      const overtime = R() < 0.1 ? 60 + Math.floor(R() * 4) * 30 : 0;
+      const early = R() < 0.04 ? 30 + Math.floor(R() * 60) : 0; // left early (undertime)
+      const timeOut = hhmm(end + (overtime || Math.floor(R() * 15)) - early);
       // Lunch out about four hours after the shift starts, for the schedule's hour (so the demo's pay
       // is as with two entries a day).
-      const out = start + 240 + Math.floor(lunchRand() * 10);
+      const out = start + 240 + Math.floor(L() * 10);
       const back = out + (Number(sch.breakMinutes) || 60);
       const lunch = { lunchOut: hhmm(out), lunchIn: hhmm(back) };
-      put({ employeeId: emp.id, date, type: 'work', timeIn, timeOut, ...(lunchBreak({ timeIn, timeOut, ...lunch }) ? lunch : {}), otApproved: overtime > 0 && rand() < 0.6, remote: false, notes: overtime ? 'Stayed for enrollment' : '', clockedIn: true });
+      put({ employeeId: emp.id, date, type: 'work', timeIn, timeOut, ...(lunchBreak({ timeIn, timeOut, ...lunch }) ? lunch : {}), otApproved: overtime > 0 && R() < 0.6, remote: false, notes: overtime ? 'Stayed for enrollment' : '', clockedIn: true });
     }
-  }
+  };
+  for (const emp of emps) attend(emp, rand, lunchRand);
+  for (const emp of officials) if (emp.status === 'Active') attend(emp, xrand, xrand);
+
+  // ----- The registrar's, HR's and payroll's own requests, and the officials': decided, none waiting (HR's
+  // own leave is decided by the President, not by HR). A withdrawn one, and one not approved. Made after the
+  // attendance, so the days drawn above stay as they were: an approved day replaces that day's record. -----
+  const president = { id: null, name: 'Dr. Alicia Bautista' };
+  const rosa = byName('Rosa');
+  const josefina = byName('Josefina');
+  const benjamin = byName('Benjamin');
+  requestFor(rosa, 'vl', ago(33, rosa), ago(32, rosa), 'approved', 'My daughter’s graduation in Manila.');
+  requestFor(rosa, 'sl', ago(12, rosa), ago(12, rosa), 'approved', 'Migraine.');
+  requestFor(rosa, 'vl', ahead(16, rosa), ahead(17, rosa), 'cancelled', 'Christmas trip to Albay.');
+  requestFor(josefina, 'vl', ago(24, josefina), ago(24, josefina), 'approved', 'Renewal of my passport in Legazpi.', { decider: president });
+  requestFor(josefina, null, ago(10, josefina), ago(10, josefina), 'approved', 'Writing the year-end HR report from home.', { decider: president });
+  requestFor(benjamin, 'sl', ago(15, benjamin), ago(15, benjamin), 'approved', 'Tooth extraction.');
+  const teacher = emps.find((e) => e.firstName === 'Maria' && e.lastName === 'Santos');
+  if (teacher) requestFor(teacher, 'sl', ago(19, teacher), ago(19, teacher), 'approved', 'Fever; my classes were given seatwork.');
+  requestFor(benjamin, 'vl', ago(4, benjamin), ago(4, benjamin), 'rejected', 'Personal errand.', { note: 'Payroll cut-off: the run for this period is computed that day.' });
+  const off = (first, last) => official(first, last);
+  requestFor(off('Teresita', 'Lopez'), 'vl', ahead(9, off('Teresita', 'Lopez')), ahead(12, off('Teresita', 'Lopez')), 'approved', 'Year-end family trip to Cebu.', { decider: president });
+  requestFor(off('Lorna', 'Esguerra'), 'sl', ago(17, off('Lorna', 'Esguerra')), ago(16, off('Lorna', 'Esguerra')), 'approved', 'Flu.');
+  requestFor(off('Ramil', 'Ortega'), null, ago(8, off('Ramil', 'Ortega')), ago(8, off('Ramil', 'Ortega')), 'approved', 'Budget proposal for next year, from home: the forms are due to the regional office.');
+  requestFor(off('Edgar', 'Manalo'), 'vl', ahead(5, off('Edgar', 'Manalo')), ahead(6, off('Edgar', 'Manalo')), 'rejected', 'Out-of-town trip.', { note: 'The year-end physical count of property is on those days: please file for January.' });
+  requestFor(off('Elena', 'Cruz'), 'vl', ago(29, off('Elena', 'Cruz')), ago(28, off('Elena', 'Cruz')), 'approved', 'Accreditation visit of my son’s school in Iriga.', { decider: president });
+  add('leaveAdjustments', { employeeId: off('Teresita', 'Lopez').id, leaveTypeId: 'vl', year: Number(today.slice(0, 4)), days: 5, reason: 'Carry-over from last year (approved by the President).', at: `${today.slice(0, 4)}-01-15T01:00:00.000Z`, by: 'Josefina Dimaculangan' });
 
   // ----- MERFs (missing time entries), in the current pay period (the earlier ones are paid) -----
   //  - Juan forgot his lunch in: he filed a MERF and HR approved it (the day shows the trail);
   //  - Liza's MERF for a lunch out has waited past the reminder day; Paulo's past the escalation day;
-  //  - Nestor (staff.demo) has a lunch in missing, not filed yet, to try it.
+  //  - Nestor (staff.demo) has a lunch in missing, not filed yet, to try it;
+  //  - Rosa's (registrar.demo) was returned to her for a correction; Josephine's was disapproved.
+  // Early in a pay period (the days before are paid, and a MERF cannot change a paid day) they fall on the
+  // period's first days, filed since: they have not waited long enough yet for the reminder.
   const merfFormat = data.settings?.numbering?.merf || DEFAULT_NUMBERING.merf;
   const merfYear = today.slice(0, 4);
   let merfSerial = data.requests.filter((r) => r.kind === 'merf' && String(r.no || '').includes(merfYear)).reduce((m, r) => Math.max(m, Number((String(r.no).match(/(\d+)$/) || [])[1]) || 0), 0);
+  const entryOn = (emp, date) => data.timeEntries.find((e) => e.employeeId === emp.id && e.date === date && e.type === 'work' && e.timeIn && e.timeOut && !e.remote);
   const dayOf = (emp, days) => {
     const d = ago(days, emp);
-    return d >= p0.start && d < today ? d : null;
+    if (d >= p0.start && d < today) return d;
+    // Early in the period: its latest earlier day with the four entries.
+    for (let x = addDays(today, -1); x >= p0.start; x = addDays(x, -1)) if (entryOn(emp, x)?.lunchOut && entryOn(emp, x)?.lunchIn) return x;
+    return null;
   };
-  const entryOn = (emp, date) => data.timeEntries.find((e) => e.employeeId === emp.id && e.date === date && e.type === 'work' && e.timeIn && e.timeOut && !e.remote);
   const at = (date, time) => new Date(`${date}T${time}:00`).toISOString();
-  const merf = (emp, username, days, missing, { filedDaysAgo, reason, approve = false }) => {
+  // outcome: 'approved' (written into the day, with its trail), 'returned' (to the employee, with HR's note) or
+  // 'rejected' (disapproved: nothing written); none: waiting.
+  const merf = (emp, username, days, missing, { filedDaysAgo, reason, approve = false, outcome = approve ? 'approved' : null, note = '' }) => {
     const date = dayOf(emp, days);
     const entry = date && entryOn(emp, date);
     if (!entry || !entry.lunchOut || !entry.lunchIn) return null;
@@ -297,7 +363,14 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
       entries, missing, reason, status: 'pending', filedAt, submittedAt: filedAt, filedBy: account?.id || null, filedByName: `${emp.firstName} ${emp.lastName}`,
       history: [{ action: 'filed', at: filedAt, by: account?.id || null, byName: `${emp.firstName} ${emp.lastName}`, note: '' }],
     });
-    if (approve) {
+    if (outcome === 'returned' || outcome === 'rejected') {
+      const decidedAt = at(addDays(filedOn, 1) > today ? filedOn : addDays(filedOn, 1), '10:00');
+      Object.assign(r, outcome === 'returned'
+        ? { status: 'returned', returnedAt: decidedAt, returnedBy: hr?.id || null, returnedByName: 'Josefina Dimaculangan', decisionNote: note, decidedByName: 'Josefina Dimaculangan' }
+        : { status: 'rejected', decidedAt, decidedBy: hr?.id || null, decidedByName: 'Josefina Dimaculangan', decisionNote: note });
+      r.history.push({ action: outcome === 'returned' ? 'returned' : 'disapproved', at: decidedAt, by: hr?.id || null, byName: 'Josefina Dimaculangan', note });
+    }
+    if (outcome === 'approved') {
       const decidedAt = at(addDays(filedOn, 1) > today ? filedOn : addDays(filedOn, 1), '09:30');
       Object.assign(r, { status: 'approved', decidedAt, decidedBy: hr?.id || null, decidedByName: 'Josefina Dimaculangan', decisionNote: 'Checked against the faculty room logbook.', entryId: entry.id });
       r.history.push({ action: 'approved', at: decidedAt, by: hr?.id || null, byName: 'Josefina Dimaculangan', note: r.decisionNote });
@@ -312,6 +385,8 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
   if (byName('Juan')) merf(byName('Juan'), 'jdelacruz.demo', 6, ['lunchIn'], { filedDaysAgo: 5, reason: 'Forgot to clock in after lunch: I went straight to my 1 PM class.', approve: true });
   if (byName('Liza')) merf(byName('Liza'), 'lgonzales.demo', 5, ['lunchOut'], { filedDaysAgo: 4, reason: 'The time clock was busy at noon and I did not wait.' });
   if (byName('Paulo')) merf(byName('Paulo'), 'psison.demo', 8, ['lunchOut', 'lunchIn'], { filedDaysAgo: 6, reason: 'Lunch meeting with the IT vendor in town; the clock was off when I left and came back.' });
+  if (byName('Rosa')) merf(byName('Rosa'), 'registrar.demo', 7, ['lunchIn'], { filedDaysAgo: 5, reason: 'I was at the Sipocot campus for the enrollment and came back after lunch.', outcome: 'returned', note: 'You were on official business at Sipocot that afternoon: attach your travel order, then resubmit.' });
+  if (byName('Josephine')) merf(byName('Josephine'), 'jcabrera.demo', 3, ['lunchOut', 'lunchIn'], { filedDaysAgo: 2, reason: 'I forgot to clock out and in at lunch.', outcome: 'rejected', note: 'Your lunch was within the hour your schedule gives: nothing needs to be written, so the day is paid as it is.' });
   // Nestor's lunch in, missing from a recent day (he files the MERF himself in the walkthrough).
   const nestorDay = byName('Nestor') && dayOf(byName('Nestor'), 2);
   const nestorEntry = nestorDay && entryOn(byName('Nestor'), nestorDay);
@@ -324,29 +399,33 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
   if (!data.hrSettings.locations[main.id]) data.hrSettings.locations[main.id] = { officeLabel: 'Main campus', officeLat: 13.58761, officeLng: 123.28263, radius: 300, retentionDays: 365, demo: true };
   const office = locationSettings(data, main.id);
   if (office.officeLat != null) {
-    const mainIds = new Set(emps.filter((e) => e.campusId === main.id).map((e) => e.id));
-    for (const e of data.timeEntries) {
-      if (!e.demo || !e.clockedIn || !e.timeIn || !mainIds.has(e.employeeId) || e.date < addDays(today, -7)) continue;
-      const r = rand();
-      const source = rand() < 0.3 ? 'kiosk' : 'self';
-      const at = new Date(`${e.date}T${e.timeIn}:00`);
-      const jitter = () => (rand() - 0.5) * 0.002; // within about 110 m
-      const body = r < 0.04 ? { locationError: rand() < 0.5 ? 'denied' : 'timeout' }
-        : r < 0.1 ? { location: { lat: office.officeLat + 0.02 + rand() * 0.04, lng: office.officeLng - 0.03 - rand() * 0.05, accuracy: 12 + Math.floor(rand() * 30) } }
-        : { location: { lat: office.officeLat + jitter(), lng: office.officeLng + jitter(), accuracy: 8 + Math.floor(rand() * 40) } };
-      e.clockInLocation = clockInLocation(office, body, source, at);
-    }
+    const locate = (people, R) => {
+      const ids = new Set(people.filter((e) => e.campusId === main.id).map((e) => e.id));
+      for (const e of data.timeEntries) {
+        if (!e.demo || !e.clockedIn || !e.timeIn || !ids.has(e.employeeId) || e.date < addDays(today, -7)) continue;
+        const r = R();
+        const source = R() < 0.3 ? 'kiosk' : 'self';
+        const at = new Date(`${e.date}T${e.timeIn}:00`);
+        const jitter = () => (R() - 0.5) * 0.002; // within about 110 m
+        const body = r < 0.04 ? { locationError: R() < 0.5 ? 'denied' : 'timeout' }
+          : r < 0.1 ? { location: { lat: office.officeLat + 0.02 + R() * 0.04, lng: office.officeLng - 0.03 - R() * 0.05, accuracy: 12 + Math.floor(R() * 30) } }
+          : { location: { lat: office.officeLat + jitter(), lng: office.officeLng + jitter(), accuracy: 8 + Math.floor(R() * 40) } };
+        e.clockInLocation = clockInLocation(office, body, source, at);
+      }
+    };
+    locate(emps, rand);
+    locate(officials, xrand);
   }
 
   // ----- Government payroll: salary grades and steps, appointments, RATA, loans -----
   const gov = s.payrollSystem === 'government';
   if (gov) {
     const itemNos = new Set(data.employees.map((x) => x.plantillaItem).filter(Boolean));
-    for (const e of emps) {
+    const govSetup = (e, R) => {
       const daily = e.payType === 'daily';
       e.appointment = daily && e.position !== 'Driver' ? 'Job order' : APPOINTMENT[e.employmentStatus] || 'Permanent';
       e.employmentStatus = e.appointment;
-      e.gsisNo = e.appointment === 'Job order' || e.appointment === 'Contract of service' ? '' : String(Math.floor(2e9 + rand() * 7e9));
+      e.gsisNo = e.appointment === 'Job order' || e.appointment === 'Contract of service' ? '' : String(Math.floor(2e9 + R() * 7e9));
       const sg = SALARY_GRADE[e.position];
       if (sg && !['Job order', 'Contract of service'].includes(e.appointment)) {
         const years = Math.max(0, Number(today.slice(0, 4)) - Number(e.hireDate.slice(0, 4)));
@@ -361,10 +440,17 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
       }
       e.pera = !['Job order', 'Contract of service'].includes(e.appointment);
       e.allowance = 0;
-    }
-    // RATA for the officials: the dean of agriculture and the Sipocot campus administrator.
+    };
+    for (const e of emps) govSetup(e, rand);
+    for (const e of officials) govSetup(e, xrand);
+    // Rosalinda's item was released when she retired: it is the vacant item of the demo's closed opening.
+    official('Rosalinda', 'Pascual').plantillaItem = '';
+    // RATA for the officials: the dean of agriculture and the Sipocot campus administrator, the President
+    // and the dean of the College of Computing.
     Object.assign(byName('Ramon'), { position: 'Professor I (College Dean)', rataRepresentation: 6500, rataTransportation: 6500 });
     Object.assign(byName('Marites'), { rataRepresentation: 5500, rataTransportation: 5500 });
+    Object.assign(official('Alicia', 'Bautista'), { rataRepresentation: 9500, rataTransportation: 9500 });
+    Object.assign(official('Elena', 'Cruz'), { position: 'Associate Professor II (College Dean)', rataRepresentation: 6500, rataTransportation: 6500 });
     // Loans and other deductions, already running for a while.
     const loan = (first, type, monthly, startMonth, total, reference = '') => add('payrollDeductions', { employeeId: byName(first).id, type, name: DEDUCTION_TYPES.find((t) => t.code === type)?.name || type, reference, monthly, total, startDate: `${startMonth}-01`, endDate: null, notes: '', createdBy: 'Benjamin Soriano' });
     const ym = (monthsBack) => {
@@ -437,5 +523,16 @@ export function addHrisDemo(data, today, { campuses, userByName, person, rand, f
     }
     blocks.push({ day: 2, start: '13:00', end: '15:00', label: 'Consultation' }, { day: 4, start: '13:00', end: '15:00', label: 'Consultation' });
     maria.teachingLoad = { blocks: blocks.sort((a, b) => a.day - b.day || a.start.localeCompare(b.start)), source: 'academic', termId: data.settings.currentTermId, termName: data.terms.find((t) => t.id === data.settings.currentTermId)?.name || '', updatedAt: `${today}T01:00:00.000Z`, updatedBy: 'Josefina Dimaculangan' };
+  }
+}
+
+// The demo accounts made after the HRIS demo (dean.demo in academic-demo.js; the Finance offices' in
+// finance-demo.js): each is linked to the demo employee record with its name, so they have My day, their
+// attendance, leave, payslips and HR record in People like everyone else. Called once those accounts exist.
+const LINKED_LATER = new Set(['dean', 'accountant', 'budget', 'cashier', 'supply', 'approver']);
+export function linkHrisDemoAccounts(data) {
+  for (const u of data.users.filter((x) => x.demo && !x.employeeId && LINKED_LATER.has(x.role))) {
+    const emp = data.employees.find((e) => e.demo && e.status === 'Active' && `${e.firstName} ${e.lastName}` === u.name && !data.users.some((x) => x.employeeId === e.id));
+    if (emp) u.employeeId = emp.id;
   }
 }

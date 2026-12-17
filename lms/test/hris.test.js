@@ -225,6 +225,43 @@ test('demo data adds HR records for the demo school and removes them again', asy
   assert.equal(env.db.data.payrollRuns.length, 0);
 });
 
+test('demo data: the dean, the Finance officers and the President have their own employee records; the requests have every state; all go with the demo', async () => {
+  const { env, admin, hrEmp } = await hrisSchool({ today: '2026-12-17' });
+  await admin.post('/api/admin/demo');
+  const d = env.db.data;
+  const empOf = (username) => {
+    const u = d.users.find((x) => x.username === username);
+    return d.employees.find((e) => e.id === u?.employeeId);
+  };
+  // Each account opens People on its own record (not "Getting started"): the name matches, and each is paid.
+  const linked = ['dean.demo', 'accountant.demo', 'budget.demo', 'cashier.demo', 'supply.demo', 'head.demo'].map((username) => [username, empOf(username)]);
+  for (const [username, e] of linked) {
+    assert.ok(e?.demo && e.status === 'Active', `${username} has an employee record`);
+    assert.equal(`${e.firstName} ${e.lastName}`, d.users.find((u) => u.username === username).name);
+    assert.ok(e.salaryGrade && e.plantillaItem && e.schedule, `${username}: grade, item and schedule`);
+    assert.ok(d.timeEntries.some((t) => t.employeeId === e.id), `${username}: attendance`);
+    assert.ok(d.payrollRuns.some((r) => r.status === 'finalized' && r.payslips.some((p) => p.employeeId === e.id)), `${username}: payslips`);
+  }
+  assert.equal(new Set(linked.map(([, e]) => e.id)).size, 6, 'one record each');
+  // A retiree: Inactive, with the item she left vacant and her completed clearance.
+  const retiree = d.employees.find((e) => e.demo && e.status === 'Inactive');
+  assert.ok(retiree.separationDate < '2026-12-17');
+  assert.equal(d.plantillaItems.find((i) => i.itemNo === 'ADAS3-0215-2026').previousIncumbent.employeeId, retiree.id);
+  // Requests of every state; HR's own decided by the President, not by HR.
+  const states = new Set(d.requests.filter((r) => r.demo).map((r) => r.status));
+  for (const st of ['pending', 'approved', 'rejected', 'cancelled', 'returned']) assert.ok(states.has(st), st);
+  const hrOwn = d.requests.filter((r) => r.employeeId === empOf('hr.demo').id && r.status === 'approved');
+  assert.ok(hrOwn.length && hrOwn.every((r) => r.decidedByName === 'Dr. Alicia Bautista'));
+  // Work experience for the officials, a promotion for the registrar.
+  for (const [, e] of linked) assert.ok(d.workExperience.some((w) => w.ownerKind === 'employee' && w.ownerId === e.id));
+  assert.equal(empOf('registrar.demo').appointmentHistory.length, 2);
+  // The demo goes: the accounts' links with it; the school's own HR record stays.
+  await admin.del('/api/admin/demo');
+  assert.deepEqual(d.employees.map((e) => e.id), [hrEmp.id]);
+  assert.equal(d.workExperience.length + d.clearances.length + d.appointments.length + d.plantillaItems.length + d.requests.length, 0);
+  assert.equal(d.users.some((u) => u.demo), false);
+});
+
 // ----- From the ERP: clock-in geotagging, the shared time clock, and the port fixes -----
 
 const NEAR = { lat: 13.58795, lng: 123.28290, accuracy: 25 }; // about 60 m from the campus point

@@ -32,7 +32,7 @@ test('HR dashboard: the work waiting for HR, with the facts its panels show', as
   assert.deepEqual(d.work.overdue.map((x) => [x.kind, x.employee.name, x.due]), [['step', 'Arlene Sarmiento', '2026-12-12']]);
   assert.deepEqual(d.work.clearances.map((c) => [c.name, c.cleared, c.total]), [['Paulo Sison', 4, 8]]);
   assert.equal(d.work.recruitment.reduce((n, r) => n + r.inProgress, 0), 7);
-  assert.equal(d.work.ld.total, 4);
+  assert.equal(d.work.ld.total, 5);
   const p = d.plantilla;
   assert.equal(p.filled + p.vacant + p.unfunded, p.items, 'every item is filled, vacant or unfunded');
   assert.ok(p.vacancies.every((v) => v.itemNo && 'posted' in v));
@@ -95,19 +95,19 @@ test('Payroll dashboard: drafts past their date, runs not sent to Finance, remit
   const pay = await as('payroll.demo');
   const p = await pay.get('/api/hris/payroll/dashboard');
   assert.equal(p.canEdit, true);
-  assert.deepEqual(p.drafts.map((r) => [r.name, r.daysPast, r.totals.netPay]), [['Year-end bonus and cash gift 2026', 32, 1062463.06]]);
+  assert.deepEqual(p.drafts.map((r) => [r.name, r.daysPast, r.totals.netPay]), [['Year-end bonus and cash gift 2026', 32, 1509392.08]]);
   assert.deepEqual(p.notSent.map((r) => r.daysSince), [216, 17, 2]);
   // Nobody is paid from a run Finance has not had: late from its pay date on, as a draft is (the one rule for dates).
   assert.deepEqual(p.notSent.map((r) => [r.payDate, r.daysPast]), [['2026-05-15', 216], ['2026-11-30', 17], ['2026-12-15', 2]]);
-  assert.deepEqual(p.remit.map((x) => [x.due, x.daysLeft, x.total]), [['2026-06-10', -190, 6075.25], ['2026-12-10', -7, 183224.41], ['2027-01-10', 24, 179061.93]]);
+  assert.deepEqual(p.remit.map((x) => [x.due, x.daysLeft, x.total]), [['2026-06-10', -190, 41604.25], ['2026-12-10', -7, 282843.24], ['2027-01-10', 24, 283920.23]]);
   for (const x of p.remit) assert.equal(Math.round(x.agencies.reduce((n, g) => n + g.total, 0) * 100) / 100, x.total, 'the agencies add up to the total');
   assert.deepEqual(p.latest.checks.held.map((h) => [h.name, h.deduction, h.amount]), [['Manalo, Teresita', 'Cooperative', 7000]]);
   assert.ok(p.latest.checks.held.every((h) => h.reason && !/GAA/.test(h.reason)), 'the reason is in plain words, without the law\'s acronym');
   assert.deepEqual([p.period.start, p.period.end, p.period.workDays, p.period.workDayNo], ['2026-12-16', '2026-12-31', 10, 2]);
   assert.deepEqual(p.period.holidays.map((h) => h.date), ['2026-12-25', '2026-12-30']);
-  assert.equal(p.period.pendingRequests.length, 2);
+  assert.equal(p.period.pendingRequests.length, 3);
   assert.equal(p.period.noRecord.length, 2);
-  assert.equal(p.ytd.finalized, 1895031.27);
+  assert.equal(p.ytd.finalized, 2806490.09);
   for (const r of p.runs) assert.ok(r.steps && 'computed' in r.steps && 'remitted' in r.steps, r.name || r.periodEnd);
   // HR may look (payroll.view) but not act; an employee without payroll access may not look at all.
   assert.equal((await (await as('hr.demo')).get('/api/hris/payroll/dashboard')).canEdit, false);
