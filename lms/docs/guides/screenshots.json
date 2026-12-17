@@ -438,7 +438,7 @@
   "user": "parent.demo",
   "url": "/lms/#/home",
   "click": [
-   ".child-card >> text=Open >> nth=0"
+   ".t-rail a[href^=\"#/children/\"] >> nth=0"
   ],
   "wait": 1000
  },
@@ -447,7 +447,7 @@
   "user": "parent.demo",
   "url": "/lms/#/home",
   "click": [
-   ".child-card >> text=Open >> nth=0",
+   ".t-rail a[href^=\"#/children/\"] >> nth=0",
    ".tabs >> text=Grades"
   ],
   "wait": 1000
@@ -457,7 +457,7 @@
   "user": "parent.demo",
   "url": "/lms/#/home",
   "click": [
-   ".child-card >> text=Open >> nth=0",
+   ".t-rail a[href^=\"#/children/\"] >> nth=0",
    ".tabs >> text=Activities & quizzes"
   ],
   "wait": 1000

@@ -27,32 +27,33 @@ Your name at the top right opens a menu with **Change password** and **Sign out*
 
 Try this with the demo school: sign in as `parent.demo` (password `demo1234`). You are Lorna Reyes, the mother of Carlo Reyes and the aunt of Kevin Navarro.
 
-1. Open **Learn**. **Your students** shows a card for each student linked to you, with this term at a glance: **Running grade**, **Attendance**, **Enrolled** units and **Activities** due. Anything worth a look is listed under the figures, such as an enrollment request waiting for the registrar or work not handed in after the due date. The small labels at the bottom show what you can see.
+1. Open **Learn**. **Your students** starts with **Worth a look**: what needs your attention for all your students at once, the most pressing first. For example an enrollment request that has waited long with the registrar, work past its due date, a class below the passing grade, absences, and the activities due in the next week. On the right, each student has their running grade and attendance, with what is not shared with you. **Running grade by class** below shows each class of each student.
 
-![Your students: a card for each student](parent-home.jpg)
+![Your students: Worth a look, each student's figures and the running grade by class](parent-home.jpg)
 
-2. On Carlo's card, choose **Open** (or choose **Carlo Reyes** in the sidebar). His page opens on **Overview**: the same figures, **Worth a look**, his **Classes this term**, and **What you can see**.
+2. In **Worth a look**, choose **Request to enroll in PE101 A**. A side sheet shows what has happened to Carlo's request and what you can do. The **×** (**Back** on a phone) or `Esc` closes it. Under **Running grade by class**, choosing a class opens the same kind of sheet: what is to hand in, the scores so far and the attendance in that class.
+3. Choose **Carlo's page** (or **Carlo Reyes** in the sidebar). His page opens on **Overview**: the same figures, **Worth a look**, his **Classes this term**, and **What you can see**.
 
 ![A student's Overview](parent-child-overview.jpg)
 
-3. Choose the **Grades** tab. Each class shows its teacher, the **Running grade**, how much work is done, and the **Final grade** once the teacher gives it. Past terms are listed below.
+4. Choose the **Grades** tab. Each class shows its teacher, the **Running grade**, how much work is done, and the **Final grade** once the teacher gives it. Past terms are listed below.
 
 ![A student's grades, this term and past terms](parent-child-grades.jpg)
 
-4. Choose **Activities & quizzes**. Every assignment, quiz and exam is listed by class, with its type, points and due date, and where your student stands: *Scored*, *Handed in*, *Due*, *Missing* or not open yet.
+5. Choose **Activities & quizzes**. Every assignment, quiz and exam is listed by class, with its type, points and due date, and where your student stands: *Scored*, *Handed in*, *Due*, *Missing* or not open yet.
 
 ![A student's activities and quizzes](parent-child-activities.jpg)
 
-5. Now choose **Kevin Navarro** in the sidebar. His page has fewer tabs (no **Enrollment** or **Class schedule**), because the registrar shared only his grades, attendance and activities with you.
+6. Now choose **Kevin Navarro** in the sidebar. His page has fewer tabs (no **Enrollment** or **Class schedule**), because the registrar shared only his grades, attendance and activities with you.
 
 ## How to…
 
 ### Check how your student is doing this term
 
 1. In the sidebar, choose **Your students**.
-2. Read the student's card: running grade, attendance rate, enrolled units and activities due.
-3. Look at the lines under the figures. ATLAS flags a pending enrollment request, absences, a class below the passing grade, and work not handed in after the due date.
-4. Choose **Open** for the details.
+2. Read **Worth a look**. ATLAS lists, for each student, a request waiting on the school, work past its due date, a class below the passing grade, absences and times late, and what is due in the next week. It shows only what the school shares with you.
+3. Choose a line for the details in a side sheet.
+4. On the right, read each student's running grade and attendance. Choose the student's page (for example **Carlo's page**) for everything shared with you.
 
 ### See grades
 
@@ -126,7 +127,7 @@ The registrar's office and the cashier are under **Write to an office**. See [Ch
 
 | Screen | What it is for |
 |---|---|
-| Your students | A card for each linked student: this term at a glance and what is worth a look |
+| Your students | What is worth a look for all your students, each one's running grade and attendance, the running grade of each class, and what is coming up at school |
 | Your student's name (for example **Carlo Reyes**) | That student's page: **Overview** and the tabs shared with you (**Enrollment**, **Class schedule**, **Grades**, **Attendance**, **Activities & quizzes**) |
 | School calendar | Your students' classes and due dates, with exams, holidays, school events and term dates; subscribe from your phone |
 | News & events | School news (react and comment) and upcoming events |

@@ -29,29 +29,31 @@ The registrar assigns your sections. If you teach at more than one campus, open 
 
 Try this with the demo school: sign in as `teacher.demo` (password `demo1234`). You are Maria Santos, who teaches IT201 A, Computer Programming 2.
 
-1. Open **Learn**. **Home** shows **To grade** (work and quizzes waiting for your score), **Sections you teach**, **Today**'s classes, upcoming events and news.
+1. Open **Learn**. **Home** is your day on one page. **Waiting for you** lists, oldest first, the submissions to grade in each class (with how long the oldest has waited), today's roll, scores to enter for work done in class, drafts students cannot see yet, and your grade sheets. On the right: **Today**'s classes, **Your students** (attendance this month and who is below the passing grade) and **Closing in your classes**. **Handed in so far** below shows, for each activity, how many students have handed it in.
 
-![Learn's Home for a teacher: To grade and the sections you teach](teacher-home.jpg)
+![Learn's Home for a teacher: Waiting for you, Today and Your students](teacher-home.jpg)
 
-2. Open **IT201 A**. The tabs are **Announcements**, **Lessons**, **Resources**, **Activities**, **Attendance**, **Grades** and **Class list**.
-3. Choose **Activities**. Each row shows the type, the window, the points and how many students are done, with how many are waiting to be graded.
+2. In **Waiting for you**, choose **Submissions to grade** for IT201 A. A side sheet lists the work waiting, oldest first. **Start with the oldest** opens it to grade; the **×** (**Back** on a phone) or `Esc` closes the sheet.
+
+3. Open **IT201 A**. The tabs are **Announcements**, **Lessons**, **Resources**, **Activities**, **Attendance**, **Grades** and **Class list**.
+4. Choose **Activities**. Each row shows the type, the window, the points and how many students are done, with how many are waiting to be graded.
 
 ![A class's Activities, with progress and work to grade](teacher-activities.jpg)
 
-4. Open **Exercise 1: A BankAccount class**. Choose **Grade** next to a student, give a **Score** and **Feedback**, and keep **Then open the next one to grade** ticked. Choose **Save**: the next submission opens.
-5. Go back to **Activities** and open **Quiz 1: Classes and objects**, then choose **Results**. You see the average, highest and lowest scores, each student's best attempt, and **How each question went**. Choose **Score** next to a student whose essay waits, give the essay a score, and choose **Save scores**.
+5. Open **Exercise 1: A BankAccount class**. Choose **Grade** next to a student, give a **Score** and **Feedback**, and keep **Then open the next one to grade** ticked. Choose **Save**: the next submission opens.
+6. Go back to **Activities** and open **Quiz 1: Classes and objects**, then choose **Results**. You see the average, highest and lowest scores, each student's best attempt, and **How each question went**. Choose **Score** next to a student whose essay waits, give the essay a score, and choose **Save scores**.
 
 ![Quiz results: scores, essays to score and how each question went](teacher-quiz-results.jpg)
 
-6. Choose the **Attendance** tab. Choose **Mark everyone present**, change the few who were late or absent, and choose **Save attendance**.
+7. Choose the **Attendance** tab. Choose **Mark everyone present**, change the few who were late or absent, and choose **Save attendance**.
 
 ![Taking attendance](teacher-attendance.jpg)
 
-7. Choose **Grades**: the gradebook, with every activity's score, each student's **Running %** and a **Final grade** box. Under each name, a small badge says the student's registration for the term (**Officially enrolled**, **Assessed**, **Enlisted** or **Not registered**).
+8. Choose **Grades**: the gradebook, with every activity's score, each student's **Running %** and a **Final grade** box. Under each name, a small badge says the student's registration for the term (**Officially enrolled**, **Assessed**, **Enlisted** or **Not registered**).
 
 ![The gradebook with running percentages and final grades](teacher-gradebook.jpg)
 
-8. Open **Academic** from the grid button. **Grade sheets** lists your classes with how many final grades are in and where each sheet stands.
+9. Open **Academic** from the grid button. **Grade sheets** lists your classes with how many final grades are in and where each sheet stands.
 
 ![My grade sheets in Academic](teacher-grade-sheets.jpg)
 
@@ -112,7 +114,7 @@ Students hand in text, a file or a link. Use **Edit** or **Delete** at the top o
 
 ### Grade handed-in work
 
-1. Open the assignment from **Home → To grade**, or from the class's **Activities**.
+1. On **Home**, choose **Submissions to grade** in **Waiting for you**, then the work (or **Start with the oldest**). Or open the assignment from the class's **Activities**.
 2. Choose **Grade** next to a student (or **Change** to change a score).
 3. Read the work: text, the file (PDFs and images show in the window) or the link.
 4. Enter the **Score (out of …)** and your **Feedback**. Leave **Then open the next one to grade** ticked to move straight on.
@@ -237,7 +239,7 @@ You can copy only between classes you teach or taught. To take over a class from
 
 ### Score essays and review a quiz
 
-1. Open the quiz and choose **Results** (or open it from **Home → To grade**).
+1. Open the quiz and choose **Results** (or open it from **Home → Waiting for you**).
 2. **Essays to score** shows how many answers wait for you. Choose **Score** next to a student (or **Review** to look at a scored attempt).
 3. For each question, enter or correct the score and add feedback.
 4. Choose **Save scores**.
@@ -250,6 +252,8 @@ You can copy only between classes you teach or taught. To take over a class from
 2. Check the date at the top (it starts on today; you can pick an earlier day).
 3. Choose **Mark everyone present**, then change the students who were **Late**, **Absent** or **Excused**.
 4. Choose **Save attendance**.
+
+On a day a class meets, **Home** shows it under **Waiting for you → Today** with **Take attendance**. Choose it to mark the roll in a side sheet: everyone starts as **Present**, so change only who was **Late** or **Absent**, then choose **Save attendance**. **Home** says how many were present, late and absent, with **Undo** if you saved by mistake. Use the class's **Attendance** page for another day or to mark someone **Excused**.
 
 For an **Excused** day, **Get the form** under the list downloads the excuse letter a parent or guardian fills in. Saving again for the same day replaces it. Below, the month's grid shows every day taken; use **Previous** and **Next** to change month and **Export CSV** to download it.
 
@@ -327,7 +331,7 @@ You can also write one to one to your students and to their parents and guardian
 
 | App | Screen | What it is for |
 |---|---|---|
-| Learn | Home | What is waiting to be graded, the sections you teach, today's classes, events and news |
+| Learn | Home | Your day: **Waiting for you** (work to grade, today's roll, scores to enter, drafts, grade sheets), today's classes, your students, what closes soon and what has been handed in |
 | Learn | My classes | Your sections this term (**Show past terms** for earlier ones); each opens its announcements, lessons, resources, activities, attendance, grades (with **How the grade is weighted**) and class list; **Import content** on Lessons and Activities brings in a Moodle backup, Moodle XML questions or a CSV |
 | Learn | Rubrics | Your rubric bank: build marking guides, copy the ones the school shares, and attach them to assignments and essay questions |
 | Learn | Calendar | Your sections' meetings and due dates, exams, holidays, school events and term dates; subscribe from your phone |
