@@ -6,9 +6,10 @@
 import { api } from '../../api.js';
 import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
-import { html, mount, fmtDate, escape, confirmDialog } from '../../ui.js';
-import { clickableRows } from '../state.js';
-import { dash, head, grid, col, rail, btn, undoLine, wireLayers, redraw, loadingSheet, failedSheet } from '../../dash.js';
+import { html, mount, fmtDate, confirmDialog, modal } from '../../ui.js';
+import { clickableRows, can } from '../state.js';
+import { ROLES } from '/shared/roles.js';
+import { dash, head, grid, col, rail, btn, wireLayers, redraw, loadingSheet, failedSheet } from '../../dash.js';
 import { daySheet, moreSheet, deskBlock, deskBelow, sidePanel } from './dashboard-parts.js';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -16,17 +17,33 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const clock = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 const greeting = (d) => (d.getHours() < 12 ? 'Good morning' : d.getHours() < 18 ? 'Good afternoon' : 'Good evening');
 
+// The offices a person works in, from their permissions (server/finance-dashboard.js officesOf): the approving
+// officer alone has the sheet "Waiting for your approval".
+const OFFICES = [['finance.collect', 'finance.disburse'], ['finance.accounts'], ['finance.budget'], ['finance.procure', 'finance.inventory', 'finance.property'], ['finance.approve']];
+const onlyApproves = () => {
+  const mine = OFFICES.filter((ps) => ps.some(can));
+  return mine.length === 1 && mine[0][0] === 'finance.approve';
+};
+
+// The result of the last action made in a side sheet: said on the sheet, with the focus on it, once the page is drawn
+// again (convention: the sheet closes, the page is redrawn, the result line takes the focus).
+let lastDone = '';
+
 export async function dashboardView(el, _params, query = {}) {
-  // While the page reads, and if it cannot be read: the greeting and the sheet stay, with words in it.
+  // While the page reads, and if it cannot be read: the greeting, the context line (role · campus) and the sheet's
+  // title stay as the page will have them, with words in the sheet.
   const title = (name) => `${greeting(new Date())}, ${String(name || '').split(/\s+/)[0]}`;
-  mount(el, loadingSheet(title(ctx.user?.name), { context: 'Finance' }));
+  const early = { context: [ROLES[ctx.user?.role]?.label, ctx.info?.campusName].filter(Boolean).join(' · '), sheetTitle: onlyApproves() ? 'Waiting for your approval' : 'Waiting for you' };
+  mount(el, loadingSheet(title(ctx.user?.name), early));
   let res;
   try {
     res = await api.get('/api/finance/dashboard');
   } catch (e) {
-    mount(el, failedSheet(title(ctx.user?.name), e.message || '', { context: 'Finance' }));
+    mount(el, failedSheet(title(ctx.user?.name), e.message || '', early));
     return () => {};
   }
+  const done = lastDone;
+  lastDone = '';
   const d = res.day;
   const now = new Date(d.now);
   const first = String(d.who.name || ctx.user?.name || '').split(/\s+/)[0];
@@ -35,7 +52,7 @@ export async function dashboardView(el, _params, query = {}) {
   mount(el, dash(
     head({ title: `${greeting(new Date())}, ${first}`, context, actions: action }),
     grid(
-      col(daySheet(d.sheet), deskBelow(d.below, d.offices.length > 1)),
+      col(daySheet(d.sheet, done), deskBelow(d.below, d.offices.length > 1)),
       d.rail.length ? rail(d.rail.map((b) => deskBlock(b))) : '',
     ),
     d.panels.map(sidePanel),
@@ -44,10 +61,13 @@ export async function dashboardView(el, _params, query = {}) {
   let changed = false;
   const layers = wireLayers(el, {
     query,
-    // After an approval or a certification made in a side sheet, the page is drawn again from the server
-    // (through the router, so the sidebar's counts follow).
+    // After an approval or a certification made in a side sheet, the sheet closes and the page is drawn again
+    // from the server (through the router, so the sidebar's counts follow); the result line takes the focus.
     onClose: () => {
-      if (changed) redraw();
+      if (changed) {
+        changed = false;
+        redraw();
+      }
     },
   });
   const onAct = (e) => {
@@ -55,7 +75,14 @@ export async function dashboardView(el, _params, query = {}) {
     if (!b || b.disabled) return;
     const p = b.closest('.t-panel');
     const spec = d.panels.find((x) => x.id === p.dataset.layer)?.actions[Number(b.dataset.act)];
-    if (spec) act(p, b, spec).then((ok) => { if (ok) changed = true; });
+    if (spec) {
+      act(p, b, spec).then((text) => {
+        if (!text) return;
+        lastDone = text;
+        changed = true;
+        layers.close();
+      });
+    }
   };
   el.addEventListener('click', onAct);
   return () => {
@@ -64,59 +91,69 @@ export async function dashboardView(el, _params, query = {}) {
   };
 }
 
-// An action in a side sheet: one POST to the module's endpoint (its own checks apply). An action that needs a
-// reason ("Return with a note") first opens a field for it; the second press sends it. One that changes the
-// record at once (Approve…, Certify and obligate…) asks first, naming the document and the amount.
+// An action in a side sheet: one POST to the module's endpoint (its own checks apply). It asks first, over the open
+// side sheet: one that changes the record at once (Approve…, Certify and obligate…) names the document and the
+// amount; one that needs a reason (Return with a note…, Do not approve…) asks for it in the same question. Cancel or
+// Esc leaves the side sheet as it was. Resolves to the words of the result, or '' when nothing was done.
 async function act(p, b, spec) {
-  if (spec.confirm && !(await askFirst(spec.confirm))) {
-    b.focus();
-    return false;
-  }
   const err = p.querySelector('.t-act-error');
-  const ask = p.querySelector('.t-act-ask');
   err.hidden = true;
-  const body = { ...(spec.body || {}) };
-  if (spec.ask) {
-    const field = ask.querySelector('textarea');
-    if (ask.hidden || !field || ask.dataset.for !== b.dataset.act) {
-      ask.dataset.for = b.dataset.act;
-      ask.innerHTML = `<label class="t-ask"><span>${escape(spec.ask.label)}</span><textarea class="t-field" name="${escape(spec.ask.name)}" rows="3" required></textarea></label>`;
-      ask.hidden = false;
-      b.textContent = 'Send';
-      // One primary button: the note being written is now the thing to do.
-      p.querySelectorAll('.t-panel-foot .t-btn').forEach((x) => x.classList.toggle('second', x !== b));
-      ask.querySelector('textarea').focus();
-      return false;
-    }
-    if (!field.value.trim()) {
-      field.setAttribute('aria-invalid', 'true');
-      err.textContent = 'Write the note first: it goes back with the document.';
-      err.hidden = false;
-      field.focus();
-      return false;
-    }
-    body[spec.ask.name] = field.value.trim();
+  if (spec.ask) return (await askNote(spec)) || (b.focus(), '');
+  if (spec.confirm && !(await guardEsc(confirmDialog(spec.confirm.text, { title: spec.confirm.title, confirmLabel: spec.confirm.ok, danger: false })))) {
+    b.focus();
+    return '';
   }
   const buttons = [...p.querySelectorAll('.t-panel-foot button, .t-panel-foot a')];
   buttons.forEach((x) => (x.disabled = true));
   try {
-    await api.post(spec.post, body);
+    await api.post(spec.post, spec.body || {});
+    return spec.done;
   } catch (e) {
     buttons.forEach((x) => (x.disabled = false));
     err.textContent = e.message || 'That did not go through.';
     err.hidden = false;
-    return false;
+    b.focus();
+    return '';
   }
-  // No undo: these endpoints have no way back from the dashboard; the record's own screen says what follows.
-  const foot = p.querySelector('.t-panel-foot');
-  mount(foot, html`${undoLine(`${spec.done} at ${clock(new Date())}.`)}<button type="button" class="t-btn second" data-close>Close</button>`);
-  foot.querySelector('[data-close]').focus();
-  return true;
 }
 
-// The question before a one-tap approval. Esc answers "Cancel" and leaves the side sheet open: the side sheet's
-// own Esc (dash.js wireLayers) would close both, so it is kept from seeing that key while the question is open.
-function askFirst({ title, text, ok }) {
+// The question with a note (as the dean's "Return to the teacher…"): the note field, what follows, and the
+// endpoint's own error if it refuses. The error under the field is tied to it (aria-describedby).
+let noteSeq = 0;
+function askNote(spec) {
+  const id = `fin-note-${++noteSeq}`;
+  return guardEsc(new Promise((resolve) => {
+    let done = '';
+    const { form } = modal({
+      title: spec.ask.title,
+      subtitle: spec.ask.text || '',
+      submitLabel: spec.ask.ok,
+      body: html`<label class="field"><span>${spec.ask.label}</span><textarea name="${spec.ask.name}" rows="3" maxlength="300" required aria-describedby="${id}-err"></textarea></label>`,
+      async onSubmit(f) {
+        const note = f.querySelector('textarea').value.trim();
+        if (!note) throw new Error('Write the note first: it goes back with the document.');
+        await api.post(spec.post, { ...(spec.body || {}), [spec.ask.name]: note });
+        done = spec.done;
+        resolve(done);
+      },
+    });
+    form.querySelector('.form-error').id = `${id}-err`;
+    const observer = new MutationObserver(() => {
+      if (!document.body.contains(form)) {
+        observer.disconnect();
+        resolve(done);
+      }
+    });
+    observer.observe(document.body, { childList: true });
+  })).then(async (text) => {
+    if (text) await new Promise((r) => setTimeout(r)); // the dialog closes first, then the side sheet
+    return text;
+  });
+}
+
+// While a question is open over a side sheet, Esc answers the question (Cancel, or "Keep editing" when a note was
+// typed) and leaves the side sheet open: the side sheet's own Esc (dash.js wireLayers) would close both.
+function guardEsc(promise) {
   const onKey = (e) => {
     if (e.key !== 'Escape' || !document.querySelector('.modal-backdrop')) return;
     e.stopPropagation();
@@ -124,7 +161,7 @@ function askFirst({ title, text, ok }) {
     [...document.querySelectorAll('.modal-backdrop')].at(-1).querySelector('footer [data-close]')?.click();
   };
   document.addEventListener('keydown', onKey, true);
-  return confirmDialog(text, { title, confirmLabel: ok, danger: false }).finally(() => document.removeEventListener('keydown', onKey, true));
+  return promise.finally(() => document.removeEventListener('keydown', onKey, true));
 }
 
 // Find a document by its number: DV, JEV, ORS/BURS, PR, PO, IAR, RIS, O.R., RCD, LDDAP-ADA, property, or a payee.

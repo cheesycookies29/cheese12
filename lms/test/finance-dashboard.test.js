@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, TODAY } from './support.js';
-import { ageWords, dueWords, dayWord, plural, officesOf, depositDue } from '../server/finance-dashboard.js';
+import { ageWords, dueWords, dayWord, plural, officesOf, depositDue, dueTone } from '../server/finance-dashboard.js';
 
 const PW = 'password123';
 const status = (code) => (err) => err.status === code;
@@ -50,6 +50,16 @@ test('words: ages, due dates and days are said in words', () => {
   assert.deepEqual(officesOf({ role: 'approver', permissions: ['finance.view', 'finance.approve'] }).includes('cash'), false);
 });
 
+test('one rule for due dates: due today or past is late, within 7 days soon, later plain (as dash.js dueTone)', () => {
+  assert.equal(dueTone(-3), 'late');
+  assert.equal(dueTone(0), 'late');
+  assert.equal(dueTone(1), 'soon');
+  assert.equal(dueTone(7), 'soon');
+  assert.equal(dueTone(8), '');
+  assert.equal(dueTone(24), '');
+  assert.equal(dueTone(null), '');
+});
+
 test('deposit rule: a collection report due today is late, in words (the ATLAS home uses the same rule)', () => {
   const today = '2026-12-17';
   assert.deepEqual(depositDue('2026-12-16', 1, today), { due: '2026-12-17', left: 0, late: true, when: 'due today', whenNote: '', tone: 'late' });
@@ -82,11 +92,17 @@ test('approver: only documents to approve, the 3-day limit, an approval from the
   assert.ok(panel);
   assert.deepEqual(panel.actions.map((a) => a.post), [`/api/finance/ppmps/${f.plan.id}/approve`, `/api/finance/ppmps/${f.plan.id}/return`]);
   assert.equal(panel.actions[1].ask.name, 'reason', 'returning asks for the note the endpoint requires');
+  // A button that opens a question ends with "…"; the question with a note has its own title, words and button.
+  assert.equal(panel.actions[1].label, 'Return with a note…');
+  assert.ok(panel.actions[1].ask.title && panel.actions[1].ask.ok && panel.actions[1].ask.text);
+  // What the sheet says once it is done names the document and the amount.
+  assert.match(panel.actions[0].done, /^Approved PPMP-.* · ₱25,000\.00\.$/);
   assert.equal(panel.actions.filter((a) => a.primary).length, 1, 'one primary action');
   // Approving changes the record at once: the button asks first, naming the plan and its amount.
   assert.ok(panel.actions[0].label.endsWith('…'));
   assert.match(panel.actions[0].confirm.text, /₱25,000\.00/);
   assert.ok(!panel.actions[1].confirm, 'returning asks for its note instead');
+  assert.equal(line.whenNote, '', 'under a day: the hours say it');
 
   // Five days on, the plan is past the limit: the late group, red, the limit said once.
   now = new Date('2026-08-15T09:00:00');
@@ -94,10 +110,12 @@ test('approver: only documents to approve, the 3-day limit, an approval from the
   const late = day.sheet.items.find((i) => i.kind === 'approve-ppmp');
   assert.equal(late.bucket, 'late');
   assert.equal(late.tone, 'late');
-  assert.equal(late.when, '5 days');
-  assert.equal(late.whenNote, 'limit: 3 days');
+  assert.equal(late.when, '5 days', 'the caption says late: the age is not "5 days late"');
+  assert.equal(late.whenNote, 'since 10 August', 'an age names the day it counts from');
   assert.equal(day.sheet.caps.late, 'Past the 3-day limit');
-  assert.ok(day.panels.find((p) => p.id === late.panel).whyLate, 'the side sheet says why it is late');
+  const latePanel = day.panels.find((p) => p.id === late.panel);
+  assert.ok(latePanel.whyLate, 'the side sheet says why it is late');
+  assert.match(latePanel.why, /^With you for 5 days, since 10 August; the limit is 3 days\./, 'the side sheet repeats the line\'s figure and note');
 
   // The cashier sees none of it, and may not approve.
   const cashDay = await dayOf(f.cash);
@@ -141,6 +159,11 @@ test('budget: Box B with its coverage in the side sheet; a person with every off
   const supplyDay = await dayOf(f.supply);
   assert.ok(!supplyDay.sheet.items.some((i) => i.kind === 'obligate'));
   assert.ok(!supplyDay.panels.some((p) => p.actions.some((a) => a.post?.includes('/obligate'))));
+  // A delivery due in 10 days is plain on "Coming up": gold only within the 7 days of the one rule for due dates.
+  const coming = supplyDay.rail.find((b) => b.id === 'supply-dates')?.parts[0].dates.find((x) => x.title.includes(po.no));
+  assert.ok(coming, 'the delivery date is on the supply officer\'s Coming up');
+  assert.equal(coming.soon, false);
+  assert.match(coming.detail, /in 10 days$/);
 
   // The administrator has every office's permissions: one sheet, the office named on each line, in time groups.
   const all = await dayOf(f.admin);
