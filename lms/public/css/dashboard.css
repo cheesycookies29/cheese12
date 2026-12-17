@@ -54,7 +54,7 @@
 main:has(> .t-dash) { padding: 24px 32px 64px; max-width: none; }
 main:has(> .t-dash > .t-wrap) { padding: 0; }
 /* the app underlines links inside lists and paragraphs; desk rows and lines are links already shown as rows */
-.t-dash :is(a.t-row, a.t-line, a.t-sys, a.t-btn, .t-block-head a, .t-pop a, .t-file) { text-decoration: none; }
+#app .t-dash :is(a.t-row, a.t-line, a.t-sys, a.t-btn, .t-block-head a, .t-pop a, .t-file) { text-decoration: none; }
 
 /* ---------- 3. Layout grid ---------- */
 .t-wrap { max-width: 1200px; margin: 0 auto; padding: 24px 24px 56px; }            /* pages without a sidebar */
