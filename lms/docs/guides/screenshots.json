@@ -97,7 +97,7 @@
   "user": "teacher.demo",
   "url": "/",
   "click": [
-   "[data-opens=w-grade]"
+   "[data-opens^=w-grade-]"
   ],
   "wait": 1800
  },
