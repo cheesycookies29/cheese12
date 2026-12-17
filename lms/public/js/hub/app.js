@@ -641,8 +641,6 @@ function waitSheet(fig, feed, u) {
       ? captioned(shown).map(([caption, late, list]) => group(caption, list.map((x) => sheetLine(x)), { late }))
       : unread.length ? '' : empty(u.role === 'guardian' ? 'Nothing needs a look.' : 'Nothing waits for you.', nextThing(feed, fig.next)),
     unreadNote(unread, !wait.length),
-    // The administrator's home: System work only; each office's own queue stays on its dashboard.
-    fig.scope === 'system' ? html`<p class="t-sub">Each office's own work is on its dashboard: open Finance, People, Academic or the Admin panel from the strip above.</p>` : '',
     more ? group('', [line({
       title: allTitle(fig), opens: 'w-all', quiet: true,
       detail: [hidden.length ? `${num(itemsOf(hidden))} more for you${hiddenSystems.length ? `, in ${listOf(hiddenSystems)}` : ''}` : '', passedRest ? `${num(passedRest)} with ${school ? 'the school' : 'others'}` : ''].filter(Boolean).join(' · '),
