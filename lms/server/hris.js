@@ -594,7 +594,7 @@ export function registerHrisRoutes(route, ctx) {
       return {
         id: emp.id, name: `${emp.lastName}, ${emp.firstName}`, position: emp.position || '', department: emp.department || '',
         status, timeIn: t?.timeIn || '', timeOut: t?.timeOut || '', remote: Boolean(t?.remote), lateMinutes: t ? lateBy(t) : 0,
-        leaveTypeId: t?.leaveTypeId || null, paid: t?.paid, shiftStart: scheduleFor(emp, s).shiftStart, flex: Boolean(emp.flexTime),
+        shiftStart: scheduleFor(emp, s).shiftStart, flex: Boolean(emp.flexTime),
       };
     };
     const rowIds = new Set([...scheduledToday.map((e) => e.id), ...todays.map((t) => t.employeeId)]);
@@ -607,7 +607,9 @@ export function registerHrisRoutes(route, ctx) {
       .filter((r) => r.status === 'approved' && r.kind !== 'merf' && ids.has(r.employeeId) && r.endDate >= date && r.startDate <= localDate(new Date(new Date(`${date}T00:00`).getTime() + 14 * 86400000)))
       .sort((a, b) => a.startDate.localeCompare(b.startDate))
       .slice(0, 8)
-      .map((r) => ({ id: r.id, kind: r.kind, startDate: r.startDate, endDate: r.endDate, days: r.days, name: `${byId.get(r.employeeId).firstName} ${byId.get(r.employeeId).lastName}`, typeName: r.kind === 'remote' ? 'Remote work' : data().leaveTypes.find((t) => t.id === r.leaveTypeId)?.name || 'Leave' }));
+      // Who is away and when, never which leave: a leave type (sick, maternity, solo parent…) says something about
+      // a person's health or family that everyone who opens the dashboard need not know.
+      .map((r) => ({ id: r.id, kind: r.kind, startDate: r.startDate, endDate: r.endDate, days: r.days, name: `${byId.get(r.employeeId).firstName} ${byId.get(r.employeeId).lastName}` }));
     // The latest regular payroll (bonus runs are not "the payroll").
     const runs = userCan(user, 'payroll.view') ? data().payrollRuns.filter((r) => r.campusId === campusId && (!r.kind || r.kind === 'regular')).sort((a, b) => b.periodStart.localeCompare(a.periodStart)) : [];
     return {

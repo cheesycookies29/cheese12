@@ -189,7 +189,7 @@ With the keyboard: Tab to the month, move between days with the arrow keys (Home
 
 ### See who follows your records
 
-Open **Parents & guardians**. It lists each parent or guardian the registrar's office linked to your records, what each can see (for example *Grades* and *Attendance*), and when they last looked. They can look but not change anything. To change who sees what, contact the registrar's office.
+Open **Parents & guardians**. It lists each parent or guardian the registrar's office linked to your records, what each can see (for example *Grades* and *Attendance*), and when they last looked: opening their home page in Learn or on ATLAS, or your page, counts as a look (their home is noted at most once an hour). They can look but not change anything. To change who sees what, contact the registrar's office.
 
 ### Print your Certificate of Registration (COR)
 

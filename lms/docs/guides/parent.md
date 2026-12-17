@@ -144,7 +144,7 @@ Each student is linked to your account separately. Ask the registrar's office to
 No. Learn is read-only for parents and guardians. The class page and its lessons, resources and announcements are for students and teachers. Contact the teacher or the school directly.
 
 **Does my student know I can see their records?**
-Yes. Students have a **Parents & guardians** page that lists everyone linked to them, what each can see, and when each last looked.
+Yes. Students have a **Parents & guardians** page that lists everyone linked to them, what each can see, and when each last looked. Your home page counts as a look as much as a student's own page does, since it shows their grades, absences and work.
 
 **What is the running grade?**
 It is the grade so far, from the work the teacher has scored. Each kind of activity (assignments, quizzes, exams) counts by the weight the school sets, and kinds with nothing scored yet are left out. The final grade is given by the teacher at the end of the term; 75 or higher passes unless your school set a different passing grade.

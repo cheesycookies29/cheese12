@@ -130,6 +130,22 @@ export function registerGuardianRoutes(route, ctx, { standing, resultFor, isOpen
     return out;
   }
 
+  // A read that shows a student's records stamps the link, so the student's "Who can see my records" says when the
+  // parent last looked. Pages that load often (the homes) stamp a link at most once an hour.
+  const VIEW_STAMP_MS = 60 * 60 * 1000;
+  function markViewed(links, { every = 0 } = {}) {
+    const now = Date.now();
+    let changed = false;
+    for (const link of links) {
+      if (!allowedViews(link).length) continue; // nothing of the student's was shown
+      const last = link.lastViewedAt ? Date.parse(link.lastViewedAt) : NaN;
+      if (every && Number.isFinite(last) && now - last < every) continue;
+      link.lastViewedAt = new Date(now).toISOString();
+      changed = true;
+    }
+    if (changed) save();
+  }
+
   function myLink(user, studentId) {
     const found = guardianChildren(data(), user.id).find((x) => x.student.id === studentId);
     if (!found) fail('Student not found.', 404);
@@ -137,8 +153,12 @@ export function registerGuardianRoutes(route, ctx, { standing, resultFor, isOpen
   }
 
   // ----- Guardians -----
-  route('GET', '/api/guardian/children', 'guardian', ({ user }) =>
-    guardianChildren(data(), user.id).map(({ link, student }) => ({ student: studentCard(student), relationship: link.relationship, ...summary(link, student) })));
+  route('GET', '/api/guardian/children', 'guardian', ({ user }) => {
+    const mine = guardianChildren(data(), user.id);
+    const out = mine.map(({ link, student }) => ({ student: studentCard(student), relationship: link.relationship, ...summary(link, student) }));
+    markViewed(mine.map((x) => x.link), { every: VIEW_STAMP_MS });
+    return out;
+  });
 
   route('GET', '/api/guardian/children/:id', 'guardian', ({ user, params, query }) => {
     const { link, student } = myLink(user, params.id);
@@ -183,8 +203,7 @@ export function registerGuardianRoutes(route, ctx, { standing, resultFor, isOpen
     }
     if (has('attendance')) out.attendance = classes.map(({ s }) => ({ class: sectionView(d, s), ...attendanceOf(s.id, student.id) }));
     if (has('activities')) out.activities = classes.map(({ s }) => ({ class: sectionView(d, s), items: activitiesOf(s.id, student.id) }));
-    link.lastViewedAt = iso();
-    save();
+    markViewed([link]);
     return out;
   });
 
@@ -194,7 +213,8 @@ export function registerGuardianRoutes(route, ctx, { standing, resultFor, isOpen
     const d = data();
     const termId = d.settings.currentTermId;
     const term = findById(d.terms, termId) || null;
-    const children = guardianChildren(d, user.id).map(({ link, student }) => {
+    const links = guardianChildren(d, user.id);
+    const children = links.map(({ link, student }) => {
       const views = allowedViews(link);
       const has = (v) => views.includes(v);
       const classes = classesIn(student.id, termId);
@@ -233,6 +253,7 @@ export function registerGuardianRoutes(route, ctx, { standing, resultFor, isOpen
       if (has('activities')) out.activities = classes.map(({ s }) => ({ class: sectionView(d, s), items: activitiesOf(s.id, student.id) }));
       return out;
     });
+    markViewed(links.map((x) => x.link), { every: VIEW_STAMP_MS });
     const eventsOn = moduleOn(d.modules, 'news', 'guardian');
     return {
       term: term ? { id: term.id, name: term.name, startDate: term.startDate, endDate: term.endDate, enrollEnd: term.enrollEnd || '' } : null,
