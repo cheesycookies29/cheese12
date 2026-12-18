@@ -31,7 +31,7 @@ The source spreadsheet is not in the repository. The maps refer to offices and r
 
 ## Where ATLAS stands (from the maps)
 
-**Today (2026-12-16, counted from the rows of the three matrix files):**
+**Today (2026-12-18, counted from the rows of the three matrix files; unchanged since 2026-12-16):**
 
 | Tab | Has | Configurable | Partly | Missing | Not ATLAS* |
 |---|---|---|---|---|---|
@@ -49,6 +49,8 @@ Checked again the same day after the fixes from the code review (see "What's new
 changed, as none of them closed the whole gap a Partly row names; the rows' texts now say what the fixes do (for example
 the Box C reason asked for by default, closed periods of certified cash reports, realignment approvals and plan vs budget
 by fund, NCA validity at payment, the holiday list, Separate and archive, and the posted record deciding "passed").
+
+Checked again on 2026-12-18, after the dashboard rework of 2026-12-17 (each module's dashboard and the ATLAS home as a day sheet of what waits for each person) and the fuller demo school (every feature has sample records in each of its states): no status changed. HRIS PL-013 and PL-048 and FMIS PL-59 now say what the reworked dashboards show; HRIS PL-013 stays Partly (no breakdown by sex, age, salary grade or appointment, and no headcount trend).
 
 **At the meeting (2026-11-25):**
 

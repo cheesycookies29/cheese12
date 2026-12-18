@@ -5,7 +5,7 @@
 education were built on 2026-11-29 (UIS-PL-11, 26, 28, 29, 38, 39, 51), LMS-PL-18, LMS-PL-20 and UIS-PL-53 on 2026-12-09,
 and the last Missing rows (LMS-PL-06, 10, 11, 14, 15, 16; UIS-PL-21, 33, 35, 44) on 2026-12-16;
 the rest is as analysed, checked again against the code on 2026-11-29 and on 2026-12-12 (council check after the
-whole-application review of 2026-12-11).
+whole-application review of 2026-12-11), and on 2026-12-18 after the dashboard rework of 2026-12-17 (no row cites a dashboard; no status changed).
 
 > **Has means ATLAS does it; it does not mean ready to go live.** The first council's gates (storage, separation of duties, F1–F9) are still open. Council review applied 2026-11-30 (`../../2026-11-cbsua-matrix-review/README.md`).
 
