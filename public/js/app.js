@@ -3,57 +3,208 @@ import { ctx, can, mayUseModule, moduleOn, panelAccess, shown } from './state.js
 import { html, mount, toast, today } from './ui.js';
 import { icon, iconSvg, glyph } from './icons.js';
 import { MODULES, MODULE_TOOLS, SWITCHABLE, TOOLS } from './modules.js';
-import { pdfStudioView } from './views/pdf-studio.js';
 import { redirectOf } from '/shared/redirects.js';
 import { nextInTrap } from './phone.js';
 import { avatar, loadAvatars, editMyAvatar } from './avatars.js';
 import { moduleAccess, companyRoleOf } from '/shared/profile.js';
 import { confinedTo } from '/shared/roles.js';
-import { myProfileView, personView } from './views/profile.js';
 import { mountBell, startBell, stopBell, refreshCount, notificationsView } from './notifications.js';
 import { mountChat, startChat, stopChat } from './chat.js';
 import { hoverMenu } from './hover-menu.js';
-import { chatAdminView } from './views/admin/chat.js';
-import { dashboardView } from './views/dashboard.js';
-import { employeeListView, employeeFormView, employeeProfileView } from './views/employees.js';
-import { clockView, dtrView } from './views/time.js';
-import { payrollListView, payrollRunView, payslipView } from './views/payroll.js';
-import { settingsView, securityView } from './views/settings.js';
-import { adminDashboardView } from './views/admin/dashboard.js';
-import { rolesView } from './views/admin/roles.js';
-import { accessView } from './views/admin/access.js';
-import { configView } from './views/admin/config.js';
-import { modulesView } from './views/admin/modules.js';
-import { dataView, demoView } from './views/admin/data.js';
-import { guidesAdminView } from './views/admin/guides.js';
-import { monitorView } from './views/admin/monitor.js';
-import { usersView } from './views/users.js';
-import { meHomeView, meAttendanceView, mePayslipsView, mePayslipView, meProfileView, meRequestsView } from './views/self.js';
-import { payrollSetupView } from './views/payroll-setup.js';
-import { leaveView } from './views/leave.js';
-import { loginView, setupView, forcePasswordView, forceTwoFactorView, openChangePassword } from './views/login.js';
-import { securityView as mySecurityView } from './views/security.js';
-import { launcherView } from './views/launcher.js';
-import { assetsDashboardView, assetListView, assetFormView, assetDetailView, replicationView } from './views/assets.js';
-import { inventoryView, inventoryItemView } from './views/inventory.js';
-import { allocationsView, activityView, myAssetsView } from './views/allocations.js';
-import { reportsView, reportDetailView } from './views/reports.js';
-import { devlogView, unseenCount } from './views/devlog.js';
-import { feedbackView, feedbackInboxView, feedbackDetailView } from './views/feedback.js';
-import { clockLocationsView } from './views/locations.js';
-import { approvalsView } from './views/approvals.js';
-import { crmOverviewView, pipelineView, dealView, leadsView, leadView, accountsView, accountView, contactsView, contactView, bidsView, bidView, contractsView, contractView, activitiesView, crmSettingsView } from './views/crm.js';
-import { holidaysView } from './views/holidays.js';
-import { ytdView } from './views/ytd.js';
-import { auditView } from './views/audit.js';
-import { helpdeskHomeView, ticketQueueView, ticketView, newTicketView, myTicketsView, myTicketView, helpdeskSettingsView } from './views/helpdesk.js';
-import { portfolioView, portfolioMilestonesView, projectOverviewView, boardView, listView, timelineView, projectTimeView, taskView, myWorkView, timesheetView, pmSettingsView, myWorkBadge, projectIcon, taskLinkView } from './views/projects.js';
-import { automationsView } from './views/pm-automations.js';
-import { myFilesView, folderView, sharedDocsView, recentDocsView, receivedDocsView, trashDocsView, searchDocsView, documentView, receivedCount } from './views/documents.js';
-import { documentControlView } from './views/admin/documents.js';
-import { formsView, formsAdminView } from './views/forms.js';
 import { managedModules } from '/shared/forms.js';
-import { customappHomeView, myQueueView, roomPlanView, findGuestView, tablesView, eventControlView, eventSetupView, generateQrView } from './views/customapp.js';
+import { unseenCount } from './devlog-seen.js';
+
+// Each module's screens load when one of them is opened, not all with the first page (0.94: the CORE
+// home fetched 108 files, about 2.4 MB, every module's screens included). later(load, name): a
+// function that loads its module the first time and then calls it, so the routes stay as they were;
+// a module that cannot be loaded fails like any page (This page didn't load, with Try again).
+const later = (load, name) => (...args) => loadView(load).then((m) => m[name](...args));
+// This page's build: its code's address is /v/<build>/js/app.js (server/static-cache.js). After an
+// update the server refuses the old build's code, so a screen opened in a page left open since then
+// does not mix old and new code: the page reloads, once, with the new build.
+const BUILD = /\/v\/([0-9a-f]{6,32})\//.exec(import.meta.url)?.[1] || null;
+const RELOADED = 'core-reloaded-for';
+async function loadView(load) {
+  try {
+    return await load();
+  } catch {
+    let current = null;
+    try {
+      current = (await api.get('/api/build', { timeout: 5000 })).build;
+    } catch {}
+    let tried = null;
+    try {
+      tried = sessionStorage.getItem(RELOADED);
+    } catch {}
+    if (BUILD && current && current !== BUILD && tried !== current) {
+      try {
+        sessionStorage.setItem(RELOADED, current);
+      } catch {}
+      location.reload();
+      return new Promise(() => {});
+    }
+    throw Object.assign(new Error(current ? 'Part of CORE did not load.' : "Couldn't reach CORE. Check your connection and try again."), current ? {} : { code: 'offline' });
+  }
+}
+const load_pdf_studio = () => import('./views/pdf-studio.js');
+const pdfStudioView = later(load_pdf_studio, 'pdfStudioView');
+const load_profile = () => import('./views/profile.js');
+const myProfileView = later(load_profile, 'myProfileView');
+const personView = later(load_profile, 'personView');
+const load_admin_chat = () => import('./views/admin/chat.js');
+const chatAdminView = later(load_admin_chat, 'chatAdminView');
+const load_dashboard = () => import('./views/dashboard.js');
+const dashboardView = later(load_dashboard, 'dashboardView');
+const load_employees = () => import('./views/employees.js');
+const employeeListView = later(load_employees, 'employeeListView');
+const employeeFormView = later(load_employees, 'employeeFormView');
+const employeeProfileView = later(load_employees, 'employeeProfileView');
+const load_time = () => import('./views/time.js');
+const clockView = later(load_time, 'clockView');
+const dtrView = later(load_time, 'dtrView');
+const load_payroll = () => import('./views/payroll.js');
+const payrollListView = later(load_payroll, 'payrollListView');
+const payrollRunView = later(load_payroll, 'payrollRunView');
+const payslipView = later(load_payroll, 'payslipView');
+const load_settings = () => import('./views/settings.js');
+const settingsView = later(load_settings, 'settingsView');
+const securityView = later(load_settings, 'securityView');
+const load_admin_dashboard = () => import('./views/admin/dashboard.js');
+const adminDashboardView = later(load_admin_dashboard, 'adminDashboardView');
+const load_admin_roles = () => import('./views/admin/roles.js');
+const rolesView = later(load_admin_roles, 'rolesView');
+const load_admin_access = () => import('./views/admin/access.js');
+const accessView = later(load_admin_access, 'accessView');
+const load_admin_config = () => import('./views/admin/config.js');
+const configView = later(load_admin_config, 'configView');
+const load_admin_modules = () => import('./views/admin/modules.js');
+const modulesView = later(load_admin_modules, 'modulesView');
+const load_admin_data = () => import('./views/admin/data.js');
+const dataView = later(load_admin_data, 'dataView');
+const demoView = later(load_admin_data, 'demoView');
+const load_admin_guides = () => import('./views/admin/guides.js');
+const guidesAdminView = later(load_admin_guides, 'guidesAdminView');
+const load_admin_monitor = () => import('./views/admin/monitor.js');
+const monitorView = later(load_admin_monitor, 'monitorView');
+const load_users = () => import('./views/users.js');
+const usersView = later(load_users, 'usersView');
+const load_self = () => import('./views/self.js');
+const meHomeView = later(load_self, 'meHomeView');
+const meAttendanceView = later(load_self, 'meAttendanceView');
+const mePayslipsView = later(load_self, 'mePayslipsView');
+const mePayslipView = later(load_self, 'mePayslipView');
+const meProfileView = later(load_self, 'meProfileView');
+const meRequestsView = later(load_self, 'meRequestsView');
+const load_payroll_setup = () => import('./views/payroll-setup.js');
+const payrollSetupView = later(load_payroll_setup, 'payrollSetupView');
+const load_leave = () => import('./views/leave.js');
+const leaveView = later(load_leave, 'leaveView');
+const load_login = () => import('./views/login.js');
+const loginView = later(load_login, 'loginView');
+const setupView = later(load_login, 'setupView');
+const forcePasswordView = later(load_login, 'forcePasswordView');
+const forceTwoFactorView = later(load_login, 'forceTwoFactorView');
+const openChangePassword = later(load_login, 'openChangePassword');
+const load_security = () => import('./views/security.js');
+const mySecurityView = later(load_security, 'securityView');
+const load_launcher = () => import('./views/launcher.js');
+const launcherView = later(load_launcher, 'launcherView');
+const load_assets = () => import('./views/assets.js');
+const assetsDashboardView = later(load_assets, 'assetsDashboardView');
+const assetListView = later(load_assets, 'assetListView');
+const assetFormView = later(load_assets, 'assetFormView');
+const assetDetailView = later(load_assets, 'assetDetailView');
+const replicationView = later(load_assets, 'replicationView');
+const load_inventory = () => import('./views/inventory.js');
+const inventoryView = later(load_inventory, 'inventoryView');
+const inventoryItemView = later(load_inventory, 'inventoryItemView');
+const load_allocations = () => import('./views/allocations.js');
+const allocationsView = later(load_allocations, 'allocationsView');
+const activityView = later(load_allocations, 'activityView');
+const myAssetsView = later(load_allocations, 'myAssetsView');
+const load_reports = () => import('./views/reports.js');
+const reportsView = later(load_reports, 'reportsView');
+const reportDetailView = later(load_reports, 'reportDetailView');
+const load_devlog = () => import('./views/devlog.js');
+const devlogView = later(load_devlog, 'devlogView');
+const load_feedback = () => import('./views/feedback.js');
+const feedbackView = later(load_feedback, 'feedbackView');
+const feedbackInboxView = later(load_feedback, 'feedbackInboxView');
+const feedbackDetailView = later(load_feedback, 'feedbackDetailView');
+const load_locations = () => import('./views/locations.js');
+const clockLocationsView = later(load_locations, 'clockLocationsView');
+const load_approvals = () => import('./views/approvals.js');
+const approvalsView = later(load_approvals, 'approvalsView');
+const load_crm = () => import('./views/crm.js');
+const crmOverviewView = later(load_crm, 'crmOverviewView');
+const pipelineView = later(load_crm, 'pipelineView');
+const dealView = later(load_crm, 'dealView');
+const leadsView = later(load_crm, 'leadsView');
+const leadView = later(load_crm, 'leadView');
+const accountsView = later(load_crm, 'accountsView');
+const accountView = later(load_crm, 'accountView');
+const contactsView = later(load_crm, 'contactsView');
+const contactView = later(load_crm, 'contactView');
+const bidsView = later(load_crm, 'bidsView');
+const bidView = later(load_crm, 'bidView');
+const contractsView = later(load_crm, 'contractsView');
+const contractView = later(load_crm, 'contractView');
+const activitiesView = later(load_crm, 'activitiesView');
+const crmSettingsView = later(load_crm, 'crmSettingsView');
+const load_holidays = () => import('./views/holidays.js');
+const holidaysView = later(load_holidays, 'holidaysView');
+const load_ytd = () => import('./views/ytd.js');
+const ytdView = later(load_ytd, 'ytdView');
+const load_audit = () => import('./views/audit.js');
+const auditView = later(load_audit, 'auditView');
+const load_helpdesk = () => import('./views/helpdesk.js');
+const helpdeskHomeView = later(load_helpdesk, 'helpdeskHomeView');
+const ticketQueueView = later(load_helpdesk, 'ticketQueueView');
+const ticketView = later(load_helpdesk, 'ticketView');
+const newTicketView = later(load_helpdesk, 'newTicketView');
+const myTicketsView = later(load_helpdesk, 'myTicketsView');
+const myTicketView = later(load_helpdesk, 'myTicketView');
+const helpdeskSettingsView = later(load_helpdesk, 'helpdeskSettingsView');
+const load_projects = () => import('./views/projects.js');
+const portfolioView = later(load_projects, 'portfolioView');
+const portfolioMilestonesView = later(load_projects, 'portfolioMilestonesView');
+const projectOverviewView = later(load_projects, 'projectOverviewView');
+const boardView = later(load_projects, 'boardView');
+const listView = later(load_projects, 'listView');
+const timelineView = later(load_projects, 'timelineView');
+const projectTimeView = later(load_projects, 'projectTimeView');
+const taskView = later(load_projects, 'taskView');
+const myWorkView = later(load_projects, 'myWorkView');
+const timesheetView = later(load_projects, 'timesheetView');
+const pmSettingsView = later(load_projects, 'pmSettingsView');
+const myWorkBadge = later(load_projects, 'myWorkBadge');
+const taskLinkView = later(load_projects, 'taskLinkView');
+const load_pm_automations = () => import('./views/pm-automations.js');
+const automationsView = later(load_pm_automations, 'automationsView');
+const load_documents = () => import('./views/documents.js');
+const myFilesView = later(load_documents, 'myFilesView');
+const folderView = later(load_documents, 'folderView');
+const sharedDocsView = later(load_documents, 'sharedDocsView');
+const recentDocsView = later(load_documents, 'recentDocsView');
+const receivedDocsView = later(load_documents, 'receivedDocsView');
+const trashDocsView = later(load_documents, 'trashDocsView');
+const searchDocsView = later(load_documents, 'searchDocsView');
+const documentView = later(load_documents, 'documentView');
+const receivedCount = later(load_documents, 'receivedCount');
+const load_admin_documents = () => import('./views/admin/documents.js');
+const documentControlView = later(load_admin_documents, 'documentControlView');
+const load_forms = () => import('./views/forms.js');
+const formsView = later(load_forms, 'formsView');
+const formsAdminView = later(load_forms, 'formsAdminView');
+const load_customapp = () => import('./views/customapp.js');
+const customappHomeView = later(load_customapp, 'customappHomeView');
+const myQueueView = later(load_customapp, 'myQueueView');
+const roomPlanView = later(load_customapp, 'roomPlanView');
+const findGuestView = later(load_customapp, 'findGuestView');
+const tablesView = later(load_customapp, 'tablesView');
+const eventControlView = later(load_customapp, 'eventControlView');
+const eventSetupView = later(load_customapp, 'eventSetupView');
+const generateQrView = later(load_customapp, 'generateQrView');
 
 // [path, view, permission needed, module]
 const routes = [
@@ -589,6 +740,15 @@ async function loadNavFavorites(list) {
       favs = [];
     }
   }
+  // The projects' icons come with the Projects screens (loaded on demand: 0.94).
+  let projectIcon = null;
+  if (favs.length) {
+    try {
+      ({ projectIcon } = await loadView(load_projects));
+    } catch {
+      return; // no favorites in the menu this time; the next redraw tries again
+    }
+  }
   if (box !== document.getElementById('nav-favs')) return; // the menu was redrawn meanwhile
   mount(box, favs.length ? html`<div class="nav-heading">Favorites</div>${favs.map((p) => html`<a href="#/projects/${p.id}" class="nav-fav" title="${p.name}" data-href="/projects/${p.id}" data-also="">${projectIcon(p, 'sm')}<span class="label">${p.name}</span></a>`)}` : '');
   markNav();
@@ -770,7 +930,14 @@ async function navigate() {
   setTimeout(() => titleWatch.disconnect(), 5000);
   document.title = titleFor(el, path);
   try {
-    cleanup = await match.view(el, params, query);
+    const done = await match.view(el, params, query);
+    // Left before it was ready (0.94 bug hunt: a screen's code now arrives first): its own clean-up
+    // runs now, and never replaces the clean-up of the page that is open.
+    if (!el.isConnected) {
+      if (typeof done === 'function') done();
+      return;
+    }
+    cleanup = done;
     if (el.isConnected) document.title = titleFor(el, path);
   } catch (err) {
     // A deleted record or an old link: a way back into the module, not out of CORE.
@@ -802,7 +969,14 @@ function showAuth(view) {
   ctx.path = null;
   ctx.prevPath = null;
   mount(document.getElementById('app'), '');
-  view(document.getElementById('auth'), { onSignedIn: () => boot({ fresh: true }), onSignOut: signOut });
+  const box = document.getElementById('auth');
+  // The sign-in screens load when needed (0.94 bug hunt): one that cannot be fetched says so, with a
+  // way to try again, instead of a blank page.
+  Promise.resolve(view(box, { onSignedIn: () => boot({ fresh: true }), onSignOut: signOut })).catch((err) => {
+    mount(box, html`<div class="auth-card card page-error" role="alert"><h2>CORE didn't load</h2><p>${err.message}</p>
+      <p class="page-error-actions"><button type="button" class="btn primary" data-auth-retry>${icon('rotateCw', 16)} Try again</button></p></div>`);
+    box.querySelector('[data-auth-retry]').addEventListener('click', () => location.reload());
+  });
 }
 
 async function boot({ fresh = false } = {}) {

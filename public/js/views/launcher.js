@@ -13,7 +13,7 @@ import { clockFromButton } from '../clock.js';
 import { MODULES, MODULE_TOOLS, INTEGRATIONS, TOOLS } from '../modules.js';
 import { confinedTo } from '/shared/roles.js';
 import { roleOverrides } from '/shared/roles.js';
-import { unseenCount } from './devlog.js';
+import { unseenCount } from '../devlog-seen.js';
 import { html, mount, toast, fmtDate } from '../ui.js';
 import { icon, glyph } from '../icons.js';
 import { homeForms } from './forms.js';

@@ -2,7 +2,8 @@
 // build the server is running, and (for admins) writing and editing entries.
 import { api } from '../api.js';
 import { ctx, can } from '../state.js';
-import { DEVLOG_MODULES, MODULE_SCOPES, CHANGE_TYPES, APP_VERSION, compareVersions } from '/shared/devlog.js';
+import { DEVLOG_MODULES, MODULE_SCOPES, CHANGE_TYPES, APP_VERSION } from '/shared/devlog.js';
+import { seenKey, lastSeen, isUnseen } from '../devlog-seen.js';
 import { html, mount, modal, confirmDialog, toast, today, downloadFile } from '../ui.js';
 
 const TYPE_ORDER = Object.keys(CHANGE_TYPES);
@@ -13,24 +14,11 @@ const stamp = (iso) => {
   const d = new Date(iso);
   return `${today(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
-const isNewer = (a, b) => compareVersions(a, b) > 0;
 // '0.2.3-alpha' -> number '0.2.3' and stage 'alpha'
 const split = (v) => ({ num: v.split('-')[0], stage: v.split('-').slice(1).join('-') });
 
-// "Read up to" version per user, kept in this browser. Never visited: only the newest entry counts as new.
-const seenKey = () => `ltdc-devlog-read:${ctx.user?.id}`;
-function lastSeen() {
-  try {
-    return localStorage.getItem(seenKey());
-  } catch {
-    return null;
-  }
-}
-const isUnseen = (version, newest, seen = lastSeen()) => (seen ? isNewer(version, seen) : version === newest);
-export async function unseenCount() {
-  const { entries } = await api.get('/api/devlog');
-  return entries.filter((e) => isUnseen(e.version, entries[0]?.version)).length;
-}
+// What is read and what is new: devlog-seen.js (0.94), shared with the badges and the CORE home.
+export { unseenCount } from '../devlog-seen.js';
 function markSeen(newest) {
   try {
     if (newest) localStorage.setItem(seenKey(), newest);

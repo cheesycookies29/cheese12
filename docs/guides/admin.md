@@ -510,6 +510,8 @@ An HR Manager can, for example, be given the **Audit log**, or a trusted manager
 
 Setting these up is described in CORE's README file and in the server set-up instructions that come with it.
 
+**Updates and people's browsers**: browsers keep CORE's screens, styles and fonts until the next update, and fetch each module's screens the first time it is opened. An update gives them new addresses, so nobody needs to clear their browser's cache. Someone who has CORE open during an update gets the new version the next time they open a screen (the page reloads once). The pages themselves and every answer with data are never kept.
+
 ### Keep the company's forms (Document circulation)
 
 **Admin panel → Document circulation** keeps every downloadable form and file the company gives its people, in one place: the company-wide forms on the CORE home and those of Human Resource Management, IT Asset Management, IT Service Desk, Sales & CRM and Project Management (Document Management keeps its own files and is not part of it).

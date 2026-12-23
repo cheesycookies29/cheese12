@@ -360,5 +360,11 @@ What it is about may have changed since: the request was deleted, you were taken
 **Which browsers work?**
 Any current Chrome, Edge, Firefox or Safari, on a computer or a phone.
 
+**Why does CORE open faster after the first time?**
+Your browser keeps CORE's screens, styles and fonts until CORE is next updated, so only your data is fetched. Each module's screens are fetched the first time you open that module, not all at the start. You never need to clear your browser's cache: an update gives the new screens new addresses.
+
+**CORE reloaded by itself when I opened a page.**
+CORE was updated while you had it open. The first time you open a screen after that, CORE reloads once with the new version and opens what you chose. Only the page you were leaving reloads; what you had saved is kept.
+
 **Where are the dates and times from?**
 From CORE's server, in Philippine time, not from your computer's clock.

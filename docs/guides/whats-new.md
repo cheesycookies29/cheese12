@@ -9,6 +9,13 @@ order: 2
 
 ## December 2026
 
+### CORE opens faster: your browser keeps its screens (0.94.0)
+
+- **After your first visit, CORE opens without fetching its screens again**: your browser keeps them, with the styles and fonts, until CORE is next updated. Only your data is fetched. See [Getting started](getting-started#questions).
+- **Each module's screens are fetched when you first open it**, not all at once at sign-in: the sign-in page and the CORE home load about a quarter of the files they did.
+- **The Dev log's count of new releases** on the CORE home, the menu and the Admin panel reads only the version numbers, not the whole log (about 300 KB less on every visit for administrators).
+- **No need to clear your browser's cache after an update.** If CORE was updated while you had it open, it reloads once when you next open a screen. See [Getting started](getting-started#questions) and, for administrators, [Run CORE on a Windows PC or a cloud server](admin#run-core-on-a-windows-pc-or-a-cloud-server).
+
 ### CORE home: the Today line comes first (0.93.0)
 
 - **The line at the top of the CORE home appears at once**, with your attendance and **Clock in**, without waiting for the figures on your modules. A figure that takes too long is left out. See [Getting started](getting-started#walkthrough).

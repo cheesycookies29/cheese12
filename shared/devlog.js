@@ -29,6 +29,20 @@ export const CHANGE_TYPES = { new: 'Added', improved: 'Changed', fixed: 'Fixed' 
 
 export const DEVLOG = [
   {
+    version: '0.94.0-alpha',
+    date: '2026-12-23',
+    title: 'CORE opens faster: browsers keep its screens, each module loads when opened',
+    modules: ['system'],
+    notes: 'Asked for: "Fix page caching", after the review of CORE\'s security and performance found that every visit fetched all of CORE\'s code again (Cache-Control: no-store on every file) and that the sign-in page loaded every module\'s screens (112 files). Measured locally on the same demo data, before and after: the sign-in page 117 requests and 2,989 KB, now 36 and 932 KB; signing in to the CORE home 141 requests and 3,427 KB, now 68 and 1,162 KB; the CORE home on a later visit 138 requests and 3,425 KB, now 26 and 126 KB (only the page, two pictures and the data; 34 files from the browser\'s cache). On the cloud server the files are also compressed.',
+    changes: [
+      ['improved', 'system', 'Page caching: CORE\'s code, styles and fonts are served at addresses with the build in them (/v/<build>/js/app.js, the build a hash of the files, worked out when CORE starts), kept by browsers for a year; the pages name the current build\'s files, with an import map for the modules imported by an absolute path, and are never kept; a file asked for by its plain address is checked each time (an unchanged one answers 304 Not Modified, without its bytes). The API stays never kept.'],
+      ['improved', 'system', 'Each module\'s screens load the first time one of them is opened, not all at sign-in (42 screen files); a screen that cannot be loaded fails like any page, with Try again.'],
+      ['improved', 'system', 'The Dev log\'s count of new releases (CORE home, menu, Admin panel) reads only the versions (/api/devlog/versions, same permission) and no longer loads the whole log (about 300 KB of data and 300 KB of code) on every visit.'],
+      ['new', 'system', 'After an update, a page left open does not mix old and new code: the server refuses the old build\'s code, and the first screen opened after the update reloads the page, once, with the new build (/api/build says which build the server runs); offline, it says to check the connection instead.'],
+      ['fixed', 'system', 'Bug hunt: a screen left before its code had arrived no longer stops the open page from tidying up when you leave it (its timers kept running); a sign-in screen that cannot be fetched says CORE didn\'t load, with Try again, instead of a blank page.'],
+    ],
+  },
+  {
     version: '0.93.0-alpha',
     date: '2026-12-14',
     title: 'CORE home: the Today line comes first, and what fails says so',
@@ -2383,9 +2397,5 @@ export const DEVLOG = [
 
 export const APP_VERSION = DEVLOG[0].version;
 
-// Compare 'x.y.z' or 'x.y.z-stage' versions by their numbers.
-export function compareVersions(a, b) {
-  const nums = (v) => v.split('-')[0].split('.').map(Number);
-  const [x, y] = [nums(a), nums(b)];
-  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
-}
+// Compare 'x.y.z' or 'x.y.z-stage' versions by their numbers (in shared/versions.js since 0.94).
+export { compareVersions } from './versions.js';

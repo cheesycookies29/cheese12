@@ -16,6 +16,7 @@ import { DOCS_CHUNK_BYTES } from './server/documents.js';
 import { CHAT_FILE_BODY } from './server/chat.js';
 import { FileReply, Redirect, errorBody } from './server/util.js';
 import { testAuthorityFrom } from './server/sso-accounts.js';
+import { buildIdOf, splitVersioned, versionPage, importMapHash, etagOf, notModified, YEAR, CHECK } from './server/static-cache.js';
 
 // CORE_APP_DIR: where public/ and shared/ live (the single .exe unpacks them there).
 const ROOT = process.env.CORE_APP_DIR || path.dirname(fileURLToPath(import.meta.url));
@@ -33,8 +34,12 @@ const db = openDb(DB_FILE);
 // (server/sso-accounts.js testAuthorityFrom); otherwise ignored.
 const testAuthority = testAuthorityFrom(process.env);
 const api = createApi(db, { rateLimits: process.env.RATE_LIMITS !== 'off', ...(testAuthority ? { keycloak: { allowHttpOrigin: testAuthority } } : {}) });
-// The Content-Security-Policy for CORE's pages, with the hashes of their small inline scripts.
-const PAGE_POLICY = pagePolicy(ROOT);
+// This build's id (0.94, page caching: server/static-cache.js): in the addresses of the code a page
+// loads, so browsers keep it until the next build.
+const BUILD = buildIdOf(ROOT);
+// The Content-Security-Policy for CORE's pages, with the hashes of their small inline scripts and of
+// the import map each page is given.
+const PAGE_POLICY = pagePolicy(ROOT).replace("script-src 'self'", `script-src 'self' ${importMapHash(BUILD)}`);
 // The sample guest page alone may be framed, and only by CORE itself (Generate QR, 0.85).
 const SAMPLE_POLICY = PAGE_POLICY.replace("frame-ancestors 'none'", "frame-ancestors 'self'");
 // HTTPS directly, or through the HTTPS proxy on this computer (Caddy): then browsers are told to stay on HTTPS.
@@ -187,8 +192,33 @@ function servePrivate(url, res) {
   return true;
 }
 
-function serveStatic(url, res) {
+// A file, kept by the browser: a year at this build's address, otherwise checked each time (an
+// unchanged one answers 304 without its bytes). Pages are never kept: they name this build's files.
+function sendStatic(req, res, file, versioned) {
+  const type = TYPES[path.extname(file)] || 'application/octet-stream';
+  const body = fs.readFileSync(file);
+  if (type === 'text/html') return send(res, 200, versionPage(body.toString('utf8'), BUILD), type);
+  if (versioned === BUILD) return send(res, 200, body, type, { 'Cache-Control': YEAR });
+  const etag = etagOf(body);
+  if (notModified(req.headers['if-none-match'], etag)) {
+    res.writeHead(304, { ...baseHeaders({ https: res.viaHttps }), ETag: etag, 'Cache-Control': CHECK });
+    return res.end();
+  }
+  return send(res, 200, body, type, { ETag: etag, 'Cache-Control': CHECK });
+}
+
+function serveStatic(url, res, req = { headers: {} }) {
   if (url.pathname.startsWith('/private/')) return send(res, 404, 'Not found', 'text/plain');
+  // /v/<build>/…: a file at a build's address. Only files, never a page. An older build's code (from
+  // a page left open across an update) is refused, so the page reloads rather than mix old and new
+  // code (public/js/app.js loadView); its fonts and pictures are the files as they are now.
+  const v = splitVersioned(url.pathname);
+  if (v) {
+    const code = /^\/(js|css|shared)\//.test(v.pathname);
+    if (!code && !/^\/(fonts|img)\//.test(v.pathname)) return send(res, 404, 'Not found', 'text/plain');
+    if (code && v.build !== BUILD) return send(res, 404, 'Not found', 'text/plain');
+    url = new URL(v.pathname, url);
+  }
   // A task's link (0.52): /t/LEA-12 opens task LEA-12 in the app (after signing in).
   const taskKey = url.pathname.match(/^\/t\/([A-Za-z0-9-]{3,40})\/?$/)?.[1];
   if (taskKey) return send(res, 302, '', 'text/plain', { Location: `/#/t/${taskKey.toUpperCase()}` });
@@ -204,12 +234,11 @@ function serveStatic(url, res) {
     }
     const file = path.join(dir, rel);
     if (!file.startsWith(dir + path.sep)) return send(res, 403, 'Forbidden', 'text/plain');
-    if (fs.existsSync(file) && fs.statSync(file).isFile()) {
-      return send(res, 200, fs.readFileSync(file), TYPES[path.extname(file)] || 'application/octet-stream');
-    }
+    if (fs.existsSync(file) && fs.statSync(file).isFile()) return sendStatic(req, res, file, v?.build);
+    if (v) return send(res, 404, 'Not found', 'text/plain');
     // A folder with its own page, e.g. /help/ (Help & guides).
     const index = path.join(file, 'index.html');
-    if (rel.endsWith('/') && fs.existsSync(index)) return send(res, 200, fs.readFileSync(index), 'text/html');
+    if (rel.endsWith('/') && fs.existsSync(index)) return send(res, 200, versionPage(fs.readFileSync(index, 'utf8'), BUILD), 'text/html');
     if (fs.existsSync(index) && !rel.endsWith('/')) return send(res, 302, '', 'text/plain', { Location: `${url.pathname}/${url.search}` });
     // /support and /support/t/<token> are the public helpdesk form; everything else is the app.
     // /share/<token>: a document link for someone outside the company (0.67), a page of its own.
@@ -220,9 +249,9 @@ function serveStatic(url, res) {
     // answers its requests in the browser), shown in a frame on Generate QR: CORE's own pages only.
     if (prefix === '/' && /^\/event\/sample\/?$/.test(url.pathname)) {
       const html = fs.readFileSync(path.join(dir, 'event.html'), 'utf8').replace('<script type="module" src="/js/event.js">', '<script type="module" src="/js/event-sample.js"></script>\n  <script type="module" src="/js/event.js">');
-      return send(res, 200, html, 'text/html', { ...NO_INDEX, 'X-Frame-Options': 'SAMEORIGIN', 'Content-Security-Policy': SAMPLE_POLICY });
+      return send(res, 200, versionPage(html, BUILD), 'text/html', { ...NO_INDEX, 'X-Frame-Options': 'SAMEORIGIN', 'Content-Security-Policy': SAMPLE_POLICY });
     }
-    if (prefix === '/') return send(res, 200, fs.readFileSync(path.join(dir, page)), 'text/html', eventPage ? { ...NO_INDEX, 'Content-Security-Policy': PAGE_POLICY } : {});
+    if (prefix === '/') return send(res, 200, versionPage(fs.readFileSync(path.join(dir, page), 'utf8'), BUILD), 'text/html', eventPage ? { ...NO_INDEX, 'Content-Security-Policy': PAGE_POLICY } : {});
     return send(res, 404, 'Not found', 'text/plain');
   }
 }
@@ -240,7 +269,7 @@ const server = http.createServer(async (req, res) => {
   if (!url.pathname.startsWith('/api/')) {
     // Whatever goes wrong while serving a page or a file is an error answer, never a crash.
     try {
-      return serveStatic(url, res);
+      return serveStatic(url, res, req);
     } catch (err) {
       console.error(err);
       if (res.headersSent) return res.destroy();
@@ -255,6 +284,9 @@ const server = http.createServer(async (req, res) => {
     res.coreSignal = 'wrong-host';
     return send(res, 403, { error: 'Forbidden host.' });
   }
+  // The build this server is running (0.94): an open page compares it with its own when part of CORE
+  // does not load, and reloads after an update. Public: it is a hash of CORE's public files.
+  if (url.pathname === '/api/build' && req.method === 'GET') return send(res, 200, { build: BUILD });
   // An event's guest page check (CUSTOM APP, 0.72): whatever is wrong with the request (not JSON,
   // larger than 1 KB, not readable) gets the same answer as any other failed check, from the API.
   const eventVerify = req.method === 'POST' && /^\/api\/public\/event\/[^/]+\/verify$/.test(url.pathname);

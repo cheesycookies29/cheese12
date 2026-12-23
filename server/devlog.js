@@ -84,6 +84,9 @@ export function registerDevlogRoutes(route, db) {
   const list = () => ({ author: author(), entries: [...log().entries].sort(newestFirst) });
 
   route('GET', '/api/devlog', 'devlog.view', list);
+  // Only the versions, newest first (0.94): what the badges and the CORE home need to count the new
+  // entries (the whole log is over 300 KB).
+  route('GET', '/api/devlog/versions', 'devlog.view', () => ({ versions: [...log().entries].sort(newestFirst).map((e) => e.version) }));
   route('POST', '/api/devlog', 'devlog.edit', ({ body }) => {
     const now = new Date().toISOString();
     log().entries.push({ id: randomUUID(), ...validateEntry(body, log()), source: 'admin', createdAt: now, updatedAt: null });

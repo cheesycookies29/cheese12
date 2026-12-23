@@ -5,7 +5,7 @@ import { can } from '../../state.js';
 import { html, mount, badge } from '../../ui.js';
 import { icon, glyph } from '../../icons.js';
 import { MODULES, SWITCHABLE } from '/shared/modules.js';
-import { unseenCount } from '../devlog.js';
+import { unseenCount } from '../../devlog-seen.js';
 import { pageHead, fmtDateTime, timeAgo, bytes, plural } from './common.js';
 
 const stat = (label, value, href, { accent = false, warn = false, note = '' } = {}) => html`<a class="card ${accent ? 'accent' : ''} ${warn ? 'attention' : ''}" href="#${href}"><small>${label}</small><strong>${value}</strong>${note ? html`<span class="muted small block">${note}</span>` : ''}</a>`;
