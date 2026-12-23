@@ -8,7 +8,7 @@
 .doc-search input { padding-left: 34px; }
 .doc-table .doc-name { display: flex; align-items: center; gap: 12px; color: var(--text); min-width: 0; }
 #app .doc-table a.doc-name, #app .doc-table a.doc-name * { text-decoration: none; }
-.doc-table .doc-name:hover strong { color: var(--brand-text); text-decoration: underline; }
+@media (hover: hover) { .doc-table .doc-name:hover strong { color: var(--brand-text); text-decoration: underline; } }
 .doc-table .doc-name > span { min-width: 0; }
 .doc-table .doc-name strong { overflow-wrap: anywhere; }
 .doc-table .doc-name small { overflow-wrap: anywhere; }
@@ -75,7 +75,8 @@ h2.mt, .card h2.mt { margin-top: 22px; }
 .person-hits { display: flex; flex-direction: column; gap: 4px; }
 .person-hits:empty { display: none; }
 .person-hit { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
-.person-hit:hover, .person-hit:focus-visible { border-color: var(--brand-line); background: var(--brand-softer); }
+.person-hit:focus-visible { border-color: var(--brand-line); background: var(--brand-softer); }
+@media (hover: hover) { .person-hit:hover { border-color: var(--brand-line); background: var(--brand-softer); } }
 .person-hit > span { flex: 1; min-width: 0; }
 .person-hit small { display: block; color: var(--muted); font-size: 12px; }
 .share-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 10px 14px; align-items: end; }
@@ -95,7 +96,7 @@ h2.mt, .card h2.mt { margin-top: 22px; }
 .folder-actions { margin-top: 16px; }
 
 /* ----- The page a link opens (/share/<token>) ----- */
-.share-page { min-height: 100vh; display: flex; flex-direction: column; }
+.share-page { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 .share-top { display: flex; align-items: center; gap: 12px; padding: 14px 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
 .share-top img { height: 34px; width: auto; }
 .share-top strong { display: block; font-size: 15px; }
@@ -111,7 +112,7 @@ h2.mt, .card h2.mt { margin-top: 22px; }
 .share-foot { text-align: center; color: var(--muted); font-size: 12px; padding: 18px; }
 
 @media (max-width: 960px) {
-  .doc-layout { grid-template-columns: 1fr; }
+  .doc-layout { grid-template-columns: minmax(0, 1fr); }
   .doc-preview { height: 62vh; }
 }
 @media (max-width: 760px) {

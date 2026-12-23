@@ -31,7 +31,7 @@ export async function studentListView(el, _params, query) {
     const qs = new URLSearchParams(Object.entries(state).filter(([, v]) => v).map(([k, v]) => (k === 'filter' && v.startsWith('reg:') ? ['registration', v.slice(4)] : [k, v])));
     rows = await api.get(`/api/academic/students?${qs}`);
     el.querySelector('#count').textContent = `${rows.length} at ${ctx.info.campusName || 'this campus'}`;
-    mount(el.querySelector('#list'), rows.length ? html`<table class="table clickable">
+    mount(el.querySelector('#list'), rows.length ? html`<div class="table-scroll"><table class="table clickable">
       <thead><tr><th>Student</th><th>Program</th><th>Curriculum</th><th>Type</th><th>Registration</th><th>Requirements</th><th class="num">GWA</th></tr></thead>
       <tbody>${rows.map((r) => html`<tr data-href="#/students/${r.id}">
         <td><div class="person"><span class="avatar">${initials(r.name)}</span><div><strong>${r.name}</strong><small>${r.studentNo || 'No student no.'}${r.inc ? html` · <span class="badge amber">${r.inc} INC</span>` : ''}</small></div></div></td>
@@ -41,7 +41,7 @@ export async function studentListView(el, _params, query) {
         <td>${r.registration && r.registration !== 'none' ? registrationBadge(r.registration) : html`<span class="muted">—</span>`}</td>
         <td>${r.requirements.total ? (r.requirements.done === r.requirements.total ? badge('Complete', 'green') : badge(`${r.requirements.done} of ${r.requirements.total}`, 'amber')) : html`<span class="muted">—</span>`}</td>
         <td class="num">${gwaText(r.gwa)}</td>
-      </tr>`)}</tbody></table>` : html`<p class="muted">No students match.</p>`);
+      </tr>`)}</tbody></table></div>` : html`<p class="muted">No students match.</p>`);
   }
   clickableRows(el.querySelector('#list'));
   let timer;

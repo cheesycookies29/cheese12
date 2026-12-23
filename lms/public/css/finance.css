@@ -270,7 +270,7 @@ td.util, th.util { width: 140px; }
 @media screen and (min-width: 761px) {
   .finance-app .table td.desc, .finance-app .table th.desc { min-width: 220px; }
   /* Pointing at a row tints its pinned first column too. */
-  .finance-app .table.report tbody tr:hover td:first-child { background: color-mix(in srgb, var(--brand) 4%, var(--surface)); }
+  @media (hover: hover) { .finance-app .table.report tbody tr:hover td:first-child { background: color-mix(in srgb, var(--brand) 4%, var(--surface)); } }
 }
 /* The registers under a cash report are cards of their own: they keep the gap between cards. */
 .finance-app #register:not(:empty), .finance-app #acic-layout:not(:empty) { margin-top: 16px; }

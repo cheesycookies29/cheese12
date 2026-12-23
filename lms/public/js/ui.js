@@ -72,16 +72,20 @@ export function labelTables(root) {
     if (table.matches(KEEP_AS_GRID)) continue;
     table.classList.add('stackable');
     // A heading can give a fuller label for phones with data-label (e.g. a leave type's name for "VL").
-    const heads = [...table.querySelectorAll('thead th')].map((th) => th.dataset.label || th.textContent.trim());
-    for (const row of table.querySelectorAll('tbody tr, tfoot tr')) {
+    // A table inside a cell has headings of its own: each table labels only its own rows.
+    const own = (sel) => [...table.querySelectorAll(sel)].filter((x) => x.closest('table') === table);
+    const heads = own('thead th').map((th) => th.dataset.label || th.textContent.trim());
+    for (const row of own('tbody tr, tfoot tr')) {
       let col = 0;
       for (const cell of row.children) {
         const label = heads[col] || '';
         col += Number(cell.getAttribute('colspan')) || 1;
+        if (cell.querySelector('table')) { cell.classList.add('cell-wide'); continue; }
         if (!label || cell.hasAttribute('data-label')) continue;
         cell.setAttribute('data-label', label);
         // Keep the value together (e.g. an amount and its "/month") on the right of its label.
         if (cell.childNodes.length > 1) cell.innerHTML = `<span class="cell-v">${cell.innerHTML}</span>`;
+        if (/\S{25,}/.test(cell.textContent)) cell.classList.add('cell-long'); // an e-mail address: may break on a phone
         // Blank cells ("—") are hidden on phones to keep each card short.
         if (/^[—–-]?$/.test(cell.textContent.trim()) && !cell.querySelector('button, input, select, a')) cell.classList.add('is-empty');
       }
@@ -144,7 +148,7 @@ export const addDays = (ymd, n) => {
   return today(new Date(y, m - 1, d + n));
 };
 
-export const initials = (name) => String(name).split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+export const initials = (name) => String(name ?? '').trim().split(/\s+/).map((w) => [...w][0] || '').slice(0, 2).join('').toUpperCase();
 
 let toastTimer;
 // The message area is a live region from the start, so screen readers announce every message.
@@ -153,6 +157,8 @@ if (toastEl) {
   toastEl.setAttribute('role', 'status');
   toastEl.setAttribute('aria-live', 'polite');
 }
+// Safari on a phone shows :active (what is pressed answers, css/styles.css) only on a page that listens for touches.
+if (typeof document !== 'undefined') document.addEventListener?.('touchstart', () => {}, { passive: true });
 // Messages are announced to screen readers; errors stay longer (they are usually longer, and need reading).
 export function toast(message, type = 'ok') {
   const el = document.getElementById('toast');

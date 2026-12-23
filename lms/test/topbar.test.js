@@ -59,7 +59,7 @@ test('Dark mode is in the menu under your name at every width; Help is there on 
 });
 
 test('hover and keyboard focus: a 2 px brand line at the bottom, a faint tint, a focus ring; no movement', () => {
-  assert.match(css, /\.top-act:is\(:hover, :focus-visible, \[aria-expanded='true'\]\) \{[^}]*background: var\(--brand-softer\);[^}]*box-shadow: inset 0 -2px 0 var\(--brand-text\)/);
+  for (const on of [":is\\(:focus-visible, \\[aria-expanded='true'\\]\\)", ':hover']) assert.match(css, new RegExp(`\\.top-act${on} \\{[^}]*background: var\\(--brand-softer\\);[^}]*box-shadow: inset 0 -2px 0 var\\(--brand-text\\)`));
   assert.match(css, /\.top-act:focus-visible::after \{[^}]*border: 2px solid var\(--brand-text\)/);
   assert.match(css, /\.top-act:focus-visible \{ outline: 2px solid transparent;/, 'contrast themes still get an outline');
   assert.match(css, /\.topbar \.user-btn:focus-visible \{ outline: 2px solid var\(--brand-text\)/);

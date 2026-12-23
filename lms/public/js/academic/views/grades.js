@@ -27,7 +27,7 @@ export async function sheetListView(el, _params, query) {
         <label class="inline">Term <select id="term">${option('all', 'All terms', !d.termId)}${d.terms.map((t) => option(t.id, t.name, t.id === d.termId))}</select></label>
         <label class="inline">Show <select id="status">${STATUS_FILTERS.map(([v, l]) => option(v, l, v === state.status))}</select></label>
       </div>
-      ${d.sheets.length ? html`<div class="card"><table class="table clickable">
+      ${d.sheets.length ? html`<div class="card"><div class="table-scroll"><table class="table clickable">
         <thead><tr><th>Class</th>${isTeacher() ? '' : html`<th>Teacher</th>`}<th class="num">Final grades</th><th>Status</th><th>Last step</th></tr></thead>
         <tbody>${d.sheets.map((s) => html`<tr data-href="#/grade-sheets/${s.sectionId}">
           <td><strong>${s.code} ${s.section}</strong><small>${s.title}${d.termId ? '' : ` · ${s.termName}`}</small></td>
@@ -35,7 +35,7 @@ export async function sheetListView(el, _params, query) {
           <td class="num">${s.graded} / ${s.students}</td>
           <td>${sheetBadge(s.status)}</td>
           <td>${s.postedAt ? html`Posted by ${s.postedBy}<small>${timeAgo(s.postedAt)}</small>` : s.approvedAt && s.status === 'approved' ? html`Approved by ${s.approvedBy}<small>${timeAgo(s.approvedAt)}</small>` : s.submittedAt ? html`Submitted by ${s.submittedBy}<small>${timeAgo(s.submittedAt)}</small>` : html`<span class="muted">—</span>`}${s.status === 'returned' ? html`<small class="danger-text">${s.note}</small>` : ''}</td>
-        </tr>`)}</tbody></table></div>` : html`<div class="card empty">${icon('clipboard', 40)}<h2>No classes</h2><p>No classes match for this term.</p></div>`}`);
+        </tr>`)}</tbody></table></div></div>` : html`<div class="card empty">${icon('clipboard', 40)}<h2>No classes</h2><p>No classes match for this term.</p></div>`}`);
     clickableRows(el);
     el.querySelector('#term').addEventListener('change', (e) => { state.termId = e.target.value; load(); });
     el.querySelector('#status').addEventListener('change', (e) => { state.status = e.target.value; load(); });
@@ -126,7 +126,7 @@ export async function changesView(el, _params, query) {
   mount(el, html`
     ${pageHead('Grade changes', html`Rectifications and INC completions. Each needs a reason, and someone other than the person who asked approves it. ${formLink('T-62', { lead: 'Change of grade / INC form:' })}`)}
     <nav class="tabs">${[['pending', 'Waiting'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['', 'All']].map(([v, l]) => html`<a href="#/changes?status=${v}" class="${v === status ? 'active' : ''}">${l}</a>`)}</nav>
-    ${list.length ? html`<div class="card"><table class="table">
+    ${list.length ? html`<div class="card"><div class="table-scroll"><table class="table">
       <thead><tr><th>Student</th><th>Subject</th><th>From → to</th><th>Reason</th><th>Status</th>${can('grades.approve') ? html`<th></th>` : ''}</tr></thead>
       <tbody>${list.map((c) => html`<tr>
         <td><a href="#/students/${c.student.id}?tab=grades"><strong>${c.student.name}</strong></a><small>${c.student.studentNo}</small></td>
@@ -135,7 +135,7 @@ export async function changesView(el, _params, query) {
         <td>${c.reason}<small>Asked by ${c.requestedBy} · ${timeAgo(c.createdAt)}</small></td>
         <td>${badge(c.status === 'pending' ? 'Waiting' : c.status === 'approved' ? 'Approved' : 'Rejected', c.status === 'pending' ? 'amber' : c.status === 'approved' ? 'green' : 'red')}${c.decidedBy ? html`<small>${c.decidedBy}${c.note ? ` · ${c.note}` : ''}</small>` : ''}</td>
         ${can('grades.approve') ? html`<td class="row-actions">${c.status === 'pending' ? (c.requestedById === ctx.user.id ? html`<small class="muted">Your request</small>` : html`<button class="btn sm primary" data-approve="${c.id}">Approve</button><button class="btn sm" data-reject="${c.id}">Reject</button>`) : ''}</td>` : ''}
-      </tr>`)}</tbody></table></div>` : html`<div class="card empty">${icon('checkCircle', 40)}<h2>Nothing here</h2><p>${status === 'pending' ? 'No grade changes are waiting.' : 'No grade changes.'}</p></div>`}`);
+      </tr>`)}</tbody></table></div></div>` : html`<div class="card empty">${icon('checkCircle', 40)}<h2>Nothing here</h2><p>${status === 'pending' ? 'No grade changes are waiting.' : 'No grade changes.'}</p></div>`}`);
   el.onclick = async (e) => { // assigned, not added: the view redraws itself into the same element
     const id = e.target.dataset.approve || e.target.dataset.reject;
     if (!id) return;

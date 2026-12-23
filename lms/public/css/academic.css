@@ -49,7 +49,7 @@ tr.back td:first-child strong::after { content: ' · back'; color: var(--warn); 
 .s-returned { background: var(--danger); }
 .s-none { background: var(--border-strong); }
 a.list-item { color: var(--text); }
-a.list-item:hover { text-decoration: none; background: var(--surface-2); }
+@media (hover: hover) { a.list-item:hover { text-decoration: none; background: var(--surface-2); } }
 .edu input { width: 100%; }
 
 /* Print helpers */
@@ -89,7 +89,7 @@ a.list-item:hover { text-decoration: none; background: var(--surface-2); }
 
 @media (max-width: 760px) {
   .prospectus { grid-template-columns: minmax(0, 1fr); }
-  .document { padding: 24px 18px; font-size: 12px; }
+  .document { padding: 24px 18px; font-size: 12px; overflow-x: auto; } /* a wide form scrolls on its own sheet */
   .doc-info { grid-template-columns: minmax(0, 1fr); }
   .doc-foot { flex-direction: column; align-items: stretch; }
 }

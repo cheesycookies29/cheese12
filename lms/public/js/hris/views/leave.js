@@ -73,7 +73,7 @@ async function requestsTab(el, query) {
       <section class="card">
         <div class="notice info never-auto">${icon('bell', 18)}<div>Requests are never approved automatically. A request waiting ${reminders.remindDays} days reminds its approvers once; at ${reminders.escalateDays} days the HR managers are told and it shows as <strong>Escalated</strong>.${can('hris.settings') ? html` Change the days under <a href="#/settings?section=requests">HR settings</a>.` : ''}</div></div>
         ${list.length
-          ? html`<table class="table">
+          ? html`<div class="table-scroll"><table class="table">
               <thead><tr><th>Employee</th><th>Request</th><th>Dates</th><th class="num">Days</th><th>Reason</th><th>Status</th><th></th></tr></thead>
               <tbody>${list.map((r) => html`<tr>
                 <td><strong>${r.employeeName}</strong><small>${r.employeeNo}${r.department ? ` · ${r.department}` : ''}</small></td>
@@ -90,7 +90,7 @@ async function requestsTab(el, query) {
                     : r.status === 'approved' && r.kind !== 'merf' ? html`<button class="link danger" data-cancel="${r.id}" aria-label="Cancel the request of ${r.employeeName}, ${dateRange(r)}">Cancel</button>` : ''
                   : ''}</td>
               </tr>`)}</tbody>
-            </table>`
+            </table></div>`
           : html`<p class="muted" style="margin-top:12px">${state.status === 'pending' ? 'No requests waiting for approval.' : 'No requests.'}</p>`}
       </section>`);
 

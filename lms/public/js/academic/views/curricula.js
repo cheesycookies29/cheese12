@@ -16,7 +16,7 @@ export async function curriculumListView(el) {
   const edit = can('academic.curricula');
   mount(el, html`
     ${pageHead('Curricula', isStudent() ? 'The posted curriculum (prospectus) of each program.' : 'Each program\'s prospectus by series. Students are evaluated against the curriculum assigned to them.', edit ? html`<button class="btn primary" id="new">${icon('plus', 16)} New curriculum</button>` : '')}
-    ${list.length ? html`<div class="card"><table class="table clickable">
+    ${list.length ? html`<div class="card"><div class="table-scroll"><table class="table clickable">
       <thead><tr><th>Curriculum</th><th>Program</th><th>College</th><th class="num">Subjects</th><th class="num">Units</th><th class="num">Students</th><th>Status</th></tr></thead>
       <tbody>${list.map((c) => html`<tr data-href="#/curricula/${c.id}">
         <td><strong>${c.code} ${c.series}</strong>${c.major ? html`<small>${c.major}</small>` : ''}</td>
@@ -24,7 +24,7 @@ export async function curriculumListView(el) {
         <td>${c.college || html`<span class="muted">—</span>`}</td>
         <td class="num">${c.subjects}</td><td class="num">${c.units}</td><td class="num">${c.students}</td>
         <td>${statusBadge(c.status)}${c.postedAt ? html`<small>${fmtDate(c.postedAt.slice(0, 10))}</small>` : ''}</td>
-      </tr>`)}</tbody></table></div>`
+      </tr>`)}</tbody></table></div></div>`
       : html`<div class="card empty">${icon('layers', 40)}<h2>No curricula yet</h2><p>${edit ? 'Create the first one: pick a program and a series (e.g. 2026), then add subjects term by term.' : 'None are posted yet.'}</p></div>`}`);
   clickableRows(el);
   el.querySelector('#new')?.addEventListener('click', () => modal({

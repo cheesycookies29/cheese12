@@ -8,6 +8,7 @@
 .route-now.transit { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, var(--surface)); }
 .route-now.filed { background: var(--success-soft); border-color: color-mix(in srgb, var(--success) 30%, var(--surface)); }
 .route-receive { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: -4px 0 12px; }
+.route-receive .btn { white-space: normal; overflow-wrap: break-word; text-align: left; }
 .route-log li { padding-bottom: 10px; }
 .route-log li small { display: block; }
 .route-log li.forwarded::before { background: var(--accent); }

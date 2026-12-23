@@ -47,7 +47,7 @@
 .balance.low strong { color: var(--danger); }
 .balances th small { display: block; font-weight: 500; color: var(--muted); }
 .cell-btn { background: none; border: 1px solid transparent; border-radius: var(--radius-sm); padding: 6px 10px; cursor: pointer; font: inherit; color: var(--text); min-width: 72px; }
-.cell-btn:hover { border-color: var(--border-strong); background: var(--surface-2); }
+@media (hover: hover) { .cell-btn:hover { border-color: var(--border-strong); background: var(--surface-2); } }
 .cell-btn strong { font-size: 18px; color: var(--brand-text); }
 .cell-btn span { color: var(--muted); margin-left: 2px; }
 .cell-btn small { display: block; color: var(--muted); font-size: 11px; }
@@ -197,7 +197,7 @@ img.att-preview { height: auto; max-height: 70vh; }
 .geo-pill.remote { background: var(--info-soft); color: var(--info); }
 .geo-pill.none { background: var(--surface-2); color: var(--muted); border-color: var(--border); }
 .geo-link { padding: 0; }
-.geo-link:hover .geo-pill { text-decoration: underline; }
+@media (hover: hover) { .geo-link:hover .geo-pill { text-decoration: underline; } }
 .geo-map { display: block; width: 100%; height: min(52vh, 380px); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
 .geo-links { margin: 8px 0 16px; }
 .geo-meta { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px 16px; margin: 0; }
@@ -281,8 +281,8 @@ img.att-preview { height: auto; max-height: 70vh; }
 .job-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 16px; }
 .job-grid .card + .card { margin-top: 0; }
 .job-card { display: flex; flex-direction: column; gap: 12px; color: var(--text); }
-.job-card:hover { text-decoration: none; border-color: var(--brand-line); }
-.job-card:hover strong { color: var(--brand-text); }
+@media (hover: hover) { .job-card:hover { text-decoration: none; border-color: var(--brand-line); } }
+@media (hover: hover) { .job-card:hover strong { color: var(--brand-text); } }
 .job-card-head { display: flex; gap: 8px 12px; align-items: flex-start; flex-wrap: wrap; }
 .job-card-head .grow { flex: 1 1 180px; min-width: 0; }
 .job-card-head small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
@@ -412,7 +412,7 @@ img.att-preview { height: auto; max-height: 70vh; }
 /* HR: applications by stage (views/recruitment.js) */
 .stage-strip { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .stage-count { display: flex; flex-direction: column; gap: 2px; min-width: 96px; max-width: 180px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
-.stage-count:hover { text-decoration: none; border-color: var(--brand-line); }
+@media (hover: hover) { .stage-count:hover { text-decoration: none; border-color: var(--brand-line); } }
 .stage-count strong { font-size: 20px; font-weight: 800; line-height: 1.1; color: var(--brand-text); font-variant-numeric: tabular-nums; }
 .stage-count span { font-size: 12px; color: var(--muted); line-height: 1.3; }
 .stage-count.outcome { background: var(--surface-2, var(--bg)); }
@@ -627,7 +627,7 @@ img.att-preview { height: auto; max-height: 70vh; }
 .as-adj-rows li { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; gap: 6px; align-items: center; }
 .as-adj-rows input { min-width: 0; }
 .board-card { display: flex; flex-direction: column; gap: 10px; color: var(--text); }
-.board-card:hover { text-decoration: none; border-color: var(--brand-line); }
+@media (hover: hover) { .board-card:hover { text-decoration: none; border-color: var(--brand-line); } }
 .board-card-head { display: flex; gap: 8px 12px; align-items: flex-start; flex-wrap: wrap; }
 .board-card-head .grow { flex: 1 1 200px; min-width: 0; }
 .board-card-head small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
@@ -637,7 +637,8 @@ img.att-preview { height: auto; max-height: 70vh; }
 .board-edit li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
 .board-edit input { min-width: 0; }
 .board-pick { width: 100%; text-align: left; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); cursor: pointer; }
-.board-pick:hover, .board-pick:focus-visible { border-color: var(--brand); }
+.board-pick:focus-visible { border-color: var(--brand); }
+@media (hover: hover) { .board-pick:hover { border-color: var(--brand); } }
 .board-apps td { vertical-align: top; }
 /* ----- Applicants' documents (PL-022) ----- */
 .docs-card .card-head { gap: 8px; }
@@ -693,8 +694,8 @@ img.att-preview { height: auto; max-height: 70vh; }
   .as-signs-board .as-sign { min-width: 0; max-width: none; flex: 1 1 21%; }
 }
 .job-rating .job-docs { display: block; margin-top: 6px; color: var(--text); }
-.job-rating .job-docs:hover { text-decoration: none; }
-.job-rating .job-docs:hover .badge { box-shadow: inset 0 0 0 1px currentColor; }
+@media (hover: hover) { .job-rating .job-docs:hover { text-decoration: none; } }
+@media (hover: hover) { .job-rating .job-docs:hover .badge { box-shadow: inset 0 0 0 1px currentColor; } }
 .job-rating .job-docs .badge { white-space: nowrap; }
 .as-stats .card strong.as-who { white-space: normal; overflow-wrap: anywhere; }
 .as-signs-board .as-sign-cap { min-height: 1.4em; }
@@ -863,7 +864,7 @@ img.att-preview { height: auto; max-height: 70vh; }
 
 /* ----- People → Due dates (PL-053) ----- */
 .due-stats button.card { text-align: left; font: inherit; cursor: pointer; }
-.due-stats button.card:hover { border-color: var(--brand-line); }
+@media (hover: hover) { .due-stats button.card:hover { border-color: var(--brand-line); } }
 .due-table .due-state { color: var(--muted); margin-top: 2px; }
 .due-table .due-state svg { vertical-align: -2px; }
 .due-empty { padding: 28px 12px; text-align: center; }

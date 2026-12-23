@@ -9,6 +9,11 @@ order: 2
 
 ## December 2026
 
+### Buttons that answer, and room for long names (23 December)
+- **Pressing:** a button gives a little when you press it, and a link or a row dims, so you see at once that ATLAS took it. On phones and tablets a colour no longer stays on what you tapped, and long dialogs fit the part of the screen that shows, with their title and buttons in view.
+- **Long names, titles and file names** break onto the next line instead of pushing the page sideways. Wide lists (students, curricula, grade sheets, leave requests) scroll inside their card, and so do wide forms on a phone.
+- **Plan vs budget on a phone:** under **By object code**, each amount now has its own heading (Planned, Requested, Obligated); before, they carried the headings of the table around them. The amounts themselves were right. See [Budget officer](budget-officer).
+
 ### Year-end books, and your own work beside the demo school (23 December)
 - **Checks cancelled after the month they were paid:** the budget reports (SAAODB, RAOD, aging) keep the payment in its own month and count the cancellation in the month it is dated, as FAR No. 4 does. Cancelling a December check in January no longer changes December's reports. See [Accountant](accountant).
 - **Obligations follow the closed months:** Box B refuses a date in a closed month or a day still to come, and an obligation cannot be increased from an allotment of a year that is over, unless it is a continuing one. See [Budget officer](budget-officer).
