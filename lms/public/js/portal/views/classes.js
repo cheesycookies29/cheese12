@@ -406,13 +406,13 @@ async function grades(el, c) {
         <div><small>Running grade</small><strong>${mine?.percent != null ? `${mine.percent}%` : '—'}</strong></div>
         <div><small>Points scored</small><strong>${mine ? `${mine.earned}/${mine.possible}` : '—'}</strong></div>
         <div><small>Activities done</small><strong>${mine ? `${mine.done}/${mine.total}` : '—'}</strong></div>
-        <div><small>Final grade</small><strong>${mine?.gradeHidden ? 'Hidden' : mine?.finalGrade ?? '—'}</strong>${mine?.gradeHidden ? html`<span class="muted small">A hold is on your record: see My record in Academic</span>` : ''}</div>
+        <div><small>Final grade</small><strong>${mine?.gradeHidden ? 'Hidden' : mine?.remark === 'inc' ? 'INC' : mine?.finalGrade ?? '—'}</strong>${mine?.gradeHidden ? html`<span class="muted small">A hold is on your record: see My record in Academic</span>` : ''}</div>
       </div>
       ${list.length ? html`<div class="card scroll-x"><table class="table clickable">
         <thead><tr><th>Activity</th><th>Score</th></tr></thead>
         <tbody>${list.map((a) => html`<tr data-href="${activityHref(a)}"><td><strong>${a.title}</strong><small>${a.kind === 'quiz' ? 'Quiz' : 'Assignment'}</small></td><td>${a.mine?.score != null ? `${a.mine.score}/${a.points}` : a.mine?.toGrade ? 'Waiting for score' : a.mine?.submitted ? 'Handed in' : '—'}</td></tr>`)}</tbody>
       </table></div>` : ''}
-      <p class="hint">${mine?.weighted ? 'Each activity type counts by its weight (above). ' : ''}The running grade counts scored work only. Your teacher posts the final grade.</p>`);
+      <p class="hint">${mine?.weighted ? 'Each activity type counts by its weight (above). ' : ''}The running grade counts scored work only. Your teacher gives the final grade; once it is posted, this shows the grade on your record.</p>`);
     el.querySelectorAll('tr[data-href]').forEach((tr) => tr.addEventListener('click', () => (location.hash = tr.dataset.href)));
     await classWeights(el, c);
     return;

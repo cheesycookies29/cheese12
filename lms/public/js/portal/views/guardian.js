@@ -365,7 +365,7 @@ const TABS = {
         <td>${g.class.teacher?.name || '—'}</td>
         <td><strong class="${g.percent != null && g.percent < d.passingGrade ? 'negative' : ''}">${pct(g.percent)}</strong></td>
         <td>${g.total ? `${g.done} of ${g.total}` : '—'}</td>
-        <td>${gradeText(g.finalGrade, g.passed)}</td></tr>`)}</tbody>
+        <td>${gradeText(g.finalGrade, g.passed, g.remark)}</td></tr>`)}</tbody>
     </table></div>`)}
     <p class="hint">The running grade counts scored work so far, weighted as the school sets. Passing: ${d.passingGrade}%. Teachers post the final grade.</p>`;
   },

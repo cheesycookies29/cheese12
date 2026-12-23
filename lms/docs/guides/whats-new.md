@@ -9,6 +9,12 @@ order: 2
 
 ## December 2026
 
+### Grades, graduation and fees that follow the record (23 December)
+- **Graduation waits for the last grades:** a candidate whose final grades are not posted yet shows as *to post*, and the graduation can be recorded once they are. See [Registrar](registrar).
+- **Corrected grades show everywhere:** after a posted grade is corrected or an INC completed, Learn shows the grade on the record to the student and the parent, and both are told. See [Student](student) and [Parent](parent).
+- **The transcript** prints units only beside the subjects that earned them, so the column adds up to **Units earned**. A transcript issued before prints the same way when it is opened again.
+- **Orders of payment after adding or dropping a subject** bill each fee less what was already paid for that fee, so each fund gets its own. See [Registrar](registrar).
+
 ### Quizzes that hold up to a weak connection (23 December)
 - **A dropped connection no longer stops a quiz from saving.** ATLAS says **Not saved yet**, tries again by itself and sends everything once the connection is back; **Submit** works again too. See [Student](student).
 - **The clock follows the server,** so a computer with a wrong clock no longer ends a quiz early or shows too much time.

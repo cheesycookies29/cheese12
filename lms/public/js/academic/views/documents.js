@@ -5,7 +5,7 @@ import { api } from '../../api.js';
 import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { html, raw, mount, toast, modal, option, formData, fmtDate, timeAgo, confirmDialog, badge } from '../../ui.js';
-import { REQUEST_STATUS, docType, fmtGrade, yearLabel } from '/shared/academic.js';
+import { REQUEST_STATUS, docType, fmtGrade, yearLabel, unitsEarned } from '/shared/academic.js';
 import { ac, can, requestBadge, gradeText, gwaText, isStudent } from '../state.js';
 import qrcode from '../../vendor/qrcode.js';
 import { peso, ORDER_STATUS } from '/shared/fees.js';
@@ -191,7 +191,7 @@ function docBody(p, doc) {
   if (p.type === 'tor') {
     return html`${info}
       <table class="table compact doc-table"><thead><tr><th>Course code</th><th>Descriptive title</th><th class="num">Final</th><th class="num">Grade</th><th class="num">Units</th></tr></thead>
-      <tbody>${p.terms.map((t) => html`<tr class="term-row"><td colspan="5">${t.termName}${t.legacy ? ' †' : ''}</td></tr>${t.records.map((r) => html`<tr><td>${r.courseCode}</td><td>${r.courseTitle}${r.from ? html` <em>(credited from ${r.from})</em>` : ''}${r.legacy && !t.legacy ? ' †' : ''}</td><td class="num">${r.percent ?? ''}</td><td class="num">${gradeText(r)}</td><td class="num">${r.passed === false ? '' : r.units}</td></tr>`)}`)}
+      <tbody>${p.terms.map((t) => html`<tr class="term-row"><td colspan="5">${t.termName}${t.legacy ? ' †' : ''}</td></tr>${t.records.map((r) => html`<tr><td>${r.courseCode}</td><td>${r.courseTitle}${r.from ? html` <em>(credited from ${r.from})</em>` : ''}${r.legacy && !t.legacy ? ' †' : ''}</td><td class="num">${r.percent ?? ''}</td><td class="num">${gradeText(r)}</td><td class="num">${unitsEarned(r) || ''}</td></tr>`)}`)}
       ${!p.terms.length ? html`<tr><td colspan="5">No grades on record.</td></tr>` : ''}</tbody>
       <tfoot><tr><td colspan="3">General weighted average: <strong>${gwaText(p.gwa)}</strong></td><td colspan="2" class="num">Units earned: <strong>${p.earned}</strong></td></tr></tfoot></table>
       <p class="doc-note">*** Nothing follows ***</p>

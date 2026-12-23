@@ -82,7 +82,16 @@ export function seatBook(data) {
 // The posted grade of a class seat, once its grade sheet is posted (null until then). From then on the
 // permanent record decides, with its latest approved correction: Learn's own final grade no longer counts.
 export function postedFor(data, studentId, sectionId) {
-  return (data.academicRecords || []).find((r) => r.studentId === studentId && r.sectionId && r.sectionId === sectionId && r.source === 'grade-sheet') || null;
+  return rowsWith(data.academicRecords, 'studentId', studentId).find((r) => r.sectionId && r.sectionId === sectionId && r.source === 'grade-sheet') || null;
+}
+
+// The final grade Learn shows for a seat: the posted one once there is one (with its latest approved
+// correction, or its INC), Learn's own until then. Spread over the enrollment's fields.
+export function finalOf(data, e) {
+  const r = postedFor(data, e.studentId, e.sectionId);
+  if (!r) return { status: e.status, finalGrade: e.finalGrade ?? null, passed: e.passed ?? null };
+  const graded = r.remark === 'passed' || r.remark === 'failed';
+  return { status: graded ? 'completed' : e.status, finalGrade: graded ? r.percent : null, passed: graded ? r.passed : null, remark: r.remark };
 }
 
 // Passed, on one source of truth: the permanent record (a posted grade with its latest approved
@@ -265,8 +274,9 @@ export function enrollmentView(data, e, book = null) {
   const section = findById(data.sections, e.sectionId);
   const student = findById(data.users, e.studentId);
   const program = student && findById(data.programs, student.programId);
+  const { finalGrade, passed, remark } = finalOf(data, e);
   return {
-    ...e,
+    ...e, finalGrade, passed, ...(remark ? { remark } : {}),
     statusLabel: STATUS_LABELS[e.status],
     position: e.status === 'waitlisted' ? (book ? book.position(e) : waitlistOf(data, e.sectionId).findIndex((x) => x.id === e.id) + 1) : null,
     section: section ? sectionView(data, section, book) : null,

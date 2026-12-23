@@ -12,6 +12,7 @@ import { HttpError, text, DATE_RE, trimAcademicLog, rowsWith, findBy } from './u
 import { t } from './validate.js';
 import { nextNumber } from './numbering.js';
 import { userCan } from '../shared/roles.js';
+import { moduleOn } from '../shared/modules.js';
 import {
   DEFAULT_ACADEMIC_SETTINGS, DOCUMENT_TYPES, REQUEST_STATUS, STUDENT_TYPES, TERMS,
   equivalent, gwa, docType, termOrder, ACADEMIC_PERMISSION_LABELS, scaleProblems, passingPercent, yearLabel,
@@ -161,6 +162,8 @@ export function registerAcademicRoutes(route, ctx) {
   const recordView = (r) => ({ ...r, termName: r.termName || termName(r.termId) });
 
   // ----- Evaluation: a student against their curriculum -----
+  // complete: every subject passed, counting final grades not posted yet; onRecord: every subject passed or
+  // credited on the posted record, which is what a graduation needs (toPost: the subjects still to post).
   // Status of each subject: passed, credited, graded (final grade in Learn, not posted yet),
   // enrolled, pending (requested), inc, failed, or remaining (with prerequisites met or not).
   function evaluation(student) {
@@ -234,6 +237,7 @@ export function registerAcademicRoutes(route, ctx) {
     const allowed = blocks.flatMap((b) => b.subjects.filter((s) => s.canTake).map((s) => ({ ...s, year: b.year, term: b.term })));
     const others = [...[...byCourse.values()].filter((r) => !inCurriculum.has(r.courseId)), ...recs.filter((r) => !r.courseId)].map(recordView);
     const remaining = blocks.flatMap((b) => b.subjects).filter((s) => !['passed', 'credited', 'graded'].includes(s.status));
+    const toPost = blocks.flatMap((b) => b.subjects).filter((s) => s.status === 'graded').map((s) => s.code);
     return {
       curriculum: cur ? { id: cur.id, code: cur.code, series: cur.series, major: cur.major, status: cur.status, program: programOf(cur.programId)?.code || '' } : null,
       blocks,
@@ -250,6 +254,8 @@ export function registerAcademicRoutes(route, ctx) {
       // Done once nothing is left but subjects being taken now.
       candidate: Boolean(cur) && remaining.every((s) => ['enrolled'].includes(s.status)) && remaining.length <= 12,
       complete: Boolean(cur) && remaining.length === 0,
+      onRecord: Boolean(cur) && remaining.length === 0 && !toPost.length,
+      toPost,
     };
   }
 
@@ -886,9 +892,21 @@ export function registerAcademicRoutes(route, ctx) {
     }
     audit(user, `${c.status === 'approved' ? 'Approved' : 'Rejected'} grade change for ${c.courseCode}`, { studentId: c.studentId, seal: `${changeText(c)} · asked by ${c.requestedBy}${c.note ? ` · ${c.note}` : ''}` });
     tell([c.requestedById], user, { kind: `gradechange.${c.status}`, title: `${user.name} ${c.status} your ${c.kind === 'inc' ? 'INC completion' : 'grade change'} in ${c.courseCode}`, body: [byId(data().users, c.studentId)?.name, c.termName, c.note && (c.status === 'rejected' ? `Reason: ${c.note}` : c.note)].filter(Boolean).join(' · '), link: '/academic/#/changes' });
+    if (c.status === 'approved') tellCorrected(c, user);
     save();
     return c;
   });
+  // The student, and the parents who see grades, hear that a grade on the record changed; not which grade.
+  function tellCorrected(c, user) {
+    const st = byId(data().users, c.studentId);
+    const what = c.kind === 'inc' ? ['Your INC', 'is completed', `${st?.name}'s INC`] : ['Your grade', 'was corrected', `${st?.name}'s grade`];
+    const body = `${c.termName ? `${c.termName} · ` : ''}See it under `;
+    tell([c.studentId], user, { kind: 'grade.corrected', title: `${what[0]} in ${c.courseCode} ${what[1]}`, body: `${body}Grades`, link: '/academic/#/me/grades' });
+    // Parents see the classes ATLAS has a seat for.
+    if (!byId(data().academicRecords, c.recordId)?.sectionId || !moduleOn(data().modules, 'grades', 'guardian')) return;
+    const parents = data().guardianLinks.filter((l) => l.studentId === c.studentId && l.status === 'active' && l.views?.grades).map((l) => l.guardianId);
+    tell(parents, user, { system: 'lms', kind: 'grade.corrected', title: `${what[2]} in ${c.courseCode} ${what[1]}`, body: `${body}Grades`, link: `/lms/#/children/${c.studentId}/grades` });
+  }
 
   // ----- Documents: requests, issuing, verification -----
   // Settings → Numbering (DR2026-00001 by default); a new series continues after this year's requests.
@@ -1040,7 +1058,7 @@ export function registerAcademicRoutes(route, ctx) {
     const rec = fullRecord(st, { role: 'registrar' });
     const school = { name: d.settings.schoolName, campus: rec.student.campus, logo: d.settings.branding.logo || '' };
     const base = { type, title: docType(type)?.label, school, student: rec.student, names: rec.names, profile: { sex: rec.profile.sex || '', birthDate: rec.profile.birthDate || '', address: rec.profile.address || '', citizenship: rec.profile.citizenship || '', previousSchool: rec.profile.previousSchool || '' }, registrar: S().registrar };
-    if (type === 'tor') return { ...base, terms: rec.terms.map((t) => ({ termName: t.termName, ...(t.records.length && t.records.every((r) => r.source === 'legacy') ? { legacy: true } : {}), records: t.records.map(({ courseCode, courseTitle, units, grade, remark, school: from, percent, source }) => ({ courseCode, courseTitle, units, grade, remark, percent, from: from || '', ...(source === 'legacy' ? { legacy: true } : {}) })), gwa: t.gwa })), gwa: rec.evaluation.gwa, earned: rec.terms.reduce((a, t) => a + t.units, 0), curriculum: rec.evaluation.curriculum , remarks: torRemarks(st), graduation: ctx.graduation?.remarks(st.id) || [] };
+    if (type === 'tor') return { ...base, terms: rec.terms.map((t) => ({ termName: t.termName, ...(t.records.length && t.records.every((r) => r.source === 'legacy') ? { legacy: true } : {}), records: t.records.map(({ courseCode, courseTitle, units, grade, remark, passed, school: from, percent, source }) => ({ courseCode, courseTitle, units, grade, remark, passed: Boolean(passed), percent, from: from || '', ...(source === 'legacy' ? { legacy: true } : {}) })), gwa: t.gwa })), gwa: rec.evaluation.gwa, earned: rec.terms.reduce((a, t) => a + t.units, 0), curriculum: rec.evaluation.curriculum , remarks: torRemarks(st), graduation: ctx.graduation?.remarks(st.id) || [] };
     const tid = termId || d.settings.currentTermId;
     const tname = termName(tid);
     if (type === 'cog') {
@@ -1442,7 +1460,7 @@ export function registerAcademicRoutes(route, ctx) {
       const ev = evaluation(st);
       if (!ev.candidate && !ev.complete) continue;
       const reqs = requirementsFor(profileOf(st.id));
-      rows.push({ studentId: st.id, studentNo: st.studentNo || '', name: st.name, program: programOf(st.programId)?.code || '', curriculum: `${ev.curriculum.code} ${ev.curriculum.series}`, gwa: ev.gwa, remaining: ev.totals.remainingSubjects, inProgress: ev.totals.inProgress, complete: ev.complete, requirementsDone: reqs.every((r) => r.submitted) });
+      rows.push({ studentId: st.id, studentNo: st.studentNo || '', name: st.name, program: programOf(st.programId)?.code || '', curriculum: `${ev.curriculum.code} ${ev.curriculum.series}`, gwa: ev.gwa, remaining: ev.totals.remainingSubjects, inProgress: ev.totals.inProgress, complete: ev.onRecord, toPost: ev.toPost.length, requirementsDone: reqs.every((r) => r.submitted) });
     }
     return { rows: rows.sort((a, b) => a.program.localeCompare(b.program) || a.name.localeCompare(b.name)) };
   });

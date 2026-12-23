@@ -222,7 +222,7 @@ The result: each posted grade goes to the student's permanent record and is lock
 3. Type the **Corrected final grade (%)**, or choose *Dropped* under **Or mark**. Write the **Reason**.
 4. Choose **Ask for approval**.
 
-The result: the change waits under **Grade changes** until the dean approves or rejects it. Someone other than the person who asked must approve it. Once approved, the record is updated and the old grade stays in its history (*Changed 1×*). From then on the corrected grade is the one that counts everywhere: the **Evaluation**, prerequisites when the student enrolls, and graduation. A grade corrected to a failing one no longer opens the subjects that need it, whatever the class in Learn still shows; a posted INC shows as *INC*, not as a subject being taken, until it is completed. The request and the decision are also kept in the sealed audit log, with the grade before and after, like graduations.
+The result: the change waits under **Grade changes** until the dean approves or rejects it. Someone other than the person who asked must approve it. Once approved, the record is updated and the old grade stays in its history (*Changed 1×*). From then on the corrected grade is the one that counts everywhere: the **Evaluation**, prerequisites when the student enrolls, and graduation. A grade corrected to a failing one no longer opens the subjects that need it, whatever the teacher first gave in Learn; a posted INC shows as *INC*, not as a subject being taken, until it is completed. Learn shows the corrected grade too, and the student and the parents who see grades are told that a grade was corrected (not which grade). The request and the decision are also kept in the sealed audit log, with the grade before and after, like graduations.
 
 ### Credit a subject for a transferee
 
@@ -271,7 +271,7 @@ The result: while a hold is active, the record says so at the top; **Release** o
 
 A graduation record is what puts the graduation remark on a transcript. You record it; a second person (the dean or another registrar) confirms it.
 
-1. Open **Academic → Reports** and choose the **Graduation** tab. **Candidates for graduation** lists the students who have passed every subject of their curriculum.
+1. Open **Academic → Reports** and choose the **Graduation** tab. **Candidates for graduation** lists the students whose curriculum is complete, or who are taking their last subjects now. *All passed* means every grade is on the posted record; *2 to post* means the teacher has given the final grades but their grade sheets are not posted yet. Post them first (**Grade sheets**): **Record graduation** appears once nothing is left to post, so the transcript never says *Graduated* above missing grades.
 2. Beside the student, choose **Record graduation**.
 3. Pick the **Date of graduation**.
 4. Check **Honors**. ATLAS suggests it from the GWA of the whole record and says why. To record something else, pick it and type the **Reason, if the honors differ from what the rules give**.
@@ -616,7 +616,9 @@ A free seat gives *Pending approval* (or *Enrolled* when approval is off); no se
 
 **Can I change an approved fee schedule?** No: it is locked so every assessment can be traced to it. Choose **New version**; it replaces the old one once approved.
 
-**A student paid but is still *Assessed*.** The payment is less than the rule requires (paid in full, or the down payment), or it was paid on another order of payment that was replaced. The **Fees** tab shows what was paid and the balance. If an official receipt was cancelled, the payment no longer counts.
+**A student paid but is still *Assessed*.** The payment is less than the rule requires (paid in full, or the down payment). What was paid on an earlier order of payment that a new one replaced still counts. The **Fees** tab shows what was paid and the balance. If an official receipt was cancelled, the payment no longer counts.
+
+**A student paid part, then added or dropped a subject. What does the new order of payment bill?** Each fee less what was already paid for that same fee, so a council fee paid once is not billed again and tuition is not short. If the student dropped a subject and had paid more than one fee now costs, the excess goes to the fees still unpaid. When that money lies in another fund, the order says so (for example *₱200.00 for Student council fee (fund 07) was received earlier in fund 05*): the accounting office transfers it between the funds.
 
 **ATLAS says "Free higher education is not decided for … yet".** A rule is *Not known* (usually no citizenship on the record), or the registrar has not reviewed it. Complete the **Profile**, or choose **Confirm** or **Decide…** on the **Fees** tab, re-assess, then make the order of payment. A student who is not eligible (a rule *Not met*) is decided: bill them as usual.
 

@@ -121,11 +121,13 @@ export function registerAcademicRecordRoutes(route, ctx, h) {
       authorityNo: text(body.authorityNo ?? base.authorityNo ?? '', 80), authorityDate,
     };
   }
-  // Only a student whose curriculum is complete on the record (as the candidates list computes it).
+  // Only a student whose curriculum is complete on the posted record (as the candidates list computes it):
+  // a final grade still in Learn can change, and the transcript would print the degree without it.
   function mustBeComplete(st) {
     const ev = evaluation(st);
     if (!ev.curriculum) fail(`${st.name} has no curriculum: assign one on the student's Profile first.`);
     if (!ev.complete) fail(`${st.name} still has ${ev.totals.remainingSubjects} subject${ev.totals.remainingSubjects === 1 ? '' : 's'} of ${ev.curriculum.code} ${ev.curriculum.series} not passed on the record. A graduation is recorded once the Evaluation shows every subject passed or credited.`);
+    if (!ev.onRecord) fail(`The final grade${ev.toPost.length === 1 ? '' : 's'} of ${st.name} in ${ev.toPost.join(', ')} ${ev.toPost.length === 1 ? 'is' : 'are'} not posted yet, so ${ev.toPost.length === 1 ? 'it' : 'they'} can still change and would be missing from the transcript. Post the grade sheet${ev.toPost.length === 1 ? '' : 's'} first (Academic → Grade sheets).`);
     return ev;
   }
 
@@ -138,7 +140,7 @@ export function registerAcademicRecordRoutes(route, ctx, h) {
     const ev = evaluation(st);
     const cur = byId(data().curricula, st.curriculumId);
     return {
-      student: brief(st.id), degree: programOf(st.programId)?.name || '', major: cur?.major || '', complete: ev.complete, remaining: ev.totals.remainingSubjects,
+      student: brief(st.id), degree: programOf(st.programId)?.name || '', major: cur?.major || '', complete: ev.onRecord, remaining: ev.totals.remainingSubjects,
       honors: honorsSuggestion(records(st.id), G().honors), rules: G().honors, authority: G().authority, template: G().remark,
     };
   });

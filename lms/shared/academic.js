@@ -142,6 +142,10 @@ export function passingPercent(scale, passing = PASSING_GRADE) {
   return ok.length ? Math.min(...ok) : null;
 }
 
+// The units a record earned: none for a failed, incomplete or dropped subject. Documents issued before
+// December 2026 carry the remark only.
+export const unitsEarned = (r) => ((r.passed ?? !['failed', 'inc', 'dropped'].includes(r.remark)) ? Number(r.units) || 0 : 0);
+
 // General weighted average over records with a numeric grade (credited and special grades left out).
 export function gwa(records) {
   let sum = 0;

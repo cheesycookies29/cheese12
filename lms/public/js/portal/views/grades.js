@@ -15,7 +15,7 @@ export async function gradesView(el) {
     ${list.length ? [...byTerm].map(([term, rows]) => html`<h3>${term}</h3><div class="card scroll-x"><table class="table clickable">
       <thead><tr><th>Class</th><th>Units</th><th>Running score</th><th>Final grade</th></tr></thead>
       <tbody>${rows.map((g) => html`<tr data-href="/classes/${g.class.id}/grades"><td><strong>${g.class.course.code} ${g.class.name}</strong><small>${g.class.course.title}</small></td><td>${g.class.course.units}</td>
-        <td>${g.percent != null ? `${g.percent}%` : '—'}<small>${g.possible ? `${g.earned}/${g.possible} points scored` : ''}</small></td><td>${gradeText(g.finalGrade, g.passed)}</td></tr>`)}</tbody>
+        <td>${g.percent != null ? `${g.percent}%` : '—'}<small>${g.possible ? `${g.earned}/${g.possible} points scored` : ''}</small></td><td>${gradeText(g.finalGrade, g.passed, g.remark)}</td></tr>`)}</tbody>
     </table></div>`) : empty('No grades yet')}`);
   el.querySelectorAll('tr[data-href]').forEach((tr) => tr.addEventListener('click', () => (location.hash = `#${tr.dataset.href}`)));
 }

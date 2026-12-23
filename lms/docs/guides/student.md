@@ -276,7 +276,7 @@ Tick **Show sections I can't take, and why** under **Enrollment**: the reason is
 When a seat frees up (someone drops, a request is rejected, or the registrar adds seats), the first student in line moves up automatically. Your place shows under **My enrollment**.
 
 **My grade in Learn is not in Academic yet. Why?**
-Learn shows your teacher's gradebook. A grade reaches your permanent record in Academic only after your teacher submits the grade sheet, the dean approves it and the registrar posts it. Academic's **Grades** shows posted grades only. Grades are posted only once you are *Officially enrolled* for that term: if you are still *Assessed*, pay your order of payment at the cashier.
+Learn shows your teacher's gradebook. A grade reaches your permanent record in Academic only after your teacher submits the grade sheet, the dean approves it and the registrar posts it. Academic's **Grades** shows posted grades only. Once a grade is posted, Learn shows the posted one as well: if the registrar corrects it, or you complete an INC, both change and you get a notification. Grades are posted only once you are *Officially enrolled* for that term: if you are still *Assessed*, pay your order of payment at the cashier.
 
 **An activity says "Due before you enrolled".**
 It was due before you joined the class. It does not count as missed and is not in your **To do**. Ask your teacher whether you should still do it.

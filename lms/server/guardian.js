@@ -9,7 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { HttpError } from './util.js';
 import { newPasswordHash } from './auth.js';
-import { findById, sectionView, enrollmentView } from './enrollment.js';
+import { findById, sectionView, enrollmentView, finalOf } from './enrollment.js';
 import { attendanceSummary } from './attendance.js';
 import { validateUserFields } from './admin.js';
 import { canReach, canManage, inCampus, campusName } from './campus.js';
@@ -177,7 +177,7 @@ export function registerGuardianRoutes(route, ctx, { standing, resultFor, isOpen
         .filter((e) => e.studentId === student.id && e.termId === termId)
         .map((e) => {
           const v = enrollmentView(d, e);
-          return { id: v.id, status: v.status, statusLabel: v.statusLabel, position: v.position, section: v.section, finalGrade: has('grades') ? v.finalGrade ?? null : null, passed: has('grades') ? v.passed ?? null : null, createdAt: v.createdAt, updatedAt: v.updatedAt,
+          return { id: v.id, status: v.status, statusLabel: v.statusLabel, position: v.position, section: v.section, finalGrade: has('grades') ? v.finalGrade ?? null : null, passed: has('grades') ? v.passed ?? null : null, ...(has('grades') && v.remark ? { remark: v.remark } : {}), createdAt: v.createdAt, updatedAt: v.updatedAt,
             // Without Grades on this link, the history says a class was completed but not with which grade.
             history: (v.history || []).map((h) => ({ at: h.at, status: h.status, note: !has('grades') && /^Final grade/i.test(h.note || '') ? '' : h.note || '' })) };
         })
@@ -196,7 +196,7 @@ export function registerGuardianRoutes(route, ctx, { standing, resultFor, isOpen
           const s = findById(d.sections, e.sectionId);
           if (!s) return null;
           const st = standing(s.id, student.id);
-          return { class: sectionView(d, s), status: e.status, finalGrade: e.finalGrade ?? null, passed: e.passed ?? null, percent: st.percent, done: st.done, total: st.total };
+          return { class: sectionView(d, s), ...finalOf(d, e), percent: st.percent, done: st.done, total: st.total };
         })
         .filter(Boolean)
         .sort((a, b) => a.class.term.name.localeCompare(b.class.term.name) || a.class.course.code.localeCompare(b.class.course.code));
@@ -239,7 +239,7 @@ export function registerGuardianRoutes(route, ctx, { standing, resultFor, isOpen
         });
         const percents = rows.map((r) => r.percent).filter((p) => p != null);
         // Last term: the average of its final grades.
-        const finished = d.enrollments.filter((e) => e.studentId === student.id && e.status === 'completed' && e.finalGrade != null && e.termId !== termId);
+        const finished = d.enrollments.filter((e) => e.studentId === student.id && IN_CLASS.includes(e.status) && e.termId !== termId).map((e) => ({ ...e, ...finalOf(d, e) })).filter((e) => e.status === 'completed' && e.finalGrade != null);
         const last = finished.map((e) => findById(d.terms, e.termId)).filter((t) => t && (!term?.startDate || (t.startDate || '') < term.startDate)).sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''))[0];
         const grades = last ? finished.filter((e) => e.termId === last.id).map((e) => Number(e.finalGrade)) : [];
         out.grades = { average: percents.length ? round1(percents.reduce((a, b) => a + b, 0) / percents.length) : null, lastTerm: grades.length ? { name: last.name, average: round1(grades.reduce((a, b) => a + b, 0) / grades.length) } : null, classes: rows };

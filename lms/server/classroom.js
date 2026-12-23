@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { HttpError, DATETIME_RE, text, localDateTime, appendIndex, addDays } from './util.js';
 import { quote } from './notifications.js';
-import { findById, sectionView, enrollmentView, STATUS_LABELS } from './enrollment.js';
+import { findById, sectionView, enrollmentView, finalOf, STATUS_LABELS } from './enrollment.js';
 import { moduleOn } from '../shared/modules.js';
 import { validateQuestions, quizPoints, scoreAttempt, bestAttempt, registerQuizRoutes } from './quiz.js';
 import { registerResourceRoutes, fileInfo } from './files.js';
@@ -221,7 +221,7 @@ export function registerClassroomRoutes(route, ctx) {
       out.average = percents.length ? round1(percents.reduce((a, b) => a + b, 0) / percents.length) : null;
       // Last term: the average of its final grades (never shown while a hold hides the student's grades).
       const hidden = (ctx.holds?.gradesHidden(user.id) || []).length > 0;
-      const finished = hidden ? [] : d.enrollments.filter((e) => e.studentId === user.id && e.status === 'completed' && e.finalGrade != null && e.termId !== term?.id);
+      const finished = hidden ? [] : d.enrollments.filter((e) => e.studentId === user.id && IN_CLASS.includes(e.status) && e.termId !== term?.id).map((e) => ({ ...e, ...finalOf(d, e) })).filter((e) => e.status === 'completed' && e.finalGrade != null);
       const termOf = (e) => findById(d.terms, e.termId);
       const last = finished.map(termOf).filter((t) => t && (!term?.startDate || (t.startDate || '') < term.startDate)).sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''))[0];
       const grades = last ? finished.filter((e) => e.termId === last.id).map((e) => Number(e.finalGrade)) : [];
@@ -312,7 +312,7 @@ export function registerClassroomRoutes(route, ctx) {
       ...sectionView(data(), a.section),
       students: studentsOf(a.section.id).length,
       role: a.teacher ? 'teacher' : 'student',
-      enrollment: a.enrollment ? { id: a.enrollment.id, status: a.enrollment.status, finalGrade: a.enrollment.finalGrade, passed: a.enrollment.passed } : null,
+      enrollment: a.enrollment ? { id: a.enrollment.id, ...finalOf(data(), a.enrollment) } : null,
     };
   });
 
@@ -681,7 +681,7 @@ export function registerClassroomRoutes(route, ctx) {
     const assignments = data().assignments.filter((x) => x.sectionId === a.section.id && x.published).map((x) => ({ id: x.id, title: x.title, points: x.points, dueAt: x.dueAt, kind: x.kind || 'task', typeId: x.typeId }));
     const rows = studentsOf(a.section.id).map((e) => {
       const st = findById(data().users, e.studentId);
-      return { enrollmentId: e.id, status: e.status, finalGrade: e.finalGrade, passed: e.passed, student: { id: st?.id, name: st?.name || '?', studentNo: st?.studentNo || '' }, registration: registrationOf(e.studentId, a.section.termId), ...standing(a.section.id, e.studentId) };
+      return { enrollmentId: e.id, ...finalOf(data(), e), student: { id: st?.id, name: st?.name || '?', studentNo: st?.studentNo || '' }, registration: registrationOf(e.studentId, a.section.termId), ...standing(a.section.id, e.studentId) };
     }).sort((x, y) => x.student.name.localeCompare(y.student.name));
     return { class: sectionView(data(), a.section), assignments, rows, passingGrade: data().settings.passingGrade, types: typesOf(a.section.id), sheetStatus: (data().gradeSheets || []).find((g) => g.sectionId === a.section.id)?.status || 'none' };
   }, { module: 'grades' });
@@ -740,7 +740,8 @@ export function registerClassroomRoutes(route, ctx) {
       .filter((e) => e.studentId === user.id && IN_CLASS.includes(e.status))
       .map((e) => {
         const s = findById(d.sections, e.sectionId);
-        return { enrollmentId: e.id, status: e.status, finalGrade: hidden ? null : e.finalGrade, passed: hidden ? null : e.passed, gradeHidden: hidden && e.finalGrade != null, class: s ? sectionView(d, s) : null, ...standing(e.sectionId, user.id) };
+        const final = finalOf(d, e);
+        return { enrollmentId: e.id, ...final, ...(hidden ? { finalGrade: null, passed: null } : {}), gradeHidden: hidden && final.finalGrade != null, class: s ? sectionView(d, s) : null, ...standing(e.sectionId, user.id) };
       })
       .filter((g) => g.class)
       .sort((a, b) => a.class.term.name.localeCompare(b.class.term.name) || a.class.course.code.localeCompare(b.class.course.code));

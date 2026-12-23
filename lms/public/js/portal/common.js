@@ -14,4 +14,5 @@ export function seatText(s) {
   return free > 0 ? `${free} of ${s.capacity} seats left` : `Full${s.waitlisted ? ` · ${s.waitlisted} waiting` : ''}`;
 }
 
-export const gradeText = (finalGrade, passed) => (finalGrade == null ? '—' : html`<strong>${finalGrade}</strong> <span class="badge ${passed ? 'green' : 'red'}">${passed ? 'Passed' : 'Failed'}</span>`);
+// remark: from the posted record, which may say INC or dropped instead of a grade.
+export const gradeText = (finalGrade, passed, remark) => (remark === 'inc' ? html`<span class="badge amber">INC</span>` : remark === 'dropped' ? html`<span class="badge gray">Dropped</span>` : finalGrade == null ? '—' : html`<strong>${finalGrade}</strong> <span class="badge ${passed ? 'green' : 'red'}">${passed ? 'Passed' : 'Failed'}</span>`);

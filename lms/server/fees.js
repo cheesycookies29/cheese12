@@ -27,6 +27,7 @@ import {
   FEE_KINDS, round2, sum2, moneyProblem, peso, fheDefault, matchSchedule, loadOf, computeLines, applyDeductions, officialBy, fheEvaluate,
   mergeFeeSettings, UNIFAST_COLUMNS, UNIFAST_LIMITS, OFFICIAL_VIA, REGISTRATION_STATUS, SCHEDULE_STATUS, specificity,
   generalScheduleFor, missingKindWarnings, fheDecided, ORDER_FOR,
+  otherFundText,
 } from '../shared/fees.js';
 import { parseCsv } from '../shared/csv.js';
 
@@ -467,6 +468,30 @@ export function registerFeeRoutes(route, ctx) {
   }
   const FHE_BASIS = { automatic: 'Eligible (all rules met)', confirmed: 'Confirmed by the registrar', override: 'Decided by the registrar (override)', 'not-eligible': 'Not eligible', review: 'Needs the registrar\'s review' };
 
+  // What a new order bills: each line of the assessment less what earlier orders of the term were paid for
+  // that same line; then what was paid beyond a line, first within its fund, then for any other line, so the
+  // student never pays more than the assessment. otherFund: what that last step counts for a line of one
+  // fund while the money lies in another, for the accounting office to transfer.
+  function unpaidLines(a, studentId, termId) {
+    const pool = ordersOf(studentId, termId).flatMap((op) => op.lines.map((l, i) => ({ l, left: linePaid(op, i) }))).filter((p) => p.left > 0);
+    const due = a.lines.filter((l) => l.net > 0).map((l) => ({ l, left: l.net }));
+    const fundOf = (l) => l.fund || '05';
+    const otherFund = [];
+    const steps = [(x, y) => (x.itemId || '') === (y.itemId || '') && x.kind === y.kind && x.label === y.label, (x, y) => fundOf(x) === fundOf(y), () => true];
+    for (const same of steps) {
+      for (const d of due) {
+        for (const p of pool) {
+          const take = round2(Math.min(d.left, p.left));
+          if (!(take > 0) || !same(d.l, p.l)) continue;
+          d.left = round2(d.left - take);
+          p.left = round2(p.left - take);
+          if (fundOf(d.l) !== fundOf(p.l)) otherFund.push({ label: d.l.label, fund: fundOf(d.l), from: fundOf(p.l), amount: take });
+        }
+      }
+    }
+    return { lines: due.filter((d) => d.left > 0).map(({ l, left }) => ({ kind: l.kind, label: l.label, itemId: l.itemId, code: l.code, fund: l.fund, amount: left })), otherFund };
+  }
+
   // What the assessment depends on: when it changes, the assessment is out of date.
   function fingerprint(st, termId, schedule) {
     const load = loadOf(enlisted(st.id, termId));
@@ -553,7 +578,7 @@ export function registerFeeRoutes(route, ctx) {
       termId: op.termId, termName: termName(op.termId), campusId: op.campusId, campusName: campusName(op.campusId), assessmentId: op.assessmentId,
       lines: op.lines.map((l, i) => ({ ...l, paid: linePaid(op, i), balance: round2(l.amount - linePaid(op, i)) })), total: op.total, paid, balance: round2(Math.max(0, op.total - paid)),
       status: orderStatus(op), createdAt: op.createdAt, createdBy: op.createdBy, cancelledAt: op.cancelledAt || null, cancelledBy: op.cancelledBy || '', cancelReason: op.cancelReason || '',
-      replacedAt: op.replacedAt || null, demo: Boolean(op.demo),
+      replacedAt: op.replacedAt || null, otherFund: op.otherFund || [], demo: Boolean(op.demo),
       payments: (op.payments || []).map((p) => ({ ...p, status: data().finReceipts.find((r) => r.id === p.receiptId)?.status || 'missing' })),
     };
   };
@@ -754,24 +779,16 @@ export function registerFeeRoutes(route, ctx) {
     if (!(a.net > 0)) fail('There is nothing to pay on this assessment.');
     const open = ordersOf(st.id, termId).find((o) => o.assessmentId === a.id && ['open', 'partial'].includes(orderStatus(o)));
     if (open) fail(`Order of payment ${open.no} is already open for this assessment.`);
-    // What was paid before (earlier orders of payment of this term) is taken off, line by line in order.
-    let before = paidFor(st.id, termId);
-    const lines = [];
-    for (const l of a.lines.filter((x) => x.net > 0)) {
-      const take = Math.min(l.net, before);
-      before = round2(before - take);
-      const amount = round2(l.net - take);
-      if (amount > 0) lines.push({ kind: l.kind, label: l.label, itemId: l.itemId, code: l.code, fund: l.fund, amount });
-    }
+    const { lines, otherFund } = unpaidLines(a, st.id, termId);
     const total = sum2(lines, (l) => l.amount);
     if (!(total > 0)) fail('The assessment is already paid.');
     for (const o of ordersOf(st.id, termId).filter((x) => !x.cancelledAt && !x.replacedAt)) {
       if (orderPaid(o) > 0) Object.assign(o, { replacedAt: iso(), replacedBy: user.name });
       else Object.assign(o, { cancelledAt: iso(), cancelledBy: user.name, cancelReason: 'Replaced by a new order of payment' });
     }
-    const op = { id: randomUUID(), no: nextNumber(data(), 'orderOfPayment'), kind: 'assessment', studentId: st.id, termId, campusId: campusOf(st), assessmentId: a.id, lines, total, payments: [], createdAt: iso(), createdBy: user.name, createdById: user.id };
+    const op = { id: randomUUID(), no: nextNumber(data(), 'orderOfPayment'), kind: 'assessment', studentId: st.id, termId, campusId: campusOf(st), assessmentId: a.id, lines, total, ...(otherFund.length ? { otherFund } : {}), payments: [], createdAt: iso(), createdBy: user.name, createdById: user.id };
     data().ordersOfPayment.push(op);
-    audit(user, `Order of payment ${op.no} for ${termName(termId)}: ${peso(total)}`, { studentId: st.id });
+    audit(user, `Order of payment ${op.no} for ${termName(termId)}: ${peso(total)}${otherFund.length ? ` (${otherFundText(otherFund)})` : ''}`, { studentId: st.id });
     tell([st.id], user, { system: 'uis', kind: 'order.created', title: `Order of payment ${op.no}: ${peso(total)}`, body: `${termName(termId)} · Pay at the cashier with this number`, link: '/academic/#/me/assessment' });
     return op;
   }

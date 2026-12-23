@@ -60,7 +60,7 @@ Try this with the demo school: sign in as `parent.demo` (password `demo1234`). Y
 1. Open the student and choose **Grades**.
 2. For each class: the **Running grade** (in red when it is below the passing grade), **Work done** (for example *3 of 4*), and the **Final grade** with *Passed* or *Failed*.
 
-The running grade counts the work scored so far, weighted as the school sets. Teachers give the final grade.
+The running grade counts the work scored so far, weighted as the school sets. Teachers give the final grade. Once the registrar posts it, you see the grade on the student's record: *INC* means incomplete, and if a posted grade is corrected, this page shows the corrected one and you get a notification.
 
 ### See attendance
 

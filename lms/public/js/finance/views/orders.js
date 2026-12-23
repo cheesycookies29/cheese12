@@ -7,7 +7,7 @@ import { pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { html, mount, modal, toast, formData, option, fmtDate, badge, downloadFile, toCsv } from '../../ui.js';
 import { today as localDate } from '../../ui.js';
-import { ORDER_STATUS, ORDER_KIND, peso } from '/shared/fees.js';
+import { ORDER_STATUS, ORDER_KIND, peso, otherFundText } from '/shared/fees.js';
 import { can, clickableRows, infoGrid } from '../state.js';
 
 const orderBadge = (s) => badge(ORDER_STATUS[s] || s, ORDER_KIND[s] || 'gray');
@@ -47,7 +47,8 @@ export async function orderView(el, params) {
     <section class="card"><div class="card-head"><h2>${icon('table')} Particulars</h2><span class="muted small">${o.kind === 'document' ? 'The document fee' : 'Fees net of free higher education and scholarships'}</span></div>
       <div class="table-scroll"><table class="table compact"><thead><tr><th>Fee</th><th>Account</th><th>Fund</th><th class="num">Amount</th><th class="num">Paid</th><th class="num">Balance</th></tr></thead>
         <tbody>${o.lines.map((l) => html`<tr><td>${l.label}</td><td>${l.code}</td><td>${l.fund}</td><td class="num">${peso(l.amount)}</td><td class="num">${peso(l.paid)}</td><td class="num">${peso(l.balance)}</td></tr>`)}</tbody>
-        <tfoot><tr><td colspan="3"><strong>Amount due</strong></td><td class="num"><strong>${peso(o.total)}</strong></td><td class="num">${peso(o.paid)}</td><td class="num"><strong>${peso(o.balance)}</strong></td></tr></tfoot></table></div></section>
+        <tfoot><tr><td colspan="3"><strong>Amount due</strong></td><td class="num"><strong>${peso(o.total)}</strong></td><td class="num">${peso(o.paid)}</td><td class="num"><strong>${peso(o.balance)}</strong></td></tr></tfoot></table></div>
+      ${o.otherFund?.length ? html`<p class="small">${otherFundText(o.otherFund)}. It is counted here so the student does not pay twice; the accounting office transfers it between the funds.</p>` : ''}</section>
     <section class="card"><div class="card-head"><h2>${icon('receipt')} Official receipts</h2></div>
       ${o.payments.length ? html`<table class="table compact"><thead><tr><th>O.R. no.</th><th>Date</th><th>By</th><th class="num">Amount</th><th>Status</th><th></th></tr></thead>
         <tbody>${o.payments.map((p) => html`<tr><td><strong>${p.no}</strong></td><td>${fmtDate(p.date)}</td><td>${p.by}</td><td class="num">${peso(p.amount)}</td><td>${p.status === 'issued' ? badge('Issued', 'green') : badge('Cancelled', 'gray')}</td><td><a class="btn sm" href="#/print/or/${p.receiptId}">${icon('file', 14)} Print</a></td></tr>`)}</tbody></table>` : html`<p class="muted">None yet.</p>`}

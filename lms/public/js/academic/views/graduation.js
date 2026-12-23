@@ -58,6 +58,10 @@ const reasonModal = ({ title, label, placeholder, submitLabel, send, done, messa
   },
 });
 
+// Where a candidate's subjects stand: all on the record, grades still to post, or being taken now.
+const subjectWords = (x) => (x.complete ? 'All passed' : [x.toPost && `${x.toPost} to post`, x.remaining && `${x.remaining} being taken`].filter(Boolean).join(', '));
+const subjects = (x) => badge(subjectWords(x), x.complete ? 'green' : x.remaining ? 'blue' : 'amber');
+
 export async function graduationReport(out, el, { head }) {
   const [d, grads] = await Promise.all([api.get('/api/academic/reports/graduation'), api.get('/api/academic/graduations')]);
   const reload = () => graduationReport(out, el, { head });
@@ -76,7 +80,7 @@ export async function graduationReport(out, el, { head }) {
   };
 
   mount(out, html`
-    <p class="muted small no-print">Students whose curriculum is complete, or who are taking their last subjects now. A graduation is recorded once every subject is passed, and prints on the transcript after a second person confirms it.</p>
+    <p class="muted small no-print">Students whose curriculum is complete, or who are taking their last subjects now. A graduation is recorded once every subject is passed and its grade is posted, and prints on the transcript after a second person confirms it.</p>
     ${waiting.length ? html`<section class="card no-print" id="waiting"><div class="card-head"><h2>${icon('clock')} Waiting for a second person</h2><span class="muted">${waiting.length}</span></div>
       <div class="list">${waiting.map((g) => {
         const c = g.correction;
@@ -90,7 +94,7 @@ export async function graduationReport(out, el, { head }) {
     <div class="card">${head('Candidates for graduation', 'from each student\'s evaluation')}
       <div class="card-head no-print"><h2>${icon('cap')} Candidates for graduation</h2></div>
       ${d.rows.length ? html`<div class="table-scroll"><table class="table compact"><thead><tr><th>Student</th><th>Program</th><th>Curriculum</th><th class="num">GWA</th><th>Subjects</th><th>Requirements</th><th>Graduation record</th></tr></thead>
-        <tbody>${d.rows.map((x) => html`<tr><td><a href="#/students/${x.studentId}?tab=evaluation">${x.name}</a><small>${x.studentNo}</small></td><td>${x.program}</td><td>${x.curriculum}</td><td class="num">${gwaText(x.gwa)}</td><td>${x.complete ? badge('All passed', 'green') : badge(`${x.remaining} being taken`, 'blue')}</td><td>${x.requirementsDone ? badge('Complete', 'green') : badge('Missing', 'amber')}</td><td class="grad-cell">${action(x)}</td></tr>`)}</tbody></table></div>` : html`<p class="muted">No candidates yet. Students need a curriculum, and all its subjects passed or being taken.</p>`}
+        <tbody>${d.rows.map((x) => html`<tr><td><a href="#/students/${x.studentId}?tab=evaluation">${x.name}</a><small>${x.studentNo}</small></td><td>${x.program}</td><td>${x.curriculum}</td><td class="num">${gwaText(x.gwa)}</td><td>${subjects(x)}</td><td>${x.requirementsDone ? badge('Complete', 'green') : badge('Missing', 'amber')}</td><td class="grad-cell">${action(x)}</td></tr>`)}</tbody></table></div>` : html`<p class="muted">No candidates yet. Students need a curriculum, and all its subjects passed or being taken.</p>`}
     </div>
     ${confirmed.length ? html`<div class="card"><div class="card-head"><h2>${icon('checkCircle')} Graduates</h2><span class="muted">${confirmed.length} confirmed</span></div>
       <div class="table-scroll"><table class="table compact"><thead><tr><th>Student</th><th>Degree</th><th>Date</th><th>Honors</th><th>Remark on the transcript</th><th class="no-print"></th></tr></thead>
@@ -155,7 +159,7 @@ export async function graduationReport(out, el, { head }) {
     ['Student No', 'Name', 'Program', 'Curriculum', 'GWA', 'Status', 'Requirements', 'Graduation record', 'Date of graduation', 'Honors', 'Authority', 'Remark'],
     ...d.rows.map((x) => {
       const g = live.get(x.studentId);
-      return [x.studentNo, x.name, x.program, x.curriculum, x.gwa ?? '', x.complete ? 'All passed' : `${x.remaining} being taken`, x.requirementsDone ? 'Complete' : 'Missing', g ? GRADUATION_STATUS[g.status] : '', g?.date || '', g?.honors || '', g ? `${g.authority} ${g.authorityNo}`.trim() : '', g?.status === 'confirmed' ? g.remark : ''];
+      return [x.studentNo, x.name, x.program, x.curriculum, x.gwa ?? '', subjectWords(x), x.requirementsDone ? 'Complete' : 'Missing', g ? GRADUATION_STATUS[g.status] : '', g?.date || '', g?.honors || '', g ? `${g.authority} ${g.authorityNo}`.trim() : '', g?.status === 'confirmed' ? g.remark : ''];
     }),
   ])));
 }

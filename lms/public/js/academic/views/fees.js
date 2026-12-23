@@ -5,7 +5,7 @@ import { api } from '../../api.js';
 import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { html, mount, toast, modal, option, formData, badge, fmtDate, timeAgo, confirmDialog, downloadFile, toCsv } from '../../ui.js';
-import { FEE_KINDS, REGISTRATION_STATUS, REGISTRATION_KIND, ORDER_STATUS, ORDER_KIND, UNIFAST_COLUMNS, UNIFAST_RESULT, UNIFAST_LIMITS, peso } from '/shared/fees.js';
+import { FEE_KINDS, REGISTRATION_STATUS, REGISTRATION_KIND, ORDER_STATUS, ORDER_KIND, UNIFAST_COLUMNS, UNIFAST_RESULT, UNIFAST_LIMITS, peso, otherFundText } from '/shared/fees.js';
 import { yearLabel } from '/shared/academic.js';
 import { can, clickableRows } from '../state.js';
 
@@ -36,7 +36,7 @@ export function ordersTable(orders, { cancel = false } = {}) {
   if (!orders.length) return html`<p class="muted">No order of payment.</p>`;
   return html`<div class="table-scroll"><table class="table compact"><thead><tr><th>Order of payment</th><th class="num">Amount</th><th class="num">Paid</th><th>Status</th><th>Official receipts</th>${cancel ? html`<th></th>` : ''}</tr></thead>
     <tbody>${orders.map((o) => html`<tr><td><strong>${o.no}</strong><small>${fmtDate(o.createdAt.slice(0, 10))} · ${o.createdBy}</small></td><td class="num">${peso(o.total)}</td><td class="num">${peso(o.paid)}</td>
-      <td>${orderBadge(o.status)}${o.cancelReason ? html`<small>${o.cancelReason}</small>` : ''}</td>
+      <td>${orderBadge(o.status)}${o.cancelReason ? html`<small>${o.cancelReason}</small>` : ''}${cancel && o.otherFund?.length ? html`<small>${otherFundText(o.otherFund)}</small>` : ''}</td>
       <td>${o.payments.length ? o.payments.map((p) => html`<div>O.R. ${p.no} · ${fmtDate(p.date)} · ${peso(p.amount)}${p.status !== 'issued' ? html` ${badge('Cancelled', 'gray')}` : ''}</div>`) : html`<span class="muted">—</span>`}</td>
       ${cancel ? html`<td>${['open'].includes(o.status) ? html`<button class="btn sm danger ghost" data-cancel-order="${o.id}">Cancel</button>` : ''}</td>` : ''}</tr>`)}</tbody></table></div>`;
 }

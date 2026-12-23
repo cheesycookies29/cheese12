@@ -310,3 +310,7 @@ export const FEES_PERMISSION_LABELS = [
   ['academic.fees.approve', 'Approve fee schedules (they are locked once approved)'],
   ['academic.holds', 'Holds on students: put and lift them for an office (library, accounting, clearance…); a hold stops document releases and transcripts'],
 ];
+
+// An order of payment that counts money received earlier in another fund (after subjects were dropped):
+// what the accounting office still has to move between the funds.
+export const otherFundText = (list = []) => list.map((x) => `${peso(x.amount)} for ${x.label} (fund ${x.fund}) was received earlier in fund ${x.from}`).join('; ');
