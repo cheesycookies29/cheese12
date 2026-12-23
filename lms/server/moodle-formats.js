@@ -9,6 +9,7 @@
 // written to disk. Student data in a backup (users, submissions, attempts, posts, grades, files
 // people handed in) is never read: only counted, to say it was left out.
 import { gunzipSync, gzipSync } from 'node:zlib';
+import { inTags, replaceElements, replaceLinks, stripTags } from './text-scan.js';
 import { HttpError } from './util.js';
 
 const bad = (msg) => {
@@ -32,6 +33,29 @@ export function decodeEntities(s, html = false) {
     }
     return Object.hasOwn(table, e) ? table[e] : Object.hasOwn(ENT, e.toLowerCase()) ? ENT[e.toLowerCase()] : m;
   });
+}
+
+// The attributes of a tag, from what follows its name: name = "value" or name = 'value'.
+const SPACE = /\s/;
+function attributes(s) {
+  const attrs = {};
+  let p = 0;
+  for (let eq = s.indexOf('='); eq >= 0; eq = s.indexOf('=', p)) {
+    let e = eq;
+    while (e > p && SPACE.test(s[e - 1])) e--;
+    let b = e;
+    while (b > p && !SPACE.test(s[b - 1])) b--;
+    const name = s.slice(b, e);
+    let v = eq + 1;
+    while (v < s.length && SPACE.test(s[v])) v++;
+    p = eq + 1;
+    if (s[v] !== '"' && s[v] !== "'") continue;
+    const end = s.indexOf(s[v], v + 1);
+    if (end < 0) continue;
+    if (name && !['__proto__', 'constructor', 'prototype'].includes(name)) attrs[name] = decodeEntities(s.slice(v + 1, end));
+    p = end + 1;
+  }
+  return attrs;
 }
 
 // An element tree: { name, attrs, children, text } (text: the element's own text and CDATA).
@@ -91,10 +115,7 @@ export function parseXml(src, { maxNodes = 300000, maxDepth = 128, what = 'The f
       if (selfClosing) body = body.slice(0, -1);
       const name = /^[^\s/>]+/.exec(body)?.[0];
       if (!name) broken('a tag has no name');
-      const attrs = {};
-      for (const m of body.slice(name.length).matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
-        if (!['__proto__', 'constructor', 'prototype'].includes(m[1])) attrs[m[1]] = decodeEntities(m[2] ?? m[3] ?? '');
-      }
+      const attrs = attributes(body.slice(name.length));
       const el = { name, attrs, children: [], text: '' };
       top().children.push(el);
       if (++nodes > maxNodes) bad(`${what} is too large: more than ${maxNodes} XML elements.`);
@@ -122,24 +143,25 @@ const nul = (v) => (v === '$@NULL@$' ? '' : v);
 export function htmlToText(html, format = 'html') {
   const info = { images: 0, embedded: 0 };
   let s = String(html || '');
-  if (format !== 'html' && !/<[a-z][\s\S]*>/i.test(s)) return { text: decodeEntities(s, true).trim(), ...info };
-  s = s.replace(/<(script|style|head)\b[\s\S]*?<\/\1\s*>/gi, '');
-  s = s.replace(/<img\b[^>]*>/gi, () => {
+  if (format !== 'html' && !/<[a-z]/i.test(s.slice(0, Math.max(0, s.lastIndexOf('>'))))) return { text: decodeEntities(s, true).trim(), ...info };
+  // The tags are found in one pass (server/text-scan.js), however the text is written.
+  s = replaceElements(s, ['script', 'style', 'head'], () => '');
+  s = inTags(s, (x) => x.replace(/<img\b[^>]*>/gi, () => {
     info.images += 1;
     return '';
-  });
-  s = s.replace(/<(iframe|object|embed|video|audio)\b[\s\S]*?(<\/\1\s*>|$)/gi, () => {
+  }));
+  s = replaceElements(s, ['iframe', 'object', 'embed', 'video', 'audio'], () => {
     info.embedded += 1;
     return '';
-  });
-  s = s.replace(/<a\b[^>]*?href\s*=\s*("([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a\s*>/gi, (m, _q, h1, h2, inner) => {
-    const href = decodeEntities(h1 ?? h2 ?? '', true).trim();
-    const label = decodeEntities(inner.replace(/<[^>]+>/g, ''), true).trim();
+  }, { toEnd: true });
+  s = replaceLinks(s, (address, inner) => {
+    const href = decodeEntities(address, true).trim();
+    const label = decodeEntities(stripTags(inner), true).trim();
     if (!/^https?:\/\//i.test(href)) return label;
     return label && label !== href ? `${label} (${href})` : href;
   });
-  s = s.replace(/<br\s*\/?>/gi, '\n').replace(/<li\b[^>]*>/gi, '\n• ').replace(/<\/(p|div|h[1-6]|li|tr|table|ul|ol|blockquote|pre|section|article)\s*>/gi, '\n').replace(/<(td|th)\b[^>]*>/gi, ' ');
-  s = decodeEntities(s.replace(/<[^>]+>/g, ''), true).replace(/@@PLUGINFILE@@\/\S*/g, '');
+  s = inTags(s, (x) => x.replace(/<br\s*\/?>/gi, '\n').replace(/<li\b[^>]*>/gi, '\n• ').replace(/<\/(p|div|h[1-6]|li|tr|table|ul|ol|blockquote|pre|section|article)\s*>/gi, '\n').replace(/<(td|th)\b[^>]*>/gi, ' '));
+  s = decodeEntities(stripTags(s), true).replace(/@@PLUGINFILE@@\/\S*/g, '');
   s = s.replace(/ /g, ' ').split('\n').map((l) => l.replace(/[ \t]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return { text: s, ...info };
 }

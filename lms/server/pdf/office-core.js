@@ -31,8 +31,9 @@ const ZIP64 = 'This file is too large or uses a ZIP format (ZIP64) ATLAS does no
 const PASSWORD = 'This file is protected with a password. Remove the password, save it again and upload that copy.';
 const TOO_BIG = 'This file unpacks to far more data than a document should hold, so ATLAS stopped reading it.';
 
+const CACHE_BYTES = 48 * 1024 * 1024; // of unpacked parts, kept for the next look
 // The parts of a ZIP file, read from its central directory. Each part is unpacked only when asked
-// for, at most once, and never beyond maxEntryBytes (one part) or maxTotalBytes (all parts together).
+// for, and never beyond maxEntryBytes (one part) or maxTotalBytes (all parts together).
 export function readZip(buffer, { maxEntryBytes = 40 * 1024 * 1024, maxTotalBytes = 150 * 1024 * 1024, maxEntries = 5000 } = {}) {
   const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer || []);
   if (buf.length < 22) fail(DAMAGED);
@@ -78,7 +79,11 @@ export function readZip(buffer, { maxEntryBytes = 40 * 1024 * 1024, maxTotalByte
     const n = String(name).replace(/^\/+/, '');
     return entries.has(n) ? n : lower.get(n.toLowerCase());
   };
+  // Kept up to CACHE_BYTES together, the oldest going first: a small file can unpack to hundreds of
+  // megabytes, and keeping it all could use up the memory.
   const cache = new Map();
+  let cached = 0;
+  const counted = new Set(); // parts counted in `total`: one read again counts once
   let total = 0;
   return {
     names: [...entries.keys()],
@@ -88,7 +93,8 @@ export function readZip(buffer, { maxEntryBytes = 40 * 1024 * 1024, maxTotalByte
       if (k === undefined) fail(`A part of this file (${name}) is missing.`);
       if (cache.has(k)) return cache.get(k);
       const e = entries.get(k);
-      if (e.size > maxEntryBytes || total + e.size > maxTotalBytes) fail(TOO_BIG);
+      const again = counted.has(k);
+      if (e.size > maxEntryBytes || (!again && total + e.size > maxTotalBytes)) fail(TOO_BIG);
       if (e.local + 30 > buf.length || buf.readUInt32LE(e.local) !== 0x04034b50) fail(DAMAGED);
       const start = e.local + 30 + buf.readUInt16LE(e.local + 26) + buf.readUInt16LE(e.local + 28);
       if (start + e.packed > buf.length) fail(DAMAGED);
@@ -99,7 +105,7 @@ export function readZip(buffer, { maxEntryBytes = 40 * 1024 * 1024, maxTotalByte
         if (data.length > maxEntryBytes) fail(TOO_BIG);
       } else if (e.method === 8) {
         // The sizes in the directory may lie, so inflating itself stops at the limit.
-        const room = Math.max(1, Math.min(maxEntryBytes, maxTotalBytes - total));
+        const room = Math.max(1, Math.min(maxEntryBytes, again ? maxEntryBytes : maxTotalBytes - total));
         try {
           data = inflateRawSync(raw, { maxOutputLength: room });
         } catch (err) {
@@ -109,9 +115,16 @@ export function readZip(buffer, { maxEntryBytes = 40 * 1024 * 1024, maxTotalByte
       } else {
         fail(`This file is packed with a method ATLAS cannot unpack (method ${e.method}). Open it and save it again, then upload that copy.`);
       }
-      total += data.length;
+      if (!again) total += data.length;
+      counted.add(k);
       if (total > maxTotalBytes) fail(TOO_BIG);
       cache.set(k, data);
+      cached += data.length;
+      for (const [old, d] of cache) {
+        if (cached <= CACHE_BYTES || old === k) break;
+        cache.delete(old);
+        cached -= d.length;
+      }
       return data;
     },
   };
@@ -637,7 +650,7 @@ export function finish(blocks) {
     } else if (b.type === 'code') {
       const text = String(b.text).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, (c) => (c === '\t' ? c : ''));
       if (!text.trim()) continue;
-      block = { type: 'code', text: expandTabs(text).replace(/\s+$/, '') };
+      block = { type: 'code', text: expandTabs(text).trimEnd() };
     }
     const prev = out[out.length - 1];
     // Empty paragraphs are spacing: a file with its own look keeps them all (a letter's blank lines).

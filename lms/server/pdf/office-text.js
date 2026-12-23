@@ -4,6 +4,7 @@
 import { parseCsv, csvSeparator } from '../../shared/csv.js';
 import { MAX_COLS, MAX_ROWS, cleanFontName, decodeText, isMonoFont, makeRun, safeLink, sheetTable } from './office-core.js';
 import { CP1252_CHARS } from './cp1252.js';
+import { dropBetween, elementBodies, inTags } from '../text-scan.js';
 
 const lines = (buf) => decodeText(buf).replace(/\r\n?/g, '\n');
 
@@ -45,7 +46,7 @@ export function txtToBlocks(buf, out) {
   }
   let code = null;
   for (const chunk of text.split(/\n[ \t]*\n/)) {
-    const ls = chunk.replace(/^\n+|\n+$/g, '').split('\n').map((l) => l.replace(/\s+$/, ''));
+    const ls = chunk.replace(/^\n+|\n+$/g, '').split('\n').map((l) => l.trimEnd());
     if (!ls.some((l) => l.trim())) continue;
     if (looksFixedWidth(ls)) {
       code = code === null ? ls.join('\n') : `${code}\n\n${ls.join('\n')}`;
@@ -62,25 +63,27 @@ export function txtToBlocks(buf, out) {
 // Markdown
 
 // [text](url "title") from the [ at i: { text, url, end }, or null when it is not a link.
-function parseLink(src, i) {
-  let depth = 0;
-  let j = i;
-  for (; j < src.length; j++) {
-    const c = src[j];
-    if (c === '\\') j++;
-    else if (c === '[') depth++;
-    else if (c === ']' && --depth === 0) break;
-  }
-  if (j >= src.length || src[j + 1] !== '(') return null;
-  let k = j + 2;
-  depth = 1;
-  for (; k < src.length; k++) {
+// The label and the address are looked for within MAX_LABEL and MAX_ADDRESS characters (a picture
+// written into the text, data:…, may be longer), so a page of stray brackets is read once, not
+// once from every bracket.
+const MAX_LABEL = 1000;
+const MAX_ADDRESS = 4000;
+const MAX_BRACKETS = 32;
+function closing(src, from, [open, close], end) {
+  let depth = 1;
+  for (let k = from; k < end; k++) {
     const c = src[k];
     if (c === '\\') k++;
-    else if (c === '(') depth++;
-    else if (c === ')' && --depth === 0) break;
+    else if (c === open && ++depth > MAX_BRACKETS) return -1;
+    else if (c === close && --depth === 0) return k;
   }
-  if (k >= src.length) return null;
+  return -1;
+}
+function parseLink(src, i, lastParen) {
+  const j = closing(src, i + 1, '[]', Math.min(src.length, i + 1 + MAX_LABEL));
+  if (j < 0 || src[j + 1] !== '(' || lastParen < j) return null;
+  const k = /^\s*<?data:/i.test(src.slice(j + 2, j + 20)) ? src.indexOf(')', j + 2) : closing(src, j + 2, '()', Math.min(src.length, j + 2 + MAX_ADDRESS));
+  if (k < 0) return null;
   const inside = src.slice(j + 2, k).trim();
   const url = inside.startsWith('<') ? inside.slice(1, inside.indexOf('>') > 0 ? inside.indexOf('>') : undefined) : inside.split(/\s+/)[0];
   return { text: src.slice(i + 1, j), url, end: k + 1 };
@@ -91,6 +94,7 @@ function parseLink(src, i) {
 function mdInline(src, base = {}) {
   const runs = [];
   const st = { bold: false, italic: false };
+  const lastParen = src.lastIndexOf(')');
   let buf = '';
   const fmt = () => ({ ...base, bold: base.bold || st.bold, italic: base.italic || st.italic });
   const flush = () => {
@@ -121,7 +125,7 @@ function mdInline(src, base = {}) {
       continue;
     }
     if ((ch === '!' && src[i + 1] === '[') || ch === '[') {
-      const l = parseLink(src, ch === '!' ? i + 1 : i);
+      const l = parseLink(src, ch === '!' ? i + 1 : i, lastParen);
       if (l) {
         flush();
         if (ch === '!') {
@@ -185,10 +189,10 @@ function mdInline(src, base = {}) {
 function mdLines(ls, base) {
   const text = ls.map((l, i) => {
     const t = l.replace(/^\s+/, '');
-    if (i === ls.length - 1) return t.replace(/\s+$/, '');
-    if (/ {2,}$/.test(t)) return `${t.replace(/\s+$/, '')}\n`;
+    if (i === ls.length - 1) return t.trimEnd();
+    if (t.endsWith('  ')) return `${t.trimEnd()}\n`;
     if (/\\$/.test(t)) return `${t.slice(0, -1)}\n`;
-    return `${t.replace(/\s+$/, '')} `;
+    return `${t.trimEnd()} `;
   }).join('');
   return mdInline(text, base);
 }
@@ -196,7 +200,14 @@ function mdLines(ls, base) {
 const RULE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const ITEM = /^([ \t]*)([-*+]|\d{1,9}[.)])(?:[ \t]+(.*))?$/;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
-const SEPARATOR = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+const SEPARATOR = /^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$/; // of a trimmed line
+// The words of a heading line after its #s, without the #s that may close it.
+function headingText(s) {
+  const t = s.trim();
+  let k = t.length;
+  while (k > 0 && t[k - 1] === '#') k--;
+  return k < t.length && k > 0 && /[ \t]/.test(t[k - 1]) ? t.slice(0, k).trimEnd() : t;
+}
 const width = (s) => s.replace(/\t/g, '    ').length;
 
 function splitRow(line) {
@@ -290,9 +301,9 @@ export function mdToBlocks(buf, out) {
       for (i++; i < ls.length && !close.test(ls[i]); i++) body.push(ls[i]);
       i++;
       out.add({ type: 'code', text: body.join('\n') });
-    } else if ((m = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/.exec(line))) {
+    } else if ((m = /^ {0,3}(#{1,6})(?=[ \t]|$)/.exec(line))) {
       flush();
-      const runs = mdInline(m[2] || '');
+      const runs = mdInline(headingText(line.slice(m[0].length)));
       const level = Math.min(4, m[1].length);
       out.heading(level, runs);
       if (level === 1 && !out.title) out.title = runs.map((r) => r.text).join('').trim() || null;
@@ -309,7 +320,7 @@ export function mdToBlocks(buf, out) {
       flush();
       out.add({ type: 'rule' });
       i++;
-    } else if (line.includes('|') && i + 1 < ls.length && ls[i + 1].includes('-') && ls[i + 1].includes('|') && SEPARATOR.test(ls[i + 1])) {
+    } else if (line.includes('|') && i + 1 < ls.length && ls[i + 1].includes('-') && ls[i + 1].includes('|') && SEPARATOR.test(ls[i + 1].trim())) {
       flush();
       i = mdTable(ls, i, out);
     } else if (/^ {0,3}>/.test(line)) {
@@ -494,18 +505,40 @@ function cssLook(decls, parentSize) {
 // Rules of <style> elements: [{ tag, cls, decls }] for simple selectors (p, .note, td.total).
 function cssRules(src) {
   const rules = [];
-  const re = /<style[^>]*>([\s\S]*?)<\/style\s*>/gi;
-  let m;
-  while ((m = re.exec(src)) && rules.length < 2000) {
-    const css = m[1].replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--|-->/g, '').replace(/@media[^{]*\{(?:[^{}]*\{[^}]*\})*[^}]*\}/g, '');
-    for (const rule of css.matchAll(/([^{}@]+)\{([^}]*)\}/g)) {
-      for (const sel of rule[1].split(',')) {
-        const t = /^\s*([a-z][a-z0-9]*)?(?:\.([\w-]+))?\s*$/i.exec(sel);
-        if (t && (t[1] || t[2])) rules.push({ tag: t[1]?.toLowerCase(), cls: t[2], decls: rule[2] });
+  for (const body of elementBodies(src, 'style')) {
+    if (rules.length >= 2000) break;
+    const css = dropMedia(dropBetween(body, '/*', '*/').replace(/<!--|-->/g, ''));
+    for (let at = 0, open = css.indexOf('{'); open >= 0; open = css.indexOf('{', at)) {
+      const close = css.indexOf('}', open);
+      if (close < 0) break;
+      const before = css.slice(at, open);
+      const selectors = before.slice(Math.max(before.lastIndexOf('}'), before.lastIndexOf('@')) + 1);
+      const decls = css.slice(open + 1, close);
+      at = close + 1;
+      for (const sel of selectors.split(',')) {
+        const t = /^([a-z][a-z0-9]*)?(?:\.([\w-]+))?$/i.exec(sel.trim());
+        if (t && (t[1] || t[2])) rules.push({ tag: t[1]?.toLowerCase(), cls: t[2], decls });
       }
     }
   }
   return rules;
+}
+// Styles without their @media { … } groups (for other screens and for print).
+function dropMedia(css) {
+  let out = '';
+  let at = 0;
+  for (let i = css.indexOf('@media'); i >= 0; i = css.indexOf('@media', at)) {
+    out += css.slice(at, i);
+    let depth = 0;
+    let j = css.indexOf('{', i);
+    if (j < 0) return out;
+    for (; j < css.length; j++) {
+      if (css[j] === '{') depth++;
+      else if (css[j] === '}' && --depth === 0) break;
+    }
+    at = j + 1;
+  }
+  return out + css.slice(at);
 }
 // Tags that never hold text, so they open no style.
 const VOID = new Set(['br', 'img', 'hr', 'meta', 'link', 'input', 'col', 'area', 'base', 'wbr', 'source', 'track', 'embed', 'param']);
@@ -886,11 +919,12 @@ class HtmlReader {
 
 export function htmlToBlocks(buf, out) {
   const src = decodeText(buf);
-  const title = /<title[^>]*>([\s\S]*?)<\/title\s*>/i.exec(src);
-  if (title) out.title = decodeHtml(title[1]).replace(/\s+/g, ' ').trim() || null;
+  const title = elementBodies(src, 'title').next().value;
+  if (title !== undefined) out.title = decodeHtml(title).replace(/\s+/g, ' ').trim() || null;
   const h = new HtmlReader(out);
   h.css = cssRules(src);
   const len = src.length;
+  const unclosed = new Set(); // skipped elements with no end tag from here on: looked for once each
   let i = 0;
   while (i < len) {
     const lt = src.indexOf('<', i);
@@ -932,12 +966,14 @@ export function htmlToBlocks(buf, out) {
       h.close(name);
       continue;
     }
-    if (SKIP.has(name) && !/\/\s*$/.test(inner)) {
+    if (SKIP.has(name) && !inner.trimEnd().endsWith('/')) {
+      if (unclosed.has(name)) continue;
       const re = new RegExp(`</${name}\\s*>`, 'ig');
       re.lastIndex = i;
       const e = re.exec(src);
       if (e) i = e.index + e[0].length;
       else if (name === 'script' || name === 'style') i = len;
+      else unclosed.add(name);
       continue;
     }
     if (name === 'pre') {
@@ -946,7 +982,7 @@ export function htmlToBlocks(buf, out) {
       const e = re.exec(src);
       const raw = src.slice(i, e ? e.index : len);
       i = e ? e.index + e[0].length : len;
-      const text = decodeHtml(raw.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '')).replace(/^\n/, '').replace(/\s+$/, '');
+      const text = decodeHtml(inTags(raw, (x) => x.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, ''))).replace(/^\n/, '').trimEnd();
       if (text) h.code(text);
       continue;
     }

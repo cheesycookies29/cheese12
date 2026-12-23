@@ -25,7 +25,7 @@ import { PdfWriter, Content, FONTS, PAGE_SIZES, encodeWinAnsi, widthOf, MISSING_
 import { embedImage, embedImageObject, imageSize } from './images.js';
 import { readTiff } from './tiff.js';
 import { FontBook } from './fonts.js';
-import { shape, cutSegs, drawSegs, segsText } from './shape.js';
+import { shape, cutSegs, shortSegs, drawSegs, segsText } from './shape.js';
 
 // Page geometry from the options: size ('a4' | 'letter' | 'legal' | 'a5'), orientation
 // ('portrait' | 'landscape' | 'auto' with the document's own preference), margin in millimetres.
@@ -167,7 +167,7 @@ function wrap(list, width, lineGap = 1.3, first = 0) {
       return;
     }
     if (p.w > room() && !p.space && p.segs) {
-      let rest = p.segs;
+      let rest = shortSegs(p.segs, p.draw);
       while (rest.length) {
         const { head, rest: more } = cutSegs(rest, room() - w, p.draw);
         const part = { ...p, segs: head, w: head.reduce((a, s) => a + s.w, 0) };

@@ -12,6 +12,7 @@
 import { Out, ReadError, STOP, readZip, parseXml, findAll, find, decodeText, dropPrefixes, textOf } from './office-core.js';
 import { decodeAs } from './cp1252.js';
 import { htmlToBlocks, txtToBlocks } from './office-text.js';
+import { inTags } from '../text-scan.js';
 
 const MAX_CODE_LINES = 120_000; // about 2,000 pages
 const MAX_MAIL_PARTS = 200;
@@ -73,7 +74,7 @@ export function epubToDoc(buffer, { fileName } = {}) {
       let html = decodeText(zip.read(item.href));
       // Pictures inside the book become data: addresses the HTML reader takes (JPEG and PNG).
       const dir = dirOf(item.href);
-      html = html.replace(/(<(?:img|image)\b[^>]*?\s(?:src|xlink:href|href)\s*=\s*)(["'])([^"']+)\2/gi, (m, pre, q, src) => {
+      html = inTags(html, (x) => x.replace(/<(?:img|image)\b[^>]*>/gi, (tag) => tag.replace(/^(<(?:img|image)\b[^>]*?\s(?:src|xlink:href|href)\s*=\s*)(["'])([^"']+)\2/i, (m, pre, q, src) => {
         if (/^(data|https?):/i.test(src)) return m;
         const p = resolve(dir, src);
         if (!zip.has(p)) return m;
@@ -84,7 +85,7 @@ export function epubToDoc(buffer, { fileName } = {}) {
           return m;
         }
         return `<img src=${q}data:image/${type};base64,${data.toString('base64')}${q}`;
-      });
+      })));
       if (i > 0) out.add({ type: 'pagebreak' });
       const t = out.title;
       htmlToBlocks(Buffer.from(html, 'utf8'), out);

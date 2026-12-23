@@ -1039,11 +1039,12 @@ class Source {
         if (v instanceof PdfStream) trailers.push({ at: offset, dict: v.dict });
       } else if (/\/Type\s*\/Catalog\b/.test(head)) catalog = num;
     }
-    const re = /trailer[\0\t\n\f\r ]*<</g;
-    for (let m = re.exec(text); m; m = re.exec(text)) {
+    // Each is read no further than where the next begins, so the file is read once however many there are.
+    const starts = [...text.matchAll(/trailer[\0\t\n\f\r ]*<</g)].map((m) => m.index);
+    for (const [i, at] of starts.entries()) {
       try {
-        const dict = new Parser(this.buf, m.index + 7, this.buf.length, this).value(0);
-        if (isDict(dict)) trailers.push({ at: m.index, dict });
+        const dict = new Parser(this.buf, at + 7, starts[i + 1] ?? this.buf.length, this).value(0);
+        if (isDict(dict)) trailers.push({ at, dict });
       } catch { /* not a trailer after all */ }
     }
     trailers.sort((a, b) => b.at - a.at);

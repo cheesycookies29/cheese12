@@ -655,7 +655,7 @@ export function toMarkdown(d) {
     const t = mdEsc(r.text).replace(/\t/g, ' ');
     if (!t.trim()) return t;
     const lead = t.match(/^\s*/)[0];
-    const trail = t.match(/\s*$/)[0];
+    const trail = t.slice(t.trimEnd().length);
     const core = t.trim();
     const mark = r.bold && r.italic ? '***' : r.bold ? '**' : r.italic ? '*' : '';
     return `${lead}${mark}${core}${mark}${trail}`;

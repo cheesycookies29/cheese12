@@ -115,6 +115,18 @@ export function cutSegs(segs, avail, size) {
   }
   return { head, rest: [] };
 }
+// Shaped pieces of at most PIECE glyphs. A word of many thousand letters is cut line by line; from
+// short pieces each cut looks at one of them, not at all that is left of the word.
+const PIECE = 1000;
+export function shortSegs(segs, size) {
+  return segs.flatMap((s) => {
+    const n = s.std ? s.buf.length : s.gids.length;
+    if (n <= PIECE) return [s];
+    const out = [];
+    for (let a = 0; a < n; a += PIECE) out.push(slice(s, a, Math.min(n, a + PIECE), size));
+    return out;
+  });
+}
 function slice(s, a, b, size) {
   if (s.std) {
     const buf = s.buf.subarray(a, b);

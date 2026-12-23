@@ -9,6 +9,9 @@ order: 2
 
 ## December 2026
 
+### Files are read faster (23 December)
+- **Unusual files no longer hold ATLAS up:** a damaged or badly made file added to **Documents**, **PDF Studio** or the **Moodle import** is read as quickly as any other of its size, so everyone else can keep working. ZIP files with many large files inside use less of the server's memory. What ATLAS reads from your files is the same as before. In Markdown files, a link's text may be up to 1,000 characters long and its address up to 4,000.
+
 ### The administrator's home page, shorter (17 December)
 - **Waiting for you** on the administrator's home page no longer ends with a sentence sending you to each office's dashboard: it lists the System's own work, and the other systems open from the row under your name as before. See [Getting started](getting-started).
 

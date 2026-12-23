@@ -6,6 +6,7 @@
 //    unpacked (stored or deflated) with node:zlib, each part limited in size, and the tags stripped.
 // Anything else (PDF, pictures, old Office files) is found by its title, name, tags and description.
 import { inflateRawSync } from 'node:zlib';
+import { inTags } from './text-scan.js';
 
 const MAX_TEXT_BYTES = 4 * 1024 * 1024; // of a text file read for words
 const MAX_PART = 8 * 1024 * 1024; // one unpacked XML part
@@ -60,9 +61,9 @@ function unpack(buf, e) {
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 export function xmlText(xml) {
-  return String(xml)
+  return inTags(String(xml), (s) => s
     .replace(/<\/(w:p|a:p|text:p|text:h|si|row|table:table-row)>|<(w:tab|w:br|text:tab|text:line-break|text:s)\b[^>]*\/?>/g, ' ')
-    .replace(/<[^>]*>/g, ' ')
+    .replace(/<[^>]*>/g, ' '))
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
       if (e[0] === '#') {
         const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1));
