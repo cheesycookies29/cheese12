@@ -565,7 +565,9 @@ await journey('Top bar menus open on hover with a mouse, fade, and still open by
   if (await shown('#user-pop') || await shown('#mod-pop')) throw new Error('Two menus are open at once.');
   if ((await p.evaluate(() => document.activeElement?.id)) !== 'jr-focus') throw new Error('The notifications panel took the focus on hover.');
   await away();
-  await p.waitForSelector('#notif-pop[hidden]', { timeout: 1500 });
+  // Closed: hidden is set (state 'attached': the default waits for it to be drawn, which a closed
+  // panel is only during its fade, so a slow run that starts waiting after the fade never sees it).
+  await p.waitForSelector('#notif-pop[hidden]', { state: 'attached', timeout: 1500 });
   // The keyboard: Enter on Modules opens it and moves into the menu, as before.
   await p.focus('#mod-btn');
   await p.keyboard.press('Enter');
