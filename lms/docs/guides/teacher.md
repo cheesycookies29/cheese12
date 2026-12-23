@@ -353,7 +353,10 @@ Every assignment, quiz and exam has a type: by default *Assignment* (30%), *Shor
 **Some questions were left out of my Moodle import.** Calculated, drag-and-drop, cloze (embedded answers) and random questions cannot be read by ATLAS: the preview names each with the reason. Add them in the quiz builder, or with **Paste questions**.
 
 **How do timed quizzes stay fair?**
-The server starts the clock when the student chooses **Start quiz** and refuses answers after the time limit (or the closing time, if sooner). Answers save as students go, and an attempt is submitted automatically when time runs out, even if the page was closed. Attempts still open at the closing time are submitted then.
+The server starts the clock when the student chooses **Start quiz** and refuses answers after the time limit (or the closing time, if sooner). The time left is counted from the server, so a computer with a wrong clock changes nothing. Answers save as students go, and an attempt is submitted automatically when time runs out, even if the page was closed. Attempts still open at the closing time are submitted then.
+
+**Can I give more time, or close a quiz early, while students are taking it?**
+Yes. Edit the quiz and change **Closes** or **Time limit (minutes)**. The new time also applies to the students already inside: their page shows it the next time an answer saves, and at the latest when their old time runs out. Closing early submits what they have saved. Nobody sees the correct answers while they still have an attempt open.
 
 **How are *Several answers* questions scored?**
 With partial credit: each right pick adds, each wrong pick takes away. Short answers ignore capital letters and extra spaces.

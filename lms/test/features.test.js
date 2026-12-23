@@ -90,7 +90,7 @@ test('quiz time limit: answers after the deadline are refused and the attempt is
   const { t1, s1, sec } = await classroom(env);
   const quiz = await t1.post(`/api/classes/${sec.id}/assignments`, { kind: 'quiz', title: 'Timed', published: true, quiz: { timeLimit: 5 }, questions: QUESTIONS.slice(0, 1) });
   const { id } = await s1.post(`/api/quizzes/${quiz.id}/start`);
-  env.db.data.attempts.find((a) => a.id === id).deadline = new Date(new Date('2026-08-10T10:00:00').getTime() - 60000).toISOString();
+  env.db.data.attempts.find((a) => a.id === id).startedAt = new Date(new Date('2026-08-10T10:00:00').getTime() - 6 * 60000).toISOString(); // six minutes ago
   await assert.rejects(s1.put(`/api/attempts/${id}`, { answers: {} }), /Time is up/);
   const view = await s1.get(`/api/quizzes/${quiz.id}`);
   assert.equal(view.attempts[0].autoSubmitted, true);

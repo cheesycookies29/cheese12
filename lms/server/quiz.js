@@ -6,8 +6,9 @@
 //   truefalse true or false               (auto-graded)
 //   short     typed answer matching one of the accepted answers (case and spacing ignored)
 //   essay     scored by the teacher
-// Attempts: the server sets a deadline when the attempt starts (time limit, capped by the close time)
-// and refuses answers after it; an attempt left open past its deadline is submitted as it stands.
+// Attempts: the server works out the deadline (time limit, capped by the closing time) from the quiz as
+// it is now, so moving either also moves it for the students already inside. It refuses answers after
+// the deadline; an attempt left open past it is submitted as it stands.
 // The highest-scoring submitted attempt counts.
 import { randomUUID } from 'node:crypto';
 import { HttpError, text } from './util.js';
@@ -151,11 +152,23 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
   registerExamIntegrityAdmin(route, ctx);
   const attemptsOf = (quizId, studentId) => data().attempts.filter((a) => a.assignmentId === quizId && (!studentId || a.studentId === studentId)).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
 
+  // When an open attempt ends: the time limit counted from its start, or the closing time if sooner
+  // (a day after it started when the quiz has neither). Never before the attempt began.
+  function deadlineOf(quiz, startedAt) {
+    const start = new Date(startedAt).getTime();
+    const ends = [];
+    if (quiz.quiz.timeLimit) ends.push(start + quiz.quiz.timeLimit * 60000);
+    if (quiz.dueAt) ends.push(new Date(`${quiz.dueAt}:00`).getTime());
+    return new Date(Math.max(start, ends.length ? Math.min(...ends) : start + 24 * 3600000)).toISOString();
+  }
+
   // Submit attempts whose time has run out (called before reading attempts).
   function closeExpired(quiz) {
     let changed = false;
     for (const a of attemptsOf(quiz.id)) {
-      if (!a.submittedAt && nowMs() > new Date(a.deadline).getTime() + graceMs()) {
+      if (a.submittedAt) continue;
+      a.deadline = deadlineOf(quiz, a.startedAt);
+      if (nowMs() > new Date(a.deadline).getTime() + graceMs()) {
         a.submittedAt = a.deadline;
         a.autoSubmitted = true;
         scoreAttempt(quiz, a);
@@ -196,16 +209,16 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
     if (quiz.kind !== 'quiz') fail('Not a quiz.', 404);
     if (!a.teacher && !quiz.published) fail('Quiz not found.', 404);
     closeExpired(quiz);
-    const base = { ...quiz, questions: undefined, questionCount: drawCount(quiz.questions, quiz.quiz), open: isOpen(quiz) };
+    const base = { ...quiz, questions: undefined, questionCount: drawCount(quiz.questions, quiz.quiz), open: isOpen(quiz), serverNow: nowMs() };
     if (a.teacher) return { ...base, questions: quiz.questions, accessCode: integrity.codeOf(quiz.id), leaveLogAllowed: leaveLogOn(data().settings) };
     const mine = attemptsOf(quiz.id, user.id);
     const show = resultsVisible(quiz, nowLocal());
     const current = mine.find((x) => !x.submittedAt);
     const submitted = mine.filter((x) => x.submittedAt).length;
     // The answer key is sent only once the student cannot answer again: no attempts left, or the
-    // quiz has closed. Before that they see their score and which answers were right, not the key
-    // (otherwise a blank first attempt would give away the second).
-    const finished = !isOpen(quiz) || (quiz.quiz.attempts > 0 && submitted >= quiz.quiz.attempts);
+    // quiz has closed, and never while one of their attempts is still open. Before that they see their
+    // score and which answers were right, not the key (a blank first attempt would give away the second).
+    const finished = !current && (!isOpen(quiz) || (quiz.quiz.attempts > 0 && submitted >= quiz.quiz.attempts));
     const best = bestAttempt(mine);
     // One question at a time with no going back: only the question the student is on is sent.
     const locked = Boolean(current && quiz.quiz.oneAtATime && quiz.quiz.noBack);
@@ -245,14 +258,12 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
     integrity.checkCode(quiz, user.id, body?.code);
     const order = drawOrder(quiz);
     const now = ctx.now();
-    let deadline = quiz.quiz.timeLimit ? new Date(now.getTime() + quiz.quiz.timeLimit * 60000) : null;
-    if (quiz.dueAt) {
-      const close = new Date(`${quiz.dueAt}:00`);
-      if (!deadline || close < deadline) deadline = close;
-    }
+    const deadline = deadlineOf(quiz, now.toISOString());
+    // In the closing minute itself there is no time left: starting would only use up the attempt.
+    if (new Date(deadline) <= now) fail('This quiz is closed.');
     const attempt = {
       id: randomUUID(), assignmentId: quiz.id, studentId: user.id, startedAt: now.toISOString(),
-      deadline: (deadline || new Date(now.getTime() + 24 * 3600000)).toISOString(),
+      deadline,
       submittedAt: null, answers: {}, manualScores: {}, feedback: {},
       order,
     };
@@ -276,6 +287,8 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
     const quiz = findAssignment(attempt.assignmentId);
     access(user, quiz.sectionId);
     if (attempt.submittedAt) fail('This attempt has already been submitted.');
+    attempt.deadline = deadlineOf(quiz, attempt.startedAt);
+    const left = new Date(attempt.deadline).getTime() - nowMs();
     const late = nowMs() > new Date(attempt.deadline).getTime() + graceMs();
     const qs = questionsOf(quiz, attempt);
     // No going back: only the question the student is on can be answered; "next" moves on for good.
@@ -288,14 +301,17 @@ export function registerQuizRoutes(route, ctx, { access, findAssignment, isOpen 
       const stale = body.at != null && Number(body.at) !== cursor;
       if (locked && body.next && !stale && cursor < qs.length - 1) attempt.cursor = cursor + 1;
     }
-    if (body.submit || late) {
+    // "Time is up" on the student's computer (timeUp) submits only when it is up here too: that clock may
+    // be wrong, or the teacher may have given more time. The answers are saved and the page counts on.
+    const tooEarly = body.timeUp && left > 2000;
+    if ((body.submit && !tooEarly) || late) {
       attempt.submittedAt = late ? attempt.deadline : ctx.now().toISOString();
       attempt.autoSubmitted = late;
     }
     scoreAttempt(quiz, attempt);
     db.save();
     if (late) fail('Time is up. Your answers saved before the deadline were submitted.', 409);
-    return { saved: true, submittedAt: attempt.submittedAt, ...(locked ? { cursor: attempt.cursor || 0 } : {}) };
+    return { saved: true, submittedAt: attempt.submittedAt, deadline: attempt.deadline, serverNow: nowMs(), ...(locked ? { cursor: attempt.cursor || 0 } : {}) };
   }, { module: 'assignments' });
 
   // The student's browser reports leaving and returning to the quiz page (LMS-PL-14). Refused unless

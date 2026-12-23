@@ -103,6 +103,8 @@ An activity marked **Done in class** (a recitation, seatwork or laboratory) has 
 3. Answer each question. For *Choose all that apply*, tick every right choice; wrong ticks take points away.
 4. Choose **Submit** and confirm. If some questions are unanswered, ATLAS tells you how many first.
 
+Your answers save as you go; the line under the clock says **All answers saved.** If the connection drops, it says **Not saved yet** in red and ATLAS keeps trying by itself. Stay on the page and go on answering: everything is sent once the connection is back. The clock follows the school's server, not your device, and keeps running while you are offline.
+
 The quiz's start page tells you how it runs before you begin:
 
 - **An access code.** Your teacher gives it out, usually in the room. Type it when you choose **Start quiz**.

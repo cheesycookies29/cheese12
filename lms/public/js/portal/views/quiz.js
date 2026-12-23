@@ -11,6 +11,7 @@ import { richText } from './classes.js';
 import { integrityFields, readIntegrity, wireIntegrity, integritySummary, integrityNotice, watchAttempt, fullScreenReminder, startAttempt, leaveLogCard, showOwnLeaveLog } from './quiz-integrity.js';
 import { rubricGrid, readMarks, watchMarks, rubricPreview } from './rubrics.js';
 import { rubricTotal } from '/shared/rubric.js';
+import { createSaver, createClock } from '../quiz-saver.js';
 
 const TYPE_LABELS = { single: 'One answer', multiple: 'Several answers', truefalse: 'True or false', short: 'Short answer', essay: 'Essay (you score it)' };
 const SHOW_LABELS = { immediately: 'Right after they submit', after_close: 'After the quiz closes', never: 'Never (score only)' };
@@ -104,7 +105,7 @@ export async function quizEditView(el, { id, classId }) {
     mount(box, html`${state.map((x, i) => html`<section class="q-card q-edit" data-i="${i}">
       <header><span class="qn">Q${i + 1}</span>
         <select data-f="type" aria-label="Type of question ${i + 1}" style="width:auto">${Object.entries(TYPE_LABELS).map(([t, l]) => html`<option value="${t}" ${t === x.type ? 'selected' : ''}>${l}</option>`)}</select>
-        <label class="inline">Points <input type="number" data-f="points" min="0.5" max="100" step="0.5" value="${x.points}" style="width:80px" /></label>
+        <label class="inline">Points <input type="number" data-f="points" min="0.01" max="100" step="any" value="${x.points}" style="width:80px" /></label>
         ${pools.length ? html`<label class="inline">Pool <select data-f="pool" style="width:auto"><option value="">None (everyone gets it)</option>${pools.map((p) => html`<option value="${p.id}" ${p.id === x.pool ? 'selected' : ''}>${p.name || 'Pool'}</option>`)}</select></label>` : ''}
         <span class="spacer"></span>
         <button type="button" class="icon-btn" data-act="up" ${i === 0 ? 'disabled' : ''} aria-label="Move up">${icon('up', 16)}</button>
@@ -310,9 +311,11 @@ POINTS: 10</pre><p class="hint">One letter: one answer. Several letters: several
 // ----- Quiz page -----
 export async function quizView(el, { id }) {
   const q = await api.get(`/api/quizzes/${id}`);
+  const clock = createClock(); // the server's time, from this answer on
+  clock.set({ serverNow: q.serverNow, deadline: q.current?.deadline });
   const cls = await api.get(`/api/classes/${q.sectionId}`);
   if (q.questions) return teacherQuiz(el, q, cls);
-  if (q.current) return takeQuiz(el, q, cls);
+  if (q.current) return takeQuiz(el, q, cls, clock);
   return quizIntro(el, q, cls);
 }
 
@@ -372,7 +375,7 @@ function quizIntro(el, q, cls) {
           ${detailsList(q)}
           <div class="actions" style="margin-top:18px">
             ${canStart ? html`<button class="btn primary big" id="start">${icon('play', 18)} ${submitted.length ? 'Start another attempt' : 'Start quiz'}</button>` : ''}
-            ${!q.open ? html`<span class="badge ${q.opensAt && !submitted.length ? 'gray' : 'red'}">${q.opensAt && new Date(`${q.opensAt}:00`) > new Date() ? `Opens ${fmtDateTime(q.opensAt)}` : 'Closed'}</span>` : ''}
+            ${!q.open ? html`<span class="badge ${q.opensAt && !submitted.length ? 'gray' : 'red'}">${q.opensAt && new Date(`${q.opensAt}:00`) > new Date(q.serverNow) ? `Opens ${fmtDateTime(q.opensAt)}` : 'Closed'}</span>` : ''}
             ${q.open && q.attemptsLeft === 0 ? html`<span class="badge gray">No attempts left</span>` : ''}
           </div>
           ${canStart && q.quiz.timeLimit ? html`<p class="hint" style="margin-top:10px">The clock starts when you start the quiz and keeps running if you close the page. Answers save as you go, and the quiz submits itself when time is up.</p>` : ''}
@@ -401,7 +404,7 @@ function quizIntro(el, q, cls) {
   });
 }
 
-function takeQuiz(el, q, cls) {
+function takeQuiz(el, q, cls, clock) {
   const at = q.current;
   const answers = { ...at.answers };
   const qs = at.questions;
@@ -409,7 +412,6 @@ function takeQuiz(el, q, cls) {
     const v = answers[x.id];
     return Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && v !== '';
   };
-  const deadline = new Date(at.deadline).getTime();
   const timed = Boolean(q.quiz.timeLimit || q.dueAt);
   // One question at a time (LMS-PL-14). locked: no going back, so the server sent only the question the
   // student is on (at.position says which of how many); otherwise all are here and one is shown.
@@ -446,8 +448,6 @@ function takeQuiz(el, q, cls) {
 
   const form = el.querySelector('#answers');
   const saveState = el.querySelector('#save-state');
-  let pending = null;
-  let saving = Promise.resolve();
   let done = false;
   let moving = false; // Next was pressed and is being saved
   const read = (x) => {
@@ -459,25 +459,29 @@ function takeQuiz(el, q, cls) {
     if (x.type === 'single') return form.querySelector(`input[name="${x.id}"]:checked`)?.value ?? null;
     return form.querySelector(`[name="${x.id}"]`).value;
   };
-  const save = (submit = false, next = false) => {
-    clearTimeout(pending);
-    for (const x of qs) answers[x.id] = read(x);
-    saveState.textContent = submit ? 'Submitting…' : 'Saving…';
-    saving = saving.then(() => api.put(`/api/attempts/${at.id}`, { answers, submit, ...(next ? { next: true, at: first } : {}) })).then(
-      () => (saveState.textContent = 'All answers saved.'),
-      (err) => {
-        saveState.textContent = err.message;
-        if (/Time is up|already been submitted/.test(err.message)) finish(err.message);
-        else throw err;
-      },
-    );
-    return saving;
-  };
+  let timeUp = false; // the clock ran out and the server is being asked
+  const saver = createSaver({
+    body: () => {
+      for (const x of qs) answers[x.id] = read(x);
+      return { answers };
+    },
+    send: (body) => api.put(`/api/attempts/${at.id}`, body, { timeout: 15000 }),
+    onState: (state, words) => {
+      saveState.textContent = words;
+      saveState.classList.toggle('bad', state === 'failed');
+    },
+    onSaved: (res, how) => {
+      clock.set(res); // the teacher may have given more time, or closed the quiz earlier
+      if (res.submittedAt) finish(how.timeUp ? 'Time is up. Your answers were submitted.' : 'Submitted. Well done!');
+      else if (how.timeUp) timeUp = false;
+    },
+    onEnded: (message) => finish(message),
+  });
   // Stops the clock and the watching; safe to call more than once.
   let stopWatching = () => {};
   const teardown = () => {
     clearInterval(tick);
-    clearTimeout(pending);
+    saver.stop();
     window.removeEventListener('beforeunload', beforeUnload);
     stopWatching();
     stopWatching = () => {};
@@ -494,9 +498,7 @@ function takeQuiz(el, q, cls) {
       const v = read(qs[i]);
       return Array.isArray(v) ? v.length > 0 : v !== null && v !== '';
     })()));
-    saveState.textContent = 'Unsaved changes…';
-    clearTimeout(pending);
-    pending = setTimeout(() => save().catch(() => {}), 900);
+    saver.changed();
   });
   // One question at a time: show question i (all of them are on the page, the others hidden).
   const show = (i) => {
@@ -520,7 +522,7 @@ function takeQuiz(el, q, cls) {
     if (blank && !(await confirmDialog('You have not answered this question, and you cannot come back to it. Go to the next question?', { confirmLabel: 'Next question', danger: false, title: 'No answer yet' }))) return;
     moving = true;
     try {
-      await save(false, true);
+      await saver.save({ next: true, at: first });
       if (done) return;
       done = true; // this screen is replaced: nothing more to save from it
       teardown();
@@ -544,16 +546,18 @@ function takeQuiz(el, q, cls) {
     const message = ahead ? `You are on question ${first + 1} of ${count}. The ${ahead} question${ahead === 1 ? '' : 's'} you have not reached will be left unanswered. Submit anyway?`
       : left ? `${left} question${left === 1 ? ' is' : 's are'} unanswered. Submit anyway?` : 'Submit your answers? You cannot change them afterwards.';
     if (!(await confirmDialog(message, { confirmLabel: 'Submit', danger: false, title: 'Submit quiz' }))) return;
-    await save(true).then(() => finish('Submitted. Well done!'), (err) => toast(err.message, 'error'));
+    await saver.save({ submit: true }).catch((err) => toast(err.message, 'error'));
   });
   const timer = el.querySelector('#timer');
   const tick = setInterval(() => {
-    if (!timer) return;
-    const ms = deadline - Date.now();
+    if (!timer || timeUp) return;
+    const ms = clock.left();
     if (ms <= 0) {
+      // The server decides: it submits, or answers with the time that is really left.
+      timeUp = true;
       timer.textContent = '0:00';
-      save(true).then(() => finish('Time is up. Your answers were submitted.'), () => finish('Time is up.'));
-      return clearInterval(tick);
+      saver.save({ submit: true, timeUp: true }).catch(() => {}); // tried again until it arrives
+      return;
     }
     const s = Math.floor(ms / 1000);
     const h = Math.floor(s / 3600);
@@ -561,7 +565,7 @@ function takeQuiz(el, q, cls) {
     timer.classList.toggle('low', ms < 60000);
   }, 1000);
   const beforeUnload = (e) => {
-    if (saveState.textContent !== 'All answers saved.') e.preventDefault();
+    if (saver.unsaved()) e.preventDefault();
   };
   window.addEventListener('beforeunload', beforeUnload);
   // Full screen (asked, never forced) and, where the school and the teacher switched it on, the page-leave log.
@@ -569,7 +573,8 @@ function takeQuiz(el, q, cls) {
   // Going to another page of Learn ends this screen (the shell calls the function returned below; a
   // screen drawn again from inside, after Next or Submit, is ended by this listener instead).
   const leave = () => {
-    if (!done) save().catch(() => {}); // leaving the page keeps the answers
+    // Leaving the page keeps the answers.
+    if (!done && saver.unsaved()) saver.save().catch((err) => toast(`Your last answers were not saved: ${err.status ? err.message : 'no connection.'}`, 'error'));
     done = true;
     teardown();
   };
@@ -625,7 +630,7 @@ export async function attemptGradeView(el, { id }) {
       <div class="card" style="margin:-6px 0 14px;padding:12px 16px">
         ${x.rubric ? html`<div style="margin-bottom:10px"><strong>${x.rubric.title}</strong> <span class="muted small" data-sum="${x.id}"></span></div>${rubricGrid(x.rubric, { name: `rb-${x.id}`, marks: attempt.rubricMarks?.[x.id] || null })}<div style="height:10px"></div>` : ''}
         <div class="grid">
-        <label class="field"><span>Score for Q${i + 1} (out of ${x.points})</span><input type="number" name="s-${x.id}" min="0" max="${x.points}" step="0.5" value="${attempt.manualScores?.[x.id] ?? attempt.itemScores?.[x.id] ?? ''}" placeholder="${x.type === 'essay' ? 'Score this answer' : ''}" /></label>
+        <label class="field"><span>Score for Q${i + 1} (out of ${x.points})</span><input type="number" name="s-${x.id}" min="0" max="${x.points}" step="any" value="${attempt.manualScores?.[x.id] ?? attempt.itemScores?.[x.id] ?? ''}" placeholder="${x.type === 'essay' ? 'Score this answer' : ''}" /></label>
         <label class="field span-2"><span>Feedback</span><input name="f-${x.id}" value="${attempt.feedback?.[x.id] || ''}" /></label>
       </div></div>`)}
       <div class="actions end"><a class="btn" href="#/quizzes/${quiz.id}/results">Back</a><button class="btn primary" type="submit">Save scores</button></div>

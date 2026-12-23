@@ -9,6 +9,12 @@ order: 2
 
 ## December 2026
 
+### Quizzes that hold up to a weak connection (23 December)
+- **A dropped connection no longer stops a quiz from saving.** ATLAS says **Not saved yet**, tries again by itself and sends everything once the connection is back; **Submit** works again too. See [Student](student).
+- **The clock follows the server,** so a computer with a wrong clock no longer ends a quiz early or shows too much time.
+- **More time, or an earlier close:** changing **Closes** or the time limit now also applies to students already taking the quiz, and the correct answers stay hidden from a student who still has an attempt open. See [Teacher](teacher).
+- **Scores with decimals:** an essay can be scored on an attempt whose automatic scores have decimals, such as 1.33.
+
 ### Buttons that answer, and room for long names (23 December)
 - **Pressing:** a button gives a little when you press it, and a link or a row dims, so you see at once that ATLAS took it. On phones and tablets a colour no longer stays on what you tapped, and long dialogs fit the part of the screen that shows, with their title and buttons in view.
 - **Long names, titles and file names** break onto the next line instead of pushing the page sideways. Wide lists (students, curricula, grade sheets, leave requests) scroll inside their card, and so do wide forms on a phone.

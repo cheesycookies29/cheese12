@@ -150,7 +150,7 @@ function teacherPart(el, a, redraw) {
         ${s.link ? html`<p><a href="${s.link}" target="_blank" rel="noopener">${s.link}</a></p>` : ''}
         ${a.rubric ? html`<div><strong>${a.rubric.title}</strong> <span class="muted small" id="rubric-sum"></span></div>${rubricGrid(a.rubric, { name: 'rb', marks: s.rubricMarks?.score === s.score ? s.rubricMarks : null })}` : ''}
         <div class="grid two">
-          <label class="field"><span>Score (out of ${a.points})</span><input type="number" name="score" min="0" max="${a.points}" step="0.5" value="${s.score ?? ''}" />${a.rubric ? html`<span class="hint">Filled in from the levels you choose.</span>` : ''}</label>
+          <label class="field"><span>Score (out of ${a.points})</span><input type="number" name="score" min="0" max="${a.points}" step="any" value="${s.score ?? ''}" />${a.rubric ? html`<span class="hint">Filled in from the levels you choose.</span>` : ''}</label>
           <label class="field check" style="align-self:end"><input type="checkbox" name="andNext" ${next() ? 'checked' : 'disabled'} /> <span>Then open the next one to grade</span></label>
         </div>
         <span class="hint">Leave the score blank to return the work so the student can hand it in again.</span>
@@ -191,7 +191,7 @@ function scoresDialog(a, redraw) {
     wide: true,
     body: html`${a.roster.length ? html`<div class="scroll-x"><table class="table compact" id="score-grid"><thead><tr><th>Student</th><th>${a.inClass ? '' : 'Handed in'}</th><th class="score-cell">Score</th></tr></thead>
       <tbody>${a.roster.map((r) => html`<tr><td><strong>${r.name}</strong><small>${r.studentNo}</small></td><td>${a.inClass ? '' : r.handedIn ? html`<span class="badge blue">Handed in</span>` : html`<span class="muted small">—</span>`}</td>
-        <td class="score-cell"><input class="grade-input" type="number" min="0" max="${a.points}" step="0.5" name="${r.id}" value="${r.score ?? ''}" aria-label="Score for ${r.name}" /></td></tr>`)}</tbody></table></div>` : empty('No students yet')}`,
+        <td class="score-cell"><input class="grade-input" type="number" min="0" max="${a.points}" step="any" name="${r.id}" value="${r.score ?? ''}" aria-label="Score for ${r.name}" /></td></tr>`)}</tbody></table></div>` : empty('No students yet')}`,
     submitLabel: 'Save scores',
     async onSubmit(form) {
       const scores = Object.fromEntries([...form.querySelectorAll('.grade-input')].map((i) => [i.name, i.value]));
