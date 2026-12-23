@@ -152,7 +152,7 @@ Only the office's balance can be moved, never what it has already obligated. All
 2. Open the request. Check the payee, the particulars, Box A, and each charge in the **Status of obligation** table: the PAP, the UACS object code, the allotment and the amount requested. To see the allotment's balance, open **Budget & allotments** in another tab.
 3. Choose **Certify and obligate (Box B)**, set the date and choose **Obligate**.
 
-The request is numbered (ORS for fund 01, BURS for the others) and shows *Obligated*. If an allotment does not have enough left, ATLAS says *Not enough allotment…* with the balance, and nothing is obligated. The request can also be refused if the allotment is dated after it or is for another fund or year.
+The request is numbered (ORS for fund 01, BURS for the others) and shows *Obligated*. If an allotment does not have enough left, ATLAS says *Not enough allotment…* with the balance, and nothing is obligated. The request can also be refused if the allotment is dated after it or is for another fund or year. The date cannot be in a month the accountant has closed (those obligations were already reported) or in the future.
 
 When the allotment is distributed to the offices, the request also shows **The office's allocation**: the office's share, what it has obligated, its balance and this request's amount. The Box B window repeats it. If the share does not cover the request, a red note says by how much, and Box B is refused with *Not enough in the office's allocation…*. Allocate more to the office, or move some from another office, then obligate.
 
@@ -173,7 +173,7 @@ Under the request, **Routing** records the papers' route: choose **Received…**
 1. Open the obligated ORS/BURS and choose **Adjust**.
 2. Pick the line, enter the amount (negative to reduce) and the reason, and choose **Adjust**.
 
-The adjustment is listed under **Adjustments** on the request and counted in the quarter it was made. An obligation can never be reduced below what is already paid, and an increase must fit the allotment and, when it is distributed, the office's balance. To cancel an obligated request, choose **Cancel request…**; this is only possible while no voucher is charged to it.
+The adjustment is listed under **Adjustments** on the request and counted in the quarter it was made. An obligation can never be reduced below what is already paid, and an increase must fit the allotment and, when it is distributed, the office's balance. An allotment of a year that is over takes no increase, unless it is a continuing one: charge the rest to this year's allotment on a new request. A reduction is still accepted. To cancel an obligated request, choose **Cancel request…**; this is only possible while no voucher is charged to it.
 
 ### Obligate payroll from ATLAS People
 

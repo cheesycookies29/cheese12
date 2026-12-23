@@ -24,6 +24,8 @@ import { xlsx, XLSX_TYPE } from './xlsx.js';
 
 export const MDS_CODES = ['10104040', '10104050', '10104060'];
 export const bankKind = (b) => (b.kind === 'mds' || b.kind === 'commercial' ? b.kind : MDS_CODES.includes(b.code) ? 'mds' : 'commercial');
+// The demo's MDS sub-account (addCashReportsDemo); finance-demo.js knows it by these values too.
+export const DEMO_MDS = { name: 'DBP Naga Branch – MDS sub-account', number: '0731-0021-90', fund: '01', code: '10104040', kind: 'mds' };
 export const BANK_KINDS = [['mds', 'Government servicing bank – MDS sub-account'], ['commercial', 'Commercial or other bank account']];
 // The fields of the ACIC that CBSUA asked to remove (PL-47–PL-50). Each can be left off the print only
 // under a recorded written agreement of the COA auditor and the bank.
@@ -683,7 +685,7 @@ export function registerCashReportRoutes(route, fx) {
 export function addCashReportsDemo(data, { A, C, today }) {
   const s = A.get('/api/finance/settings');
   A.put('/api/finance/settings', {
-    bankAccounts: [...s.bankAccounts.map((b) => ({ ...b, kind: bankKind(b) })), { name: 'DBP Naga Branch – MDS sub-account', number: '0731-0021-90', fund: '01', code: '10104040', kind: 'mds' }],
+    bankAccounts: [...s.bankAccounts.map((b) => ({ ...b, kind: bankKind(b) })), { ...DEMO_MDS }],
     notedByOffice: s.offices.some((o) => o.code === 'ADM') ? 'ADM' : '',
   });
   const mdsChecks = () => data.finDvs.filter((d) => d.demo !== false && d.fund === '01' && d.mode === 'check' && d.status === 'paid' && d.checkNo);

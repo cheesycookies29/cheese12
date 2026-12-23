@@ -13,7 +13,7 @@ import { depreciation, round2 } from '../shared/finance.js';
 import { addSemiDemo } from './finance-semi.js';
 import { addRfqDemo } from './finance-rfq.js';
 import { statementsDemo } from './finance-statements.js';
-import { addCashReportsDemo } from './finance-cash-reports.js';
+import { addCashReportsDemo, DEMO_MDS } from './finance-cash-reports.js';
 import { addPlanningDemo, addRealignmentDemo } from './finance-planning-demo.js';
 import { addOfficesDemo, addThisMonthDemo } from './finance-demo-more.js';
 
@@ -26,12 +26,107 @@ FIN_ARRAYS.push('finCashFlowMap', 'finFsNotes'); // financial statements (financ
 FIN_ARRAYS.push('finCashReports', 'finAcicAgreements'); // Cash reports (server/finance-cash-reports.js)
 FIN_ARRAYS.push('finAttachments', 'finRouting'); // server/finance-routing.js (its files are removed by its own removeDemo)
 
+// What the demo writes into Finance settings.
+const demoSettings = (data, Y) => ({
+  entity: { name: data.settings.schoolName, agencyCode: '08 099 0000000', address: 'San Jose, Pili, Camarines Sur 4418', tin: '000-123-456-000' },
+  fiscalYear: Y,
+  funds: ['01', '05', '07'],
+  offices: [
+    { code: 'OP', name: 'Office of the President', head: 'Dr. Alicia Bautista' }, { code: 'ADM', name: 'Administrative Services', head: 'Mr. Ronaldo Pascual' },
+    { code: 'ACCT', name: 'Accounting Office', head: 'Ms. Teresita Lopez, CPA' }, { code: 'REG', name: 'Office of the Registrar', head: 'Ms. Rosa Villanueva' },
+    { code: 'CCS', name: 'College of Computing Studies', head: 'Dr. Elena Cruz' }, { code: 'CA', name: 'College of Agriculture', head: 'Dr. Ramon Villareal' },
+    { code: 'CBM', name: 'College of Business and Management', head: 'Dr. Liza Gonzales' }, { code: 'LIB', name: 'Library', head: 'Mr. Nestor Abello' },
+  ],
+  paps: [
+    { code: '100000100001000', name: 'General Administration and Support Services' }, { code: '310100100001000', name: 'Higher Education Program' },
+    { code: '320100100001000', name: 'Research Program' }, { code: '330100100001000', name: 'Technical Advisory Extension Program' },
+  ],
+  bankAccounts: [{ name: 'Bureau of the Treasury (agency deposit)', number: 'BTr-0499-001', fund: '01', code: '10104010' }, { name: 'LANDBANK Pili Branch', number: '0352-1047-88', fund: '05', code: '10102020' }, { name: 'LANDBANK Pili Branch (trust)', number: '0352-1047-96', fund: '07', code: '10102020' }],
+  revenueItems: [
+    { name: 'Free Higher Education billing (CHED-UniFAST)', code: '40202010', amount: 0, fund: '05' }, { name: 'Certification fee', code: '40201040', amount: 50, fund: '05' },
+    { name: 'Transcript of records', code: '40201040', amount: 150, fund: '05' }, { name: 'Entrance examination fee', code: '40202030', amount: 200, fund: '05' },
+    { name: 'Dormitory fee', code: '40202130', amount: 1500, fund: '05' }, { name: 'Canteen rental', code: '40202050', amount: 20000, fund: '05' },
+    { name: 'Sale of farm produce', code: '40202160', amount: 0, fund: '05' },
+    // Students' fees, collected on orders of payment (server/fees-demo.js): example items.
+    { name: 'Tuition fee', code: '40202010', amount: 0, fund: '05' }, { name: 'Laboratory fee', code: '40202010', amount: 0, fund: '05' },
+    { name: 'Miscellaneous fees', code: '40202010', amount: 0, fund: '05' }, { name: 'Other school fees', code: '40202010', amount: 0, fund: '05' },
+    { name: 'Uniforms and kits', code: '40202160', amount: 0, fund: '05' },
+  ],
+  signatories: {
+    head: { name: 'Dr. Alicia M. Bautista', title: 'University President' }, accountant: { name: 'Teresita D. Lopez, CPA', title: 'Chief Accountant' },
+    budget: { name: 'Ramil C. Ortega', title: 'Budget Officer III' }, cashier: { name: 'Lorna P. Esguerra', title: 'Cashier III' },
+    supply: { name: 'Edgar T. Manalo', title: 'Supply Officer III' }, inspector: { name: 'Engr. Paolo R. Sison', title: 'Chair, Inspection Committee' },
+  },
+});
+
+// ----- Finance settings, and the demo's part of them -----
+// The demo fills in Finance settings to work with. finDemoBackup keeps the settings from before it (settings)
+// and as it left them (wrote), so taking the demo out puts back only what nobody has changed since: an entity
+// name, a signatory or a bank account the school typed while the demo was there stays.
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const plain = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
+const keyOf = (x) => (plain(x) ? x.id || x.code || x.name : typeof x === 'object' ? JSON.stringify(x) : x);
+const inList = (list, x) => (list || []).find((y) => keyOf(y) === keyOf(x));
+// before: the settings before the demo; wrote: as the demo left them; now: as they are; used(x): a real record uses this entry.
+export function withoutDemo(before, wrote, now, used = () => false) {
+  if (Array.isArray(now) && Array.isArray(wrote || [])) {
+    const kept = now.filter((x) => inList(before, x) || !inList(wrote, x) || !same(inList(wrote, x), x) || used(x))
+      .map((x) => (inList(before, x) && same(inList(wrote, x), x) ? inList(before, x) : x));
+    // An entry the demo had replaced comes back; one deleted since the demo stays deleted.
+    const back = [...(before || []).filter((x) => !inList(now, x) && !inList(wrote, x)), ...kept];
+    return before || back.length ? back : undefined;
+  }
+  if (same(wrote, now) && !plain(before)) return before;
+  if (plain(now) && plain(wrote)) {
+    const out = {};
+    for (const k of new Set([...Object.keys(before || {}), ...Object.keys(now)])) {
+      const v = withoutDemo(before?.[k], wrote[k], now[k], used);
+      if (v !== undefined) out[k] = v;
+    }
+    return out;
+  }
+  return same(wrote, now) ? before : now;
+}
+// The school's own settings stay in use while the demo is loaded: its lists are added to the demo's (an office
+// its records use cannot go), and a real voucher never prints the demo's names where the school has given its own.
+const LISTS = { offices: 'code', paps: 'code', bankAccounts: 'id', revenueItems: 'id' };
+function withOwn(demo, before) {
+  const lists = Object.fromEntries(Object.entries(LISTS).map(([k, id]) => {
+    const own = before[k] || [];
+    return [k, [...demo[k].map((x) => (x[id] && own.find((y) => y[id] === x[id])) || x), ...own.filter((y) => !demo[k].some((x) => x[id] === y[id]))]];
+  }));
+  return structuredClone({ ...demo, ...lists, funds: [...new Set([...demo.funds, ...(before.funds || [])])].sort() });
+}
+function ownNames(before, settings) {
+  for (const k of ['entity', 'signatories']) {
+    for (const [f, v] of Object.entries(before[k] || {})) if (plain(v) ? v.name : v) settings[k][f] = structuredClone(v);
+  }
+}
+// A demo added before ATLAS kept `wrote`: its entries are known by what the demo writes; the rest counts as the demo's.
+function wroteThen(data) {
+  const now = data.finSettings;
+  const demo = demoSettings(data, now.fiscalYear);
+  demo.bankAccounts.push(DEMO_MDS);
+  const list = (k) => (now[k] || []).filter((x) => demo[k].some((y) => Object.keys(y).every((f) => same(y[f], x[f]))));
+  return {
+    ...now, entity: { ...now.entity, ...demo.entity }, signatories: { ...now.signatories, ...demo.signatories },
+    offices: list('offices'), paps: list('paps'), bankAccounts: list('bankAccounts'), revenueItems: list('revenueItems'),
+  };
+}
+// Called once everything the demo does is done (server/api.js), and at the end of addFinanceDemo.
+export function rememberDemoSettings(data) {
+  if (data.finDemoBackup) data.finDemoBackup.wrote = structuredClone(data.finSettings);
+}
+
 export function removeFinanceDemo(data) {
   for (const k of FIN_ARRAYS) data[k] = (data[k] || []).filter((x) => !x.demo);
   if (data.finDemoBackup) {
-    const onlyDemo = FIN_ARRAYS.every((k) => k === 'finAudit' || !data[k].length);
-    data.finSettings = data.finDemoBackup.settings;
-    if (onlyDemo) data.finCounters = data.finDemoBackup.counters;
+    const { settings, counters, wrote = wroteThen(data) } = data.finDemoBackup;
+    const real = FIN_ARRAYS.filter((k) => k !== 'finAudit').flatMap((k) => data[k]);
+    const text = real.length ? JSON.stringify(real) : '';
+    const used = (x) => [x?.id, x?.code, typeof x === 'string' ? x : null].some((v) => v && text.includes(`"${v}"`));
+    data.finSettings = withoutDemo(settings, wrote, data.finSettings, used);
+    if (!real.length) data.finCounters = counters;
     delete data.finDemoBackup;
   }
 }
@@ -89,37 +184,7 @@ export function addFinanceDemo(data, ctx) {
   const userBy = (username, name) => data.users.find((u) => u.demo && (u.username === username || u.name === name));
 
   // ----- Finance settings -----
-  const s = A.put('/api/finance/settings', {
-    entity: { name: data.settings.schoolName, agencyCode: '08 099 0000000', address: 'San Jose, Pili, Camarines Sur 4418', tin: '000-123-456-000' },
-    fiscalYear: Y,
-    funds: ['01', '05', '07'],
-    offices: [
-      { code: 'OP', name: 'Office of the President', head: 'Dr. Alicia Bautista' }, { code: 'ADM', name: 'Administrative Services', head: 'Mr. Ronaldo Pascual' },
-      { code: 'ACCT', name: 'Accounting Office', head: 'Ms. Teresita Lopez, CPA' }, { code: 'REG', name: 'Office of the Registrar', head: 'Ms. Rosa Villanueva' },
-      { code: 'CCS', name: 'College of Computing Studies', head: 'Dr. Elena Cruz' }, { code: 'CA', name: 'College of Agriculture', head: 'Dr. Ramon Villareal' },
-      { code: 'CBM', name: 'College of Business and Management', head: 'Dr. Liza Gonzales' }, { code: 'LIB', name: 'Library', head: 'Mr. Nestor Abello' },
-    ],
-    paps: [
-      { code: '100000100001000', name: 'General Administration and Support Services' }, { code: '310100100001000', name: 'Higher Education Program' },
-      { code: '320100100001000', name: 'Research Program' }, { code: '330100100001000', name: 'Technical Advisory Extension Program' },
-    ],
-    bankAccounts: [{ name: 'Bureau of the Treasury (agency deposit)', number: 'BTr-0499-001', fund: '01', code: '10104010' }, { name: 'LANDBANK Pili Branch', number: '0352-1047-88', fund: '05', code: '10102020' }, { name: 'LANDBANK Pili Branch (trust)', number: '0352-1047-96', fund: '07', code: '10102020' }],
-    revenueItems: [
-      { name: 'Free Higher Education billing (CHED-UniFAST)', code: '40202010', amount: 0, fund: '05' }, { name: 'Certification fee', code: '40201040', amount: 50, fund: '05' },
-      { name: 'Transcript of records', code: '40201040', amount: 150, fund: '05' }, { name: 'Entrance examination fee', code: '40202030', amount: 200, fund: '05' },
-      { name: 'Dormitory fee', code: '40202130', amount: 1500, fund: '05' }, { name: 'Canteen rental', code: '40202050', amount: 20000, fund: '05' },
-      { name: 'Sale of farm produce', code: '40202160', amount: 0, fund: '05' },
-      // Students' fees, collected on orders of payment (server/fees-demo.js): example items.
-      { name: 'Tuition fee', code: '40202010', amount: 0, fund: '05' }, { name: 'Laboratory fee', code: '40202010', amount: 0, fund: '05' },
-      { name: 'Miscellaneous fees', code: '40202010', amount: 0, fund: '05' }, { name: 'Other school fees', code: '40202010', amount: 0, fund: '05' },
-      { name: 'Uniforms and kits', code: '40202160', amount: 0, fund: '05' },
-    ],
-    signatories: {
-      head: { name: 'Dr. Alicia M. Bautista', title: 'University President' }, accountant: { name: 'Teresita D. Lopez, CPA', title: 'Chief Accountant' },
-      budget: { name: 'Ramil C. Ortega', title: 'Budget Officer III' }, cashier: { name: 'Lorna P. Esguerra', title: 'Cashier III' },
-      supply: { name: 'Edgar T. Manalo', title: 'Supply Officer III' }, inspector: { name: 'Engr. Paolo R. Sison', title: 'Chair, Inspection Committee' },
-    },
-  });
+  const s = A.put('/api/finance/settings', withOwn(demoSettings(data, Y), data.finDemoBackup.settings));
   const fee = (name) => s.revenueItems.find((r) => r.name.startsWith(name)).id;
   const bank05 = s.bankAccounts.find((b) => b.fund === '05').id;
 
@@ -448,4 +513,6 @@ export function addFinanceDemo(data, ctx) {
   for (const k of FIN_ARRAYS) for (const x of data[k]) if (!before[k].has(x.id)) x.demo = true;
   // Requests and RFQs are listed newest first: each was made on its own day, not all at once now.
   for (const k of ['finPrs', 'finRfqs']) for (const x of data[k]) if (x.demo && x.date) x.createdAt = new Date(`${x.date}T09:00:00`).toISOString();
+  ownNames(data.finDemoBackup.settings, data.finSettings);
+  rememberDemoSettings(data);
 }

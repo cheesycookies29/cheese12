@@ -86,6 +86,8 @@ export function registerCashRoutes(route, fx) {
     const gross = fx.money(body.gross ?? existing?.gross, 'Amount (gross)');
     const nature = kind === 'advance' ? 'none' : NATURES.some(([k]) => k === body.nature) ? body.nature : existing?.nature || payee.nature || 'none';
     const orsId = body.orsId !== undefined ? body.orsId || null : existing?.orsId || null;
+    // Its cancelled check is on that obligation's record of payments.
+    if (existing?.voided?.length && orsId !== (existing.orsId || null)) fail('A check of this voucher was cancelled, so it stays on its obligation request. Cancel the voucher and prepare a new one instead.');
     const iarId = body.iarId !== undefined ? body.iarId || null : existing?.iarId || null;
     const advanceType = kind === 'advance' ? (ADVANCE_TYPES.some(([k]) => k === body.advanceType) ? body.advanceType : existing?.advanceType || 'opex') : null;
     let charges = [];
@@ -322,8 +324,9 @@ export function registerCashRoutes(route, fx) {
     const date = fx.date(body.date || fx.today());
     const certified = fx.cashReports.watch(date);
     const rev = fx.reverseJournal(fx.byId(D().finJournals, d.journalId), user, `Check ${d.checkNo} ${reason}`, date);
+    // charges: what the payment took from each obligation line, for the budget reports (finance-budget.js paymentsOf).
     // on: the day it was cancelled; amount and bankId: what the Report of Checks Issued and the ACIC show for it.
-    d.voided = [...(d.voided || []), { checkNo: d.checkNo, date: d.paidDate, reason, by: user.name, on: rev.date, amount: d.net, bankId: d.bankId || null }];
+    d.voided = [...(d.voided || []), { checkNo: d.checkNo, date: d.paidDate, reason, by: user.name, on: rev.date, amount: d.net, bankId: d.bankId || null, charges: structuredClone(d.charges || []) }];
     Object.assign(d, { status: 'approved', paidDate: null, checkNo: '', journalId: null, receipt: null });
     certified();
     fx.audit(user, `Voided payment of DV ${d.no}: ${reason}`, { kind: 'dv', ref: d.id });

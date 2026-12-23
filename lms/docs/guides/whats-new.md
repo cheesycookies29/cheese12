@@ -9,6 +9,11 @@ order: 2
 
 ## December 2026
 
+### Year-end books, and your own work beside the demo school (23 December)
+- **Checks cancelled after the month they were paid:** the budget reports (SAAODB, RAOD, aging) keep the payment in its own month and count the cancellation in the month it is dated, as FAR No. 4 does. Cancelling a December check in January no longer changes December's reports. See [Accountant](accountant).
+- **Obligations follow the closed months:** Box B refuses a date in a closed month or a day still to come, and an obligation cannot be increased from an allotment of a year that is over, unless it is a continuing one. See [Budget officer](budget-officer).
+- **The demo school keeps out of your records:** Finance settings you change while the demo is loaded stay when it is refreshed or removed, and your own names stay on vouchers and reports. If your own students, classes or fee records are inside the demo school, ATLAS lists them and asks before anything of yours is removed. See [Administrator](admin).
+
 ### Payroll at the end of a period (23 December)
 - **The last pay of someone who leaves:** a payroll run now includes everyone in service during its period. Someone who left is paid for the work days up to their last day, with no absences after it. A completed clearance closes the record the day *after* the last day, so the person can still clock in on it. See [HR](hr) and [Payroll](payroll).
 - **Runs made before the period ends:** days still to come are no longer counted as absences. Finalizing before the period ends asks for a reason, which is kept with the run. See [Payroll](payroll).

@@ -38,7 +38,7 @@ import { registerEnrollmentRoutes } from './enrollment.js';
 import { registerAdminRoutes, validateUserFields } from './admin.js';
 import { registerClassroomRoutes } from './classroom.js';
 import { registerEvaluationExport } from './evaluation-export.js';
-import { addDemo, removeDemo, demoStatus, keptFromDemo } from './demo.js';
+import { addDemo, removeDemo, demoStatus, keptFromDemo, guardDemo } from './demo.js';
 import { emptyData, writeBackupFile, writeJsonFile } from './db.js';
 import { createFileStore } from './files.js';
 import { registerNewsRoutes } from './news.js';
@@ -82,7 +82,7 @@ import { registerCloudflareRoutes } from './cloudflare.js';
 import { registerFinanceRoutes } from './finance.js';
 import { registerConfigRoutes } from './config.js';
 import { registerCalendarRoutes } from './calendar.js';
-import { addFinanceDemo, removeFinanceDemo } from './finance-demo.js';
+import { addFinanceDemo, removeFinanceDemo, rememberDemoSettings } from './finance-demo.js';
 import { linkHrisDemoAccounts } from './hris-demo.js';
 import { registerChatRoutes, addChatDemo, removeChatDemo, restoreChat } from './chat.js';
 import { notify, registerNotificationRoutes, restoreNotifications, addNotificationsDemo, removeNotificationsDemo, fmtDay } from './notifications.js';
@@ -853,7 +853,8 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     return { ok: true, unreadablePasswords: unreadable, droppedTwoFactor, keptCopy: copy ? `backups/${copy}` : null, sha256: incoming.sha256 };
   }, { audit: false });
   route('GET', '/api/admin/demo', 'admin:data.manage', () => demoStatus(db.data));
-  route('POST', '/api/admin/demo', 'admin:data.manage', () => {
+  route('POST', '/api/admin/demo', 'admin:data.manage', ({ query }) => {
+    guardDemo(db.data, query.withMine === '1'); // the school's own records inside the demo: refused, nothing changed
     // Making the demo school runs real routes (Finance's), which notify; those go, and the demo
     // accounts get a set of their own instead (demo: true, removed with the demo).
     const before = new Set((db.data.notifications || []).map((n) => n.id));
@@ -869,6 +870,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     addFinanceDemo(db.data, ctx);
     linkHrisDemoAccounts(db.data); // the dean's and the Finance officers' accounts to their employee records (made by the HRIS demo)
     addFeesDemo(db.data, ctx); // fee schedules, assessments and orders of payment: after Finance's (its fee list, the cashier's booklet)
+    rememberDemoSettings(db.data); // Finance settings as the demo leaves them: what is changed after this is the school's
     ctx.addEvaluationExportsDemo?.(); // the faculty evaluation export's log: after the fees demo, which says who is officially enrolled
     ctx.financeRouting.addDemo(demoPdf); // files on a few Finance documents and the vouchers' routing (server/finance-routing.js)
     documents.addDemo({ pdf: demoPdf, docx: demoDocx });
@@ -887,7 +889,8 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     db.save();
     return { ...demoStatus(db.data), kept };
   });
-  route('DELETE', '/api/admin/demo', 'admin:data.manage', () => {
+  route('DELETE', '/api/admin/demo', 'admin:data.manage', ({ query }) => {
+    guardDemo(db.data, query.withMine === '1');
     for (const u of users().filter((x) => x.demo)) ctx.signOutEverywhere(u.id);
     const kept = keptFromDemo(db.data);
     documents.removeDemo();

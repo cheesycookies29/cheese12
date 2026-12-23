@@ -44,6 +44,8 @@ export function registerBudgetRoutes(route, fx) {
     }
     return out;
   }
+  // An allotment is good for its own year; a continuing one also after it.
+  const goodIn = (a, date) => String(a.fy) === date.slice(0, 4) || Boolean(fx.byId(D().finAppropriations, a.appropriationId)?.kind.includes('Continuing'));
   const allotmentUsed = (a, exceptOrsId) => sum(D().finObligations.filter((o) => o.status === 'obligated' && o.id !== exceptOrsId).flatMap((o) => o.lines.filter((l) => l.allotmentId === a.id)), lineObligated);
   const allotmentView = (a) => {
     const used = allotmentUsed(a);
@@ -388,12 +390,14 @@ export function registerBudgetRoutes(route, fx) {
     const o = fx.byId(D().finObligations, params.id) || fail('Obligation request not found.', 404);
     if (o.status !== 'draft') fail('This request is not waiting to be obligated.');
     const date = fx.date(body.date || fx.today());
+    if (date > fx.today()) fail('An obligation cannot be dated in the future.');
+    fx.assertOpen(date); // a closed month's obligations were reported (FAR 1, FAR 3)
     const need = {};
     for (const l of o.lines) need[l.allotmentId] = round2((need[l.allotmentId] || 0) + l.amount);
     for (const [id, amt] of Object.entries(need)) {
       const a = fx.byId(D().finAllotments, id) || fail('An allotment on this request was removed.');
       if (date < a.date) fail(`Allotment ${a.ref || a.kind} is dated ${a.date}; obligate on or after it.`);
-      if (String(a.fy) !== date.slice(0, 4) && !fx.byId(D().finAppropriations, a.appropriationId)?.kind.includes('Continuing')) fail(`Allotment ${a.ref || a.kind} is for ${a.fy}.`);
+      if (!goodIn(a, date)) fail(`Allotment ${a.ref || a.kind} is for ${a.fy}.`);
       const left = round2(a.amount - allotmentUsed(a, o.id));
       if (amt > left) fail(`Not enough allotment: ${a.ref || a.kind} (${a.cls}, ${a.pap}) has ₱${left.toLocaleString(undefined, { minimumFractionDigits: 2 })} left; this request needs ₱${amt.toLocaleString(undefined, { minimumFractionDigits: 2 })}.`);
       checkOffice(a, o.office || '', amt, o.id);
@@ -415,19 +419,20 @@ export function registerBudgetRoutes(route, fx) {
     const i = Number(body.line);
     const l = o.lines[i] || fail('Pick the line to adjust.');
     const amount = fx.money(body.amount, 'Adjustment', { allowNegative: true });
+    const date = fx.date(body.date || fx.today());
+    if (date < (o.obligatedDate || o.date)) fail('An adjustment is dated on or after the obligation.');
+    if (date > fx.today()) fail('An adjustment cannot be dated in the future.');
+    fx.assertOpen(date);
     const paid = disbursedByLine(o)[i] + pendingByLine(o)[i];
     if (lineObligated(l) + amount < paid) fail(`₱${paid.toLocaleString()} of this line is already paid or on a voucher.`);
     if (amount > 0) {
       const a = fx.byId(D().finAllotments, l.allotmentId);
+      if (!goodIn(a, date)) fail(`Allotment ${a.ref || a.kind} is for ${a.fy}, so nothing more can be obligated from it on ${date}. Prepare a new request on this year's allotment.`);
       const left = round2(a.amount - allotmentUsed(a));
       if (amount > left) fail(`The allotment has only ₱${left.toLocaleString()} left.`);
       checkOffice(a, o.office || '', amount);
     }
     l.adjusted = round2((l.adjusted || 0) + amount);
-    const date = fx.date(body.date || fx.today());
-    if (date < (o.obligatedDate || o.date)) fail('An adjustment is dated on or after the obligation.');
-    if (date > fx.today()) fail('An adjustment cannot be dated in the future.');
-    fx.assertOpen(date);
     o.adjustments.push({ date, line: i, amount, reason: text(body.reason, 300) || fail('Give the reason.'), by: user.name });
     fx.audit(user, `Adjusted ${o.form} ${o.no} by ₱${amount.toLocaleString()}: ${text(body.reason, 200)}`, { kind: 'obligation', ref: o.id });
     save();
@@ -450,7 +455,17 @@ export function registerBudgetRoutes(route, fx) {
 
   // ----- Reports -----
   // What happened to an obligation line up to a date (or within a year): obligated (with adjustments) and paid.
-  const paymentsOf = (o, i) => dvsOf(o).filter((d) => d.orsId === o.id && d.status === 'paid').flatMap((d) => d.charges.filter((c) => c.line === i).map((c) => ({ date: d.paidDate, amount: c.amount, dv: d })));
+  // A check cancelled later (void-payment) stays a payment on its own date and comes back as a negative on the
+  // day it was cancelled, as in FAR No. 4 and the ledger: a year already closed and reported keeps its figures.
+  const chargesOn = (list, i, date, dv, more = {}) => (list || []).filter((c) => c.line === i).map((c) => ({ date, amount: c.amount, dv, ...more }));
+  const paymentsOf = (o, i) => dvsOf(o).filter((d) => d.orsId === o.id).flatMap((d) => [
+    ...(d.voided || []).flatMap((v) => [
+      ...chargesOn(v.charges || d.charges, i, v.date, d, { checkNo: v.checkNo }),
+      ...chargesOn(v.charges || d.charges, i, v.on || v.date, d, { checkNo: v.checkNo, cancelled: true }).map((p) => ({ ...p, amount: -p.amount })),
+    ]),
+    ...(d.status === 'paid' ? chargesOn(d.charges, i, d.paidDate, d) : []),
+  ]);
+  const paymentText = (p) => (p.cancelled ? `Check ${p.checkNo} cancelled: ${fx.cardName(p.dv.payeeId)}` : `Paid to ${fx.cardName(p.dv.payeeId)}`);
   const obligatedBy = (o, i, date) => round2(o.lines[i].amount + sum(o.adjustments.filter((a) => a.line === i && a.date <= date), (a) => a.amount));
   const paidBetween = (o, i, from, to) => sum(paymentsOf(o, i).filter((p) => p.date >= from && p.date <= to), (p) => p.amount);
   const yearObligations = (year, fund) => D().finObligations.filter((o) => o.status === 'obligated' && (o.obligatedDate || o.date).startsWith(String(year)) && (!fund || o.fund === fund));
@@ -549,7 +564,7 @@ export function registerBudgetRoutes(route, fx) {
         if (l.cls !== cls) return;
         events.push({ date: o.obligatedDate || o.date, ref: o.no, particulars: `${fx.cardName(o.payeeId)} – ${o.particulars}`, pap: l.pap, code: l.code, allotment: 0, obligation: l.amount, disbursement: 0, kind: 'ors', id: o.id });
         for (const adj of o.adjustments.filter((x) => x.line === i && x.date.startsWith(String(year)))) events.push({ date: adj.date, ref: o.no, particulars: `Adjustment: ${adj.reason}`, pap: l.pap, code: l.code, allotment: 0, obligation: adj.amount, disbursement: 0, kind: 'ors', id: o.id });
-        for (const p of paymentsOf(o, i).filter((x) => x.date.startsWith(String(year)))) events.push({ date: p.date, ref: p.dv.no, particulars: `Paid to ${fx.cardName(p.dv.payeeId)}`, pap: l.pap, code: l.code, allotment: 0, obligation: 0, disbursement: p.amount, kind: 'dv', id: p.dv.id });
+        for (const p of paymentsOf(o, i).filter((x) => x.date.startsWith(String(year)))) events.push({ date: p.date, ref: p.dv.no, particulars: paymentText(p), pap: l.pap, code: l.code, allotment: 0, obligation: 0, disbursement: p.amount, kind: 'dv', id: p.dv.id });
       });
     }
     for (const { a, amount } of carried(year, fund).filter((x) => x.a.cls === cls)) events.push({ date: `${year}-01-01`, ref: a.ref || a.kind, particulars: `Continuing allotment carried from ${a.fy}`, pap: a.pap, allotment: amount, obligation: 0, disbursement: 0, code: '' });
@@ -567,7 +582,7 @@ export function registerBudgetRoutes(route, fx) {
     for (const o of D().finObligations.filter((x) => x.status === 'obligated' && x.fund === fund && (x.obligatedDate || x.date) < `${year}-01-01`)) {
       o.lines.forEach((l, i) => {
         if (l.cls !== cls) return;
-        for (const p of paymentsOf(o, i).filter((x) => x.date.startsWith(String(year)))) prior.push({ date: p.date, ref: p.dv.no, obligationNo: o.no, id: p.dv.id, kind: 'dv', particulars: `Paid to ${fx.cardName(p.dv.payeeId)}`, code: l.code, title: fx.accountTitle(l.code), adjustment: 0, disbursement: p.amount });
+        for (const p of paymentsOf(o, i).filter((x) => x.date.startsWith(String(year)))) prior.push({ date: p.date, ref: p.dv.no, obligationNo: o.no, id: p.dv.id, kind: 'dv', particulars: paymentText(p), code: l.code, title: fx.accountTitle(l.code), adjustment: 0, disbursement: p.amount });
         for (const a of o.adjustments.filter((x) => x.line === i && x.date.startsWith(String(year)))) prior.push({ date: a.date, ref: o.no, obligationNo: o.no, id: o.id, kind: 'ors', particulars: `Adjustment: ${a.reason}`, code: l.code, title: fx.accountTitle(l.code), adjustment: a.amount, disbursement: 0 });
       });
     }

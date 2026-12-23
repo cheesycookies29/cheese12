@@ -2,7 +2,7 @@
 // Every demo record has demo: true. Demo accounts use the password "demo1234".
 import { randomUUID } from 'node:crypto';
 import { hashPassword } from './auth.js';
-import { addDays } from './util.js';
+import { addDays, HttpError } from './util.js';
 import { findById } from './enrollment.js';
 import { scoreAttempt, quizPoints } from './quiz.js';
 import { meetingsClash } from '../shared/schedule.js';
@@ -10,7 +10,7 @@ import { addHrisDemo, removeHrisDemo } from './hris-demo.js';
 import { addAcademicDemo, removeAcademicDemo } from './academic-demo.js';
 import { addGradingDemo, removeGradingDemo } from './learn-grading.js';
 import { addEvaluationDemo, removeEvaluationDemo } from './evaluation-export.js';
-import { removeFeesDemo } from './fees.js';
+import { removeFeesDemo, FEE_COLLECTIONS } from './fees.js';
 import { addRecruitmentDemo, removeRecruitmentDemo, realRecordsOnDemo } from './recruitment.js';
 import { addPlantillaDemo, removePlantillaDemo } from './plantilla.js';
 import { addDueDatesDemo } from './due-dates.js';
@@ -41,12 +41,60 @@ export function demoStatus(data) {
     loaded: counts.users > 0 || counts.courses > 0, counts, accounts: data.users.filter((u) => u.demo && u.status === 'active' && u.role !== 'student').map((u) => u.username).concat(data.users.some((u) => u.username === 'student.demo') ? ['student.demo'] : []),
     // The school's own applications and appointments on demo job openings: those openings are kept.
     realOnDemo: { applications: real.applications.length, appointments: real.appointments.length, openings: real.openings.size },
+    inDemo: realRecordsInDemo(data).lines,
   };
 }
 // What a refresh or a removal keeps: the demo job openings the school's own records use (by title).
 export function keptFromDemo(data) {
   const { openings } = realRecordsOnDemo(data);
   return (data.jobOpenings || []).filter((o) => openings.has(o.id)).map((o) => o.title);
+}
+
+// The school's own records that live inside the demo school: a real student in a demo class, a class made in a
+// demo term or of a demo course, fees for a demo term. Taking the demo out would delete or break them, so
+// Refresh and Remove refuse while there are any (guardDemo), unless the administrator says to remove them too.
+export function realRecordsInDemo(data) {
+  const ids = (k) => new Set(data[k].filter((x) => x.demo).map((x) => x.id));
+  const [users, terms, courses, sections, campuses] = ['users', 'terms', 'courses', 'sections', 'campuses'].map(ids);
+  const own = (x) => !x.demo;
+  const person = (id) => data.users.find((u) => u.id === id)?.name || 'a removed account';
+  const className = (id) => {
+    const s = data.sections.find((x) => x.id === id);
+    return s ? `${data.courses.find((c) => c.id === s.courseId)?.code || 'class'} ${s.name}` : 'a class';
+  };
+  const enrollments = data.enrollments.filter((e) => own(e) && !users.has(e.studentId) && sections.has(e.sectionId));
+  const classes = data.sections.filter((s) => own(s) && (terms.has(s.termId) || courses.has(s.courseId)));
+  const taught = data.sections.filter((s) => s.demo && s.teacherId && !users.has(s.teacherId));
+  const inDemoTerm = (x) => own(x) && (terms.has(x.termId) || campuses.has(x.campusId));
+  const fees = FEE_COLLECTIONS.filter((k) => !['feeSchedules', 'unifastImports'].includes(k)).flatMap((k) => (data[k] || []).filter((x) => inDemoTerm(x) && x.studentId && !users.has(x.studentId)));
+  const schedules = (data.feeSchedules || []).filter(inDemoTerm);
+  const curricula = data.curricula.filter((c) => own(c) && (c.terms || []).some((x) => (x.courseIds || []).some((id) => courses.has(id))));
+  const say = (list, one, many, name) => {
+    if (!list.length) return null;
+    const names = [...new Set(list.map(name))];
+    return `${list.length} ${list.length === 1 ? one : many} (${names.slice(0, 5).join(', ')}${names.length > 5 ? ` and ${names.length - 5} more` : ''})`;
+  };
+  return {
+    enrollments, classes, taught, fees, schedules, curricula,
+    lines: [
+      say(enrollments, 'enrollment of your own student in a demo class', 'enrollments of your own students in demo classes', (e) => `${person(e.studentId)} in ${className(e.sectionId)}`),
+      say(classes, 'class of your own in a demo term or of a demo course', 'classes of your own in a demo term or of a demo course', (s) => className(s.id)),
+      say(taught, 'demo class taught by your own teacher', 'demo classes taught by your own teachers', (s) => `${className(s.id)}, ${person(s.teacherId)}`),
+      say(fees, 'registration or fee record of your own student in a demo term', 'registration and fee records of your own students in a demo term', (x) => person(x.studentId)),
+      say(schedules, 'fee schedule of your own for a demo term or campus', 'fee schedules of your own for a demo term or campus', (x) => x.name || data.terms.find((y) => y.id === x.termId)?.name || 'fee schedule'),
+      say(curricula, 'curriculum of your own with demo courses', 'curricula of your own with demo courses', (c) => c.name || c.series || 'curriculum'),
+    ].filter(Boolean),
+  };
+}
+// withMine: the administrator chose to remove those records together with the demo: they are marked as the
+// demo's, so everything of theirs goes with them (a curriculum of the school's only loses the demo courses).
+export function guardDemo(data, withMine = false) {
+  const mine = realRecordsInDemo(data);
+  if (!mine.lines.length) return;
+  if (!withMine) throw new HttpError(409, `Your own records are inside the demo school, and it cannot be taken out without them: ${mine.lines.join('; ')}. Move or remove them first, or choose to remove them with the demo.`);
+  for (const k of ['enrollments', 'classes', 'fees', 'schedules']) for (const x of mine[k]) x.demo = true;
+  const courses = new Set(data.courses.filter((c) => c.demo).map((c) => c.id));
+  for (const c of mine.curricula) for (const x of c.terms) x.courseIds = (x.courseIds || []).filter((id) => !courses.has(id));
 }
 
 // files: the file store, so uploaded files in demo sections are deleted too.

@@ -237,7 +237,8 @@ export async function dataView(el) {
       ${demo.loaded ? html`<p><strong>Demo data is loaded:</strong> ${demo.counts.users} accounts, ${demo.counts.courses} courses, ${demo.counts.sections} sections, ${demo.counts.enrollments} enrollments.</p>` : ''}
       <div class="actions"><button class="btn primary" id="add-demo">${demo.loaded ? 'Refresh demo data' : 'Add demo data'}</button>
         ${demo.loaded ? html`<button class="btn danger ghost" id="remove-demo">Remove demo data</button>` : ''}</div>
-      <p class="hint">Removing takes out every demo record, and enrollments of real students in demo sections, and leaves everything else as it was.</p>
+      <p class="hint">Removing takes out every demo record and leaves everything else as it was. Finance settings you changed while the demo was loaded stay.</p>
+      ${demo.inDemo?.length ? html`<div class="notice">${icon('alert', 16)}<div><p>Your own records are inside the demo school, so it cannot be refreshed or removed without them. Move or remove them first, or choose to remove them with the demo:</p><ul>${demo.inDemo.map((x) => html`<li>${x}</li>`)}</ul></div></div>` : ''}
       ${demo.realOnDemo?.openings ? html`<div class="notice info">${icon('help', 16)}<p>Your own records use ${demo.realOnDemo.openings === 1 ? 'a demo job opening' : `${demo.realOnDemo.openings} demo job openings`} (${[demo.realOnDemo.applications ? `${demo.realOnDemo.applications} application${demo.realOnDemo.applications === 1 ? '' : 's'}` : '', demo.realOnDemo.appointments ? `${demo.realOnDemo.appointments} appointment${demo.realOnDemo.appointments === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ')}). Refreshing or removing the demo keeps ${demo.realOnDemo.openings === 1 ? 'that opening' : 'those openings'}, and the plantilla items they use, as your own records (marked <em>Kept from the demo data</em>), so nothing of yours points at a deleted record.</p></div>` : ''}
     </section>
     <section class="card"><h2>Backup</h2>
@@ -245,14 +246,16 @@ export async function dataView(el) {
       <div class="actions"><button class="btn" id="backup">Download backup</button><label class="btn">Restore from backup…<input type="file" id="restore" accept="application/json" hidden /></label></div>
     </section>`);
   const keptText = (r) => (r.kept?.length ? ` Kept as your own records, because your records use ${r.kept.length === 1 ? 'it' : 'them'}: ${r.kept.join(', ')}.` : '');
+  const withMine = (what) => confirmDialog(`${what}, and these records of your own with it? ${demo.inDemo.join('; ')}. They cannot be brought back, except from a backup.`, { title: 'Your own records are in the demo', confirmLabel: 'Remove them too' });
   el.querySelector('#add-demo').addEventListener('click', async () => {
-    const r = await api.post('/api/admin/demo');
+    if (demo.inDemo?.length && !(await withMine('Refresh the demo data'))) return;
+    const r = await api.post(`/api/admin/demo${demo.inDemo?.length ? '?withMine=1' : ''}`);
     toast(`${demo.loaded ? 'Demo data refreshed.' : 'Demo data added.'}${keptText(r)}`);
     dataView(el);
   });
   el.querySelector('#remove-demo')?.addEventListener('click', async () => {
-    if (!(await confirmDialog('Remove all demo data? Your own records stay as they are.', { confirmLabel: 'Remove demo data' }))) return;
-    const r = await api.del('/api/admin/demo');
+    if (demo.inDemo?.length ? !(await withMine('Remove all demo data')) : !(await confirmDialog('Remove all demo data? Your own records stay as they are.', { confirmLabel: 'Remove demo data' }))) return;
+    const r = await api.del(`/api/admin/demo${demo.inDemo?.length ? '?withMine=1' : ''}`);
     toast(`Demo data removed.${keptText(r)}`);
     dataView(el);
   });

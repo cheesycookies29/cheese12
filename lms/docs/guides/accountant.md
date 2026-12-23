@@ -202,6 +202,8 @@ The payment entry is reversed and the voucher goes back to *to pay*. The voided 
 
 Date the void on or after the day you find the problem. A date inside the period of a certified cash report (the Report of Checks Issued, the ACIC, FAR No. 4) is refused (*… is certified, and this would change it. A certified period is closed*): a certified period is closed, and the cancellation goes on the next report and the next ACIC.
 
+The budget reports follow the same rule. The payment stays in the month it was made, and the cancellation is counted in the month it is dated: the RAOD lists it as *Check … cancelled*, with the amount as a minus. A December check cancelled in January leaves the December SAAODB, RAOD and aging as you reported them, and the payable is open again from January. A voucher whose check was cancelled keeps its obligation request: to charge another one, cancel the voucher and make a new one.
+
 ### Check the RSPI against the books
 
 The supply office's Report of Semi-expendable Property Issued (RSPI, COA Circular 2022-004) is the basis of the entry for semi-expendable property issued. ATLAS already posts one entry per ICS issue (Dr semi-expendable expense / Cr semi-expendable inventory).
