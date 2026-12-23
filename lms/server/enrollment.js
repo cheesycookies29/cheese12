@@ -98,8 +98,8 @@ export function finalOf(data, e) {
 // correction, a credited subject, an approved old record: UIS-PL-35). Learn's final grade counts only
 // while it is not posted yet.
 export function hasPassed(data, studentId, courseId) {
-  if ((data.academicRecords || []).some((r) => r.studentId === studentId && r.courseId === courseId && r.passed)) return true;
-  return data.enrollments.some((e) => e.studentId === studentId && e.courseId === courseId && e.status === 'completed' && e.passed && !postedFor(data, studentId, e.sectionId));
+  if (rowsWith(data.academicRecords, 'studentId', studentId).some((r) => r.courseId === courseId && r.passed)) return true;
+  return rowsWith(data.enrollments, 'studentId', studentId).some((e) => e.courseId === courseId && e.status === 'completed' && e.passed && !postedFor(data, studentId, e.sectionId));
 }
 
 export function termOpen(term, today) {
@@ -148,7 +148,7 @@ export function evaluate(data, { student, section, today, key, asAdmin = false, 
     }
   }
 
-  const mine = data.enrollments.filter((e) => e.studentId === student.id && e.termId === term.id && HOLDS_PLACE.includes(e.status));
+  const mine = rowsWith(data.enrollments, 'studentId', student.id).filter((e) => e.termId === term.id && HOLDS_PLACE.includes(e.status));
   const same = mine.find((e) => e.courseId === course.id);
   if (same) {
     const s = findById(data.sections, same.sectionId);
@@ -320,7 +320,7 @@ export function registerEnrollmentRoutes(route, ctx) {
       .filter((s) => s.termId === term.id && s.status !== 'cancelled' && (user.campusIds || []).includes(s.campusId))
       .map((s) => {
         const view = sectionView(data(), s, book);
-        const mine = data().enrollments.find((e) => e.studentId === user.id && e.sectionId === s.id && e.status !== 'dropped' && e.status !== 'rejected');
+        const mine = rowsWith(data().enrollments, 'studentId', user.id).find((e) => e.sectionId === s.id && e.status !== 'dropped' && e.status !== 'rejected');
         let eligibility = { ok: true, outcome: null, reason: '' };
         if (!mine) {
           try {

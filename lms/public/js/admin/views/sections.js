@@ -35,7 +35,7 @@ export function sectionDialog({ section = null, terms, courses, teachers, termId
       <label class="field"><span>Section<em>*</em></span><input name="name" value="${section?.name || ''}" placeholder="e.g. A" required /></label>
       <label class="field span-2"><span>Term<em>*</em></span>${termSelect(terms, section?.termId || termId)}</label>
       <label class="field"><span>Capacity<em>*</em></span><input type="number" name="capacity" min="1" max="1000" value="${section?.capacity ?? 30}" required /></label>
-      <label class="field span-2"><span>Teacher</span><select name="teacherId">${option('', 'Not assigned yet')}${teachers.filter((t) => t.status === 'active' || t.id === section?.teacherId).map((t) => option(t.id, `${t.name}${t.department ? ` · ${t.department}` : ''}`, t.id === section?.teacherId))}</select></label>
+      <label class="field span-2"><span>Teacher</span><select name="teacherId">${option('', 'Not assigned yet')}${section?.teacher && !teachers.some((t) => t.id === section.teacherId) ? option(section.teacherId, section.teacher.name, true) : ''}${teachers.filter((t) => t.status === 'active' || t.id === section?.teacherId).map((t) => option(t.id, `${t.name}${t.department ? ` · ${t.department}` : ''}`, t.id === section?.teacherId))}</select></label>
       <label class="field"><span>Room</span><input name="room" value="${section?.room || ''}" /></label>
       ${meetingFields(section?.meetings)}
       <label class="field"><span>Status</span><select name="status">

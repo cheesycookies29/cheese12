@@ -1,6 +1,8 @@
 const pad = (n) => String(n).padStart(2, '0');
 
 // Local (not UTC) date/time of the machine running the app.
+import { createHash } from 'node:crypto';
+
 export function localDate(d = new Date()) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
@@ -55,6 +57,14 @@ export function trimAcademicLog(data, max = 20000) {
   let extra = log.length - max;
   if (extra <= 0) return;
   data.auditLog = log.filter((e) => e.kept || extra-- <= 0);
+}
+
+// ----- Two people with the same form open -----
+// A form is sent back with the version (rev) of what it was opened on. When someone else saved in between, the
+// save is refused, so it does not quietly put the old values back over theirs. Without a rev: not checked.
+export const revOf = (value) => createHash('sha256').update(JSON.stringify(value)).digest('base64url').slice(0, 16);
+export function sameRev(rev, value, what) {
+  if (rev && rev !== revOf(value)) throw new HttpError(409, `${what} changed since you opened it: someone else saved it meanwhile. Nothing of yours was saved. Open it again to see their change, then make yours.`);
 }
 
 // ----- Lookups while a page is read -----

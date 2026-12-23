@@ -184,6 +184,8 @@ Reset password and Change type or status appear only for People accounts. A teac
 3. To move someone to another of your campuses, change **Campus**. This is refused while they are in a draft payroll run at the old campus.
 4. Choose **Save changes**.
 
+> **Note:** If someone else saved the same record while you had it open, ATLAS says the record *changed since you opened it* and saves nothing of yours, so their change is not undone. Your typing stays on the screen: note it, open the record again, and make your change there.
+
 ### Separate and archive an employee
 
 An employee who leaves keeps their record for good (the 201 file): attendance, leave, payroll, loans, appointments, ratings, training and documents stay, and service records and certificates can still be made from it.

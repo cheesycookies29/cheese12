@@ -18,7 +18,13 @@ export async function lookups(...names) {
     settings: '/api/admin/settings',
     students: '/api/admin/users?role=student&status=active',
   };
-  const values = await Promise.all(names.map((n) => api.get(urls[n]).catch(() => [])));
+  // A list that does not load stops the page or form that needs it: with an empty list, saving would clear what
+  // it could not show. Only a list the account may not see comes back empty, marked notAllowed.
+  const values = await Promise.all(names.map((n) => api.get(urls[n]).catch((err) => {
+    if (!err.status) throw Object.assign(new Error('Cannot reach the server. Check your internet connection, then try again.'), { status: 'offline' });
+    if (err.status !== 403) throw err;
+    return Object.assign([], { notAllowed: true });
+  })));
   return Object.fromEntries(names.map((n, i) => [n, values[i]]));
 }
 

@@ -10,7 +10,7 @@
 //    employee record, and they use the same sign-in for HRIS self-service;
 //  - non-teaching staff, HR managers and payroll officers get HRIS-only accounts.
 import { randomUUID } from 'node:crypto';
-import { HttpError, localDate, localTime, text } from './util.js';
+import { HttpError, localDate, localTime, text, revOf, sameRev } from './util.js';
 import { computePayslip, computeEntry, currentPeriod, facultyMinutesOn, toMinutes, scheduleFor, dayOfWeek, dayBlocks, TEACHING_BLOCKS_MAX, DEFAULT_SETTINGS as HR_DEFAULTS, DEFAULT_RATES } from '../shared/calc.js';
 import { ROLES, HRIS_ROLES, userCan } from '../shared/roles.js';
 import { nextNumber } from './numbering.js';
@@ -411,9 +411,11 @@ export function registerHrisRoutes(route, ctx) {
   };
   // With the plantilla item the employee holds (server/plantilla.js), and a number typed on the
   // record before the register that could not be linked (it is on the item's "to review" notes).
+  // What the employee form edits: its version is checked when the form is saved.
+  const formOf = (emp) => [EMPLOYEE_FIELDS.map((k) => emp[k] ?? null), emp.campusId, itemOf(data(), emp.id)?.id || ''];
   const employeeView = (emp) => {
     const plantilla = itemSummary(data(), emp.id);
-    return { ...emp, campusName: campusName(data(), emp.campusId), account: accountOf(emp), plantilla, plantillaTyped: !plantilla && emp.plantillaItem ? emp.plantillaItem : '', dueBasis: recordDatesView(data(), emp) };
+    return { ...emp, rev: revOf(formOf(emp)), campusName: campusName(data(), emp.campusId), account: accountOf(emp), plantilla, plantillaTyped: !plantilla && emp.plantillaItem ? emp.plantillaItem : '', dueBasis: recordDatesView(data(), emp) };
   };
   // The plantilla item picked on the employee form (plantillaItemId: an item's id, or '' for none).
   // Undefined: no change. Checked before anything is saved; linking never changes the appointment.
@@ -749,6 +751,7 @@ export function registerHrisRoutes(route, ctx) {
   route('PUT', '/api/hris/employees/:id', 'hris:employees.edit', ({ params, body, user, campusId, ip, agent }) => {
     const emp = employeeIn(campusId, params.id);
     notOwnRecord(user, emp.id, 'change pay, position or other HR details');
+    sameRev(body.rev, formOf(emp), `${emp.firstName} ${emp.lastName}'s record`);
     const fields = validateEmployee({ ...emp, ...body }, data(), emp.id);
     // An open clearance (PL-060) closes the record: complete it (or cancel it) rather than set Inactive here.
     if (fields.status === 'Inactive' && emp.status !== 'Inactive' && openClearanceOf(data(), emp.id)) fail(`${emp.firstName} ${emp.lastName} has an open clearance: complete it (every office cleared, the signed clearance attached) to close the record, or cancel it. Separation & clearance, on the employee record.`);

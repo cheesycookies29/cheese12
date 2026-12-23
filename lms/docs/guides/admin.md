@@ -332,7 +332,7 @@ Choose **Faculty evaluation export** under **Enrollment**: a term's sections, su
 6. **Sign-in and passwords** are under **System** (see [Set the rules for passwords and sign-in](#set-the-rules-for-passwords-and-sign-in)).
 7. Under **Uploads, quizzes and parent alerts**: the **Largest upload (MB)** (1 to 15), the **Quiz grace period (seconds)** that answers sent just after a deadline still count, and from how many absences a parent sees them in red.
 8. Under **Numbering**: how new student numbers, employee numbers and document request numbers look. `{YYYY}` or `{YY}` is the year, `{MM}` the month and `{N4}` the serial with at least 4 digits; **Next:** shows the number the next record will get as you type.
-9. Choose **Save settings**. Once you change something, the button stays at the bottom of the screen, and leaving the page asks first.
+9. Choose **Save settings**. Once you change something, the button stays at the bottom of the screen, and leaving the page asks first. If another administrator saved the settings while your page was open, ATLAS says so and saves nothing of yours: open the page again and make your change there.
 
 The buttons under **On this page** jump to each section.
 

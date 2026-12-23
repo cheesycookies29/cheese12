@@ -5,7 +5,7 @@
 // 4.5 seconds before, with the server answering nobody else meanwhile; now tens of milliseconds.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setup } from './support.js';
+import { setup, seed } from './support.js';
 import { seatBook, seatsTaken, waitlistOf, enrollmentView, sectionView } from '../server/enrollment.js';
 
 const PW = 'password123';
@@ -125,4 +125,48 @@ test('at 40 times the demo, the pending requests, the dashboards and the registr
     assert.ok(ms < limit, `${what} took ${ms} ms (${took.join(', ')})`);
   }
   assert.ok(homeMs < 2000, `the registrar's home took ${homeMs} ms (${took.join(', ')})`);
+});
+
+// Student records at a school's size: a student's rows come from an index made once per read, not a search of
+// every record and enrollment for each student (or, in the catalog, for each section).
+test('student lists, the enrollment catalog and the Academic reports stay quick with 2,500 students and 50,000 records', async () => {
+  const env = setup({ today: '2026-08-10', options: { rateLimits: 'off' } });
+  const f = await seed(env);
+  const d = env.db.data;
+  const campusId = f.sections.math.campusId;
+  const courses = [];
+  for (let i = 0; i < 40; i++) courses.push({ ...structuredClone(d.courses[0]), id: `c${i}`, code: `C${i}`, title: `Course ${i}`, prerequisites: i ? [`c${i - 1}`] : [] });
+  d.courses.push(...courses);
+  d.curricula.push({ id: 'cur', code: 'GEN', series: '2026', programId: f.program.id, campusId, status: 'active', terms: [{ year: 1, term: '1', courseIds: courses.map((c) => c.id) }] });
+  const sections = [];
+  for (let i = 0; i < 400; i++) sections.push({ ...structuredClone(f.sections.art), id: `sec${i}`, courseId: `c${i % 40}`, termId: f.term.id, campusId, name: `S${i}`, status: 'open', capacity: 60, enrollmentKey: '', meetings: [], teacherId: f.teachers.t1.id });
+  for (const s of sections) { delete s.course; delete s.term; delete s.teacher; }
+  d.sections.push(...sections);
+  const model = d.users.find((u) => u.id === f.students.s1.id);
+  model.curriculumId = 'cur';
+  for (let n = 0; n < 2500; n++) {
+    const id = `st${n}`;
+    d.users.push({ ...structuredClone(model), id, username: id, name: `Student ${n}`, studentNo: `N${n}` });
+    for (let k = 0; k < 8; k++) d.enrollments.push({ id: `${id}e${k}`, studentId: id, sectionId: `sec${(n * 8 + k) % 400}`, courseId: `c${((n * 8 + k) % 400) % 40}`, termId: f.term.id, status: 'enrolled', createdAt: '2026-08-01T00:00:00.000Z', updatedAt: '2026-08-01T00:00:00.000Z', history: [] });
+    for (let k = 0; k < 20; k++) d.academicRecords.push({ id: `${id}r${k}`, studentId: id, courseId: `c${k}`, termId: f.past.id, termName: 'Summer', courseCode: `C${k}`, courseTitle: `Course ${k}`, units: 3, percent: 80, grade: 2.5, remark: 'passed', passed: true, source: 'grade-sheet', postedAt: '2026-07-01', history: [] });
+  }
+  const student = await f.login('stud1');
+  const reads = [
+    ['the catalog', () => student.get('/api/enrollment/catalog')],
+    ['Academic, Students', () => f.admin.get('/api/academic/students')],
+    ['Academic, dashboard', () => f.admin.get('/api/academic/dashboard')],
+    ['Graduation', () => f.admin.get('/api/academic/reports/graduation')],
+    ['Dean\'s list', () => f.admin.get('/api/academic/reports/honors')],
+    ['Enrollment list', () => f.admin.get('/api/academic/reports/enrollment-list')],
+    ['Admin panel, Students', () => f.admin.get('/api/admin/users?role=student')],
+  ];
+  const slow = [];
+  for (const [name, read] of reads) {
+    const { ms, out } = await fastest(read, 2);
+    if (process.env.TIMES) console.log(name, ms, 'ms');
+    if (ms > 500) slow.push(`${name}: ${ms} ms`);
+    if (name === 'Admin panel, Students') assert.equal(out.find((u) => u.id === 'st1').currentUnits, 24, 'eight subjects of three units');
+    if (name === 'the catalog') assert.equal(out.sections.length, 404);
+  }
+  assert.deepEqual(slow, []);
 });

@@ -282,6 +282,7 @@ export async function employeeFormView(el, { id }) {
       body.appointment = body.employmentStatus;
       if (body.salaryGrade) delete body.rate;
     }
+    if (!isNew) body.rev = emp.rev; // refused when someone else saved this record meanwhile
     body.minimumWageEarner = fd.has('minimumWageEarner');
     body.flexTime = fd.has('flexTime');
     body.schedule = { shiftStart: fd.get('shiftStart'), shiftEnd: fd.get('shiftEnd'), breakMinutes: fd.get('breakMinutes'), workDays: fd.getAll('workDays').map(Number) };

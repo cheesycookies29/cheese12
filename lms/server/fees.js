@@ -16,7 +16,7 @@
 // has; /api/academic/… the registrar's student work and students' self-service; /api/finance/… the
 // cashier's queue of orders of payment.
 import { randomUUID } from 'node:crypto';
-import { HttpError, text, trimAcademicLog } from './util.js';
+import { HttpError, text, trimAcademicLog, rowsWith, findBy } from './util.js';
 import { userCan } from '../shared/roles.js';
 import { canReach, inCampus } from './campus.js';
 import { nextNumber } from './numbering.js';
@@ -57,7 +57,7 @@ export function registerFeeRoutes(route, ctx) {
   const programOf = (id) => byId(data().programs, id);
   const campusName = (id) => byId(data().campuses, id)?.name || '';
   const campusOf = (u) => u?.campusIds?.[0] || null;
-  const profileOf = (studentId) => data().studentProfiles.find((p) => p.studentId === studentId) || null;
+  const profileOf = (studentId) => findBy(data().studentProfiles, 'studentId', studentId) || null;
   const revenueItem = (id) => (data().finSettings.revenueItems || []).find((r) => r.id === id) || null;
   const student = (id) => {
     const st = byId(data().users, id);
@@ -410,7 +410,7 @@ export function registerFeeRoutes(route, ctx) {
   function enlisted(studentId, termId) {
     if (indexed(termId)) return IX.enlisted.get(studentId) || [];
     const d = data();
-    return d.enrollments.filter((e) => e.studentId === studentId && e.termId === termId && ['enrolled', 'completed'].includes(e.status)).map((e) => {
+    return rowsWith(d.enrollments, 'studentId', studentId).filter((e) => e.termId === termId && ['enrolled', 'completed'].includes(e.status)).map((e) => {
       const s = byId(d.sections, e.sectionId);
       const c = byId(d.courses, s?.courseId);
       return c ? { courseId: c.id, code: c.code, title: c.title, units: Number(c.units) || 0, labUnits: Number(c.labUnits) || 0 } : null;

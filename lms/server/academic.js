@@ -8,7 +8,7 @@
 // Access ('academic' routes, see server/api.js): administrators, registrars and deans with
 // their admin-panel session; teachers and students with their portal session.
 import { randomUUID, randomBytes } from 'node:crypto';
-import { HttpError, text, DATE_RE, trimAcademicLog, rowsWith, findBy } from './util.js';
+import { HttpError, text, DATE_RE, trimAcademicLog, rowsWith, findBy, findById as byId } from './util.js';
 import { t } from './validate.js';
 import { nextNumber } from './numbering.js';
 import { userCan } from '../shared/roles.js';
@@ -28,7 +28,6 @@ const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
 };
 const iso = () => new Date().toISOString();
-const byId = (list, id) => list.find((x) => x.id === id);
 const STAFF = ['admin', 'registrar', 'dean'];
 export const ACADEMIC_ROLES = [...STAFF, 'teacher', 'student'];
 
@@ -111,7 +110,7 @@ export function registerAcademicRoutes(route, ctx) {
   const sheetLink = (s) => `/academic/#/grade-sheets/${s.id}`;
 
   // ----- Lookups -----
-  const profileOf = (studentId) => data().studentProfiles.find((p) => p.studentId === studentId) || null;
+  const profileOf = (studentId) => findBy(data().studentProfiles, 'studentId', studentId) || null;
   function ensureProfile(student) {
     let p = profileOf(student.id);
     if (!p) {
@@ -143,14 +142,14 @@ export function registerAcademicRoutes(route, ctx) {
     } else if (!isStaff(user) || !(user.role === 'admin' || (user.campusIds || []).includes(s.campusId))) fail('Class not found.', 404);
     return s;
   }
-  const records = (studentId) => data().academicRecords.filter((r) => r.studentId === studentId);
+  const records = (studentId) => [...rowsWith(data().academicRecords, 'studentId', studentId)];
 
   // ----- Holds (E5): an office (a lookup list in Settings) puts a hold on a student, with the reason.
   // While one is active, document requests are not released and documents are not printed, unless
   // the registrar overrides it with a reason (audited). Hiding the student's own grades is declined pending the
   // DPO's answer (owner decision 2, 2026-11-30, UIS-PL-52): locked off whatever the stored settings say.
   function activeHolds(studentId) {
-    return (data().studentHolds || []).filter((h) => h.studentId === studentId && h.status === 'active');
+    return rowsWith(data().studentHolds, 'studentId', studentId).filter((h) => h.status === 'active');
   }
   function holdMessage(st, holds, what) {
     const list = holds.map((h) => `${h.office}: ${h.reason}`).join('; ');
@@ -178,7 +177,7 @@ export function registerAcademicRoutes(route, ctx) {
       if (!cur || rank(r) > rank(cur) || (rank(r) === rank(cur) && (r.postedAt || '') > (cur.postedAt || ''))) byCourse.set(r.courseId, r);
     }
     const learn = new Map();
-    for (const e of d.enrollments.filter((x) => x.studentId === student.id && ['enrolled', 'pending', 'completed'].includes(x.status))) {
+    for (const e of rowsWith(d.enrollments, 'studentId', student.id).filter((x) => ['enrolled', 'pending', 'completed'].includes(x.status))) {
       const s = byId(d.sections, e.sectionId);
       if (!s) continue;
       // Once the seat's grade is posted, the record decides (with its corrections, or its INC): Learn's grade is superseded.

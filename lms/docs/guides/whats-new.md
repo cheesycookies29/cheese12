@@ -9,6 +9,11 @@ order: 2
 
 ## December 2026
 
+### Two people on the same record, and quicker lists (23 December)
+- **Employee records and Settings:** if someone else saved while you had the page open, your save is refused with the reason, so nobody's change is undone without a word. See [HR](hr) and [Administrator](admin).
+- **Admin panel forms** no longer open with an empty list of programs, courses or teachers when the connection fails: ATLAS says so, and what is stored stays.
+- **Large schools:** the enrollment catalog, the Students lists and the Academic dashboard and reports open much sooner.
+
 ### Grades, graduation and fees that follow the record (23 December)
 - **Graduation waits for the last grades:** a candidate whose final grades are not posted yet shows as *to post*, and the graduation can be recorded once they are. See [Registrar](registrar).
 - **Corrected grades show everywhere:** after a posted grade is corrected or an INC completed, Learn shows the grade on the record to the student and the parent, and both are told. See [Student](student) and [Parent](parent).

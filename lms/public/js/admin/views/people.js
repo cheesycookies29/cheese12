@@ -42,7 +42,7 @@ export function userDialog({ user = null, role, programs = [] }, onDone) {
       <label class="field span-2"><span>Email</span><input type="email" name="email" value="${user?.email || ''}" /></label>
       ${r === 'student' ? html`
         <label class="field"><span>Student number</span><input name="studentNo" value="${user?.studentNo || ''}" placeholder="Leave blank to number automatically" /></label>
-        <label class="field"><span>Program</span><select name="programId">${option('', 'None')}${programs.map((p) => option(p.id, `${p.code} · ${p.name}`, p.id === user?.programId))}</select></label>
+        <label class="field"><span>Program</span><select name="programId">${option('', 'None')}${programs.map((p) => option(p.id, `${p.code} · ${p.name}`, p.id === user?.programId))}${user?.programId && !programs.some((p) => p.id === user.programId) ? option(user.programId, 'As it is now', true) : ''}</select></label>
         <label class="field"><span>Year level</span><select name="yearLevel">${[1, 2, 3, 4, 5, 6].map((y) => option(y, `Year ${y}`, y === (user?.yearLevel || 1)))}</select></label>` : ''}
       ${r === 'teacher' ? html`
         <label class="field span-2"><span>Department</span><input name="department" value="${user?.department || ''}" /></label>

@@ -1,7 +1,7 @@
 // Admin panel routes: accounts and applicants, the catalog (programs, courses,
 // terms, sections), module switches for students and teachers, settings, dashboard.
 import { randomUUID } from 'node:crypto';
-import { HttpError, DATE_RE, text, localDate } from './util.js';
+import { HttpError, DATE_RE, text, localDate, rowsWith, revOf, sameRev } from './util.js';
 import { newPasswordHash, publicUser, passwordEncryption } from './auth.js';
 import { userCan, ROLES, ADMIN_ROLES } from '../shared/roles.js';
 import { t } from './validate.js';
@@ -229,11 +229,11 @@ export function registerAdminRoutes(route, ctx) {
         const out = withCampuses(u);
         if (u.role === 'student') {
           out.program = findById(data().programs, u.programId)?.code || '';
-          out.currentUnits = data().enrollments
-            .filter((e) => e.studentId === u.id && e.termId === data().settings.currentTermId && e.status === 'enrolled')
+          out.currentUnits = rowsWith(data().enrollments, 'studentId', u.id)
+            .filter((e) => e.termId === data().settings.currentTermId && e.status === 'enrolled')
             .reduce((s, e) => s + (findById(data().courses, e.courseId)?.units || 0), 0);
         }
-        if (u.role === 'teacher') out.sections = data().sections.filter((s) => s.teacherId === u.id && s.campusId === campusId && s.termId === data().settings.currentTermId && s.status !== 'cancelled').length;
+        if (u.role === 'teacher') out.sections = rowsWith(data().sections, 'teacherId', u.id).filter((s) => s.campusId === campusId && s.termId === data().settings.currentTermId && s.status !== 'cancelled').length;
         return out;
       })
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -754,13 +754,15 @@ export function registerAdminRoutes(route, ctx) {
     save();
     return { tools: TOOLS, settings: next };
   }, { body: { pdf: t.obj({ roles: t.arr(t.str(40), 40) }) } });
+  // What the Settings page edits: its version is checked when the page is saved. The sign-in rules have their own screen.
+  const settingsForm = () => (({ schoolName, currentTermId, passingGrade, enrollment, registration, branding, learn, numbering }) => [schoolName, currentTermId, passingGrade, enrollment, registration, branding, learn, numbering])(mergeSettings(data().settings));
   route('GET', '/api/admin/settings', 'admin', ({ user }) => {
     const s = data().settings;
     const { cloudflare, ...rest } = s; // System → Cloudflare is for administrators only (its own screen)
     const mine = user.role === 'admin' ? s : rest;
     // The campus addresses (School networks) are for those who may change settings, as on their own screen.
     const out = userCan(user, 'settings.edit') ? { ...mine } : { ...mine, sso: { enabled: s.sso?.enabled, label: s.sso?.label }, security: (({ schoolNetworks, schoolNetworkFactor, ...sec }) => sec)(s.security || {}) };
-    return { ...out, passwordEncryption: passwordEncryption(), numberingNext: Object.fromEntries(Object.keys(DEFAULT_NUMBERING).map((k) => [k, previewNumber(data(), k, s.numbering?.[k] || DEFAULT_NUMBERING[k])])) };
+    return { ...out, rev: revOf(settingsForm()), passwordEncryption: passwordEncryption(), numberingNext: Object.fromEntries(Object.keys(DEFAULT_NUMBERING).map((k) => [k, previewNumber(data(), k, s.numbering?.[k] || DEFAULT_NUMBERING[k])])) };
   });
   // The next number a format would give (Settings → Numbering, as the administrator types).
   route('GET', '/api/admin/numbering-preview', 'admin:settings.edit', ({ query }) => {
@@ -780,6 +782,7 @@ export function registerAdminRoutes(route, ctx) {
     return n;
   };
   route('PUT', '/api/admin/settings', 'admin:settings.edit', ({ body, user }) => {
+    sameRev(body.rev, settingsForm(), 'The settings page');
     const s = mergeSettings(data().settings);
     if ('schoolName' in body) s.schoolName = text(body.schoolName, 120) || fail('Give the school a name.');
     if ('passingGrade' in body) {

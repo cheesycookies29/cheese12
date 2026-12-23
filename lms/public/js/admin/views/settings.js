@@ -202,6 +202,7 @@ export async function settingsView(el, params, q = {}) {
     const v = formData(e.target);
     try {
       await api.put('/api/admin/settings', {
+        rev: s.rev, // refused when someone else saved the settings meanwhile
         schoolName: v.schoolName,
         currentTermId: v.currentTermId,
         passingGrade: v.passingGrade,
