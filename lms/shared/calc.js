@@ -88,6 +88,17 @@ export function eachDate(start, end) {
   return out;
 }
 
+// The last day an employee serves in a pay period: its end, or the date of separation (the last day of
+// service, paid as usual) when they leave during it. An active record with a date before the period is
+// someone who came back: in service for all of it.
+export function lastServiceDay(employee, periodStart, periodEnd) {
+  const last = employee.separationDate;
+  if (!last || last >= periodEnd || (employee.status === 'Active' && last < periodStart)) return periodEnd;
+  return last;
+}
+// Whether scheduled work days are left in the period after that last day: only then is the pay for part of it.
+export const leavesEarly = (last, periodEnd, workDays) => last < periodEnd && eachDate(last, periodEnd).slice(1).some((d) => workDays.includes(dayOfWeek(d)));
+
 // Suggested pay period that contains `today` (YYYY-MM-DD).
 export function currentPeriod(today, frequency) {
   const [y, m, d] = today.split('-').map(Number);
@@ -292,17 +303,20 @@ export function holidayNames(holidays = []) {
 
 // holidays: the holidays at the employee's campus (shared/holidays.js), or their dates. A holiday on a
 // scheduled work day is not an absence; work on it is never late or undertime.
-export function computePayslip({ employee, entries, periodStart, periodEnd, settings, adjustments = {}, holidays = [] }) {
+// asOf (YYYY-MM-DD): the day the run is computed. A scheduled day from then on with no record is a day
+// ahead, not an absence: a payroll prepared before its period ends pays it.
+export function computePayslip({ employee, entries, periodStart, periodEnd, settings, adjustments = {}, holidays = [], asOf = '' }) {
   const schedule = scheduleFor(employee, settings);
   const rates = ratesFor(employee, settings);
   const frequency = settings.payFrequency;
   const divisor = frequency === 'monthly' ? 1 : 2;
 
-  const inPeriod = entries.filter((e) => e.employeeId === employee.id && e.date >= periodStart && e.date <= periodEnd);
+  const last = lastServiceDay(employee, periodStart, periodEnd);
+  const inPeriod = entries.filter((e) => e.employeeId === employee.id && e.date >= periodStart && e.date <= last);
   const byDate = new Map(inPeriod.map((e) => [e.date, e]));
 
   const off = holidayNames(holidays);
-  const att = { flex: schedule.flex, scheduledDays: 0, daysPresent: 0, remoteDays: 0, leaveDays: 0, unpaidLeaveDays: 0, absentDays: 0, holidayDays: 0, lateMinutes: 0, undertimeMinutes: 0, overtimeMinutes: 0, restDayMinutes: 0, openEntries: 0, unapprovedOvertimeMinutes: 0, holidays: [] };
+  const att = { flex: schedule.flex, daysAhead: 0, scheduledDays: 0, daysPresent: 0, remoteDays: 0, leaveDays: 0, unpaidLeaveDays: 0, absentDays: 0, holidayDays: 0, lateMinutes: 0, undertimeMinutes: 0, overtimeMinutes: 0, restDayMinutes: 0, openEntries: 0, unapprovedOvertimeMinutes: 0, holidays: [] };
 
   for (const e of inPeriod) {
     const c = computeEntry(e, schedule, settings);
@@ -321,7 +335,7 @@ export function computePayslip({ employee, entries, periodStart, periodEnd, sett
   }
 
   const hireDate = employee.hireDate || periodStart;
-  for (const date of eachDate(periodStart, periodEnd)) {
+  for (const date of eachDate(periodStart, last)) {
     if (date < hireDate || !schedule.workDays.includes(dayOfWeek(date))) continue;
     att.scheduledDays += 1;
     const e = byDate.get(date);
@@ -333,7 +347,8 @@ export function computePayslip({ employee, entries, periodStart, periodEnd, sett
         continue;
       }
     }
-    if (!e) att.absentDays += 1;
+    if (!e && asOf && date >= asOf) att.daysAhead += 1;
+    else if (!e) att.absentDays += 1;
     else if (e.type === 'leave' && e.paid === false) att.unpaidLeaveDays += 1;
     else if (e.type === 'leave') att.leaveDays += 1;
     else {
@@ -345,11 +360,13 @@ export function computePayslip({ employee, entries, periodStart, periodEnd, sett
   // Monthly-rated employees get a fixed amount per period, less absences.
   // Daily-rated employees (and monthly-rated hires that started mid-period) are paid per day.
   const paidPerDay = employee.payType === 'daily' || hireDate > periodStart;
-  const basePay = paidPerDay ? (att.daysPresent + att.leaveDays) * rates.daily : rates.monthly / divisor;
+  // One who leaves mid-period is paid the scheduled days up to the last day of service, less absences.
+  const basePay = paidPerDay ? (att.daysPresent + att.leaveDays) * rates.daily
+    : leavesEarly(last, periodEnd, schedule.workDays) ? Math.min(rates.monthly / divisor, att.scheduledDays * rates.daily) : rates.monthly / divisor;
   // Unpaid leave (e.g. leave without pay) is deducted like an absence. With no day worked or on
   // paid leave, the whole base is deducted, even when the work-days factor would leave a remainder
   // (e.g. 312 days a year with a Monday-to-Friday schedule).
-  const paidDays = att.daysPresent + att.leaveDays;
+  const paidDays = att.daysPresent + att.leaveDays + att.daysAhead;
   const absenceDeduction = paidPerDay ? 0 : paidDays ? Math.min(basePay, (att.absentDays + att.unpaidLeaveDays) * rates.daily) : basePay;
   const tardinessDeduction = ((att.lateMinutes + att.undertimeMinutes) / 60) * rates.hourly;
   const basicPay = Math.max(0, basePay - absenceDeduction - tardinessDeduction);
@@ -382,6 +399,7 @@ export function computePayslip({ employee, entries, periodStart, periodEnd, sett
 
   return {
     employeeId: employee.id,
+    lastDay: last < periodEnd || employee.separationDate === periodEnd ? last : '',
     employee: {
       employeeNo: employee.employeeNo,
       name: `${employee.lastName}, ${employee.firstName}${employee.middleName ? ' ' + employee.middleName[0] + '.' : ''}`,

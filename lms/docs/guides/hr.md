@@ -180,7 +180,7 @@ Reset password and Change type or status appear only for People accounts. A teac
 ### Edit, deactivate or move an employee
 
 1. Open the record and choose **Edit**.
-2. To stop paying someone, set **Record status** to *Inactive* and, if they left, the **Date separated**. Inactive employees are left out of new payroll runs. Someone separated after a bonus's cut-off date still gets that bonus.
+2. To stop paying someone, set **Record status** to *Inactive* and, if they left, the **Date separated**. Someone who left during a pay period is still in that period's run, paid up to their **Date separated** (their last day of service); an Inactive employee without that date is left out of new runs. Someone separated after a bonus's cut-off date still gets that bonus.
 3. To move someone to another of your campuses, change **Campus**. This is refused while they are in a draft payroll run at the old campus.
 4. Choose **Save changes**.
 
@@ -189,10 +189,10 @@ Reset password and Change type or status appear only for People accounts. A teac
 An employee who leaves keeps their record for good (the 201 file): attendance, leave, payroll, loans, appointments, ratings, training and documents stay, and service records and certificates can still be made from it.
 
 1. Open the record and choose **Separate and archive** at the bottom.
-2. Pick the **Date of separation** (today or earlier) and type the **Reason** (for example, resigned, retired, end of contract).
+2. Pick the **Date of separation** (the last day of service, today or earlier) and type the **Reason** (for example, resigned, retired, end of contract).
 3. Choose **Separate and archive**.
 
-The record becomes **Inactive** with the date and reason, and shows who archived it. Their sign-in account is disabled and signed out; an administrator's account or a Finance office account is left for an administrator to disable (ATLAS says so). The change is in the audit trail under their name. For a separation that needs every office to clear the person, or one still to come, use [Clear a separating employee](#clear-a-separating-employee) instead; while a clearance is open, **Separate and archive** is refused. You cannot separate your own record.
+The record becomes **Inactive** with the date and reason, and shows who archived it. Their sign-in account is disabled and signed out; an administrator's account or a Finance office account is left for an administrator to disable (ATLAS says so). The change is in the audit trail under their name. The payroll run of the period they left in still pays them up to that day. If today is their last day, do this tomorrow, so they can still clock out. For a separation that needs every office to clear the person, or one still to come, use [Clear a separating employee](#clear-a-separating-employee) instead; while a clearance is open, **Separate and archive** is refused. You cannot separate your own record.
 
 **Delete (made in error)** appears only on a record with nothing attached yet: no attendance, leave, payroll, loans, appointment, clearance, training, ratings or work experience. Use it for a duplicate or a record typed by mistake. Once anything is attached, the record says what it has and can only be separated and archived. A deletion is recorded in the audit trail with the employee's name and number.
 
@@ -706,6 +706,8 @@ The paper prints on A4 from the copy kept when it was issued, with the school's 
 2. For someone from outside the school, pick the **Account type** (usually **Staff**).
 3. Choose **Confirm the appointment**, then confirm.
 
+For someone who is already an employee, a new position, salary or status of appointment can be confirmed only from the day it takes effect (the button says which day): until then their record and pay stay as they are. Payroll for a period that ended before that day still pays the earlier salary, even when the run is made afterwards. A renewal on the same terms can be confirmed ahead.
+
 The **Account type** list has only the types you may give, as under **Employees → Account**: never a Finance office account unless you are an administrator. Making someone from outside an employee turns their applicant account into an employee's sign-in account, so it needs the right to manage sign-in accounts (**Sign-in accounts for employees**) as well as **Appoint selected applicants**. Without it, the appointment says so and **Confirm the appointment** stays off: ask an HR manager or an administrator who has it to confirm. Confirming the appointment of an employee does not change their account, so it does not need that right.
 
 For an applicant from outside, ATLAS makes an **employee record** from the appointment (position, salary grade, step, status, office, campus, and the effective date as the date hired), their account (name, email, mobile) and what they gave at sign-up (sex, date of birth, address), and moves their work experience to it. Their applicant account becomes a staff account with the **same username and password**: it no longer closes or is removed, and they sign in again to open People as an employee. Their documents and applications stay with the application.
@@ -941,7 +943,7 @@ When an employee resigns, retires or leaves, their clearance records which offic
 
 ![Separation & clearance on the employee record](hr-clearance.jpg)
 
-Completing writes the date of separation on the employee record and makes it **Inactive**: at once if the date has passed, otherwise on that date (ATLAS does it; payroll leaves Inactive employees out, as always). While a clearance is open, the record cannot be set to Inactive with **Edit**: complete the clearance, or **Cancel the clearance** with a reason if the separation does not happen. Use **Change** to move the date, change the reason, or add or drop an office (an office that has cleared stays). **Clearances** lists every clearance at the campus, with the offices still to clear; the sidebar counts the open ones. You cannot work on your own clearance.
+Completing writes the date of separation on the employee record and makes it **Inactive**: at once if the date has passed, otherwise the day after it (ATLAS does it). The person clocks in as usual on their last day, and the payroll run of that period pays them up to it, even when it is made later. While a clearance is open, the record cannot be set to Inactive with **Edit**: complete the clearance, or **Cancel the clearance** with a reason if the separation does not happen. Use **Change** to move the date, change the reason, or add or drop an office (an office that has cleared stays). **Clearances** lists every clearance at the campus, with the offices still to clear; the sidebar counts the open ones. You cannot work on your own clearance.
 
 The offices offered and the reasons are under **Clearances → Settings** (for those who can change HR settings) and in the Settings center, under **ATLAS People → Separation and clearance**.
 

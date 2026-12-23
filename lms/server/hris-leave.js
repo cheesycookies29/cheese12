@@ -10,7 +10,7 @@ import { userCan } from '../shared/roles.js';
 import { accountOfEmployee, fmtRange, fmtDay } from './notifications.js';
 import { nextNumber } from './numbering.js';
 import { cleanMerf, writeMerf, requestWhat, requestWhen, entriesText, approversOf, sweepRequestReminders } from './hris-merf.js';
-import { MERF_KIND_LABEL, waitingOf } from '../shared/merf.js';
+import { ENTRY_KEYS, MERF_KIND_LABEL, waitingOf } from '../shared/merf.js';
 import { holidaysAt } from '../shared/holidays.js';
 
 // An employee's scheduled work days in a range, less the holidays at their campus (HR settings → Holidays).
@@ -523,6 +523,8 @@ export function registerLeaveRoutes(route, ctx, { linkedEmployee, employeeIn, ca
     const end = req.endDate || req.date;
     const typeName = req.kind === 'remote' ? 'Remote work' : req.kind === 'merf' ? null : data().leaveTypes.find((t) => t.id === req.leaveTypeId)?.name || 'Leave';
     const differs = (k, now) => k in expect && expect[k] != null && now != null && String(expect[k]) !== String(now);
+    // A MERF: the times it writes into the DTR, as they were shown.
+    const times = (e) => JSON.stringify(ENTRY_KEYS.map((k) => e?.[k] || ''));
     let now = '';
     if (differs('status', req.status)) now = `it is now ${STATUS_NOW[req.status] || req.status}`;
     else if (differs('startDate', start) || differs('endDate', end) || differs('days', req.days ?? null) || differs('typeName', typeName)) {
@@ -530,6 +532,7 @@ export function registerLeaveRoutes(route, ctx, { linkedEmployee, employeeIn, ca
       const dates = start === end ? dm(start) : `${dm(start)} to ${dm(end)}`;
       now = `it is now ${req.days != null ? `${req.days} ${Number(req.days) === 1 ? 'day' : 'days'}` : 'for'}${typeName && req.kind === 'leave' ? ` of ${typeName.toLowerCase()}` : ''}, ${dates}`;
     }
+    else if (req.kind === 'merf' && expect.entries && times(expect.entries) !== times(req.entries)) now = `it is now for ${entriesText(req)}`;
     if (now) throw new HttpError(409, `This request changed since you opened it: ${now}. Check it before you decide.`);
   };
   // A MERF is approved by a person, never by ATLAS: approval writes its times into the DTR (server/hris-merf.js).

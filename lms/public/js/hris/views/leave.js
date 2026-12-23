@@ -122,7 +122,8 @@ async function requestsTab(el, query) {
           }[action]}</p>
           <label class="field"><span>${action === 'return' ? 'What to correct (required)' : 'Note to the employee (optional)'}</span><input name="note" maxlength="500" ${action === 'return' ? 'required' : ''} /></label>`,
         onSubmit: async (f) => {
-          await api.post(`/api/hris/requests/${r.id}/${action}`, { note: new FormData(f).get('note') });
+          // the times shown here: refused when the employee has corrected them since (hris-leave.js checkSeen)
+          await api.post(`/api/hris/requests/${r.id}/${action}`, { note: new FormData(f).get('note'), ...(merf && action === 'approve' ? { expect: { status: 'pending', startDate: r.startDate || r.date, entries: r.entries } } : {}) });
           toast({ approve: merf ? 'MERF approved: the times are in the DTR.' : 'Request approved.', reject: merf ? 'MERF disapproved.' : 'Request rejected.', return: 'MERF returned to the employee.', cancel: 'Request cancelled.' }[action]);
           badgesChanged();
           load();

@@ -7,12 +7,15 @@ import { currentPeriod } from '/shared/calc.js';
 import { html, mount, money, amount, fmtDate, fmtMinutes, badge, toast, modal, confirmDialog, downloadFile, toCsv, today } from '../../ui.js';
 import { hr, can, clickableRows } from '../state.js';
 import { BONUS_KINDS } from '/shared/gov-pay.js';
-import { govRegister, govNotices, govPayslipCard, generalPayroll, remittancesView, downloadRemittance, GOV_REGISTER_CSV, runTitle, isBonusRun, financeView } from './payroll-gov.js';
+import { periodNotes, leavers, govRegister, govNotices, govPayslipCard, generalPayroll, remittancesView, downloadRemittance, GOV_REGISTER_CSV, runTitle, isBonusRun, financeView } from './payroll-gov.js';
 
 const isGov = () => hr.settings.payrollSystem === 'government';
 
 const statusBadge = (s) => (s === 'finalized' ? badge('Finalized', 'green') : badge('Draft', 'amber'));
 const periodLabel = (r) => (isBonusRun(r) ? runTitle(r) : `${fmtDate(r.periodStart)} – ${fmtDate(r.periodEnd)}`);
+
+// A regular run whose period has not ended yet: finalizing it needs a reason.
+const early = (run) => !isBonusRun(run) && run.periodEnd >= today();
 
 // A draft can be deleted by the payroll office. A finalized run is the record of what was paid:
 // only an administrator removes it; the payroll office corrects it in the next run.
@@ -122,7 +125,7 @@ export async function payrollRunView(el, { id }) {
 
     mount(el, html`
       ${pageHead(html`${periodLabel(run)} ${statusBadge(run.status)}`,
-        `Pay date ${fmtDate(run.payDate)} · ${run.payFrequency} · ${draft ? 'Draft: recompute after changing attendance or employee data.' : `Finalized ${new Date(run.finalizedAt).toLocaleString('en-PH')}${run.finalizedBy ? ` by ${run.finalizedBy}` : ''}`}`,
+        `Pay date ${fmtDate(run.payDate)} · ${run.payFrequency} · ${draft ? 'Draft: recompute after changing attendance or employee data.' : `Finalized ${new Date(run.finalizedAt).toLocaleString('en-PH')}${run.finalizedBy ? ` by ${run.finalizedBy}` : ''}${run.finalizedEarly ? `, before the period ended: ${run.finalizedEarly.reason}` : ''}`}`,
         html`<button class="btn" id="export">${icon('download', 16)} Export register</button>
           <a class="btn" href="#/payroll/${run.id}/payslip/all">Print payslips</a>
           ${editable ? html`<button class="btn" id="recompute">Recompute</button><button class="btn gold" id="finalize">Finalize</button>` : ''}`,
@@ -134,8 +137,9 @@ export async function payrollRunView(el, { id }) {
         <div class="card accent"><small>Net pay</small><strong>${money(t.netPay)}</strong></div>
         <div class="card"><small>Employer contributions</small><strong>${money(t.employerContributions)}</strong></div>
       </div>
-      ${draft && (open || absent || pendingOt || pendingRequests.length)
+      ${draft && (early(run) || leavers(run).length || open || absent || pendingOt || pendingRequests.length)
         ? html`<div class="notice stack-notice">
+            ${periodNotes(run)}
             ${open ? html`<p><strong>${open}</strong> employee(s) have open attendance records (no clock-out). Those days are not paid until fixed in <a href="#/dtr?from=${run.periodStart}&to=${run.periodEnd}">Attendance</a>.</p>` : ''}
             ${absent ? html`<p><strong>${absent}</strong> scheduled work day(s) have no attendance record and were counted as absences.</p>` : ''}
             ${pendingOt ? html`<p><strong>${pendingOt}</strong> employee(s) have overtime awaiting approval; it is not paid until approved.</p>` : ''}
@@ -187,6 +191,7 @@ export async function payrollRunView(el, { id }) {
     const open = bonus ? 0 : run.payslips.filter((p) => p.attendance.openEntries).length;
     const absent = bonus ? 0 : run.payslips.reduce((a, p) => a + p.attendance.absentDays, 0);
     const notes = [
+      ...(bonus ? [] : periodNotes(run)),
       open ? html`<p><strong>${open}</strong> employee(s) have open attendance records (no clock-out). Those days are not paid until fixed in <a href="#/dtr?from=${run.periodStart}&to=${run.periodEnd}">Attendance</a>.</p>` : '',
       absent ? html`<p><strong>${absent}</strong> scheduled work day(s) have no attendance record and were counted as absences without pay.</p>` : '',
       !bonus && pendingRequests.length ? html`<p><strong>${pendingRequests.length}</strong> leave or remote-work request(s) in this period are still pending. <a href="#/leave">Review them</a>, then recompute.</p>` : '',
@@ -194,7 +199,7 @@ export async function payrollRunView(el, { id }) {
     ].filter(Boolean);
     mount(el, html`
       ${pageHead(html`${runTitle(run)} ${statusBadge(run.status)}`,
-        `${bonus ? '' : `${run.payFrequency} · `}pay date ${fmtDate(run.payDate)} · ${draft ? 'Draft: recompute after changing attendance, loans or employee data.' : `Finalized ${new Date(run.finalizedAt).toLocaleString('en-PH')}${run.finalizedBy ? ` by ${run.finalizedBy}` : ''}`}`,
+        `${bonus ? '' : `${run.payFrequency} · `}pay date ${fmtDate(run.payDate)} · ${draft ? 'Draft: recompute after changing attendance, loans or employee data.' : `Finalized ${new Date(run.finalizedAt).toLocaleString('en-PH')}${run.finalizedBy ? ` by ${run.finalizedBy}` : ''}${run.finalizedEarly ? `, before the period ended: ${run.finalizedEarly.reason}` : ''}`}`,
         html`<button class="btn" id="export">${icon('download', 16)} Export register</button>
           <a class="btn" href="#/payroll/${run.id}/payslip/all">Print payslips</a>
           ${editable ? html`<button class="btn" id="recompute">Recompute</button><button class="btn gold" id="finalize">Finalize</button>` : ''}`,
@@ -265,6 +270,20 @@ export async function payrollRunView(el, { id }) {
       render();
     });
     el.querySelector('#finalize')?.addEventListener('click', async () => {
+      if (early(run)) {
+        modal({
+          title: 'Finalize before the period ends?',
+          subtitle: `The period ends on ${fmtDate(run.periodEnd)}. Its days with no attendance yet are paid as worked: an absence or tardiness on them is not deducted by this run, so correct it in the next one with Adjust.`,
+          submitLabel: 'Finalize now',
+          body: html`<label class="field"><span>Reason (kept with the run)</span><input name="reason" maxlength="300" required placeholder="e.g. Salaries are released before the holidays" /></label>`,
+          onSubmit: async (f) => {
+            run = await api.post(`/api/hris/payroll-runs/${id}/finalize`, { reason: f.reason.value });
+            toast('Payroll finalized.');
+            render();
+          },
+        });
+        return;
+      }
       if (!(await confirmDialog('Finalize this payroll run? It will be recomputed one last time and then locked.', { confirmLabel: 'Finalize', danger: false }))) return;
       run = await api.post(`/api/hris/payroll-runs/${id}/finalize`);
       toast('Payroll finalized.');
@@ -415,6 +434,7 @@ export function payslipCard(run, p, settings) {
             <tr><td>Days present${a.remoteDays ? html`<small>incl. ${a.remoteDays} remote</small>` : ''}</td><td class="num">${a.daysPresent}</td></tr>
             <tr><td>Paid leave</td><td class="num">${a.leaveDays}</td></tr>
             ${a.holidayDays ? html`<tr><td>Holidays (not absences)<small>${(a.holidays || []).filter((h) => !h.worked).map((h) => h.name).join(', ')}</small></td><td class="num">${a.holidayDays}</td></tr>` : ''}
+            ${a.daysAhead ? html`<tr><td>Days still to come when computed<small>paid as worked</small></td><td class="num">${a.daysAhead}</td></tr>` : ''}
             <tr><td>Absences / unpaid leave</td><td class="num">${a.absentDays + a.unpaidLeaveDays}</td></tr>
             <tr><td>Late and undertime</td><td class="num">${a.flex ? 'Not applicable' : fmtMinutes(a.lateMinutes + a.undertimeMinutes) || '—'}</td></tr>
             <tr><td>Approved overtime</td><td class="num">${fmtMinutes(a.overtimeMinutes + a.restDayMinutes) || '—'}</td></tr>

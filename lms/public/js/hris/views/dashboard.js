@@ -6,6 +6,7 @@ import { ctx } from '../../shell.js';
 import { html, mount, fmtTime, toast, confirmDialog } from '../../ui.js';
 import { can } from '../state.js';
 import { viewAttachment } from '../attachments.js';
+import { entryLabel } from '/shared/merf.js';
 import { dash, head, grid, col, rail, sheet, group, line, empty, passedOn, undoLine, block, say, stats, rows, row, dates, meter, bars, fold, btn, kv, panel, wireLayers, redraw, loadingSheet, failedSheet, plural, ageWords, dueWords, dueTone, daysBetween } from '../../dash.js';
 import { payrollDashboardView, isPayrollDesk } from './payroll-dashboard.js';
 
@@ -27,6 +28,8 @@ function requestTitle(r, typed = false) {
   if (r.kind === 'merf') return `Attendance correction for ${r.name}`;
   return `${r.days === 1 ? 'Day' : 'Days'} of ${requestWhat(r, typed)} for ${r.name}`;
 }
+// The times an approved correction writes into the attendance record: "time in 8:00 AM and time out 5:00 PM".
+const merfTimes = (r) => (r.missing || []).map((k) => `${entryLabel(k).toLowerCase()} ${fmtTime(r.entries?.[k])}`);
 const requestFig = (r) => (r.kind === 'merf' ? '1' : r.days ?? '');
 // The same request in a sentence, names as on the record: "1 day of vacation leave for Mark Torres" (in the
 // side sheet's question), "1 day of leave for Mark Torres" (in the result line on the sheet).
@@ -76,6 +79,7 @@ function requestPanel(r, today) {
   const body = html`
     ${kv([
       [r.kind === 'merf' ? 'Day' : 'Dates', r.kind === 'merf' ? wdm(r.startDate) : r.startDate === r.endDate ? wdm(r.startDate) : `${wdm(r.startDate)} to ${wdm(r.endDate)}`],
+      ...(r.kind === 'merf' ? (r.missing || []).map((k) => [entryLabel(k), fmtTime(r.entries?.[k])]) : []),
       r.kind !== 'merf' && r.days != null && ['Working days', String(r.days)],
       r.reason && ['Reason', r.reason],
       r.kind === 'merf' && r.no && ['Number', r.no],
@@ -253,12 +257,12 @@ export async function dashboardView(el, params, query) {
           ? ` ${typeWords(r.typeName)} left after it: ${+r.balance.remaining.toFixed(3)} of ${plural(+r.balance.credits.toFixed(3), 'day')}.`
           : ` The balance is short by ${plural(+(-r.balance.remaining).toFixed(3), 'day')}: those days would be without pay.`
         : '';
-      const ok = await confirmDialog(`Approve ${requestWords(r, true)}, ${r.kind === 'merf' ? `for ${dates}` : dates}?${bal} ${r.firstName || r.name} is told at once, and it goes into the attendance record.`, { confirmLabel: 'Approve', danger: false, title: r.kind === 'merf' ? 'Approve attendance correction' : `Approve ${r.kind === 'remote' ? 'remote work' : 'leave'}` });
+      const ok = await confirmDialog(`Approve ${requestWords(r, true)}, ${r.kind === 'merf' ? `for ${dates}: ${listWords(merfTimes(r))}` : dates}?${bal} ${r.firstName || r.name} is told at once, and it goes into the attendance record.`, { confirmLabel: 'Approve', danger: false, title: r.kind === 'merf' ? 'Approve attendance correction' : `Approve ${r.kind === 'remote' ? 'remote work' : 'leave'}` });
       if (!ok) return;
       b.disabled = true;
       try {
         // what this side sheet showed: the server refuses (409) when the request changed since (hris-leave.js checkSeen)
-        await api.post(`/api/hris/requests/${r.id}/approve`, { expect: { status: 'pending', startDate: r.startDate, endDate: r.endDate, days: r.days, ...(r.kind === 'merf' ? {} : { typeName: r.typeName }) } });
+        await api.post(`/api/hris/requests/${r.id}/approve`, { expect: { status: 'pending', startDate: r.startDate, endDate: r.endDate, days: r.days, ...(r.kind === 'merf' ? { entries: r.entries } : { typeName: r.typeName }) } });
         lastDone = `Approved ${requestWords(r)} · ${doneEffect(r)}.`;
         changed = true;
         layers?.close(); // onClose draws the page again once the side sheet's step has gone

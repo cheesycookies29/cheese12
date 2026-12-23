@@ -325,6 +325,11 @@ test('an internal applicant: the record updated, a dated history row added, the 
   assert.ok(v.plan.warnings.some((w) => /holds item ADA4-009 now/.test(w)));
   const appt = await s.hr.post(`/api/hris/recruitment/applications/${app.id}/appointment`, { ...v.draft, status: 'Permanent', effectiveDate: '2026-11-16' });
   await s.hr.post(`/api/hris/appointments/${appt.id}/issue`, { kinds: ['appointment'] });
+  // It takes effect on Nov 16: confirmed from that day, so the record's pay does not change before it.
+  assert.equal((await s.hr.get(`/api/hris/recruitment/applications/${app.id}/appointment`)).plan.waits, true);
+  await assert.rejects(s.hr.post(`/api/hris/appointments/${appt.id}/confirm`, {}), /takes effect on 16 November 2026\. Confirm it on or after that day/);
+  assert.equal(s.data.employees.find((e) => e.id === s.eliEmp.id).salaryGrade, 4);
+  s.clock.add(13);
   const done = await s.hr.post(`/api/hris/appointments/${appt.id}/confirm`, {});
   assert.deepEqual([done.confirmed.created, done.offerClose, done.vacanciesLeft, done.confirmed.releasedItem], [false, false, 1, 'ADA4-009']);
   const emp = await s.hr.get(`/api/hris/employees/${s.eliEmp.id}`);
@@ -336,7 +341,7 @@ test('an internal applicant: the record updated, a dated history row added, the 
   // A confirmed Promotion is the date of last promotion on the PSIPOP (the record's own typed date is
   // never overwritten, and wins when it is later).
   assert.equal(done.fields.nature, 'promotion');
-  assert.equal((await s.hr.get(`/api/hris/plantilla/${it.id}`)).incumbent.lastPromotion, '', 'not as of today: it takes effect on Nov 16');
+  assert.equal((await s.hr.get(`/api/hris/plantilla/${it.id}?asOf=2026-11-15`)).incumbent.lastPromotion, '', 'not before it takes effect on Nov 16');
   assert.equal((await s.hr.get(`/api/hris/plantilla/${it.id}?asOf=2026-11-16`)).incumbent.lastPromotion, '2026-11-16');
   const psipop = await s.hr.get('/api/hris/plantilla/psipop?asOf=2026-12-31');
   assert.equal(psipop.rows.find((r) => r.incumbent?.id === s.eliEmp.id).incumbent.lastPromotion, '2026-11-16');
@@ -350,7 +355,7 @@ test('an internal applicant: the record updated, a dated history row added, the 
   delete rec.lastPromotionDate;
   // A later appointment adds a row; the earlier ones stay as they were.
   const it2 = await s.item({ itemNo: 'ADO3-001', positionTitle: 'Administrative Officer III', salaryGrade: 14 });
-  s.clock.add(30);
+  s.clock.add(17);
   const o2 = await s.opening(it2, { audience: 'internal', closingDate: '2026-12-20' });
   const app2 = await eli.post(`/api/hris/jobs/${o2.id}/apply`, { note: '' });
   await s.select(app2.id);

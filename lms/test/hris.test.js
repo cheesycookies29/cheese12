@@ -47,7 +47,10 @@ test('payroll and time rules agree with the ERP\'s (CORE)', { skip: !fs.existsSy
   const args = { employee, entries, periodStart: '2026-10-01', periodEnd: '2026-10-15', settings };
   // The ERP has since added holidays, premium lines and night shift pay (CORE 0.10). For a
   // period with none of them, every figure the LMS computes must still equal the ERP's.
-  const lmsSlip = lmsCalc.computePayslip(args);
+  // ATLAS alone tells days still to come and a last day in the period: none here.
+  const { lastDay, ...lmsSlip } = lmsCalc.computePayslip(args);
+  assert.deepEqual([lastDay, lmsSlip.attendance.daysAhead], ['', 0]);
+  delete lmsSlip.attendance.daysAhead;
   const erpSlip = erpCalc.computePayslip(args);
   const sameShape = (from, like) => Object.fromEntries(Object.keys(like).map((k) => [k, like[k] && typeof like[k] === 'object' && !Array.isArray(like[k]) ? sameShape(from[k], like[k]) : from[k]]));
   assert.deepEqual(lmsSlip, sameShape(erpSlip, lmsSlip));

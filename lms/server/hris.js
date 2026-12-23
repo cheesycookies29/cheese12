@@ -221,10 +221,19 @@ function benefitsThisYear(data, year, exceptRunId) {
   return used;
 }
 
-export function computeRun(data, run) {
+// The employee as a run pays them: with the position and salary they held on that date, when an appointment that
+// takes effect after it has been confirmed since (the record then has the new pay; appointmentHistory's row keeps
+// what it was before: server/appointment.js). A December payroll computed in January pays December's salary.
+export function payAsOf(employee, date) {
+  const later = (employee.appointmentHistory || []).filter((r) => r.before && r.from > date).sort((a, b) => a.from.localeCompare(b.from))[0];
+  return later ? { ...employee, ...later.before } : employee;
+}
+
+// asOf: today, so days still to come are not absences (shared/gov-pay.js). Left out for the demo's finished periods.
+export function computeRun(data, run, asOf = '') {
   const { hrSettings, employees, timeEntries } = data;
   const previous = new Map(run.payslips.map((p) => [p.employeeId, p.adjustments]));
-  const people = employees.filter((e) => run.employeeIds.includes(e.id));
+  const people = employees.filter((e) => run.employeeIds.includes(e.id)).map((e) => payAsOf(e, run.kind && run.kind !== 'regular' ? run.payDate : run.periodEnd));
   // The run's campus's holidays (HR settings → Holidays): not absences.
   const holidays = holidaysAt(data.holidays, run.campusId);
   if (run.system === 'government' && run.kind && run.kind !== 'regular') {
@@ -245,12 +254,12 @@ export function computeRun(data, run) {
       const vl = leaveBalances(data, employee.id, year).find((b) => b.leaveTypeId === vlId);
       return computeGovPayslip({
         employee, entries: timeEntries, periodStart: run.periodStart, periodEnd: run.periodEnd, settings: hrSettings, adjustments: previous.get(employee.id),
-        deductions: (data.payrollDeductions || []).filter((d) => d.employeeId === employee.id), paidSoFar: paid, vlRemaining: vl?.remaining ?? 0, holidays,
+        deductions: (data.payrollDeductions || []).filter((d) => d.employeeId === employee.id), paidSoFar: paid, vlRemaining: vl?.remaining ?? 0, holidays, asOf,
       });
     }).sort((a, b) => a.employee.name.localeCompare(b.employee.name));
   } else {
     run.payslips = people
-      .map((employee) => computePayslip({ employee, entries: timeEntries, periodStart: run.periodStart, periodEnd: run.periodEnd, settings: hrSettings, adjustments: previous.get(employee.id), holidays }))
+      .map((employee) => computePayslip({ employee, entries: timeEntries, periodStart: run.periodStart, periodEnd: run.periodEnd, settings: hrSettings, adjustments: previous.get(employee.id), holidays, asOf }))
       .sort((a, b) => a.employee.name.localeCompare(b.employee.name));
   }
   run.payFrequency = hrSettings.payFrequency;
@@ -1070,7 +1079,7 @@ export function registerHrisRoutes(route, ctx) {
         id: randomUUID(), campusId, campusName: campusName(data(), campusId), system, kind, year, name: `${BONUS_KINDS[kind].name} ${year}`,
         periodStart: body.payDate, periodEnd: body.payDate, payDate: body.payDate, status: 'draft', employeeIds, payslips: [], createdAt: new Date().toISOString(),
       };
-      computeRun(data(), run);
+      computeRun(data(), run, today());
       data().payrollRuns.push(run);
       save();
       return run;
@@ -1088,15 +1097,16 @@ export function registerHrisRoutes(route, ctx) {
     if (periodStart !== whole.start || periodEnd !== whole.end) {
       fail(`Payroll is ${frequency}, so a regular run covers ${frequency === 'monthly' ? 'a whole month' : 'the 1st to the 15th, or the 16th to the end of the month'}: for this start date, ${whole.start} to ${whole.end}. To pay someone for part of a period (for example a correction), use Adjust on their payslip in the next run.`);
     }
-    const employeeIds = campusEmployees(campusId).filter((e) => e.status === 'Active' && e.hireDate <= periodEnd).map((e) => e.id)
+    // Everyone in service in the period: also someone who left during it (paid up to their last day of service).
+    const employeeIds = campusEmployees(campusId).filter((e) => e.hireDate <= periodEnd && (e.status === 'Active' || (e.separationDate && e.separationDate >= periodStart))).map((e) => e.id)
       .filter(notPaidElsewhere({ id: '', kind: 'regular', periodStart, periodEnd }));
-    if (!employeeIds.length) fail('There are no active employees at this campus for this period (or they were paid for it at another campus).');
+    if (!employeeIds.length) fail('There are no employees at this campus for this period (or they were paid for it at another campus).');
     const run = {
       // The campus is kept on the run: payslips show it even after the campus is renamed or an employee moves.
       id: randomUUID(), campusId, campusName: campusName(data(), campusId), system, kind: 'regular', periodStart, periodEnd, payDate: DATE_RE.test(payDate || '') ? payDate : periodEnd,
       status: 'draft', employeeIds, payslips: [], createdAt: new Date().toISOString(),
     };
-    computeRun(data(), run);
+    computeRun(data(), run, today());
     data().payrollRuns.push(run);
     save();
     return run;
@@ -1104,7 +1114,7 @@ export function registerHrisRoutes(route, ctx) {
   route('POST', '/api/hris/payroll-runs/:id/recompute', 'hris:payroll.edit', ({ params, campusId }) => {
     const run = findRun(params.id, campusId);
     assertDraft(run);
-    computeRun(data(), run);
+    computeRun(data(), run, today());
     save();
     return run;
   });
@@ -1120,17 +1130,22 @@ export function registerHrisRoutes(route, ctx) {
       // Government payroll: leave someone out of this run (e.g. not entitled to a bonus), with the reason in the remarks.
       excluded: run.system === 'government' && (body.excluded === true || body.excluded === 'on' || body.excluded === 'true'),
     };
-    computeRun(data(), run);
+    computeRun(data(), run, today());
     save();
     return run;
   });
-  route('POST', '/api/hris/payroll-runs/:id/finalize', 'hris:payroll.edit', ({ params, user, campusId }) => {
+  route('POST', '/api/hris/payroll-runs/:id/finalize', 'hris:payroll.edit', ({ params, body, user, campusId, ip, agent }) => {
     const run = findRun(params.id, campusId);
     assertDraft(run);
-    computeRun(data(), run);
+    // Before the period ends its last days have no attendance yet: they are paid as worked, and an absence or
+    // tardiness on them is never deducted by this run. So it needs a reason, kept on the run and in the audit trail.
+    const early = (!run.kind || run.kind === 'regular') && run.periodEnd >= today();
+    const reason = text(body.reason, 300);
+    if (early && !reason) fail(`The period ends on ${fmtDay(run.periodEnd)}: finalize it after that day, when its attendance is complete. To pay it earlier, give the reason.`);
+    computeRun(data(), run, today());
     const twice = run.payslips.filter((p) => p.grossPay > 0 && otherRuns(run, p.employeeId).some((r) => r.status === 'finalized'));
     if (twice.length) fail(`Already paid for this ${run.kind && run.kind !== 'regular' ? 'bonus' : 'period'} in another run: ${twice.map((p) => p.employee.name).join(', ')}. Use Adjust → leave out, then finalize.`);
-    Object.assign(run, { status: 'finalized', campusName: campusName(data(), run.campusId), finalizedAt: new Date().toISOString(), finalizedBy: user.name });
+    Object.assign(run, { status: 'finalized', campusName: campusName(data(), run.campusId), finalizedAt: new Date().toISOString(), finalizedBy: user.name, ...(early ? { finalizedEarly: { on: today(), reason } } : {}) });
     // Tardiness and undertime charged to vacation leave come off the credits now (CSC rules).
     const vlId = data().hrSettings.gov.vacationLeaveId;
     for (const p of run.payslips) {
@@ -1146,9 +1161,13 @@ export function registerHrisRoutes(route, ctx) {
       system: 'hris', kind: 'payslip.ready', title: bonus ? `Your ${run.name || 'bonus'} payslip is ready` : `Your payslip for ${fmtRange(run.periodStart, run.periodEnd)} is ready`,
       body: `Pay date ${fmtDay(run.payDate)} · Open it under My payslips`, link: `/hris/#/me/payslips/${run.id}`,
     }, { actorId: user.id });
+    ctx.audit?.({
+      kind: 'change', system: 'people', action: early ? 'Finalized a payroll run before its period ended' : 'Finalized a payroll run', actor: user, target: { id: run.id, name: run.name || `Payroll ${fmtRange(run.periodStart, run.periodEnd)}` }, ip, agent,
+      detail: `${run.payslips.length} employee${run.payslips.length === 1 ? '' : 's'}${early ? ` · Reason: ${reason}` : ''}`,
+    });
     save();
     return run;
-  });
+  }, { audit: false, body: { reason: t.str(600) } });
   route('DELETE', '/api/hris/payroll-runs/:id', 'hris:payroll.edit', ({ params, campusId, user }) => {
     const run = findRun(params.id, campusId);
     // A finalized run is the record of what was paid: payslips, loan payments and leave charged.

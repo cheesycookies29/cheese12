@@ -410,7 +410,7 @@ test('after the QA check: a refused change changes nothing; the employee\'s acti
   await assert.rejects(s.hr.post(`/api/hris/clearances/${c.id}/offices/${c.offices[0].id}`, { status: 'cleared', signedBy: 'X', date: '2019-05-01' }), /before the date hired/);
 });
 
-test('after the QA check: a Done item does not block HR\'s other edits; a completed clearance with a future date closes the record on that date; restore checks a rating and its item point at each other', async () => {
+test('after the QA check: a Done item does not block HR\'s other edits; a completed clearance with a future date closes the record the day after it; restore checks a rating and its item point at each other', async () => {
   const s = await school();
   // Done: Nora's need is cited by a training that is completed.
   let idp = await s.nora.put('/api/hris/me/ld/idps/2026', { items: [{ competency: 'Customer service', activity: 'Coaching' }] });
@@ -427,7 +427,7 @@ test('after the QA check: a Done item does not block HR\'s other edits; a comple
   const v = await s.hr.put(`/api/hris/perf/ratings/${r.id}`, { remarks: 'Trained', need: { competency: 'Filing', activity: 'Coaching', targetDate: '2026-12-31' } });
   assert.equal(v.idpItem.done, true);
   assert.equal(idp.items.find((it) => it.id === r.need.itemId).objective, objective, 'a Done item keeps its objective');
-  // A clearance completed before its date: Active until the date, then Inactive (the sweep, or looking at it).
+  // A clearance completed before its date: Active up to and on the date, then Inactive (the sweep, or looking at it).
   let c = await s.hr.post(`/api/hris/employees/${s.benEmp.id}/clearance`, { separationDate: '2026-12-31', reason: 'Resignation', offices: ['Library'] });
   c = await s.hr.post(`/api/hris/clearances/${c.id}/offices/${c.offices[0].id}`, { status: 'cleared', signedBy: 'Chief Librarian', date: '2026-12-01' });
   c = await s.hr.post(`/api/hris/clearances/${c.id}/files`, { file: { name: 'f.pdf', data: PDF } });
@@ -435,6 +435,9 @@ test('after the QA check: a Done item does not block HR\'s other edits; a comple
   const ben = () => s.data.employees.find((e) => e.id === s.benEmp.id);
   assert.equal(ben().status, 'Active');
   s.clock.set('2026-12-31T08:00:00');
+  await s.hr.get('/api/hris/clearances');
+  assert.equal(ben().status, 'Active', 'the last day of service is still served');
+  s.clock.set('2027-01-01T08:00:00');
   await s.hr.get('/api/hris/clearances');
   assert.deepEqual([ben().status, ben().separationDate], ['Inactive', '2026-12-31']);
   assert.equal(s.data.clearances.find((y) => y.id === c.id).history.at(-1).action, 'record closed');

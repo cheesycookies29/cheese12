@@ -40,6 +40,7 @@ export async function appointView(el, { id, appId }) {
   const itemChoices = c.items.filter((i) => i.status === 'vacant' || i.id === f.plantillaItemId || i.incumbentId === v.plan.employee?.id);
   const defaults = c.papers.filter((p) => p.defaultWording);
   // Making an external applicant an employee changes their sign-in account: that needs hris.accounts.
+  const tooEarly = v.plan.kind !== 'create' && !appt?.confirmed && Boolean(v.plan.waits); // the record's pay changes on confirming
   const noAccounts = v.plan.kind === 'create' && !c.mayMakeAccounts;
   // What would make Confirm refuse, known before the papers are issued (a draft payroll run on a move
   // to another campus, an inactive record): said at the top, from the details step on.
@@ -141,8 +142,8 @@ export async function appointView(el, { id, appId }) {
         ${noAccounts ? html`<div class="notice" id="ap-needs-accounts">${icon('lock', 16)}<p>${NEEDS_ACCOUNTS_NOTE}</p></div>` : ''}
         <div class="actions ap-confirm">
           ${v.plan.kind === 'create' && !noAccounts ? html`<label class="field"><span>Account type</span><select id="ap-role">${c.roles.map((r) => opt(r.id, r.label, 'staff'))}</select></label>` : ''}
-          <button class="btn primary" id="ap-confirm" ${issued('appointment') && !noAccounts ? '' : 'disabled'}>${icon('check', 16)} Confirm the appointment</button>
-          ${issued('appointment') ? '' : html`<span class="muted small">Issue the appointment form first.</span>`}
+          <button class="btn primary" id="ap-confirm" ${issued('appointment') && !noAccounts && !tooEarly ? '' : 'disabled'}>${icon('check', 16)} Confirm the appointment</button>
+          ${!issued('appointment') ? html`<span class="muted small">Issue the appointment form first.</span>` : tooEarly ? html`<span class="muted small">It takes effect on ${longDate(f.effectiveDate)}: confirm it on or after that day. Until then their record and pay stay as they are.</span>` : ''}
         </div>`}
     </section>
     <section class="card">

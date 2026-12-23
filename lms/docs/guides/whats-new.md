@@ -9,6 +9,12 @@ order: 2
 
 ## December 2026
 
+### Payroll at the end of a period (23 December)
+- **The last pay of someone who leaves:** a payroll run now includes everyone in service during its period. Someone who left is paid for the work days up to their last day, with no absences after it. A completed clearance closes the record the day *after* the last day, so the person can still clock in on it. See [HR](hr) and [Payroll](payroll).
+- **Runs made before the period ends:** days still to come are no longer counted as absences. Finalizing before the period ends asks for a reason, which is kept with the run. See [Payroll](payroll).
+- **A promotion changes pay from its effective date:** an appointment that changes someone's position, salary or status is confirmed from the day it takes effect, and payroll for an earlier period keeps the earlier salary. See [HR](hr).
+- **Time corrections show their times:** on the HR dashboard, a MERF's panel and its question name the times that approving writes into the attendance record. If the employee has changed them since, ATLAS says so and nothing is approved.
+
 ### Files are read faster (23 December)
 - **Unusual files no longer hold ATLAS up:** a damaged or badly made file added to **Documents**, **PDF Studio** or the **Moodle import** is read as quickly as any other of its size, so everyone else can keep working. ZIP files with many large files inside use less of the server's memory. What ATLAS reads from your files is the same as before. In Markdown files, a link's text may be up to 1,000 characters long and its address up to 4,000.
 

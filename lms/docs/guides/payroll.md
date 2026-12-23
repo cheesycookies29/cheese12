@@ -100,6 +100,8 @@ A regular run is always one whole pay period: under semi-monthly pay the 1st to 
 
 The notice lists:
 
+- before the period ends, the scheduled work days still to come: they are not absences, and are paid as worked (someone paid by the day is paid only for the days worked);
+- anyone who left during the period, with their last day of service: they are paid for the work days up to it, with their PERA and contributions for that share of the period;
 - employees with an open attendance record (no clock-out): those days are not paid until fixed in **Attendance (DTR)**;
 - scheduled work days with no record, counted as absences without pay;
 - leave or remote-work requests in the period that are still pending;
@@ -129,6 +131,8 @@ The row turns grey and pays nothing; no loans are taken. If someone has already 
 
 1. Open the draft run and choose **Finalize**, then **Finalize** again.
 2. The run is recomputed one last time and locked.
+
+Finalize a regular run after its period ends, when the attendance is complete. If salaries are released earlier, ATLAS asks for a **Reason**, which stays on the run and in the audit trail. An absence or tardiness on the days still to come is then not deducted by this run: correct it in the next one with **Adjust**.
 
 After finalizing:
 

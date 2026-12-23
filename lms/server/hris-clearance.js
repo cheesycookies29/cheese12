@@ -35,17 +35,18 @@ const plainName = (e) => (e ? `${e.firstName} ${e.lastName}` : 'An employee');
 // The open clearance of an employee, or null (server/hris.js: no Inactive by Edit while one is open).
 export const openClearanceOf = (data, employeeId) => rows(data).find((c) => c.employeeId === employeeId && c.status === 'open') || null;
 
-// A completed clearance whose date of separation has come: the record becomes Inactive that day (checked by the
+// A completed clearance whose date of separation (the last day of service) has passed: the record becomes Inactive
+// the day after, so the person still clocks in and is paid for that day (checked by the
 // due-dates sweep four times a day, and whenever the clearances are looked at). Returns how many changed.
 export function sweepSeparations(data, today, at = new Date().toISOString()) {
   let n = 0;
   for (const c of rows(data)) {
-    if (c.status !== 'completed' || c.separationDate > today) continue;
+    if (c.status !== 'completed' || c.separationDate >= today) continue;
     const emp = (data.employees || []).find((e) => e.id === c.employeeId);
     if (!emp || emp.status !== 'Active' || emp.separationDate !== c.separationDate) continue;
     emp.status = 'Inactive';
     emp.updatedAt = at;
-    c.history = [...(c.history || []), { action: 'record closed', at, by: null, byName: 'ATLAS', note: `The date of separation (${c.separationDate}) came: the employee record is now Inactive.` }].slice(-200);
+    c.history = [...(c.history || []), { action: 'record closed', at, by: null, byName: 'ATLAS', note: `The last day of service (${c.separationDate}) has passed: the employee record is now Inactive.` }].slice(-200);
     n += 1;
   }
   return n;
@@ -299,12 +300,12 @@ export function registerClearanceRoutes(route, ctx) {
     const emp = employee(c.employeeId);
     const note = text(body.note, CLEARANCE_LIMITS.note);
     Object.assign(c, { status: 'completed', closed: stampOf(user), closeNote: note });
-    // The employee record: the separation date, and Inactive once it has come.
+    // The employee record: the separation date, and Inactive once that day has passed.
     const was = `${emp.status}${emp.separationDate ? `, separated ${emp.separationDate}` : ''}`;
     emp.separationDate = c.separationDate;
-    if (c.separationDate <= today()) emp.status = 'Inactive';
+    if (c.separationDate < today()) emp.status = 'Inactive';
     emp.updatedAt = iso();
-    history(c, user, 'completed', `${note ? `${note} · ` : ''}The record: separated on ${fmtDay(c.separationDate)}${emp.status === 'Inactive' ? ', Inactive' : ' (Active until then; ATLAS makes it Inactive on that date)'}`);
+    history(c, user, 'completed', `${note ? `${note} · ` : ''}The record: separated on ${fmtDay(c.separationDate)}${emp.status === 'Inactive' ? ', Inactive' : ' (Active up to that day; ATLAS makes it Inactive the day after)'}`);
     log(user, 'completed a clearance', c, { ip, agent, detail: `${c.reason} · ${c.separationDate} · record was ${was}, now ${emp.status}${note ? ` · ${note}` : ''}` });
     tell(emp.id, user, 'completed', 'Your clearance is complete', `Every office has cleared you · Separation on ${fmtDay(c.separationDate)}`);
     save();

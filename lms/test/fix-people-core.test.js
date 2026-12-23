@@ -101,7 +101,7 @@ test('a parent linked to students at two campuses is changed only by someone who
 });
 
 test('holidays on the HR settings list are not absences in payroll and are not counted as leave', async () => {
-  const s = await hrisSchool();
+  const s = await hrisSchool({ today: '2027-01-04' });
   const emp = await s.newEmployee(s.admin, { firstName: 'Gina', lastName: 'Gov', salaryGrade: 11, step: 1, appointment: 'Permanent', hireDate: '2026-01-05' });
   // Works every working day of Dec 16-31 except the holidays (24, 25, 30 and 31 December).
   const off = ['2026-12-24', '2026-12-25', '2026-12-30', '2026-12-31'];

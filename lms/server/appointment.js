@@ -114,6 +114,10 @@ const historyRow = (appt, f, { by, at, source = 'appointment' }) => ({
   status: f.status, nature: f.nature, itemNo: f.itemNo || '', office: f.office || '', campusId: f.campusId, appointmentId: appt?.id || null, source, recordedAt: at, recordedBy: by,
 });
 const originalPermanent = (f) => f.nature === 'original' && f.status === 'Permanent';
+// Whether an appointment changes what the employee holds now: position, salary or status of appointment.
+const changesTerms = (emp, f) => (emp.position || '') !== (f.position || '') || (emp.appointment || emp.employmentStatus || '') !== (f.status || '')
+  || (emp.salaryGrade || null) !== (f.salaryGrade || null) || (f.salaryGrade ? (emp.step || 1) !== (f.step || 1) : Number(emp.rate) !== Number(f.monthlySalary));
+const longDay = (ymd) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const dayBefore = (ymd) => new Date(Date.parse(`${ymd}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
 
 export function registerAppointmentRoutes(route, ctx, h) {
@@ -289,6 +293,8 @@ export function registerAppointmentRoutes(route, ctx, h) {
       item: item ? { id: item.id, itemNo: item.itemNo, status: item.status } : null,
       releases: held && item && held.id !== item.id ? { id: held.id, itemNo: held.itemNo } : null,
       vacancies: o.vacancies || 1, filled: filledOn(o), leftAfter: left, warnings, blockers,
+      // An employee's position or pay would change before the appointment takes effect: Confirm waits for that day.
+      waits: Boolean(emp && !appt?.confirmed && f.effectiveDate > today() && changesTerms(emp, f)),
       signing: appt?.confirmed ? [] : signingNotes(f, { accepting: openingAccepts(o, today()), closingDate: o.closingDate }),
     };
   }
@@ -532,6 +538,9 @@ export function registerAppointmentRoutes(route, ctx, h) {
       emp = { id: randomUUID(), ...fields, campusId: f.campusId, createdAt: at, fromApplicantId: u.id, ...(appt.demo ? { demo: true } : {}) };
     } else {
       if (emp.status !== 'Active') fail(`${emp.firstName} ${emp.lastName}'s record is inactive.`);
+      // Confirming changes the position and pay on the record, so it waits for the day the appointment takes effect.
+      // A renewal on the same terms changes neither: it can be confirmed ahead.
+      if (f.effectiveDate > today() && changesTerms(emp, f)) fail(`This appointment takes effect on ${longDay(f.effectiveDate)}. Confirm it on or after that day: until then ${emp.firstName} ${emp.lastName}'s record and pay stay as they are.`);
       if (emp.campusId !== f.campusId && data().payrollRuns.some((r) => r.status === 'draft' && r.employeeIds.includes(emp.id))) fail('This employee is in a draft payroll run at their campus. Finalize or delete it before moving them to another campus.');
       validateEmployee({ ...emp, ...rec }, data(), emp.id);
     }
@@ -560,7 +569,8 @@ export function registerAppointmentRoutes(route, ctx, h) {
         hist.push({ ...historyRow(null, { effectiveDate: emp.hireDate, position: emp.position || '', salaryGrade: emp.salaryGrade, step: emp.step, monthlySalary: emp.salaryGrade ? salaryFor(emp.salaryGrade, emp.step || 1, f.effectiveDate) : emp.rate, status: emp.appointment || emp.employmentStatus || '', nature: '', itemNo: held?.itemNo || emp.plantillaItem || '', office: emp.department || '', campusId: emp.campusId }, { by: user.name, at, source: 'record' }) });
       }
       for (const r of hist) if (!r.to && r.from < f.effectiveDate) r.to = dayBefore(f.effectiveDate);
-      hist.push(historyRow(appt, f, { by: user.name, at }));
+      // before: what payroll still pays for a period that ended before this appointment took effect (server/hris.js payAsOf).
+      hist.push({ ...historyRow(appt, f, { by: user.name, at }), before: Object.fromEntries(['position', 'salaryGrade', 'step', 'payType', 'rate', 'appointment', 'employmentStatus'].map((k) => [k, emp[k] ?? null])) });
       const before = { position: emp.position, salaryGrade: emp.salaryGrade, step: emp.step, appointment: emp.appointment || emp.employmentStatus };
       Object.assign(emp, validateEmployee({ ...emp, ...rec }, data(), emp.id), { campusId: f.campusId, updatedAt: at });
       const acct = data().users.find((x) => x.employeeId === emp.id);

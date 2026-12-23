@@ -219,7 +219,7 @@ test('People: requests reach HR and come back decided; withdrawn ones; payslips'
   await readAll(teacher);
   await readAll(hr);
   const run = await payroll.post('/api/hris/payroll-runs', { periodStart: '2026-08-01', periodEnd: '2026-08-15', payDate: '2026-08-20' });
-  await payroll.post(`/api/hris/payroll-runs/${run.id}/finalize`);
+  await payroll.post(`/api/hris/payroll-runs/${run.id}/finalize`, { reason: 'Paid early' });
   for (const c of [teacher, hr]) {
     const p = await newest(c);
     assert.equal(p.title, 'Your payslip for Aug 1, 2026 to Aug 15, 2026 is ready');

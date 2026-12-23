@@ -65,6 +65,17 @@ export function govRegister(run, { editable }) {
   </table>`;
 }
 
+// Notices for a draft of either payroll system: days still to come (paid as worked), and who left during the period.
+export const leavers = (run) => run.payslips.filter((p) => p.lastDay);
+export function periodNotes(run) {
+  const ahead = run.payslips.reduce((a, p) => a + (p.attendance?.daysAhead || 0), 0);
+  const left = leavers(run);
+  return [
+    ahead ? html`<p>This period ends on <strong>${fmtDate(run.periodEnd)}</strong>. <strong>${ahead}</strong> scheduled work day(s) are still to come: they are not absences, and are paid as worked. Recompute and finalize after the period ends, when the attendance is complete.</p>` : '',
+    left.length ? html`<p>Left during this period, paid up to their last day of service: ${left.map((p) => `${p.employee.name} (${fmtDate(p.lastDay)})`).join('; ')}.</p>` : '',
+  ].filter(Boolean);
+}
+
 // Notices for a draft regular run: loans held back by the P5,000 floor, leave charged.
 export function govNotices(run) {
   if (isBonusRun(run)) {
@@ -274,6 +285,7 @@ export function govPayslipCard(run, p, settings, { slipNumber, pesosInWords, per
             <tr><td>Days present${a.remoteDays ? html`<small>incl. ${a.remoteDays} remote</small>` : ''}</td><td class="num">${a.daysPresent}</td></tr>
             <tr><td>Leave with pay</td><td class="num">${a.leaveDays}</td></tr>
             ${a.holidayDays ? html`<tr><td>Holidays (not absences)<small>${(a.holidays || []).filter((h) => !h.worked).map((h) => h.name).join(', ')}</small></td><td class="num">${a.holidayDays}</td></tr>` : ''}
+            ${a.daysAhead ? html`<tr><td>Days still to come when computed<small>paid as worked</small></td><td class="num">${a.daysAhead}</td></tr>` : ''}
             <tr><td>Absences / leave without pay</td><td class="num">${a.absentDays + a.unpaidLeaveDays}</td></tr>
             <tr><td>Tardiness and undertime${p.leave.chargedToLeaveDays ? html`<small>${p.leave.chargedToLeaveDays} day charged to vacation leave</small>` : ''}</td><td class="num">${a.flex ? 'Flexible time' : fmtMinutes(p.leave.tardinessMinutes) || '—'}</td></tr>
             ${p.leave.cocHours ? html`<tr><td>Compensatory overtime credits (COC) earned</td><td class="num">${p.leave.cocHours} h</td></tr>` : ''}

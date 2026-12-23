@@ -290,6 +290,7 @@ test('a renewal is done by itself when a new appointment of that person is confi
   await assert.rejects(s.hr.post(`/api/hris/recruitment/applications/${app.id}/appointment`, { ...vv.draft, status: 'Contractual', endDate: vv.draft.effectiveDate }), /must end after its effective date/);
   const appt = await s.hr.post(`/api/hris/recruitment/applications/${app.id}/appointment`, { ...vv.draft, status: 'Contractual', effectiveDate: '2026-12-01', endDate: '2027-05-31' });
   await s.hr.post(`/api/hris/appointments/${appt.id}/issue`, { kinds: ['appointment'] });
+  s.clock.add(28); // its first day: the position changes from then
   await s.hr.post(`/api/hris/appointments/${appt.id}/confirm`, {});
   const emp = await s.admin.get(`/api/hris/employees/${eliEmp.id}`);
   assert.equal(emp.appointmentEndDate, '2027-05-31', 'the record has the new end date');

@@ -72,6 +72,7 @@ export function hrWork(data, { campusId, today, nowTime, can, employees }) {
           id: r.id, kind: r.kind, typeName: r.kind === 'remote' ? 'Remote work' : r.kind === 'merf' ? 'Attendance correction (MERF)' : type?.name || 'Leave',
           employeeId: r.employeeId, name: plainName(emp), firstName: emp?.firstName || '', office: emp?.department || '', position: emp?.position || '',
           startDate: start, endDate: end, days: r.days ?? null, reason: r.reason || '', no: r.no || '',
+          ...(r.kind === 'merf' ? { missing: r.missing || [], entries: r.entries || {} } : {}), // the times an approval writes into the DTR
           attachment: r.attachment ? { name: r.attachment.name } : null, certificateRequired: Boolean(type && r.days >= (type.certificateAfterDays ?? Infinity)),
           waitingDays: waitingOf(r, today)?.days ?? 0, filedOn: String(r.submittedAt || r.filedAt || '').slice(0, 10), remindedAt: r.remindedAt || null, escalatedAt: r.escalatedAt || null,
           balance: bal && bal.credits != null ? { credits: bal.credits + bal.adjusted, remaining: bal.remaining, paid: bal.paid !== false } : null,
