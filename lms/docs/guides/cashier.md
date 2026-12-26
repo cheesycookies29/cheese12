@@ -170,6 +170,8 @@ Only a payment that settles a liability needs no ORS/BURS: amounts due to BIR, G
 2. Open **Debits (only for payments without an obligation)** and enter the liability account and amount.
 3. Submit it to accounting as usual.
 
+A payable (*Accounts Payable*, *Due to Officers and Employees*) is paid once: ATLAS accepts at most what the books say the payee is still owed in that fund, less what is already on other vouchers, and checks it again at Box C and when you record the payment. A delivery on a purchase order is paid from the order (**Voucher** beside the delivery), so it is charged to its obligation.
+
 ### Grant a cash advance
 
 1. The advance needs an obligation first. Then choose **New voucher** (or **New advance (DV)** on **Cash advances**).

@@ -273,7 +273,7 @@ export async function poView(el, params) {
     ${pageHead(html`PO ${o.no} ${poBadge(o.status)} ${late ? html`<span class="badge red">Late</span>` : ''}`, `${o.supplierName} · ${o.mode} · deliver by ${fmtDate(o.deliveryDate)}`, html`
       ${printLink('po', o.id)}
       ${o.status === 'draft' && (!o.ors || o.ors.status === 'cancelled') && can('finance.procure') ? html`<button class="btn primary" id="ors">${icon('clipboard', 16)} Request obligation</button>` : ''}
-      ${o.status === 'draft' && o.ors?.status === 'obligated' && can('finance.approve') ? html`<button class="btn primary" id="approve">Approve PO</button>` : ''}
+      ${o.status === 'draft' && o.ors?.status === 'obligated' && can('finance.approve') && !o.own ? html`<button class="btn primary" id="approve">Approve PO</button>` : ''}
       ${['approved', 'partial'].includes(o.status) && can('finance.inventory') ? html`<button class="btn primary" id="iar">${icon('check', 16)} Inspect and accept delivery</button>` : ''}
       ${['draft', 'approved'].includes(o.status) && !o.iars.length && can('finance.procure') ? html`<button class="btn danger ghost" id="cancel">Cancel</button>` : ''}`, ['/pos', 'Purchase orders'])}
     <section class="card">${infoGrid([

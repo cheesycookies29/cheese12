@@ -123,7 +123,7 @@ To refuse, choose **Cancel** and give the reason. You cannot approve a realignme
 2. Check the supplier, the mode of procurement, the items and the **Obligation** line: it must say *obligated*.
 3. Choose **Approve PO**.
 
-The button appears only once the PO's ORS/BURS is obligated by the budget office. After approval, the supply office serves the order to the supplier and accepts the deliveries.
+The button appears only once the PO's ORS/BURS is obligated by the budget office, and never on an order you prepared yourself: another approving officer approves that one. After approval, the supply office serves the order to the supplier and accepts the deliveries.
 
 ### Approve a payroll
 
@@ -218,7 +218,7 @@ The middle column says where each screen is in your sidebar: under **Your work**
 
 **ATLAS says I must be someone other than the preparer or certifier.** Separation of duties: Box D is signed by someone who did not prepare or certify the voucher. Ask another authorized official to approve it.
 
-**Why is there no Approve PO button?** The PO's obligation request is not yet obligated. The budget office certifies Box B first.
+**Why is there no Approve PO button?** Either the PO's obligation request is not yet obligated (the budget office certifies Box B first), or you prepared the order yourself: someone else approves it.
 
 **ATLAS will not let me approve a purchase request: it says it is over the PPMP.** The request asks for more than is left on a line of the office's plan. The office amends its PPMP, you approve the new version, and then the request. There is no override.
 

@@ -96,7 +96,7 @@ The entry gets its JEV number when posted. **Save and post** stays disabled unti
 1. Open the entry from **Journal entries** and choose **Reverse**.
 2. Give the date and the reason, and choose **Reverse**.
 
-An opposite entry is posted and both stay on the books. Only entries made here (and opening or closing entries) can be reversed. An entry made by a module is undone in its module: cancel the voucher, void the payment, or cancel the receipt or report.
+An opposite entry is posted and both stay on the books. Only entries made here (and opening or closing entries) can be reversed. A closing entry has no date to give: its reversal is always dated 31 December of the year it closed, so the year is open again and can be closed once more. If that December is closed, reopen the period first. An entry made by a module is undone in its module: cancel the voucher, void the payment, or cancel the receipt or report.
 
 ### Read a ledger
 

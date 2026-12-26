@@ -23,6 +23,9 @@ export function registerBudgetRoutes(route, fx) {
   // ----- Balances -----
   const lineObligated = (l) => round2(l.amount + (l.adjusted || 0));
   const obligated = (o) => (o.status === 'obligated' ? sum(o.lines, lineObligated) : 0);
+  // In the budget reports: obligated, or obligated and cancelled later (its cancellation is a dated adjustment).
+  const reported = (o) => o.status === 'obligated' || Boolean(o.cancelledOn);
+  const adjustmentText = (a) => `${a.cancelled ? 'Cancelled' : 'Adjustment'}: ${a.reason}`;
   // An obligation's vouchers (indexed while a page is read: server/util.js).
   const dvsOf = (o) => fx.rowsWith(D().finDvs, 'orsId', o.id);
   // Disbursements charged to each obligation line: paid vouchers' charges.
@@ -87,7 +90,7 @@ export function registerBudgetRoutes(route, fx) {
   const isContinuing = (a) => Boolean(fx.byId(D().finAppropriations, a.appropriationId)?.kind.includes('Continuing'));
   function carried(year, fund) {
     return D().finAllotments.filter((a) => a.fy < year && (!fund || a.fund === fund) && isContinuing(a)).map((a) => {
-      const before = sum(D().finObligations.filter((o) => o.status === 'obligated' && (o.obligatedDate || o.date) < `${year}-01-01`).flatMap((o) => o.lines.map((l, i) => ({ o, l, i }))).filter(({ l }) => l.allotmentId === a.id), ({ o, i }) => obligatedBy(o, i, `${year - 1}-12-31`));
+      const before = sum(D().finObligations.filter((o) => reported(o) && (o.obligatedDate || o.date) < `${year}-01-01`).flatMap((o) => o.lines.map((l, i) => ({ o, l, i }))).filter(({ l }) => l.allotmentId === a.id), ({ o, i }) => obligatedBy(o, i, `${year - 1}-12-31`));
       return { a, amount: round2(a.amount - before) };
     }).filter((x) => x.amount > 0);
   }
@@ -97,7 +100,7 @@ export function registerBudgetRoutes(route, fx) {
   function obligationView(o, { detail = false } = {}) {
     const paid = disbursedByLine(o);
     const pending = pendingByLine(o);
-    const total = sum(o.lines, lineObligated);
+    const total = sum(o.lines, o.status === 'cancelled' ? (l) => l.amount : lineObligated); // cancelled: what it was for
     const out = {
       ...o, payeeName: fx.cardName(o.payeeId), payeeAddress: fx.byId(D().finCards, o.payeeId)?.address || '', officeName: fx.office(o.office)?.name || o.office, total, obligatedAmount: obligated(o),
       disbursed: sum(paid), unpaid: o.status === 'obligated' ? round2(obligated(o) - sum(paid)) : 0,
@@ -423,13 +426,19 @@ export function registerBudgetRoutes(route, fx) {
     if (date < (o.obligatedDate || o.date)) fail('An adjustment is dated on or after the obligation.');
     if (date > fx.today()) fail('An adjustment cannot be dated in the future.');
     fx.assertOpen(date);
-    const paid = disbursedByLine(o)[i] + pendingByLine(o)[i];
-    if (lineObligated(l) + amount < paid) fail(`₱${paid.toLocaleString()} of this line is already paid or on a voucher.`);
+    const left = round2(lineObligated(l) + amount);
+    const paid = round2(disbursedByLine(o)[i] + pendingByLine(o)[i]);
+    if (left < paid) fail(`₱${paid.toLocaleString()} of this line is already paid or on a voucher.`);
+    // A purchase order's obligation covers what was delivered on it; the part the supplier will not deliver may go.
+    const po = amount < 0 && o.source?.kind === 'po' ? fx.byId(D().finPos, o.source.id) : null;
+    if (po?.status === 'approved') fail(`PO ${po.no} is approved and nothing is delivered on it yet: to take its obligation back, cancel the order first, then this request.`);
+    const delivered = po ? fx.poAccepted(po)[l.code] || 0 : 0;
+    if (left < delivered) fail(`${peso(delivered)} of this line was delivered and accepted on PO ${po.no}: the supplier is owed it, so the obligation cannot go below that.`);
     if (amount > 0) {
       const a = fx.byId(D().finAllotments, l.allotmentId);
       if (!goodIn(a, date)) fail(`Allotment ${a.ref || a.kind} is for ${a.fy}, so nothing more can be obligated from it on ${date}. Prepare a new request on this year's allotment.`);
-      const left = round2(a.amount - allotmentUsed(a));
-      if (amount > left) fail(`The allotment has only ₱${left.toLocaleString()} left.`);
+      const free = round2(a.amount - allotmentUsed(a));
+      if (amount > free) fail(`The allotment has only ₱${free.toLocaleString()} left.`);
       checkOffice(a, o.office || '', amount);
     }
     l.adjusted = round2((l.adjusted || 0) + amount);
@@ -446,6 +455,22 @@ export function registerBudgetRoutes(route, fx) {
     if (D().finDvs.some((d) => d.orsId === o.id && d.status !== 'cancelled')) fail('A voucher is charged to this obligation. Cancel the voucher first, or adjust the obligation.');
     const po = D().finPos.find((x) => x.orsId === o.id && !['draft', 'cancelled'].includes(x.status));
     if (po) fail(`Purchase order ${po.no} is ${po.status === 'approved' ? 'approved' : 'being delivered'} on this obligation; cancel the PO first.`);
+    // An obligation that was certified stays in the reports of the months it was in: it is taken back on the day
+    // it is cancelled, like an adjustment, with the reason. A draft was never in them.
+    if (o.status === 'obligated') {
+      const reason = text(body.reason, 300) || fail('Give the reason for cancelling the obligation.');
+      const date = fx.date(body.date || fx.today());
+      if (date < (o.obligatedDate || o.date)) fail('A cancellation is dated on or after the obligation.');
+      if (date > fx.today()) fail('A cancellation cannot be dated in the future.');
+      fx.assertOpen(date);
+      o.lines.forEach((l, line) => {
+        const amount = -lineObligated(l);
+        if (!amount) return;
+        l.adjusted = round2((l.adjusted || 0) + amount);
+        o.adjustments.push({ date, line, amount, reason, by: user.name, cancelled: true });
+      });
+      o.cancelledOn = date;
+    }
     o.status = 'cancelled';
     o.cancelReason = text(body.reason, 300);
     fx.audit(user, `Cancelled ${o.form} ${o.no || '(draft)'}`, { kind: 'obligation', ref: o.id });
@@ -468,7 +493,7 @@ export function registerBudgetRoutes(route, fx) {
   const paymentText = (p) => (p.cancelled ? `Check ${p.checkNo} cancelled: ${fx.cardName(p.dv.payeeId)}` : `Paid to ${fx.cardName(p.dv.payeeId)}`);
   const obligatedBy = (o, i, date) => round2(o.lines[i].amount + sum(o.adjustments.filter((a) => a.line === i && a.date <= date), (a) => a.amount));
   const paidBetween = (o, i, from, to) => sum(paymentsOf(o, i).filter((p) => p.date >= from && p.date <= to), (p) => p.amount);
-  const yearObligations = (year, fund) => D().finObligations.filter((o) => o.status === 'obligated' && (o.obligatedDate || o.date).startsWith(String(year)) && (!fund || o.fund === fund));
+  const yearObligations = (year, fund) => D().finObligations.filter((o) => reported(o) && (o.obligatedDate || o.date).startsWith(String(year)) && (!fund || o.fund === fund));
   // Budget utilization by allotment class (dashboard).
   function utilization(year, fund) {
     return ALLOTMENT_CLASSES.map((c) => {
@@ -535,7 +560,7 @@ export function registerBudgetRoutes(route, fx) {
     }
     // Earlier years' obligations paid this year (reported apart from this year's).
     const prior = {};
-    for (const o of D().finObligations.filter((x) => x.status === 'obligated' && (!fund || x.fund === fund) && (x.obligatedDate || x.date) < `${year}-01-01`)) {
+    for (const o of D().finObligations.filter((x) => reported(x) && (!fund || x.fund === fund) && (x.obligatedDate || x.date) < `${year}-01-01`)) {
       o.lines.forEach((l, i) => {
         const r = () => (prior[`${l.pap}|${l.cls}`] ||= { pap: l.pap, papName: fx.S().paps.find((x) => x.code === l.pap)?.name || l.pap, cls: l.cls, adjustments: 0, disbursements: [0, 0, 0, 0] });
         for (const p of paymentsOf(o, i).filter((x) => inYear(x.date))) r().disbursements[q(p.date)] = round2(r().disbursements[q(p.date)] + p.amount);
@@ -563,7 +588,7 @@ export function registerBudgetRoutes(route, fx) {
       o.lines.forEach((l, i) => {
         if (l.cls !== cls) return;
         events.push({ date: o.obligatedDate || o.date, ref: o.no, particulars: `${fx.cardName(o.payeeId)} – ${o.particulars}`, pap: l.pap, code: l.code, allotment: 0, obligation: l.amount, disbursement: 0, kind: 'ors', id: o.id });
-        for (const adj of o.adjustments.filter((x) => x.line === i && x.date.startsWith(String(year)))) events.push({ date: adj.date, ref: o.no, particulars: `Adjustment: ${adj.reason}`, pap: l.pap, code: l.code, allotment: 0, obligation: adj.amount, disbursement: 0, kind: 'ors', id: o.id });
+        for (const adj of o.adjustments.filter((x) => x.line === i && x.date.startsWith(String(year)))) events.push({ date: adj.date, ref: o.no, particulars: adjustmentText(adj), pap: l.pap, code: l.code, allotment: 0, obligation: adj.amount, disbursement: 0, kind: 'ors', id: o.id });
         for (const p of paymentsOf(o, i).filter((x) => x.date.startsWith(String(year)))) events.push({ date: p.date, ref: p.dv.no, particulars: paymentText(p), pap: l.pap, code: l.code, allotment: 0, obligation: 0, disbursement: p.amount, kind: 'dv', id: p.dv.id });
       });
     }
@@ -579,11 +604,11 @@ export function registerBudgetRoutes(route, fx) {
     const codes = [...new Set(rows.filter((r) => r.code).map((r) => r.code))].sort().map((code) => ({ code, title: fx.accountTitle(code), obligations: sum(rows.filter((r) => r.code === code), (r) => r.obligation), disbursements: sum(rows.filter((r) => r.code === code), (r) => r.disbursement) }));
     // Earlier years' obligations: their payments and adjustments made this year.
     const prior = [];
-    for (const o of D().finObligations.filter((x) => x.status === 'obligated' && x.fund === fund && (x.obligatedDate || x.date) < `${year}-01-01`)) {
+    for (const o of D().finObligations.filter((x) => reported(x) && x.fund === fund && (x.obligatedDate || x.date) < `${year}-01-01`)) {
       o.lines.forEach((l, i) => {
         if (l.cls !== cls) return;
         for (const p of paymentsOf(o, i).filter((x) => x.date.startsWith(String(year)))) prior.push({ date: p.date, ref: p.dv.no, obligationNo: o.no, id: p.dv.id, kind: 'dv', particulars: paymentText(p), code: l.code, title: fx.accountTitle(l.code), adjustment: 0, disbursement: p.amount });
-        for (const a of o.adjustments.filter((x) => x.line === i && x.date.startsWith(String(year)))) prior.push({ date: a.date, ref: o.no, obligationNo: o.no, id: o.id, kind: 'ors', particulars: `Adjustment: ${a.reason}`, code: l.code, title: fx.accountTitle(l.code), adjustment: a.amount, disbursement: 0 });
+        for (const a of o.adjustments.filter((x) => x.line === i && x.date.startsWith(String(year)))) prior.push({ date: a.date, ref: o.no, obligationNo: o.no, id: o.id, kind: 'ors', particulars: adjustmentText(a), code: l.code, title: fx.accountTitle(l.code), adjustment: a.amount, disbursement: 0 });
       });
     }
     prior.sort((a, b) => a.date.localeCompare(b.date));
@@ -596,7 +621,7 @@ export function registerBudgetRoutes(route, fx) {
     const fund = query.fund || undefined;
     const days = (d) => Math.floor((Date.parse(`${asOf}T00:00:00`) - Date.parse(`${d}T00:00:00`)) / 86400000);
     // As of the date: obligated (with adjustments made by then) less payments made by then.
-    const rows = D().finObligations.filter((o) => o.status === 'obligated' && (!fund || o.fund === fund) && (o.obligatedDate || o.date) <= asOf).map((o) => {
+    const rows = D().finObligations.filter((o) => reported(o) && (!fund || o.fund === fund) && (o.obligatedDate || o.date) <= asOf).map((o) => {
       const unpaid = round2(sum(o.lines.map((_, i) => obligatedBy(o, i, asOf) - paidBetween(o, i, '0000-01-01', asOf))));
       return { id: o.id, no: o.no, form: o.form, fund: o.fund, date: o.obligatedDate || o.date, payee: fx.cardName(o.payeeId), particulars: o.particulars, unpaid, age: days(o.obligatedDate || o.date) };
     }).filter((r) => r.unpaid > 0).sort((a, b) => b.age - a.age);

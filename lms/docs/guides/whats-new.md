@@ -9,6 +9,14 @@ order: 2
 
 ## December 2026
 
+### Finance: controls for the audit (26 December)
+- **A payable is paid once.** A voucher without an obligation pays at most what the books say the payee is still owed; a delivery on a purchase order is paid from the order. See [Cashier](cashier).
+- **Cancelling an obligation** asks for a date and a reason. The months already reported keep their figures, and the cancellation is counted on its own date. See [Budget officer](budget-officer).
+- **An order's obligation** cannot go below what was delivered on the order, and a delivery is accepted only while the obligation covers it.
+- **Whoever prepared a purchase order** no longer approves it. See [Approver](approver).
+- **Supplies** are issued only from what had arrived by the date of issue. See [Supply officer](supply-officer).
+- **Reversing a closing entry** is always dated 31 December of the year it closed, so the year can be closed again correctly. See [Accountant](accountant).
+
 ### Two people on the same record, and quicker lists (23 December)
 - **Employee records and Settings:** if someone else saved while you had the page open, your save is refused with the reason, so nobody's change is undone without a word. See [HR](hr) and [Administrator](admin).
 - **Admin panel forms** no longer open with an empty list of programs, courses or teachers when the connection fails: ATLAS says so, and what is stored stays.

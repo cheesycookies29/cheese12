@@ -173,7 +173,11 @@ Under the request, **Routing** records the papers' route: choose **Received…**
 1. Open the obligated ORS/BURS and choose **Adjust**.
 2. Pick the line, enter the amount (negative to reduce) and the reason, and choose **Adjust**.
 
-The adjustment is listed under **Adjustments** on the request and counted in the quarter it was made. An obligation can never be reduced below what is already paid, and an increase must fit the allotment and, when it is distributed, the office's balance. An allotment of a year that is over takes no increase, unless it is a continuing one: charge the rest to this year's allotment on a new request. A reduction is still accepted. To cancel an obligated request, choose **Cancel request…**; this is only possible while no voucher is charged to it.
+The adjustment is listed under **Adjustments** on the request and counted in the quarter it was made. An obligation can never be reduced below what is already paid, and an increase must fit the allotment and, when it is distributed, the office's balance. An allotment of a year that is over takes no increase, unless it is a continuing one: charge the rest to this year's allotment on a new request. A reduction is still accepted.
+
+A purchase order's obligation also covers what was delivered on the order. It cannot go below the deliveries already accepted; what the supplier will not deliver any more can be taken off. While nothing is delivered on an approved order, cancel the order first. If you reduced an obligation and the supplier delivers after all, increase it again: the supply office cannot accept more than the obligation covers.
+
+To cancel an obligated request, choose **Cancel request…**, then give the **Date** and the **Reason**. This is only possible while no voucher is charged to it. The request stays in the SAAODB, RAOD and aging of the months it was in, and the cancellation is counted, as a minus, on its own date: a month you have already reported does not change. The date cannot be in a closed month or in the future.
 
 ### Obligate payroll from ATLAS People
 

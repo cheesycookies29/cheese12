@@ -259,17 +259,17 @@ export async function obligationView(el, params) {
     <section class="card">${infoGrid([
       ['Date', fmtDate(o.obligatedDate || o.date)], ['Responsibility center', o.officeName || '—'], ['Particulars', o.particulars],
       ['Box A: requested by', [o.requestedBy?.name, o.requestedBy?.title].filter(Boolean).join(', ') || '—'], ['Box B: certified by', o.certifiedBy ? `${o.certifiedBy.name}, ${o.certifiedBy.title}` : '—'],
-      o.po && ['Purchase order', html`<a href="#/pos/${o.po.id}">PO ${o.po.no}</a>`], o.cancelReason && ['Cancelled', o.cancelReason],
+      o.po && ['Purchase order', html`<a href="#/pos/${o.po.id}">PO ${o.po.no}</a>`], o.cancelReason && ['Cancelled', `${o.cancelledOn ? `${fmtDate(o.cancelledOn)}: ` : ''}${o.cancelReason}`],
     ])}</section>
     <section class="card"><h2>Status of obligation</h2><div class="table-scroll"><table class="table compact">
       <thead><tr><th>PAP</th><th>UACS object code</th><th>Allotment</th><th class="num">${o.status === 'obligated' ? 'Obligated' : 'Requested'}</th><th class="num">Disbursed</th><th class="num">On vouchers</th><th class="num">Available</th></tr></thead>
-      <tbody>${o.lines.map((l) => html`<tr><td>${l.pap}<small>${papName(l.pap)}</small></td><td>${l.uacs}<small>${l.title}</small></td><td>${l.allotmentRef}<small>${l.cls}</small></td>${amt(l.obligated)}${amt(l.disbursed)}${amt(l.pending, { blankZero: true })}${o.status === 'cancelled' ? html`<td class="num muted">—</td>` : amt(l.available, { strong: true })}</tr>`)}</tbody>
-      <tfoot><tr><td colspan="3">Total</td>${amt(o.lines.reduce((t, l) => t + l.obligated, 0), { strong: true })}${amt(o.disbursed, { strong: true })}${amt(o.lines.reduce((t, l) => t + l.pending, 0), { blankZero: true })}${o.status === 'cancelled' ? html`<td class="num muted">—</td>` : amt(o.lines.reduce((t, l) => t + l.available, 0), { strong: true })}</tr></tfoot></table></div>
+      <tbody>${o.lines.map((l) => html`<tr><td>${l.pap}<small>${papName(l.pap)}</small></td><td>${l.uacs}<small>${l.title}</small></td><td>${l.allotmentRef}<small>${l.cls}</small></td>${amt(o.status === 'cancelled' ? l.amount : l.obligated)}${amt(l.disbursed)}${amt(l.pending, { blankZero: true })}${o.status === 'cancelled' ? html`<td class="num muted">—</td>` : amt(l.available, { strong: true })}</tr>`)}</tbody>
+      <tfoot><tr><td colspan="3">Total</td>${amt(o.total, { strong: true })}${amt(o.disbursed, { strong: true })}${amt(o.lines.reduce((t, l) => t + l.pending, 0), { blankZero: true })}${o.status === 'cancelled' ? html`<td class="num muted">—</td>` : amt(o.lines.reduce((t, l) => t + l.available, 0), { strong: true })}</tr></tfoot></table></div>
       ${o.status === 'draft' ? html`<p class="muted small">Requested amounts: not obligated until the budget office certifies Box B.</p>` : o.status === 'cancelled' ? html`<p class="muted small">Cancelled: nothing is obligated or available on this request.</p>` : ''}
       ${o.officeAllocations.length && o.status !== 'cancelled' ? html`<h3 class="sub-h">The office's allocation</h3><div class="table-scroll"><table class="table compact"><thead><tr><th>Allotment</th><th>Office</th><th class="num">Allocated</th><th class="num">Obligated</th><th class="num">Balance</th>${o.status === 'draft' ? html`<th class="num">This request</th>` : ''}</tr></thead>
         <tbody>${o.officeAllocations.map((x) => html`<tr><td>${x.ref}<small>${x.cls}</small></td><td>${x.office || '—'}<small>${x.officeName}</small></td>${amt(x.allocated)}${amt(x.obligated)}${amt(x.balance, { strong: true })}${o.status === 'draft' ? amt(x.need) : ''}</tr>`)}</tbody></table></div>
         ${o.status === 'draft' ? officeShort(o) : ''}` : ''}
-      ${o.adjustments.length ? html`<h3 class="sub-h">Adjustments</h3><ul class="tight">${o.adjustments.map((a) => html`<li>${fmtDate(a.date)}: ${money(a.amount)} on ${o.lines[a.line].title} — ${a.reason} (${a.by})</li>`)}</ul>` : ''}
+      ${o.adjustments.length ? html`<h3 class="sub-h">Adjustments</h3><ul class="tight">${o.adjustments.map((a) => html`<li>${fmtDate(a.date)}: ${money(a.amount)} on ${o.lines[a.line].title} — ${a.cancelled ? 'Cancelled: ' : ''}${a.reason} (${a.by})</li>`)}</ul>` : ''}
     </section>
     ${o.dvs.length ? html`<section class="card"><h2>Vouchers</h2><table class="table compact"><thead><tr><th>DV</th><th>Date</th><th class="num">Gross</th><th>Status</th></tr></thead><tbody>${o.dvs.map((d) => html`<tr><td><a href="#/dvs/${d.id}">${d.no || 'Draft'}</a></td><td class="nowrap">${fmtDate(d.paidDate || d.date)}</td>${amt(d.gross)}<td>${d.status}</td></tr>`)}</tbody></table></section>` : ''}`);
   el.querySelector('#obligate')?.addEventListener('click', () => modal({
@@ -287,7 +287,7 @@ export async function obligationView(el, params) {
   }));
   el.querySelector('#cancel')?.addEventListener('click', () => modal({
     title: `Cancel ${o.form} ${o.no || ''}`.trim(), submitLabel: 'Cancel request', cancelLabel: 'Keep it',
-    body: html`<label class="field"><span>Reason</span><input name="reason" required /></label>`,
+    body: html`${o.status === 'obligated' ? html`<p class="muted small">The obligation stays in the reports of the months it was in, and is taken back on this date.</p><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" max="${today()}" required /></label>` : ''}<label class="field"><span>Reason</span><input name="reason" required /></label>`,
     onSubmit: (form) => act('cancel', formData(form), 'Cancelled.'),
   }));
   docFolder(el, 'ors', o.id); // routing and attachments (server/finance-routing.js)

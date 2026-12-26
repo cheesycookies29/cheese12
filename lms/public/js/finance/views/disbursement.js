@@ -70,6 +70,7 @@ export async function dvFormView(el, _p, query) {
         ${linesTable('ded', [{ key: 'label', label: 'Deduction', type: 'text' }, { key: 'code', label: 'Credit to', type: 'select', options: (v) => accountOptions(chart, v || s.acct.fines, (a) => a.group === 4 || a.code.startsWith('20') || a.code.startsWith('103')) }, { key: 'amount', label: 'Amount', type: 'number' }], d.deductions, { min: 1, addLabel: 'Add deduction' })}
       </details>
       <details class="quotes" id="nonbud" ${d.orsId ? '' : 'open'}><summary>Debits (only for payments without an obligation)</summary>
+        <p class="hint">A payable is paid up to what the payee is still owed. A delivery on a purchase order is paid from the order, not here.</p>
         ${linesTable('debits', [{ key: 'code', label: 'Account', type: 'select', options: (v) => accountOptions(chart, v, (a) => !a.cls && a.group !== 5) }, { key: 'cardId', label: 'Subsidiary', type: 'select', options: (v) => html`<option value="">—</option>${cardOptions(cards, v)}` }, { key: 'amount', label: 'Amount', type: 'number' }], d.orsId ? [] : d.debits || [], { min: 1 })}
       </details>
       <div class="actions end"><button type="button" class="btn" id="preview">${icon('search', 16)} Preview taxes and entry</button><button class="btn" type="submit" value="draft">Save draft</button><button class="btn primary" type="submit" value="submit">Submit to accounting</button></div>

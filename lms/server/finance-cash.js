@@ -77,6 +77,33 @@ export function registerCashRoutes(route, fx) {
     ...D().finDvs.filter((d) => d.kind === 'advance' && d.payeeId === cardId && ['draft', 'certified', 'approved'].includes(d.status)).map((d) => ({ id: d.id, no: d.no || '(not yet paid)', outstanding: d.gross })),
   ];
 
+  // A payment without an obligation request that debits a payable (20101…) settles what the payee is owed, once:
+  // at most the payee's own balance in that account and fund, less what other vouchers not yet paid will take,
+  // and less the deliveries accepted on purchase orders, which are paid through their own obligation and IAR.
+  // Returns the debits with the payee as their subsidiary. Checked when the voucher is made, at Box C and when paid.
+  const pesos = (v) => `₱${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  function settlePayables(fund, payee, debits, exceptId) {
+    const payable = (x) => x.code.startsWith('20101');
+    const out = debits.map((x) => {
+      if (!payable(x)) return x;
+      if (x.cardId && x.cardId !== payee.id) fail(`The voucher pays ${payee.name}, so the payable it settles is ${payee.name}'s, not ${fx.cardName(x.cardId)}'s. Pick ${payee.name} under Subsidiary, or leave it blank.`);
+      return { ...x, cardId: payee.id };
+    });
+    for (const code of new Set(out.filter(payable).map((x) => x.code))) {
+      const of = (list) => sum((list || []).filter((x) => x.code === code && (!x.cardId || x.cardId === payee.id)), (x) => x.amount);
+      const owed = round2(sum(fx.lines({ fund, code, cardId: payee.id }), (l) => l.credit - l.debit));
+      const onVouchers = sum(D().finDvs.filter((d) => d.id !== exceptId && d.fund === fund && d.payeeId === payee.id && ['draft', 'certified', 'approved'].includes(d.status)), (d) => of(d.debits));
+      const deliveries = code === ACCT.payable ? sum(D().finIars.filter((i) => i.supplierId === payee.id && i.fund === fund), (i) => Math.max(0, i.total - sum(D().finDvs.filter((d) => d.iarId === i.id && d.id !== exceptId && d.status !== 'cancelled'), (d) => d.gross))) : 0;
+      const free = Math.max(0, round2(owed - onVouchers - deliveries));
+      const amount = of(out);
+      if (amount <= free) continue;
+      const unnamed = round2(sum(fx.lines({ fund, code }).filter((l) => !l.cardId), (l) => l.credit - l.debit));
+      if (deliveries > 0) fail(`${payee.name} has ${pesos(deliveries)} of accepted deliveries still to pay. Pay them through the purchase order (its obligation request and delivery), not on a voucher without one${free ? `; ${pesos(free)} is owed besides` : ''}.`);
+      fail(`${payee.name} is owed only ${pesos(free)} in ${fx.accountTitle(code)}, fund ${fund}${onVouchers ? ' (less what is already on other vouchers)' : ''}; this voucher pays ${pesos(amount)}.${unnamed > 0 ? ` ${pesos(unnamed)} in that account has no payee named: if it is ${payee.name}'s, the accountant says so first with a journal entry (debit the account without a subsidiary, credit it with ${payee.name}).` : ''}`);
+    }
+    return out;
+  }
+
   function dvFields(body, existing, user) {
     const fund = fx.fund(String(body.fund ?? existing?.fund ?? ''));
     const payee = fx.card(body.payeeId ?? existing?.payeeId);
@@ -186,6 +213,7 @@ export function registerCashRoutes(route, fx) {
         if (x.code[0] !== '2') fail(`${fx.accountTitle(x.code)}: a payment without an obligation request only settles a liability (payables, amounts due to BIR, GSIS and others, trust liabilities).`);
       }
       if (sum(debits, (x) => x.amount) !== gross) fail('The debits must add up to the gross amount.');
+      debits = settlePayables(fund, payee, debits, existing?.id);
       if (kind === 'advance') fail('A cash advance is charged to an obligation request.');
     }
     const taxes = kind === 'advance' ? { lines: [], total: 0 } : withholding(gross, nature, payee, S().taxes);
@@ -283,6 +311,7 @@ export function registerCashRoutes(route, fx) {
     fx.assertOpen(date);
     if (d.kind === 'advance' && unsettled(d.payeeId).some((a) => a.id !== d.id && a.outstanding > 0 && a.no !== '(not yet paid)')) fail(`${fx.cardName(d.payeeId)} has an unsettled cash advance; liquidate it first.`);
     if (date < d.date) fail('Payment is dated before the voucher.');
+    if (!d.orsId) d.debits = settlePayables(d.fund, fx.card(d.payeeId), d.debits, d.id);
     const cash = fx.cashAvailable(d.fund, d.mode, d.bankId, d.id, d.officerId);
     if (d.net > cash.balance) fail(`Not enough cash in ${cash.title} (₱${cash.balance.toLocaleString(undefined, { minimumFractionDigits: 2 })}).`);
     fx.checkNcaValidity?.(d, date, cash); // fund 01: not out of an NCA that has expired (finance-budget.js)

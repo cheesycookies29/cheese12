@@ -643,7 +643,7 @@ export function dashboardFor(fx, user, { campusId = null } = {}) {
     for (const r of D.finRealignments.filter((x) => x.status === 'submitted' && x.preparedBy?.userId !== user.id)) {
       push({ kind: 'realignment', doc: r, hours: ageOf(r.createdAt, r.date), amount: r.amount, title: `Realignment ${r.no}`, detail: `From ${r.from.papName} ${r.from.cls} to ${r.to.papName} ${r.to.cls}, for ${lower1(r.reason)}${r.basis?.label ? ` · ${lower1(r.basis.label)}` : ''}`, href: `#/realignments/${r.id}` });
     }
-    for (const o of D.finPos.filter((x) => x.status === 'draft' && fx.byId(D.finObligations, x.orsId)?.status === 'obligated')) {
+    for (const o of D.finPos.filter((x) => x.status === 'draft' && fx.byId(D.finObligations, x.orsId)?.status === 'obligated' && !fx.ownPo(x, user))) {
       const w = where('po', o);
       push({ kind: 'po', doc: o, hours: w && w.office === 'HEAD' ? w.hours : hoursSinceDay(fx.byId(D.finObligations, o.orsId)?.obligatedDate || o.date), amount: o.total, title: `Purchase order PO ${o.no}`, detail: `${fx.cardName(o.supplierId)} · ${officeName(o.office)} · funds obligated`, href: `#/pos/${o.id}` });
     }

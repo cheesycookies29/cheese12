@@ -760,7 +760,9 @@ export function registerFinanceRoutes(route, ctx) {
   route('POST', '/api/finance/journals/:id/reverse', 'finance:finance.accounts', ({ user, params, body }) => {
     const j = byId(data().finJournals, params.id) || fail('Entry not found.', 404);
     if (j.source?.kind && !['manual', 'closing', 'opening'].includes(j.source.kind)) fail('This entry was made by a module. Undo it there (cancel the voucher, receipt or report).');
-    const r = fx.reverseJournal(j, user, text(body.reason, 300) || fail('Give the reason for the reversal.'), body.date && DATE_RE.test(body.date) ? body.date : today());
+    // A closing entry is undone on its own date, 31 December: the year is open again as if it had not been closed.
+    const date = j.source?.kind === 'closing' ? j.date : body.date && DATE_RE.test(body.date) ? body.date : today();
+    const r = fx.reverseJournal(j, user, text(body.reason, 300) || fail('Give the reason for the reversal.'), date);
     save();
     return journalView(r);
   });
@@ -956,7 +958,7 @@ export function registerFinanceRoutes(route, ctx) {
       iiruspsToApprove: ctx.financeSemi?.iiruspsToApprove(user) || 0,
       abstractsToApprove: d.finAbstracts.filter((a) => a.status === 'draft' && a.preparedById !== user.id).length,
       rfqsToCompare: d.finRfqs.filter((r) => r.status === 'issued' && r.deadline < t && r.quotes.length).length,
-      poToApprove: d.finPos.filter((x) => x.status === 'draft' && x.orsId && byId(d.finObligations, x.orsId)?.status === 'obligated').length,
+      poToApprove: d.finPos.filter((x) => x.status === 'draft' && x.orsId && byId(d.finObligations, x.orsId)?.status === 'obligated' && !fx.ownPo(x, user)).length,
       risToIssue: d.finRis.filter((x) => ['requested', 'approved'].includes(x.status)).length,
       draftJournals: d.finJournals.filter((j) => j.status === 'draft').length,
       unreported: d.finReceipts.filter((r) => r.status === 'issued' && !r.rcdId).length,

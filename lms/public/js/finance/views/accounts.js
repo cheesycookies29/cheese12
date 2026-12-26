@@ -126,7 +126,7 @@ export async function journalView(el, params) {
   });
   el.querySelector('#reverse')?.addEventListener('click', () => modal({
     title: `Reverse JEV ${j.jevNo}`, submitLabel: 'Reverse',
-    body: html`<p class="muted">An opposite entry is posted; this one stays on the books.</p><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label><label class="field"><span>Reason</span><input name="reason" required /></label>`,
+    body: html`<p class="muted">An opposite entry is posted; this one stays on the books.</p>${j.source?.kind === 'closing' ? html`<p>The reversal is dated ${fmtDate(j.date)}, the date of the closing entry, so ${j.source.year} is open again and can be closed once more.</p>` : html`<label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label>`}<label class="field"><span>Reason</span><input name="reason" required /></label>`,
     async onSubmit(form) {
       const r = await api.post(`/api/finance/journals/${j.id}/reverse`, formData(form));
       toast(`Reversed by JEV ${r.jevNo}.`);

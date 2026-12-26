@@ -35,7 +35,10 @@ export function registerSupplyRoutes(route, fx) {
   // Take qty out of stock, oldest lots first. Returns the movements made.
   function takeOut(item, qty, rec) {
     if (qty > onHand(item.id) + 1e-9) fail(`Only ${onHand(item.id)} ${item.unit} of ${item.description} in stock.`);
-    const lots = movements(item.id).filter((m) => m.qty > 0).map((m) => ({ m, left: round2(m.qty - sum(D().finStock.filter((x) => x.lotId === m.id), (x) => -x.qty)) })).filter((l) => l.left > 0);
+    // Only what had arrived by the day it is taken out.
+    const lots = movements(item.id).filter((m) => m.qty > 0 && m.date <= rec.date).map((m) => ({ m, left: round2(m.qty - sum(D().finStock.filter((x) => x.lotId === m.id), (x) => -x.qty)) })).filter((l) => l.left > 0);
+    const arrived = round2(sum(lots, (l) => l.left));
+    if (qty > arrived + 1e-9) fail(`Only ${arrived} ${item.unit} of ${item.description} had arrived by ${rec.date} and is still in stock. Date it on or after the delivery.`);
     const out = [];
     let need = qty;
     for (const l of lots) {
@@ -230,6 +233,17 @@ export function registerSupplyRoutes(route, fx) {
   // ----- Purchase orders -----
   const objectCode = (l) => (l.category === 'supply' ? expenseOf(l.code) : l.category === 'semi' ? semiExpenseOf(l.code) : l.code);
   fx.poObjectCode = objectCode; // the obligation line a PO item is charged to (a payment on a delivery: finance-cash.js)
+  // Whoever prepared an order does not approve it (orders made before December 2026 keep the name only).
+  fx.ownPo = (o, user) => (o.createdById ? o.createdById === user.id : o.createdBy === user.name);
+  // What was accepted on an order, by object code (its obligation's lines).
+  fx.poAccepted = (o, more = []) => {
+    const by = {};
+    for (const l of [...D().finIars.filter((i) => i.poId === o.id).flatMap((i) => i.lines), ...more]) {
+      const code = objectCode(o.items[l.line]);
+      by[code] = round2((by[code] || 0) + l.amount);
+    }
+    return by;
+  };
   const poView = (o) => ({
     ...o, supplierName: fx.cardName(o.supplierId), prNo: fx.byId(D().finPrs, o.prId)?.no || '',
     ors: o.orsId ? (({ id, no, status, form }) => ({ id, no, status, form }))(fx.byId(D().finObligations, o.orsId) || {}) : null,
@@ -242,7 +256,10 @@ export function registerSupplyRoutes(route, fx) {
       && (!q || `${o.no} ${fx.cardName(o.supplierId)}`.toLowerCase().includes(q))).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return fx.page(rows, query, poView); // the newest 300 unless asked (fx.page)
   });
-  route('GET', '/api/finance/pos/:id', 'finance:finance.view', ({ params }) => poView(fx.byId(D().finPos, params.id) || fail('Purchase order not found.', 404)));
+  route('GET', '/api/finance/pos/:id', 'finance:finance.view', ({ params, user }) => {
+    const o = fx.byId(D().finPos, params.id) || fail('Purchase order not found.', 404);
+    return { ...poView(o), own: fx.ownPo(o, user) }; // the preparer sees no Approve button
+  });
   function poItems(list) {
     const base = lineItems(list);
     return base.map((l, idx) => {
@@ -274,7 +291,7 @@ export function registerSupplyRoutes(route, fx) {
       mode: viaRfq?.mode || (PROCUREMENT_MODES.includes(body.mode) ? body.mode : PROCUREMENT_MODES[0]), office: String(body.office || pr?.office || ''),
       place: text(body.place, 200), deliveryDate: fx.date(body.deliveryDate, 'Delivery date'), deliveryTerm: text(body.deliveryTerm, 120), paymentTerm: text(body.paymentTerm, 120),
       quotes: (Array.isArray(body.quotes) ? body.quotes : []).filter((q) => q.supplierId && Number(q.amount) > 0).map((q) => ({ supplierId: fx.card(q.supplierId).id, amount: round2(q.amount) })),
-      items, total: sum(items, (i) => i.amount), status: 'draft', orsId: null, createdAt: iso(), createdBy: user.name,
+      items, total: sum(items, (i) => i.amount), status: 'draft', orsId: null, createdAt: iso(), createdBy: user.name, createdById: user.id,
     };
     if (o.deliveryDate < date) fail('Delivery date is before the order date.');
     if (o.mode === 'Small Value Procurement' && o.total > S().svpLimit) fail(`Small Value Procurement is for contracts up to ₱${S().svpLimit.toLocaleString()} (RA 12009 IRR); this order is ₱${o.total.toLocaleString()}.`);
@@ -316,6 +333,7 @@ export function registerSupplyRoutes(route, fx) {
   route('POST', '/api/finance/pos/:id/approve', 'finance:finance.approve', ({ user, params }) => {
     const o = fx.byId(D().finPos, params.id) || fail('Purchase order not found.', 404);
     if (o.status !== 'draft') fail('This PO is not a draft.');
+    if (fx.ownPo(o, user)) fail('You prepared this purchase order: someone other than its preparer approves it.', 403);
     const ors = fx.byId(D().finObligations, o.orsId);
     if (ors?.status !== 'obligated') fail('The PO\'s obligation request must be obligated by the budget office first (funds available).');
     if (sum(ors.lines, fx.lineObligated) + 0.001 < o.total) fail(`The obligation (₱${sum(ors.lines, fx.lineObligated).toLocaleString()}) is less than the PO (₱${o.total.toLocaleString()}).`);
@@ -361,9 +379,18 @@ export function registerSupplyRoutes(route, fx) {
       if (!(qty > 0)) return null;
       if (qty > pl.qty - pl.delivered + 1e-9) fail(`${pl.description}: only ${pl.qty - pl.delivered} ${pl.unit} left to deliver.`);
       if (['semi', 'ppe'].includes(pl.category) && !Number.isInteger(qty)) fail(`${pl.description}: property is received in whole units.`);
-      return { line: Number(l.line), qty, amount: round2(qty * pl.unitCost) };
+      // The last of an item takes what is left of its amount, so deliveries in fractions add up to the order.
+      const before = sum(D().finIars.filter((i) => i.poId === o.id).flatMap((i) => i.lines).filter((x) => x.line === Number(l.line)), (x) => x.amount);
+      const rest = round2(pl.amount - before);
+      return { line: Number(l.line), qty, amount: qty >= pl.qty - pl.delivered - 1e-9 ? rest : Math.min(rest, round2(qty * pl.unitCost)) };
     }).filter(Boolean);
     if (!lines.length) fail('Enter the quantity delivered for at least one item.');
+    // What is accepted becomes a payable: the order's obligation (which may have been reduced) must cover it.
+    const ors = fx.byId(D().finObligations, o.orsId);
+    for (const [code, amount] of Object.entries(fx.poAccepted(o, lines))) {
+      const obligated = sum((ors?.lines || []).filter((l) => l.code === code), fx.lineObligated);
+      if (amount > round2(obligated)) fail(`With this delivery ₱${amount.toLocaleString()} is accepted for ${fx.accountTitle(code)}, but the obligation request ${ors?.no || ''} covers only ₱${round2(obligated).toLocaleString()}. The budget office increases the obligation first (Obligations → Adjust).`);
+    }
     const total = sum(lines, (l) => l.amount);
     const daysLate = Math.max(0, Math.floor((Date.parse(`${date}T00:00:00`) - Date.parse(`${o.deliveryDate}T00:00:00`)) / 86400000));
     const iar = {

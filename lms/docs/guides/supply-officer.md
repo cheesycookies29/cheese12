@@ -186,7 +186,7 @@ The approved APP stays in force until the amendment is approved, and every versi
 1. On the draft PO, choose **Request obligation**.
 2. For each allotment class on the order, pick the allotment to charge, and choose **Send to the budget office**.
 
-The ORS/BURS groups the PO's object codes. Once the budget office obligates it (Box B), the approving officer can approve the PO. If the fund has no allotment of that class with a balance, the dialog says so: ask the budget office. The request carries the PO's office; when the budget office has distributed the allotment to the offices, Box B also checks that office's share, and refuses the request until the share covers it.
+The ORS/BURS groups the PO's object codes. Once the budget office obligates it (Box B), the approving officer can approve the PO. If the fund has no allotment of that class with a balance, the dialog says so: ask the budget office. The request carries the PO's office; when the budget office has distributed the allotment to the offices, Box B also checks that office's share, and refuses the request until the share covers it. Whoever prepared the order does not approve it, an administrator included.
 
 ### Inspect and accept a delivery (IAR)
 
@@ -196,6 +196,8 @@ The ORS/BURS groups the PO's object codes. Once the budget office obligates it (
 4. Choose **Accept delivery**.
 
 Supplies go into stock, each unit of property is registered, and the payable to the supplier is booked. A partial delivery leaves the PO *Partly delivered*. If the delivery is late, liquidated damages of 1/10 of 1% a day of the late items (up to 10% of the contract) are computed and offered as a deduction on the voucher. Print the IAR with the **IAR** button.
+
+The obligation must cover what you accept. If the budget office reduced it because the rest was not expected, ATLAS says so: ask them to increase it (**Obligations → Adjust**), then accept the delivery.
 
 ### Attach the papers to a PR, PO or IAR
 
@@ -220,6 +222,8 @@ The inventory account cannot be changed once the item has moved. Untick **In use
 3. Adjust the quantities if stock is short, fill in **Received by**, and choose **Issue**.
 
 Offices and employees file requisitions through **Supply & purchase requests** in their own Finance self-service; you can also choose **New requisition**. A requisition you filed yourself is approved and issued by another supply officer or an administrator, not by you.
+
+Supplies are issued only from what had arrived by the date of issue. For an earlier date, ATLAS says how much was there on that day.
 
 ### Book the RSMI
 
