@@ -8,7 +8,7 @@ import { html, mount, modal, toast, formData, option, fmtDate, downloadFile, toC
 import { today as localDate } from '../../ui.js';
 import { formLink } from '../../forms.js';
 import { classOf } from '/shared/finance.js';
-import { fin, can, money, num, thisMonth, monthName, fundOptions, officeOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, prBadge, poBadge, risBadge, amt, infoGrid, printLink , trackChanges, busy, shownNote } from '../state.js';
+import { fin, can, money, num, thisMonth, monthName, fundOptions, officeOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, prBadge, poBadge, risBadge, amt, infoGrid, printLink, cancelRecord, cancelledNote, trackChanges, busy, shownNote } from '../state.js';
 
 const today = () => localDate(); // the browser's own date, not UTC
 const supplyAccounts = () => fin.settings.supplyClasses.map((c) => c.code);
@@ -275,7 +275,7 @@ export async function poView(el, params) {
       ${o.status === 'draft' && (!o.ors || o.ors.status === 'cancelled') && can('finance.procure') ? html`<button class="btn primary" id="ors">${icon('clipboard', 16)} Request obligation</button>` : ''}
       ${o.status === 'draft' && o.ors?.status === 'obligated' && can('finance.approve') && !o.own ? html`<button class="btn primary" id="approve">Approve PO</button>` : ''}
       ${['approved', 'partial'].includes(o.status) && can('finance.inventory') ? html`<button class="btn primary" id="iar">${icon('check', 16)} Inspect and accept delivery</button>` : ''}
-      ${['draft', 'approved'].includes(o.status) && !o.iars.length && can('finance.procure') ? html`<button class="btn danger ghost" id="cancel">Cancel</button>` : ''}`, ['/pos', 'Purchase orders'])}
+      ${['draft', 'approved'].includes(o.status) && !o.iars.some((i) => !i.cancelled) && can('finance.procure') ? html`<button class="btn danger ghost" id="cancel">Cancel</button>` : ''}`, ['/pos', 'Purchase orders'])}
     <section class="card">${infoGrid([
       ['Supplier', html`<a href="#/cards/${o.supplierId}">${o.supplierName}</a>`], ['Purchase request', o.prNo ? html`<a href="#/prs/${o.prId}">PR ${o.prNo}</a>` : '—'], o.abstractId && ['Quotations', html`<a href="#/rfqs/${o.rfqId}">RFQ</a> · <a href="#/abstracts/${o.abstractId}">abstract of quotations</a>`], ['APP reference', o.appRef || '—'], ['Fund', o.fund],
       ['Obligation', o.ors ? html`<a href="#/obligations/${o.ors.id}">${o.ors.form} ${o.ors.no || '(waiting for Box B)'}</a> · ${o.ors.status}` : 'Not yet requested'],
@@ -286,7 +286,11 @@ export async function poView(el, params) {
       <tfoot><tr><td colspan="5">Total</td>${amt(o.total, { strong: true })}</tr></tfoot></table>
       ${o.quotes.length ? html`<p class="muted small">Quotations: ${o.quotes.map((q) => `${fin.cards?.find((c) => c.id === q.supplierId)?.name || 'supplier'} ${num(q.amount)}`).join(' · ')}</p>` : ''}</section>
     ${o.iars.length ? html`<section class="card"><h2>Deliveries (IAR)</h2><table class="table compact"><thead><tr><th>IAR no.</th><th>Date</th><th class="num">Accepted</th><th class="num">Liquidated damages</th><th></th></tr></thead>
-      <tbody>${o.iars.map((i) => html`<tr><td>${i.no}</td><td class="nowrap">${fmtDate(i.date)}</td>${amt(i.total)}${amt(i.liquidatedDamages, { blankZero: true })}<td class="row-actions"><a class="btn sm" href="#/print/iar/${i.id}">${icon('file', 14)} IAR</a>${can('finance.disburse') && o.ors?.status === 'obligated' ? html`<a class="btn sm primary" href="#/dvs/new?orsId=${o.ors.id}&iarId=${i.id}">Voucher</a>` : ''}</td></tr>`)}</tbody></table></section>` : ''}`);
+      <tbody>${o.iars.map((i) => html`<tr class="${i.cancelled ? 'muted' : ''}"><td>${i.no}${cancelledNote(i.cancelled)}</td><td class="nowrap">${fmtDate(i.date)}</td>${amt(i.total)}${amt(i.liquidatedDamages, { blankZero: true })}<td class="row-actions"><a class="btn sm" href="#/print/iar/${i.id}">${icon('file', 14)} IAR</a>${!i.cancelled && can('finance.disburse') && o.ors?.status === 'obligated' ? html`<a class="btn sm primary" href="#/dvs/new?orsId=${o.ors.id}&iarId=${i.id}">Voucher</a>` : ''}${!i.cancelled && can('finance.accounts') ? html`<button class="btn sm danger ghost" data-cancel-iar="${i.id}">Cancel…</button>` : ''}</td></tr>`)}</tbody></table></section>` : ''}`);
+  el.querySelectorAll('[data-cancel-iar]').forEach((b) => b.addEventListener('click', () => {
+    const i = o.iars.find((x) => x.id === b.dataset.cancelIar);
+    cancelRecord(`/api/finance/iars/${i.id}/cancel`, `IAR ${i.no}`, 'What was received leaves the stock and the property register, and the order waits for the delivery again. Not possible once any of it was issued or put on a voucher.', reload);
+  }));
   el.querySelector('#ors')?.addEventListener('click', async () => {
     const als = (await api.get(`/api/finance/allotments?fund=${o.fund}`)).filter((a) => a.balance > 0);
     const classes = [...new Set(o.items.map((i) => classOf(i.objectCode)))];
@@ -422,11 +426,11 @@ export async function inventoryReportsView(el, _p, query) {
     <nav class="tabs">${[['rsmi', 'RSMI'], ['count', 'Physical count (RPCI)']].map(([k, l]) => html`<a href="#/inventory-reports?tab=${k}" class="${k === tab ? 'active' : ''}">${l}</a>`)}</nav>
     ${tab === 'rsmi' ? html`
       <form class="toolbar" id="f"><input type="hidden" name="tab" value="rsmi" /><label>Month <input type="month" name="month" value="${month}" /></label><button class="btn">Show</button>
-        ${d.unposted && can('finance.inventory') ? html`<span class="grow"></span><select id="post-fund" aria-label="Fund cluster of the entry">${fundOptions(fin.settings.funds[0])}</select><button type="button" class="btn primary" id="post">Book ${d.unposted} issue${d.unposted === 1 ? '' : 's'} (JEV)</button>` : ''}</form>
+        ${d.unposted && can('finance.inventory') ? html`<span class="grow"></span><button type="button" class="btn primary" id="post">Book ${d.unposted} issue${d.unposted === 1 ? '' : 's'} (${d.unpostedFunds.length === 1 ? `JEV, fund ${d.unpostedFunds[0]}` : `JEVs, funds ${d.unpostedFunds.join(' and ')}`})</button>` : ''}</form>
       <div class="card"><div class="print-head"><strong>${fin.settings.entity.name}</strong><span>Report of Supplies and Materials Issued · ${monthName(month)}</span></div>
-        <div class="table-scroll"><table class="table compact"><thead><tr><th>RIS no.</th><th>Office</th><th>Stock no.</th><th>Item</th><th>Unit</th><th class="num">Qty issued</th><th class="num">Unit cost</th><th class="num">Amount</th><th></th></tr></thead>
-        <tbody>${d.rows.map((r) => html`<tr><td>${r.risNo}</td><td>${r.office}</td><td>${r.stockNo}</td><td>${r.description}</td><td>${r.unit}</td><td class="num">${r.qty}</td>${amt(r.unitCost)}${amt(r.amount)}<td>${r.posted ? html`<span class="badge green">Booked</span>` : ''}</td></tr>`)}</tbody>
-        <tfoot><tr><td colspan="7">Total</td>${amt(d.total, { strong: true })}<td></td></tr></tfoot></table></div>
+        <div class="table-scroll"><table class="table compact"><thead><tr><th>RIS no.</th><th>Office</th><th>Fund</th><th>Stock no.</th><th>Item</th><th>Unit</th><th class="num">Qty issued</th><th class="num">Unit cost</th><th class="num">Amount</th><th></th></tr></thead>
+        <tbody>${d.rows.map((r) => html`<tr><td>${r.risNo}</td><td>${r.office}</td><td>${r.fund}</td><td>${r.stockNo}</td><td>${r.description}</td><td>${r.unit}</td><td class="num">${r.qty}</td>${amt(r.unitCost)}${amt(r.amount)}<td>${r.posted ? html`<span class="badge green">Booked</span>` : ''}</td></tr>`)}</tbody>
+        <tfoot><tr><td colspan="8">Total</td>${amt(d.total, { strong: true })}<td></td></tr></tfoot></table></div>
         ${d.recap.length ? html`<h2 class="sub-h">Recapitulation</h2><table class="table compact"><thead><tr><th>Expense (debit)</th><th>Inventory (credit)</th><th class="num">Amount</th></tr></thead><tbody>${d.recap.map((r) => html`<tr><td>${r.expense} ${r.expenseTitle}</td><td>${r.code} ${r.title}</td>${amt(r.amount)}</tr>`)}</tbody></table>` : ''}
         ${d.jevNos.length ? html`<p class="muted small">Booked in JEV ${d.jevNos.join(', ')}.</p>` : ''}</div>`
     : html`
@@ -434,7 +438,7 @@ export async function inventoryReportsView(el, _p, query) {
       <form class="card" id="count"><div class="print-head"><strong>${fin.settings.entity.name}</strong><span>Report on the Physical Count of Inventories · as of ${fmtDate(asOf)}</span></div>
         <div class="table-scroll"><table class="table compact"><thead><tr><th>Account</th><th>Stock no.</th><th>Article</th><th>Unit</th><th class="num">Unit value</th><th class="num">Per stock card</th><th class="num">Per count</th><th class="num">Difference</th><th class="num">Value per card</th></tr></thead>
         <tbody>${d.rows.map((r) => html`<tr data-qty="${r.qty}" data-unit-value="${r.unitValue}"><td><small>${r.code}</small></td><td>${r.stockNo}</td><td>${r.description}</td><td>${r.unit}</td>${amt(r.unitValue)}<td class="num">${r.qty}</td><td class="num">${can('finance.inventory') ? html`<input type="number" min="0" step="any" name="${r.id}" class="count-in" aria-label="Counted quantity of ${r.description}" />` : ''}</td><td class="num diff"></td>${amt(r.value)}</tr>`)}</tbody></table></div>
-        ${can('finance.inventory') ? html`<p class="muted small no-print">Enter what was counted; items left blank are taken as matching the stock card.</p><div class="actions end"><label>Book differences to <select name="fund">${fundOptions(fin.settings.funds[0])}</select></label><button class="btn primary" id="book-count">Record the count</button></div>` : ''}
+        ${can('finance.inventory') ? html`<p class="muted small no-print">Enter what was counted; items left blank are taken as matching the stock card. Differences are booked to the fund that bought the item.</p><div class="actions end"><button class="btn primary" id="book-count">Record the count</button></div>` : ''}
         ${d.counts.length ? html`<h2 class="sub-h">Earlier counts</h2><ul class="tight">${d.counts.map((c) => html`<li>${fmtDate(c.asOf)} by ${c.by}: ${c.diffs.length ? c.diffs.map((x) => `${x.description} ${x.diff > 0 ? '+' : ''}${x.diff}`).join(', ') : 'no differences'}</li>`)}</ul>` : ''}
         <div class="sign-row print-only"><div>Certified correct by:<br /><br />Inventory committee</div><div>Approved by:<br /><br /><strong>${fin.settings.signatories.head.name}</strong></div><div>Verified by:<br /><br />COA representative</div></div></form>`}`);
   el.querySelector('#f').onsubmit = (e) => {
@@ -443,8 +447,8 @@ export async function inventoryReportsView(el, _p, query) {
   };
   el.querySelector('#post')?.addEventListener('click', async () => {
     try {
-      const j = await api.post('/api/finance/rsmi', { month, fund: el.querySelector('#post-fund').value });
-      toast(`Booked in JEV ${j.jevNo}.`);
+      const j = await api.post('/api/finance/rsmi', { month });
+      toast(`Booked in JEV ${j.jevNos.join(', ')}.`);
       reload();
     } catch (err) {
       toast(err.message, 'error');

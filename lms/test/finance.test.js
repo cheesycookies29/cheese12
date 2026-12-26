@@ -279,7 +279,7 @@ test('the books: manual entries, reversal, period lock, depreciation, disposal, 
   await assert.rejects(f.acct.post(`/api/finance/journals/${posted.id}/reverse`, { reason: 'again' }), /already reversed/);
   // An NCA's entry is reversed through its module, not by hand.
   const nca = (await f.acct.get('/api/finance/journals?journal=GJ')).find((j) => j.source?.kind === 'nca');
-  await assert.rejects(f.acct.post(`/api/finance/journals/${nca.id}/reverse`, { reason: 'x' }), /made by a module/);
+  await assert.rejects(f.acct.post(`/api/finance/journals/${nca.id}/reverse`, { reason: 'x' }), /open Budget & allotments/);
   // Closing July: nothing dated in it can be posted afterwards.
   await f.acct.post('/api/finance/periods', { lockedThrough: '2026-07' });
   await assert.rejects(f.acct.post('/api/finance/journals', { date: '2026-07-15', fund: '01', particulars: 'Late', post: true, lines: [{ code: '50204020', debit: 1 }, { code: '20101010', credit: 1 }] }), /closed through July 2026/);
@@ -461,7 +461,7 @@ test('QA pass 3: reports by the year things happened, aging as of a date, own-so
   await f.budget.post(`/api/finance/obligations/${ors.id}/adjust`, { line: 0, amount: -2000, reason: 'Fewer personnel', date: '2026-11-10' });
   const dv = await f.cash.post('/api/finance/dvs', { fund: '01', payeeId: f.janitor.id, orsId: ors.id, gross: 8000, nature: 'services', mode: 'check', particulars: 'Janitorial', date: '2027-01-10', submit: true });
   await f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher', date: '2027-01-12' });
-  await f.head.post(`/api/finance/dvs/${dv.id}/approve`);
+  await f.head.post(`/api/finance/dvs/${dv.id}/approve`, { date: '2027-01-12' });
   // The 2026 NCA lapsed on December 31: a 2027 payment uses the new year's cash allocation.
   await f.budget.post('/api/finance/ncas', { no: 'NCA-BMB-27-0001', date: '2027-01-05', amount: 50000 });
   await f.cash.post(`/api/finance/dvs/${dv.id}/pay`, { checkNo: '5001', date: '2027-01-15' });
@@ -533,7 +533,7 @@ test('controls (council 2026-12-09): a voided check number is never issued again
     await f.budget.post(`/api/finance/obligations/${ors.id}/obligate`, { date: '2026-09-01' });
     const dv = await f.cash.post('/api/finance/dvs', { fund: '01', payeeId: f.janitor.id, orsId: ors.id, gross: amount, nature: 'services', mode: 'check', particulars, date: '2026-09-02', submit: true });
     await f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher', date: '2026-09-03' });
-    await f.head.post(`/api/finance/dvs/${dv.id}/approve`);
+    await f.head.post(`/api/finance/dvs/${dv.id}/approve`, { date: '2026-09-03' });
     return dv;
   };
   const dv1 = await pay(5000, 'Janitorial, August');
@@ -574,7 +574,7 @@ test('unreleased checks (PL-52, PL-53): paid by check, not yet received, as of a
     await f.budget.post(`/api/finance/obligations/${ors.id}/obligate`, { date: date < '2027' ? date : '2026-12-15' }); // 2026 allotments
     const dv = await f.cash.post('/api/finance/dvs', { fund: '01', payeeId: f.janitor.id, orsId: ors.id, gross: amount, nature: 'services', mode: 'check', particulars: `Services ${checkNo}`, date, submit: true });
     await f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher', date });
-    await f.head.post(`/api/finance/dvs/${dv.id}/approve`);
+    await f.head.post(`/api/finance/dvs/${dv.id}/approve`, { date });
     return f.cash.post(`/api/finance/dvs/${dv.id}/pay`, { checkNo, date });
   };
   const old = await pay(1000, '2026-08-03', '9001');

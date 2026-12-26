@@ -284,7 +284,7 @@ export function registerCashReportRoutes(route, fx) {
       rows.push({ ref: { kind: 'dv', id: d.id }, cancelled, issued, cells: [c.checkNo, c.date, fx.cardName(d.payeeId), uacsOf(d), c.amount, cancelled ? `${issued ? 'Issued and cancelled' : 'Cancelled'} ${long(c.voidedOn)}` : ''] });
     }
     const hidden = acicHidden();
-    const ncas = a.fund === '01' ? D().finNcas.filter((n) => n.date <= per.to && (n.validUntil || `${n.date.slice(0, 4)}-12-31`) >= per.from).map((n) => n.no) : [];
+    const ncas = a.fund === '01' ? fx.live(D().finNcas, per.to).filter((n) => n.date <= per.to && (n.validUntil || `${n.date.slice(0, 4)}-12-31`) >= per.from).map((n) => n.no) : [];
     const valid = rows.filter((r) => !r.cancelled);
     const total = round2(sum(valid, (r) => r.cells[4]));
     const totalCancelled = round2(sum(rows.filter((r) => r.cancelled), (r) => r.cells[4]));
@@ -414,8 +414,8 @@ export function registerCashReportRoutes(route, fx) {
     const summary = FAR4_ROWS.map(([r, label]) => ({ cells: [label, ...FAR4_COLS.map(([k]) => f.grid[r][k]), f.rowTotal(f.grid[r])] })).filter((r) => r.cells.slice(1).some((v) => v));
     const ledger = far4Ledger(fund, per.from, per.to);
     const diff = round2(f.total - ledger);
-    const ncaMonth = fund === '01' ? round2(sum(D().finNcas.filter((n) => n.date >= per.from && n.date <= per.to), (n) => n.amount)) : null;
-    const ncaYear = fund === '01' ? round2(sum(D().finNcas.filter((n) => n.date >= `${m.slice(0, 4)}-01-01` && n.date <= per.to), (n) => n.amount)) : null;
+    const ncaMonth = fund === '01' ? round2(sum(fx.live(D().finNcas, per.to).filter((n) => n.date >= per.from && n.date <= per.to), (n) => n.amount)) : null;
+    const ncaYear = fund === '01' ? round2(sum(fx.live(D().finNcas, per.to).filter((n) => n.date >= `${m.slice(0, 4)}-01-01` && n.date <= per.to), (n) => n.amount)) : null;
     // The NCA is spent through the MDS: checks and ADAs. What is left of it at the end of the month.
     const ytd = fund === '01' ? far4Flows(fund, `${m.slice(0, 4)}-01-01`, per.to).totals : null;
     const mdsYear = ytd ? round2(ytd.check + ytd.ada) : null;

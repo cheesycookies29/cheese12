@@ -351,7 +351,7 @@ export function addFinanceDemo(data, ctx) {
   let check = 1047301;
   const payCheck = (dv, date) => {
     A.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: DEMO_PAPERS, date });
-    H.post(`/api/finance/dvs/${dv.id}/approve`);
+    H.post(`/api/finance/dvs/${dv.id}/approve`, { date });
     return C.post(`/api/finance/dvs/${dv.id}/pay`, { checkNo: String(check++), date });
   };
   let appItem = 3;
@@ -385,7 +385,7 @@ export function addFinanceDemo(data, ctx) {
     poItems: [{ description: 'Laptop computer, Core i7, 16GB RAM, 512GB SSD', unit: 'unit', qty: 3, unitCost: 58500, category: 'ppe', code: '10605030' }, { description: 'Laser printer, monochrome, duplex', unit: 'unit', qty: 2, unitCost: 17950, category: 'semi', code: '10405030' }],
   });
   A.post(`/api/finance/dvs/${p2.dv.id}/certify`, { docsComplete: true, missingReason: DEMO_PAPERS, date: p2.payDate });
-  H.post(`/api/finance/dvs/${p2.dv.id}/approve`);
+  H.post(`/api/finance/dvs/${p2.dv.id}/approve`, { date: p2.payDate });
   C.post('/api/finance/lddaps', { dvIds: [p2.dv.id], date: p2.payDate });
   const newProp = data.finProperty.filter((p) => p.source?.id === p2.iar.id);
   const laptops = newProp.filter((p) => p.type === 'ppe');

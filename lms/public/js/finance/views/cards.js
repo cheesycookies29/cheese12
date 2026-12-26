@@ -38,19 +38,19 @@ export async function cardForm(card, done) {
   // ATLAS accounts that can be linked (loaded first, so saving never drops the current link).
   const users = await api.get('/api/finance/cards/linkable').catch(() => []);
   if (c.userId && !users.some((u) => u.id === c.userId)) users.unshift({ id: c.userId, name: c.userName || 'Linked account', roleLabel: 'current link' });
-  // On an existing card, what decides who is paid (name, bank details, status, bond) is changed
+  // On an existing card, what decides who is paid and the tax withheld (name, TIN, tax and bank details, status, bond) is changed
   // by the Chief Accountant or an administrator only.
   const lock = card && !can('finance.accounts') ? 'disabled' : '';
   modal({
     title: card ? `Edit ${card.name}` : 'New card', wide: true, submitLabel: card ? 'Save' : 'Add card',
-    body: html`${lock ? html`<p class="hint" style="margin-bottom:12px">${icon('lock', 14)} The name, bank details, status and bond are changed by the Chief Accountant or an administrator: they decide who is paid.</p>` : ''}<div class="grid two">
+    body: html`${lock ? html`<p class="hint" style="margin-bottom:12px">${icon('lock', 14)} The name, TIN, tax details, bank details, status and bond are changed by the Chief Accountant or an administrator: they decide who is paid and the tax withheld.</p>` : ''}<div class="grid two">
       <label class="field"><span>Kind</span><select name="kind">${fin.settings.cardKinds.map(([v, l]) => option(v, l, v === c.kind))}</select></label>
       <label class="field"><span>Status</span><select name="status" ${lock}>${[['active', 'Active'], ['inactive', 'Inactive'], ['blacklisted', 'Blacklisted (no orders or payments)']].map(([v, l]) => option(v, l, v === c.status))}</select></label>
       <label class="field span-2"><span>Name (registered name for suppliers)</span><input name="name" value="${c.name || ''}" required ${lock} /></label>
-      <label class="field"><span>TIN</span><input name="tin" value="${c.tin || ''}" placeholder="123-456-789-000" /></label>
-      <label class="field"><span>Tax status</span><select name="vat">${fin.settings.vatStatus.map(([v, l]) => option(v, l, v === c.vat))}</select></label>
-      <label class="field"><span>Taxpayer type</span><select name="taxType">${option('corporation', 'Corporation / partnership', c.taxType === 'corporation')}${option('individual', 'Individual (incl. sole proprietor)', c.taxType === 'individual')}</select></label>
-      <label class="field"><span>Usual payments (for withholding)</span><select name="nature">${fin.settings.natures.map(([v, l]) => option(v, l, v === c.nature))}</select></label>
+      <label class="field"><span>TIN</span><input name="tin" value="${c.tin || ''}" placeholder="123-456-789-000" ${lock} /></label>
+      <label class="field"><span>Tax status</span><select name="vat" ${lock}>${fin.settings.vatStatus.map(([v, l]) => option(v, l, v === c.vat))}</select></label>
+      <label class="field"><span>Taxpayer type</span><select name="taxType" ${lock}>${option('corporation', 'Corporation / partnership', c.taxType === 'corporation')}${option('individual', 'Individual (incl. sole proprietor)', c.taxType === 'individual')}</select></label>
+      <label class="field"><span>Usual payments (for withholding)</span><select name="nature" ${lock}>${fin.settings.natures.map(([v, l]) => option(v, l, v === c.nature))}</select></label>
       <label class="field span-2"><span>Address</span><input name="address" value="${c.address || ''}" /></label>
       <label class="field"><span>Contact person</span><input name="contact" value="${c.contact || ''}" /></label>
       <label class="field"><span>Phone</span><input name="phone" value="${c.phone || ''}" /></label>

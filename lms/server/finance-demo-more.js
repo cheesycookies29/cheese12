@@ -41,7 +41,7 @@ export function addOfficesDemo(env) {
     B.post(`/api/finance/obligations/${ors.id}/obligate`, { date: day });
     const dv = C.post('/api/finance/dvs', { fund: '01', payeeId: who.id, orsId: ors.id, kind: 'advance', advanceType: 'travel', gross: amount, mode, office, date: day, particulars: `Cash advance for travel: ${what}`, submit: true, boxA });
     A.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: env.papers, date: day });
-    H.post(`/api/finance/dvs/${dv.id}/approve`);
+    H.post(`/api/finance/dvs/${dv.id}/approve`, { date: day });
     if (mode === 'ada') ada.push(dv);
     else {
       C.post(`/api/finance/dvs/${dv.id}/pay`, { checkNo: String(check++), date: day });
@@ -159,7 +159,7 @@ export function addThisMonthDemo(env) {
     B.post(`/api/finance/obligations/${ors.id}/obligate`, { date: before(4) });
     const dv = C.post('/api/finance/dvs', { fund: '01', payeeId: people.elena.id, orsId: ors.id, kind: 'advance', advanceType: 'travel', gross: 22400, mode: 'check', office: 'CCS', date: before(3), particulars: 'Cash advance for travel: CHED technical panel meeting on the IT programs', submit: true, boxA: { name: 'Dr. Elena Cruz', title: 'Dean, College of Computing Studies' } });
     A.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: env.papers, date: before(2) });
-    H.post(`/api/finance/dvs/${dv.id}/approve`);
+    H.post(`/api/finance/dvs/${dv.id}/approve`, { date: before(2) });
     C.post(`/api/finance/dvs/${dv.id}/pay`, { checkNo: String(check++), date: day('01') });
     C.post(`/api/finance/dvs/${dv.id}/receipt`, { receivedBy: people.elena.name, date: day('01') });
   }
@@ -175,7 +175,7 @@ export function addThisMonthDemo(env) {
     C.post(`/api/finance/dvs/${wrong.id}/cancel`, { reason: 'Wrong nature of payment (goods): an internet subscription is a service. Prepared again.' });
     const dv = C.post('/api/finance/dvs', dvBody('services'));
     A.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: env.papers, date: day('03') });
-    H.post(`/api/finance/dvs/${dv.id}/approve`);
+    H.post(`/api/finance/dvs/${dv.id}/approve`, { date: day('03') });
     C.post('/api/finance/lddaps', { dvIds: [dv.id], date: day('04') });
   }
 
@@ -186,7 +186,7 @@ export function addThisMonthDemo(env) {
     B.post(`/api/finance/obligations/${burs.id}/obligate`, { date: burs.date });
     const adv = C.post('/api/finance/dvs', { fund: '05', payeeId: people.benjamin.id, orsId: burs.id, kind: 'advance', advanceType: 'payroll', gross: 64800, mode: 'bank', bankId: bank05, office: 'ADM', date: burs.date, particulars: 'Cash advance for the payroll of 12 job order workers, first half of the month', submit: true, boxA: { name: 'Mr. Ronaldo Pascual', title: 'Chief Administrative Officer' } });
     A.post(`/api/finance/dvs/${adv.id}/certify`, { docsComplete: true, missingReason: env.papers, date: paid });
-    H.post(`/api/finance/dvs/${adv.id}/approve`);
+    H.post(`/api/finance/dvs/${adv.id}/approve`, { date: paid });
     C.post(`/api/finance/dvs/${adv.id}/pay`, { checkNo: '0518823', date: paid });
     C.post(`/api/finance/dvs/${adv.id}/receipt`, { receivedBy: people.benjamin.name, date: paid });
   }

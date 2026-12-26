@@ -8,7 +8,7 @@ import { html, mount, modal, toast, formData, option, fmtDate, badge, downloadFi
 import { today as localDate } from '../../ui.js';
 import { formLink } from '../../forms.js';
 import { docFolder, boxCChecklist } from './routing.js';
-import { fin, can, money, num, monthName, fundOptions, officeOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, dvBadge, amt, infoGrid, printLink , trackChanges, busy, shownNote } from '../state.js';
+import { fin, can, money, num, monthName, fundOptions, officeOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, dvBadge, amt, infoGrid, printLink, cancelRecord, cancelledNote, trackChanges, busy, shownNote } from '../state.js';
 
 const today = () => localDate(); // the browser's own date, not UTC
 const lastMonth = () => {
@@ -163,7 +163,14 @@ export async function dvView(el, params) {
       <section class="card"><h2>Box B · Accounting entry</h2><table class="table compact"><thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
         <tbody>${d.entry.map((l) => html`<tr><td>${l.code} ${l.title}</td>${amt(l.debit, { blankZero: true })}${amt(l.credit, { blankZero: true })}</tr>`)}</tbody></table>
         ${d.jevNo ? html`<p class="muted small">Posted as <a href="#/journals/${d.journalId}">JEV ${d.jevNo}</a>.</p>` : ''}</section>
-    </div>`);
+    </div>
+    ${d.liquidations?.length ? html`<section class="card"><h2>Liquidations</h2><div class="table-scroll"><table class="table compact"><thead><tr><th>No.</th><th>Date</th><th class="num">Expenses</th><th class="num">Refund</th><th>JEV</th><th></th></tr></thead>
+      <tbody>${d.liquidations.map((l) => html`<tr class="${l.cancelled ? 'muted' : ''}"><td>${l.no}${cancelledNote(l.cancelled)}</td><td class="nowrap">${fmtDate(l.date)}</td>${amt(l.expenses, { blankZero: true })}<td class="num">${l.refund ? num(l.refund) : ''}${l.receiptNo ? html`<small>O.R. ${l.receiptNo}</small>` : ''}</td><td class="nowrap">${l.jevNo ? html`<a href="#/journals/${l.journalId}">${l.jevNo}</a>` : ''}</td>
+        <td class="row-actions">${!l.cancelled && can('finance.accounts') ? html`<button class="btn sm danger ghost" data-cancel-liq="${l.id}">Cancel…</button>` : ''}</td></tr>`)}</tbody></table></div></section>` : ''}`);
+  el.querySelectorAll('[data-cancel-liq]').forEach((b) => b.addEventListener('click', () => {
+    const l = d.liquidations.find((x) => x.id === b.dataset.cancelLiq);
+    cancelRecord(`/api/finance/liquidations/${l.id}/cancel`, `Liquidation ${l.no}`, 'The advance is outstanding again, and a refund receipt can be used again.', reload);
+  }));
   el.querySelector('#submit')?.addEventListener('click', async () => {
     try {
       await api.put(`/api/finance/dvs/${d.id}`, { submit: true });
@@ -173,17 +180,20 @@ export async function dvView(el, params) {
       toast(err.message, 'error');
     }
   });
+  // Boxes C and D carry the day they were signed: today, or the paper voucher's date when it is entered late.
+  const signedOn = html`<label class="field" style="margin-top:12px"><span>Date signed</span><input type="date" name="date" value="${today()}" min="${d.certifiedBy?.date || d.date}" max="${today()}" required /></label>`;
   el.querySelector('#certify')?.addEventListener('click', async () => modal({
     title: `Box C: certify DV`, submitLabel: 'Certify', wide: true,
     body: html`<label class="field check"><input type="checkbox" name="docsComplete" required /> <span>Cash available; subject to Authority to Debit Account (when applicable); amount claimed proper; supporting documents complete, except any required attachment listed below as missing (the printed voucher then shows it as lacking).</span></label>
       ${await boxCChecklist(d.id)}
+      ${signedOn}
       ${formLink('T-21', { lead: 'The voucher\'s paper layout:', block: true })}`,
-    onSubmit: (f) => post('certify', { docsComplete: Boolean(formData(f).docsComplete), missingReason: formData(f).missingReason || '' }, 'Certified (Box C).'),
+    onSubmit: (f) => post('certify', { docsComplete: Boolean(formData(f).docsComplete), missingReason: formData(f).missingReason || '', date: formData(f).date }, 'Certified (Box C).'),
   }));
-  el.querySelector('#approve')?.addEventListener('click', () => modal({ title: `Box D: approve DV ${d.no}`, submitLabel: 'Approve for payment', body: html`<p>Approved for payment: <strong>${money(d.net)}</strong> to ${d.payee.name}.</p>`, onSubmit: () => post('approve', {}, 'Approved for payment.') }));
+  el.querySelector('#approve')?.addEventListener('click', () => modal({ title: `Box D: approve DV ${d.no}`, submitLabel: 'Approve for payment', body: html`<p>Approved for payment: <strong>${money(d.net)}</strong> to ${d.payee.name}.</p>${signedOn}`, onSubmit: (f) => post('approve', { date: formData(f).date }, 'Approved for payment.') }));
   el.querySelector('#pay')?.addEventListener('click', () => modal({
     title: `Pay DV ${d.no}`, submitLabel: 'Record payment',
-    body: html`${['check', 'bank'].includes(d.mode) ? html`<label class="field"><span>Check number</span><input name="checkNo" required /></label>` : ''}<label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label><p class="muted small">Posts the entry in Box B to the ${['check', 'bank'].includes(d.mode) ? 'Check' : 'Cash'} Disbursements Journal.</p>`,
+    body: html`${['check', 'bank'].includes(d.mode) ? html`<label class="field"><span>Check number</span><input name="checkNo" required /></label>` : ''}<label class="field"><span>Date</span><input type="date" name="date" value="${today()}" min="${d.approvedBy?.date || d.date}" max="${today()}" /></label><p class="muted small">Posts the entry in Box B to the ${['check', 'bank'].includes(d.mode) ? 'Check' : 'Cash'} Disbursements Journal.</p>`,
     onSubmit: (f) => post('pay', formData(f), 'Paid.'),
   }));
   el.querySelector('#receipt')?.addEventListener('click', () => modal({ title: 'Box E: receipt of payment', submitLabel: 'Save', body: html`<label class="field"><span>Received by</span><input name="receivedBy" value="${d.payee.name}" /></label><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label><label class="field"><span>Payee's O.R. / invoice no.</span><input name="orNo" /></label>`, onSubmit: (f) => post('receipt', formData(f), 'Saved.') }));
@@ -235,7 +245,7 @@ export async function advancesView(el, _p, query) {
     ${pageHead('Cash advances', html`Advances to officers and employees (COA Circular 97-002): liquidate on time; no new advance while one is unsettled. <span class="form-get-row">${formLink('T-34', { lead: 'Cash advance request:' })}${formLink('T-35', { lead: 'Liquidation Report:' })}</span>`, html`${can('finance.disburse') ? html`<a class="btn primary" href="#/dvs/new?kind=advance">${icon('plus', 16)} New advance (DV)</a>` : ''}`)}
     <nav class="tabs"><a href="#/advances" class="${all ? '' : 'active'}">Outstanding</a><a href="#/advances?all=1" class="${all ? 'active' : ''}">All, including settled</a></nav>
     ${list.length ? html`<div class="card"><div class="table-scroll"><table class="table"><thead><tr><th>DV</th><th>Officer</th><th>Purpose</th><th>Granted</th><th>Liquidate by</th><th class="num">Amount</th><th class="num">Liquidated</th><th class="num">Refunded</th><th class="num">Outstanding</th>${can('finance.accounts') ? html`<th></th>` : ''}</tr></thead>
-      <tbody>${list.map((a) => html`<tr><td><a href="#/dvs/${a.id}">${a.no}</a></td><td><a href="#/cards/${a.payeeId}">${a.payee}</a><small>${a.typeLabel}</small></td><td>${a.particulars}</td><td class="nowrap">${fmtDate(a.paidDate)}<small>${a.daysOut} days ago</small></td><td class="nowrap">${fmtDate(a.due)} ${a.overdue ? badge('Overdue', 'red') : ''}</td>${amt(a.amount)}${amt(a.liquidated, { blankZero: true })}${amt(a.refunded, { blankZero: true })}${amt(a.outstanding, { strong: true })}
+      <tbody>${list.map((a) => html`<tr><td><a href="#/dvs/${a.id}">${a.no}</a></td><td><a href="#/cards/${a.payeeId}">${a.payee}</a><small>${a.typeLabel}</small></td><td>${a.particulars}</td><td class="nowrap">${fmtDate(a.paidDate)}<small>${a.daysOut} days ago</small></td><td class="nowrap">${fmtDate(a.due)} ${a.overdue ? badge('Overdue', 'red') : ''}</td>${amt(a.amount)}<td class="num">${a.liquidated ? num(a.liquidated) : ''}${a.paidOut ? html`<small>${num(a.paidOut)} paid out on vouchers</small>` : ''}</td>${amt(a.refunded, { blankZero: true })}${amt(a.outstanding, { strong: true })}
         ${can('finance.accounts') ? html`<td class="row-actions">${a.outstanding > 0 ? html`<button class="btn sm primary" data-liq="${a.id}">Liquidate</button>` : badge('Settled', 'green')}</td>` : ''}</tr>`)}</tbody></table></div></div>`
       : html`<div class="card empty">${icon('coins', 40)}<h2>No outstanding cash advances</h2></div>`}`);
   el.onclick = async (e) => {

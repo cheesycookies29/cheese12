@@ -34,7 +34,7 @@ async function office(at) {
   const voucher = async (o, gross, date) => {
     const dv = await cash.post('/api/finance/dvs', { fund: '01', payeeId: payee.id, orsId: o.id, gross, nature: 'services', mode: 'check', office: 'ADM', particulars: 'Janitorial services', date, submit: true });
     await acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: 'With the paper voucher', date });
-    await head.post(`/api/finance/dvs/${dv.id}/approve`);
+    await head.post(`/api/finance/dvs/${dv.id}/approve`, { date });
     return dv;
   };
   const saaodb = async (fy) => (await budget.get(`/api/finance/budget/saaodb?fund=01&fy=${fy}`));

@@ -215,7 +215,7 @@ export function dashboardFor(fx, user, { campusId = null } = {}) {
     let toSettle = 0;
     if (may('finance.collect')) {
       // Collection reports not yet deposited: deposited intact within the setting's days.
-      for (const c of D.finRcds.filter((x) => !x.deposit).sort((a, b) => a.date.localeCompare(b.date))) {
+      for (const c of D.finRcds.filter((x) => !x.deposit && !x.cancelled).sort((a, b) => a.date.localeCompare(b.date))) {
         const rule = depositDue(c.date, S.depositDays, t);
         const { due, left } = rule;
         const bank = S.bankAccounts.find((b) => b.fund === c.fund);
@@ -508,7 +508,7 @@ export function dashboardFor(fx, user, { campusId = null } = {}) {
         if (!owed.length) continue;
         const value = round2(sum(owed, (l) => l.left * l.unitCost));
         const late = daysBetween(o.deliveryDate, t);
-        const iars = D.finIars.filter((x) => x.poId === o.id).sort((a, b) => a.date.localeCompare(b.date));
+        const iars = fx.live(D.finIars).filter((x) => x.poId === o.id).sort((a, b) => a.date.localeCompare(b.date));
         const supplier = fx.cardName(o.supplierId);
         const one = owed.length === 1 ? owed[0] : null;
         const delivered = one ? round2(one.qty - one.left) : 0;

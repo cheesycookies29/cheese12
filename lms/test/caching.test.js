@@ -24,7 +24,10 @@ async function school() {
   return { env, admin, from };
 }
 
-test('2. IPv6: counted by the /64, in every limit and lock; IPv4 and other keys as given', async () => {
+test('2. IPv6: counted by the /64, in every limit and lock; IPv4 and other keys as given', async (t) => {
+  // The counts run by the quarter hour of the real clock: hold it, so none turns over halfway through.
+  const held = Math.floor(Date.now() / 900000) * 900000 + 60000;
+  t.mock.method(Date, 'now', () => held);
   assert.equal(limitKey('2001:db8:0:5:a:b:c:d'), '2001:db8:0:5::/64');
   assert.equal(limitKey('user:maria@2001:db8:0:5::9'), 'user:maria@2001:db8:0:5::/64');
   assert.equal(limitKey('2001:db8:0:5::1|link-1'), '2001:db8:0:5::/64|link-1');

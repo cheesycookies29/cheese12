@@ -49,6 +49,12 @@ export function registerSupplyRoutes(route, fx) {
     }
     return out;
   }
+  // The fund a movement belongs to: the one that bought the lot (lots received before December 2026 do not say
+  // it themselves: their delivery does).
+  const fundOf = (m) => {
+    const lot = m.lotId ? fx.byId(D().finStock, m.lotId) || m : m;
+    return lot.fund || (lot.ref?.kind === 'iar' && fx.byId(D().finIars, lot.ref.id)?.fund) || S().funds[0];
+  };
   const expenseOf = (code) => SUPPLY_CLASSES.find((c) => c.code === code)?.expense || '50203990';
   const semiExpenseOf = (code) => SEMI_CLASSES.find((c) => c.code === code)?.expense || ACCT.semiExpMachinery;
   const ppeClass = (code) => PPE_CLASSES.find((c) => c.code === code);
@@ -238,7 +244,7 @@ export function registerSupplyRoutes(route, fx) {
   // What was accepted on an order, by object code (its obligation's lines).
   fx.poAccepted = (o, more = []) => {
     const by = {};
-    for (const l of [...D().finIars.filter((i) => i.poId === o.id).flatMap((i) => i.lines), ...more]) {
+    for (const l of [...fx.live(D().finIars).filter((i) => i.poId === o.id).flatMap((i) => i.lines), ...more]) {
       const code = objectCode(o.items[l.line]);
       by[code] = round2((by[code] || 0) + l.amount);
     }
@@ -247,7 +253,7 @@ export function registerSupplyRoutes(route, fx) {
   const poView = (o) => ({
     ...o, supplierName: fx.cardName(o.supplierId), prNo: fx.byId(D().finPrs, o.prId)?.no || '',
     ors: o.orsId ? (({ id, no, status, form }) => ({ id, no, status, form }))(fx.byId(D().finObligations, o.orsId) || {}) : null,
-    iars: D().finIars.filter((i) => i.poId === o.id).map((i) => ({ id: i.id, no: i.no, date: i.date, total: i.total, liquidatedDamages: i.liquidatedDamages })),
+    iars: D().finIars.filter((i) => i.poId === o.id).map((i) => ({ id: i.id, no: i.no, date: i.date, total: i.total, liquidatedDamages: i.liquidatedDamages, cancelled: i.cancelled || null })),
     items: o.items.map((l) => ({ ...l, stockNo: stockNo(l.itemId), accountTitle: fx.accountTitle(l.code), objectCode: objectCode(l) })),
   });
   route('GET', '/api/finance/pos', 'finance:finance.view', ({ query }) => {
@@ -344,7 +350,7 @@ export function registerSupplyRoutes(route, fx) {
   });
   route('POST', '/api/finance/pos/:id/cancel', 'finance:finance.procure', ({ user, params, body }) => {
     const o = fx.byId(D().finPos, params.id) || fail('Purchase order not found.', 404);
-    if (D().finIars.some((i) => i.poId === o.id)) fail('Deliveries were accepted on this PO.');
+    if (fx.live(D().finIars).some((i) => i.poId === o.id)) fail('Deliveries were accepted on this PO.');
     if (o.status === 'cancelled') fail('Already cancelled.');
     o.status = 'cancelled';
     o.cancelReason = text(body.reason, 300);
@@ -364,7 +370,7 @@ export function registerSupplyRoutes(route, fx) {
   // Liquidated damages: 1/10 of 1% of the late items per day, at most 10% of the contract in all.
   // Also what the dashboard shows as running on an order still owed (server/finance-dashboard.js).
   function damages(o, value, daysLate) {
-    const soFar = sum(D().finIars.filter((x) => x.poId === o.id), (x) => x.liquidatedDamages);
+    const soFar = sum(fx.live(D().finIars).filter((x) => x.poId === o.id), (x) => x.liquidatedDamages);
     const amount = Math.max(0, Math.min(round2(value * 0.001 * daysLate), round2(o.total * 0.1 - soFar)));
     return { amount, perDay: round2(value * 0.001), capReached: round2(soFar + amount) >= round2(o.total * 0.1) && daysLate > 0 };
   }
@@ -380,7 +386,7 @@ export function registerSupplyRoutes(route, fx) {
       if (qty > pl.qty - pl.delivered + 1e-9) fail(`${pl.description}: only ${pl.qty - pl.delivered} ${pl.unit} left to deliver.`);
       if (['semi', 'ppe'].includes(pl.category) && !Number.isInteger(qty)) fail(`${pl.description}: property is received in whole units.`);
       // The last of an item takes what is left of its amount, so deliveries in fractions add up to the order.
-      const before = sum(D().finIars.filter((i) => i.poId === o.id).flatMap((i) => i.lines).filter((x) => x.line === Number(l.line)), (x) => x.amount);
+      const before = sum(fx.live(D().finIars).filter((i) => i.poId === o.id).flatMap((i) => i.lines).filter((x) => x.line === Number(l.line)), (x) => x.amount);
       const rest = round2(pl.amount - before);
       return { line: Number(l.line), qty, amount: qty >= pl.qty - pl.delivered - 1e-9 ? rest : Math.min(rest, round2(qty * pl.unitCost)) };
     }).filter(Boolean);
@@ -409,7 +415,7 @@ export function registerSupplyRoutes(route, fx) {
       pl.delivered = round2(pl.delivered + l.qty);
       const dr = pl.category === 'service' ? pl.code : pl.code;
       debit[dr] = round2((debit[dr] || 0) + l.amount);
-      if (pl.category === 'supply') move({ itemId: pl.itemId, date, kind: 'receipt', qty: l.qty, unitCost: pl.unitCost, ref: { kind: 'iar', id: iar.id, no: iar.no } });
+      if (pl.category === 'supply') move({ itemId: pl.itemId, date, kind: 'receipt', fund: o.fund, qty: l.qty, unitCost: pl.unitCost, ref: { kind: 'iar', id: iar.id, no: iar.no } });
       if (['semi', 'ppe'].includes(pl.category)) {
         for (let n = 0; n < l.qty; n++) registerProperty({ type: pl.category, description: pl.description, code: pl.code, cost: pl.unitCost, acquired: date, fund: o.fund, office: o.office, source: { kind: 'iar', id: iar.id, no: iar.no } }, user);
       }
@@ -424,6 +430,31 @@ export function registerSupplyRoutes(route, fx) {
     iar.complete = o.status === 'delivered';
     D().finIars.push(iar);
     fx.audit(user, `Accepted delivery IAR ${iar.no} on PO ${o.no}: ₱${total.toLocaleString()}${daysLate ? ` (${daysLate} days late)` : ''}`, { kind: 'iar', ref: iar.id });
+    save();
+    return iarView(iar);
+  });
+  // A delivery accepted by mistake, while nothing was issued, paid or prepared from it: the entry is reversed,
+  // the stock taken out, the property struck from the register (kept on the cancelled IAR) and the order opened.
+  route('POST', '/api/finance/iars/:id/cancel', 'finance:finance.accounts', ({ user, params, body }) => {
+    const iar = fx.byId(D().finIars, params.id) || fail('IAR not found.', 404);
+    const o = fx.byId(D().finPos, iar.poId);
+    const from = (x) => x.ref?.kind === 'iar' && x.ref.id === iar.id;
+    const lots = iar.cancelled ? [] : D().finStock.filter(from);
+    const property = iar.cancelled ? [] : D().finProperty.filter((p) => p.source?.kind === 'iar' && p.source.id === iar.id);
+    if (!iar.cancelled) {
+      const dv = D().finDvs.find((d) => d.iarId === iar.id && d.status !== 'cancelled');
+      if (dv) fail(`IAR ${iar.no} is on ${dv.no ? `voucher DV ${dv.no}` : 'a draft voucher'}. Cancel the voucher first${dv.status === 'paid' ? ' (void its payment, then cancel it)' : ''}.`);
+      const used = lots.find((l) => D().finStock.some((m) => m.lotId === l.id));
+      if (used) fail(`${fx.byId(D().finItems, used.itemId).description} from IAR ${iar.no} was already issued or counted out. Correct the rest with a physical count and a journal entry.`);
+      const moved = property.find((p) => p.status !== 'in-stock' || p.history.length > 1 || p.depBooked || p.expensed || p.disposalProposal);
+      if (moved) fail(`Property ${moved.propertyNo} from IAR ${iar.no} was already issued, depreciated or reported for disposal.`);
+    }
+    fx.cancelRecord(iar, user, body, { label: `IAR ${iar.no}`, kind: 'iar' });
+    for (const l of lots) move({ itemId: l.itemId, date: iar.cancelled.on, kind: 'cancel', fund: iar.fund, qty: -l.qty, unitCost: l.unitCost, lotId: l.id, ref: { kind: 'iar', id: iar.id, no: `${iar.no} (cancelled)` } });
+    iar.cancelled.property = property;
+    D().finProperty = D().finProperty.filter((p) => !property.includes(p));
+    for (const l of iar.lines) o.items[l.line].delivered = round2(o.items[l.line].delivered - l.qty);
+    o.status = o.items.some((l) => l.delivered > 0) ? 'partial' : 'approved';
     save();
     return iarView(iar);
   });
@@ -506,7 +537,7 @@ export function registerSupplyRoutes(route, fx) {
     const issues = D().finStock.filter((m) => m.kind === 'issue' && m.date.slice(0, 7) === month);
     const rows = issues.map((m) => {
       const i = fx.byId(D().finItems, m.itemId);
-      return { date: m.date, risNo: m.ref?.no, office: m.office, stockNo: i.stockNo, description: i.description, unit: i.unit, qty: -m.qty, unitCost: m.unitCost, amount: -m.total, code: i.code, expense: expenseOf(i.code), posted: Boolean(m.journalId) };
+      return { date: m.date, risNo: m.ref?.no, office: m.office, fund: fundOf(m), stockNo: i.stockNo, description: i.description, unit: i.unit, qty: -m.qty, unitCost: m.unitCost, amount: -m.total, code: i.code, expense: expenseOf(i.code), posted: Boolean(m.journalId) };
     }).sort((a, b) => a.date.localeCompare(b.date) || (a.risNo || '').localeCompare(b.risNo || ''));
     const recap = {};
     for (const r of rows) {
@@ -514,7 +545,7 @@ export function registerSupplyRoutes(route, fx) {
       recap[k] ||= { expense: r.expense, expenseTitle: fx.accountTitle(r.expense), code: r.code, title: fx.accountTitle(r.code), amount: 0 };
       recap[k].amount = round2(recap[k].amount + r.amount);
     }
-    return { issues, rows, recap: Object.values(recap), total: sum(rows, (r) => r.amount), unposted: issues.filter((m) => !m.journalId).length };
+    return { issues, rows, recap: Object.values(recap), total: sum(rows, (r) => r.amount), unposted: issues.filter((m) => !m.journalId).length, unpostedFunds: [...new Set(issues.filter((m) => !m.journalId).map(fundOf))].sort() };
   }
   route('GET', '/api/finance/rsmi', 'finance:finance.view', ({ query }) => {
     const month = /^\d{4}-\d{2}$/.test(query.month || '') ? query.month : fx.today().slice(0, 7);
@@ -523,27 +554,32 @@ export function registerSupplyRoutes(route, fx) {
   });
   route('POST', '/api/finance/rsmi', 'finance:finance.inventory', ({ user, body }) => {
     const month = /^\d{4}-\d{2}$/.test(body.month || '') ? body.month : fail('Pick the month.');
-    const fund = fx.fund(String(body.fund || S().funds[0]));
-    const { issues } = rsmi(month);
-    const todo = issues.filter((m) => !m.journalId);
-    if (!todo.length) fail('Every issue in that month is already in a journal entry.');
-    const debit = {};
-    const credit = {};
-    for (const m of todo) {
-      const code = fx.byId(D().finItems, m.itemId).code;
-      const k = `${expenseOf(code)}|${m.office || ''}`;
-      debit[k] = round2((debit[k] || 0) - m.total);
-      credit[code] = round2((credit[code] || 0) - m.total);
-    }
+    // One entry for each fund that bought what was issued (or for the one asked for).
+    const { issues, unpostedFunds } = rsmi(month);
+    if (!unpostedFunds.length) fail('Every issue in that month is already in a journal entry.');
+    const funds = body.fund ? unpostedFunds.filter((f) => f === String(body.fund)) : unpostedFunds;
+    if (!funds.length) fail(`Nothing issued in that month was bought from fund ${body.fund}: the stock is of fund ${unpostedFunds.join(' and fund ')}.`);
     const date = fx.monthEnd(month) > fx.today() ? fx.today() : fx.monthEnd(month);
-    const j = fx.postJournal({
-      date, fund, journal: 'GJ', user, particulars: `Supplies and materials issued in ${fx.monthLabel(month)} (RSMI)`,
-      lines: [...Object.entries(debit).map(([k, amt]) => ({ code: k.split('|')[0], office: k.split('|')[1], debit: amt })), ...Object.entries(credit).map(([code, amt]) => ({ code, credit: amt }))],
-      source: { kind: 'rsmi', month },
+    const posted = funds.map((fund) => {
+      const todo = issues.filter((m) => !m.journalId && fundOf(m) === fund);
+      const debit = {};
+      const credit = {};
+      for (const m of todo) {
+        const code = fx.byId(D().finItems, m.itemId).code;
+        const k = `${expenseOf(code)}|${m.office || ''}`;
+        debit[k] = round2((debit[k] || 0) - m.total);
+        credit[code] = round2((credit[code] || 0) - m.total);
+      }
+      const j = fx.postJournal({
+        date, fund, journal: 'GJ', user, particulars: `Supplies and materials issued in ${fx.monthLabel(month)} (RSMI)`,
+        lines: [...Object.entries(debit).map(([k, amt]) => ({ code: k.split('|')[0], office: k.split('|')[1], debit: amt })), ...Object.entries(credit).map(([code, amt]) => ({ code, credit: amt }))],
+        source: { kind: 'rsmi', month },
+      });
+      for (const m of todo) m.journalId = j.id;
+      return j;
     });
-    for (const m of todo) m.journalId = j.id;
     save();
-    return fx.journalView(j);
+    return { ...fx.journalView(posted[0]), jevNos: posted.map((j) => j.jevNo) };
   });
 
   // ----- Physical count of inventories (RPCI) -----
@@ -561,14 +597,18 @@ export function registerSupplyRoutes(route, fx) {
   });
   route('POST', '/api/finance/inventory-count', 'finance:finance.inventory', ({ user, body }) => {
     const date = fx.date(body.asOf || fx.today());
-    const fund = fx.fund(String(body.fund || S().funds[0]));
     const counts = body.counts || {};
     fx.assertOpen(date);
     if (date > fx.today()) fail('A count cannot be dated in the future.');
     const latest = D().finStock.filter((m) => m.itemId in counts).map((m) => m.date).sort().at(-1);
     if (latest && date < latest) fail(`Stock moved on ${latest}, after the count date. Record the count as of ${latest} or later (the cards must show what was on hand that day).`);
-    const dr = {};
-    const cr = {};
+    // Differences go to the fund that bought the item: one entry a fund.
+    const books = {};
+    const book = (fund, debit, credit, amount) => {
+      const b = (books[fund] ||= { dr: {}, cr: {} });
+      b.dr[debit] = round2((b.dr[debit] || 0) + amount);
+      b.cr[credit] = round2((b.cr[credit] || 0) + amount);
+    };
     const diffs = [];
     for (const [id, counted] of Object.entries(counts)) {
       const i = fx.byId(D().finItems, id) || fail('Item not found.');
@@ -579,21 +619,21 @@ export function registerSupplyRoutes(route, fx) {
       if (diff < 0) {
         const out = takeOut(i, -diff, { date, kind: 'adjust', ref: { kind: 'count', no: 'Physical count' } });
         const value = -sum(out, (m) => m.total);
-        dr[ACCT.lossOfAssets] = round2((dr[ACCT.lossOfAssets] || 0) + value);
-        cr[i.code] = round2((cr[i.code] || 0) + value);
+        for (const m of out) book(fundOf(m), ACCT.lossOfAssets, i.code, -m.total);
         diffs.push({ itemId: i.id, description: i.description, diff, value: -value });
       } else {
         const last = movements(i.id).filter((m) => m.qty > 0).at(-1);
-        const m = move({ itemId: i.id, date, kind: 'adjust', qty: diff, unitCost: last?.unitCost || 0, ref: { kind: 'count', no: 'Physical count' } });
-        dr[i.code] = round2((dr[i.code] || 0) + m.total);
-        cr[ACCT.miscIncome] = round2((cr[ACCT.miscIncome] || 0) + m.total);
+        const m = move({ itemId: i.id, date, kind: 'adjust', fund: last ? fundOf(last) : S().funds[0], qty: diff, unitCost: last?.unitCost || 0, ref: { kind: 'count', no: 'Physical count' } });
+        book(m.fund, i.code, ACCT.miscIncome, m.total);
         diffs.push({ itemId: i.id, description: i.description, diff, value: m.total });
       }
     }
-    let journalId = null;
-    const lines = [...Object.entries(dr).map(([code, debit]) => ({ code, debit })), ...Object.entries(cr).map(([code, credit]) => ({ code, credit }))].filter((l) => l.debit || l.credit);
-    if (lines.length) journalId = fx.postJournal({ date, fund, journal: 'GJ', user, particulars: `Physical count of inventories as of ${date}: shortages and overages`, lines, source: { kind: 'count' } }).id;
-    const rec = { id: randomUUID(), asOf: date, by: user.name, diffs, journalId, at: iso() };
+    const posted = [];
+    for (const [fund, b] of Object.entries(books).sort()) {
+      const lines = [...Object.entries(b.dr).map(([code, debit]) => ({ code, debit })), ...Object.entries(b.cr).map(([code, credit]) => ({ code, credit }))].filter((l) => l.debit || l.credit);
+      if (lines.length) posted.push(fx.postJournal({ date, fund, journal: 'GJ', user, particulars: `Physical count of inventories as of ${date}: shortages and overages`, lines, source: { kind: 'count' } }).id);
+    }
+    const rec = { id: randomUUID(), asOf: date, by: user.name, diffs, journalId: posted[0] || null, journalIds: posted, at: iso() };
     D().finCounts.push(rec);
     fx.audit(user, `Physical count as of ${date}: ${diffs.length} difference${diffs.length === 1 ? '' : 's'}`, { kind: 'count', ref: rec.id });
     save();
@@ -647,6 +687,7 @@ export function registerSupplyRoutes(route, fx) {
     const code = String(body.code || '');
     if (type === 'ppe' ? !ppeClass(code) : !SEMI_CLASSES.some((c) => c.code === code)) fail('Pick the property account.');
     const cost = fx.money(body.cost, 'Acquisition cost');
+    if (fx.date(body.acquired, 'Date acquired') > fx.today()) fail('The date acquired cannot be in the future.');
     if (type === 'ppe' && cost < S().capitalization) fail(`Below the ₱${S().capitalization.toLocaleString()} capitalization threshold: register it as semi-expendable.`);
     if (type === 'semi' && cost >= S().capitalization) fail('At or above the capitalization threshold: register it as PPE.');
     const acquired = fx.date(body.acquired, 'Date acquired');
@@ -668,11 +709,11 @@ export function registerSupplyRoutes(route, fx) {
     const p = fx.byId(D().finProperty, params.id) || fail('Property not found.', 404);
     const date = fx.date(body.date || fx.today());
     if (p.status === 'disposed') fail('This property was disposed of.');
+    if (date > fx.today()) fail('The date cannot be in the future.');
     const doc = p.type === 'ppe' ? 'par' : 'ics';
     // The property card runs in date order (the RegSPI's balances are read from it): an issue, transfer or
     // return is dated today or earlier, and not before the item was acquired or the card's last entry.
     if (['issue', 'transfer', 'return'].includes(params.action)) {
-      if (date > fx.today()) fail('The date cannot be in the future.');
       if (date < p.acquired) fail(`${p.propertyNo} was acquired on ${p.acquired}: the date cannot be earlier.`);
       const last = p.history.map((h) => h.date || '').filter(Boolean).sort().at(-1);
       if (last && date < last) fail(`The last entry on the property card of ${p.propertyNo} is dated ${last}: the date cannot be earlier.`);
@@ -749,6 +790,7 @@ export function registerSupplyRoutes(route, fx) {
     const d = p.disposalProposal || fail('No disposal is waiting for approval.');
     if (d.byId === user.id) fail('The disposal is approved by someone other than the one who reported it.', 403);
     const date = fx.date(body.date || fx.today());
+    if (date > fx.today()) fail('The date cannot be in the future.');
     if (d.iiruspId && ['approve', 'reject'].includes(params.decision)) {
       // On an IIRUSP the report is decided as a whole (a report of one item can be decided from the item).
       fx.semi.decide(d.iiruspId, params.decision, { ...body, single: p.id }, user);

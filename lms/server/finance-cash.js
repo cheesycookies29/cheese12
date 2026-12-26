@@ -15,7 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { text } from './util.js';
 import { userCan } from '../shared/roles.js';
 import { decidersFor, EMPLOYEE_ROLES } from './notifications.js';
-import { ACCT, ADVANCE_TYPES, PAYMENT_MODES, NATURES, round2, sum, withholding, classOf, fundName, tracksCard } from '../shared/finance.js';
+import { ACCT, ADVANCE_TYPES, PAYMENT_MODES, NATURES, round2, sum, withholding, classOf, fundName, tracksCard, manilaDate } from '../shared/finance.js';
 
 export function registerCashRoutes(route, fx) {
   const { data, save, fail, iso } = fx;
@@ -29,6 +29,8 @@ export function registerCashRoutes(route, fx) {
   const toCertify = (d, user) => tell(officers('finance.accounts', [d.createdById]), user, { kind: 'dv.submitted', title: `${user.name} submitted a disbursement voucher for ${fx.cardName(d.payeeId) || 'a payee'}`, body: 'Waiting for your certification (Box C)', link: dvLink(d) });
 
   // ----- Disbursement vouchers -----
+  // A payee blacklisted while the voucher was on its way is not paid.
+  const notBlacklisted = (card) => (card?.status === 'blacklisted' ? fail(`${card.name} is blacklisted: no payment until the Chief Accountant changes the card's status.`) : null);
   const advanceAccount = (type) => ADVANCE_TYPES.find(([k]) => k === type)?.[2] || ACCT.advancesOfficers;
   const dvView = (d) => {
     const payee = fx.byId(D().finCards, d.payeeId) || {};
@@ -44,6 +46,7 @@ export function registerCashRoutes(route, fx) {
       pap: ors ? [...new Set((d.charges || []).map((c) => ors.lines[c.line]?.pap).filter(Boolean))].join(', ') : '',
       objectCodes: ors ? [...new Set((d.charges || []).map((c) => ors.lines[c.line]?.code).filter(Boolean))].join(', ') : d.debits.map((x) => x.code).join(', '),
       iar: d.iarId ? (({ id, no, date }) => ({ id, no, date }))(fx.byId(D().finIars, d.iarId) || {}) : null,
+      ...(d.kind === 'advance' ? { liquidations: D().finLiquidations.filter((l) => l.dvId === d.id).map(({ id, no, date, expenses, refund, receiptNo, journalId, cancelled }) => ({ id, no, date, expenses, refund, receiptNo, journalId, jevNo: fx.byId(D().finJournals, journalId)?.jevNo || '', cancelled })) } : {}),
       officeName: fx.office(d.office)?.name || d.office,
       entry: entryLines(d).map((l) => ({ ...l, title: fx.accountTitle(l.code), uacs: `${l.code}00` })),
       jevNo: fx.byId(D().finJournals, d.journalId)?.jevNo || '', lddapNo: fx.byId(D().finLddaps, d.lddapId)?.no || '',
@@ -60,15 +63,39 @@ export function registerCashRoutes(route, fx) {
       { code: cash, debit: 0, credit: d.net, cardId: d.mode === 'cash' ? d.officerId || null : null },
     ].filter((l) => l.debit || l.credit);
   }
-  // Outstanding cash advances: advance vouchers paid, less liquidations and refunds.
+  const liquidationsOf = (d) => fx.live(D().finLiquidations).filter((l) => l.dvId === d.id);
+  // What was paid out in cash of each special disbursing officer's advance, by advance (id → amount): a
+  // voucher paid in cash credits the officer's advance, so that much of it is accounted for. A payout
+  // counts against the officer's oldest advance of the fund that still had money that day.
+  function paidOutOf() {
+    const paid = D().finDvs.filter((d) => d.status === 'paid').sort((a, b) => a.paidDate.localeCompare(b.paidDate));
+    const open = paid.filter((d) => d.kind === 'advance' && d.debits[0]?.code === ACCT.advancesSdo).map((d) => ({ d, left: round2(d.gross - sum(liquidationsOf(d), (l) => l.expenses + l.refund)) }));
+    const out = new Map();
+    for (const p of paid) {
+      if (p.mode !== 'cash') continue;
+      let need = p.net;
+      for (const a of open) {
+        if (need <= 0) break;
+        if (a.left <= 0 || a.d.payeeId !== p.officerId || a.d.fund !== p.fund || a.d.paidDate > p.paidDate) continue;
+        const take = Math.min(need, a.left);
+        a.left = round2(a.left - take);
+        need = round2(need - take);
+        out.set(a.d.id, round2((out.get(a.d.id) || 0) + take));
+      }
+    }
+    return out;
+  }
+  // Outstanding cash advances: advance vouchers paid, less liquidations, refunds and cash paid out on vouchers.
   function advances() {
     const t = fx.today();
+    const payouts = paidOutOf();
     return D().finDvs.filter((d) => d.kind === 'advance' && d.status === 'paid').map((d) => {
-      const liquidated = sum(D().finLiquidations.filter((l) => l.dvId === d.id), (l) => l.expenses);
-      const refunded = sum(D().finLiquidations.filter((l) => l.dvId === d.id), (l) => l.refund);
-      const outstanding = round2(d.gross - liquidated - refunded);
+      const liquidated = sum(liquidationsOf(d), (l) => l.expenses);
+      const refunded = sum(liquidationsOf(d), (l) => l.refund);
+      const paidOut = payouts.get(d.id) || 0;
+      const outstanding = round2(d.gross - liquidated - refunded - paidOut);
       const due = d.liquidateBy || addDays(d.paidDate, S().liquidationDays[d.advanceType] || 30);
-      return { id: d.id, no: d.no, payeeId: d.payeeId, payee: fx.cardName(d.payeeId), advanceType: d.advanceType, typeLabel: ADVANCE_TYPES.find(([k]) => k === d.advanceType)?.[1], particulars: d.particulars, paidDate: d.paidDate, amount: d.gross, liquidated, refunded, outstanding, due, overdue: outstanding > 0 && t > due, daysOut: Math.floor((Date.parse(`${t}T00:00:00`) - Date.parse(`${d.paidDate}T00:00:00`)) / 86400000) };
+      return { id: d.id, no: d.no, payeeId: d.payeeId, payee: fx.cardName(d.payeeId), advanceType: d.advanceType, typeLabel: ADVANCE_TYPES.find(([k]) => k === d.advanceType)?.[1], particulars: d.particulars, paidDate: d.paidDate, amount: d.gross, liquidated, refunded, paidOut, outstanding, due, overdue: outstanding > 0 && t > due, daysOut: Math.floor((Date.parse(`${t}T00:00:00`) - Date.parse(`${d.paidDate}T00:00:00`)) / 86400000) };
     });
   }
   // Open advances for a payee: paid and not yet settled, or on their way (prepared, certified, approved).
@@ -93,7 +120,7 @@ export function registerCashRoutes(route, fx) {
       const of = (list) => sum((list || []).filter((x) => x.code === code && (!x.cardId || x.cardId === payee.id)), (x) => x.amount);
       const owed = round2(sum(fx.lines({ fund, code, cardId: payee.id }), (l) => l.credit - l.debit));
       const onVouchers = sum(D().finDvs.filter((d) => d.id !== exceptId && d.fund === fund && d.payeeId === payee.id && ['draft', 'certified', 'approved'].includes(d.status)), (d) => of(d.debits));
-      const deliveries = code === ACCT.payable ? sum(D().finIars.filter((i) => i.supplierId === payee.id && i.fund === fund), (i) => Math.max(0, i.total - sum(D().finDvs.filter((d) => d.iarId === i.id && d.id !== exceptId && d.status !== 'cancelled'), (d) => d.gross))) : 0;
+      const deliveries = code === ACCT.payable ? sum(fx.live(D().finIars).filter((i) => i.supplierId === payee.id && i.fund === fund), (i) => Math.max(0, i.total - sum(D().finDvs.filter((d) => d.iarId === i.id && d.id !== exceptId && d.status !== 'cancelled'), (d) => d.gross))) : 0;
       const free = Math.max(0, round2(owed - onVouchers - deliveries));
       const amount = of(out);
       if (amount <= free) continue;
@@ -107,7 +134,7 @@ export function registerCashRoutes(route, fx) {
   function dvFields(body, existing, user) {
     const fund = fx.fund(String(body.fund ?? existing?.fund ?? ''));
     const payee = fx.card(body.payeeId ?? existing?.payeeId);
-    if (payee.status === 'blacklisted') fail(`${payee.name} is blacklisted.`);
+    notBlacklisted(payee);
     const kind = (body.kind ?? existing?.kind) === 'advance' ? 'advance' : 'payment';
     const mode = PAYMENT_MODES.some(([k]) => k === body.mode) ? body.mode : existing?.mode || (fund === '01' ? 'check' : 'bank');
     const gross = fx.money(body.gross ?? existing?.gross, 'Amount (gross)');
@@ -130,6 +157,7 @@ export function registerCashRoutes(route, fx) {
       if (poId && kind === 'payment') {
         if (!iarId) fail('Pay a purchase order against an accepted delivery (IAR).');
         iar = fx.byId(D().finIars, iarId);
+        if (iar?.cancelled) fail(`IAR ${iar.no} was cancelled (${iar.cancelled.reason}).`);
         if (!iar || iar.poId !== poId) fail('That delivery (IAR) is not on this obligation\'s purchase order.');
         const before = sum(D().finDvs.filter((x) => x.iarId === iar.id && x.id !== existing?.id && x.status !== 'cancelled'), (x) => x.gross);
         if (gross > round2(iar.total - before) + 0.001) fail(`IAR ${iar.no} accepted ₱${iar.total.toLocaleString(undefined, { minimumFractionDigits: 2 })}; ₱${round2(iar.total - before).toLocaleString(undefined, { minimumFractionDigits: 2 })} of it is left to pay.`);
@@ -284,22 +312,30 @@ export function registerCashRoutes(route, fx) {
     const cash = fx.cashAvailable(d.fund, d.mode, d.bankId, d.id, d.officerId);
     if (d.net > cash.available) fail(`Not enough cash: ${cash.title} has ₱${cash.available.toLocaleString(undefined, { minimumFractionDigits: 2 })} available (after vouchers already approved); this voucher needs ₱${d.net.toLocaleString(undefined, { minimumFractionDigits: 2 })}.`);
     const date = fx.date(body.date || fx.today());
+    if (date > fx.today()) fail('Box C cannot be dated in the future.');
+    if (date < d.date) fail('Box C is dated before the voucher.');
+    fx.assertOpen(date);
     const payee = fx.byId(D().finCards, d.payeeId) || {};
     if (d.mode === 'ada' && !payee.bankAccount) fail(`${payee.name || 'The payee'} has no bank account on their card. Add it before certifying a voucher paid by LDDAP-ADA.`);
     fx.routing.atBoxC(d, body, user); // the required attachments: a reason when one is missing (server/finance-routing.js)
     d.payTo = { bankName: payee.bankName || '', bankAccount: payee.bankAccount || '', at: iso() };
-    Object.assign(d, { status: 'certified', no: fx.nextNo('dv', { fund: d.fund, date }), certifiedBy: { id: user.id, name: user.name, title: fx.signatory('accountant').title, at: iso() }, docsComplete: !d.boxCCheck?.missing?.length });
+    Object.assign(d, { status: 'certified', no: fx.nextNo('dv', { fund: d.fund, date }), certifiedBy: { id: user.id, name: user.name, title: fx.signatory('accountant').title, at: iso(), date }, docsComplete: !d.boxCCheck?.missing?.length });
     fx.audit(user, `Certified DV ${d.no} (Box C)`, { kind: 'dv', ref: d.id });
     tell(officers('finance.approve', [d.createdById, user.id]), user, { kind: 'dv.certified', title: `${user.name} certified DV ${d.no} for ${fx.cardName(d.payeeId) || 'a payee'}`, body: 'Waiting for your approval (Box D)', link: dvLink(d) });
     save();
     return dvView(d);
   });
   // Box D: approved for payment, by someone other than whoever prepared or certified it.
-  route('POST', '/api/finance/dvs/:id/approve', 'finance:finance.approve', ({ user, params }) => {
+  route('POST', '/api/finance/dvs/:id/approve', 'finance:finance.approve', ({ user, params, body }) => {
     const d = fx.byId(D().finDvs, params.id) || fail('Voucher not found.', 404);
     if (d.status !== 'certified') fail('Only a certified voucher can be approved.');
     if (d.createdById === user.id || d.certifiedBy?.id === user.id) fail('The approving officer must be someone other than the person who prepared or certified the voucher.');
-    Object.assign(d, { status: 'approved', approvedBy: { id: user.id, name: user.name, title: fx.signatory('head').title, at: iso() } });
+    notBlacklisted(fx.byId(D().finCards, d.payeeId));
+    // The day it was signed: today, or earlier for a paper voucher entered late (approvedBy.at keeps the real time).
+    const date = fx.date(body.date || fx.today());
+    if (date > fx.today()) fail('Box D cannot be dated in the future.');
+    if (date < (d.certifiedBy?.date || d.date)) fail(`Box C is dated ${d.certifiedBy?.date || d.date}: Box D cannot be dated before that.`);
+    Object.assign(d, { status: 'approved', approvedBy: { id: user.id, name: user.name, title: fx.signatory('head').title, at: iso(), date } });
     fx.audit(user, `Approved DV ${d.no} for payment (Box D)`, { kind: 'dv', ref: d.id });
     tell([d.createdById], user, { kind: 'dv.approved', title: `${user.name} approved DV ${d.no} for payment`, body: `${fx.cardName(d.payeeId) || 'The payee'} · Ready to pay`, link: dvLink(d) });
     save();
@@ -311,6 +347,9 @@ export function registerCashRoutes(route, fx) {
     fx.assertOpen(date);
     if (d.kind === 'advance' && unsettled(d.payeeId).some((a) => a.id !== d.id && a.outstanding > 0 && a.no !== '(not yet paid)')) fail(`${fx.cardName(d.payeeId)} has an unsettled cash advance; liquidate it first.`);
     if (date < d.date) fail('Payment is dated before the voucher.');
+    const approved = d.approvedBy?.date || (d.approvedBy?.at ? manilaDate(d.approvedBy.at) : '');
+    if (date < approved) fail(`DV ${d.no} was approved (Box D) on ${approved}: the payment cannot be dated before that.`);
+    notBlacklisted(fx.byId(D().finCards, d.payeeId));
     if (!d.orsId) d.debits = settlePayables(d.fund, fx.card(d.payeeId), d.debits, d.id);
     const cash = fx.cashAvailable(d.fund, d.mode, d.bankId, d.id, d.officerId);
     if (d.net > cash.balance) fail(`Not enough cash in ${cash.title} (₱${cash.balance.toLocaleString(undefined, { minimumFractionDigits: 2 })}).`);
@@ -347,7 +386,8 @@ export function registerCashRoutes(route, fx) {
     const d = fx.byId(D().finDvs, params.id) || fail('Voucher not found.', 404);
     if (d.status !== 'paid') fail('This voucher is not paid.');
     if (d.lddapId) fail('ADA payments are corrected with the bank (invalidated ADA entries), not here.');
-    if (D().finLiquidations.some((l) => l.dvId === d.id)) fail('This advance is already partly liquidated.');
+    if (liquidationsOf(d).length) fail('This advance is already partly liquidated. Cancel its liquidation first.');
+    if (d.kind === 'advance' && paidOutOf().get(d.id)) fail(`${pesos(paidOutOf().get(d.id))} of this advance was already paid out on vouchers. Void those payments first.`);
     const reason = text(body.reason, 300) || fail('Give the reason (spoiled, stale, cancelled).');
     if (d.taxTotal && D().finRemittances.some((r) => r.fund === d.fund && r.month === d.paidDate.slice(0, 7))) fail(`The taxes withheld in ${fx.monthLabel(d.paidDate.slice(0, 7))} were already remitted and certified (2307); correct this payment with a journal entry instead.`);
     const date = fx.date(body.date || fx.today());
@@ -366,7 +406,10 @@ export function registerCashRoutes(route, fx) {
   route('POST', '/api/finance/dvs/:id/receipt', 'finance:finance.disburse', ({ user, params, body }) => {
     const d = fx.byId(D().finDvs, params.id) || fail('Voucher not found.', 404);
     if (d.status !== 'paid') fail('Record the receipt after payment.');
-    d.receipt = { receivedBy: text(body.receivedBy, 120) || fx.cardName(d.payeeId), date: fx.date(body.date || fx.today()), orNo: text(body.orNo, 40), by: user.name };
+    const date = fx.date(body.date || fx.today());
+    if (date > fx.today()) fail('A receipt cannot be dated in the future.');
+    if (date < d.paidDate) fail(`DV ${d.no} was paid on ${d.paidDate}: the receipt cannot be dated before that.`);
+    d.receipt = { receivedBy: text(body.receivedBy, 120) || fx.cardName(d.payeeId), date, orNo: text(body.orNo, 40), by: user.name };
     save();
     return dvView(d);
   });
@@ -430,6 +473,10 @@ export function registerCashRoutes(route, fx) {
     const d = fx.byId(D().finDvs, body.dvId) || fail('Cash advance not found.');
     const a = advances().find((x) => x.id === d.id) || fail('That voucher is not a paid cash advance.');
     const date = fx.date(body.date || fx.today());
+    // A refund alone posts no entry (its receipt's report did), so its date is checked here.
+    fx.assertOpen(date);
+    if (date > fx.today()) fail('A liquidation cannot be dated in the future.');
+    if (date < d.paidDate) fail(`The advance was paid on ${d.paidDate}: its liquidation cannot be dated before that.`);
     const ors = fx.byId(D().finObligations, d.orsId);
     const allowed = new Set((ors?.lines || []).map((l) => l.code));
     const lines = (Array.isArray(body.lines) ? body.lines : []).map((l) => {
@@ -444,12 +491,12 @@ export function registerCashRoutes(route, fx) {
       receipt = fx.byId(D().finReceipts, body.receiptId) || fail('Official receipt not found.');
       if (receipt.status !== 'issued') fail('That receipt was cancelled.');
       if (receipt.payorCardId !== d.payeeId || receipt.fund !== d.fund) fail(`O.R. ${receipt.no} is not a refund from ${fx.cardName(d.payeeId)} to fund ${d.fund}.`);
-      if (D().finLiquidations.some((x) => x.receiptId === receipt.id)) fail(`O.R. ${receipt.no} is already used for a refund.`);
+      if (fx.live(D().finLiquidations).some((x) => x.receiptId === receipt.id)) fail(`O.R. ${receipt.no} is already used for a refund.`);
       refund = sum(receipt.lines.filter((x) => x.code === d.debits[0].code), (x) => x.amount);
       if (!refund) fail(`O.R. ${receipt.no} has no line for ${fx.accountTitle(d.debits[0].code)}.`);
     }
     if (!expenses && !refund) fail('Enter the expenses, or the receipt for the refund.');
-    if (round2(expenses + refund) > a.outstanding + 0.001) fail(`Only ₱${a.outstanding.toLocaleString(undefined, { minimumFractionDigits: 2 })} of this advance is outstanding. Expenses beyond it are reimbursed on a new voucher.`);
+    if (round2(expenses + refund) > a.outstanding + 0.001) fail(`Only ₱${a.outstanding.toLocaleString(undefined, { minimumFractionDigits: 2 })} of this advance is outstanding${a.paidOut ? ` (${pesos(a.paidOut)} of it was paid out on vouchers)` : ''}. Expenses beyond it are reimbursed on a new voucher.`);
     const liq = { id: randomUUID(), no: fx.nextNo('liq', { date }), dvId: d.id, date, lines, expenses, refund, receiptId: receipt?.id || null, receiptNo: receipt?.no || '', createdBy: user.name, createdAt: iso() };
     if (expenses) {
       const j = fx.postJournal({
@@ -461,6 +508,13 @@ export function registerCashRoutes(route, fx) {
     }
     D().finLiquidations.push(liq);
     fx.audit(user, `Liquidation ${liq.no} of DV ${d.no}: ₱${expenses.toLocaleString()} expenses${refund ? `, ₱${refund.toLocaleString()} refunded (O.R. ${liq.receiptNo})` : ''}`, { kind: 'liquidation', ref: liq.id });
+    save();
+    return liq;
+  });
+  // A liquidation recorded by mistake: the advance is outstanding again, and its receipt can be used again.
+  route('POST', '/api/finance/liquidations/:id/cancel', 'finance:finance.accounts', ({ user, params, body }) => {
+    const liq = fx.byId(D().finLiquidations, params.id) || fail('Liquidation not found.', 404);
+    fx.cancelRecord(liq, user, body, { label: `Liquidation ${liq.no}`, kind: 'liquidation' });
     save();
     return liq;
   });
@@ -656,7 +710,7 @@ export function registerCashRoutes(route, fx) {
     if (r.status !== 'issued') fail('Already cancelled.');
     if (r.rcdId) fail('This receipt is already in a Report of Collections and Deposits.');
     if (r.collectorId !== user.id && user.role !== 'admin') fail('Only the collector who issued it can cancel it.');
-    if (D().finLiquidations.some((l) => l.receiptId === r.id)) fail('This receipt is a refund on a liquidation.');
+    if (fx.live(D().finLiquidations).some((l) => l.receiptId === r.id)) fail('This receipt is a refund on a liquidation.');
     Object.assign(r, { status: 'cancelled', cancelReason: text(body.reason, 300) || fail('Give the reason (all copies are kept).'), cancelledAt: iso() });
     fx.audit(user, `Cancelled O.R. ${r.no}: ${r.cancelReason}`, { kind: 'receipt', ref: r.id });
     fx.ctx.fees?.receiptCancelled(r, user); // an order of payment it paid (server/fees.js)
@@ -667,10 +721,10 @@ export function registerCashRoutes(route, fx) {
   // ----- Reports of Collections and Deposits -----
   const rcdView = (c) => ({
     ...c, collectorName: fx.byId(D().users, c.collectorId)?.name || '', fundName: fundName(c.fund),
-    receipts: D().finReceipts.filter((r) => r.rcdId === c.id).sort((a, b) => a.no.localeCompare(b.no)).map((r) => ({ id: r.id, no: r.no, date: r.date, payorName: r.payorName, total: r.status === 'issued' ? r.total : 0, status: r.status, lines: r.lines })),
+    receipts: D().finReceipts.filter((r) => (c.cancelled ? c.cancelled.receiptIds.includes(r.id) : r.rcdId === c.id)).sort((a, b) => a.no.localeCompare(b.no)).map((r) => ({ id: r.id, no: r.no, date: r.date, payorName: r.payorName, total: r.status === 'issued' ? r.total : 0, status: r.status, lines: r.lines })),
     jevNo: fx.byId(D().finJournals, c.journalId)?.jevNo || '', depositJevNo: fx.byId(D().finJournals, c.deposit?.journalId)?.jevNo || '',
     bank: c.deposit ? S().bankAccounts.find((b) => b.id === c.deposit.bankId) || null : null,
-    overdue: !c.deposit && fx.today() > addDays(c.date, S().depositDays),
+    overdue: !c.deposit && !c.cancelled && fx.today() > addDays(c.date, S().depositDays),
   });
   route('GET', '/api/finance/rcds', 'finance:finance.view', () => D().finRcds.slice().reverse().map(rcdView));
   route('GET', '/api/finance/rcds/:id', 'finance:finance.view', ({ params }) => rcdView(fx.byId(D().finRcds, params.id) || fail('Report not found.', 404)));
@@ -703,8 +757,20 @@ export function registerCashRoutes(route, fx) {
     save();
     return rcdView(c);
   });
+  // A collection report prepared by mistake, before its deposit: its receipts wait for a new report.
+  route('POST', '/api/finance/rcds/:id/cancel', 'finance:finance.accounts', ({ user, params, body }) => {
+    const c = fx.byId(D().finRcds, params.id) || fail('Report not found.', 404);
+    if (c.deposit) fail(`RCD ${c.no} is deposited (slip ${c.deposit.slipNo}): correct it with a journal entry instead.`);
+    fx.cancelRecord(c, user, body, { label: `RCD ${c.no}`, kind: 'rcd' });
+    const receipts = D().finReceipts.filter((r) => r.rcdId === c.id);
+    c.cancelled.receiptIds = receipts.map((r) => r.id);
+    for (const r of receipts) r.rcdId = null;
+    save();
+    return rcdView(c);
+  });
   route('POST', '/api/finance/rcds/:id/deposit', 'finance:finance.collect', ({ user, params, body }) => {
     const c = fx.byId(D().finRcds, params.id) || fail('Report not found.', 404);
+    if (c.cancelled) fail(`RCD ${c.no} was cancelled (${c.cancelled.reason}).`);
     if (c.deposit) fail('Already deposited.');
     const date = fx.date(body.date || fx.today());
     if (date < c.date) fail('The deposit is dated before the collections.');

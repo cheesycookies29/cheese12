@@ -109,7 +109,7 @@ export function registerBudgetRoutes(route, fx) {
     if (detail) {
       // Payable: what is due to the payee — accepted deliveries for a purchase order, otherwise what is on vouchers.
       const po = o.source?.kind === 'po' ? fx.byId(D().finPos, o.source.id) : null;
-      const accepted = po ? sum(D().finIars.filter((i) => i.poId === po.id), (i) => i.total) : 0;
+      const accepted = po ? sum(fx.live(D().finIars).filter((i) => i.poId === po.id), (i) => i.total) : 0;
       out.payable = round2(Math.min(out.status === 'obligated' ? out.obligatedAmount : out.total, Math.max(accepted, out.disbursed + sum(pending))));
       out.dvs = D().finDvs.filter((d) => d.orsId === o.id).map((d) => ({ id: d.id, no: d.no, date: d.date, gross: d.gross, net: d.net, status: d.status, paidDate: d.paidDate }));
       // The requesting office's share of each distributed allotment on the request (before this request, while a draft).
@@ -258,7 +258,7 @@ export function registerBudgetRoutes(route, fx) {
     const year = fx.fy();
     return {
       list: D().finNcas.filter((n) => n.date.startsWith(String(year))).map((n) => ({ ...n, jevNo: fx.byId(D().finJournals, n.journalId)?.jevNo || '' })).reverse(),
-      received: sum(D().finNcas.filter((n) => n.date.startsWith(String(year))), (n) => n.amount),
+      received: sum(fx.live(D().finNcas).filter((n) => n.date.startsWith(String(year))), (n) => n.amount),
       balance: fx.balance(ACCT.cashMds, { fund: '01' }),
     };
   });
@@ -266,11 +266,20 @@ export function registerBudgetRoutes(route, fx) {
     const date = fx.date(body.date);
     const amount = fx.money(body.amount, 'NCA amount');
     const no = text(body.no, 40) || fail('NCA number is required.');
-    if (D().finNcas.some((n) => n.no === no)) fail(`NCA ${no} is already recorded.`);
+    if (fx.live(D().finNcas).some((n) => n.no === no)) fail(`NCA ${no} is already recorded.`);
     const j = fx.postJournal({ date, fund: '01', journal: 'GJ', user, particulars: `Receipt of NCA ${no}${body.particulars ? ` – ${text(body.particulars, 200)}` : ''}`, lines: [{ code: ACCT.cashMds, debit: amount }, { code: ACCT.subsidyNg, credit: amount }], source: { kind: 'nca' } });
     const n = { id: randomUUID(), no, date, amount, validUntil: /^\d{4}-\d{2}-\d{2}$/.test(body.validUntil || '') ? body.validUntil : `${date.slice(0, 4)}-12-31`, particulars: text(body.particulars, 200), journalId: j.id, createdBy: user.name };
     j.source.id = n.id;
     D().finNcas.push(n);
+    save();
+    return n;
+  });
+  // An NCA recorded by mistake, while its cash is still in the MDS account.
+  route('POST', '/api/finance/ncas/:id/cancel', 'finance:finance.accounts', ({ user, params, body }) => {
+    const n = fx.byId(D().finNcas, params.id) || fail('NCA not found.', 404);
+    const cash = fx.balance(ACCT.cashMds, { fund: '01' });
+    if (!n.cancelled && cash < n.amount) fail(`${/^NCA/i.test(n.no) ? n.no : `NCA ${n.no}`} was already used: ${fx.accountTitle(ACCT.cashMds)} has only ${peso(cash)} left of ${peso(n.amount)}. Void the payments made from it first, or correct the difference with a journal entry.`);
+    fx.cancelRecord(n, user, body, { label: /^NCA/i.test(n.no) ? n.no : `NCA ${n.no}`, kind: 'nca' });
     save();
     return n;
   });
@@ -292,11 +301,11 @@ export function registerBudgetRoutes(route, fx) {
   }
   // Each NCA received by onDate with what is still unused of it (payments use the NCA that expires first).
   function ncaUse(onDate) {
-    const ncas = D().finNcas.filter((n) => n.date <= onDate).map((n) => ({ no: n.no, date: n.date, until: ncaUntil(n), amount: n.amount, left: n.amount }));
+    const ncas = fx.live(D().finNcas, onDate).filter((n) => n.date <= onDate).map((n) => ({ no: n.no, date: n.date, until: ncaUntil(n), amount: n.amount, left: n.amount }));
     const flows = [];
     let reverted = 0;
     for (const j of D().finJournals) {
-      if (j.status !== 'posted' || j.fund !== '01' || j.date > onDate || j.source?.kind === 'nca') continue;
+      if (j.status !== 'posted' || j.fund !== '01' || j.date > onDate || j.source?.kind === 'nca' || (j.reverses && fx.byId(D().finJournals, j.reverses)?.source?.kind === 'nca')) continue;
       const cash = round2(sum(j.lines.filter((l) => l.code === ACCT.cashMds), (l) => (l.debit || 0) - (l.credit || 0)));
       if (!cash) continue;
       if (cash < 0 && j.lines.some((l) => l.code === ACCT.subsidyNg && l.debit > 0)) reverted = round2(reverted - cash);
@@ -511,7 +520,7 @@ export function registerBudgetRoutes(route, fx) {
   function ncaOpen(onDate) {
     const { ncas } = ncaUse(onDate);
     const year = onDate.slice(0, 4);
-    return { received: sum(D().finNcas.filter((n) => n.date.startsWith(year)), (n) => n.amount), open: ncas.filter((n) => n.until >= onDate && n.left > 0).map(({ no, until, amount, left }) => ({ no, until, amount, left })) };
+    return { received: sum(fx.live(D().finNcas).filter((n) => n.date.startsWith(year)), (n) => n.amount), open: ncas.filter((n) => n.until >= onDate && n.left > 0).map(({ no, until, amount, left }) => ({ no, until, amount, left })) };
   }
   function coverage(o) {
     const need = {};

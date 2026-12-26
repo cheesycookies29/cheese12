@@ -123,6 +123,8 @@ A realignment stays within one fund cluster and one fiscal year. A line can give
 
 ATLAS posts the entry (Dr Cash – MDS, Regular / Cr Subsidy from National Government). The **Cash allocations (NCA)** tab shows the NCAs received this year and the MDS balance.
 
+**Recorded with the wrong amount or number?** Ask the Chief Accountant to cancel it (**Cancel…** beside the NCA), while its cash is still in the MDS account; then record it again. It stays on the list, marked *Cancelled*.
+
 Give the **Valid until** date printed on the NCA (left blank, it is December 31 of its year). After that date, what was not used of the NCA lapses: the cashier cannot pay a fund 01 voucher from the MDS account with it, even though the ledger still shows the cash. ATLAS counts payments against the NCA that expires first.
 
 ### Distribute an allotment to the offices

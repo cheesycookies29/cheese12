@@ -68,7 +68,7 @@ When nothing waits, the sheet says *Nothing waits for your approval.*
 
 1. Open **Disbursement vouchers**. Your list opens on **For approval (Box D)**.
 2. Open the voucher and check the payee, the obligation, the particulars and the net amount.
-3. Choose **Approve (Box D)** and then **Approve for payment**.
+3. Choose **Approve (Box D)** and then **Approve for payment**. **Date signed** is today; for a paper voucher entered late, give the day it was signed. The payment cannot be dated before it.
 
 The voucher is ready for the cashier to pay by check or on an LDDAP-ADA. If something is wrong, do not approve it: ask the cashier or the Chief Accountant to correct or cancel it. Only they can cancel a voucher.
 

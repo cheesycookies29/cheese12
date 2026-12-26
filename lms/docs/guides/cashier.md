@@ -221,6 +221,8 @@ The result: the receipt's lines are the order's fees, credited to their revenue 
 
 A report not deposited by the deadline in Finance settings is marked *Undeposited – late*.
 
+**Prepared by mistake?** Before the deposit, ask the Chief Accountant to cancel the report (**Cancel report…** on its page). Its receipts then wait for a new report.
+
 ### Keep accountable forms
 
 1. Open **Accountable forms** and choose **Issue a booklet**.
@@ -258,7 +260,7 @@ The middle column says where each screen is in your sidebar: under **Your work**
 | Dashboard | Your work | **Waiting for you**, in the order it is due: deposits, receipts not reported, orders of payment, vouchers to pay, overdue advances; vouchers on their way to you; collected today, unreleased checks, receipt booklets; cash by fund |
 | Find a document | Your work | Type a DV, O.R., RCD, LDDAP-ADA or check number, or a payee's name |
 | Document tracking | Your work | Where each PR, PO, IAR, ORS/BURS, voucher and liquidation report is now and how long each office has had it; **Waiting for your office to receive**; filter by kind, office and date; CSV; the 300 held longest, with how many match in all (the CSV has them all) |
-| Card file | Your work | Payees with their TIN, tax status, bank account and fidelity bond; add cards and edit contact and tax details (the name, bank details, status and bond of an existing card are changed by the Chief Accountant) |
+| Card file | Your work | Payees with their TIN, tax status, bank account and fidelity bond; add cards and edit contact details (the name, TIN, tax details, bank details, status and bond of an existing card are changed by the Chief Accountant) |
 | Journal entries | Accounts | The books (view); the newest 300, with how many there are in all (search or filter for older ones) |
 | Ledgers | Accounts | One account's ledger (view) |
 | Trial balance | Accounts | Per fund (view) |
@@ -310,6 +312,10 @@ The middle column says where each screen is in your sidebar: under **Your work**
 **A check was spoiled or went stale.** Ask the Chief Accountant to void the payment; the voucher goes back to **To pay** and you pay it with a new check. A voided check's number is never used again.
 
 **Why can't I cancel an O.R.?** Only the collector who issued it can, and only before it is on an RCD.
+
+**ATLAS says the voucher was approved on a later date.** A payment is dated on or after the day Box D was signed, and not in the future. The payee's receipt (Box E) is dated on or after the payment.
+
+**ATLAS says the payee is blacklisted.** A payee blacklisted after the voucher was approved is not paid, by check or on an LDDAP-ADA, until the Chief Accountant changes the card's status.
 
 **How soon must collections be deposited?** Intact, by the deadline set in Finance settings (the next banking day by default).
 

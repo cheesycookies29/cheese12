@@ -6,7 +6,7 @@ import { ctx, pageHead } from '../../shell.js';
 import { icon } from '../../icons.js';
 import { html, mount, modal, toast, formData, option, fmtDate, badge, downloadFile, toCsv } from '../../ui.js';
 import { today as localDate } from '../../ui.js';
-import { fin, can, money, num, fy, fundOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, amt, infoGrid, printLink } from '../state.js';
+import { fin, can, money, num, fy, fundOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, amt, infoGrid, printLink, cancelRecord, cancelledNote } from '../state.js';
 
 const today = () => localDate(); // the browser's own date, not UTC
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -129,7 +129,7 @@ export async function rcdListView(el) {
     ${pageHead('Collections & deposits', 'Each collector reports their receipts on an RCD (posted to the Cash Receipts Journal), then deposits the collections intact.', can('finance.collect') ? html`<button class="btn primary" id="new" ${mine.length ? '' : 'disabled'}>${icon('plus', 16)} Prepare RCD (${mine.length} receipt${mine.length === 1 ? '' : 's'})</button>` : '')}
     ${list.length ? html`<div class="card"><div class="table-scroll"><table class="table"><thead><tr><th>RCD no.</th><th>Date</th><th>Collector</th><th>O.R. range</th><th class="num">Receipts</th><th class="num">Total</th><th>Deposit</th></tr></thead>
       <tbody>${list.map((c) => html`<tr data-href="/rcds/${c.id}"><td><a href="#/rcds/${c.id}"><strong>${c.no}</strong></a><small>Fund ${c.fund}</small></td><td class="nowrap">${fmtDate(c.date)}</td><td>${c.collectorName}</td><td>${c.from}–${c.to}</td><td class="num">${c.count}</td>${amt(c.total)}
-        <td>${c.deposit ? html`${badge('Deposited', 'green')}<small>${fmtDate(c.deposit.date)} · ${c.deposit.slipNo}</small>` : c.overdue ? badge('Undeposited – late', 'red') : badge('Undeposited', 'amber')}</td></tr>`)}</tbody></table></div></div>`
+        <td>${c.cancelled ? cancelledNote(c.cancelled) : c.deposit ? html`${badge('Deposited', 'green')}<small>${fmtDate(c.deposit.date)} · ${c.deposit.slipNo}</small>` : c.overdue ? badge('Undeposited – late', 'red') : badge('Undeposited', 'amber')}</td></tr>`)}</tbody></table></div></div>`
       : html`<div class="card empty">${icon('bank', 40)}<h2>No reports yet</h2></div>`}`);
   clickableRows(el);
   el.querySelector('#new')?.addEventListener('click', () => modal({
@@ -148,11 +148,13 @@ export async function rcdView(el, params) {
   const c = await api.get(`/api/finance/rcds/${params.id}`);
   const banks = fin.settings.bankAccounts.filter((b) => b.fund === c.fund);
   mount(el, html`
-    ${pageHead(html`RCD ${c.no} ${c.deposit ? badge('Deposited', 'green') : badge('Undeposited', c.overdue ? 'red' : 'amber')}`, `${c.collectorName} · Fund ${c.fund} · ${fmtDate(c.date)}`, html`${printLink('rcd', c.id)}${!c.deposit && can('finance.collect') ? html`<button class="btn primary" id="dep">Record deposit</button>` : ''}`, ['/rcds', 'Collections & deposits'])}
+    ${pageHead(html`RCD ${c.no} ${c.cancelled ? badge('Cancelled', 'gray') : c.deposit ? badge('Deposited', 'green') : badge('Undeposited', c.overdue ? 'red' : 'amber')}`, `${c.collectorName} · Fund ${c.fund} · ${fmtDate(c.date)}`, html`${printLink('rcd', c.id)}${!c.deposit && !c.cancelled && can('finance.collect') ? html`<button class="btn primary" id="dep">Record deposit</button>` : ''}${!c.deposit && !c.cancelled && can('finance.accounts') ? html`<button class="btn danger ghost" id="cancel">Cancel report…</button>` : ''}`, ['/rcds', 'Collections & deposits'])}
+    ${c.cancelled ? html`<p class="notice">${icon('flag')} Cancelled on ${fmtDate(c.cancelled.on)} by ${c.cancelled.by}: ${c.cancelled.reason}. Its entry was reversed in JEV ${c.cancelled.jevNo}, and its receipts wait for a new report.</p>` : ''}
     <section class="card">${infoGrid([['Receipts', `${c.from} to ${c.to} (${c.count} issued)`], ['Total collections', money(c.total)], ['Collections entry', html`<a href="#/journals/${c.journalId}">JEV ${c.jevNo}</a>`], c.deposit && ['Deposit', html`${fmtDate(c.deposit.date)} · ${c.bank?.name || ''} ${c.bank?.number || ''} · slip ${c.deposit.slipNo} · <a href="#/journals/${c.deposit.journalId}">JEV ${c.depositJevNo}</a>`]])}</section>
     <section class="card"><table class="table compact"><thead><tr><th>O.R. no.</th><th>Date</th><th>Payor</th><th>Nature of collection</th><th class="num">Amount</th></tr></thead>
       <tbody>${c.receipts.map((r) => html`<tr class="${r.status === 'cancelled' ? 'muted' : ''}"><td>${r.no}</td><td class="nowrap">${fmtDate(r.date)}</td><td>${r.status === 'cancelled' ? 'CANCELLED' : r.payorName}</td><td>${r.lines.map((l) => l.description).join(', ')}</td>${amt(r.total)}</tr>`)}</tbody>
       <tfoot><tr><td colspan="4">Total</td>${amt(c.total, { strong: true })}</tr></tfoot></table></section>`);
+  el.querySelector('#cancel')?.addEventListener('click', () => cancelRecord(`/api/finance/rcds/${c.id}/cancel`, `RCD ${c.no}`, 'Its receipts wait for a new report.', () => rcdView(el, params)));
   el.querySelector('#dep')?.addEventListener('click', () => modal({
     title: `Deposit of RCD ${c.no}`, submitLabel: 'Record deposit',
     body: banks.length ? html`<label class="field"><span>Bank account</span><select name="bankId">${banks.map((b) => option(b.id, `${b.name} ${b.number}`))}</select></label><label class="field"><span>Date</span><input type="date" name="date" value="${today()}" /></label><label class="field"><span>Validated deposit slip no.</span><input name="slipNo" required /></label>`

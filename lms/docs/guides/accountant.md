@@ -80,6 +80,8 @@ A missing attachment does not stop Box C: the reason is kept on the voucher (*ce
 
 The voucher is numbered and moves to **For approval (Box D)**. ATLAS checks again that the obligation still has the balance and that the cash is available (the cash account's balance less vouchers already approved; for a voucher paid in cash, the advance of the special disbursing officer it names, less that officer's other vouchers, never another officer's cash). If not, it says *Not enough cash…* and nothing changes. If the voucher is wrong, choose **Cancel voucher…** and give the reason; its charges go back to the obligation.
 
+**Date signed** is today. For a paper voucher entered late, give the day it was signed: not before the voucher, not in the future and not in a closed month. Box D and the payment then follow it in order.
+
 ### Post a journal entry
 
 Modules post their own entries. Enter by hand only adjusting, correcting and other entries no module makes.
@@ -96,7 +98,19 @@ The entry gets its JEV number when posted. **Save and post** stays disabled unti
 1. Open the entry from **Journal entries** and choose **Reverse**.
 2. Give the date and the reason, and choose **Reverse**.
 
-An opposite entry is posted and both stay on the books. Only entries made here (and opening or closing entries) can be reversed. A closing entry has no date to give: its reversal is always dated 31 December of the year it closed, so the year is open again and can be closed once more. If that December is closed, reopen the period first. An entry made by a module is undone in its module: cancel the voucher, void the payment, or cancel the receipt or report.
+An opposite entry is posted and both stay on the books. Only entries made here (and opening or closing entries) can be reversed. A closing entry has no date to give: its reversal is always dated 31 December of the year it closed, so the year is open again and can be closed once more. If that December is closed, reopen the period first.
+
+An entry made by a module is undone where it was made, and its page says where (**Wrong?**):
+
+| Entry | Where to undo it |
+| --- | --- |
+| Payment by check, bank or cash | The voucher → **Void payment** |
+| Delivery (IAR) | The purchase order → **Cancel…** beside the IAR, while nothing of it was issued or put on a voucher |
+| NCA | **Budget & allotments → Cash allocations (NCA)** → **Cancel…**, while its cash is still in the MDS account |
+| Collection report (RCD) | The report → **Cancel report…**, before its deposit; its receipts wait for a new report |
+| Liquidation | The advance's voucher → **Cancel…** under **Liquidations**; the advance is outstanding again |
+
+Only you (or an administrator) cancel these, with a reason and the date of the reversal. The record stays, marked *Cancelled*, with the JEV that reversed it. Other module entries (a deposit, a remittance, the RSMI, a physical count, depreciation, an approved disposal, an LDDAP-ADA payment) have no cancel: correct them with a new entry that names the JEV.
 
 ### Read a ledger
 
@@ -190,6 +204,8 @@ The cashier grants the advance on a voucher; you post its liquidation (Liquidati
 3. Enter the expenses (account, particulars, amount). Only the object codes on the advance's obligation are offered.
 4. Under **Refund of the unused balance: official receipt**, pick the refund O.R. if there is one.
 5. Choose **Post liquidation**.
+
+What a special disbursing officer already paid out in cash on vouchers counts as settled (shown under **Liquidated**), so only the rest is liquidated or refunded. A liquidation is dated from the day the advance was paid to today, in an open month.
 
 Once nothing is outstanding, the advance leaves the **Outstanding** tab and shows *Settled* under **All, including settled**. Advances past their **Liquidate by** date are marked *Overdue*, and the officer cannot get a new advance until it is settled.
 
@@ -350,7 +366,7 @@ The middle column says where each screen is in your sidebar: under **Your work**
 | System → Document circulation | System | Finance's forms: upload, new versions with who and when, **Versions**, restore, retire (also in the row of systems on the ATLAS home page) |
 | Find a document | Your work | Type any document number (DV, JEV, ORS/BURS, PR, PO, IAR, RIS, O.R., RCD, LDDAP-ADA, property, PAR/ICS), a check number or a name |
 | Document tracking | Your work | Where each document is now, how long each office kept it, the ones waiting too long, and the ones sent to the Accounting Office not yet received; the 300 held longest, with how many match in all (the CSV has them all) |
-| Card file | Your work | Suppliers, employees, accountable officers, agencies and individuals; each card's subsidiary ledgers, documents, taxes withheld and property. Only you (or an administrator) change an existing card's name, bank details, status or fidelity bond; **History** keeps the old and new value |
+| Card file | Your work | Suppliers, employees, accountable officers, agencies and individuals; each card's subsidiary ledgers, documents, taxes withheld and property. Only you (or an administrator) change an existing card's name, TIN, tax details, bank details, status or fidelity bond; **History** keeps the old and new value |
 | Journal entries | Your work | Every JEV by journal; new entries, posting, reversing; the newest 300, with how many there are in all (search or filter for older ones) |
 | Ledgers | Your work | The general ledger of one account, per fund and period |
 | Trial balance | Your work | Per fund or all funds, before or after closing entries |

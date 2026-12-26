@@ -8,7 +8,7 @@ import { icon } from '../../icons.js';
 import { html, mount, modal, confirmDialog, toast, formData, option, fmtDate, downloadFile, toCsv } from '../../ui.js';
 import { today as localDate } from '../../ui.js';
 import { fundName, obligationForm, classOf } from '/shared/finance.js';
-import { fin, can, money, num, fy, fundOptions, officeOptions, papOptions, classOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, orsBadge, amt, infoGrid, printLink , trackChanges, busy, shownNote } from '../state.js';
+import { fin, can, money, num, fy, fundOptions, officeOptions, papOptions, classOptions, accountOptions, cardOptions, linesTable, wireLines, readLines, clickableRows, orsBadge, amt, infoGrid, printLink, cancelRecord, cancelledNote, trackChanges, busy, shownNote } from '../state.js';
 import { docFolder } from './routing.js';
 
 const today = () => localDate(); // the browser's own date, not UTC
@@ -52,8 +52,12 @@ export async function budgetView(el, _p, query) {
       <tfoot><tr><td colspan="4">Total</td>${amt(sumOf(aps, 'amount'), { strong: true })}${amt(sumOf(aps, 'allotted'), { strong: true })}${amt(sumOf(aps, 'unreleased'), { strong: true })}</tr></tfoot></table></div></div>`
       : html`<div class="card empty">${icon('wallet', 40)}<h2>No appropriations for ${year}</h2><p>Record the GAA lines for the school, and the board-approved IGF/STF budget.</p></div>`) : ''}
     ${tab === 'ncas' ? html`<div class="stats"><div class="card"><small>NCAs received this year</small><strong>${money(ncas.received)}</strong></div><div class="card accent"><small>Cash – MDS, Regular (balance)</small><strong>${money(ncas.balance)}</strong></div></div>
-      ${ncas.list.length ? html`<div class="card"><table class="table"><thead><tr><th>NCA no.</th><th>Date</th><th>Valid until</th><th>Particulars</th><th class="num">Amount</th><th>JEV</th></tr></thead>
-      <tbody>${ncas.list.map((n) => html`<tr><td><strong>${n.no}</strong></td><td class="nowrap">${fmtDate(n.date)}</td><td class="nowrap">${fmtDate(n.validUntil)}</td><td>${n.particulars}</td>${amt(n.amount)}<td><a href="#/journals/${n.journalId}">${n.jevNo}</a></td></tr>`)}</tbody></table></div>` : html`<div class="card empty"><p>No NCAs recorded.</p></div>`}` : ''}`);
+      ${ncas.list.length ? html`<div class="card"><table class="table"><thead><tr><th>NCA no.</th><th>Date</th><th>Valid until</th><th>Particulars</th><th class="num">Amount</th><th>JEV</th>${can('finance.accounts') ? html`<th></th>` : ''}</tr></thead>
+      <tbody>${ncas.list.map((n) => html`<tr class="${n.cancelled ? 'muted' : ''}"><td><strong>${n.no}</strong>${cancelledNote(n.cancelled)}</td><td class="nowrap">${fmtDate(n.date)}</td><td class="nowrap">${fmtDate(n.validUntil)}</td><td>${n.particulars}</td>${amt(n.amount)}<td class="nowrap"><a href="#/journals/${n.journalId}">${n.jevNo}</a></td>${can('finance.accounts') ? html`<td class="row-actions">${n.cancelled ? '' : html`<button class="btn sm danger ghost" data-cancel-nca="${n.id}">Cancel…</button>`}</td>` : ''}</tr>`)}</tbody></table></div>` : html`<div class="card empty"><p>No NCAs recorded.</p></div>`}` : ''}`);
+  el.querySelectorAll('[data-cancel-nca]').forEach((b) => b.addEventListener('click', () => {
+    const n = ncas.list.find((x) => x.id === b.dataset.cancelNca);
+    cancelRecord(`/api/finance/ncas/${n.id}/cancel`, /^NCA/i.test(n.no) ? n.no : `NCA ${n.no}`, 'Its amount leaves Cash – MDS, and the number can be recorded again.', () => showTab('ncas'));
+  }));
   el.querySelector('#f')?.addEventListener('submit', (e) => {
     e.preventDefault();
     location.hash = `#/budget?${new URLSearchParams(formData(e.target))}`;

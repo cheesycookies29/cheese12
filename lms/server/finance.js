@@ -237,6 +237,23 @@ export function registerFinanceRoutes(route, ctx) {
       r.reverses = j.id;
       return r;
     },
+    // Records less the cancelled ones; asOf: those not yet cancelled on that day (a report of an earlier month stays as it was).
+    live: (list, asOf = '') => list.filter((x) => !x.cancelled || (asOf && x.cancelled.on > asOf)),
+    // A delivery (IAR), NCA, collection report or liquidation recorded by mistake: its entry is reversed and
+    // the record is kept, marked cancelled. The module checks first that nothing was built on it.
+    cancelRecord(rec, user, body, { label, kind }) {
+      if (rec.cancelled) fail(`${label} is already cancelled.`);
+      const reason = text(body.reason, 300) || fail('Give the reason for cancelling it.');
+      const date = fx.date(body.date || today());
+      fx.assertOpen(date);
+      if (date > today()) fail('The date cannot be in the future.');
+      const certified = fx.cashReports.watch(date); // a certified cash report's period is closed
+      const entry = rec.journalId ? byId(data().finJournals, rec.journalId) : null;
+      const rev = entry ? fx.reverseJournal(entry, user, `${label} cancelled: ${reason}`, date) : null;
+      rec.cancelled = { reason, on: rev?.date || date, by: user.name, byId: user.id, at: iso(), journalId: rev?.id || null, jevNo: rev?.jevNo || '' };
+      certified();
+      fx.audit(user, `Cancelled ${label}: ${reason}`, { kind, ref: rec.id });
+    },
     // Posted journal lines, optionally for one fund, through a date, from a date.
     lines({ fund, from, to, code, cardId, exclude } = {}) {
       const out = [];
@@ -615,17 +632,21 @@ export function registerFinanceRoutes(route, ctx) {
     save();
     return cardRow(c);
   });
-  // What decides who is paid, and whether they may be: only the Chief Accountant (or an
+  // What decides who is paid, whether they may be, and what is withheld: only the Chief Accountant (or an
   // administrator) changes these on an existing card, and the history keeps the old and new value.
-  const GUARDED = [['name', 'name'], ['bankName', 'bank'], ['bankAccount', 'bank account'], ['status', 'status']];
+  const labelIn = (list) => (v) => list.find(([k]) => k === v)?.[1] || v;
+  const GUARDED = [
+    ['name', 'name'], ['tin', 'TIN'], ['vat', 'tax status', labelIn(VAT_STATUS)], ['taxType', 'taxpayer type'], ['nature', 'usual payments', labelIn(NATURES)],
+    ['bankName', 'bank'], ['bankAccount', 'bank account'], ['status', 'status'],
+  ];
   const bondText = (b) => (b?.amount ? `₱${Number(b.amount).toLocaleString()}${b.expires ? ` to ${b.expires}` : ''}${b.policy ? ` (${b.policy})` : ''}` : 'none');
   route('PUT', '/api/finance/cards/:id', 'finance:finance.cardfile', ({ user, params, body }) => {
     const c = fx.card(params.id);
     const next = cardFields(body, c);
-    const changes = GUARDED.filter(([k]) => (next[k] || '') !== (c[k] || '')).map(([k, label]) => `${label} ${c[k] || 'none'} → ${next[k] || 'none'}`);
+    const changes = GUARDED.filter(([k]) => (next[k] || '') !== (c[k] || '')).map(([k, label, say = (v) => v]) => `${label} ${say(c[k]) || 'none'} → ${say(next[k]) || 'none'}`);
     if (bondText(next.bond) !== bondText(c.bond)) changes.push(`bond ${bondText(c.bond)} → ${bondText(next.bond)}`);
     if (changes.length && !userCan(user, 'finance.accounts')) {
-      fail('Only the Chief Accountant or an administrator changes a card\'s name, bank details, bond or status: they decide who is paid. Ask them to make this change.', 403);
+      fail('Only the Chief Accountant or an administrator changes a card\'s name, TIN, tax details, bank details, bond or status: they decide who is paid and the tax withheld. Ask them to make this change.', 403);
     }
     Object.assign(c, next, { updatedAt: iso() });
     fx.audit(user, `Changed card ${c.name}${changes.length ? `: ${changes.join('; ')}` : ''}`, { kind: 'card', ref: c.id });
@@ -704,12 +725,22 @@ export function registerFinanceRoutes(route, ctx) {
   });
 
   // ----- Journal entry vouchers -----
+  // Where the entry of a module is undone (each reverses it and marks its record).
+  const MODULE_UNDO = {
+    dv: 'This entry is a payment: open the voucher and choose Void payment (an ADA payment is corrected with the bank and a new entry).',
+    iar: 'This entry is a delivery: open its purchase order and choose Cancel beside the IAR.',
+    nca: 'This entry is an NCA: open Budget & allotments, Cash allocations (NCA), and choose Cancel beside it.',
+    rcd: 'This entry is a collection report: open the RCD and choose Cancel report, before its deposit.',
+    liquidation: 'This entry is a liquidation: open the cash advance\'s voucher and choose Cancel beside the liquidation.',
+  };
+  const NO_UNDO = 'This entry was made by a module and has no cancel there. Correct it with a new entry that names this JEV in its particulars.';
   const journalView = (j) => ({
     ...j,
     lines: j.lines.map((l) => ({ ...l, title: fx.accountTitle(l.code), uacs: `${l.code}00`, cardName: l.cardId ? fx.cardName(l.cardId) : '' })),
     journalLabel: JOURNALS.find(([k]) => k === j.journal)?.[1] || j.journal,
     reversedByNo: j.reversedBy ? byId(data().finJournals, j.reversedBy)?.jevNo : null,
     reversesNo: j.reverses ? byId(data().finJournals, j.reverses)?.jevNo : null,
+    undo: j.status === 'posted' && !j.reversedBy && j.source?.kind && !['manual', 'closing', 'opening', 'reversal'].includes(j.source.kind) ? MODULE_UNDO[j.source.kind] || NO_UNDO : '',
   });
   fx.journalView = journalView;
   route('GET', '/api/finance/journals', 'finance:finance.view', ({ query }) => {
@@ -759,7 +790,7 @@ export function registerFinanceRoutes(route, ctx) {
   });
   route('POST', '/api/finance/journals/:id/reverse', 'finance:finance.accounts', ({ user, params, body }) => {
     const j = byId(data().finJournals, params.id) || fail('Entry not found.', 404);
-    if (j.source?.kind && !['manual', 'closing', 'opening'].includes(j.source.kind)) fail('This entry was made by a module. Undo it there (cancel the voucher, receipt or report).');
+    if (j.source?.kind && !['manual', 'closing', 'opening'].includes(j.source.kind)) fail(MODULE_UNDO[j.source.kind] || NO_UNDO);
     // A closing entry is undone on its own date, 31 December: the year is open again as if it had not been closed.
     const date = j.source?.kind === 'closing' ? j.date : body.date && DATE_RE.test(body.date) ? body.date : today();
     const r = fx.reverseJournal(j, user, text(body.reason, 300) || fail('Give the reason for the reversal.'), date);
@@ -908,10 +939,10 @@ export function registerFinanceRoutes(route, ctx) {
     for (const x of d.finRfqs) if (has(x.no)) push('Request for quotation', x.no, x.date, `PR ${byId(d.finPrs, x.prId)?.no || ''} · ${x.mode}`, `/rfqs/${x.id}`);
     for (const x of d.finAbstracts) if (has(x.no)) push('Abstract of quotations', x.no, x.date, x.recommended.map(fx.cardName).join(', '), `/abstracts/${x.id}`);
     for (const x of d.finPos) if (has(x.no, fx.cardName(x.supplierId))) push('Purchase order', x.no, x.date, fx.cardName(x.supplierId), `/pos/${x.id}`);
-    for (const x of d.finIars) if (has(x.no, x.invoiceNo)) push('Inspection and acceptance report', x.no, x.date, `Invoice ${x.invoiceNo} · ${fx.cardName(x.supplierId)}`, `/pos/${x.poId}`);
+    for (const x of d.finIars) if (has(x.no, x.invoiceNo)) push('Inspection and acceptance report', x.no, x.date, `Invoice ${x.invoiceNo} · ${fx.cardName(x.supplierId)}${x.cancelled ? ' (cancelled)' : ''}`, `/pos/${x.poId}`);
     for (const x of d.finRis) if (has(x.no)) push('Requisition and issue slip', x.no, x.date, x.purpose, `/ris/${x.id}`);
     for (const x of d.finReceipts) if (has(x.no, x.payorName)) push('Official receipt', x.no, x.date, `${x.payorName}${x.status === 'cancelled' ? ' (cancelled)' : ''}`, `/print/or/${x.id}`);
-    for (const x of d.finRcds) if (has(x.no)) push('Report of collections and deposits', x.no, x.date, `O.R. ${x.from}–${x.to}`, `/rcds/${x.id}`);
+    for (const x of d.finRcds) if (has(x.no)) push('Report of collections and deposits', x.no, x.date, `O.R. ${x.from}–${x.to}${x.cancelled ? ' (cancelled)' : ''}`, `/rcds/${x.id}`);
     for (const x of d.finLddaps) if (has(x.no)) push('LDDAP-ADA', x.no, x.date, `${x.dvIds.length} voucher(s)`, `/print/lddap/${x.id}`);
     for (const x of d.finProperty) if (has(x.propertyNo, x.docNo, x.serialNo)) push(x.type === 'ppe' ? 'Property (PAR)' : 'Property (ICS)', x.propertyNo, x.acquired, `${x.description}${x.docNo ? ` · ${x.type === 'ppe' ? 'PAR' : 'ICS'} ${x.docNo}` : ''}`, `/property/${x.id}`);
     for (const x of d.finIirusps || []) if (has(x.no)) push('IIRUSP (unserviceable semi-expendable property)', x.no, x.date, `${x.items.filter((i) => i.status !== 'withdrawn').length} item(s) · ${x.status === 'reported' ? 'waiting for approval' : x.status.replace('-', ' ')}`, `/iirusps/${x.id}`);
@@ -935,7 +966,7 @@ export function registerFinanceRoutes(route, ctx) {
     return {
       dvToCertify, dvToApprove, dvToPay,
       prToApprove: d.finPrs.filter((x) => x.status === 'submitted').length,
-      undeposited: d.finRcds.filter((r) => !r.deposit).length,
+      undeposited: d.finRcds.filter((r) => !r.deposit && !r.cancelled).length,
     };
   }
   // The dashboard: the queue counts (the sidebar's badges and the tests read them), and the day sheet of the

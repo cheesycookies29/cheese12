@@ -20,6 +20,8 @@ const head = (title, appendix, { fund, no, date, extra = '' } = {}) => html`
   <header class="f-head"><h2>${title}</h2><div class="f-entity"><span>Entity name: <strong>${fin.settings.entity.name}</strong></span>${fund ? html`<span>Fund cluster: <strong>${fund} · ${fundName(fund)}</strong></span>` : ''}</div>
   <div class="f-meta">${no !== undefined ? html`<span>No.: <strong>${no || '________'}</strong></span>` : ''}${date ? html`<span>Date: <strong>${long(date)}</strong></span>` : ''}${extra}</div></header>`;
 
+const cancelledLine = (c) => (c ? html`<p class="f-small"><strong>CANCELLED</strong> on ${long(c.on)}: ${c.reason}${c.jevNo ? ` (JEV ${c.jevNo})` : ''}</p>` : '');
+
 const FORMS = {
   ...RFQ_FORMS, // the RFQ and the abstract of quotations (views/rfq.js)
   async jev(id) {
@@ -99,7 +101,7 @@ const FORMS = {
   async iar(id) {
     const i = await api.get(`/api/finance/iars/${id}`);
     const o = await api.get(`/api/finance/pos/${i.poId}`);
-    return html`${head('Inspection and Acceptance Report', APPENDIX.iar, { fund: i.fund, no: i.no, date: i.date })}
+    return html`${head('Inspection and Acceptance Report', APPENDIX.iar, { fund: i.fund, no: i.no, date: i.date })}${cancelledLine(i.cancelled)}
       <table class="f-table f-kv"><tbody><tr><th>Supplier</th><td>${i.supplierName}</td><th>Invoice no.</th><td>${i.invoiceNo} · ${fmtDate(i.invoiceDate)}</td></tr><tr><th>PO no./date</th><td>${o.no} · ${fmtDate(o.date)}</td><th>Requisitioning office</th><td>${o.office}</td></tr></tbody></table>
       <table class="f-table"><thead><tr><th>Stock/property no.</th><th>Description</th><th>Unit</th><th class="num">Quantity</th><th class="num">Amount</th></tr></thead>
       <tbody>${i.lines.map((l) => html`<tr><td>${o.items[l.line].stockNo || ''}</td><td>${o.items[l.line].description}</td><td>${o.items[l.line].unit}</td><td class="num">${l.qty}</td><td class="num">${num(l.amount)}</td></tr>`)}</tbody>
@@ -173,7 +175,7 @@ const FORMS = {
   },
   async rcd(id) {
     const c = await api.get(`/api/finance/rcds/${id}`);
-    return html`${head('Report of Collections and Deposits', APPENDIX.rcd, { fund: c.fund, no: c.no, date: c.date, extra: html`<span>Collecting officer: <strong>${c.collectorName}</strong></span>` })}
+    return html`${head('Report of Collections and Deposits', APPENDIX.rcd, { fund: c.fund, no: c.no, date: c.date, extra: html`<span>Collecting officer: <strong>${c.collectorName}</strong></span>` })}${cancelledLine(c.cancelled)}
       <h3 class="f-sub">A. Collections</h3>
       <table class="f-table"><thead><tr><th>Date</th><th>O.R. no.</th><th>Payor</th><th>Nature of collection</th><th class="num">Amount</th></tr></thead>
       <tbody>${c.receipts.map((r) => html`<tr><td class="nowrap">${fmtDate(r.date)}</td><td>${r.no}</td><td>${r.status === 'cancelled' ? 'CANCELLED' : r.payorName}</td><td>${r.lines.map((l) => l.description).join(', ')}</td><td class="num">${r.status === 'cancelled' ? '' : num(r.total)}</td></tr>`)}</tbody>

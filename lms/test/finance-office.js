@@ -49,15 +49,16 @@ export async function financeOffice(at = '2026-08-10') {
     if (to === 'draft') return dv;
     await f.certify(dv, date);
     if (to === 'certified') return dv;
-    await f.head.post(`/api/finance/dvs/${dv.id}/approve`);
+    await f.head.post(`/api/finance/dvs/${dv.id}/approve`, { date });
     if (to === 'paid') await f.pay(dv, date);
     return dv;
   };
   f.certify = (dv, date = today) => f.acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: 'With the paper voucher', date });
   f.pay = (dv, date = today) => f.cash.post(`/api/finance/dvs/${dv.id}/pay`, { checkNo: String((checkNo += 1)), date });
+  // as: what the items are received as (supplies in stock unless given).
   // The office's approved plan, then a purchase order for `lines` ({ qty, unitCost }) obligated and (unless
   // to is 'draft' or 'obligated') approved.
-  f.order = async (lines, { to = 'approved', by = f.supply, date = today, fund = '01' } = {}) => {
+  f.order = async (lines, { to = 'approved', by = f.supply, date = today, fund = '01', as = { category: 'supply', itemId: f.item.id, code: '10404010' } } = {}) => {
     const all = lines.map((l) => ({ description: 'Paper', unit: 'ream', qty: l.qty, unitCost: l.unitCost, mode: 'Small Value Procurement', quarter: 3, fund, code: '50203010' }));
     let plan = f.d.finPpmps?.find((p) => p.status === 'approved' && p.office === 'ADM');
     if (!plan) {
@@ -69,7 +70,7 @@ export async function financeOffice(at = '2026-08-10') {
     const items = all.map((l) => ({ ...l, ppmpKey: plan.items[0].key }));
     const pr = await f.supply.post('/api/finance/prs', { office: 'ADM', fund, date, purpose: 'Paper', submit: true, items });
     await f.head.post(`/api/finance/prs/${pr.id}/approve`);
-    const po = await by.post('/api/finance/pos', { prId: pr.id, supplierId: f.supplier.id, date, deliveryDate: date, office: 'ADM', fund, mode: 'Small Value Procurement', place: 'Supply', quotes: [], items: pr.items.map((i, k) => ({ ...i, category: 'supply', itemId: f.item.id, code: '10404010', prLine: k })) });
+    const po = await by.post('/api/finance/pos', { prId: pr.id, supplierId: f.supplier.id, date, deliveryDate: date, office: 'ADM', fund, mode: 'Small Value Procurement', place: 'Supply', quotes: [], items: pr.items.map((i, k) => ({ ...i, ...as, prLine: k })) });
     if (to === 'draft') return po;
     const { orsId } = await f.supply.post(`/api/finance/pos/${po.id}/ors`, { allotments: { MOOE: f.al.id } });
     await f.budget.post(`/api/finance/obligations/${orsId}/obligate`, { date });

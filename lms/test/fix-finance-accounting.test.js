@@ -50,7 +50,7 @@ async function office(env) {
     ors ||= await obligate(payee, [{ allotmentId: al.id, code, amount }], date);
     const dv = await cash.post('/api/finance/dvs', { fund: '01', payeeId: payee.id, orsId: ors.id, gross: amount, nature, mode, kind, advanceType, officerId, office: 'ADM', particulars: `Payment ${amount}`, date, submit: true });
     await acct.post(`/api/finance/dvs/${dv.id}/certify`, { docsComplete: true, missingReason: 'Signed originals with the paper voucher', date });
-    await head.post(`/api/finance/dvs/${dv.id}/approve`);
+    await head.post(`/api/finance/dvs/${dv.id}/approve`, { date });
     return { dv, ors };
   };
   return { env, admin, acct, budget, cash, supply, head, settings: s, supplier, janitor, officer, al, alCo, obligate, approved };

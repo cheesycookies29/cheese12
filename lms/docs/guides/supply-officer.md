@@ -199,6 +199,8 @@ Supplies go into stock, each unit of property is registered, and the payable to 
 
 The obligation must cover what you accept. If the budget office reduced it because the rest was not expected, ATLAS says so: ask them to increase it (**Obligations → Adjust**), then accept the delivery.
 
+**Accepted by mistake?** Ask the Chief Accountant to cancel the IAR (**Cancel…** beside it on the purchase order). What was received leaves the stock and the property register, and you accept the delivery again as it should be. It is refused once any of it was issued or put on a voucher.
+
 ### Attach the papers to a PR, PO or IAR
 
 1. Open the purchase request or purchase order. Under **Attachments**, choose **Add file**, pick what it is (*Abstract of quotations or canvass*, *Technical specifications*…) and the file, and choose **Add file**.
@@ -228,9 +230,9 @@ Supplies are issued only from what had arrived by the date of issue. For an earl
 ### Book the RSMI
 
 1. Open **Inventory reports** (the **RSMI** tab), pick the month and choose **Show**.
-2. If some issues are not yet booked, pick the fund and choose **Book … issues (JEV)**.
+2. If some issues are not yet booked, choose **Book … issues (JEV, fund …)**.
 
-The entry charges the month's issues to expense by office (Dr expense / Cr inventory). The **Recapitulation** shows the entry.
+Each issue is charged to the fund that bought the stock (the **Fund** column), with one entry for each fund. The entry charges the month's issues to expense by office (Dr expense / Cr inventory). The **Recapitulation** shows the entry.
 
 ![The RSMI for the month](supply-officer-rsmi.jpg)
 
@@ -238,9 +240,9 @@ The entry charges the month's issues to expense by office (Dr expense / Cr inven
 
 1. Open **Inventory reports → Physical count (RPCI)**, set **As of** and choose **Show**. **Print** gives the count sheet.
 2. After the count, type each counted quantity under **Per count**. Items left blank are taken as matching the stock card.
-3. Pick the fund under **Book differences to** and choose **Record the count…**.
+3. Choose **Record the count…**.
 
-Shortages are booked as a loss of assets and overages as miscellaneous income. Record the count as of the latest stock movement or later.
+Shortages are booked as a loss of assets and overages as miscellaneous income, in the fund that bought the item. Record the count as of the latest stock movement or later.
 
 ### Issue, transfer and return property
 
@@ -323,7 +325,7 @@ The middle column says where each screen is in your sidebar: under **Your work**
 | Dashboard | Your work | **Waiting for you**, in the order it is due: late purchase orders (with liquidated damages), orders without an obligation, requisitions to issue, stock at the reorder point, RFQs past their deadline, depreciation not yet booked; what you sent up; the storeroom, quotations and dates coming up |
 | Find a document | Your work | Type a PR, RFQ, abstract, PO, IAR, RIS, property, PAR/ICS or IIRUSP number, or a supplier's name |
 | Document tracking | Your work | Where each PR, PO and IAR is now and how long each office kept it; the ones sent to your office not yet received; the 300 held longest, with how many match in all (the CSV has them all) |
-| Card file | Your work | Suppliers, employees and officers who hold property. Blacklisting a supplier, and changing a card's name or bank details, is done by the Chief Accountant |
+| Card file | Your work | Suppliers, employees and officers who hold property. Blacklisting a supplier, and changing a card's name, TIN, tax or bank details, is done by the Chief Accountant |
 | Journal entries | Accounts | The books (view); the newest 300, with how many there are in all (search or filter for older ones) |
 | Ledgers | Accounts | One account's ledger (view) |
 | Trial balance | Accounts | Per fund (view) |
@@ -387,7 +389,7 @@ The middle column says where each screen is in your sidebar: under **Your work**
 
 **Why can't I make the PO for more than the PR?** The approved purchase request is the approved budget for the purchase. Have the office amend the request first.
 
-**Stock is one pool for all funds.** The RSMI and the count post to the fund you pick. A school that buys supplies from more than one fund should keep separate stock items per fund.
+**Which fund is stock charged to?** The fund of the purchase order that brought it. An item bought from two funds is issued oldest delivery first, and the RSMI and the count post an entry for each fund.
 
 **Can someone approve their own purchase request?** No. A PR is approved by the approving officer, never by its requester.
 

@@ -2,7 +2,7 @@
 // of accounts and the card file (cached), what the signed-in person may do, and form helpers.
 import { api } from '../api.js';
 import { ctx } from '../shell.js';
-import { html, badge, option, today as localToday } from '../ui.js';
+import { html, badge, option, modal, toast, formData, fmtDate, today as localToday } from '../ui.js';
 import { icon } from '../icons.js';
 import { peso, fundName, ORS_STATUS, DV_STATUS, PR_STATUS, PO_STATUS, RIS_STATUS } from '/shared/finance.js';
 
@@ -175,3 +175,20 @@ export function improveAccess(root = document) {
     t.setAttribute('aria-label', t.closest('section, .card')?.querySelector('h2, h3')?.textContent?.trim() || 'Table');
   }
 }
+
+// ----- A record entered by mistake -----
+// Cancels a delivery, NCA, collection report or liquidation (the Chief Accountant): its entry is reversed
+// on the date given and the record stays, marked cancelled. what: "IAR 2026-08-0001"; effect: what happens to it.
+export const cancelRecord = (path, what, effect, done) => modal({
+  title: `Cancel ${what}`, submitLabel: `Cancel ${what.split(/[ -]/)[0]}`, cancelLabel: 'Keep it',
+  body: html`<p class="muted small">Its journal entry is reversed and the record is kept, marked cancelled. ${effect}</p>
+    <div class="grid two"><label class="field span-2"><span>Reason</span><input name="reason" required maxlength="300" /></label>
+    <label class="field"><span>Date of the reversal</span><input type="date" name="date" value="${localToday()}" max="${localToday()}" required /></label></div>`,
+  async onSubmit(form) {
+    await api.post(path, formData(form));
+    toast(`${what} cancelled.`);
+    done();
+  },
+});
+// How a cancelled record says so, under its number.
+export const cancelledNote = (c) => (c ? html`<small>${badge('Cancelled', 'gray')} ${fmtDate(c.on)} by ${c.by}: ${c.reason}${c.jevNo ? ` (JEV ${c.jevNo})` : ''}</small>` : '');

@@ -104,6 +104,7 @@ export async function journalView(el, params) {
       ${j.status === 'posted' && !j.reversedBy && manual && can('finance.accounts') ? html`<button class="btn danger ghost" id="reverse">Reverse</button>` : ''}`, ['/journals', 'Journal entries'])}
     <section class="card">
       <p><strong>Particulars:</strong> ${j.particulars}</p>
+      ${j.undo && can('finance.accounts') ? html`<p class="muted small"><strong>Wrong?</strong> ${j.undo}</p>` : ''}
       ${j.reversedByNo ? html`<p class="notice info">Reversed by JEV ${j.reversedByNo}.</p>` : ''}${j.reversesNo ? html`<p class="notice info">Reverses JEV ${j.reversesNo}.</p>` : ''}
       <div class="table-scroll"><table class="table"><thead><tr><th>Account code</th><th>Account title</th><th>Subsidiary</th><th>Office</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
       <tbody>${j.lines.map((l) => html`<tr><td><a href="#/ledger/${l.code}?fund=${j.fund}">${l.code}</a></td><td>${l.title}${l.memo ? html`<small>${l.memo}</small>` : ''}</td><td>${l.cardName ? html`<a href="#/cards/${l.cardId}">${l.cardName}</a>` : ''}</td><td>${l.office}</td>${amt(l.debit, { blankZero: true })}${amt(l.credit, { blankZero: true })}</tr>`)}</tbody>

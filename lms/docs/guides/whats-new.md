@@ -9,6 +9,14 @@ order: 2
 
 ## December 2026
 
+### Finance: undoing a mistake, and dates in order (26 December)
+- **Cancel…** for a delivery (IAR), an NCA, a collection report before its deposit, and a liquidation: the Chief Accountant gives a reason, the entry is reversed and the record stays, marked *Cancelled*. The page of a module's journal entry now says where it is undone. See [Accountant](accountant).
+- **Date signed** on Box C and Box D: today, or the paper voucher's date when it is entered late. A payment cannot be dated before Box D was signed, nor a payee's receipt before the payment.
+- **Cash advances:** what a disbursing officer already paid out on vouchers counts as settled, so it is not liquidated a second time.
+- **RSMI and physical count** post to the fund that bought the stock; there is no fund to pick. See [Supply officer](supply-officer).
+- **Card file:** the TIN and tax details of an existing card are changed by the Chief Accountant, and the history shows the old and new values.
+- **A payee blacklisted** after a voucher was approved is not paid. See [Cashier](cashier).
+
 ### People and accounts: a day already paid, and who can be removed (26 December)
 - **Attendance on a day already paid** changes only with a reason, kept in the audit log. Approving or cancelling leave on such a day says that the payslip stays as it is. See [HR](hr).
 - **Net pay never goes below zero:** a deduction larger than the pay is refused, and a run with such a payslip is not finalized. See [Payroll](payroll).
