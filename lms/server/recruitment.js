@@ -239,7 +239,7 @@ export function registerRecruitmentRoutes(route, ctx) {
 
   // Ratings, the selection board, the comparative list, the applicant profile and the pool
   // (server/recruitment-assess.js); the applicants' documents (server/recruitment-docs.js).
-  const assessH = { fail, data, save, iso, nowMs, today, people, openings, applications, userById, employeeById, openingForHr, nameOf, hrCampusIds, stages, toHr };
+  const assessH = { fail, data, save, iso, nowMs, today, people, openings, applications, userById, employeeById, openingForHr, nameOf, hrCampusIds, knownTo: (user, u) => knownTo(user, u), stages, toHr };
   const assess = registerAssessmentRoutes(route, ctx, assessH);
   const docs = registerApplicantDocs(route, ctx, {
     fail, data, save, iso, nowMs, today, openings, applications, userById, nameOf, openingForHr, seeker, visibleTo, toHr, userCan,
@@ -691,7 +691,14 @@ export function registerRecruitmentRoutes(route, ctx) {
   }, { audit: false, body: { ids: t.arr(t.str(100), MAX_BULK + 1), stage: t.str(60), note: t.str(4000), remark: t.str(4000) } });
 
   // ----- HR: applicant accounts (extend, remove) -----
-  const applicantOr404 = (id) => data().users.find((u) => u.id === id && u.role === 'applicant') || fail('Applicant account not found.', 404);
+  // HR works on the applicants of its own campuses: with an application there, or with none anywhere yet.
+  const campusOf = (a) => openingOf(a)?.campusId;
+  const knownTo = (user, u) => {
+    const at = applications().filter((a) => a.userId === u.id).map(campusOf).filter(Boolean);
+    const mine = hrCampusIds(user);
+    return !at.length || at.some((id) => mine.has(id));
+  };
+  const applicantOr404 = (user, id) => data().users.find((u) => u.id === id && u.role === 'applicant' && knownTo(user, u)) || fail('Applicant account not found at your campuses.', 404);
   const applicantView = (u) => {
     const s = people();
     const closed = u.status !== 'active' || applicantExpired(u, nowMs());
@@ -705,12 +712,12 @@ export function registerRecruitmentRoutes(route, ctx) {
       pool: assess.entryOf(u.id) ? 'in' : u.poolOptIn ? 'opted-in' : '',
     };
   };
-  route('GET', '/api/hris/recruitment/applicants', 'hris:hris.recruitment', () => ({
-    applicants: data().users.filter((u) => u.role === 'applicant').sort((a, b) => a.expiresAt.localeCompare(b.expiresAt)).map(applicantView),
+  route('GET', '/api/hris/recruitment/applicants', 'hris:hris.recruitment', ({ user }) => ({
+    applicants: data().users.filter((u) => u.role === 'applicant' && knownTo(user, u)).sort((a, b) => a.expiresAt.localeCompare(b.expiresAt)).map(applicantView),
     settings: people(),
   }), { audit: false });
   route('POST', '/api/hris/recruitment/applicants/:id/extend', 'hris:hris.recruitment', ({ params, body, user, ip, agent }) => {
-    const u = applicantOr404(params.id);
+    const u = applicantOr404(user, params.id);
     const days = Number(body.days);
     if (!Number.isInteger(days) || days < 1 || days > 1095) fail('Extend by 1 to 1095 days.');
     const from = u.expiresAt;
@@ -727,7 +734,9 @@ export function registerRecruitmentRoutes(route, ctx) {
     return applicantView(u);
   }, { audit: false, body: { days: t.num() } });
   route('DELETE', '/api/hris/recruitment/applicants/:id', 'hris:hris.recruitment', ({ params, user, ip, agent }) => {
-    const u = applicantOr404(params.id);
+    const u = applicantOr404(user, params.id);
+    const mine = hrCampusIds(user);
+    if (applications().some((a) => a.userId === u.id && ['in-progress', 'selected'].includes(a.status) && campusOf(a) && !mine.has(campusOf(a)))) fail(`${u.name} has an application in progress at another campus: that campus decides on it first.`);
     ctx.audit({ kind: 'account', system: 'people', action: 'Removed a job applicant\'s account', actor: user, targetName: u.name, ip, agent, detail: 'Its applications are kept as "removed applicant", without personal details.' });
     removeApplicant(u);
     save();

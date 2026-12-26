@@ -706,7 +706,7 @@ The paper prints on A4 from the copy kept when it was issued, with the school's 
 
 1. On the appointment, read **3. Confirm the appointment**: what will happen, and any warning.
 2. For someone from outside the school, pick the **Account type** (usually **Staff**).
-3. Choose **Confirm the appointment**, then confirm.
+3. Choose **Confirm the appointment**, then confirm. The application must still be **Selected**: if its outcome was changed after the papers were issued, ATLAS refuses.
 
 For someone who is already an employee, a new position, salary or status of appointment can be confirmed only from the day it takes effect (the button says which day): until then their record and pay stay as they are. Payroll for a period that ended before that day still pays the earlier salary, even when the run is made afterwards. A renewal on the same terms can be confirmed ahead.
 
@@ -999,6 +999,8 @@ Removing an account, by hand or by the daily removal after it closed, takes away
 
 An applicant in the pool of applicants keeps their account open until the end of their time in the pool, and is told so on the bell. When that time ends, they leave the pool and the account closes and is removed as usual.
 
+You see the applicants with an application at your campuses, and those who have not applied anywhere yet. An applicant whose application at another campus is still in progress (or was selected there) cannot be removed until that campus has decided.
+
 ![Recruitment → Applicant accounts](hr-applicant-accounts.jpg)
 
 ### Set a teacher's teaching load (proportional deductions)
@@ -1146,7 +1148,10 @@ No. Locations are recorded, never used to block. Treat a flag as a reason to che
 Flexible time: clock-in and clock-out times do not affect pay, so there is no late or undertime. Absences and approved overtime still count.
 
 **What happens to leave already in a finalized payroll?**
-Payslips of finalized runs never change. If you record or remove leave on a day that is already paid, ATLAS tells you, and the correction has to be made in a later payroll.
+Payslips of finalized runs never change. If you approve or cancel a request, or record or remove leave, on a day that is already paid, ATLAS tells you, and the correction has to be made in a later payroll: tell the payroll officer.
+
+**ATLAS asks for a reason when I change an attendance record. Why?**
+The day is in a finalized payroll. The record can still be corrected, with a reason kept in the audit log, but the payslip does not change: ask the payroll officer to correct the pay in the next run with **Adjust**. This applies when you add, edit or delete a record, and when you approve overtime, on such a day.
 
 **Where do the default leave types come from?**
 They are a starting point, to confirm with HR against the CSC Omnibus Rules on Leave: Vacation and Sick Leave of 15 days a year each, maternity (RA 11210), paternity (RA 8187) and solo parent leave (RA 11861), plus an Emergency Leave of 3 days that is not a CSC leave (CSC has a Special Emergency (Calamity) Leave of 5 days). The CSC rules also give Special Privilege Leave, Forced Leave (5 days a year, charged to Vacation Leave) and Wellness Leave: add them under **Leave types** (the code *SPL* is taken by Solo Parent Leave, so give that one another code first). A Forced Leave charged to Vacation Leave cannot be set up yet.

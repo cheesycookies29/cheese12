@@ -398,6 +398,10 @@ export function registerHrisRoutes(route, ctx) {
   const campusEmployees = (campusId) => data().employees.filter((e) => e.campusId === campusId);
   const employeeIn = (campusId, id) => data().employees.find((e) => e.id === id && e.campusId === campusId) || fail('Employee not found at this campus.', 404);
   const findRun = (id, campusId) => data().payrollRuns.find((r) => r.id === id && r.campusId === campusId) || fail('Payroll run not found.', 404);
+  // Finalized regular runs that paid this employee for any of the dates (whatever campus they were at then), and
+  // what is said when such a day changes: the payslip does not.
+  const paidOn = (employeeId, dates) => data().payrollRuns.filter((r) => r.status === 'finalized' && (!r.kind || r.kind === 'regular') && dates.some((d) => d >= r.periodStart && d <= r.periodEnd) && r.payslips.some((p) => p.employeeId === employeeId));
+  const paidWarning = (runs) => (runs.length ? `Payroll for ${runs.map((r) => `${r.periodStart} to ${r.periodEnd}`).join(', ')} is already finalized, so those payslips are unchanged. If the pay is affected, correct it in the next run with Adjust.` : null);
   const finalizedOn = (campusId, dates) => data().payrollRuns.filter((r) => r.campusId === campusId && r.status === 'finalized' && dates.some((d) => d >= r.periodStart && d <= r.periodEnd));
   function linkedEmployee(user) {
     const emp = user.employeeId && data().employees.find((e) => e.id === user.employeeId);
@@ -944,13 +948,23 @@ export function registerHrisRoutes(route, ctx) {
       .sort((a, b) => b.date.localeCompare(a.date) || (a.timeIn || '').localeCompare(b.timeIn || ''))
       .map((e) => forViewer(user, e));
   });
-  route('POST', '/api/hris/time-entries', 'hris:attendance.edit', ({ body, campusId, user }) => {
-    employeeIn(campusId, body.employeeId);
+  // A day already paid changes only with a reason, kept in the audit log. 428: the page asks for it, then sends
+  // the change again. Returns the warning to show, or null when none of the dates is paid.
+  function changePaidDay(what, { emp, dates, reason, user, ip, agent }) {
+    const runs = paidOn(emp.id, dates);
+    if (!runs.length) return null;
+    const why = text(reason, 300) || fail(`Payroll for ${runs.map((r) => `${r.periodStart} to ${r.periodEnd}`).join(', ')} is already finalized, and its payslip will not change. Give the reason for changing a day already paid.`, 428);
+    ctx.audit?.({ kind: 'change', system: 'people', action: `${what} attendance on a day already paid`, actor: user, target: { id: emp.id, name: `${emp.firstName} ${emp.lastName}` }, ip, agent, detail: `${[...new Set(dates)].join(' to ')} · Reason: ${why}` });
+    return paidWarning(runs);
+  }
+  route('POST', '/api/hris/time-entries', 'hris:attendance.edit', ({ body, campusId, user, ip, agent }) => {
+    const emp = employeeIn(campusId, body.employeeId);
     notOwnRecord(user, body.employeeId, 'add attendance or leave');
     const entry = { id: randomUUID(), ...validateEntry(body, data()) };
+    const warning = changePaidDay('Added', { emp, dates: [entry.date], reason: body.reason, user, ip, agent });
     data().timeEntries.push(entry);
     save();
-    return forViewer(user, entry);
+    return { ...forViewer(user, entry), warning };
   });
   const entryIn = (campusId, id) => {
     const entry = data().timeEntries.find((e) => e.id === id) || fail('Attendance record not found.', 404);
@@ -958,20 +972,23 @@ export function registerHrisRoutes(route, ctx) {
     return entry;
   };
   // Editing a record keeps the location recorded when the employee clocked in.
-  route('PUT', '/api/hris/time-entries/:id', 'hris:attendance.edit', ({ params, body, campusId, user }) => {
+  route('PUT', '/api/hris/time-entries/:id', 'hris:attendance.edit', ({ params, body, campusId, user, ip, agent }) => {
     const entry = entryIn(campusId, params.id);
     notOwnRecord(user, entry.employeeId, 'change attendance');
     // Lunch entries not sent (a form without them, the lunch break not recorded) stay as they were.
-    Object.assign(entry, validateEntry({ lunchOut: entry.lunchOut, lunchIn: entry.lunchIn, ...body, employeeId: entry.employeeId }, data(), entry.id));
+    const next = validateEntry({ lunchOut: entry.lunchOut, lunchIn: entry.lunchIn, ...body, employeeId: entry.employeeId }, data(), entry.id);
+    const warning = changePaidDay('Changed', { emp: employeeIn(campusId, entry.employeeId), dates: [entry.date, next.date], reason: body.reason, user, ip, agent });
+    Object.assign(entry, next);
     save();
-    return forViewer(user, entry);
+    return { ...forViewer(user, entry), warning };
   });
-  route('DELETE', '/api/hris/time-entries/:id', 'hris:attendance.edit', ({ params, campusId, user }) => {
+  route('DELETE', '/api/hris/time-entries/:id', 'hris:attendance.edit', ({ params, query, campusId, user, ip, agent }) => {
     const entry = entryIn(campusId, params.id);
     notOwnRecord(user, entry.employeeId, 'remove attendance');
+    const warning = changePaidDay('Removed', { emp: employeeIn(campusId, entry.employeeId), dates: [entry.date], reason: query.reason, user, ip, agent });
     data().timeEntries = data().timeEntries.filter((e) => e.id !== entry.id);
     save();
-    return { ok: true };
+    return { ok: true, warning };
   });
 
   // Clock in / out at the current date and time. Clocking in also records where (hris-geo.js);
@@ -1126,6 +1143,7 @@ export function registerHrisRoutes(route, ctx) {
     const run = findRun(params.id, campusId);
     assertDraft(run);
     const slip = run.payslips.find((p) => p.employeeId === params.employeeId) || fail('Payslip not found.', 404);
+    const was = { adjustments: slip.adjustments, net: slip.netPay };
     slip.adjustments = {
       otherEarnings: Math.min(1e7, Math.max(0, Number(body.otherEarnings) || 0)),
       otherDeductions: Math.min(1e7, Math.max(0, Number(body.otherDeductions) || 0)),
@@ -1134,6 +1152,15 @@ export function registerHrisRoutes(route, ctx) {
       excluded: run.system === 'government' && (body.excluded === true || body.excluded === 'on' || body.excluded === 'true'),
     };
     computeRun(data(), run, today());
+    // Nobody is paid less than nothing. (A change that brings a payslip already below zero back up is taken.)
+    const now = run.payslips.find((p) => p.employeeId === params.employeeId);
+    if (now?.netPay < 0 && now.netPay < was.net) {
+      now.adjustments = was.adjustments;
+      const { name } = now.employee;
+      const net = now.netPay;
+      computeRun(data(), run, today());
+      fail(`This would bring ${name}'s net pay below zero (${net.toLocaleString('en-PH', { minimumFractionDigits: 2 })}). Deduct at most what is left of the pay, and the rest in the next runs.`);
+    }
     save();
     return run;
   });
@@ -1148,6 +1175,8 @@ export function registerHrisRoutes(route, ctx) {
     computeRun(data(), run, today());
     const twice = run.payslips.filter((p) => p.grossPay > 0 && otherRuns(run, p.employeeId).some((r) => r.status === 'finalized'));
     if (twice.length) fail(`Already paid for this ${run.kind && run.kind !== 'regular' ? 'bonus' : 'period'} in another run: ${twice.map((p) => p.employee.name).join(', ')}. Use Adjust → leave out, then finalize.`);
+    const below = run.payslips.filter((p) => p.netPay < 0);
+    if (below.length) fail(`Net pay is below zero: ${below.map((p) => `${p.employee.name} (${p.netPay.toLocaleString('en-PH', { minimumFractionDigits: 2 })})`).join('; ')}. Lower their other deductions with Adjust${run.system === 'government' ? ', or leave them out of this run' : ', or turn off the contributions on the employee\'s record if none are due for this period'}. Then finalize.`);
     Object.assign(run, { status: 'finalized', campusName: campusName(data(), run.campusId), finalizedAt: new Date().toISOString(), finalizedBy: user.name, ...(early ? { finalizedEarly: { on: today(), reason } } : {}) });
     // Tardiness and undertime charged to vacation leave come off the credits now (CSC rules).
     const vlId = data().hrSettings.gov.vacationLeaveId;
@@ -1286,7 +1315,7 @@ export function registerHrisRoutes(route, ctx) {
     return { run: { id, name: name || '', kind: kind || 'regular', year: year ?? null, system: system || '', periodStart, periodEnd, payDate, payFrequency, status, campusName: campus }, payslip };
   });
 
-  const leave = registerLeaveRoutes(route, ctx, { linkedEmployee, employeeIn, campusEmployees, finalizedOn });
+  const leave = registerLeaveRoutes(route, ctx, { linkedEmployee, employeeIn, campusEmployees, finalizedOn, paidWarning: (employeeId, dates) => paidWarning(paidOn(employeeId, dates)) });
 
   // Summary for the HRIS start-up: the employee record linked to this account (if any).
   return {

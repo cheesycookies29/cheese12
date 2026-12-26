@@ -934,6 +934,8 @@ export function registerAssessmentRoutes(route, ctx, h) {
     const u = userById(params.userId);
     const mine = u ? applications().filter((a) => a.userId === u.id) : [];
     if (!u || (u.role !== 'applicant' && !mine.length && !entryOf(u.id))) fail('Applicant not found.', 404);
+    // The pool is the whole school's; otherwise HR sees the applicants of its own campuses.
+    if (!entryOf(u.id) && !h.knownTo(user, u)) fail('Applicant not found at your campuses.', 404);
     const withRemarks = query.remarks === '1';
     const withRatings = query.ratings === '1';
     const ids = hrCampusIds(user);

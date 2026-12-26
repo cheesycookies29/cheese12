@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { HttpError, DATE_RE, text, localDate, rowsWith, revOf, sameRev } from './util.js';
 import { newPasswordHash, publicUser, passwordEncryption } from './auth.js';
-import { userCan, ROLES, ADMIN_ROLES } from '../shared/roles.js';
+import { userCan, ROLES, ADMIN_ROLES, roleLabel } from '../shared/roles.js';
 import { t } from './validate.js';
 import { MODULES, moduleOn } from '../shared/modules.js';
 import { TIME_RE, toMinutes, meetingsClash, formatMeetings } from '../shared/schedule.js';
@@ -23,7 +23,7 @@ import {
   findById, sectionView, enrollmentView, seatsTaken, seatBook, promoteWaitlist, changeStatus, HOLDS_PLACE, termOpen,
 } from './enrollment.js';
 import { freezeStartedTerms, schoolTypesFit } from './learn-grading.js';
-import { referrers, describeReferrers, removeSection } from './references.js';
+import { referrers, describeReferrers, removeSection, accountRecords } from './references.js';
 
 const fail = (msg, status = 400) => {
   throw new HttpError(status, msg);
@@ -320,16 +320,15 @@ export function registerAdminRoutes(route, ctx) {
     return { ok: true };
   });
 
-  route('DELETE', '/api/admin/users/:id', 'admin', ({ user, params }) => {
+  route('DELETE', '/api/admin/users/:id', 'admin', ({ user, params, ip, agent }) => {
     const u = found(data().users, params.id, 'Account');
     need(user, MANAGES[u.role]);
     if (!canReach(data(), user, u)) fail('Account not found.', 404);
     if (!canManage(data(), user, u)) fail(OTHER_CAMPUS_GUARDIAN, 403);
     if (u.id === user.id) fail('You cannot delete your own account.');
     if (u.role === 'admin' && u.status === 'active' && activeAdmins().length <= 1) fail('Keep at least one active administrator.');
-    if (data().enrollments.some((e) => e.studentId === u.id)) fail('This student has enrollment records. Disable the account instead.');
-    if (data().academicRecords.some((r) => r.studentId === u.id)) fail('This student has an academic record. Disable the account instead.');
-    if (data().sections.some((s) => s.teacherId === u.id)) fail('This teacher is assigned to sections. Reassign them or disable the account instead.');
+    const used = accountRecords(data(), u, ctx.auditLog.entries());
+    if (used.length) fail(`This account has ${used.join(', ')}. Disable it instead (Edit, status Disabled), so the records keep who made them.`);
     data().users.splice(data().users.indexOf(u), 1);
     data().guardianLinks = data().guardianLinks.filter((l) => l.guardianId !== u.id && l.studentId !== u.id);
     data().studentProfiles = data().studentProfiles.filter((p) => p.studentId !== u.id);
@@ -337,11 +336,13 @@ export function registerAdminRoutes(route, ctx) {
     data().studentHolds = (data().studentHolds || []).filter((h) => h.studentId !== u.id);
     // Rubrics only this account could reach go with it; those the school shares stay for everyone (an administrator manages the sharing).
     data().rubrics = (data().rubrics || []).filter((r) => r.ownerId !== u.id || r.share === 'school');
+    ctx.tidyAvatars?.(); // its picture goes with it
     forgetUser(data(), u.id); // its notifications, and its name on others'
     ctx.signOutEverywhere(u.id);
+    ctx.audit({ kind: 'account', system: 'admin', action: 'Deleted an account', actor: user, targetName: `${u.name} (${u.username}, ${roleLabel(u.role)})`, ip, agent });
     save();
     return { ok: true };
-  });
+  }, { audit: false });
 
   // Applicants (students who applied from the portal).
   route('POST', '/api/admin/users/:id/approve', 'admin:students.manage', ({ user, params, body }) => {

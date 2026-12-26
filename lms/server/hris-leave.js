@@ -251,7 +251,8 @@ export function parseCertificate(input) {
 //   employeeIn(campusId, id)        an employee at that campus (404 otherwise)
 //   campusEmployees(campusId)       every employee at that campus
 //   finalizedOn(campusId, dates)    finalized payroll runs covering any of the dates
-export function registerLeaveRoutes(route, ctx, { linkedEmployee, employeeIn, campusEmployees, finalizedOn }) {
+//   paidWarning(employeeId, dates)  what to say when days already paid to them change, or null
+export function registerLeaveRoutes(route, ctx, { linkedEmployee, employeeIn, campusEmployees, finalizedOn, paidWarning }) {
   const { db, files } = ctx;
   const data = () => db.data;
   const save = () => db.save();
@@ -535,6 +536,11 @@ export function registerLeaveRoutes(route, ctx, { linkedEmployee, employeeIn, ca
     else if (req.kind === 'merf' && expect.entries && times(expect.entries) !== times(req.entries)) now = `it is now for ${entriesText(req)}`;
     if (now) throw new HttpError(409, `This request changed since you opened it: ${now}. Check it before you decide.`);
   };
+  // The days of the request that a finalized run already paid: the payslips stay, and whoever decides is told.
+  const paidDays = (req) => {
+    const emp = data().employees.find((e) => e.id === req.employeeId);
+    return emp ? paidWarning(emp.id, leaveDates(data(), emp, req.startDate, req.endDate)) : null;
+  };
   // A MERF is approved by a person, never by ATLAS: approval writes its times into the DTR (server/hris-merf.js).
   route('POST', '/api/hris/requests/:id/approve', 'hris:leave.approve', ({ params, body, user, campusId, ip, agent }) => {
     const req = findRequest(params.id, campusId);
@@ -553,7 +559,7 @@ export function registerLeaveRoutes(route, ctx, { linkedEmployee, employeeIn, ca
     }
     toEmployee(req, user, 'approved');
     save();
-    return withEmployee(data(), req, ctx.today());
+    return { ...withEmployee(data(), req, ctx.today()), warning: paidDays(req) };
   }, { audit: false });
   // Reject (Disapprove, for a MERF): closed; nothing is written.
   route('POST', '/api/hris/requests/:id/reject', 'hris:leave.approve', ({ params, body, user, campusId, ip, agent }) => {
@@ -587,13 +593,14 @@ export function registerLeaveRoutes(route, ctx, { linkedEmployee, employeeIn, ca
     // As with approving: another approver handles your own request (withdraw a pending one under Leave & requests).
     if (user.employeeId && user.employeeId === req.employeeId) throw new HttpError(403, 'You cannot cancel your own request here. Another approver must do it.');
     const waiting = req.status === 'pending';
+    const warning = waiting ? null : paidDays(req);
     cancel(data(), req, user, body.note);
     history(req, user, 'cancelled', body.note);
     auditMerf(req, user, 'cancelled', { ip, agent });
     toEmployee(req, user, 'cancelled');
     if (waiting) toApprovers(req, user, 'cancelled');
     save();
-    return withEmployee(data(), req, ctx.today());
+    return { ...withEmployee(data(), req, ctx.today()), warning };
   }, { audit: false });
 
   // ----- Employee self-service -----

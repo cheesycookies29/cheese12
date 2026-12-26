@@ -20,6 +20,7 @@ import { campusName } from './campus.js';
 import { twoFactorRequired } from '../shared/two-factor.js';
 import { hasTwoFactor } from './two-factor.js';
 import { forgetUser } from './notifications.js';
+import { accountRecords } from './references.js';
 import { ownPageLink } from '../shared/notifications.js';
 import { combinedTrail, filterTrail, trailCsv, sideLabel, SYSTEM_LABELS, KIND_LABELS, SOURCE_LABELS } from './audit.js';
 
@@ -311,14 +312,7 @@ export function registerSystemRoutes(route, ctx, { sides, throttle }) {
     const d = data();
     if (u.id === a.user.id) fail('You cannot delete your own account.');
     if (u.role === 'admin' && u.status === 'active' && activeAdmins().length <= 1) fail('Keep at least one active administrator.');
-    const used = [
-      [d.enrollments.some((e) => e.studentId === u.id), 'enrollment records'],
-      [d.academicRecords.some((r) => r.studentId === u.id), 'an academic record'],
-      [d.sections.some((s) => s.teacherId === u.id), 'sections'],
-      [d.finAudit.some((e) => e.byId === u.id), 'Finance records'],
-      [d.auditLog.some((e) => e.byId === u.id), 'Academic records'],
-      [trail().some((e) => e.actorId === u.id && ['change', 'account', 'access', 'session', 'data'].includes(e.kind)), 'changes in the audit trail'],
-    ].filter(([yes]) => yes).map(([, what]) => what);
+    const used = accountRecords(d, u, trail());
     if (used.length) fail(`This account has ${used.join(', ')}. Disable it instead, so the records keep who made them.`);
     d.users.splice(d.users.indexOf(u), 1);
     ctx.tidyAvatars?.(); // its picture goes with it

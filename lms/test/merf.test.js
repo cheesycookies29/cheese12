@@ -169,6 +169,8 @@ test('approval writes the times into the DTR, and the day keeps the trail: MERF 
   await s.dtr('2026-11-27', { timeIn: '08:00', lunchOut: '12:00', timeOut: '17:00' });
   const paid = await s.file(s.nora, { date: '2026-11-27', entries: { lunchIn: '13:00' } });
   const run = await s.admin.post('/api/hris/payroll-runs', { periodStart: '2026-11-16', periodEnd: '2026-11-30' });
+  // Those with almost no attendance in this test would be paid less than nothing: left out, as ATLAS asks.
+  for (const p of run.payslips.filter((x) => x.netPay < 0)) await s.admin.put(`/api/hris/payroll-runs/${run.id}/payslips/${p.employeeId}`, { excluded: true, remarks: 'No pay in this period' });
   await s.admin.post(`/api/hris/payroll-runs/${run.id}/finalize`, { reason: 'Paid before the holiday' });
   await assert.rejects(s.hr.post(`/api/hris/requests/${paid.id}/approve`, {}), /already finalized: approving would change a paid day\. Disapprove or return this MERF, and correct the payroll with an adjustment/);
   assert.equal(s.dayOf('2026-11-27').lunchIn, null);

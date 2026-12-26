@@ -9,6 +9,13 @@ order: 2
 
 ## December 2026
 
+### People and accounts: a day already paid, and who can be removed (26 December)
+- **Attendance on a day already paid** changes only with a reason, kept in the audit log. Approving or cancelling leave on such a day says that the payslip stays as it is. See [HR](hr).
+- **Net pay never goes below zero:** a deduction larger than the pay is refused, and a run with such a payslip is not finalized. See [Payroll](payroll).
+- **Confirm the appointment** needs the application to be Selected still.
+- **Applicant accounts** lists the applicants of your own campuses and those who have not applied yet.
+- **Deleting an account** in the Admin panel follows the same rule as Users & access: an account with records is disabled instead. See [Admin](admin).
+
 ### Finance: controls for the audit (26 December)
 - **A payable is paid once.** A voucher without an obligation pays at most what the books say the payee is still owed; a delivery on a purchase order is paid from the order. See [Cashier](cashier).
 - **Cancelling an obligation** asks for a date and a reason. The months already reported keep their figures, and the cancellation is counted on its own date. See [Budget officer](budget-officer).

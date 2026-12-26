@@ -40,6 +40,7 @@ function entryForm(entry, employees) {
       ${entry.corrections?.length ? html`<div class="span-2 notice merf-trail"><p><strong>Corrected by MERF:</strong></p><ul>${entry.corrections.map((c) => html`<li>${merfLabel(c.no)}: ${c.fields.map((f) => `${f.label} ${f.to} (${f.from ? `was ${f.from}` : 'was missing'})`).join(', ')}. Filed by ${c.filedByName || 'the employee'}; approved by ${c.approvedByName} on ${fmtDate(String(c.approvedAt).slice(0, 10))}.</li>`)}</ul></div>` : ''}
       <label class="field check span-2 work-only"><input type="checkbox" name="otApproved" ${entry.otApproved ? 'checked' : ''} /> <span>Overtime / rest-day work approved</span></label>
       <label class="field span-2"><span>Notes</span><input name="notes" value="${entry.notes || ''}" maxlength="300" /></label>
+      <label class="field span-2" id="paid-reason" hidden><span>Reason for changing a day already paid</span><input name="reason" maxlength="300" disabled /><span class="hint">Kept in the audit log. The payslip does not change: correct the pay in the next run with Adjust.</span></label>
     </div>`;
 }
 
@@ -61,10 +62,20 @@ function openEntryModal(entry, employees, onSaved) {
         ...(lunchColumns() ? { lunchOut: fd.get('lunchOut'), lunchIn: fd.get('lunchIn') } : {}),
         otApproved: fd.has('otApproved'),
         notes: fd.get('notes'),
+        reason: fd.get('reason') || '',
       };
-      if (entry.id) await api.put(`/api/hris/time-entries/${entry.id}`, body);
-      else await api.post('/api/hris/time-entries', body);
-      toast('Attendance saved.');
+      let saved;
+      try {
+        saved = await (entry.id ? api.put(`/api/hris/time-entries/${entry.id}`, body) : api.post('/api/hris/time-entries', body));
+      } catch (err) {
+        // 428: the day is already paid; the dialog asks for the reason, then saves.
+        if (err.status === 428) {
+          f.querySelector('#paid-reason').hidden = false;
+          Object.assign(f.reason, { disabled: false, required: true });
+        }
+        throw err;
+      }
+      toast(saved.warning ? `Attendance saved. ${saved.warning}` : 'Attendance saved.');
       onSaved();
     },
   });
@@ -72,6 +83,24 @@ function openEntryModal(entry, employees, onSaved) {
   const sync = () => form.querySelectorAll('.work-only').forEach((n) => (n.hidden = typeSel.value.startsWith('leave:')));
   typeSel.addEventListener('change', sync);
   sync();
+}
+
+// A change to a day already paid needs a reason (428): asked for in a dialog, then sent again.
+async function withPaidReason(send, { title, submitLabel, done }) {
+  try {
+    await send('');
+    done();
+  } catch (err) {
+    if (err.status !== 428) throw err;
+    modal({
+      title, submitLabel,
+      body: html`<p>${err.message}</p><label class="field"><span>Reason</span><input name="reason" maxlength="300" required /><span class="hint">Kept in the audit log.</span></label>`,
+      onSubmit: async (f) => {
+        const r = await send(f.reason.value);
+        done(r?.warning);
+      },
+    });
+  }
 }
 
 export async function dtrView(el, _params, query) {
@@ -154,14 +183,16 @@ export async function dtrView(el, _params, query) {
     try {
       if (t.dataset.edit) openEntryModal(find(t.dataset.edit), employees, load);
       if (t.dataset.approve) {
-        await api.put(`/api/hris/time-entries/${t.dataset.approve}`, { ...find(t.dataset.approve), otApproved: true });
-        toast('Overtime approved.');
-        load();
+        const entry = find(t.dataset.approve);
+        await withPaidReason((reason) => api.put(`/api/hris/time-entries/${entry.id}`, { ...entry, otApproved: true, reason }), {
+          title: 'Approve overtime on a day already paid', submitLabel: 'Approve overtime', done: (w) => { toast(w ? `Overtime approved. ${w}` : 'Overtime approved.'); load(); },
+        });
       }
       if (t.dataset.delete && (await confirmDialog('Delete this attendance record?'))) {
-        await api.del(`/api/hris/time-entries/${t.dataset.delete}`);
-        toast('Record deleted.');
-        load();
+        const { id } = find(t.dataset.delete);
+        await withPaidReason((reason) => api.del(`/api/hris/time-entries/${id}${reason ? `?reason=${encodeURIComponent(reason)}` : ''}`), {
+          title: 'Delete attendance on a day already paid', submitLabel: 'Delete record', done: (w) => { toast(w ? `Record deleted. ${w}` : 'Record deleted.'); load(); },
+        });
       }
     } catch (err) {
       toast(err.message, 'error');

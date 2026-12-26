@@ -380,6 +380,19 @@ test('an internal applicant: the record updated, a dated history row added, the 
   await assert.rejects(hana.post(`/api/hris/recruitment/applications/${own.id}/appointment`, { ...ownDraft, status: 'Permanent' }), (e) => e.status === 403 && /yourself/.test(e.message));
 });
 
+test('Confirm: only while the application is Selected; papers issued before the outcome changed do not make an employee', async () => {
+  const s = await school();
+  const { app } = await selected(s);
+  const appt = await appoint(s, app.id);
+  await s.hr.post(`/api/hris/appointments/${appt.id}/issue`, { kinds: ['appointment'] });
+  for (const stage of ['received', 'not-selected']) await s.hr.put(`/api/hris/recruitment/applications/${app.id}`, { stage, note: 'Documents could not be verified', reason: 'Documents could not be verified' });
+  assert.equal(s.data.jobApplications.find((x) => x.id === app.id).status, 'not-selected');
+  const before = s.data.employees.length;
+  await assert.rejects(s.hr.post(`/api/hris/appointments/${appt.id}/confirm`, {}), (e) => e.status === 400 && /no longer Selected/.test(e.message));
+  assert.equal(s.data.employees.length, before);
+  assert.equal(s.data.jobApplications.find((x) => x.id === app.id).status, 'not-selected');
+});
+
 test('the opening\'s vacancies count down, and no more are appointed than it has', async () => {
   const s = await school();
   const { o, app } = await selected(s);

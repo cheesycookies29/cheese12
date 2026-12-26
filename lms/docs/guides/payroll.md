@@ -119,6 +119,8 @@ The notice lists:
 
 You cannot adjust your own payslip or leave yourself out: ATLAS answers *You cannot adjust a payslip on your own record. Ask another officer or an administrator.*
 
+A deduction cannot bring net pay below zero: ATLAS refuses it and names the person. Deduct at most what is left, and the rest in the next runs. If absences recorded later bring a payslip below zero, the run cannot be finalized until you lower the deductions or leave the person out of the run.
+
 ### Leave someone out of a run
 
 1. Choose **Adjust** on the employee's row.

@@ -65,3 +65,16 @@ export function removeSection(data, id, files = null) {
   }
   data.sections = data.sections.filter((x) => x.id !== id);
 }
+
+// The records an account made or is on, in words: an account with any is disabled, never deleted, so the
+// records keep who made them (Users & access and the Admin panel). trail: the audit log's entries.
+export function accountRecords(d, u, trail) {
+  return [
+    [d.enrollments.some((e) => e.studentId === u.id), 'enrollment records'],
+    [d.academicRecords.some((r) => r.studentId === u.id), 'an academic record'],
+    [d.sections.some((s) => s.teacherId === u.id), 'sections'],
+    [d.finAudit.some((e) => e.byId === u.id), 'Finance records'],
+    [d.auditLog.some((e) => e.byId === u.id), 'Academic records'],
+    [trail.some((e) => e.actorId === u.id && ['change', 'account', 'access', 'session', 'data'].includes(e.kind)), 'changes in the audit trail'],
+  ].filter(([yes]) => yes).map(([, what]) => what);
+}

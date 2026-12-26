@@ -262,8 +262,9 @@ export async function dashboardView(el, params, query) {
       b.disabled = true;
       try {
         // what this side sheet showed: the server refuses (409) when the request changed since (hris-leave.js checkSeen)
-        await api.post(`/api/hris/requests/${r.id}/approve`, { expect: { status: 'pending', startDate: r.startDate, endDate: r.endDate, days: r.days, ...(r.kind === 'merf' ? { entries: r.entries } : { typeName: r.typeName }) } });
+        const saved = await api.post(`/api/hris/requests/${r.id}/approve`, { expect: { status: 'pending', startDate: r.startDate, endDate: r.endDate, days: r.days, ...(r.kind === 'merf' ? { entries: r.entries } : { typeName: r.typeName }) } });
         lastDone = `Approved ${requestWords(r)} · ${doneEffect(r)}.`;
+        if (saved.warning) lastDone += ` ${saved.warning}`; // days already paid: the payslips stay
         changed = true;
         layers?.close(); // onClose draws the page again once the side sheet's step has gone
       } catch (err) {

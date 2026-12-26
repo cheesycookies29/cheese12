@@ -503,6 +503,7 @@ export function registerAppointmentRoutes(route, ctx, h) {
     if (appt.confirmed) fail('This appointment is already confirmed.');
     if (!currentPaper(appt, 'appointment')) fail('Issue the appointment form first.');
     const { a, o } = applicationFor(user, appt.applicationId);
+    if (a.status !== 'selected') fail('The application is no longer Selected, so the appointment cannot be confirmed. If the outcome was changed by mistake, set it to Selected again; otherwise cancel the papers.');
     if (filledOn(o) >= (o.vacancies || 1)) fail(`All ${o.vacancies || 1} vacanc${(o.vacancies || 1) === 1 ? 'y' : 'ies'} of this opening are filled.`);
     const f = appt.fields;
     const at = iso();
