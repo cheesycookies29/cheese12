@@ -96,9 +96,14 @@ export function registerBuiltInChecks(monitor) {
     return { area: 'software', label: 'Disk space', state: free < 5 || d.free < 500e6 ? 'bad' : free < 15 || d.free < 2e9 ? 'warn' : 'ok', detail: `${fmtBytes(d.free)} free of ${fmtBytes(d.total)} (${free}%).` };
   });
 
+  monitor.check('saving', ({ db, audit }) => {
+    if (!db.dir) return null;
+    const f = db.failing || (audit.failing() && { code: audit.failing(), since: null });
+    return { area: 'data', label: 'Saving changes', state: f ? 'bad' : 'ok', detail: f ? `${f.since ? 'The data file' : 'The audit log'} could not be written (${f.code})${f.since ? ` since ${new Date(f.since).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}. People can read, but every change is refused until it can be saved. Check the server's disk.` : 'The last change was saved.' };
+  });
   monitor.check('audit-chain', ({ audit }) => {
     const c = audit.verify();
-    return { area: 'data', label: 'Audit log check', state: c.ok ? 'ok' : 'bad', detail: c.ok ? `Intact: ${c.count.toLocaleString('en-PH')} entries, none changed, removed or reordered.` : `Altered at entry ${c.brokenAt}: the file was edited outside ATLAS. Keep a copy of audit-log.jsonl and investigate.`, href: LINK.audit };
+    return { area: 'data', label: 'Audit log check', state: c.ok ? 'ok' : 'bad', detail: c.ok ? `Intact: ${c.count.toLocaleString('en-PH')} entries, none changed, removed or reordered.` : `${c.missing ? `${c.missing.toLocaleString('en-PH')} ${c.missing === 1 ? 'entry' : 'entries'} missing after entry ${c.brokenAt - 1}` : c.rewritten ? 'Written over while ATLAS was stopped' : `Altered at entry ${c.brokenAt}`}: the file was edited outside ATLAS. Keep a copy of audit-log.jsonl and investigate.`, href: LINK.audit };
   });
   monitor.check('backup', ({ db, monitor: m, now }) => {
     if (!db.dir) return null;

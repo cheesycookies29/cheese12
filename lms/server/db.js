@@ -209,6 +209,7 @@ export function emptyData() {
     finAttachments: [], finRouting: [], // files on Finance documents (the files themselves: data/finance-files, encrypted) and their routing log (server/finance-routing.js)
     finAudit: [], // who did what in Finance
     pdfSignatures: [], // PDF Studio's signature records: who signed which file (its SHA-256), for Verify a signed PDF
+    auditSeal: null, // { seq, hash } of the audit log's last entry (server/audit.js): entries taken off its end are noticed
     auditDemo: [], // the demo school's sample audit trail (the real one is in audit-log.jsonl, server/audit.js)
     chatThreads: [], // Chat: conversations (one to one, groups, classes, office help desks; server/chat.js)
     chatMessages: [], // Chat: their messages
@@ -330,18 +331,19 @@ export function writeJsonFile(file, data, mode = 0o640) {
       piece = '';
     }
     writeAll(fd, `${piece}}`);
+    fs.fsyncSync(fd); // on the disk before it takes the data file's name: a power cut leaves the old file or the new one
   } finally {
     fs.closeSync(fd);
   }
 }
 // A backup to download: the store written the same way to a file of its own, readable by ATLAS only,
 // beside the data (or in the system's temporary folder), which the download then sends and deletes.
-export function writeBackupFile(db) {
+export function writeBackupFile(db, data = db.data) {
   const dir = db.dir || os.tmpdir();
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `backup-${randomUUID()}.json.tmp`);
   try {
-    writeJsonFile(file, db.data, 0o600);
+    writeJsonFile(file, data, 0o600);
   } catch (err) {
     fs.rmSync(file, { force: true });
     throw err;
@@ -354,9 +356,36 @@ export function writeBackupFile(db) {
 // million characters) is the same JSON object read one collection at a time: the bytes of each value
 // are found and parsed on their own. Older files, indented or not, read either way.
 const WHOLE_MAX = 256 * 1024 * 1024;
+// A file that cannot be read as JSON says so without quoting it: Node's own error carries the file's text,
+// and the message goes to the server's log.
 export function readJsonFile(file, { wholeMax = WHOLE_MAX } = {}) {
-  if (fs.statSync(file).size <= wholeMax) return JSON.parse(fs.readFileSync(file, 'utf8'));
-  return parseObjectByValue(fs.readFileSync(file));
+  try {
+    if (fs.statSync(file).size <= wholeMax) return JSON.parse(fs.readFileSync(file, 'utf8'));
+    return parseObjectByValue(fs.readFileSync(file));
+  } catch (err) {
+    if (err instanceof SyntaxError) throw new SyntaxError(`${path.basename(file)} is damaged: it is not complete JSON.`);
+    throw err;
+  }
+}
+// The newest copy of the data beside it (nightly, before an update, before a restore), to name when the
+// data file cannot be read.
+function newestCopy(dir) {
+  try {
+    const folder = path.join(dir, 'backups');
+    const files = fs.readdirSync(folder).filter((f) => /^db-.*\.json$/.test(f)).map((f) => ({ f, at: fs.statSync(path.join(folder, f)).mtimeMs }));
+    return files.length ? path.join(folder, files.sort((a, b) => b.at - a.at)[0].f) : null;
+  } catch {
+    return null;
+  }
+}
+function readDataFile(file) {
+  try {
+    return readJsonFile(file);
+  } catch (err) {
+    if (!(err instanceof SyntaxError)) throw err;
+    const copy = newestCopy(path.dirname(file));
+    throw Object.assign(new Error(`The data file ${file} is damaged, so ATLAS did not start. ${copy ? `The newest copy is ${copy}: keep the damaged file aside, put this copy in its place and start ATLAS again.` : 'No copy was found in the backups folder beside it.'}`), { code: 'DATA_FILE_DAMAGED' });
+  }
 }
 const isSpace = (c) => c === 0x20 || c === 0x0a || c === 0x0d || c === 0x09;
 const notJson = () => {
@@ -415,9 +444,11 @@ function parseObjectByValue(buf) {
 
 // saveSoon(): for changes that may wait a few seconds and that losing in a crash costs little (the
 // time of a sign-in, a notification marked read). Calls within SAVE_SOON_MS make one save; a full
-// save() meanwhile covers them. flush() saves now if one is waiting (ATLAS calls it when it stops).
+// save() meanwhile covers them. saveLater() is the same for what may wait minutes (where the audit log
+// ends). flush() saves now if one is waiting (ATLAS calls it when it stops).
 export const SAVE_SOON_MS = 5000;
-function soonSaver(db, ms) {
+export const SAVE_LATER_MS = 10 * 60 * 1000;
+function waitingSave(run, ms) {
   let timer = null;
   const cancel = () => {
     if (timer) clearTimeout(timer);
@@ -425,30 +456,60 @@ function soonSaver(db, ms) {
   };
   return {
     cancel,
-    saveSoon() {
+    waiting: () => Boolean(timer),
+    start() {
       if (timer) return;
       timer = setTimeout(() => {
         timer = null;
-        try {
-          db.save();
-        } catch (err) {
-          console.error('  Could not save the data file:', err.message);
-        }
+        run();
       }, ms);
       timer.unref?.();
-    },
-    flush() {
-      if (!timer) return;
-      cancel();
-      db.save();
     },
   };
 }
 
-export function openDb(file, { soonMs = SAVE_SOON_MS } = {}) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  let data = normalize(fs.existsSync(file) ? readJsonFile(file) : emptyData());
+// What people are told when the server cannot write the data file.
+const FULL = new Set(['ENOSPC', 'EDQUOT']);
+export function cannotSave(code) {
+  return Object.assign(new Error(`ATLAS could not save this${FULL.has(code) ? ': the server\'s disk is full' : ''}. Nothing was changed. Tell the person who looks after the server, and try again later.`), { status: 503, saveFailed: true });
+}
 
+// While the data cannot be saved, a save is tried again at most this often.
+const RETRY_MS = 5000;
+export function openDb(file, { soonMs = SAVE_SOON_MS, laterMs = SAVE_LATER_MS, retryMs = RETRY_MS } = {}) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  let data = normalize(fs.existsSync(file) ? readDataFile(file) : emptyData());
+
+  // Written to a temporary file, then renamed over the data file: a crash mid-save leaves the last
+  // complete file in place.
+  const write = () => {
+    db.generation += 1;
+    soon.cancel(); // this save covers a waiting saveSoon
+    later.cancel();
+    const tmp = `${file}.tmp`;
+    try {
+      writeJsonFile(tmp, data, 0o640); // not readable by other accounts on the computer
+      fs.renameSync(tmp, file);
+    } catch (err) {
+      try {
+        fs.rmSync(tmp, { force: true }); // half a file on a full disk only takes room
+      } catch {}
+      if (!db.failing) console.error(`  Could not save the data file (${err.code || err.message}). Changes are refused until it can be saved.`);
+      db.failing = { since: db.failing?.since || new Date().toISOString(), code: err.code || 'ERROR', triedAt: Date.now() };
+      throw err;
+    }
+    if (db.failing) console.log('  The data file is saved again.');
+    db.failing = null;
+  };
+  // A save that nobody is waiting for: what it holds stays in memory and is saved later.
+  const quietly = () => {
+    try {
+      write();
+      return true;
+    } catch {
+      return false;
+    }
+  };
   const db = {
     dir: path.dirname(file),
     file, // the data file itself (the Security monitor shows its size and checks its permissions)
@@ -458,23 +519,40 @@ export function openDb(file, { soonMs = SAVE_SOON_MS } = {}) {
     // How many times the data was saved (or replaced): a Finance request that failed puts the books back
     // only when nothing was saved since it started (server/api.js).
     generation: 0,
+    failing: null, // { since, code } while the data file cannot be written
+    rollbacks: 0, // how many times a change was dropped because it could not be saved
+    onRollback: null, // called after one (server/api.js: what is worked out from the data)
     replace(next) {
       data = normalize(next);
       db.save();
     },
-    // Written to a temporary file, then renamed over the data file: a crash mid-save leaves the last
-    // complete file in place.
+    // A change that cannot be saved is not kept either: every change is saved as it is made, so the data
+    // file holds the data as it was before this one, and it is read again.
     save() {
-      db.generation += 1;
-      soon.cancel(); // this save covers a waiting saveSoon
-      const tmp = `${file}.tmp`;
-      writeJsonFile(tmp, data, 0o640); // not readable by other accounts on the computer
-      fs.renameSync(tmp, file);
+      try {
+        write();
+      } catch (err) {
+        if (!fs.existsSync(file)) throw err; // the very first save: there is nothing to go back to
+        data = normalize(readDataFile(file));
+        db.rollbacks += 1;
+        db.onRollback?.();
+        throw cannotSave(err.code);
+      }
     },
-    saveSoon: () => soon.saveSoon(),
-    flush: () => soon.flush(),
+    // While saving fails: tries again (not more often than retryMs). True when the data can be saved.
+    trySave() {
+      if (!db.failing) return true;
+      if (Date.now() - db.failing.triedAt < retryMs) return false;
+      return quietly();
+    },
+    saveSoon: () => soon.start(),
+    saveLater: () => later.start(),
+    flush() {
+      if (soon.waiting() || later.waiting()) quietly();
+    },
   };
-  const soon = soonSaver(db, soonMs);
+  const soon = waitingSave(quietly, soonMs);
+  const later = waitingSave(quietly, laterMs);
   if (!fs.existsSync(file)) db.save();
   return db;
 }
@@ -495,7 +573,12 @@ export function memoryDb(initial = emptyData()) {
     save() {
       db.generation += 1;
     },
+    failing: null,
+    rollbacks: 0,
+    onRollback: null,
+    trySave: () => true,
     saveSoon() {},
+    saveLater() {},
     flush() {},
   };
   return db;

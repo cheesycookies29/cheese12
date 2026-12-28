@@ -45,6 +45,26 @@ export function checkStructure(body) {
   return body;
 }
 
+// A backup read from a file (server/restore-files.js): the same keys left out and the same kind of object, but
+// as many records as a school has.
+export function cleanLoaded(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) bad('Not a JSON object.');
+  const stack = [[data, 0]];
+  while (stack.length) {
+    const [v, depth] = stack.pop();
+    if (depth > 40) bad('Nested too deeply.');
+    if (Array.isArray(v)) {
+      for (const x of v) if (x !== null && typeof x === 'object') stack.push([x, depth + 1]);
+      continue;
+    }
+    for (const k of Object.getOwnPropertyNames(v)) {
+      if (PROTO_KEYS.has(k)) delete v[k];
+      else if (v[k] !== null && typeof v[k] === 'object') stack.push([v[k], depth + 1]);
+    }
+  }
+  return data;
+}
+
 // ----- Field types -----
 // Every field is optional (the handler says which it needs); null passes through as null.
 export const t = {

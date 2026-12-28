@@ -3,6 +3,7 @@
 // pages you pin to Quick access. Routes under /api/me/ are for whoever is signed in, in any ATLAS
 // system; the /api/system/users/:id/… ones are for administrators.
 import fs from 'node:fs';
+import { asideOf, setAside, takeBack, sweepAside } from './set-aside.js';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { HttpError } from './util.js';
@@ -50,6 +51,7 @@ export function sniffImage(buf) {
 export function createAvatarStore(dir) {
   const folder = dir ? path.join(dir, 'avatars') : null;
   const memory = new Map();
+  const aside = folder && asideOf(folder);
   const fileOf = (id) => {
     if (!UUID.test(String(id))) return null;
     return path.join(folder, id);
@@ -81,6 +83,14 @@ export function createAvatarStore(dir) {
       } catch {}
       return true;
     },
+    // At a restore (server/set-aside.js): a picture no account names is kept 30 days, and comes back with its account.
+    setAside(id) {
+      const f = folder && fileOf(id);
+      if (f) setAside(aside, id, f);
+      else memory.delete(id);
+    },
+    takeBack: (id) => Boolean(folder && fileOf(id) && takeBack(aside, id, fileOf(id))),
+    sweepAside: () => (folder ? sweepAside(aside) : 0),
     ids() {
       if (!folder) return [...memory.keys()];
       try {
@@ -125,11 +135,13 @@ export function deviceOf(agent = '') {
 // After a restore or a removal: keep a picture reference only when its file is on this server and is
 // that picture's type, and give each file to one account only (CORE 0.32.1); delete files no
 // account names any more.
-export function tidyAvatars(data, store) {
+// restoring: files no account names are set aside, and an account's own come back from there.
+export function tidyAvatars(data, store, { restoring = false } = {}) {
   const owned = new Set();
   for (const u of data.users) {
     const a = u.avatar;
     if (a) {
+      if (restoring) store.takeBack(a.id);
       const bytes = UUID.test(String(a.id)) && AVATAR_TYPES.includes(a.type) && !owned.has(a.id) ? store.read(a.id) : null;
       if (bytes && sniffImage(bytes) === a.type && typeof a.at === 'string' && a.at.length <= 40) {
         owned.add(a.id);
@@ -160,7 +172,7 @@ export function tidyAvatars(data, store) {
       }
     }
   }
-  for (const id of store.ids()) if (!owned.has(id)) store.remove(id);
+  for (const id of store.ids()) if (!owned.has(id)) (restoring ? store.setAside(id) : store.remove(id));
 }
 
 // deps: { db, sides, avatars (the store), record (audit), systemsFor(user) => [{ id, name, url, status }] }

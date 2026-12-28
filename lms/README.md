@@ -359,6 +359,8 @@ lms/
   public/finance/, public/js/finance/, public/css/finance.css  the Finance app and its printable forms
   docs/FINANCE-PLAN.md   ATLAS Finance: research, compliance and what to confirm before going live
   server/system.js       System → Users & Access and Audit log (administrators only), as in CORE ERP
+  server/restore-files.js where a restore's file comes from: sent in pieces, or a copy on the server
+  server/set-aside.js    files a restore leaves without a record, kept 30 days so it can be undone
   server/audit.js        the audit trail: sign-ins, failed sign-ins, changes and refusals, with the Settings, Finance and Academic logs
   public/js/system/      the System pages, shown in the sidebar of the Admin panel, People, Academic and Finance
   server/sso.js          single sign-on with Keycloak (OpenID Connect, PKCE, ID token checks)

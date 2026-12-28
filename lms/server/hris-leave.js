@@ -80,10 +80,26 @@ export function offeredTo(data, employeeId, type) {
   return access ? access.offered : type.appliesTo !== 'selected';
 }
 
+// Everyone's attendance in one pass: id => that employee's entries. For a payroll run or a list of balances,
+// where looking through every entry again for each person held the server up for seconds.
+export function entriesByEmployee(data) {
+  const map = new Map();
+  for (const e of data.timeEntries) {
+    const id = e.employeeId;
+    const own = map.get(id);
+    if (own) own.push(e);
+    else map.set(id, [e]);
+  }
+  return (id) => map.get(id) || [];
+}
+
 // Credits, adjustments, used and pending days per leave type for one employee and calendar year.
 // Used days are counted from leave entries in the DTR, so leave recorded by HR counts too.
-export function leaveBalances(data, employeeId, year) {
+// entries: the person's own attendance, from entriesByEmployee, when many people are worked out at once.
+export function leaveBalances(data, employeeId, year, entries = data.timeEntries) {
   const y = String(year);
+  const usedDays = new Map(); // leave type → days
+  for (const e of entries) if (e.employeeId === employeeId && e.type === 'leave' && e.date.startsWith(y)) usedDays.set(e.leaveTypeId, (usedDays.get(e.leaveTypeId) || 0) + 1);
   const emp = data.employees.find((e) => e.id === employeeId);
   return data.leaveTypes.map((t) => {
     const override = data.leaveCredits.find((c) => c.employeeId === employeeId && c.year === Number(year) && c.leaveTypeId === t.id);
@@ -91,7 +107,7 @@ export function leaveBalances(data, employeeId, year) {
     const adjusted = data.leaveAdjustments
       .filter((a) => a.employeeId === employeeId && a.year === Number(year) && a.leaveTypeId === t.id)
       .reduce((sum, a) => sum + a.days, 0);
-    const used = data.timeEntries.filter((e) => e.employeeId === employeeId && e.type === 'leave' && e.leaveTypeId === t.id && e.date.startsWith(y)).length;
+    const used = usedDays.get(t.id) || 0;
     const pending = data.requests
       .filter((r) => r.employeeId === employeeId && r.status === 'pending' && r.kind === 'leave' && r.leaveTypeId === t.id && r.startDate.startsWith(y))
       .reduce((a, r) => a + r.days, 0);
@@ -371,10 +387,11 @@ export function registerLeaveRoutes(route, ctx, { linkedEmployee, employeeIn, ca
   // ----- Credits and balances -----
   route('GET', '/api/hris/leave-balances', 'hris:leave.manage', ({ query, campusId }) => {
     const year = Number(query.year) || thisYear();
+    const entriesOf = entriesByEmployee(data());
     return campusEmployees(campusId)
       .filter((e) => e.status === 'Active')
       .sort((a, b) => a.lastName.localeCompare(b.lastName))
-      .map((e) => ({ employeeId: e.id, employeeNo: e.employeeNo, name: `${e.lastName}, ${e.firstName}`, department: e.department || '', balances: leaveBalances(data(), e.id, year) }));
+      .map((e) => ({ employeeId: e.id, employeeNo: e.employeeNo, name: `${e.lastName}, ${e.firstName}`, department: e.department || '', balances: leaveBalances(data(), e.id, year, entriesOf(e.id)) }));
   });
   route('PUT', '/api/hris/leave-credits', 'hris:leave.adjust', ({ body, user, campusId }) => {
     const year = Number(body.year);

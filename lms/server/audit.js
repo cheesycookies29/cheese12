@@ -5,7 +5,8 @@
 // Kept as CORE ERP keeps its audit log (server/audit.js at the repository root): appended to
 // audit-log.jsonl beside the data file, a file of its own, so restoring a backup or removing the demo
 // school never rewrites it. Each entry carries a number and the hash of the one before, so an edited,
-// removed or reordered line breaks the chain, and Finance's audit log page says so.
+// removed or reordered line breaks the chain, and the Audit log page says so. The data file keeps the number
+// and hash of the last entry (auditSeal), so entries taken off the end are noticed too.
 //
 // The trail shown to administrators also brings in the logs each system already keeps, so there is
 // one place to look: the Settings center's history (settingsLog, with old and new values), Finance's
@@ -54,42 +55,218 @@ export function describeRoute(method, pattern) {
   return `${VERB[method] || method} · ${fixed.map(words).join(' › ') || 'record'}`;
 }
 
+// The newest entries are kept to hand (the page, its filters and its CSV); older ones stay in the file, which
+// is always checked whole. The file is read in pieces: a log of many years does not fit in one string.
+const MEMORY_MAX = 100000;
+const PIECE_BYTES = 1 << 20;
+
+// One person's refusals: written in full up to these, then counted in one entry when the time is over, so an
+// account that keeps asking cannot fill the disk.
+const REFUSED_MS = 5 * 60 * 1000;
+const REFUSED_SAME = 5;
+const REFUSED_ALL = 30;
+
+// Reads the file line by line. line(text, start): start is where it begins in the file; returns the bytes
+// after the last line's end (an entry cut short), or 0.
+function eachLine(file, pieceBytes, line) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const buf = Buffer.alloc(pieceBytes);
+    let rest = [];
+    let restBytes = 0;
+    let at = 0; // where `rest` begins
+    for (let n; (n = fs.readSync(fd, buf, 0, buf.length, null)) > 0;) {
+      let from = 0;
+      for (let i; (i = buf.subarray(0, n).indexOf(0x0a, from)) !== -1; from = i + 1) {
+        line(Buffer.concat([...rest, buf.subarray(from, i)]).toString('utf8'), at);
+        at += restBytes + i - from + 1;
+        rest = [];
+        restBytes = 0;
+      }
+      if (from < n) {
+        rest.push(Buffer.from(buf.subarray(from, n)));
+        restBytes += n - from;
+      }
+    }
+    return { tail: restBytes ? Buffer.concat(rest).toString('utf8') : '', tailBytes: restBytes, tailAt: at };
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+// The chain, one line at a time: the first place where it breaks, and what earlier starts found and wrote
+// down in it (`gap`: entries missing from the end, or a log written over).
+function chain(sealAt = 0) {
+  let prev = '';
+  let seq = 0;
+  let broken = null;
+  let gap = null;
+  let hashAtSeal = null;
+  return {
+    add(text) {
+      if (broken) return;
+      let e;
+      try {
+        e = JSON.parse(text);
+      } catch {
+        broken = { ok: false, count: seq, brokenAt: seq + 1, at: null };
+        return;
+      }
+      const { hash, ...rest } = e;
+      if (e.prev !== prev || e.seq !== seq + 1 || hashOf(prev, rest) !== hash) {
+        broken = { ok: false, count: seq, brokenAt: e.seq ?? seq + 1, at: e.at || null };
+        return;
+      }
+      prev = hash;
+      seq = e.seq;
+      if (seq === sealAt) hashAtSeal = hash;
+      if (e.gap && !gap) gap = { ok: false, count: seq, brokenAt: e.seq, at: e.at, ...(e.gap.rewritten ? { rewritten: true } : { missing: e.gap.missing }) };
+    },
+    fits: (text) => {
+      try {
+        const { hash, ...rest } = JSON.parse(text);
+        return !broken && rest.prev === prev && rest.seq === seq + 1 && hashOf(prev, rest) === hash;
+      } catch {
+        return false;
+      }
+    },
+    // seal: { seq, hash } the last entry known to be written. The file must reach it, unchanged.
+    result(seal) {
+      if (broken) return broken;
+      if (gap) return { ...gap, count: seq };
+      if (seal?.seq > seq) return { ok: false, count: seq, brokenAt: seq + 1, at: null, missing: seal.seq - seq };
+      if (seal?.seq && hashAtSeal !== seal.hash) return { ok: false, count: seq, brokenAt: seal.seq, at: null, rewritten: true };
+      return { ok: true, count: seq };
+    },
+  };
+}
+
 // db: the database (its folder holds the file; in memory in tests). Returns { record, entries,
 // verify, file }.
 // onRecord(entry): told of each new entry (the Security monitor counts sign-ins and failures).
-export function createAudit(db, { onRecord = null } = {}) {
+export function createAudit(db, { onRecord = null, pieceBytes = PIECE_BYTES, memoryMax = MEMORY_MAX } = {}) {
   const file = db.dir ? path.join(db.dir, AUDIT_FILE) : null;
-  const entries = []; // oldest first, as in the file
-  if (file && fs.existsSync(file)) {
-    for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
-      if (!line.trim()) continue;
-      try {
-        entries.push(JSON.parse(line));
-      } catch {
-        // a damaged line: verify() reports where the chain breaks
-      }
-    }
-  }
-  let last = entries.length ? { seq: entries.at(-1).seq || entries.length, hash: entries.at(-1).hash || '' } : { seq: 0, hash: '' };
-  // verify() re-reads the whole file to detect an edit made outside ATLAS. The audit page loads it
-  // on every visit, so the result is cached and only recomputed when the file has actually changed on
-  // disk since the last check (its size or modified time differs from what we recorded). Our own
-  // appends update the record, so a run of page loads with no outside edit each cost only a stat().
+  const entries = []; // oldest first, as in the file: the newest memoryMax of them
+  let older = 0; // how many more are only in the file
+  const keep = (entry) => {
+    entries.push(entry);
+    if (file && entries.length > memoryMax * 1.1) older += entries.splice(0, entries.length - memoryMax).length;
+  };
   const statOf = () => { try { const s = fs.statSync(file); return { size: s.size, mtimeMs: s.mtimeMs }; } catch { return null; } };
   let cache = null; // the last verify() result
   let cacheStat = null; // the file's size + mtime when `cache` was computed
+  let last = { seq: 0, hash: '' }; // the newest entry
+  // Where the file ends (its last entry), kept in the data file too: entries taken off the end while ATLAS is
+  // stopped are noticed at the next start.
+  let written = last;
+  const seal = () => {
+    db.data.auditSeal = written.seq ? { ...written } : null;
+  };
+
+  // ----- Writing -----
+  // An entry that cannot be written (a full disk) waits here and goes in with the next one; changes are refused
+  // meanwhile (server/api.js). What a failed try left at the end of the file is cut off first.
+  let waiting = [];
+  let goodSize = 0;
+  let torn = false;
+  let failure = null;
+  function flush() {
+    if (!file || !waiting.length) return true;
+    const goodBefore = cache && cacheStat && sameStat(cacheStat, statOf());
+    try {
+      if (torn && (statOf()?.size ?? 0) > goodSize) fs.truncateSync(file, goodSize);
+      const fd = fs.openSync(file, 'a', 0o640);
+      try {
+        const bytes = Buffer.from(waiting.map((e) => `${JSON.stringify(e)}\n`).join(''), 'utf8');
+        for (let at = 0; at < bytes.length;) at += fs.writeSync(fd, bytes, at, bytes.length - at);
+        fs.fsyncSync(fd); // before the data file says that the log reaches this entry
+      } finally {
+        fs.closeSync(fd);
+      }
+    } catch (err) {
+      torn = true;
+      if (!failure) console.error(`  Could not write the audit log (${err.code || err.message}). Changes are refused until it can be written.`);
+      failure = err;
+      return false;
+    }
+    torn = false;
+    failure = null;
+    waiting = [];
+    written = { ...last };
+    goodSize = statOf()?.size ?? 0;
+    seal();
+    db.saveLater?.();
+    // If the file was untouched from outside right up to this entry, the last check still holds: the next
+    // verify() does not read the whole file again.
+    if (goodBefore) {
+      if (cache.ok) cache = { ok: true, count: written.seq };
+      cacheStat = statOf();
+    } else {
+      cache = null;
+      cacheStat = null;
+    }
+    return true;
+  }
   const append = (fields) => {
     const entry = { seq: last.seq + 1, ...fields, prev: last.hash };
     entry.hash = hashOf(last.hash, entry);
-    const goodBefore = file && cache?.ok && cacheStat && sameStat(cacheStat, statOf());
-    if (file) fs.appendFileSync(file, `${JSON.stringify(entry)}\n`, { mode: 0o640 });
-    entries.push(entry);
+    keep(entry);
     last = { seq: entry.seq, hash: entry.hash };
-    // If the chain was intact and untouched from outside right up to this append, extend the cached
-    // result instead of forcing the next verify() to re-read the whole file; otherwise clear it.
-    if (file) { if (goodBefore) { cache = { ok: true, count: entry.seq }; cacheStat = statOf(); } else { cache = null; cacheStat = null; } }
+    if (file) {
+      waiting.push(entry);
+      flush();
+    } else written = last;
     return entry;
   };
+  const note = (action, detail, gap = null) => append({
+    id: randomUUID(), at: new Date().toISOString(), kind: 'data', system: 'system', action, actorId: null, actor: 'ATLAS', actorRole: '',
+    targetId: null, target: '', targetUser: false, ip: '', agent: '', outcome: gap ? 'failed' : 'ok', detail, changes: [], ...(gap ? { gap } : {}),
+  });
+
+  // ----- At start-up: the file is read once, its chain checked on the way -----
+  if (file) {
+    const known = db.data.auditSeal;
+    const c = chain(known?.seq);
+    let cut = null;
+    if (fs.existsSync(file)) {
+      const take = (text) => {
+        if (!text.trim()) return;
+        c.add(text);
+        try {
+          const e = JSON.parse(text);
+          keep(e);
+          last = { seq: e.seq || last.seq + 1, hash: e.hash || '' };
+        } catch {
+          // a damaged line: verify() reports where the chain breaks
+        }
+      };
+      const { tail, tailBytes, tailAt } = eachLine(file, pieceBytes, take);
+      if (tailBytes) {
+        // The last write did not finish (a full disk, a power cut): a whole entry gets its line end, half of one goes.
+        if (c.fits(tail)) {
+          take(tail);
+          fs.appendFileSync(file, '\n');
+        } else {
+          fs.truncateSync(file, tailAt);
+          cut = tailBytes;
+        }
+      }
+      goodSize = statOf()?.size ?? 0;
+    }
+    written = { ...last };
+    cache = c.result(known);
+    cacheStat = statOf();
+    const found = !cache.ok && known?.seq && (cache.missing || cache.rewritten) && !cache.at ? cache : null;
+    if (cut) note('Audit log: an entry cut short was taken off the end', `The last write did not finish (${cut} bytes). The entries before it are as they were.`);
+    if (found?.missing) note(`Audit log: ${found.missing} ${found.missing === 1 ? 'entry is' : 'entries are'} missing from the end`, `The log reached entry ${known.seq}; the file ended at entry ${found.count}.`, { missing: found.missing });
+    if (found?.rewritten) note('Audit log: the file was written over while ATLAS was stopped', `Entry ${known.seq} is not the one ATLAS wrote.`, { rewritten: true });
+    if (found) {
+      cache = null; // read again, now with what was found in it
+      db.save();
+    }
+    seal();
+  }
+
   // A trail kept inside the data file by an earlier ATLAS moves into the file, once; its demo
   // entries stay with the demo school (auditDemo).
   if (Array.isArray(db.data.auditTrail)) {
@@ -103,71 +280,101 @@ export function createAudit(db, { onRecord = null } = {}) {
     db.save();
   }
   const text = (v, n) => String(v ?? '').slice(0, n);
+  // e: { kind, action, system, actor (a user or null), target (a user, or { id, name }), targetName,
+  // ip, agent, outcome, detail, changes: [{ field, from, to }] }
+  function record(e) {
+    const actor = e.actor || null;
+    const target = e.target || null;
+    const entry = append({
+      id: randomUUID(),
+      at: new Date().toISOString(),
+      kind: e.kind || 'change',
+      system: e.system || 'home',
+      action: text(e.action, 200),
+      actorId: actor?.id || null,
+      actor: actor ? actor.name : '',
+      actorRole: actor?.role || '',
+      targetId: target?.id || null,
+      target: target ? text(target.name || target.username, 160) : text(e.targetName, 160),
+      targetUser: Boolean(target?.username), // the target is an account (Control links to it)
+      ip: text(e.ip, 64),
+      agent: text(e.agent, 160),
+      outcome: e.outcome || 'ok',
+      detail: text(e.detail, 400),
+      changes: (Array.isArray(e.changes) ? e.changes : []).slice(0, 60).map((c) => ({ field: text(c.field, 120), from: text(c.from, 200), to: text(c.to, 200) })),
+    });
+    try {
+      onRecord?.(entry);
+    } catch {
+      // the monitor never stops an entry from being written
+    }
+    return entry;
+  }
+
+  // ----- Refusals -----
+  const refusals = new Map(); // person → { since, written, same: action → how many, counted: action → how many, last }
+  function settle(id, w) {
+    refusals.delete(id);
+    const n = [...w.counted.values()].reduce((a, b) => a + b, 0);
+    if (!n) return;
+    const top = [...w.counted].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([action, k]) => `${action.replace(/^Refused: /, '')}: ${k.toLocaleString('en-PH')}`);
+    record({ ...w.last, action: `${n.toLocaleString('en-PH')} more refused ${n === 1 ? 'request' : 'requests'}`, detail: `Within ${Math.round(REFUSED_MS / 60000)} minutes · ${top.join(' · ')}${w.counted.size > 8 ? ' · and others' : ''}` });
+  }
+  function settleRefusals(now = Date.now()) {
+    for (const [id, w] of [...refusals]) if (now - w.since >= REFUSED_MS) settle(id, w);
+  }
+  if (file) setInterval(() => settleRefusals(), 60000).unref?.();
+  // Someone signed in asked for something their account may not do (e.actor: always given).
+  function refused(e) {
+    const id = e.actor.id;
+    const now = Date.now();
+    let w = refusals.get(id);
+    if (w && now - w.since >= REFUSED_MS) {
+      settle(id, w);
+      w = null;
+    }
+    if (!w) refusals.set(id, (w = { since: now, written: 0, same: new Map(), counted: new Map(), last: null }));
+    const entry = { kind: 'refused', outcome: 'refused', ...e };
+    w.last = entry;
+    const n = (w.same.get(e.action) || 0) + 1;
+    w.same.set(e.action, n);
+    if (n <= REFUSED_SAME && w.written < REFUSED_ALL) {
+      w.written++;
+      record(entry);
+    } else w.counted.set(e.action, (w.counted.get(e.action) || 0) + 1);
+  }
+
   return {
     file,
-    // e: { kind, action, system, actor (a user or null), target (a user, or { id, name }), targetName,
-    // ip, agent, outcome, detail, changes: [{ field, from, to }] }
-    record(e) {
-      const actor = e.actor || null;
-      const target = e.target || null;
-      const entry = append({
-        id: randomUUID(),
-        at: new Date().toISOString(),
-        kind: e.kind || 'change',
-        system: e.system || 'home',
-        action: text(e.action, 200),
-        actorId: actor?.id || null,
-        actor: actor ? actor.name : '',
-        actorRole: actor?.role || '',
-        targetId: target?.id || null,
-        target: target ? text(target.name || target.username, 160) : text(e.targetName, 160),
-        targetUser: Boolean(target?.username), // the target is an account (Control links to it)
-        ip: text(e.ip, 64),
-        agent: text(e.agent, 160),
-        outcome: e.outcome || 'ok',
-        detail: text(e.detail, 400),
-        changes: (Array.isArray(e.changes) ? e.changes : []).slice(0, 60).map((c) => ({ field: text(c.field, 120), from: text(c.from, 200), to: text(c.to, 200) })),
-      });
-      try {
-        onRecord?.(entry);
-      } catch {
-        // the monitor never stops an entry from being written
-      }
-      return entry;
-    },
+    record,
+    refused,
+    settleRefusals,
+    flush, // true when every entry is in the file
+    failing: () => failure?.code || null,
+    reseal: seal, // the data was replaced or read again: where the log ends is this server's own
     entries: () => entries,
+    older: () => older,
     count: () => last.seq,
-    // Re-computes the chain from the file: ok when no entry was changed, removed or reordered.
-    // The result is cached and only recomputed when the file changed on disk since the last call.
+    // Re-computes the chain from the file: ok when no entry was changed, removed (from the end too) or reordered.
+    // The file is read again only when it changed on disk since the last check from outside ATLAS.
     verify() {
-      if (file) {
-        const now = statOf();
-        if (cache && cacheStat && sameStat(cacheStat, now)) return cache;
-        const r = verifyLines(fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter((l) => l.trim()) : []);
-        cache = r;
-        cacheStat = statOf();
-        return r;
+      const c = chain(written.seq);
+      if (!file) {
+        for (const e of entries) c.add(JSON.stringify(e));
+        return c.result();
       }
-      return verifyLines(entries.map((x) => JSON.stringify(x)));
+      flush();
+      const now = statOf();
+      if (cache && cacheStat && sameStat(cacheStat, now)) return cache;
+      if (now) {
+        const { tail } = eachLine(file, pieceBytes, (line) => line.trim() && c.add(line));
+        if (tail.trim()) c.add(tail);
+      }
+      cache = c.result(written);
+      cacheStat = statOf();
+      return cache;
     },
   };
-  function verifyLines(lines) {
-    let prev = '';
-    let seq = 0;
-    for (const line of lines) {
-      let e;
-      try {
-        e = JSON.parse(line);
-      } catch {
-        return { ok: false, count: seq, brokenAt: seq + 1, at: null };
-      }
-      const { hash, ...rest } = e;
-      if (e.prev !== prev || e.seq !== seq + 1 || hashOf(prev, rest) !== hash) return { ok: false, count: seq, brokenAt: e.seq ?? seq + 1, at: e.at || null };
-      prev = hash;
-      seq = e.seq;
-    }
-    return { ok: true, count: seq };
-  }
 }
 
 // ----- The combined trail, for Finance → Finance audit log -----

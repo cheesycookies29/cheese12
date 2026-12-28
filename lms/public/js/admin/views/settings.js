@@ -1,6 +1,6 @@
 // School details, enrollment rules, student applications; demo data and backups.
 import { api } from '../../api.js';
-import { html, mount, toast, option, formData, confirmDialog, downloadFile, today, trackChanges, pageIndex } from '../../ui.js';
+import { html, mount, toast, option, formData, confirmDialog, downloadFile, today, trackChanges, pageIndex, fmtDateTime, fmtSize } from '../../ui.js';
 import { pageHead, ctx, applyBranding, logoSrc, markSrc, isDark } from '../../shell.js';
 import { userCan } from '/shared/roles.js';
 import { THEMES, themeColors, inkOn, contrast, darkButton } from '/shared/themes.js';
@@ -223,8 +223,34 @@ export async function settingsView(el, params, q = {}) {
   });
 }
 
+// A backup sent in pieces to the server, which reads it from there (a real school's is far larger than one
+// request may be). A piece that does not arrive is sent again. onProgress(0…1); returns the upload's id.
+async function uploadBackup(file, onProgress) {
+  const { id, pieceBytes } = await api.post('/api/admin/restore/uploads', { name: file.name, size: file.size });
+  for (let at = 0; at < file.size;) {
+    const data = await new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result).split(',')[1] || '');
+      r.onerror = () => reject(new Error('The file could not be read.'));
+      r.readAsDataURL(file.slice(at, at + pieceBytes));
+    });
+    for (let attempt = 0; ; attempt++) {
+      try {
+        at = (await api.put(`/api/admin/restore/uploads/${id}`, { at, data })).got;
+        break;
+      } catch (err) {
+        if (attempt >= 4 || (err.status && err.status < 500 && err.status !== 429)) throw err;
+        await new Promise((r) => setTimeout(r, [1000, 3000, 6000, 12000][attempt]));
+      }
+    }
+    onProgress(at / file.size);
+  }
+  return id;
+}
+const COPY_KINDS = { nightly: 'Nightly copy', restore: 'Before a restore', update: 'Before an update', failed: 'From an update that failed', other: 'Copy' };
+
 export async function dataView(el) {
-  const demo = await api.get('/api/admin/demo');
+  const [demo, { copies }] = await Promise.all([api.get('/api/admin/demo'), api.get('/api/admin/restore/copies')]);
   mount(el, html`
     ${pageHead('Demo data & backup')}
     <section class="card"><h2>Demo data</h2>
@@ -244,7 +270,14 @@ export async function dataView(el) {
     </section>
     <section class="card"><h2>Backup</h2>
       <p>Records are stored in <code>data/db.json</code>, and uploaded files (class resources, handed-in work) in <code>data/files/</code>. The download below holds the records only; to keep the files too, copy the whole <code>data</code> folder. The backup includes accounts (passwords as secure hashes), so keep it private. Every download and restore is recorded in the audit trail.</p>
-      <div class="actions"><button class="btn" id="backup">Download backup</button><label class="btn">Restore from backup…<input type="file" id="restore" accept="application/json" hidden /></label></div>
+      <div class="actions"><button class="btn" id="backup">Download backup</button><label class="btn">Restore from backup…<input type="file" id="restore" accept="application/json,.json" hidden /></label></div>
+      <p class="hint" id="restore-progress" role="status" hidden></p>
+      ${copies.length ? html`<h3>Copies on the server</h3>
+        <p>Made each night, before an update and before a restore, and kept for up to 30 days. Restoring the copy made before a restore undoes that restore.</p>
+        <div class="scroll-x"><table class="table">
+          <thead><tr><th>Made</th><th>Kind</th><th class="num">Size</th><th></th></tr></thead>
+          <tbody>${copies.map((c) => html`<tr><td>${fmtDateTime(c.at)}</td><td>${COPY_KINDS[c.kind] || COPY_KINDS.other}</td><td class="num">${fmtSize(c.size)}</td><td class="actions-cell"><button class="btn small" data-copy="${c.name}" aria-label="Restore the copy made ${fmtDateTime(c.at)}">Restore…</button></td></tr>`)}</tbody>
+        </table></div>` : ''}
     </section>`);
   const keptText = (r) => (r.kept?.length ? ` Kept as your own records, because your records use ${r.kept.length === 1 ? 'it' : 'them'}: ${r.kept.join(', ')}.` : '');
   const withMine = (what) => confirmDialog(`${what}, and these records of your own with it? ${demo.inDemo.join('; ')}. They cannot be brought back, except from a backup.`, { title: 'Your own records are in the demo', confirmLabel: 'Remove them too' });
@@ -268,17 +301,35 @@ export async function dataView(el) {
   });
   el.querySelector('#restore').addEventListener('change', async (e) => {
     const file = e.target.files[0];
-    if (!file) return;
+    e.target.value = ''; // the same file can be picked again
+    if (file) restore(`"${file.name}"`, async (say) => ({ upload: await uploadBackup(file, (part) => say(`Sending the backup: ${Math.round(part * 100)}%`)) }));
+  });
+  el.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => {
+    const c = copies.find((x) => x.name === b.dataset.copy);
+    restore(`the copy made ${fmtDateTime(c.at)}`, async () => ({ copy: c.name }));
+  }));
+  // from(say): where the server reads the backup, once the person has confirmed.
+  async function restore(what, from) {
+    if (!(await confirmDialog(`Replace ALL current data with ${what}? The current data is saved on the server first, listed under Copies on the server, and the restore is recorded in the audit trail with the fingerprints of both. The exam page-leave log setting stays as it is now.`, { confirmLabel: 'Restore' }))) return;
+    const progress = el.querySelector('#restore-progress');
+    const say = (text) => {
+      progress.hidden = !text;
+      progress.textContent = text;
+    };
+    const controls = [...el.querySelectorAll('button, #restore')];
+    controls.forEach((b) => { b.disabled = true; });
     try {
-      const data = JSON.parse(await file.text());
-      if (!(await confirmDialog('Replace ALL current data with this backup? The current data is saved on the server first (data/backups), and the restore is recorded in the audit trail with the fingerprints of both. The exam page-leave log setting stays as it is now.', { confirmLabel: 'Restore' }))) return;
-      const r = await api.post('/api/admin/restore', data);
-      toast(r.keptCopy ? `Backup restored. The data before it is kept as ${r.keptCopy}.` : 'Backup restored.');
+      const body = await from(say);
+      say('Restoring. This can take a minute for a large school; ATLAS answers nobody else meanwhile.');
+      const r = await api.post('/api/admin/restore', body);
+      toast(r.keptCopy ? 'Backup restored. The data before it is under Copies on the server.' : 'Backup restored.');
       ctx.reload();
     } catch (err) {
+      say('');
+      controls.forEach((b) => { b.disabled = false; });
       toast(err.message, 'error');
     }
-  });
+  }
 }
 
 // Activity types and how much each counts toward the running grade.

@@ -107,6 +107,8 @@ The server installs whatever is on the branch it follows, once that version's te
 
 The server limits the damage a bad version could do before it is installed: the tests run as the account `nobody`, with none of the server's settings, unable to read ATLAS's data, and without a network where the server allows it. Only a version that passes is installed, and it then runs as the app's own account, which can write only to the data folder.
 
+The updater checks for room on the disk before it stops ATLAS, copies the data once ATLAS has stopped, and puts the previous version back and starts it if anything goes wrong after that. A version that did not start is not tried again until there is a newer one (or `sudo ltdc-lms-update --force`); what it wrote is kept as `backups/db-after-failed-update-<time>.json`. The copies from before the latest ten updates are kept.
+
 The updater itself (`/usr/local/sbin/ltdc-lms-update`) is **not** replaced by updates, because it runs as root: a new updater is installed only when someone runs `upgrade-server.sh` on the server (next section).
 
 ### Updates from GitHub, with the result shown (optional)
@@ -222,9 +224,11 @@ At Cloudflare, the school's DNS record still points at the server; delete it the
 
 ## Backups and restoring
 
-- **Every night at 2:15 AM** a copy of the data file goes to `/opt/ltdc-lms/data/backups/` (30 days kept), uploaded files are mirrored there at 2:20 AM, and the audit log (`audit-log.jsonl`, kept apart from the data) is copied at 2:25 AM. A server set up before this runs `sudo bash /opt/ltdc-lms/deploy/aws/upgrade-server.sh` once to get the audit-log copy.
+- **Every night at 2:15 AM** a copy of the data file goes to `/opt/ltdc-lms/data/backups/` (30 days kept), uploaded files are mirrored there at 2:20 AM, and the audit log (`audit-log.jsonl`, kept apart from the data) is copied, compressed, at 2:25 AM. A server set up before this runs `sudo bash /opt/ltdc-lms/deploy/aws/upgrade-server.sh` once to get the audit-log copy.
 - **The nightly copies are a cron file that only `upgrade-server.sh` installs.** The automatic update installs a new ATLAS but not a new `/etc/cron.d/ltdc-lms-backup`, so a copy added later (the files attached to Finance documents, `data/finance-files/`, at 2:40 AM) reaches a server that is already running only after someone runs `sudo bash /opt/ltdc-lms/deploy/aws/upgrade-server.sh` once from the console. Until then those files are in the daily disk snapshots only. To check: `grep finance-files /etc/cron.d/ltdc-lms-backup`, and the next morning `ls /opt/ltdc-lms/data/backups/finance-files`.
-- **Restoring a backup in the Admin panel** first saves the data it replaces as `/opt/ltdc-lms/data/backups/db-before-restore-<date and time>.json` (deleted after 30 days with the nightly copies), and records the restore, and every backup download, in the audit trail.
+- **Restoring a backup in the Admin panel** first saves the data it replaces as `/opt/ltdc-lms/data/backups/db-before-restore-<date and time>.json` (deleted after 30 days with the nightly copies), and records the restore, and every backup download, in the audit trail. The page also lists the copies in this folder, to restore one without a console.
+- **Chat files and profile pictures** are mirrored to `backups/chat-files/` and `backups/avatars/` at 2:45 AM. A file deleted in ATLAS leaves the mirror that night and stays under `backups/removed/` for 30 days.
+- **If ATLAS says the data file is damaged** (after a power cut, say), it does not start, and `journalctl -u ltdc-lms -n 5` shows one line naming the newest copy. Put that copy in its place: `sudo -u ltdc-lms mv /opt/ltdc-lms/data/db.json /opt/ltdc-lms/data/db-damaged.json`, then `sudo -u ltdc-lms cp <the copy> /opt/ltdc-lms/data/db.json`, then `sudo systemctl restart ltdc-lms`.
 - **Every day at 2:00 AM** AWS takes a snapshot of the whole disk (7 kept): **EC2 → Snapshots**. To go back to one, create a volume from it and swap it in, or ask for help.
 - From the admin panel, **Demo data & backup → Download backup** saves the records (not uploaded files) to your computer.
 

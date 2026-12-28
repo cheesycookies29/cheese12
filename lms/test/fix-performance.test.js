@@ -50,32 +50,28 @@ test('saveSoon: many calls make one save a moment later; a full save or flush co
   const dir = tmpDir();
   const file = path.join(dir, 'db.json');
   const db = openDb(file, { soonMs: 40 });
-  let saves = 0;
-  const save = db.save;
-  db.save = () => {
-    saves++;
-    save();
-  };
+  const from = db.generation; // counts every time the file is written
+  const saves = () => db.generation - from;
   db.data.settings.schoolName = 'First';
   for (let i = 0; i < 20; i++) db.saveSoon();
-  assert.equal(saves, 0, 'not at once');
+  assert.equal(saves(), 0, 'not at once');
   await wait(120);
-  assert.equal(saves, 1, 'twenty calls, one save');
+  assert.equal(saves(), 1, 'twenty calls, one save');
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).settings.schoolName, 'First');
   // A full save meanwhile writes it: the waiting one is dropped.
   db.saveSoon();
   db.save();
   await wait(120);
-  assert.equal(saves, 2);
+  assert.equal(saves(), 2);
   // flush (when ATLAS stops): the waiting save is made now; with none waiting, nothing is written.
   db.data.settings.schoolName = 'Second';
   db.saveSoon();
   db.flush();
-  assert.equal(saves, 3);
+  assert.equal(saves(), 3);
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).settings.schoolName, 'Second');
   db.flush();
   await wait(120);
-  assert.equal(saves, 3);
+  assert.equal(saves(), 3);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -87,12 +83,8 @@ test('a sign-in and marking notifications read do not each rewrite the data file
   await admin.post('/api/admin/auth/setup', { name: 'Ada Admin', username: 'admin', password: PW });
   const t = await admin.post('/api/admin/users', { role: 'teacher', username: 'teach', name: 'Tina Teacher', password: PW, mustChangePassword: false });
   await wait(120);
-  let saves = 0;
-  const save = db.save;
-  db.save = () => {
-    saves++;
-    save();
-  };
+  let from = db.generation; // counts every time the file is written
+  const saves = () => db.generation - from;
   const signIn = async () => {
     const c = env.client();
     await c.post('/api/hub/login', { username: 'teach', password: PW });
@@ -101,18 +93,18 @@ test('a sign-in and marking notifications read do not each rewrite the data file
   const c = await signIn();
   await signIn();
   await signIn();
-  assert.equal(saves, 0, 'three sign-ins, no save yet');
+  assert.equal(saves(), 0, 'three sign-ins, no save yet');
   await wait(120);
-  assert.equal(saves, 1, 'one save for all three');
+  assert.equal(saves(), 1, 'one save for all three');
   assert.ok(openDb(path.join(dir, 'db.json')).data.users.find((u) => u.id === t.id).lastLoginAt, 'the sign-in time is in the file');
   // The bell: a notification marked read is saved the same way.
   db.data.notifications.push({ id: 'n-1', userId: t.id, system: 'lms', kind: 'x', title: 'Hello', body: '', link: '/lms/#/home', actorId: null, at: new Date().toISOString(), readAt: null });
-  saves = 0;
+  from = db.generation;
   const r = await c.put('/api/me/notifications/read', { all: true });
   assert.ok(r.marked >= 1);
-  assert.equal(saves, 0);
+  assert.equal(saves(), 0);
   await wait(120);
-  assert.equal(saves, 1);
+  assert.equal(saves(), 1);
   assert.ok(openDb(path.join(dir, 'db.json')).data.notifications.find((n) => n.id === 'n-1').readAt);
   env.api.monitor?.stop?.();
   fs.rmSync(dir, { recursive: true, force: true });
@@ -136,12 +128,14 @@ test('the backup download is the store as written to a file of its own, sent and
   assert.equal(res.raw.remove, true, 'deleted once sent');
   assert.equal(path.dirname(res.raw.path), dir, 'beside the data');
   if (process.platform !== 'win32') assert.equal(fs.statSync(res.raw.path).mode & 0o077, 0, 'readable by ATLAS only');
-  assert.equal(fs.readFileSync(res.raw.path, 'utf8'), JSON.stringify(db.data));
+  const { auditSeal, ...school } = db.data; // where this server's audit log ends: not the school's data
+  assert.ok(auditSeal.seq > 0);
+  assert.equal(fs.readFileSync(res.raw.path, 'utf8'), JSON.stringify(school));
   fs.rmSync(res.raw.path);
   // Through the test client (as the browser reads it): the same records, and no file left behind.
   const backup = await admin.get('/api/admin/backup');
   assert.equal(backup.settings.schoolName, 'Paaralang Ñ — 学校');
-  assert.deepEqual(backup, JSON.parse(JSON.stringify(db.data)));
+  assert.deepEqual(backup, JSON.parse(JSON.stringify(school)));
   assert.deepEqual(fs.readdirSync(dir).filter((f) => f.startsWith('backup-')), []);
   env.api.monitor?.stop?.();
   fs.rmSync(dir, { recursive: true, force: true });

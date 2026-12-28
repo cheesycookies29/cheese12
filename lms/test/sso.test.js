@@ -132,6 +132,19 @@ test('settings: the secret is never shown, Keycloak must answer before SSO turns
   await assert.rejects(f.env.client().get('/api/sso/start'), (e) => e.status === 404);
 });
 
+test('settings Keycloak does not answer for are not kept: sign-in goes on with the ones before', async () => {
+  const f = await school();
+  const before = structuredClone(f.env.db.data.settings.sso);
+  const wrong = { issuer: 'http://127.0.0.1:1/realms/none', clientId: 'typo', label: 'New label', allowPasswords: false };
+  await assert.rejects(f.admin.put('/api/admin/sso', { ...wrong, enabled: true }), (e) => e.status === 502);
+  assert.deepEqual(f.env.db.data.settings.sso, before);
+  await assert.rejects(f.admin.put('/api/admin/sso', wrong), (e) => e.status === 502, 'also when only the address is sent while sign-on is on');
+  await assert.rejects(f.admin.put('/api/admin/sso', { label: 'New label', issuer: 'not an address' }), (e) => e.status === 400);
+  assert.deepEqual(f.env.db.data.settings.sso, before);
+  const { client } = await f.ssoSignIn({ sub: 'kc-001', email: 'carlo@school.edu', email_verified: true });
+  assert.equal((await client.get('/api/hub/status')).user.username, 'carlo');
+});
+
 test('signing out of ATLAS also ends the Keycloak session', async () => {
   const f = await school();
   const { client } = await f.ssoSignIn({ sub: 'kc-001', email: 'carlo@school.edu', email_verified: true });

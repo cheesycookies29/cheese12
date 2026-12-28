@@ -120,13 +120,13 @@ The row then shows **+ own access** under the account type. Changing a person's 
 ### Read and export the Audit log
 
 1. Under **System**, choose **Audit log**. It opens on the last 30 days, newest first: sign-ins and failed sign-ins (with the network address), sign-outs and password changes, every change by staff in every system, requests that were refused, and the Settings, Finance and Academic logs.
-2. The notice at the top checks the log: **Sign-in and access log intact.** means no sealed entry was changed, removed or reordered. The sealed log covers sign-ins, failed sign-ins and the changes staff make across ATLAS; the Settings, Finance and Academic entries shown below it come from the data file and are restored with a backup, so they sit outside the seal and the notice says how many they are. If it says **The log was altered.**, the sealed file was edited outside ATLAS: keep a copy and investigate.
+2. The notice at the top checks the log: **Sign-in and access log intact.** means no sealed entry was changed, removed or reordered. The sealed log covers sign-ins, failed sign-ins and the changes staff make across ATLAS; the Settings, Finance and Academic entries shown below it come from the data file and are restored with a backup, so they sit outside the seal and the notice says how many they are. If it says **The log was altered.**, the sealed file was edited outside ATLAS, and it says what it found: an entry that does not fit, entries **missing** from the end, or a file **written over** while ATLAS was stopped. Keep a copy and investigate.
 3. Narrow it with **From** and **To**, the area (**Sign-in**, **Account**, **Change**, **Refused**…), the system, the outcome, or the search box (a name, a record, a changed field or a network address). A change to an account, its access or a setting lists each field with its value before and after.
 4. Choose **Export CSV** for every entry that matches. The export itself is written in the log.
 
 ![The Audit log](system-audit.jpg)
 
-Passwords and what people type into forms are never recorded; a username nobody has is written as *(unknown username)*, as people sometimes type their password there by mistake. The log is kept the way CORE keeps its own: in a file of its own beside the data (`audit-log.jsonl`), every entry numbered and chained to the one before. Entries cannot be edited or deleted in ATLAS, and restoring a backup or removing the demo school does not change them. A backup does not contain the audit log; on the AWS server a copy is kept each night with the other backups.
+Passwords and what people type into forms are never recorded; a username nobody has is written as *(unknown username)*, as people sometimes type their password there by mistake. The log is kept the way CORE keeps its own: in a file of its own beside the data (`audit-log.jsonl`), every entry numbered and chained to the one before. When one person is refused the same thing again and again, the first five times are written in full and the rest as one entry with the count (*35 more refused requests*). If the server stopped in the middle of writing an entry, ATLAS takes the unfinished piece off at the next start and says so in the log. The list shows the newest 100,000 entries; older ones stay in the file, and the check covers them all. Entries cannot be edited or deleted in ATLAS, and restoring a backup or removing the demo school does not change them. A backup does not contain the audit log; on the AWS server a copy is kept each night with the other backups.
 
 ### Watch the server with the Security monitor
 
@@ -138,7 +138,7 @@ Passwords and what people type into forms are never recorded; a username nobody 
 
 The four tabs:
 
-- **Software status**: checks on the server and the school's settings, each **Fine**, **Look at this**, **Problem** or **Note**, with the reason and, where there is one, **Open** to go to the fix. They cover the Node.js version and its support dates, server errors, memory, disk, the Audit log check, backups, who can read the data files, the password key, demo data, HTTPS, rate limits, the number of administrators, temporary passwords, staff accounts unused for 90 days, the password rules and single sign-on.
+- **Software status**: checks on the server and the school's settings, each **Fine**, **Look at this**, **Problem** or **Note**, with the reason and, where there is one, **Open** to go to the fix. They cover the Node.js version and its support dates, server errors, memory, disk, whether changes are being saved, the Audit log check, backups, who can read the data files, the password key, demo data, HTTPS, rate limits, the number of administrators, temporary passwords, staff accounts unused for 90 days, the password rules and single sign-on.
 - **API security**: requests ATLAS refused, by kind (not signed in, not allowed, too many, from another website, malformed, scanner paths such as `/.env`, calls to a private address…), each with its item in the OWASP API Security Top 10; failed and refused sign-ins; **Addresses to watch** (20 refusals, 5 sign-in problems, or a locked username, in the period); the **Controls in force** as they are set now; and the **API inventory** (every address ATLAS answers, and which are open without signing in).
 - **Traffic**: requests, API response times (median, p95, p99), server errors, the busiest and the slowest API routes.
 - **User activity**: who is signed in now (and where, from which device and address), how many people used ATLAS today, this week and this month, sign-ins and changes over time, where people made changes, the most active people, and the latest sign-ins.
@@ -797,11 +797,15 @@ If your own records are inside the demo school (your student in a demo class, yo
 ### Make a backup or restore one
 
 1. Choose **Demo data & backup → Download backup**. A file named like `atlas-backup-2026-11-08.json` is saved.
-2. To restore, choose **Restore from backup…**, pick the file and confirm **Restore**.
+2. To restore, choose **Restore from backup…**, pick the file and confirm **Restore**. The page shows how much of the file has been sent. A backup of any size works; a large school's takes a minute or more, and ATLAS answers nobody else while it restores, so do it when few people are using it.
 
-> **Important:** Restoring replaces **all** current data with the backup and cannot be undone. The backup holds the records, so keep it private. Passwords are in it only as one-way hashes, encrypted with the server's own password key, which is not in the backup: a backup restored on another server needs that key (the person who looks after the server knows where it is), or the passwords must be reset. Uploaded files are not in it: to keep them too, copy the server's whole `data` folder.
+**Copies on the server** lists the copies already there: the one made each **night**, **before an update** and **before a restore**. Choose **Restore…** on a row to go back to it; nothing is sent from your computer. The list shows only when the server has copies.
 
-Every download and every restore is recorded in the audit trail (**System → Audit log**) with the data's fingerprint (SHA-256): a restored file that was changed after its download has a different fingerprint. Before a restore replaces anything, ATLAS saves the current data on the server as `data/backups/db-before-restore-<date and time>.json`, and the restore's entry names the collections the file changed. The **Exam page-leave log** setting is never taken from a backup file: it stays as it is on the server (it is switched on only with the DPO's approval, on its own screen).
+To undo a restore, restore the copy marked *Before a restore*. Chat files and profile pictures the restore left without a record come back with it: they are kept aside for 30 days.
+
+> **Important:** Restoring replaces **all** current data with the backup, including everything people did since it was made. The backup holds the records, so keep it private. Passwords are in it only as one-way hashes, encrypted with the server's own password key, which is not in the backup: a backup restored on another server needs that key (the person who looks after the server knows where it is), or the passwords must be reset. Uploaded files are not in it: to keep them too, copy the server's whole `data` folder.
+
+Every download and every restore is recorded in the audit trail (**System → Audit log**) with the data's fingerprint (SHA-256): a restored file that was changed after its download has a different fingerprint. Before a restore replaces anything, ATLAS saves the current data on the server as `data/backups/db-before-restore-<date and time>.json` (under **Copies on the server**), and the restore's entry names the collections the file changed. The **Exam page-leave log** setting is never taken from a backup file: it stays as it is on the server (it is switched on only with the DPO's approval, on its own screen).
 
 **System → Sign-in and passwords** shows whether the password hashes are encrypted, and with which key.
 
@@ -859,7 +863,7 @@ When someone reports a message, you are told on the bell and it waits under **Re
 | Configuration | Admins, registrars & deans | Accounts for administrators, registrars and deans |
 | Configuration | Roles & permissions | What each account type may do in each system |
 | Configuration | Document control | The rules of ATLAS Documents: file types, uploads and storage, sharing and links, retention, activity and the integrity check |
-| Configuration | Demo data & backup | Add or remove the demo school; download or restore a backup |
+| Configuration | Demo data & backup | Add or remove the demo school; download a backup, restore one from a file or from the copies on the server |
 | System | Users & Access | Every account in every system, with Edit, Access, Reset password, Unlock, Sign out, Audit log and Delete; what each account type can do (administrators only) |
 | System | Roles & permissions | What each account type may do in each system |
 | System | Sign-in and passwords | Password rules, lock-out, idle sign-out and rate limits, for every system |
@@ -917,7 +921,7 @@ No, and no web page can: a browser cannot stop someone opening another applicati
 
 **The new address shows Cloudflare's Error 526.** Cloudflare cannot find a valid certificate on the server yet. Right after **Set up in Cloudflare** this lasts about a minute, while the server gets one. If it stays, open **System → Cloudflare**: the server's answer says what went wrong (often the helper is not installed yet, or the address does not point at this server).
 
-**Does a backup include uploaded files?** No. **Download backup** holds the records only. To keep class resources and handed-in work too, copy the server's whole `data` folder.
+**People see "ATLAS could not save this".** The server could not write its data, almost always because its disk is full. The change they were making was not kept, and ATLAS refuses every change until it can save again, so nothing is half done; reading, signing in and signing out still work. **System → Security monitor** shows it under **Saving changes** and **Disk space**. The person who looks after the server frees some space, and ATLAS goes on by itself.
 
 **Does a backup include uploaded files?** No. **Download backup** holds the records only. To keep class resources, handed-in work and ATLAS Documents' files too, copy the server's whole `data` folder.
 

@@ -488,6 +488,26 @@ test('links outside the school: hashed tokens, passwords, view-only, limits, rev
   env.db.data.users.find((u) => u.id === ids.tom).status = 'active';
 });
 
+test('opening or downloading a document does not write the whole data file each time; a counted download does', async () => {
+  const { document: doc } = await upload(P.tess, 'Memo.pdf', PDF, { title: 'Memo', classification: 'internal' });
+  const db = env.db;
+  const written = async (fn) => {
+    const from = db.generation;
+    await fn();
+    return db.generation - from;
+  };
+  assert.equal(await written(() => P.tess.get(`/api/docs/documents/${doc.id}/file?inline=1`)), 0);
+  assert.equal(await written(() => P.tess.get(`/api/docs/documents/${doc.id}/file`)), 0);
+  assert.ok((await P.tess.get(`/api/docs/documents/${doc.id}`)).events.some((e) => e.action === 'download'), 'the download is still in its history');
+  const token = async (body) => (await P.tess.post('/api/docs/links', { target: { kind: 'document', id: doc.id }, mode: 'download', ...body })).url.split('/share/')[1];
+  const free = await token({ maxDownloads: 0 });
+  assert.equal(await written(() => env.client().get(`/api/public/share/${free}`)), 0);
+  assert.equal(await written(() => env.client().get(`/api/public/share/${free}/file`)), 0);
+  const counted = await token({ maxDownloads: 1 });
+  assert.equal(await written(() => env.client().get(`/api/public/share/${counted}/file`)), 1, 'its count may not be lost');
+  await fails(env.client().get(`/api/public/share/${counted}/file`), 404);
+});
+
 test('upload links: files from outside arrive checked and unreviewed', async () => {
   const f = await P.lito.post('/api/docs/folders', { name: 'Book donations', parentId: (await P.lito.get('/api/docs/meta')).personalRoot });
   const r = await P.lito.post('/api/docs/links', { target: { kind: 'folder', id: f.id }, mode: 'upload', days: 3, note: 'Send the list of books you are donating.' });

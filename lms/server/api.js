@@ -39,11 +39,11 @@ import { registerAdminRoutes, validateUserFields } from './admin.js';
 import { registerClassroomRoutes } from './classroom.js';
 import { registerEvaluationExport } from './evaluation-export.js';
 import { addDemo, removeDemo, demoStatus, keptFromDemo, guardDemo } from './demo.js';
-import { emptyData, writeBackupFile, writeJsonFile } from './db.js';
+import { emptyData, writeBackupFile, writeJsonFile, cannotSave } from './db.js';
 import { createFileStore } from './files.js';
 import { registerNewsRoutes } from './news.js';
 import { registerGuideRoutes } from './guides.js';
-import { readFileSync, mkdirSync, writeFileSync, openSync, readSync, closeSync } from 'node:fs';
+import { readFileSync, mkdirSync, writeFileSync, openSync, readSync, closeSync, rmSync } from 'node:fs';
 import { join as joinPath } from 'node:path';
 import { createAudit, systemOf, describeRoute, sideLabel, isStaff, addAuditDemo, removeAuditDemo } from './audit.js';
 import { registerSystemRoutes } from './system.js';
@@ -101,6 +101,7 @@ import { registerClearanceRoutes, restoreClearances } from './hris-clearance.js'
 import { applicantExpired } from '../shared/recruitment.js';
 import { demoPdf, demoDocx } from './demo.js';
 import { MAX_ATTACH_PIECE_BODY } from './recruitment-docs.js';
+import { registerRestoreFiles } from './restore-files.js';
 
 
 // The largest request body: 20 MB for someone signed in (files travel as base64 in JSON), and
@@ -113,6 +114,7 @@ export const MAX_DOCS_BODY = 6 * 1024 * 1024; // ATLAS Documents: a 4 MB piece a
 export { MAX_ATTACH_PIECE_BODY };
 // A job applicant signed in: their own picture (300 KB) is the largest thing they send besides a piece.
 export const MAX_BODY_APPLICANT = 512 * 1024;
+const SIGN_IN_OUT = /^\/api\/(?:admin\/auth|auth|hub)\/(?:login|login\/verify|logout)$/;
 const ATTACH_PIECE = /^\/api\/hris\/jobs\/[^/]+\/documents\/uploads\/[^/]+$/;
 
 const fail = (msg, status = 400) => {
@@ -761,6 +763,11 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   // A whole copy of the data: the SHA-256 of its JSON (as a backup file holds it) and how many records it
   // has. Kept in the audit trail (its own file, never part of a backup) with every download and restore, so
   // a restored file can be matched to the download it came from, or shown to have been changed since.
+  // Where this server's audit log ends (auditSeal) is not part of the school's data: left out of backups and fingerprints.
+  const schoolData = () => {
+    const { auditSeal, ...data } = db.data;
+    return data;
+  };
   const fingerprint = (d) => {
     const json = JSON.stringify(d);
     return { json, sha256: createHash('sha256').update(json).digest('hex'), records: Object.values(d || {}).reduce((n, v) => n + (Array.isArray(v) ? v.length : 0), 0) };
@@ -785,21 +792,33 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   // SHA-256 is read from that file, which holds exactly JSON.stringify(data).
   route('GET', '/api/admin/backup', 'admin:data.manage', ({ user, ip, agent }) => {
     monitor.noteBackup(user.name); // the Security monitor's Backup check
-    const file = writeBackupFile(db);
+    const file = writeBackupFile(db, schoolData());
     const f = fileFingerprint(file, db.data);
     audit.record({ kind: 'data', system: 'admin', action: 'Downloaded a full backup of the data', actor: user, ip, agent, detail: `SHA-256 ${f.sha256} · ${f.records} records · ${f.bytes} bytes` });
     return { raw: new FileReply(file, { remove: true }), type: 'application/json', headers: { 'Content-Disposition': `attachment; filename="atlas-backup-${localDate(clock())}.json"` } };
   });
-  route('POST', '/api/admin/restore', 'admin:data.manage', ({ body, user, ip, agent }) => {
+  // The backup comes in the request itself (a small one), from a file sent in pieces ({ upload }) or from a
+  // copy already on the server ({ copy }): server/restore-files.js.
+  const restoreFiles = registerRestoreFiles(route, db);
+  route('POST', '/api/admin/restore', 'admin:data.manage', (a) => {
+    if (!a.body.upload && !a.body.copy) return restore(a);
+    const from = restoreFiles.open(a.body, a.user);
+    try {
+      return restore({ ...a, body: from.data, file: from.file });
+    } finally {
+      from.done();
+    }
+  }, { audit: false });
+  function restore({ body, user, ip, agent, file = null }) {
     if (!Array.isArray(body.users) || !Array.isArray(body.enrollments)) fail('That file is not an ATLAS backup.');
     const admins = body.users.filter((u) => u.role === 'admin' && u.status === 'active' && u.passwordHash);
     if (!admins.length) fail('The backup has no active administrator, so nobody could sign in.');
     if (!admins.some((u) => readableHash(u.passwordHash))) fail('This backup\'s passwords are encrypted with another server\'s key, so nobody could sign in. Start ATLAS with that key as PASSWORD_KEY_OLD, then restore again.');
     // Before anything changes: the fingerprints of the data going out and the file coming in, what differs,
     // and a copy of the outgoing data beside the nightly copies (data/backups/db-before-restore-<time>.json).
-    const incoming = fingerprint(body);
+    const incoming = file ? fileFingerprint(file, body) : fingerprint(body);
     const count = (d, k) => (Array.isArray(d?.[k]) ? d[k].length : 0);
-    const differ = [...new Set([...Object.keys(db.data), ...Object.keys(body)])].filter((k) => JSON.stringify(db.data[k] ?? null) !== JSON.stringify(body[k] ?? null));
+    const differ = [...new Set([...Object.keys(db.data), ...Object.keys(body)])].filter((k) => k !== 'auditSeal' && JSON.stringify(db.data[k] ?? null) !== JSON.stringify(body[k] ?? null));
     const countsBefore = Object.fromEntries(RESTORE_WATCHED.map((k) => [k, count(db.data, k)]));
     incoming.json = null; // only the fingerprint is needed from here (a large file is not held twice)
     let copy = '';
@@ -810,24 +829,26 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
       try {
         const folder = joinPath(db.dir, 'backups');
         mkdirSync(folder, { recursive: true, mode: 0o750 });
-        writeJsonFile(joinPath(folder, copy), db.data, 0o640);
+        writeJsonFile(joinPath(folder, copy), schoolData(), 0o640);
         outgoing = fileFingerprint(joinPath(folder, copy), db.data);
       } catch (err) {
+        rmSync(joinPath(db.dir, 'backups', copy), { force: true });
         fail(`The current data could not be saved first (${err.code || err.message}), so nothing was restored. Check the disk space of the data folder.`, 500);
       }
     } else {
-      outgoing = fingerprint(db.data);
+      outgoing = fingerprint(schoolData());
       outgoing.json = null;
     }
     // The audit log is not part of a backup (it is its own file): an old backup's trail is left out.
-    const { auditTrail, ...restored } = body;
+    // Nor is where this server's log ends (auditSeal).
+    const { auditTrail, auditSeal, ...restored } = body;
     // 2-step verification: kept where it has the shape ATLAS writes, dropped where it does not (server/two-factor.js).
     const droppedTwoFactor = cleanBackupTwoFactor(restored.users);
     // The exam page-leave log stays as this server has it (switched on only with the DPO's approval, by
     // its own screen): never taken from a file.
     const examIntegrity = structuredClone(db.data.settings?.examIntegrity ?? emptyData().settings.examIntegrity);
-    db.replace({ ...emptyData(), ...restored, settings: { ...(restored.settings && typeof restored.settings === 'object' ? restored.settings : {}), examIntegrity } });
-    tidyAvatars(db.data, avatars); // pictures only when their file is on this server (a backup has no files)
+    db.replace({ ...emptyData(), ...restored, auditSeal: db.data.auditSeal, settings: { ...(restored.settings && typeof restored.settings === 'object' ? restored.settings : {}), examIntegrity } });
+    tidyAvatars(db.data, avatars, { restoring: true }); // pictures only when their file is on this server (a backup has no files)
     restoreNotifications(db.data, clock().getTime()); // valid rows of accounts in the backup only
     restoreChat(db.data); // conversations, messages and reports of the right shape only
     restoreLd(db.data); // learning and development: trainings, IDPs, applications and records of the right shape, for employees in the backup
@@ -851,7 +872,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
       ],
     });
     return { ok: true, unreadablePasswords: unreadable, droppedTwoFactor, keptCopy: copy ? `backups/${copy}` : null, sha256: incoming.sha256 };
-  }, { audit: false });
+  }
   route('GET', '/api/admin/demo', 'admin:data.manage', () => demoStatus(db.data));
   route('POST', '/api/admin/demo', 'admin:data.manage', ({ query }) => {
     guardDemo(db.data, query.withMine === '1'); // the school's own records inside the demo: refused, nothing changed
@@ -1067,6 +1088,12 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
     user.role === 'guardian' ? (db.data.guardianLinks || []).filter((l) => l.guardianId === user.id).map((l) => [l.id, l.studentId, l.status, l.views]) : null,
     db.data.modules || null,
   ])).digest('base64url').slice(0, 22);
+  // A change dropped because it could not be saved (server/db.js save): what is worked out from the data follows.
+  db.onRollback = () => {
+    setRoleOverrides(db.data.roleOverrides);
+    figuresCache.clear();
+    audit.reseal();
+  };
   forgetFigures = (userId) => {
     for (const k of figuresCache.keys()) if (k.startsWith(`${userId}|`)) figuresCache.delete(k);
   };
@@ -1203,6 +1230,11 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
   // Requests whose rate-limit tally was already taken by prepare() (the web server calls it before
   // reading the body); handle() then does not count them again. A WeakSet so finished requests drop out.
   const counted = new WeakSet();
+  handle.health = () => {
+    const saving = !db.failing && !audit.failing();
+    return { ok: saving, saving };
+  }; // server.js /healthz
+  handle.chatFiles = { sweep: () => chat.sweepOrphans() };
   handle.sealPasswords = sealPasswords;
   handle.audit = audit;
   handle.prepare = prepare;
@@ -1392,6 +1424,10 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
         // already sent, and what another system changed through Finance's hooks.
         const finSnap = req.method !== 'GET' && !r.awaits && url.pathname.startsWith('/api/finance/') ? finSnapshot(db.data) : null;
         const generation = db.generation;
+        // While the data cannot be saved, changes are refused before they start. Signing in and out still work
+        // (they wait to be saved), so people can read and an administrator can look.
+        if (req.method !== 'GET' && !SIGN_IN_OUT.test(url.pathname) && !(db.trySave() && audit.flush())) throw cannotSave(db.failing?.code || audit.failing());
+        const rollbacks = db.rollbacks;
         // A settings screen's save is recorded in the Settings center's history (server/config.js).
         const recordSettings = ctx.settingsWatch?.(req.method, url.pathname);
         let result;
@@ -1401,12 +1437,15 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
           result = r.handler({ params, body: accepted, query: Object.fromEntries(url.searchParams), user, token, portalUser: seen(portalUser), adminUser: seen(adminUser), hrisUser: seen(hrisUser), portalToken, adminToken, tokens, campusId, origin, cookies, ip, agent, headers: req.headers || {} });
           if (finSnap && typeof result?.then === 'function') console.error(`ATLAS: ${req.method} ${r.pattern} waited partway; a Finance change should not (see route() in server/api.js).`);
           result = await result;
+          // While this change waited, another could not be saved and the data was read again: this one may be lost with it.
+          if (req.method !== 'GET' && db.rollbacks !== rollbacks) throw cannotSave(db.failing?.code);
           // A change the person made: their home is worked out again on its next load (what they just did is not
           // listed as still waiting).
           if (req.method !== 'GET' && user) forgetFigures(user.id);
         } catch (err) {
           // Put back only if nothing was saved since this request started: otherwise the copy would
           // also erase what other people saved meanwhile (it is kept, and the error is logged).
+          if (err.saveFailed) throw err; // the data was read again from the last save (server/db.js)
           if (finSnap && db.generation === generation) Object.assign(db.data, finSnap);
           else if (finSnap) console.error(`ATLAS: ${req.method} ${r.pattern} failed after other changes were saved; Finance's records were not put back (${err.message}).`);
           throw err;
@@ -1426,7 +1465,7 @@ export function createApi(db, { clock = () => new Date(), setupCode = process.en
       } catch (err) {
         // Refused: someone signed in asked for something their account may not do.
         if (err instanceof HttpError && err.status === 403 && (user || signedIn) && !((user?.mustChangePassword || twoFactor.mustSetUp(user)) && !r.duringPasswordChange)) {
-          audit.record({ kind: 'refused', system: systemOf(url.pathname), action: `Refused: ${describeRoute(req.method, r.pattern)}`, actor: user || signedIn, ip, agent, outcome: 'refused', detail: `${req.method} ${url.pathname.slice(0, 160)} · ${err.message}`.slice(0, 400) });
+          audit.refused({ system: systemOf(url.pathname), action: `Refused: ${describeRoute(req.method, r.pattern)}`, actor: user || signedIn, ip, agent, detail: `${req.method} ${url.pathname.slice(0, 160)} · ${err.message}`.slice(0, 400) });
         }
         throw err;
       }

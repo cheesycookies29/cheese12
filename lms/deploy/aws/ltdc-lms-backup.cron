@@ -2,8 +2,8 @@
 # (encrypted) files at 2:25 AM.
 # Copies older than 30 days are deleted. Daily disk snapshots (7 kept) are taken by AWS as well.
 15 2 * * * ltdc-lms cp /opt/ltdc-lms/data/db.json /opt/ltdc-lms/data/backups/db-$(date +\%F).json && find /opt/ltdc-lms/data/backups -name 'db-*.json' -mtime +30 -delete
-# The audit log (its own file, kept apart from the data like CORE's) is copied too.
-25 2 * * * ltdc-lms [ -f /opt/ltdc-lms/data/audit-log.jsonl ] && cp /opt/ltdc-lms/data/audit-log.jsonl /opt/ltdc-lms/data/backups/audit-log-$(date +\%F).jsonl && find /opt/ltdc-lms/data/backups -name 'audit-log-*.jsonl' -mtime +30 -delete
+# The audit log (its own file, kept apart from the data like CORE's) is copied too, compressed: it only grows.
+25 2 * * * ltdc-lms [ -f /opt/ltdc-lms/data/audit-log.jsonl ] && gzip -c /opt/ltdc-lms/data/audit-log.jsonl > /opt/ltdc-lms/data/backups/audit-log-$(date +\%F).jsonl.gz && find /opt/ltdc-lms/data/backups -name 'audit-log-*.jsonl*' -mtime +30 -delete
 20 2 * * * ltdc-lms mkdir -p /opt/ltdc-lms/data/files /opt/ltdc-lms/data/backups/files && rsync -a /opt/ltdc-lms/data/files/ /opt/ltdc-lms/data/backups/files/
 25 2 * * * ltdc-lms mkdir -p /opt/ltdc-lms/data/documents /opt/ltdc-lms/data/backups/documents && rsync -a --exclude uploads /opt/ltdc-lms/data/documents/ /opt/ltdc-lms/data/backups/documents/
 # Job applicants' documents (encrypted under a key derived from the server key) at 2:30 AM.
@@ -12,3 +12,8 @@
 35 2 * * * ltdc-lms [ -d /opt/ltdc-lms/data/forms ] && mkdir -p /opt/ltdc-lms/data/backups/forms && rsync -a /opt/ltdc-lms/data/forms/ /opt/ltdc-lms/data/backups/forms/
 # Files attached to Finance documents (encrypted under a key derived from the server key) at 2:40 AM.
 40 2 * * * ltdc-lms [ -d /opt/ltdc-lms/data/finance-files ] && mkdir -p /opt/ltdc-lms/data/backups/finance-files && rsync -a /opt/ltdc-lms/data/finance-files/ /opt/ltdc-lms/data/backups/finance-files/
+# Files sent in chat (encrypted) and profile pictures at 2:45 AM. A file deleted in ATLAS leaves the copy that
+# night; it is kept 30 more days under backups/removed, then deleted for good.
+45 2 * * * ltdc-lms [ -d /opt/ltdc-lms/data/chat-files ] && mkdir -p /opt/ltdc-lms/data/backups/chat-files && rsync -a --delete --backup --backup-dir=/opt/ltdc-lms/data/backups/removed/chat-files /opt/ltdc-lms/data/chat-files/ /opt/ltdc-lms/data/backups/chat-files/
+45 2 * * * ltdc-lms [ -d /opt/ltdc-lms/data/avatars ] && mkdir -p /opt/ltdc-lms/data/backups/avatars && rsync -a --delete --backup --backup-dir=/opt/ltdc-lms/data/backups/removed/avatars /opt/ltdc-lms/data/avatars/ /opt/ltdc-lms/data/backups/avatars/
+55 2 * * * ltdc-lms [ -d /opt/ltdc-lms/data/backups/removed ] && find /opt/ltdc-lms/data/backups/removed -type f -ctime +30 -delete

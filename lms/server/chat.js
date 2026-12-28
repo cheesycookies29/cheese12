@@ -38,6 +38,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createBlobStore, BlobError } from './dms/blobs.js';
+import { asideOf, setAside, takeBack, sweepAside } from './set-aside.js';
 import { checkFile, contentDisposition, FAMILY, mimeOf } from './dms/types.js';
 import { HttpError } from './util.js';
 import { t } from './validate.js';
@@ -998,7 +999,9 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
 
   // Files on disk that no message (or pending upload) refers to: left by a restart with uploads not yet
   // sent, a restore, the demo going, or an account that went. Removed at start-up and every hour.
-  function sweepOrphans() {
+  // At a restore they are set aside for 30 days instead (server/set-aside.js), so it can be undone.
+  const aside = asideOf(filesDir);
+  function sweepOrphans({ keep = false } = {}) {
     if (!blobs || !fs.existsSync(filesDir)) return 0;
     const used = new Set([...pending.values()].map((x) => x.file.id));
     for (const m of d().chatMessages || []) for (const f of content(m).files) used.add(f.id);
@@ -1010,7 +1013,8 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
         const id = f.replace(/\.part$/, '');
         if (/^[0-9a-f]{32}$/.test(id) && !used.has(id) && (f === id || Date.now() - fs.statSync(path.join(subDir, f)).mtimeMs > 3600000)) {
           try {
-            fs.rmSync(path.join(subDir, f), { force: true });
+            if (keep && f === id) setAside(aside, id, path.join(subDir, f));
+            else fs.rmSync(path.join(subDir, f), { force: true });
             n++;
           } catch {}
         }
@@ -1028,6 +1032,7 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
     try {
       sweepPending();
       sweepOrphans();
+      sweepAside(aside);
     } catch {}
   }, 3600000).unref?.();
 
@@ -1044,6 +1049,7 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
       for (const m of d().chatMessages || []) {
         const c = content(m);
         if (c.broken) continue;
+        for (const f of c.files) if (plainObj(f) && /^[0-9a-f]{32}$/.test(f.id)) takeBack(aside, f.id, path.join(filesDir, f.id.slice(0, 2), f.id));
         const files = c.files.filter((f) => plainObj(f) && /^[0-9a-f]{32}$/.test(f.id) && !seenBlobs.has(f.id) && fs.existsSync(path.join(filesDir, f.id.slice(0, 2), f.id)))
           .slice(0, FILES_PER_MESSAGE).map((f) => ({ ...f, mime: mimeOf(String(f.ext || '').toLowerCase()) || 'application/octet-stream' }));
         files.forEach((f) => seenBlobs.add(f.id));
@@ -1054,7 +1060,7 @@ export function registerChatRoutes(route, { db, clock = () => new Date(), today 
       d().chatMessages = keep;
       const ids = new Set(keep.map((m) => m.id));
       d().chatReports = (d().chatReports || []).filter((r) => ids.has(r.messageId));
-      sweepOrphans();
+      sweepOrphans({ keep: true });
     },
     sweepOrphans,
     // The demo school's files: removed with the demo (before its messages go).

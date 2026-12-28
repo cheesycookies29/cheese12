@@ -456,7 +456,7 @@ export function registerSystemRoutes(route, ctx, { sides, throttle }) {
       total: list.length, page, pages, entries: list.slice((page - 1) * size, page * size),
       user: who ? { id: who.id, name: who.name } : null,
       labels: { systems: SYSTEM_LABELS, kinds: KIND_LABELS, sources: SOURCE_LABELS },
-      kept: { trail: trail().length, oldest: trail()[0]?.at || null, file: Boolean(ctx.auditLog.file), sealed: trail().length, unsealed },
+      kept: { trail: trail().length, oldest: trail()[0]?.at || null, file: Boolean(ctx.auditLog.file), sealed: trail().length, older: ctx.auditLog.older(), unsealed },
       check: ctx.auditLog.verify(),
     };
   });

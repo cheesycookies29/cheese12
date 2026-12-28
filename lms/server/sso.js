@@ -383,7 +383,7 @@ export function registerSsoRoutes(route, ctx, { startSession, secret: envSecret 
   };
   route('PUT', '/api/admin/sso', 'admin:settings.edit', async ({ body, origin, user }) => {
     onlyAdmins(user);
-    const s = cfg();
+    const s = structuredClone(cfg()); // put in place only when every check has passed
     if ('issuer' in body) s.issuer = cleanIssuer(body.issuer);
     if ('clientId' in body) s.clientId = text(body.clientId, 120);
     if ('label' in body) s.label = text(body.label, 60) || DEFAULT_SSO.label;
@@ -392,11 +392,13 @@ export function registerSsoRoutes(route, ctx, { startSession, secret: envSecret 
     if ('enabled' in body) {
       if (body.enabled) {
         if (!s.issuer || !s.clientId) fail('Give the issuer and the client ID first.');
-        await discovery(s.issuer, true); // refuse to switch on a Keycloak that cannot be reached
       }
       s.enabled = Boolean(body.enabled);
     }
     if (!s.enabled) s.allowPasswords = true; // passwords are the only way in without SSO
+    // Switched on, or on and pointed at another realm: only at a Keycloak that answers.
+    if (s.enabled && (body.enabled || s.issuer !== cfg().issuer)) await discovery(s.issuer, true);
+    data().settings.sso = s;
     ctx.db.save();
     return view(origin);
   }, { body: { issuer: t.str(400), clientId: t.str(200), label: t.str(120), matchBy: t.str(20), allowPasswords: t.bool(), enabled: t.bool() } });

@@ -24,7 +24,14 @@ const DB_FILE = process.env.DB_FILE || path.join(ROOT, 'data', 'db.json');
 
 // The key that encrypts the password hashes: PASSWORD_KEY, or password.key beside the data file.
 loadPasswordKeys(path.dirname(DB_FILE));
-const db = openDb(DB_FILE);
+let db;
+try {
+  db = openDb(DB_FILE);
+} catch (err) {
+  if (err.code !== 'DATA_FILE_DAMAGED') throw err;
+  console.error(`  ${err.message}`);
+  process.exit(1);
+}
 const api = createApi(db, { sealAtStart: false });
 
 const PUBLIC = path.join(ROOT, 'public');
@@ -216,7 +223,10 @@ const server = http.createServer(async (req, res) => {
   } catch {
     return send(res, 400, { error: 'Bad request.' });
   }
-  if (url.pathname === '/healthz') return send(res, 200, { ok: true }); // for a load balancer health check later
+  if (url.pathname === '/healthz') { // for uptime checks: 503 while the data cannot be saved
+    const health = api.health();
+    return send(res, health.ok ? 200 : 503, health);
+  }
   if (!url.pathname.startsWith('/api/')) {
     try {
       return serveStatic(req, url, res);
@@ -268,6 +278,7 @@ process.on('uncaughtException', (err) => console.error('Unexpected error (ATLAS 
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.once(sig, () => {
     api.monitor.stop();
+    api.audit.settleRefusals(Infinity);
     try {
       db.flush();
     } catch (err) {

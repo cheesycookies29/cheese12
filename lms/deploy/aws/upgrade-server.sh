@@ -41,7 +41,7 @@ bash "$HERE/install-cloudflare.sh"
 echo "-- Restarting ATLAS on the new Node.js"
 systemctl restart ltdc-lms
 UP=no
-for _ in $(seq 1 20); do
+for _ in $(seq 1 60); do
   if curl -fs -o /dev/null http://127.0.0.1:3100/healthz; then UP=yes; break; fi
   sleep 1
 done

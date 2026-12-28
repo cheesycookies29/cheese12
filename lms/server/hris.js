@@ -18,7 +18,7 @@ import { newPasswordHash } from './auth.js';
 import { campusesFor, campusName } from './campus.js';
 import { validateUserFields } from './admin.js';
 import { t } from './validate.js';
-import { registerLeaveRoutes, findLeaveType, leaveBalances, notOwnRecord } from './hris-leave.js';
+import { registerLeaveRoutes, findLeaveType, leaveBalances, entriesByEmployee, notOwnRecord } from './hris-leave.js';
 import { accountOfEmployee, fmtRange, fmtDay } from './notifications.js';
 import { clockInLocation, forViewer, locationSettings, purgeOldLocations, registerGeoRoutes } from './hris-geo.js';
 import { registerPayrollFinanceRoutes } from './hris-finance.js';
@@ -231,7 +231,8 @@ export function payAsOf(employee, date) {
 
 // asOf: today, so days still to come are not absences (shared/gov-pay.js). Left out for the demo's finished periods.
 export function computeRun(data, run, asOf = '') {
-  const { hrSettings, employees, timeEntries } = data;
+  const { hrSettings, employees } = data;
+  const entriesOf = entriesByEmployee(data);
   const previous = new Map(run.payslips.map((p) => [p.employeeId, p.adjustments]));
   const people = employees.filter((e) => run.employeeIds.includes(e.id)).map((e) => payAsOf(e, run.kind && run.kind !== 'regular' ? run.payDate : run.periodEnd));
   // The run's campus's holidays (HR settings → Holidays): not absences.
@@ -251,15 +252,15 @@ export function computeRun(data, run, asOf = '') {
     const year = Number(run.periodEnd.slice(0, 4));
     const vlId = hrSettings.gov.vacationLeaveId;
     run.payslips = people.map((employee) => {
-      const vl = leaveBalances(data, employee.id, year).find((b) => b.leaveTypeId === vlId);
+      const vl = leaveBalances(data, employee.id, year, entriesOf(employee.id)).find((b) => b.leaveTypeId === vlId);
       return computeGovPayslip({
-        employee, entries: timeEntries, periodStart: run.periodStart, periodEnd: run.periodEnd, settings: hrSettings, adjustments: previous.get(employee.id),
+        employee, entries: entriesOf(employee.id), periodStart: run.periodStart, periodEnd: run.periodEnd, settings: hrSettings, adjustments: previous.get(employee.id),
         deductions: (data.payrollDeductions || []).filter((d) => d.employeeId === employee.id), paidSoFar: paid, vlRemaining: vl?.remaining ?? 0, holidays, asOf,
       });
     }).sort((a, b) => a.employee.name.localeCompare(b.employee.name));
   } else {
     run.payslips = people
-      .map((employee) => computePayslip({ employee, entries: timeEntries, periodStart: run.periodStart, periodEnd: run.periodEnd, settings: hrSettings, adjustments: previous.get(employee.id), holidays, asOf }))
+      .map((employee) => computePayslip({ employee, entries: entriesOf(employee.id), periodStart: run.periodStart, periodEnd: run.periodEnd, settings: hrSettings, adjustments: previous.get(employee.id), holidays, asOf }))
       .sort((a, b) => a.employee.name.localeCompare(b.employee.name));
   }
   run.payFrequency = hrSettings.payFrequency;

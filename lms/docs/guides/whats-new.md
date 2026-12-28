@@ -9,6 +9,13 @@ order: 2
 
 ## December 2026
 
+### Backups, a full disk, the audit log and payroll speed (28 December)
+- **Restore a backup of any size.** The file is sent in pieces, with its progress on the page. **Copies on the server** lists the nightly copies and the ones made before an update or a restore, each with **Restore…**, so a restore can be undone, chat files and pictures included. See [Admin](admin).
+- **When the server cannot save** (its disk is full), the change is refused with a plain message and is not kept, instead of showing and being saved later. Reading and signing in still work, and the Security monitor says so under **Saving changes**.
+- **Audit log:** entries taken off the end of the file, or a file written over, are now noticed. One person's repeated refusals are counted in one entry after the first five.
+- **Payroll and leave balances** open and save at once for a campus of hundreds of employees; they used to hold up everyone for seconds. See [Payroll](payroll).
+- **Single sign-on:** settings Keycloak does not answer for are not kept, so a mistyped address no longer stops people signing in.
+
 ### Finance: undoing a mistake, and dates in order (26 December)
 - **Cancel…** for a delivery (IAR), an NCA, a collection report before its deposit, and a liquidation: the Chief Accountant gives a reason, the entry is reversed and the record stays, marked *Cancelled*. The page of a module's journal entry now says where it is undone. See [Accountant](accountant).
 - **Date signed** on Box C and Box D: today, or the paper voucher's date when it is entered late. A payment cannot be dated before Box D was signed, nor a payee's receipt before the payment.

@@ -694,7 +694,7 @@ export function registerDocuments(route, db, { secrets, limits = null, downloads
     if (!inline && !a.download) throw new HttpError(403, d.classification === 'restricted' ? 'Restricted documents are downloaded only by the people who manage them.' : 'You can view this document but not download it.');
     const out = sendVersion(v, inline, { user: u, ip });
     event(inline ? 'view' : 'download', { doc: d, by: u.id, ip, note: `Version ${v.no}` });
-    db.save();
+    db.saveSoon(); // opening a document changes nothing else: not worth writing the whole data file at once
     return out;
   });
   // A version as a response, holding a place among the downloads that run at once (each holds the
@@ -967,7 +967,7 @@ export function registerDocuments(route, db, { secrets, limits = null, downloads
       return { id: d.id, title: d.title, name: v.name, ext: v.ext, size: v.size, updatedAt: d.updatedAt, inline: isInline(v.ext) };
     });
     touch(l, 'opens', ip, `${l.target.kind === 'document' ? item.title : item.name} opened through a link`);
-    db.save();
+    db.saveSoon();
     return { ...base, name: l.target.kind === 'document' ? item.title : item.name, note: l.note, documents: docs, downloadsLeft: l.mode === 'download' && l.maxDownloads ? Math.max(0, l.maxDownloads - linkUses(l)) : null };
   });
   // Wrong passwords are counted in memory: the link's activity gets at most one entry per link every
@@ -1010,7 +1010,8 @@ export function registerDocuments(route, db, { secrets, limits = null, downloads
     if (l.mode === 'download' && l.maxDownloads && linkUses(l) >= l.maxDownloads) throw new HttpError(404, UNAVAILABLE);
     const out = sendVersion(v, inline, { ip });
     touch(l, inline ? 'views' : 'downloads', ip, `${d.number} ${d.title}, version ${v.no}`);
-    db.save();
+    if (l.maxDownloads) db.save(); // counted: the link must not give more after a restart
+    else db.saveSoon();
     return out;
   });
   // Upload links: files from outside go into the folder as "received, not reviewed", owned by the
