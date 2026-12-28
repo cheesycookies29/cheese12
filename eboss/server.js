@@ -69,6 +69,7 @@ function serveStatic(req, res, pathname) {
 
 // The gate: with an ACCESS_CODE set, nothing is shown until the code is typed. The page styles stay open.
 async function gate(req, res, pathname) {
+  let wrong = false;
   if (!ACCESS_CODE) return false;
   if (sameText(parseCookies(req.headers.cookie).eboss_gate || '', gateToken(ACCESS_CODE))) return false;
   if (/^\/(css|fonts|img)\//.test(pathname)) return false;
@@ -76,9 +77,13 @@ async function gate(req, res, pathname) {
     gateLimit.hit('gate', clientIp(req), 'Too many tries.');
     const code = new URLSearchParams(await readBody(req, 2000)).get('code') || '';
     if (sameText(code.trim(), ACCESS_CODE)) { send(res, 303, '', 'text/plain', { Location: '/', 'Set-Cookie': cookie('eboss_gate', gateToken(ACCESS_CODE), { secure: SECURE, maxAge: 30 * 86400 }) }); return true; }
+    wrong = true;
   }
   if (pathname.startsWith('/api/')) send(res, 401, { error: 'Enter the access code first.' });
-  else send(res, 401, fs.readFileSync(path.join(PUBLIC, 'access.html')), 'text/html; charset=utf-8');
+  else {
+    const page = fs.readFileSync(path.join(PUBLIC, 'access.html'), 'utf8');
+    send(res, 401, wrong ? page.replace(' role="alert" hidden', ' role="alert"') : page, 'text/html; charset=utf-8'); // after a wrong code, say so
+  }
   return true;
 }
 

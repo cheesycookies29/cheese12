@@ -4,7 +4,7 @@ One small server, separate from CORE and ATLAS. After a push to `claude/eboss-pr
 installs the new version by itself, usually within two minutes. A version that fails its tests is not
 installed; one that does not start is rolled back.
 
-This template is adapted from the one ATLAS uses. **It has not been run on AWS yet**, so watch the first set-up.
+This template is adapted from the one ATLAS uses. It was first used on AWS on 28 December 2026.
 
 ## Set it up (about 15 minutes)
 
