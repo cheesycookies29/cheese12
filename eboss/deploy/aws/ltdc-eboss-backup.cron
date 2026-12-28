@@ -1,0 +1,2 @@
+# Nightly copy of the prototype's data at 2:15 AM Philippine time; copies older than 14 days are deleted.
+15 2 * * * ltdc-eboss cp /opt/ltdc-eboss/data/db.json /opt/ltdc-eboss/data/backups/db-$(date +\%F).json && find /opt/ltdc-eboss/data/backups -name 'db-*.json' -mtime +14 -delete

@@ -1,0 +1,14 @@
+{
+  "name": "ltdc-eboss",
+  "version": "0.1.0-prototype",
+  "description": "Electronic Business One-Stop Shop (eBOSS) for a municipality: online business permits, from application to a verifiable permit. Self-hosted, sibling of the Lancaster ERP (CORE) and ATLAS.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

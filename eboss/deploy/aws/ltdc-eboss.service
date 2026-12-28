@@ -1,0 +1,25 @@
+# eBOSS: starts at boot and restarts if it stops. Settings: /etc/ltdc-eboss/app.env
+[Unit]
+Description=eBOSS prototype
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ltdc-eboss
+Group=ltdc-eboss
+WorkingDirectory=/opt/ltdc-eboss
+EnvironmentFile=/etc/ltdc-eboss/app.env
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=3
+# The app may only write to its data folder.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/ltdc-eboss/data
+# New data files are not readable by other accounts on the server.
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
